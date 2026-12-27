@@ -7,6 +7,7 @@
 import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  EventPageNextSlot,
   ClutchCardLeague,
   PlayedSessions,
   SportEventSlotDefinition,
@@ -109,14 +110,13 @@ export interface SportRepository {
   findAll(): Promise<SportConfig[]>;
 }
 
-/** A lock profile as the root admin's list shows it, with how many sport leagues name it (#3080). */
-export interface PlatformLockProfileSummary extends PlatformLockProfile {
-  sportLeagueCount: number;
-}
-
 export interface PlatformLockProfileRepository {
-  /** Every lock profile, by code, each with its sport league count. Two reads, however many. */
-  findAll(): Promise<PlatformLockProfileSummary[]>;
+  /**
+   * Every lock profile, by code, for the root admin's list. One read.
+   * Called by: `PlatformLockProfileService.list`, which asks the sport catalog how many leagues name each.
+   * Don't use for: the profile a sport league names (`findById`).
+   */
+  findAll(): Promise<PlatformLockProfile[]>;
   /** The lock profile with this id, or null when none has it. */
   findById(id: string): Promise<PlatformLockProfile | null>;
 }
@@ -234,6 +234,43 @@ export interface SportLeagueRepository {
    * answers an id and nothing of the provider.
    */
   findEventsProviderLeagueIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
+  /*
+   * How many sport leagues name each of these profiles, by profile id; a profile none names is
+   * absent. One grouped read each, one per kind of profile, for the profile lists and for what a
+   * refused delete says (#3999): the profiles' owner holds no sport league.
+   */
+  /**
+   * How many sport leagues name each of these tier profiles for their team tiers.
+   * Called by: `ProfileService` (the root admin's tier profile list and refused delete).
+   */
+  countNamingTierProfiles(platformTierProfileIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many sport leagues name each of these pricing profiles.
+   * Called by: `ProfileService` (the root admin's pricing profile list and refused delete).
+   */
+  countNamingPricingProfiles(platformPricingProfileIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many sport leagues name each of these scoring profiles.
+   * Called by: `PlatformScoringProfileService.list`.
+   */
+  countNamingScoringProfiles(platformScoringProfileIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many sport leagues name each of these rating profiles.
+   * Called by: `PlatformRatingProfileService.list`.
+   */
+  countNamingRatingProfiles(platformRatingProfileIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many sport leagues name each of these lock profiles.
+   * Called by: `PlatformLockProfileService.list`.
+   */
+  countNamingLockProfiles(platformLockProfileIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * Each of these sport leagues' name and web address (its own URL segment and its sport's), by
+   * sport league id, in one read; an id with no league is left out.
+   * Called by: `EventPageReader`, which addresses each event page by its league.
+   * Don't use for: the league's settings or sync (`findByIds`, `findFeedSource`).
+   */
+  findAddresses(ids: readonly string[]): Promise<Map<string, SportLeagueAddress>>;
   /**
    * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
    * it first, so nothing can start using it between the count and the delete. Every league that
@@ -252,6 +289,14 @@ export interface SportLeagueRepository {
    * of the Season's real slots' windows a date-window slot mapping places; null while none has one.
    */
   findSeasonSlateScope(sportLeagueProviderMappingId: string, providerSeasonId: string): Promise<SeasonSlateScope>;
+}
+
+/** A sport league's name and web address (`SportLeagueRepository.findAddresses`). */
+export interface SportLeagueAddress {
+  name: string;
+  sport: Sport;
+  sportUrlSegment: string;
+  sportLeagueUrlSegment: string;
 }
 
 /** A sport league as a sync reads its provider (`SportLeagueRepository.findFeedSource`). */
@@ -523,6 +568,15 @@ export interface SportEventRepository {
   findFieldSyncTarget(id: string, providerCode: ProviderCode): Promise<FieldSyncTarget | null>;
   /** The events with these ids, in no particular order; an unknown id is left out. */
   findByIds(ids: readonly string[]): Promise<SportEvent[]>;
+  /**
+   * Each slot definition's Season slots whose event is not over, in one read however many
+   * definitions (#1316, #2010): the owning event DRAFT, SCHEDULED or IN_PROGRESS, the
+   * one under way first, then the soonest to start. One list per definition asked for, in the
+   * order asked; a Season slot no event owns yet is left out.
+   * Called by: `EventPageService`, for the slot each offer is shown with.
+   * Don't use for: the events themselves by id (`findByIds`).
+   */
+  findSlotsNotOver(sportLeagueCompetitionSlotIds: readonly string[], now: Date): Promise<EventPageNextSlot[][]>;
   /** The events with these ids, id, name, sport league and provider only, in one read; an unknown id is left out. */
   findLinks(ids: readonly string[]): Promise<SportEventLink[]>;
   /**
@@ -1384,6 +1438,11 @@ export interface SportEventSlotTierRepository {
   replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[]): Promise<void>;
   /** Valuations placed in each tier of these slots' sets of the kinds asked, with the tier's slot and set kind, in one grouped read; a tier with none is left out. */
   countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]>;
+  /**
+   * How many event slots record the tier profile as the one their tier set was made with (#2044).
+   * Called by: `ProfileService.delete`, for what a refused delete says.
+   */
+  countSlotsNamingTierProfile(platformTierProfileId: string): Promise<number>;
 }
 
 export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 'tierNumber'>;
@@ -1442,6 +1501,11 @@ export interface PlayerSetDueSlot extends ValuedSlot {
 }
 
 export interface SportEventSlotParticipantValuationRepository {
+  /**
+   * How many event slots record the pricing profile as the one their prices were made with (#2044).
+   * Called by: `ProfileService.delete`, for what a refused delete says.
+   */
+  countSlotsNamingPricingProfile(platformPricingProfileId: string): Promise<number>;
   /**
    * Every valuation in the slot's set of `setKind` (#2030), with or without a tier.
    * Don't use for: where a tier's order ends (`findLastPlaces`).
@@ -1857,6 +1921,9 @@ export type PlatformPricingProfileWrite = Omit<PlatformPricingProfile, 'id' | 'c
 /** Which of a profile's unique keys another profile of the kind already holds. */
 export type ProfileTaken = 'codeTaken' | 'nameTaken';
 
+/** What a delete of a profile did: gone, kept because a row still names it, or no such profile. */
+export type ProfileDeletion = 'DELETED' | 'IN_USE' | 'NOT_FOUND';
+
 /**
  * A profile kind's operation set (#1844): platform-level definitions each sport league names one
  * of. Reference data, a handful of rows, never paged.
@@ -1878,10 +1945,6 @@ export interface ProfileRepository<TProfile, TWrite> {
    * Don't use for: a profile known by id (`findById`).
    */
   findBySportLeague(sportLeagueId: string): Promise<TProfile | null>;
-  /** How many sport leagues name each profile, by profile id; a profile none names is absent. */
-  countSportLeagues(): Promise<Map<string, number>>;
-  /** How many sport leagues name this one profile. */
-  countSportLeaguesNaming(id: string): Promise<number>;
   /**
    * The new profile, or which unique index refused it: `'codeTaken'` or `'nameTaken'` when another
    * profile of the kind has the code or the name.
@@ -1889,14 +1952,21 @@ export interface ProfileRepository<TProfile, TWrite> {
   create(input: TWrite): Promise<TProfile | ProfileTaken>;
   /**
    * Deletes the profile unless a sport league or an event slot's tier set names it (#2044); the
-   * foreign keys refuse a delete one named meanwhile. Returns how many sport leagues and tier sets
-   * name it: zero means it was deleted. Null when no such profile exists.
+   * foreign keys decide, so one named meanwhile is refused too. How many name it is their owners'
+   * answer (`SportLeagueRepository.countNamingTierProfiles`, `countNamingPricingProfiles`).
    */
-  deleteUnlessUsed(id: string): Promise<number | null>;
+  deleteUnlessUsed(id: string): Promise<ProfileDeletion>;
 }
 
 export type PlatformTierProfileRepository = ProfileRepository<PlatformTierProfile, PlatformTierProfileWrite>;
-export type PlatformPricingProfileRepository = ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite>;
+export interface PlatformPricingProfileRepository extends ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite> {
+  /**
+   * Whether a pricing profile with this id exists: the check on the profile a slot's prices say they started from.
+   * Called by: `SportEventTierService.autoAssignPrices`.
+   * Don't use for: a profile whose settings or sources are read (`findById`).
+   */
+  exists(id: string): Promise<boolean>;
+}
 
 /** The customer contests on one sport event (#1889), for the root admin's Event page. */
 export interface SportEventContestReader {

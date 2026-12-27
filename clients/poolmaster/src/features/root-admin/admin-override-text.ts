@@ -25,7 +25,6 @@ export function automaticResettleText(resettle: AutomaticResettleDto | null): st
   return [
     '',
     `Contests have settled on this result, so its slot settles again by itself after the change, reaching ${reach(resettle.resettles)}.`,
-    ...(resettle.standsYearClosed.contests === 0 ? [] : [`${reach(resettle.standsYearClosed)} stand as they are: their leagues have closed the year.`]),
     'The root admins are emailed how it ended, and each league\'s commissioners where its results change.',
   ].join(' ');
 }

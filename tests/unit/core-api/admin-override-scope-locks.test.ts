@@ -1,6 +1,7 @@
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, type AdminOverrideScope } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { lockScopeOfFacts, standingOverridesToWrite } from '../../../packages/core-api/src/modules/admin-overrides/scope-locks';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // The one lock a root admin's action and the feed's write of the same fact share (#3501): the scope
 // the fact policy table names for the fact, built from where the value is.
@@ -47,7 +48,7 @@ describe('the lock scope of override facts', () => {
 describe('AdminOverrideEntries.record under its lock', () => {
   it('refuses to record an entry of a fact the lock was not taken for, opening nothing', async () => {
     const open = jest.fn();
-    const entries = new AdminOverrideEntries({ overrides: { open, openMany: jest.fn(), closeByAdmin: jest.fn(), closeManyByAdmin: jest.fn() }, scopeLocks: { lock: async () => undefined } });
+    const entries = new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides: { open, openMany: jest.fn(), closeByAdmin: jest.fn(), closeManyByAdmin: jest.fn() }, scopeLocks: { lock: async () => undefined } });
     const lock = await entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId: 'event-1' });
 
     await expect(entries.record(lock, { fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: 'side-result-1' }, { refused: null, kind: AdminOverrideKind.FILL, supersedes: null, replaced: null }, { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' }, new Date()))

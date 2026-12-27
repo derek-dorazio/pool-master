@@ -25,6 +25,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -40,6 +41,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface SeasonFirstGameReadDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findCompetitionsAwaitingFirstGame' | 'recordFirstGame'>;
+  /** Whether a competition's Season is in a championship year that takes no change any more (#4017). */
+  years: ChampionshipYearFrozenRead;
   schedule: Pick<ProviderSeasonScheduleReader, 'listRegularSeasonGames'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlot'>;
   now: Clock;
@@ -47,7 +50,7 @@ interface SeasonFirstGameReadDeps {
 }
 
 /** What one read did for one competition. */
-type FirstGameReadOutcome = 'RECORDED' | 'WAITING' | 'NOT_FOUND';
+type FirstGameReadOutcome = 'RECORDED' | 'WAITING' | 'NOT_FOUND' | 'YEAR_CLOSED';
 
 /**
  * What the provider answered for one competition still without a first game (#3005): the games of
@@ -76,11 +79,16 @@ export class SeasonFirstGameRead {
     return reads;
   }
 
-  /** Records what `read` found: each competition's first game once it is completed, or its finding. */
+  /**
+   * Records what `read` found: each competition's first game once it is completed, or its finding.
+   * Neither for a Season whose championship year is closing or settled (#4017): YEAR_CLOSED.
+   */
   async write(sportLeagueId: string, reads: readonly FirstGameRead[]): Promise<FirstGameReadOutcome[]> {
     const outcomes: FirstGameReadOutcome[] = [];
     for (const { competition, found } of reads) {
-      outcomes.push(await this.writeFirstGame(sportLeagueId, competition, found));
+      outcomes.push(await this.deps.years.isFrozen({ sportLeagueSeasonId: competition.sportLeagueSeasonId })
+        ? 'YEAR_CLOSED'
+        : await this.writeFirstGame(sportLeagueId, competition, found));
     }
     return outcomes;
   }

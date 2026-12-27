@@ -5,7 +5,7 @@ import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/s
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaBackgroundJobRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -15,7 +15,7 @@ import { zAdminOverrideResponse, zErrorEnvelope, zSportEventResponse } from '@po
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
-import { createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes } from '../helpers';
+import { createTestUser, drainBackgroundJobs, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes, integrationOwners } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -122,6 +122,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings);
   const leagueEventsSync = new LeagueEventsSync({
+    years: integrationAdapters().championshipYears,
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { read: async () => [], write: async () => [] },
@@ -426,7 +427,7 @@ describe('Synced event creation', () => {
     /** The member's email of the move to `startsAt`, as its job records it, recorded `hoursAgo` before now. */
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const movedTo = new Date(startsAt);
-      const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
+      const { message } = await integrationOwners().email.emailMessages.record({
         templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
         about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, backgroundJobId: randomUUID(), startsAt: movedTo },
         recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
@@ -486,7 +487,7 @@ describe('Synced event creation', () => {
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SETL${suffix}`, name: `Settled League ${suffix}`, iconKey: 'TROPHY' } });
     const contest = await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Settled Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
     /** The members' email of a move to `startsAt`, as its job records it. */
-    const toldMembers = async (startsAt: Date) => new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record({
+    const toldMembers = async (startsAt: Date) => integrationOwners().email.emailMessages.record({
       templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
       about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: event.id, backgroundJobId: randomUUID(), startsAt },
       recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
@@ -545,7 +546,13 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
     const admin = await createTestUser({ isRootAdmin: true });
-    const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload });
+    // The app's own runner shares the job table with this test's: a write wakes it, so it is let finish
+    // before the next sweep, or it could claim the sync that sweep queues.
+    const patch = async (payload: Record<string, unknown>) => {
+      const answer = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload });
+      await drainBackgroundJobs();
+      return answer;
+    };
     const remove = (overrideId: string) => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/removal`, headers: withoutJsonBodyHeaders(admin.headers) });
     const overrides = () => prisma.adminOverride.findMany({ where: { sportEventId: event.id }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, heldFeedValueAt: true }, orderBy: { enteredAt: 'asc' } });
     const stored = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true, location: true } });

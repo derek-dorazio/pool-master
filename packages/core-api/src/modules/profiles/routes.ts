@@ -175,7 +175,7 @@ export function platformScoringProfilesModule(fastify: FastifyInstance, opts: Pl
       response: { 200: schemaRef('PlatformScoringProfileListResponse'), ...errors(401, 403) },
     },
     handler: async (): Promise<PlatformScoringProfileListResponse> => ({
-      platformScoringProfiles: (await platformScoringProfiles.list()).map(toPlatformScoringProfileDto),
+      platformScoringProfiles: (await platformScoringProfiles.list()).map(({ profile, sportLeagueCount }) => toPlatformScoringProfileDto(profile, sportLeagueCount)),
     }),
   });
 }
@@ -199,7 +199,7 @@ export function platformRatingProfilesModule(fastify: FastifyInstance, opts: Pla
       response: { 200: schemaRef('PlatformRatingProfileListResponse'), ...errors(401, 403) },
     },
     handler: async (): Promise<PlatformRatingProfileListResponse> => ({
-      platformRatingProfiles: (await platformRatingProfiles.list()).map(toPlatformRatingProfileDto),
+      platformRatingProfiles: (await platformRatingProfiles.list()).map(({ profile, sportLeagueCount }) => toPlatformRatingProfileDto(profile, sportLeagueCount)),
     }),
   });
 }
@@ -223,7 +223,7 @@ export function platformLockProfilesModule(fastify: FastifyInstance, opts: Platf
       response: { 200: schemaRef('PlatformLockProfileListResponse'), ...errors(401, 403) },
     },
     handler: async (): Promise<PlatformLockProfileListResponse> => ({
-      platformLockProfiles: (await platformLockProfiles.list()).map(toPlatformLockProfileDto),
+      platformLockProfiles: (await platformLockProfiles.list()).map(({ profile, sportLeagueCount }) => toPlatformLockProfileDto(profile, sportLeagueCount)),
     }),
   });
 }

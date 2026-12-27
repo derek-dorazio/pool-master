@@ -10,14 +10,15 @@ import {
   URL_SEGMENT_PATTERN,
   StartPrecision,
 } from '@poolmaster/shared/domain';
-import { PrismaEventPageRepository } from '../../../packages/core-api/src/adapters';
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
 import {
   cleanupTestData,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdapters } from '../helpers';
+  teardownIntegrationTests,
+  integrationAdapters,
+  integrationOwners,
+} from '../helpers';
 import { freshEventEdition, putEventInSlot, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -46,7 +47,7 @@ async function shownSlot(): Promise<{ sportLeagueId: string; sportLeagueCompetit
 
 describe('Seeded event pages', () => {
   it('seeds Championship Weekend with NFL Squares, primary, and the conference finals Clutch Card, shown with the conference championships slot, and no bracket, since a bracket is picked from the first round', async () => {
-    const pages = new PrismaEventPageRepository(getAppPrisma());
+    const pages = integrationAdapters().eventPageReader;
 
     const page = await pages.findByUrlSegments({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
     const offers = await pages.findOffers([page?.id ?? '']);
@@ -94,10 +95,10 @@ describe('Seeded event pages', () => {
   });
 });
 
-describe('PrismaEventPageRepository page reads', () => {
+describe('EventPageReader page reads', () => {
   it('reads a retired page with the address it redirects to, and null for an address with no page', async () => {
     const prisma = getPrisma();
-    const pages = new PrismaEventPageRepository(getAppPrisma());
+    const pages = integrationAdapters().eventPageReader;
     const target = await prisma.eventPage.create({ data: { urlSegment: `target-${randomUUID()}`, displayOrder: 998, ...(await shownSlot()) } });
     const retired = await prisma.eventPage.create({
       data: { urlSegment: `retired-${randomUUID()}`, displayOrder: 999, isActive: false, redirectToPageId: target.id, ...(await shownSlot()) },
@@ -122,10 +123,10 @@ describe('PrismaEventPageRepository page reads', () => {
   });
 
   it('reads no offers for no pages and no Season slots for no slot definitions', async () => {
-    const pages = new PrismaEventPageRepository(getAppPrisma());
+    const pages = integrationOwners().eventPages.eventPages;
 
     await expect(pages.findOffers([])).resolves.toEqual([]);
-    await expect(pages.findSlotsNotOver([], NOW)).resolves.toEqual([]);
+    await expect(integrationAdapters().sportEvents.findSlotsNotOver([], NOW)).resolves.toEqual([]);
   });
 });
 
@@ -179,7 +180,7 @@ describe('Event page offers', () => {
     try {
       await offer(1, true);
 
-      expect(await new PrismaEventPageRepository(getAppPrisma()).findOffers([page.id])).toEqual([]);
+      expect(await integrationOwners().eventPages.eventPages.findOffers([page.id])).toEqual([]);
     } finally {
       await remove();
     }
@@ -197,7 +198,7 @@ describe('Event page offers', () => {
     try {
       await prisma.eventPageOffer.create({ data: { eventPageId: page.id, templateId: template.id, sortOrder: 1, isPrimary: true } });
 
-      expect(await new PrismaEventPageRepository(getAppPrisma()).findOffers([page.id])).toEqual([]);
+      expect(await integrationOwners().eventPages.eventPages.findOffers([page.id])).toEqual([]);
     } finally {
       await prisma.eventPage.delete({ where: { id: page.id } });
       await prisma.sportLeagueCompetitionSlot.deleteMany({ where: { sportLeagueId: switchedOff.id } });
@@ -225,7 +226,7 @@ describe('PrismaEventPageRepository.findActiveOfEvents', () => {
   const removePages = (made: Awaited<ReturnType<typeof pagesWithEvents>>) => getPrisma().eventPage.deleteMany({ where: { id: { in: made.map(({ page }) => page.id) } } });
 
   it('answers the active pages showing a slot of one of the events, in display order, not a retired page or another event\'s, and none for no events', async () => {
-    const pages = new PrismaEventPageRepository(getAppPrisma());
+    const pages = integrationOwners().eventPages.eventPages;
     const made = await pagesWithEvents(4);
     const [first, second, retired] = made.map((each) => expectDefined(each));
     try {
@@ -249,7 +250,7 @@ describe('PrismaEventPageRepository.findActiveOfEvents', () => {
           all.push(...made);
           return made.map(({ eventId }) => eventId);
         },
-        call: (eventIds) => new PrismaEventPageRepository(getAppPrisma()).findActiveOfEvents(eventIds),
+        call: (eventIds) => integrationOwners().eventPages.eventPages.findActiveOfEvents(eventIds),
         rowsShown: (found) => found.length,
       });
     } finally {
@@ -258,7 +259,7 @@ describe('PrismaEventPageRepository.findActiveOfEvents', () => {
   });
 });
 
-describe('PrismaEventPageRepository.findSlotsNotOver', () => {
+describe('PrismaSportEventRepository.findSlotsNotOver', () => {
   it('reads each slot definition asked for in one read, in the order asked: the event under way first, then the rest soonest first, leaving out finished ones and other definitions', async () => {
     const prisma = getPrisma();
     const { sportLeagueId } = await freshEventEdition(prisma);
@@ -279,7 +280,7 @@ describe('PrismaEventPageRepository.findSlotsNotOver', () => {
     await make(other, `${key} other 2027`, 2027, SportEventStatus.SCHEDULED, '2027-01-10T12:00:00.000Z');
     const unasked = await keyedSlotDefinitionId(prisma, sportLeagueId, `${key}_EMPTY`);
 
-    const slots = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([other, asked, unasked], NOW);
+    const slots = await integrationAdapters().sportEvents.findSlotsNotOver([other, asked, unasked], NOW);
 
     expect(slots.map((each) => each.map((slot) => [slot.name, slot.championshipYear]))).toEqual([
       [[`${key} other 2027`, 2027]],
@@ -289,7 +290,7 @@ describe('PrismaEventPageRepository.findSlotsNotOver', () => {
   });
 });
 
-describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dates and status, never its event\'s (#2623)', () => {
+describe('PrismaSportEventRepository.findSlotsNotOver dates a slot by its own dates and status, never its event\'s (#2623)', () => {
   /** A one-event postseason: the event starts with Wild Card weekend and is under way. */
   async function postseasonEvent(prisma: ReturnType<typeof getPrisma>, championshipYear: number) {
     return createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear })), status: SportEventStatus.IN_PROGRESS, name: `Playoffs ${championshipYear} ${randomUUID()}`, slots: [{ startsAt: new Date(`${championshipYear}-01-09T18:00:00.000Z`) }] });
@@ -303,7 +304,7 @@ describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dat
     const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId, { isTestData: false });
     await dateSyncedSlot(prisma, seasonSlotId, { startsAt: new Date('2031-01-25T20:00:00.000Z'), endsAt: new Date('2031-01-26T03:00:00.000Z') });
 
-    const [slots] = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([definitionId], new Date('2031-01-11T12:00:00.000Z'));
+    const [slots] = await integrationAdapters().sportEvents.findSlotsNotOver([definitionId], new Date('2031-01-11T12:00:00.000Z'));
 
     expect(slots).toEqual([expect.objectContaining({
       seasonSlotId,
@@ -327,7 +328,7 @@ describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dat
     const started = await slotOf(2032, { status: 'IN_PROGRESS', startsAt: new Date('2032-01-24T20:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2032-01-25T03:00:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME });
     const finished = await slotOf(2031, { status: 'COMPLETED', startsAt: new Date('2031-01-25T20:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2031-01-26T03:00:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME });
 
-    const [slots] = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([definitionId], new Date('2032-01-24T21:00:00.000Z'));
+    const [slots] = await integrationAdapters().sportEvents.findSlotsNotOver([definitionId], new Date('2032-01-24T21:00:00.000Z'));
 
     expect(expectDefined(slots).map((slot) => [slot.seasonSlotId, slot.startDate, slot.endDate, slot.hasStarted])).toEqual([
       [started, new Date('2032-01-24T20:00:00.000Z'), new Date('2032-01-25T03:00:00.000Z'), true],

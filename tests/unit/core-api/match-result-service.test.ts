@@ -22,6 +22,7 @@ import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { recordingDerivations } from '../../support/event-derivations';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { MatchResultApply } from '@poolmaster/shared/db';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -198,7 +199,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     return store.addToField(event.id, team.id, { seedNumber: index + 1 });
   });
   let sequence = 0;
-  const brackets = bracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -237,7 +238,7 @@ async function week() {
   const [bills, jets, chiefs, raiders] = ['Bills', 'Jets', 'Chiefs', 'Raiders'].map((name) =>
     store.addToField(event.id, store.addParticipant(sportRow.id, name, { participantType: 'TEAM' }).id));
   let sequence = 0;
-  const brackets = bracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),

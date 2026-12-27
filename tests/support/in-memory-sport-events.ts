@@ -93,6 +93,7 @@ import type {
   ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { sportRowKeys } from './sport-rows';
+import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -209,6 +210,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
         return row;
   };
   const entries = new AdminOverrideEntries({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     overrides: {
       open,
       openMany: async (many) => { for (const entry of many) await open(entry); },
@@ -824,6 +826,12 @@ export class InMemorySportEvents {
       ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
       findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
       findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
+      countNamingTierProfiles: unexercised('SportLeagueRepository.countNamingTierProfiles'),
+      countNamingPricingProfiles: unexercised('SportLeagueRepository.countNamingPricingProfiles'),
+      countNamingScoringProfiles: unexercised('SportLeagueRepository.countNamingScoringProfiles'),
+      countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
+      countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
+      findAddresses: unexercised('SportLeagueRepository.findAddresses'),
     };
   }
 
@@ -885,6 +893,7 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findPickTiming: unexercised('SportEventRepository.findPickTiming'),
       findLinks: unexercised('SportEventRepository.findLinks'),
+      findSlotsNotOver: unexercised('SportEventRepository.findSlotsNotOver'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
@@ -1280,6 +1289,7 @@ export class InMemorySportEvents {
         this.tierRows = this.tierRows.filter((row) => !removed.has(row.id));
       },
       // The fake keeps team (FIELD) sets only.
+      countSlotsNamingTierProfile: unexercised('SportEventSlotTierRepository.countSlotsNamingTierProfile'),
       countValuations: async (sportEventSlotIds, setKinds) => this.tierRows
         .filter((row) => setKinds.includes(TierSetKind.FIELD) && sportEventSlotIds.includes(row.sportEventSlotId))
         .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id && this.field.some((row) => row.id === valuation.sportEventParticipantId && isInField(row))).length }))
@@ -1309,10 +1319,10 @@ export class InMemorySportEvents {
   }
 
   /** The pricing profile each sport league names, by league id. */
-  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'> {
+  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'> {
     return {
       findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformPricingProfiles, sportLeagueId, 'platformPricingProfileId'),
-      findById: async (id) => this.platformPricingProfiles.find((row) => row.id === id) ?? null,
+      exists: async (id) => this.platformPricingProfiles.some((row) => row.id === id),
     };
   }
 
@@ -1414,6 +1424,7 @@ export class InMemorySportEvents {
         }
         this.slotPricings.set(slot.id, { ...pricing });
       },
+      countSlotsNamingPricingProfile: unexercised('SportEventSlotParticipantValuationRepository.countSlotsNamingPricingProfile'),
       findTierKeysAndPrices: async (valuationIds) => this.valuationRows
         .filter((row) => valuationIds.includes(row.id))
         .map((row) => ({ id: row.id, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),

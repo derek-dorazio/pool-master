@@ -45,8 +45,8 @@ export class GolfRoundEntry {
    * note: 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one, 409 ADMIN_OVERRIDE_SAME_AS_FEED when the
    * round sent is the one the golfer holds; 422 ROUND_VALUE_FEED_ONLY for a cut or a finish time,
    * which are not part of the round's fact and so only the feed writes them, on any event; 409
-   * ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only contests of a closed championship
-   * year (`AdminEntryConsequences`). 404 EVENT_NOT_FOUND for no such event. Answers what the entry
+   * CHAMPIONSHIP_YEAR_CLOSED once the event's championship year is closing or settled
+   * (`AdminOverrideEntries.lockFor`). 404 EVENT_NOT_FOUND for no such event. Answers what the entry
    * did to a settled slot; null where it reached none.
    * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */

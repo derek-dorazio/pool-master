@@ -12,7 +12,7 @@ import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationAdapters, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationAdapters, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -29,6 +29,8 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
 import { selectSyncProvider } from '../../support/league-sync';
+import { beginClosingYearOf } from '../../support/championship-years';
+import { seedEvent } from '../contracts/postgres-rows';
 import { reopenChampionshipYears } from '../../support/teardown-writes';
 
 /** When the seeded final contests completed: settlement sets the time with the move to Final. */
@@ -118,7 +120,7 @@ const closer = (now: Date) => calledVia(new ChampionshipYearCloseService({
   cupContests: integrationAdapters().championships,
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => now,
-}), viaJobHandler);
+}), viaJobUnit);
 
 /** The year in review jobs queued for the league's years (#2666). */
 async function yearReviewJobs(leagueId: string): Promise<Array<{ payload: unknown }>> {
@@ -421,7 +423,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
         .resolves.toBe(DISCARD_BACKGROUND_JOB);
 
       await getPrisma().contest.update({ where: { id: live.id }, data: { status: 'COMPLETED', settledAt: FINAL_AT } });
-      await asWriteRoute(() => expect(check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })).resolves.toEqual({ changedCount: 1, result: { championshipYear: YEAR + 2, outcome: 'CLOSING_LEAGUES' } }));
+      await asWriteRoute(() => expect(check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })).resolves.toEqual({ changedCount: 2, result: { championshipYear: YEAR + 2, outcome: 'CLOSING_LEAGUES' } }));
       // The year end still waits: none is queued twice, and the run leaves no row.
       await expect(expectSecondRunWritesNothing(() => asJobUnit(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
@@ -431,17 +433,54 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     });
   });
 
-  it('[leaves-others] PrismaChampionshipYearRepository.settle (PrismaChampionshipYearRepository.moveStatus) settles a year once and never moves a settled year, which the check then no longer reads, leaving another open year open', async () => {
+  it('[leaves-others] PrismaChampionshipYearRepository.settle and startClosing (PrismaChampionshipYearRepository.moveStatus) move a year OPEN, CLOSING, SETTLED one step at a time and never back, leaving another open year open', async () => {
     const repo = new PrismaChampionshipYearRepository(getAppPrisma());
     await footballYear(YEAR + 1);
     await footballYear(YEAR + 2);
+    const rowOf = (year: number) => getPrisma().championshipYear.findUniqueOrThrow({ where: { id: year }, select: { status: true, settledAt: true } });
 
-    await expect(repo.findOpenYears()).resolves.toContain(YEAR + 1);
-    await asWriteRoute(() => expect(repo.settle(YEAR + 1, AFTER_SETTLE)).resolves.toBe(true));
+    // An OPEN year is not settled straight away: its leagues copy it while it is CLOSING.
+    await expect(asJobUnit(() => repo.settle(YEAR + 1, AFTER_SETTLE))).resolves.toBe(false);
+    await expect(asJobUnit(() => repo.startClosing(YEAR + 1))).resolves.toBe(true);
+    await expect(asJobUnit(() => repo.startClosing(YEAR + 1))).resolves.toBe(false);
+    expect(await rowOf(YEAR + 1)).toEqual({ status: 'CLOSING', settledAt: null });
+    // The hourly check still reads a CLOSING year, until every league has closed it.
+    await expect(repo.findUnsettledYears()).resolves.toEqual(expect.arrayContaining([YEAR + 1, YEAR + 2]));
+
+    await expect(asJobUnit(() => repo.settle(YEAR + 1, AFTER_SETTLE))).resolves.toBe(true);
     await expect(asJobUnit(() => repo.settle(YEAR + 1, new Date('2088-03-01T00:00:00.000Z')))).resolves.toBe(false);
-    expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR + 1 }, select: { status: true, settledAt: true } })).toEqual({ status: 'SETTLED', settledAt: AFTER_SETTLE });
-    await expect(repo.findOpenYears()).resolves.not.toContain(YEAR + 1);
-    expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR + 2 }, select: { status: true, settledAt: true } })).toEqual({ status: 'OPEN', settledAt: null });
+    await expect(asJobUnit(() => repo.startClosing(YEAR + 1))).resolves.toBe(false);
+    expect(await rowOf(YEAR + 1)).toEqual({ status: 'SETTLED', settledAt: AFTER_SETTLE });
+    await expect(repo.findUnsettledYears()).resolves.not.toContain(YEAR + 1);
+    expect(await rowOf(YEAR + 2)).toEqual({ status: 'OPEN', settledAt: null });
+  });
+
+  it('PrismaChampionshipYearRepository.isFrozen and findFrozenPlaces answer one event\'s, slot\'s and Season\'s year alike: not while it is OPEN, frozen once CLOSING or SETTLED, never for another year or a place that is gone', async () => {
+    const repo = new PrismaChampionshipYearRepository(getAppPrisma());
+    const event = { id: await seedEvent({ championshipYear: YEAR + 4 }) };
+    const { sportLeagueSeasonId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeasonId: true } });
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const other = await footballYear(YEAR + 3);
+    const gone = randomUUID();
+    const answers = async () => {
+      const places = await repo.findFrozenPlaces({ sportEventIds: [event.id, gone], seasonSlotIds: [seasonSlotId, other.superBowl.seasonSlotId], sportLeagueSeasonIds: [sportLeagueSeasonId, other.sportLeagueSeasonId] });
+      return {
+        one: [await repo.isFrozen({ sportEventId: event.id }), await repo.isFrozen({ seasonSlotId }), await repo.isFrozen({ sportLeagueSeasonId })],
+        others: [await repo.isFrozen({ sportEventId: gone }), await repo.isFrozen({ seasonSlotId: other.superBowl.seasonSlotId }), await repo.isFrozen({ sportLeagueSeasonId: other.sportLeagueSeasonId })],
+        together: [[...places.sportEventIds], [...places.seasonSlotIds], [...places.sportLeagueSeasonIds]],
+      };
+    };
+    const frozen = { one: [true, true, true], others: [false, false, false], together: [[event.id], [seasonSlotId], [sportLeagueSeasonId]] };
+
+    const open = await answers();
+    const year = await beginClosingYearOf(getPrisma(), event.id);
+    const closing = await answers();
+    await asJobUnit(() => repo.settle(year, AFTER_SETTLE));
+    const settled = await answers();
+
+    expect(open).toEqual({ one: [false, false, false], others: [false, false, false], together: [[], [], []] });
+    expect([closing, settled]).toEqual([frozen, frozen]);
+    await expect(repo.findFrozenPlaces({ sportEventIds: [], seasonSlotIds: [], sportLeagueSeasonIds: [] })).resolves.toEqual({ sportEventIds: new Set(), seasonSlotIds: new Set(), sportLeagueSeasonIds: new Set() });
   });
 });
 

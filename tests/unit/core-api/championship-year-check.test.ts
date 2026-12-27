@@ -1,5 +1,5 @@
 /**
- * The CHECK_CHAMPIONSHIP_YEAR job (#2922): one OPEN year's check, which reads the year again when
+ * The CHECK_CHAMPIONSHIP_YEAR job (#2922): one unsettled year's check, which reads the year again when
  * it runs and is not yet due, waits on its contests, queues its leagues' year ends, or settles it.
  * The repository is an in-memory stand-in for its port; its reads are tested against Postgres.
  */
@@ -13,7 +13,7 @@ import { endOfAnswer } from '../../support/job-answers';
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
 
-type CheckReads = Pick<ChampionshipYearRepository, 'readSettleSeasons' | 'findUnfinishedContests' | 'findLeaguesToClose' | 'settle'>;
+type CheckReads = Pick<ChampionshipYearRepository, 'readSettleSeasons' | 'findUnfinishedContests' | 'findLeaguesToClose' | 'startClosing' | 'settle'>;
 
 /** A 2026 contest not yet final. */
 function unfinished(id: string, leagueId: string, sportLeagueId: string): ChampionshipYearUnfinishedContest {
@@ -25,6 +25,8 @@ function build(years: Partial<CheckReads>, written: (requests: readonly Backgrou
   const raised: string[] = [];
   const resolveCalls: string[][] = [];
   const settled: number[] = [];
+  /** The year moves made, in order (#4017). */
+  const moves: string[] = [];
   const repo: CheckReads = {
     readSettleSeasons: async (askedYears) => new Map(askedYears.map((year) => [
       year,
@@ -32,7 +34,8 @@ function build(years: Partial<CheckReads>, written: (requests: readonly Backgrou
     ])),
     findUnfinishedContests: async () => [],
     findLeaguesToClose: async () => [],
-    settle: async (year) => { settled.push(year); return true; },
+    startClosing: async (year) => { moves.push(`CLOSING:${year}`); return true; },
+    settle: async (year) => { moves.push(`SETTLED:${year}`); settled.push(year); return true; },
     ...years,
   };
   const check = new ChampionshipYearCheck({
@@ -49,7 +52,7 @@ function build(years: Partial<CheckReads>, written: (requests: readonly Backgrou
     await check.checkJobYear(payload),
     async (requests) => { queued.push(...requests); return written(requests); },
   );
-  return { check: { checkJobYear, checkYear: (year: number) => check.checkYear(year) }, queued, raised, resolveCalls, settled };
+  return { check: { checkJobYear, checkYear: (year: number) => check.checkYear(year) }, queued, raised, resolveCalls, settled, moves };
 }
 
 describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
@@ -68,6 +71,27 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
 
     await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect({ queued, raised, resolveCalls, settled }).toEqual({ queued: [], raised: [], resolveCalls: [], settled: [] });
+  });
+
+  it('moves the year to CLOSING before its leagues\' year ends are queued, and straight on to SETTLED where no league has a contest in it', async () => {
+    const leagues = build({ findLeaguesToClose: async () => ['league-1'] });
+    const none = build({});
+
+    await leagues.check.checkJobYear({ championshipYear: 2026 });
+    await none.check.checkJobYear({ championshipYear: 2026 });
+
+    expect(leagues.moves).toEqual(['CLOSING:2026']);
+    expect(none.moves).toEqual(['CLOSING:2026', 'SETTLED:2026']);
+  });
+
+  it('leaves a year OPEN while its settle date has not come or a contest in it is not final, so a correction still counts', async () => {
+    const early = build({ readSettleSeasons: async () => new Map([[2026, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2027-02-19T00:00:00.000Z'), statCorrectionHours: 48 }]]]) });
+    const waiting = build({ findUnfinishedContests: async () => [unfinished('pool-1', 'league-1', 'nfl')] });
+
+    await early.check.checkJobYear({ championshipYear: 2026 });
+    await waiting.check.checkJobYear({ championshipYear: 2026 });
+
+    expect([early.moves, waiting.moves]).toEqual([[], []]);
   });
 
   it('raises one waiting finding per sport league of the contests still not final, queues and settles nothing, and leaves no row: the finding is the record', async () => {
@@ -103,7 +127,7 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
   it('queues one year end per league still to close, held to one waiting per league and year, in one insert, and settles nothing yet', async () => {
     const { check, queued, settled } = build({ findLeaguesToClose: async () => ['league-1', 'league-2'] });
 
-    await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toEqual({ changedCount: 2, result: { championshipYear: 2026, outcome: 'CLOSING_LEAGUES' } });
+    await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toEqual({ changedCount: 3, result: { championshipYear: 2026, outcome: 'CLOSING_LEAGUES' } });
     expect(queued).toEqual([
       expect.objectContaining({ type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR, payload: { leagueId: 'league-1', championshipYear: 2026 }, dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:league-1:2026' }),
       expect.objectContaining({ payload: { leagueId: 'league-2', championshipYear: 2026 }, dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:league-2:2026' }),
@@ -111,15 +135,15 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
     expect(settled).toEqual([]);
   });
 
-  it('leaves no row when every league\'s year end is already waiting: the check queued nothing new', async () => {
-    const { check, settled } = build({ findLeaguesToClose: async () => ['league-1', 'league-2'] }, () => 0);
+  it('leaves no row when the year is already CLOSING and every league\'s year end is already waiting: the check changed nothing', async () => {
+    const { check, settled } = build({ startClosing: async () => false, findLeaguesToClose: async () => ['league-1', 'league-2'] }, () => 0);
 
     await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect(settled).toEqual([]);
   });
 
   it('leaves no row for a year already settled: the settle changes nothing', async () => {
-    const { check } = build({ settle: async () => false });
+    const { check } = build({ startClosing: async () => false, settle: async () => false });
 
     await expect(check.checkJobYear({ championshipYear: 2026 })).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
@@ -132,6 +156,7 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
         readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
         findUnfinishedContests: async () => [],
         findLeaguesToClose: async () => [],
+        startClosing: async () => true,
         settle: async () => true,
       },
       jobs: { request: (type, payload) => ({ type, payload, start: { trigger: JobTrigger.SCHEDULE } }) },

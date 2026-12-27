@@ -8,6 +8,7 @@ import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../../support/admin-entry-consequences';
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { SeriesFormat, SlotKind, SlotPairing, type SportEventRound } from '@poolmaster/shared/domain';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's round for one golfer (#3284): on every event, a test event included (#3870), a
 // correction over the feed, or a fill where it sent none, with one
@@ -68,7 +69,7 @@ function entry({ isTest = false, fed = !isTest, stored = true, consequence = NOT
     },
     fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     eventRounds: { findByNumber: async (_sportEventId, roundNumber) => (roundNumber === ROUND_ONE.roundNumber ? ROUND_ONE : null) },
     consequences: settled.consequences,
     now: () => NOW,
@@ -128,7 +129,7 @@ describe('GolfRoundEntry', () => {
   });
 
   it('asks the settled-slot step about the round\'s own Season slot before it writes, and answers what the entry did (#3284)', async () => {
-    const resettle = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
+    const resettle = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
     const { golfRoundEntry, asked } = entry({ consequence: resettle });
 
     await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE })).resolves.toEqual(resettle);

@@ -18,6 +18,7 @@ import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squ
 import { expectDefined } from '../../support/expect-defined';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
+import { NO_CLOSED_YEARS } from '../../support/open-championship-years';
 
 /**
  * Team use cases — list, read, create, rename and re-icon, inactivate, add and remove owners —
@@ -46,7 +47,7 @@ function leagueWithTwoTeams(standings: Pick<ContestEntryStandingRepository, 'cou
   const owner = world.addUser({ firstName: 'Olive', lastName: 'Owner' });
   const { squad: commissionerSquad } = world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   const { squad: ownerSquad } = world.addMember({ league, user: owner });
-  const service = new SquadService({ now: () => new Date(),
+  const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
     squads: world.squads,
     squadMemberships: world.squadMemberships,
     leagueMemberships: world.memberships,

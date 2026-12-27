@@ -12,6 +12,7 @@ import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066, #3281):
 // written through the kickoff's owner, with an AdminOverride on the Game saying whose it is and why.
@@ -65,7 +66,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     bracket: { updateMatch },
     games: { applySync },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     domainEvents: testDomainEvents(),
     now: () => NOW,
   }), viaAdmin());

@@ -90,6 +90,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
 import { handFactSourceOf } from './admin-entry-source';
 import { VALUATION_FACTS, ValuationOverrides } from './valuation-overrides';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** One field row's place in a tier. */
 export interface TierPlacement {
@@ -250,6 +251,8 @@ export async function seasonPoolValues<Request extends SeasonPoolRequest>(
 }
 
 export interface SportEventTierServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   /** Its events, and their field versions, which every valuation write moves (#3688). */
   sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged'>;
   tiers: SportEventSlotTierRepository;
@@ -266,7 +269,7 @@ export interface SportEventTierServiceDeps {
   /** The event's sport league's tier profile (#1844), the layout auto-tiering fills. */
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   /** The event's sport league's pricing profile (#1844), which prices a synced field never priced before. */
-  platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'>;
+  platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'>;
   /** The clock a slot's lock is judged passed by (#3078): a locked slot's set is fixed. */
   now: Clock;
   /**
@@ -594,7 +597,8 @@ export class SportEventTierService {
    */
   async autoAssignTiers(input: { sportEventId: string; seasonSlotId?: string; tierSize?: number }): Promise<SportEventTierGroup[]> {
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
-    if (input.tierSize !== undefined && (await this.requirePlatformTierProfile(event)).type === TierProfileType.RANGES) {
+    const profile = await this.requirePlatformTierProfile(event);
+    if (input.tierSize !== undefined && profile.type === TierProfileType.RANGES) {
       throw new SportEventError(
         `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`,
         'TIER_SIZE_NOT_FOR_RANGES',
@@ -603,7 +607,7 @@ export class SportEventTierService {
     }
     // The field is read once: placing it writes only valuations, so the answer reads the same rows.
     const field = await this.deps.field.findBySportEvent(event.id);
-    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize })) await this.fieldVersions.record([slot.sportEventId]);
+    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize, profile })) await this.fieldVersions.record([slot.sportEventId]);
     return (await this.getEffectiveTiersAndValuations(input.sportEventId, field, { seasonSlotId: slot.seasonSlotId })).tiers;
   }
 
@@ -611,16 +615,17 @@ export class SportEventTierService {
    * `autoAssignTiers`' placement, for a set already checked editable. `unordered` says what a field
    * with none of the profile's order values does: the button refuses it (409), while a tier list
    * save, which only places again what it can, leaves the field as it is. `standing`: the event's
-   * standing tier and price overrides, read under its lock as the write began.
+   * standing tier and price overrides, read under its lock as the write began. `profile`: the
+   * tier profile of the event's league, which the caller reads.
    */
-  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<boolean> {
-    const { tierSize } = options;
+  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number; profile: PlatformTierProfile }): Promise<boolean> {
+    const { tierSize, profile } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no tiers yet');
       return false;
     }
-    const [profile, knockedOut] = await Promise.all([this.requirePlatformTierProfile(event), this.knockedOutEntering(event.id, slot)]);
+    const knockedOut = await this.knockedOutEntering(event.id, slot);
     const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
     if (order === 'NO_FIELD') {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no active field participants');
@@ -700,7 +705,7 @@ export class SportEventTierService {
     // next Auto-assign tiers or field sync places again. A field with no order is left as it is.
     const closed = new Set(dropped.map(({ overrideId }) => overrideId));
     const field = await this.deps.field.findBySportEvent(event.id);
-    await this.placeFieldInTiers(event, slot, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE' });
+    await this.placeFieldInTiers(event, slot, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE', profile: await this.requirePlatformTierProfile(event) });
     return (await this.getEffectiveTiersAndValuations(input.sportEventId, field, { seasonSlotId: slot.seasonSlotId })).tiers;
   }
 
@@ -838,8 +843,7 @@ export class SportEventTierService {
     if (problem) {
       throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
     }
-    const startedFrom = await this.deps.platformPricingProfiles.findById(pricing.platformPricingProfileId);
-    if (!startedFrom) {
+    if (!(await this.deps.platformPricingProfiles.exists(pricing.platformPricingProfileId))) {
       throw new SportEventError(`Pricing profile ${pricing.platformPricingProfileId} was not found.`, 'PLATFORM_PRICING_PROFILE_NOT_FOUND', 404);
     }
     const [{ sources }, knockedOut] = await Promise.all([this.requirePlatformPricingProfile(event), this.knockedOutEntering(sportEventId, slot)]);
@@ -1163,9 +1167,10 @@ export class SportEventTierService {
     return { ...(await this.requireEditable(sportEventId, seasonSlotId)), standing };
   }
 
-  /** The set's editable check, under the event's lock. */
+  /** The set's editable check, under the event's lock. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017). */
   private async requireEditable(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
+    await requireYearOpen(this.deps.years, { sportEventId });
     try {
       assertTierSetEditable(event, slot, this.deps.now());
     } catch (error) {

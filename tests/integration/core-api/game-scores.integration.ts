@@ -58,7 +58,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
-import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
+import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -270,6 +270,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
     result,
     scope,
     {
+      years: integrationAdapters().championshipYears,
       now: () => new Date(),
       ports: integrationAdapters(),
       ...from,
@@ -1183,8 +1184,9 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_slots', 2],
       // The event's lock, taken first, before the event's status is read (#3005), and the event's read;
       // the batch's read of its standing overrides (#3501) asks for the lock again, which the unit
-      // already holds, so that sends nothing (#3731).
-      ['SELECT sport_events', 3],
+      // already holds, so that sends nothing (#3731). And whether the event's championship year still
+      // takes a change (#4017), one joined statement.
+      ['SELECT sport_events', 4],
       ['SELECT sport_league_competition_slots', 2],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
       ['SELECT sport_league_competitions', 1],
@@ -2045,11 +2047,11 @@ describe('period scores from the feed (#2476)', () => {
           action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
           removal: AdminOverrideRemoval.SYNCS_FEED,
           feedValue: expect.anything(),
-          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 } },
         });
         expect(settled.yearClosed).toBe(false);
         // The same counts a root admin's Re-settle of the slot answers: one filter, the Re-settle job's.
-        expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 } });
         expect(removal.statusCode).toBe(200);
         // A correction's value changes when the feed's sync writes it, which queues its Re-settle then: the removal leaves none waiting.
         expect(removal.json<AdminOverrideActionResponse>()).toMatchObject({ consequence: consequenceOf(settled, ProviderSyncFindingAction.REMOVE_OVERRIDE), resettleQueued: null });
@@ -2078,7 +2080,7 @@ describe('period scores from the feed (#2476)', () => {
           removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE,
           feedValue: before.heldFeedValue,
           feedValueAt: expectDefined(heldAt, 'when the feed sent the held set').toISOString(),
-          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 } },
         });
         expect(removal.statusCode).toBe(200);
         const answer = removal.json<AdminOverrideActionResponse>();
@@ -2259,9 +2261,9 @@ describe('period scores from the feed (#2476)', () => {
         const offered = consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE);
         expect(offered).toEqual({
           action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, contestCount: null,
-          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 } },
         });
-        expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 } });
         expect(removal.statusCode).toBe(200);
         const answer = removal.json<AdminOverrideActionResponse>();
         expect(answer.consequence).toEqual(offered);
@@ -2270,15 +2272,33 @@ describe('period scores from the feed (#2476)', () => {
         expect(answer.resettleQueued).toEqual({ seasonSlotId, dueAt: expect.any(String) });
       });
 
-      it('offers no change of a settled value whose every contest is in a championship year its league closed, on the override\'s read and its Findings row alike, and refuses one with 409 ADMIN_OVERRIDE_YEAR_CLOSED, changing nothing', async () => {
+      it('refuses a removal its read offered before the championship year began to close with 409 CHAMPIONSHIP_YEAR_CLOSED, changing nothing and queueing no Re-settle', async () => {
+        const { event, externalId, teamId, matches, admin, enterThreeQuarters, overrides } = await gameInPlay();
+        await drawnSquaresOnGameOne(event.id, matches);
+        await enterThreeQuarters();
+        await publish(externalId, [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 30, awayScore: 27 }]);
+        await drainBackgroundJobs();
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        const offered = (await read(admin, overrideId)).actions.map((each) => each.action);
+        const before = await overrides();
+        await beginClosingYearOf(getPrisma(), event.id);
+
+        const removal = await act(admin, overrideId, 'removal');
+
+        expect(offered).toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CHAMPIONSHIP_YEAR_CLOSED']);
+        expect(await overrides()).toEqual(before);
+        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS } })).toBe(0);
+      });
+
+      it('offers no change of a value once its championship year has begun to close, on the override\'s read and its Findings row alike, and refuses one with 409 CHAMPIONSHIP_YEAR_CLOSED, changing nothing', async () => {
         const { event, externalId, teamId, matches, admin, enterThreeQuarters, overrides } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
-        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await drawnSquaresOnGameOne(event.id, matches);
         await enterThreeQuarters();
         const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
-        const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
+        await beginClosingYearOf(getPrisma(), event.id);
         const before = await overrides();
 
         const closed = await read(admin, overrideId);
@@ -2289,7 +2309,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(closed.yearClosed).toBe(true);
         expect(closed.actions.map((each) => each.action)).toEqual([ProviderSyncFindingAction.KEEP_OVERRIDE]);
         expect(row.actions).toEqual(closed.actions.map((each) => each.action));
-        expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_YEAR_CLOSED']);
+        expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CHAMPIONSHIP_YEAR_CLOSED']);
         expect(await overrides()).toEqual(before);
       });
 
@@ -2304,7 +2324,7 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(entered.statusCode).toBe(200);
         const { entry } = zSaveGameSideLineResponse.parse(entered.json());
-        expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 } });
         const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
         expect(queued).toEqual([{ runAt: new Date(expectDefined(entry.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
       });
@@ -2321,39 +2341,37 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(entered.statusCode).toBe(200);
         const { entry } = zSaveGameSideLineResponse.parse(entered.json());
-        expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 } });
         expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' } })).toBe(1);
       });
 
-      it('refuses a side\'s line on an event past its correction window whose settled Game\'s every contest is in a closed championship year with 409 ADMIN_OVERRIDE_YEAR_CLOSED, the limit on a root admin\'s correction, writing nothing (#3798)', async () => {
+      it('refuses a side\'s line on an event past its correction window once its championship year has begun to close with 409 CHAMPIONSHIP_YEAR_CLOSED, the limit on a root admin\'s correction, writing nothing (#3798)', async () => {
         const { event, externalId, teamId, matches, enter, pointsOf, overrides } = await gameInPlay();
-        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await drawnSquaresOnGameOne(event.id, matches);
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
         await pastItsSyncWindow(event.id);
-        const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
+        await beginClosingYearOf(getPrisma(), event.id);
         const pointsBefore = await pointsOf(HOME_SIDE);
 
         const refused = await enter(HOME_SIDE, ADMIN_HOME);
 
-        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_YEAR_CLOSED']);
+        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CHAMPIONSHIP_YEAR_CLOSED']);
         expect(await pointsOf(HOME_SIDE)).toEqual(pointsBefore);
         expect(await overrides()).toEqual([]);
       });
 
-      it('refuses a side\'s line on a settled Game whose every contest is in a championship year its league closed with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is, writing nothing (#3284)', async () => {
+      it('refuses a side\'s line on a settled Game once its championship year has begun to close with 409 CHAMPIONSHIP_YEAR_CLOSED, as removing an override is, writing nothing (#3284)', async () => {
         const { event, externalId, teamId, matches, enter, pointsOf, overrides } = await gameInPlay();
-        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await drawnSquaresOnGameOne(event.id, matches);
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
-        const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
+        await beginClosingYearOf(getPrisma(), event.id);
         const pointsBefore = await pointsOf(HOME_SIDE);
 
         const refused = await enter(HOME_SIDE, ADMIN_HOME);
 
-        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_YEAR_CLOSED']);
+        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CHAMPIONSHIP_YEAR_CLOSED']);
         expect(await pointsOf(HOME_SIDE)).toEqual(pointsBefore);
         expect(await overrides()).toEqual([]);
       });
@@ -2372,7 +2390,7 @@ describe('period scores from the feed (#2476)', () => {
         const putBack = await act(admin, overrideId, 'put-back', 'The feed has the wrong quarters.');
 
         const offered = consequenceOf(before, ProviderSyncFindingAction.PUT_VALUE_BACK);
-        expect(offered).toMatchObject({ automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } });
+        expect(offered).toMatchObject({ automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 } } });
         expect(putBack.statusCode).toBe(200);
         const answer = putBack.json<AdminOverrideActionResponse>();
         expect(answer.consequence).toEqual(offered);
@@ -2418,7 +2436,8 @@ describe('period scores from the feed (#2476)', () => {
           rowsShown: (response) => response.json<AdminOverrideResponse>().adminOverride.actions.length,
           // Two of them how a removal brings the feed's value back (#3502): the event's sync state, and
           // the feed scope Sync now's check reads the provider and the event's id there by, each one joined statement.
-          statements: 17,
+          // Two more whether the event's championship year still takes a change (#4017): what the override offers, and whether Sync now runs.
+          statements: 19,
         });
       });
 

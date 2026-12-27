@@ -54,7 +54,7 @@ vi.mock('@/lib/logger', () => ({
 afterEach(() => vi.clearAllMocks());
 
 /** A slot with no bracket seats, as every slot but a seated postseason's answers. */
-const NO_SEATS = { seasonSlotId: 'week-18', editable: false, groups: [], teams: [], seats: [] };
+const NO_SEATS = { seasonSlotId: 'week-18', editable: false, namesEditable: true, groups: [], teams: [], seats: [] };
 beforeEach(() => getSeatsMock.mockImplementation(() => ({ data: { slot: NO_SEATS } })));
 
 function tiebreaker(overrides: Partial<SportEventSlotTiebreakerDto> = {}): SportEventSlotTiebreakerDto {

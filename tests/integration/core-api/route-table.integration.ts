@@ -45,6 +45,7 @@ import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException 
 import { ACCESS_REFUSALS, hasCallerOneRoleShort, heldRoleOf, holderOf, oneRoleShort, rolesOf, type RouteTableCallers } from '../route-table-gates';
 import { AccessRole, REQUEST_LIMITS } from '../../../packages/core-api/src/plugins/route-access';
 import { CREATE_BUILDER_OPERATIONS, CREATED_PROVIDER_LEAGUE_CODE_PREFIX, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
+import { appTables, tableSnapshots } from '../table-snapshots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
 import { isIdPathParameter } from '../../../packages/core-api/src/plugins/id-path-parameters';
@@ -65,7 +66,7 @@ const SESSION_ROUTES = ROUTES.filter(({ operation: { security } }) => security =
 const CREATE_ROUTES = ROUTES.filter((route) => route.documented.includes(201));
 
 let world: RouteTableWorld;
-let writeSnapshotSql: string;
+let writeSnapshot: () => Promise<Record<string, string>>;
 let rowCountSql: string;
 /** League A's callers, and a signed-in user in no league of the world. */
 let callers: RouteTableCallers;
@@ -77,19 +78,9 @@ beforeAll(async () => {
   // The fixture's invitation emails and jobs land now, so no call's write snapshot catches them.
   await drainBackgroundJobs();
   await deliverQueuedIntegrationEmail();
-  // Every table's row count and latest update, and for a table with no updated_at a hash of its rows,
-  // so an update there shows too: a refused call leaves all of them as they were.
-  const tables = await getPrisma().$queryRaw<{ table_name: string; has_updated_at: boolean }[]>`
-    SELECT t.table_name, EXISTS (
-      SELECT 1 FROM information_schema.columns c
-      WHERE c.table_schema = 'public' AND c.table_name = t.table_name AND c.column_name = 'updated_at'
-    ) AS has_updated_at
-    FROM information_schema.tables t
-    WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND t.table_name <> '_prisma_migrations'
-    ORDER BY t.table_name`;
-  writeSnapshotSql = tables.map(({ table_name: table, has_updated_at: hasUpdatedAt }) =>
-    `SELECT '${table}' AS name, count(*)::int AS rows, ${hasUpdatedAt ? 'max(updated_at)::text' : 'coalesce(sum(hashtext(row_data::text)::bigint), 0)::text'} AS updated FROM "${table}" row_data`).join(' UNION ALL ');
-  rowCountSql = tables.map(({ table_name: table }) => `SELECT '${table}' AS name, count(*)::int AS rows FROM "${table}"`).join(' UNION ALL ');
+  // Every table's row count and latest update: a refused call leaves all of them as they were.
+  writeSnapshot = await tableSnapshots(getPrisma());
+  rowCountSql = (await appTables(getPrisma())).map(({ table_name: table }) => `SELECT '${table}' AS name, count(*)::int AS rows FROM "${table}"`).join(' UNION ALL ');
   callers = { world, outsider: await createTestUser({ displayName: 'Route Table Outsider' }) };
 }, 120_000);
 
@@ -100,11 +91,6 @@ afterAll(async () => {
   await getPrisma().providerLeague.deleteMany({ where: { code: { startsWith: CREATED_PROVIDER_LEAGUE_CODE_PREFIX } } });
   await teardownIntegrationTests();
 });
-
-async function writeSnapshot(): Promise<Record<string, string>> {
-  const rows = await getPrisma().$queryRawUnsafe<{ name: string; rows: number; updated: string | null }[]>(writeSnapshotSql);
-  return Object.fromEntries(rows.map(({ name, rows: count, updated }) => [name, `${String(count)} rows, ${updated ?? '-'}`]));
-}
 
 function valuesOf(league: RouteTableLeague): SampleValues {
   const year = new Date().getUTCFullYear();

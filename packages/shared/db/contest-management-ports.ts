@@ -57,6 +57,13 @@ export interface ContestConfigTemplateRepository {
    */
   findById(id: string): Promise<ContestConfigTemplate | null>;
   /**
+   * The contest setups with these ids, each with its settings, in no particular order: the setups
+   * an event page's offers start as. An unknown id is left out; none for no ids. One read, however many.
+   * Called by: `EventPageReader.findOffers`.
+   * Don't use for: one setup (`findById`), or what a league offers (`findActiveOfLeagues`).
+   */
+  findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]>;
+  /**
    * The contest types each sport league offers (#2020): those of its active templates, in the
    * league's own order (each type where its first template sits: defaults first, then by sort
    * order, then name), the order its templates are listed in (#3140). A league with no
@@ -428,6 +435,8 @@ export interface ContestEntryStandingRepository {
   /**
    * How many places the squad's entries hold in COMPLETED contests (#841): a place a cup and a
    * championship year read, so a squad with one is kept, inactive, rather than deleted.
+   * Don't use for: its saved history, which outlives the contests
+   * (`LeagueChampionshipYearRepository.countSavedHistoryOfSquad`); the delete asks both.
    */
   countFinishedPlacesOfSquad(squadId: string): Promise<number>;
   /**

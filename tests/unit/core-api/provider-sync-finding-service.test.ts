@@ -265,33 +265,33 @@ describe('ProviderSyncFindingService.countNeedingAction', () => {
 
 describe('providerSyncFindingActions', () => {
   it('offers an OPEN unmapped participant its map action, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.MAP_PARTICIPANT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers an OPEN missing webhook secret only resolve and waive, since its fix is outside the app', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers an OPEN postponed game with no new date its complete-slot action first, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers every OPEN Re-settle kind Re-settle first, then resolve and waive, and offers it on no other kind', () => {
     for (const kind of RESETTLE_FINDING_KINDS) {
-      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null }))
         .toEqual([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
     }
     const offering = Object.values(ProviderSyncFindingKind)
-      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null }).includes(ProviderSyncFindingAction.RESETTLE));
+      .filter((kind) => providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null }).includes(ProviderSyncFindingAction.RESETTLE));
     expect(offering.sort()).toEqual([...RESETTLE_FINDING_KINDS].sort());
   });
 
   it('offers a resolved or waived finding only reopen', () => {
     for (const status of [ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.WAIVED]) {
-      expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status, provider: null })).toEqual([ProviderSyncFindingAction.REOPEN]);
+      expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status, provider: null })).toEqual([ProviderSyncFindingAction.REOPEN]);
     }
   });
 });
@@ -308,23 +308,23 @@ describe('providerSyncFindingActions for an unmapped value of a provider that na
 
   it('offers writing the league\'s identity mappings first on an OPEN unmapped slot value, conference, division, seed group or position code, and on no other kind', () => {
     const offering = Object.values(ProviderSyncFindingKind)
-      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) })[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      .filter((kind) => providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) })[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
 
     expect(offering.sort()).toEqual([...UNMAPPED_VALUE_KINDS].sort());
   });
 
   it('does not offer it for a provider whose values are its own, for a finding about no provider, or once the finding is closed', () => {
     for (const kind of UNMAPPED_VALUE_KINDS) {
-      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(false) })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
-      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: null })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
-      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.RESOLVED, provider: provider(true) })).toEqual([ProviderSyncFindingAction.REOPEN]);
+      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(false) })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.RESOLVED, provider: provider(true) })).toEqual([ProviderSyncFindingAction.REOPEN]);
     }
   });
 });
 
 describe('providerSyncFindingActions for missing rating history', () => {
   it('offers an OPEN rating history finding its re-run action first, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
       .toEqual([ProviderSyncFindingAction.RERUN_RATINGS, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 });

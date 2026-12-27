@@ -23,6 +23,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffOwners, RoundCallOffRefusal } from '../scoring-families/round-call-off';
 import { SportEventError } from './errors';
 import { handFactSourceOf } from './admin-entry-source';
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
@@ -41,6 +42,8 @@ export interface RoundCallOffRead {
 }
 
 export interface RoundCallOffEntryDeps {
+  /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
+  years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventRepository, 'findById' | 'findHandEntryState'>;
   rounds: Pick<SportEventRoundRepository, 'findIdByNumber'>;
   /** Each scoring family's owner of a round's call-off, or null where it has none (the composition root's map). */
@@ -63,10 +66,12 @@ export class RoundCallOffEntry {
 
   /**
    * What calling the round off would do, or why it would be refused, with no write. 404
-   * EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND; and the event-level refusals of the family's owner.
+   * EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND; and the event-level refusals of the family's owner;
+   * CHAMPIONSHIP_YEAR_CLOSED once the event's championship year is closing or settled (#4017).
    */
   async read(sportEventId: string, roundNumber: number): Promise<RoundCallOffRead> {
     const owner = await this.ownerOf(sportEventId, roundNumber);
+    if (await this.deps.years.isFrozen({ sportEventId })) return this.readOf(sportEventId, roundNumber, 'CHAMPIONSHIP_YEAR_CLOSED', 0);
     if (owner === null) return this.readOf(sportEventId, roundNumber, NOT_SUPPORTED.code, 0);
     const plan = await owner.roundToCallOff(sportEventId, roundNumber);
     if (plan.games === null) return this.readOf(sportEventId, roundNumber, plan.refusal.code, 0);

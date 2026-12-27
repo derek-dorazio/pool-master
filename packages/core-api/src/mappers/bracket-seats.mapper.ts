@@ -9,6 +9,7 @@ export function toSeasonSlotBracketSeatsDto(slot: SeasonSlotSeats): SeasonSlotBr
   return {
     seasonSlotId: slot.seasonSlotId,
     editable: slot.editable,
+    namesEditable: slot.namesEditable,
     groups: slot.groups.map(toSeasonSeedGroupDto),
     teams: slot.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     seats: slot.seats.map((seat) => ({ id: seat.id, seedGroupId: seat.seedGroupId, groupSetPerSeason: seat.groupSetPerSeason, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.participantId, choices: seat.choices.map((team) => ({ participantId: team.participantId, name: team.name })),

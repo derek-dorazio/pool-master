@@ -11,6 +11,8 @@ describe('toSeasonSlotBracketSeatsDto', () => {
     const dto = {
       seasonSlotId: 'sf',
       editable: true,
+      // Its own value: the names stay open after release, when the seats do not.
+      namesEditable: false,
       groups: [{ id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
@@ -29,7 +31,7 @@ describe('toSeasonSlotBracketSeatsDto', () => {
 
   it('maps a play-in link to a seat with no match and side, and one to a match and side with no seat', () => {
     const slot = {
-      seasonSlotId: 'play-in', editable: true, sportEventId: null, groups: [], teams: [], seats: [], providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
+      seasonSlotId: 'play-in', editable: true, namesEditable: true, sportEventId: null, groups: [], teams: [], seats: [], providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
       playInLinks: [
         { slotId: 'play-in', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-16' } },
         { slotId: 'play-in', matchNumber: 2, outcome: PlayInOutcome.LOSER, target: { kind: PlayInLinkTargetKind.SIDE, matchNumber: 3, sideNumber: 2 } },

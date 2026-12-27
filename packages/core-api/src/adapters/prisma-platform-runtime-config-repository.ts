@@ -6,19 +6,19 @@
 import { Prisma } from '@prisma/client';
 import type { PlatformRuntimeConfig as PlatformRuntimeConfigRow, PlatformRuntimeConfigHistory as PlatformRuntimeConfigHistoryRow } from '@prisma/client';
 import type {
+  BackgroundJobRepository,
   PlatformRuntimeConfigRepository,
   PlatformRuntimeConfigSave,
   PlatformRuntimeConfigSaveResult,
 } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig, PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { toJsonValue } from './prisma-json-value';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeConfigRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'platform'>, private readonly locks: RowLocks, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
   async findAll(): Promise<PlatformRuntimeConfig[]> {
     const rows = await this.prisma.platformRuntimeConfig.findMany({ orderBy: { configKey: 'asc' } });
@@ -57,8 +57,9 @@ export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeCon
           },
         });
         // Judged against the locked row the save replaced, so a racing save is compared too (#1366).
+        // The job queue's owner writes them in this same unit of work, so they commit with the save.
         if (input.followUps?.when(current?.configJson ?? null)) {
-          await insertBackgroundJobs(tx, input.followUps.jobs);
+          await this.jobQueue.enqueueAll(input.followUps.jobs);
         }
         return { status: 'saved', config: toPlatformRuntimeConfig(saved) };
       }));

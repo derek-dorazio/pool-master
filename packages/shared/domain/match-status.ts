@@ -89,9 +89,11 @@ export function isRoundOfMatchesCalledOff(statuses: readonly MatchStatus[]): boo
  * event's scoring family has no called-off round, or a head-to-head round played in series, whose
  * call-off is not supported yet (#3796); a head-to-head round with no Games; a round whose match
  * sends its winner on; a game of it played or under way; the round already
- * called off; or the call-off its standing correction's removal writes.
+ * called off; the call-off its standing correction's removal writes; or an event whose championship
+ * year takes no change any more (#4017).
  */
 export const ROUND_CALL_OFF_REFUSALS = [
+  'CHAMPIONSHIP_YEAR_CLOSED',
   'ROUND_CALL_OFF_NOT_SUPPORTED',
   'ROUND_HOLDS_NO_GAMES',
   'MATCH_IN_BRACKET',

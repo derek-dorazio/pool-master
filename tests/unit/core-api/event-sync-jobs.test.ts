@@ -50,6 +50,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
@@ -122,6 +123,7 @@ function setup(options: {
   });
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   const ingestion = calledVia(new IngestionService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     registry,
     sportEvents,

@@ -2,13 +2,15 @@
  * Tier, pricing (#1844), scoring (#2027) and rating (#2028) profile mapper: a profile, with how many sport leagues name it.
  * Also the platform points and championship profiles (#2483).
  */
-import type { PlatformLockProfileSummary, PlatformRatingProfileSummary, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
+import type { PlatformScoringProfile } from '@poolmaster/shared/db';
 import type { PlatformChampionshipProfileDto, PlatformLockProfileDto, PlatformPointsProfileDto, PlatformPricingProfileDto, PlatformRatingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
 import {
   TierProfileType,
   type ChampionshipProfile,
+  type PlatformLockProfile,
   type PlatformPointsProfile,
   type PlatformPricingProfile,
+  type PlatformRatingProfile,
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
 
@@ -53,17 +55,17 @@ export function toPlatformPricingProfileDto(profile: PlatformPricingProfile, spo
   };
 }
 
-export function toPlatformScoringProfileDto(profile: PlatformScoringProfileSummary): PlatformScoringProfileDto {
+export function toPlatformScoringProfileDto(profile: PlatformScoringProfile, sportLeagueCount: number): PlatformScoringProfileDto {
   return {
     id: profile.id,
     code: profile.code,
     description: profile.description,
     weights: profile.weights.map(({ stat, points, perUnits }) => ({ stat, points, perUnits })),
-    sportLeagueCount: profile.sportLeagueCount,
+    sportLeagueCount,
   };
 }
 
-export function toPlatformRatingProfileDto(profile: PlatformRatingProfileSummary): PlatformRatingProfileDto {
+export function toPlatformRatingProfileDto(profile: PlatformRatingProfile, sportLeagueCount: number): PlatformRatingProfileDto {
   return {
     id: profile.id,
     code: profile.code,
@@ -71,7 +73,7 @@ export function toPlatformRatingProfileDto(profile: PlatformRatingProfileSummary
     gamesCounted: profile.gamesCounted,
     lowestDropped: profile.lowestDropped,
     baselineFillPercent: profile.baselineFillPercent,
-    sportLeagueCount: profile.sportLeagueCount,
+    sportLeagueCount,
   };
 }
 
@@ -90,7 +92,7 @@ export function toPlatformChampionshipProfileDto(profile: ChampionshipProfile): 
 }
 
 /** A lock profile (#3080) for the root admin's list. */
-export function toPlatformLockProfileDto(profile: PlatformLockProfileSummary): PlatformLockProfileDto {
+export function toPlatformLockProfileDto(profile: PlatformLockProfile, sportLeagueCount: number): PlatformLockProfileDto {
   return {
     id: profile.id,
     code: profile.code,
@@ -98,6 +100,6 @@ export function toPlatformLockProfileDto(profile: PlatformLockProfileSummary): P
     leadMinutes: profile.leadMinutes,
     fallbackDaysBefore: profile.fallbackDaysBefore,
     fallbackMinuteOfDay: profile.fallbackMinuteOfDay,
-    sportLeagueCount: profile.sportLeagueCount,
+    sportLeagueCount,
   };
 }

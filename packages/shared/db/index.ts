@@ -196,6 +196,7 @@ export type {
   PlatformPricingProfileRepository,
   PlatformPricingProfileWrite,
   ProfileRepository,
+  ProfileDeletion,
   ProfileTaken,
   SportEventCreate,
   SportEventParticipantCreate,
@@ -321,9 +322,9 @@ export type {
   ProviderLeaguePace,
   SportLeagueEdit,
   PlatformLockProfileRepository,
-  PlatformLockProfileSummary,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
+  SportLeagueAddress,
   SportLeagueFeedSource,
   SeasonSlateScope,
   SportRepository,
@@ -373,8 +374,8 @@ export type {
   CupSeason,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, ClosedYearContestFinishRecord, ClosedYearContestRecord, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearCloseResult, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRecord, LeagueChampionshipYearStandingRow, PointsProfileRepository, TrophyContest, TrophySlotDefinition, YearCloseContest, YearCloseSquad } from './championship-ports';
-export type { EventPageRepository } from './event-page-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearPlace, ChampionshipYearPlaces, FrozenChampionshipYearPlaces, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, ClosedYearContestFinishRecord, ClosedYearContestRecord, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearCloseResult, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRecord, LeagueChampionshipYearStandingRow, PointsProfileRepository, TrophyContest, TrophySlotDefinition, YearCloseContest, YearCloseSquad } from './championship-ports';
+export type { EventPageOfferRow, EventPageRepository, EventPageRow } from './event-page-ports';
 export type {
   ContestExpansionRepository,
   ContestExpansionState,
@@ -400,10 +401,9 @@ export type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, Corr
 export type { StartFindingGameView, StartFindingSubject, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from './upcoming-starts-ports';
 export type { RosteredPlayer, RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
 export type { FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer, StoredGamePlayerStatRow } from './game-player-stat-ports';
-export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
+export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfile, PlatformScoringProfileRepository, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {
   PlatformRatingProfileRepository,
-  PlatformRatingProfileSummary,
   PlayerRatingRepository,
   RatingGameScores,
   RatingLeague,
@@ -415,7 +415,7 @@ export type {
   RatingWindowSide,
   RatingWrite,
 } from './player-rating-ports';
-export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotCandidatesAsked } from './contest-resettle-ports';
+export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
 export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,

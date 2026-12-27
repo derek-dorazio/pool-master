@@ -169,6 +169,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   const seats = {
     seasonSlotId: 'round-1',
     editable: true,
+    namesEditable: true,
     groups: [{ id: 'league', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null, shownName: 'League' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
@@ -279,6 +280,19 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'round-1' }, body: { seedGroupNames: [{ seedGroupId: 'region-1', name: 'South' }] } });
     expect(setSeatsMock.mock.calls[0]?.[0]).not.toHaveProperty('body.seats');
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
+  });
+
+  it('offers no region name to change, and nothing to save, once the API answers the names cannot change', async () => {
+    const region = { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: 'East', shownName: 'East' };
+    getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, editable: false, namesEditable: false, groups: [region], seats: seats.seats.map((seat) => ({ ...seat, seedGroupId: 'region-1' })) } } }));
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    const name = within(dialog).getByTestId('root-admin-season-slot-seats-dialog-group-name-region-1');
+    expect(name).toBeDisabled();
+    expect(name).toHaveValue('East');
+    expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
   });
 
   it('saves a region\'s name and a seat in one request, the names and the seats together', async () => {

@@ -5,12 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import { ChampionshipCounting, PointsProfileKind } from '@poolmaster/shared/domain';
 import {
-  PrismaChampionshipProfileRepository,
   PrismaLeagueChampionshipYearRepository,
   PrismaLeagueRepository,
-  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
 import { ALL_CONTESTS_PROFILE, CLOSED_ON_DEFAULTS, CUP_CONTESTS_PROFILE, emptyYearRecord, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
 
@@ -27,7 +25,7 @@ async function seedLeague() {
 
 describe('points profiles (#2035)', () => {
   it('starts a league on Standard counting all contests, and seeds the three platform profiles with their places', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
 
     const pickable = await repo.findForLeague(league.id);
@@ -37,7 +35,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('makes a league its own custom points once, reuses them for the same places, and lists them only to that league while it is on them', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
     const other = await seedLeague();
 
@@ -56,7 +54,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('PrismaPointsProfileRepository.isPickableByLeague says yes to a platform profile and the league\'s own one it is on, and no to its own one it is not on, another league\'s and an unknown id', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
     const other = await seedLeague();
     const on = await repo.findOrCreateForLeague(league.id, placesOf([10, 6, 3]));
@@ -70,7 +68,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('lists the platform points profiles by code and leaves out a league\'s own', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const own = await repo.findOrCreateForLeague((await seedLeague()).id, placesOf([9, 4]));
 
     const platform = await repo.findPlatform();
@@ -79,8 +77,8 @@ describe('points profiles (#2035)', () => {
     expect(platform.map((profile) => profile.id)).not.toContain(own.id);
   });
 
-  it('[leaves-others] PrismaPointsProfileRepository.deleteUnlessUsed removes a league\'s own profile nothing names, keeps one a league or closed year names with how many do, and never removes a platform one', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+  it('[leaves-others] PrismaPointsProfileRepository.deleteUnlessUsed removes a league\'s own profile nothing names, keeps one a closed year names, and never removes a platform one', async () => {
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
     const unused = await repo.findOrCreateForLeague(league.id, placesOf([5]));
     const frozen = await repo.findOrCreateForLeague(league.id, placesOf([9, 4]));
@@ -88,9 +86,9 @@ describe('points profiles (#2035)', () => {
     await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), emptyYearRecord({ ...CLOSED_ON_DEFAULTS, platformPointsProfileId: frozen.id }), []);
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: STANDARD_PROFILE.id } });
 
-    await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe(0);
-    await expect(repo.deleteUnlessUsed(frozen.id)).resolves.toBe(1);
-    await expect(repo.deleteUnlessUsed(STANDARD_PROFILE.id)).resolves.toBeNull();
+    await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe('DELETED');
+    await expect(repo.deleteUnlessUsed(frozen.id)).resolves.toBe('IN_USE');
+    await expect(repo.deleteUnlessUsed(STANDARD_PROFILE.id)).resolves.toBe('NOT_FOUND');
     await expect(repo.findByIds([unused.id, frozen.id, STANDARD_PROFILE.id])).resolves.toHaveLength(2);
   });
 
@@ -112,7 +110,7 @@ describe('points profiles (#2035)', () => {
   it('makes a league\'s own custom points with the league row naming it', async () => {
     const league = await seedLeague();
     const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
-    const pointsProfiles = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const pointsProfiles = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
 
     const saved = await asWriteRoute(async () => leagues.replaceCupSettings(league.id, {
       cupName: league.cupName,
@@ -135,15 +133,15 @@ describe('points profiles (#2035)', () => {
 
 describe('championship profiles (#2035)', () => {
   it('seeds All contests and Cup contests', async () => {
-    const repo = new PrismaChampionshipProfileRepository(getAppPrisma());
+    const repo = integrationOwners().profiles.championshipProfiles;
 
     await expect(repo.findAll()).resolves.toEqual([ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE]);
     expect(CUP_CONTESTS_PROFILE.counting).toBe(ChampionshipCounting.CUP_CONTESTS);
   });
 
   it('reads profiles by id, each once, and asks nothing for no ids', async () => {
-    const championship = new PrismaChampionshipProfileRepository(getAppPrisma());
-    const points = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const championship = integrationOwners().profiles.championshipProfiles;
+    const points = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
 
     await expect(championship.findByIds([CUP_CONTESTS_PROFILE.id, CUP_CONTESTS_PROFILE.id])).resolves.toEqual([CUP_CONTESTS_PROFILE]);
     await expect(championship.findByIds([])).resolves.toEqual([]);
