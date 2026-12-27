@@ -44,6 +44,7 @@ import { stubInstance } from '../../support/stub-instance';
 import { platinumEntitlements } from '../../support/plan-entitlements';
 import { testDomainEvents } from '../../support/domain-events';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 
@@ -239,6 +240,7 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
     valuations: store.valuationRepo(),
     playerSets: { findBuiltSlotIds: async () => new Set<string>() },
     matches: store.matchRepo(),
+    eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
     rounds: store.roundRepo(),
     seats: { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() },
   });
