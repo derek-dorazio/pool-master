@@ -155,19 +155,43 @@ export interface ContestEntryPickRepository {
    */
   findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]>;
   /**
-   * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
-   * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season
-   * contest holds every week's.
-   * Cases:
-   * - every-event: the entries' picks in every event
-   * - one-event: only the picks in the named event
+   * The entries' picks in every event, with their field rows, of both pick kinds: a Season-team
+   * pick listed once, as its team's row in the first event of its contest whose field holds it.
+   * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or
+   * counts (`countByEntries`, `countByEntriesInEvent`).
    */
-  findByEntriesWithParticipant(
-    entryIds: readonly string[],
-    options?: { sportEventId?: string },
-  ): Promise<ContestEntryPickWithParticipant[]>;
-  /** Picks per entry; an entry with none is absent from the map. */
+  findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * The entries' picks in one event with their field rows (#1196, #3973): a lineup is one event's
+   * picks (#713). Only the table of the contest's pick pool (`rosterPickPoolOf`) is read, one
+   * statement, since an entry holds picks of that kind alone; a Season-team pick is answered as its
+   * team's row in the event's field, and left out where the field holds no row for the team.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: other teams' pick counts in a room whose picks are hidden (`countByEntriesInEvent`),
+   * or picks across every event (`findByEntriesWithParticipant`).
+   */
+  findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * Picks per entry across every event; an entry with none is absent from the map.
+   * Don't use for: one event's pick counts (a room's). Use countByEntriesInEvent.
+   */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many picks each entry holds in one event (#3973), Season-team picks counted where the
+   * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
+   * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
+   * every entry is full (the room's `isComplete` and status); the answer carries no count. An entry with
+   * none is absent from the map. One statement however many entries: only the table of the
+   * contest's pick pool (`rosterPickPoolOf`) is counted, since an entry holds picks of that kind alone.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: the picks themselves (findByEntriesInEvent), or counts across every
+   * event (countByEntries).
+   */
+  countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>>;
 }
 
 /** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */

@@ -11,6 +11,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
 import { NO_POLLS } from './week-polls';
@@ -729,6 +730,8 @@ export class InMemoryContestWorld {
 
   entryRepo(): ContestEntryRepository {
     return {
+      findById: async (id) => this.entries.get(id) ?? null,
+      findToDeal: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId),
       findByIdWithSquad: async (id) => {
         const entry = this.entries.get(id);
         return entry ? this.withSquad(entry) : null;
@@ -848,13 +851,25 @@ export class InMemoryContestWorld {
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
     return {
       findByEntriesAndEvents: unexercised('ContestEntryPickRepository.findByEntriesAndEvents'),
-      findByEntriesWithParticipant: async (entryIds, options) =>
-        ordered().filter((pick) => entryIds.includes(pick.entryId)
-          && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
+      findByEntriesWithParticipant: async (entryIds) => ordered().filter((pick) => entryIds.includes(pick.entryId)),
+      findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
+        return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
+      },
       countByEntries: async (entryIds) => {
         const counts = new Map<string, number>();
         for (const pick of this.picks.values()) {
           if (entryIds.includes(pick.entryId)) {
+            counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
+          }
+        }
+        return counts;
+      },
+      countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();
+        const counts = new Map<string, number>();
+        for (const pick of this.picks.values()) {
+          if (entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId) {
             counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
           }
         }

@@ -1558,10 +1558,16 @@ export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contes
 
 export interface ContestEntryRepository {
   /**
+   * One entry with its slot rows (its status per covered slot), and no squad: what a pick change
+   * checks the entry against (#3973).
+   * Don't use for: anything that shows whose entry it is. Use `findByIdWithSquad`.
+   */
+  findById(id: string): Promise<ContestEntry | null>;
+  /**
    * One entry with its squad's name, for an entry's own page and edits and the pick writes that check
    * whose entry it is.
-   * Don't use for: a contest's entries (`findByContestWithSquad`), or one squad's entries
-   * (`findBySquadAndContests`).
+   * Don't use for: a contest's entries (`findByContestWithSquad`), one squad's entries
+   * (`findBySquadAndContests`), or a pick change, which never shows the squad (`findById`).
    */
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
@@ -1573,6 +1579,12 @@ export interface ContestEntryRepository {
    * entry-number order (`findByContestWithSquad`), or several contests (`findByContestsWithSquad`).
    */
   findByContest(contestId: string): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The contest's entries with their slot rows and no squad (#3973), in no order: what a random
+   * draw deals to and submits. One statement.
+   * Don't use for: anything that shows whose entry it is (`findByContest`, with each squad's name).
+   */
+  findToDeal(contestId: string): Promise<ContestEntry[]>;
   /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
    * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).

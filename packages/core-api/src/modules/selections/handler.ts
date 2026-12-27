@@ -25,6 +25,7 @@ import { toGamePickWrites, toGamePicksResponse } from '../../mappers/game-picks.
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../mappers/selections.mapper';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
+import type { EntryPickChangeService } from './entry-pick-change-service';
 import { selectionErrors } from './selection-errors';
 
 type ContestParams = { contestId: string };
@@ -52,8 +53,8 @@ export interface SelectionHandlers {
   submitGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
 }
 
-/** The selection room and prediction route handlers; each calls its service. */
-export function createSelectionHandlers(service: SelectionService, predictions: PredictionService): SelectionHandlers {
+/** The selection room, pick change and prediction route handlers; each calls its service. */
+export function createSelectionHandlers(service: SelectionService, pickChanges: EntryPickChangeService, predictions: PredictionService): SelectionHandlers {
   async function getSelectionState(request: SelectionStateRequest): Promise<SelectionStateResponse> {
     const view = await service.getSelectionState({
       contestId: request.params.contestId,
@@ -76,11 +77,11 @@ export function createSelectionHandlers(service: SelectionService, predictions: 
   }
 
   async function selectContestPick(request: SelectionPickRequest): Promise<SelectionPickResponse> {
-    return toSelectionPickResponse(await service.selectPick(pickChangeInput(request)));
+    return toSelectionPickResponse(await pickChanges.selectPick(pickChangeInput(request)));
   }
 
   async function unselectContestPick(request: SelectionPickRequest): Promise<SelectionPickResponse> {
-    return toSelectionPickResponse(await service.unselectPick(pickChangeInput(request)));
+    return toSelectionPickResponse(await pickChanges.unselectPick(pickChangeInput(request)));
   }
 
   /** Submitting an entry's picks for one event answers with the refreshed room, as a pick does (#481, #713). */
