@@ -13,11 +13,11 @@ import type {
   GamePlayerScoreRepository,
   ScoringFieldRow,
   SportEventParticipantView,
-  SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
 import { rosterPickPoolOf } from '@poolmaster/shared/db';
-import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { LeaderboardFieldReads, SettlementFieldReads } from '../events/event-field-reader';
+import type { EventGamesReads } from '../events/event-games-reader';
 import {
   buildContestEntryStanding,
   rankContestEntryStandings,
@@ -41,9 +41,9 @@ export interface ContestLeaderboardReadDeps {
   picks: ContestEntryPickRepository;
 }
 
-/** What `loadScoredMatches` reads through: one event's matches with their results (#3985). */
+/** What `loadScoredMatches` reads through: one event's matches, with who won each and no score (#4052). */
 export interface ScoredMatchesReadDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent'>;
+  eventGames: Pick<EventGamesReads, 'eventShapes'>;
 }
 
 /**
@@ -82,10 +82,10 @@ export async function loadLeaderboardField(
 }
 
 /**
- * The event's head-to-head matches with their results, as a contest scoring its field reads them:
- * read once for the event, and none where nothing scores from them (`scoresFromMatches`, or a
- * composite total, which sums the players' stored Game scores). For the leaderboard and
- * settlement, each once per event it scores.
+ * The event's head-to-head matches, as a contest scoring its field reads them: a win scores by its
+ * round, so who won is enough and no score is read (#4052). Read once for the event, and none
+ * where nothing scores from them (`scoresFromMatches`, or a composite total, which sums the
+ * players' stored Game scores). For the leaderboard and settlement, each once per event it scores.
  *
  * Don't use for: a bracket's or a pick'em's games (`loadBracketStandings` and the pick'em standings
  * read their own), or any question that reads no score.
@@ -94,9 +94,9 @@ export async function loadScoredMatches(
   deps: ScoredMatchesReadDeps,
   event: Pick<SportEvent, 'id'> & FieldScoringEventRead,
   scoring: Pick<ContestScoringSettings, 'scoringDefinition'>,
-): Promise<SportEventRoundMatchResults[]> {
+): Promise<SportEventRoundMatchStructure[]> {
   const scoresFromMatches = scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL && scoringFamilyForEvent(event).scoresFromMatches;
-  return scoresFromMatches ? deps.matches.findResultsBySportEvent(event.id) : [];
+  return scoresFromMatches ? deps.eventGames.eventShapes([event.id]) : [];
 }
 
 /**
@@ -122,7 +122,7 @@ export function toParticipantScores(
  */
 export async function scoreContestField(
   deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames'>,
-  input: { contestId: string; sportEventId: string; field: readonly ScoringFieldRow[]; matches: readonly SportEventRoundMatchResults[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
+  input: { contestId: string; sportEventId: string; field: readonly ScoringFieldRow[]; matches: readonly SportEventRoundMatchStructure[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
 ): Promise<ParticipantScore[]> {
   const { contestId, sportEventId, field, matches, event, scoring, coverage } = input;
   if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) {

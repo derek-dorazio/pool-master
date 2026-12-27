@@ -1758,7 +1758,20 @@ export interface ContestEntryRoundMatchPredictionSaveResult {
  * field row stands for; null for a bracket's pick of a play-in-fed seat, which a survivor or
  * pick'em pool, the readers of this, never holds.
  */
-export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & { sportEventId: string; participantId: string | null };
+export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & {
+  sportEventId: string;
+  /** The Season slot its game is played in: the week it is a pick of (#4052). */
+  seasonSlotId: string;
+  participantId: string | null;
+};
+
+/** A pick that settled as wrong (#3969), as a board names it: whose, of which week, and the team picked. */
+export interface MissedPick {
+  contestId: string;
+  contestEntryId: string;
+  seasonSlotId: string;
+  participantId: string;
+}
 
 /** A game whose picks are void, and why (#2016). */
 export interface GamePickVoid {
@@ -1792,8 +1805,28 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * Don't use for: one entry's pick sheet (`findByEntryAndEvent`).
    */
   findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
-  /** Several entries' picks on several events' games, each with its event and team: a survivor season's read (#719). */
+  /**
+   * Several entries' picks on several events' games, each with its event, week and team: a survivor
+   * season's read (#719).
+   * Don't use for: named weeks (`findInSeasonSlots`).
+   */
   findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  /**
+   * Several entries' picks on the games of the named Season slots (#4052), by entry, each in game
+   * order, with what settlement saved on each: the weeks a pick'em board scores live or lists pick by
+   * pick, and the week a settle scores.
+   * Don't use for: a whole survivor season (`findByEntriesAndEvents`), a bracket
+   * (`findByEntriesAndEvent`), or the wrong picks of settled weeks (`findMissedInSettledSlots`).
+   */
+  findInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  /**
+   * The contests' picks that settlement saved as wrong (#3969, #4052), by entry, each in game order:
+   * the teams a pick'em board says an entry missed in its settled weeks. A pick of a week not
+   * settled is none of them. One statement however many contests.
+   * Don't use for: a week under way (scored from its results), or how many picks were right
+   * (`correctPickCount` on the standing).
+   */
+  findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]>;
   /**
    * The contests of the given types with a standing (not voided) pick on the games (#2916): the
    * contests a void of them would reach. One read.

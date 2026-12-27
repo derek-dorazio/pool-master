@@ -705,6 +705,7 @@ export function fakeContestEntryStandingRepo(
   return {
     findByContest: many(),
     findWinnersByContests: many(),
+    findSettledChampions: many(),
     countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
@@ -718,6 +719,10 @@ export function fakeContestEntrySlotStandingRepo(
     findByContest: many(),
     findByContests: many(),
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
+    findSettledGameSlots: many(),
+    findSettledSurvivorWeeks: many(),
+    findSettledPicks: many(),
+    findSettledSeasonTeamPicks: many(),
     upsertMany: nothing(),
     saveSettledSlots: nothing(),
     ...overrides,

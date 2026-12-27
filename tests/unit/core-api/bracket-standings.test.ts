@@ -8,6 +8,7 @@
  * game to the better seed, T1 winning it all; Alice guesses the final's total at 140, Bob at 120.
  * Cara has T8 upsetting T1 and T4 going on to lose the final to T2. Dan never submits.
  */
+import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect } from '@jest/globals';
@@ -118,13 +119,16 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
   let now = DURING;
   const deps = world.contestServiceDeps({
     eventField: games.fieldService(),
+    fieldRows: games.fieldRepo(),
+    participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
+    ...games.gameReaders(),
     now: () => now,
     ...(options.seats !== undefined && { seats: { findForEvent: async () => options.seats ?? null } }),
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   return {
     entrySlotId,
@@ -155,7 +159,7 @@ describe('loadBracketStandings', () => {
       ['Bob', 4, 12, 'T1'],
       ['Cara', 3, 11, '3'],
     ]);
-    expect(standings).toMatchObject({ finalTotalPoints: null, gameCount: 7 });
+    expect(standings).toMatchObject({ tiebreakerActual: null, gameCount: 7 });
   });
 
   it('lists entries sharing a place by entry number, then name, whatever order they were entered in', async () => {
@@ -260,7 +264,7 @@ describe('loadBracketStandings', () => {
       ['Bob', 12, 12, '2'],
       ['Cara', 5, 5, '3'],
     ]);
-    expect(standings.finalTotalPoints).toBe(136);
+    expect(standings.tiebreakerActual).toBe(136);
     expect(standings.entries[0].score).toMatchObject({ correctPickCount: 7, decidedPickCount: 7 });
   });
 });
@@ -296,7 +300,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.completeEvent();
     let failNext = true;
     const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
-      domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
+      domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
           if (!failNext) return 0;
@@ -327,7 +331,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect(frozen).toEqual(live.board.entries.map((row) => [row.entryId, row.points, row.displayPosition]));
   });
 
-  it('reads the bracket\'s games and field once for each bracket contest it settles, and settles each of them', async () => {
+  it('reads the bracket\'s matchups and field once for each bracket contest it settles, and the final\'s score only for the one with a tiebreaker', async () => {
     const context = setup();
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second bracket pool',
@@ -347,21 +351,17 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps, predictions: context.games.predictionRepo(),
-      matches: {
-        findBySportEvent: async (sportEventId) => {
-          reads.push(`matches:${sportEventId}`);
-          return matches.findBySportEvent(sportEventId);
+      ...gameReadersOver({
+        ...matches,
+        findShapesBySportEvents: async (sportEventIds) => {
+          reads.push(`shapes:${sportEventIds.join(',')}`);
+          return matches.findShapesBySportEvents(sportEventIds);
         },
-        findBySportEvents: async (sportEventIds) => {
-          reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
-          return matches.findBySportEvents(sportEventIds);
+        findResultsInSeasonSlot: async (sportEventId, seasonSlotId) => {
+          reads.push(`results:${seasonSlotId}`);
+          return matches.findResultsInSeasonSlot(sportEventId, seasonSlotId);
         },
-        findResultsBySportEvent: async (sportEventId) => {
-          reads.push(`results:${sportEventId}`);
-          return matches.findResultsBySportEvent(sportEventId);
-        },
-        findResultsByGameIds: async (gameIds) => matches.findResultsByGameIds(gameIds),
-      },
+      }),
       eventField: {
         scoringPlayers: async () => [],
         scoringField: async (sportEventId) => {
@@ -382,7 +382,8 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
 
     expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
-    expect(reads.sort()).toEqual([`matches:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`]);
+    const finalSlotId = expectDefined([...context.games.matches.values()].reduce((last, match) => (match.roundNumber > last.roundNumber ? match : last))).slot.seasonSlotId;
+    expect(reads.sort()).toEqual([`results:${finalSlotId}`, `shapes:${context.sportEvent.id}`, `shapes:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`]);
   });
 
   it('settles nothing for a bracket whose covered slots have not finished', async () => {
@@ -547,7 +548,7 @@ describe('ContestService.getBracketLeaderboard', () => {
   it('fails the leaderboard with the read\'s own error when the bracket\'s games cannot be read, never as a scoring refusal', async () => {
     const context = setup();
     const lost = new Error('the bracket\'s games could not be read');
-    context.deps.matches.findBySportEvent = () => Promise.reject(lost);
+    context.deps.eventGames.eventShapes = () => Promise.reject(lost);
 
     expect(await refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id))).toBe(lost);
   });
@@ -576,6 +577,7 @@ describe('ContestService.getBracketLeaderboard', () => {
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
     await context.settle();
+    const settled = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
     // A correction after settlement: the final was really won by T2, 66 to 70.
     context.play(new Map([[7, { home: 'T1', away: 'T2', winner: AWAY, homeScore: 66, awayScore: 70 }]]));
 
@@ -586,6 +588,10 @@ describe('ContestService.getBracketLeaderboard', () => {
       ['Bob', '2', 12, 12],
       ['Cara', '3', 5, 5],
     ]);
+    // Neither do the correct counts, the champions nor the final's total: each was saved with the bracket.
+    expect(leaderboard).toEqual(settled);
+    expect(leaderboard).toMatchObject({ gameCount: 7, finalTotalPoints: 136 });
+    expect(leaderboard.entries.map((row) => [row.correctPickCount, row.champion?.outcome])).toEqual([[7, PickOutcome.CORRECT], [7, PickOutcome.CORRECT], [4, PickOutcome.BUSTED]]);
   });
 
   it('answers a bracket whose event was cancelled with every entry unscored, since a cancelled event counts for nothing', async () => {

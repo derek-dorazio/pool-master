@@ -83,7 +83,7 @@ export interface NotificationPorts {
   readonly users: UserRepository;
 }
 
-export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
+export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
@@ -96,6 +96,8 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
     sportEvents: ports.sportEvents,
     configurations: ports.contestConfigurations,
     matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
+    slotStandings: ports.contestEntrySlotStandings,
     entries: ports.contestEntries,
     picks: ports.contestEntryPicks,
     predictions: ports.contestEntryRoundMatchPredictions,

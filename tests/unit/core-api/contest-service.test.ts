@@ -1,3 +1,5 @@
+import { noGames } from '../../support/in-memory-match-reads';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/week-polls';
 import { sportPlay } from '../../support/sport-play';
@@ -228,14 +230,14 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },
     fieldGames: { findFieldRounds: async () => [] },
-    eventGames: { slotShapes: async () => [], gameLocks: async () => [] },
+    ...noGames(),
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),
     expansions: { findHighestBands: async () => new Map() },
     picks: fakeContestEntryPickRepo(),
-    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
-    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
+    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]), findMissedInSettledSlots: jest.fn().mockResolvedValue([]) },
+    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
     participants: { findByIds: jest.fn().mockResolvedValue([]) },
     fieldRows: { findByIds: jest.fn().mockResolvedValue([]) },
     standings: fakeContestEntryStandingRepo(),
@@ -555,7 +557,7 @@ describe('ContestService', () => {
         sides: [{ sideNumber: 1, sportEventParticipantId: `${seasonSlotId}-home` }, { sideNumber: 2, sportEventParticipantId: `${seasonSlotId}-away` }],
       });
       const findBySportEvents = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents }, now: () => now });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => now });
       const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => ({
         id, status, startDate, slotDefinitions: [{ id: definitionId, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
@@ -587,7 +589,7 @@ describe('ContestService', () => {
 
     it('leaves out a live weekly contest whose next week no event plays yet, or whose week has no games placed, and reads no games for one with no event at all', async () => {
       const findBySportEvents = jest.fn().mockResolvedValue([]);
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents }, now: () => new Date('2026-12-10T12:00:00.000Z') });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => new Date('2026-12-10T12:00:00.000Z') });
       const unplayed = buildCoveredSlot({ seasonSlotId: 'week-16', sportEventId: null });
       const noGames = buildCoveredSlot({ seasonSlotId: 'week-15', slotDefinitionId: 'def-15', sportEventId: 'event-15', startsAt: new Date('2026-12-13T18:00:00.000Z') });
       const event15 = { id: 'event-15', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2026-12-13T18:00:00.000Z'), slotDefinitions: [{ id: 'def-15', matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }] };
@@ -606,7 +608,7 @@ describe('ContestService', () => {
 
     it('reads nothing when no listed contest is live and picked slot by slot', async () => {
       const findBySportEvents = jest.fn();
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents } });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
 
       const open = await service.findOpenPickSlots([buildContest({ id: 'open', contestType: ContestType.PICK_EM, status: ContestStatus.OPEN })], new Map());
 
@@ -630,7 +632,7 @@ describe('ContestService', () => {
       });
       const slotShapes = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
       const gameLocks = jest.fn();
-      const service = buildService({ eventGames: { slotShapes, gameLocks }, now: () => now });
+      const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotShapes, gameLocks }), now: () => now });
       const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => ({
         id, status, startDate, slotDefinitions: [{ id: definitionId, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
@@ -671,7 +673,7 @@ describe('ContestService', () => {
       // The reader answers the slots it is asked about: the second round, a team still unknown, is never asked for.
       const slotShapes = jest.fn().mockImplementation(async (_events: readonly string[], seasonSlotIds: readonly string[]) => [wildCard, divisional].filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId)));
       const windowsAt = async (now: Date) => buildService({
-        eventGames: { slotShapes, gameLocks: jest.fn() },
+        eventGames: stubInstance(EventGamesReader, { slotShapes, gameLocks: jest.fn() }),
         now: () => now,
       }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]));
 
@@ -698,7 +700,7 @@ describe('ContestService', () => {
       const gameLocks = jest.fn().mockResolvedValue([{ id: 'final-1-g1', locksAt: lock }]);
       const windowsAt = async (now: Date) => buildService({
         configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue({ contestId: 'squares', rules: { contestType: ContestType.SQUARES } }) }),
-        eventGames: { slotShapes: jest.fn().mockResolvedValue([final]), gameLocks },
+        eventGames: stubInstance(EventGamesReader, { slotShapes: jest.fn().mockResolvedValue([final]), gameLocks }),
         now: () => now,
       }).findSlotPickWindows(squares, new Map([['title-game', titleGame]]));
 
@@ -720,7 +722,7 @@ describe('ContestService', () => {
         id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
         slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
       });
-      const service = buildService({ eventGames: { slotShapes: jest.fn().mockResolvedValue([]), gameLocks: jest.fn() }, now: () => new Date(firstStart.getTime() - 60_000) });
+      const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotShapes: jest.fn().mockResolvedValue([]), gameLocks: jest.fn() }), now: () => new Date(firstStart.getTime() - 60_000) });
 
       const { pickWindows } = await service.findSlotPickWindows(
         buildContest({ id: 'tiered', contestType: ContestType.TIERED, status: ContestStatus.OPEN, sportEventIds: ['masters'], coveredSlots: slots }),
@@ -735,7 +737,7 @@ describe('ContestService', () => {
 
     it('reads no games for a contest no event plays yet, and gives its slot no window', async () => {
       const slotShapes = jest.fn();
-      const service = buildService({ eventGames: { slotShapes, gameLocks: jest.fn() } });
+      const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotShapes, gameLocks: jest.fn() }) });
       const slot = buildCoveredSlot({ seasonSlotId: 'wild-card', sportEventId: null });
 
       const { pickWindows } = await service.findSlotPickWindows(buildContest({ id: 'waiting', sportEventIds: [], coveredSlots: [slot] }), new Map());
@@ -843,7 +845,7 @@ describe('ContestService', () => {
         { sportEventId: 'week-13', status: 'COMPLETED', slot: { seasonSlotId: 'slot-13' } },
         { sportEventId: 'week-13', status: 'SCHEDULED', slot: { seasonSlotId: 'slot-13' } },
       ]);
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents } });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
       const week = (seasonSlotId: string, sportEventId: string, status: SeasonSlotStatus) => buildCoveredSlot({ seasonSlotId, sportEventId, status, slotKind: SlotKind.WEEK });
       const contests = [
         buildContest({ id: 'one-week', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('slot-12', 'week-12', SeasonSlotStatus.IN_PROGRESS)] }),
@@ -866,7 +868,7 @@ describe('ContestService', () => {
 
     it('reads no games when no listed contest counts them', async () => {
       const findBySportEvents = jest.fn();
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents } });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
 
       await expect(service.findLiveProgress([buildContest({ id: 'open', status: 'OPEN', coveredSlots: [buildCoveredSlot({ sportEventId: 'e1' })] })])).resolves.toEqual(new Map());
       expect(findBySportEvents).not.toHaveBeenCalled();
@@ -3036,7 +3038,7 @@ describe('ContestService list reads', () => {
   });
 
   it('gives a live one-slot prediction contest whose slot has no games yet no progress', async () => {
-    const matches = { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) };
+    const matches = { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) };
     const service = buildService({ matches });
     const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, coveredSlots: [buildCoveredSlot({ sportEventId: 'event-1', slotKind: SlotKind.WEEK, status: SeasonSlotStatus.IN_PROGRESS })] });
 
@@ -3088,7 +3090,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     ]);
     const service = buildService({
       configurations: createMockContestConfigurationRepo({ findByContest }),
-      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
+      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       now: () => now,
     });
     return { findByContest, findBySportEvents, service };
@@ -3159,7 +3161,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     const service = buildService({
       contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([squares, later]) }),
       configurations: createMockContestConfigurationRepo({ findByContests }),
-      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
+      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       entries: createMockEntryRepo({ countByContests: jest.fn().mockResolvedValue(new Map()) }),
       now: () => new Date(KICKOFF.getTime() + 60_000),
     });
@@ -3191,7 +3193,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     const listAt = (now: Date) => buildService({
       contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(live) }),
       configurations: createMockContestConfigurationRepo({ findByContest }),
-      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
+      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       memberships: createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
       }),
@@ -3258,7 +3260,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
       }),
       users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
-      matches: { findBySportEvent, findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
+      matches: { findBySportEvent, findBySportEvents: jest.fn().mockResolvedValue([]) },
       email: stubInstance(EmailService, { sendMany }),
       appBaseUrl: 'https://app.primetimecommissioner.com',
     });

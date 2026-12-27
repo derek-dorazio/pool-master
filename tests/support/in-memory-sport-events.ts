@@ -11,6 +11,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
  * before applying any, and orderings follow each port's documented contract.
  */
 
+import { inMemoryMatchReads, type InMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -1571,6 +1572,11 @@ export class InMemorySportEvents {
     return new EventGamesReader({ matches: this.matchRepo(), games: this.gameRepo() });
   }
 
+  /** The reads of the stored matches by shape, schedule and result, the leaderboard batcher's among them. */
+  matchReads(): InMemoryMatchReads {
+    return inMemoryMatchReads(async () => this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]));
+  }
+
   matchRepo(): SportEventRoundMatchRepository {
     const findBySportEvents = async (sportEventIds: readonly string[]) => this.matchRows
       .filter((row) => sportEventIds.includes(row.sportEventId))
@@ -1629,33 +1635,7 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
-      // As the Prisma adapter answers them (#3964): one event's matches with their results; and the Games a row names, each with its match's shape.
-      findResultsBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
-      findResultsByGameIds: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => {
-        const row = this.matchRows.find((each) => each.games.some((game) => game.id === gameId));
-        if (row === undefined) return [];
-        const { games, ...match } = copyMatch(row);
-        return games.filter((game) => game.id === gameId).map((game) => ({ match, game }));
-      }),
-      // As the Prisma adapter answers them (#3964): a count per event that has a head-to-head match; the asked field rows on a side of one; the named slots' matches less their Games; and the named Games' locks in id order.
-      countBySportEvents: async (sportEventIds) => {
-        const matches = await findBySportEvents([...new Set(sportEventIds)]);
-        return [...new Set(matches.map((match) => match.sportEventId))].sort()
-          .map((sportEventId) => ({ sportEventId, matches: matches.filter((match) => match.sportEventId === sportEventId).length }));
-      },
-      findSeatedFieldRowIds: async (sportEventId, sportEventParticipantIds) => {
-        const seated = new Set((await findBySportEvents([sportEventId])).flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))));
-        return [...new Set(sportEventParticipantIds)].filter((id) => seated.has(id)).sort();
-      },
-      findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
-        .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
-        .map(({ games: _games, ...match }) => match),
-      // As the Prisma adapter answers them (#3964): the events' matches less their Games, and with their Games less every score.
-      findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents(sportEventIds))
-        .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
-      findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)
-        .filter((game) => game.id === gameId)
-        .map((game) => ({ id: game.id, locksAt: game.locksAt }))),
+      ...this.matchReads(),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
       findStructuresBySportEvents: async (sportEventIds) => {
         const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);

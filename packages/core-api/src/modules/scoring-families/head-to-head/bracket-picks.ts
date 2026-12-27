@@ -49,7 +49,6 @@ import {
   playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
-  type SportEventRoundMatchResults,
   type SportEventRoundMatchStructure,
   compareTieOrders,
   rankSortedStandings,
@@ -60,7 +59,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
-import { gameTotalPoints, slotTiebreakerGame } from './game-picks';
+import { slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
 import { holderIdOf, holderOf, PickHolderKind, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
 
@@ -90,7 +89,7 @@ export interface FedSeat {
  * teams seated behind it (`playInSeatsFeeding`), the participants a member's seat pick may turn
  * out to be. A seat whose match is not stored yet feeds nothing.
  */
-export function fedSeatsOf(eventSeats: Pick<EventBracketSeats, 'seats' | 'playInLinks'> | null, matches: readonly Pick<SportEventRoundMatchResults, 'id' | 'matchNumber' | 'slot'>[]): FedSeat[] {
+export function fedSeatsOf(eventSeats: Pick<EventBracketSeats, 'seats' | 'playInLinks'> | null, matches: readonly Pick<SportEventRoundMatchStructure, 'id' | 'matchNumber' | 'slot'>[]): FedSeat[] {
   if (eventSeats === null) return [];
   return eventSeats.playInLinks.flatMap((link) => {
     if (link.outcome !== PlayInOutcome.WINNER || link.target.kind !== PlayInLinkTargetKind.SEAT) return [];
@@ -115,7 +114,7 @@ export function fedSeatsOf(eventSeats: Pick<EventBracketSeats, 'seats' | 'playIn
  * through it, on its side once its play-in is final, else null (pending). The one way any reader
  * turns a pick into a team.
  */
-export function pickedTeamOf(holder: PickHolder, bracket: readonly Pick<SportEventRoundMatchResults, 'id' | 'sides'>[], fedSeats: readonly FedSeat[]): string | null {
+export function pickedTeamOf(holder: PickHolder, bracket: readonly Pick<SportEventRoundMatchStructure, 'id' | 'sides'>[], fedSeats: readonly FedSeat[]): string | null {
   if (holder.kind === PickHolderKind.TEAM) return holder.participantId;
   const seat = fedSeats.find((each) => each.seasonSeatId === holder.seasonSeatId);
   const match = seat === undefined ? undefined : bracket.find((each) => each.id === seat.sportEventRoundMatchId);
@@ -142,12 +141,12 @@ export function predictedSideOf(sides: PredictedSides | undefined, holder: PickH
 }
 
 /** A game's real teams as predicted sides: what a pick'em or survivor pick chooses between. */
-export function realSides(match: Pick<SportEventRoundMatchResults, 'sides'>): PredictedSides {
+export function realSides(match: Pick<SportEventRoundMatchStructure, 'sides'>): PredictedSides {
   return new Map(match.sides.map((side) => [side.sideNumber, side.sportEventParticipantId === null ? null : teamHolder(side.sportEventParticipantId)]));
 }
 
 /** A game's lowest side number: side 1. */
-function firstSideNumber(match: Pick<SportEventRoundMatchResults, 'sides'>): number {
+function firstSideNumber(match: Pick<SportEventRoundMatchStructure, 'sides'>): number {
   return Math.min(...match.sides.map((side) => side.sideNumber));
 }
 
@@ -165,7 +164,7 @@ export interface ResolvedBracket<Pick extends BracketPick> {
  * with cancelled games left out. A play-in its template leaves out is no part of it: in a bracket
  * its winner fills a first covered round side, as a real team.
  */
-export function contestCoveredGames<Match extends Pick<SportEventRoundMatchResults, 'status' | 'slot'>>(
+export function contestCoveredGames<Match extends Pick<SportEventRoundMatchStructure, 'status' | 'slot'>>(
   matches: readonly Match[],
   coverage: ContestRoundCoverage,
 ): Match[] {
@@ -178,7 +177,7 @@ export function contestCoveredGames<Match extends Pick<SportEventRoundMatchResul
  * a match beside the bracket and no round of it (`playsKnockoutRounds`, #2177), so it moves no
  * round's value (#3862).
  */
-function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatchResults, 'roundNumber' | 'slot'>[]): number[] {
+function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot'>[]): number[] {
   return [...new Set(bracket.filter((match) => playsKnockoutRounds(match.slot.slotKind)).map((match) => match.roundNumber))]
     .sort((left, right) => left - right);
 }
@@ -392,12 +391,12 @@ export function findKnockoutProblem(rounds: ReadonlyArray<{ slot: { slotKind: Sl
 }
 
 /** Whether a game is a play-in's, played in a PLAY_IN slot to fill the bracket's seats (#2369). */
-export function isPlayInGame(game: Pick<SportEventRoundMatchResults, 'slot'>): boolean {
+export function isPlayInGame(game: Pick<SportEventRoundMatchStructure, 'slot'>): boolean {
   return game.slot.slotKind === SlotKind.PLAY_IN;
 }
 
 /** An event's games played in knockout rounds (`playsKnockoutRounds`, #2241): its group matchdays' and third-place play-off's left out. */
-export function knockoutGames<Game extends Pick<SportEventRoundMatchResults, 'slot'>>(games: readonly Game[]): Game[] {
+export function knockoutGames<Game extends Pick<SportEventRoundMatchStructure, 'slot'>>(games: readonly Game[]): Game[] {
   return games.filter((game) => playsKnockoutRounds(game.slot.slotKind));
 }
 
@@ -425,7 +424,7 @@ export interface BracketScore {
  * (`pickedTeamOf`), whose seed is the seat's; while its play-in is unplayed it is pending.
  */
 export function scoreBracketPicks(
-  bracket: readonly SportEventRoundMatchResults[],
+  bracket: readonly SportEventRoundMatchStructure[],
   picks: readonly BracketPick[],
   seedOf: ReadonlyMap<string, number | null>,
   settings: KnockoutRoundPointsSettings,
@@ -498,7 +497,7 @@ export function scoreBracketPicks(
 }
 
 /** The bracket's final, its one game of the final's round (#2006); null while that round has not one game. */
-export function bracketFinal(bracket: readonly SportEventRoundMatchResults[]): SportEventRoundMatchResults | null {
+export function bracketFinal(bracket: readonly SportEventRoundMatchStructure[]): SportEventRoundMatchStructure | null {
   // A bracket contest's: its final is where its links end (#3722).
   const finalRounds = finalRoundsOfMatches(bracket, null);
   const finals = bracket.filter((match) => finalRounds.has(match.roundNumber));
@@ -510,15 +509,10 @@ export function bracketFinal(bracket: readonly SportEventRoundMatchResults[]): S
  * the slot rule makes the championship once it is scheduled. Null while that slot names none of
  * the final's round.
  */
-export function bracketTiebreakerGame(bracket: readonly SportEventRoundMatchResults[]): SportEventRoundMatchResults | null {
+export function bracketTiebreakerGame<Match extends SportEventRoundMatchStructure>(bracket: readonly Match[]): Match | null {
   // A bracket contest's: its final is where its links end (#3722).
   const finalRounds = finalRoundsOfMatches(bracket, null);
   return slotTiebreakerGame(bracket.filter((match) => finalRounds.has(match.roundNumber)));
-}
-
-/** The tiebreaker game's combined score, both teams together, once it is played: what the tiebreaker guesses. */
-export function finalTotalPoints(bracket: readonly SportEventRoundMatchResults[]): number | null {
-  return gameTotalPoints(bracketTiebreakerGame(bracket));
 }
 
 export interface PredictionStandingInput {

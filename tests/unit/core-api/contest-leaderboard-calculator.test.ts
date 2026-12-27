@@ -3,11 +3,13 @@ import {
   PARTICIPANT_SCORING_DEFINITIONS,
   ScoringFamily,
   ContestType,
+  RosterPickResult,
   type ContestRules,
   type ContestScoring,
+  type SettledRosterPick,
 } from '@poolmaster/shared/domain';
 import {
-  applySettledContestStandings,
+  settledContestEntryStandings,
   applySettledContestTotals,
   oneSlotPlaces,
   rankContestTotals,
@@ -178,67 +180,80 @@ describe('contest tiebreaker on tied totals', () => {
   });
 });
 
-// #246 — a settled contest reads its frozen standings, whatever the live scores now say.
+// #246, #4052 — a settled event reads what settlement saved, whatever the live scores now say.
 describe('settled contest standings', () => {
-  const entry = (entryId: string, entryNumber: number, score: number | null, position: number | null) => ({
-    entryId,
-    entryName: `Entry ${entryNumber}`,
-    entryNumber,
-    squadId: `squad-${entryNumber}`,
-    squadName: `Squad ${entryNumber}`,
-    score,
-    position,
-    displayPosition: position === null ? null : String(position),
-    countingPickLimit: 2,
-    scoredPickCount: 2,
-    tiebreakerValue: null,
-    picks: [],
+  const PICKED_AT = new Date('2026-04-01T00:00:00.000Z');
+  const submitted = (id: string, entryNumber: number, golfers: readonly string[], name = `Entry ${entryNumber}`) => ({
+    id, name, entryNumber, squadId: `squad-${entryNumber}`, squad: { name: `Squad ${entryNumber}` }, tiebreakerValue: null,
+    picks: golfers.map((golfer) => ({ id: `${id}-${golfer}`, sportEventParticipantId: golfer, pickedAt: PICKED_AT })),
+  });
+  /** How each golfer stands on the live scores: a correction after settlement made Scheffler last. */
+  const golfer = (sportEventParticipantId: string, score: number | null): ParticipantScore => ({ sportEventParticipantId, name: sportEventParticipantId, score } as ParticipantScore);
+  const LIVE = [golfer('scheffler', 9), golfer('mcilroy', -7), golfer('rahm', -8), golfer('fitz', null)];
+  const settledPick = (pickId: string, settled: SettledRosterPick) => ({ pickId, contestSeasonSlotId: 'masters', ...settled });
+  const settledRows = (over: Partial<Parameters<typeof settledContestEntryStandings>[0]>) => settledContestEntryStandings({
+    submitted: [], standings: [], settledPicks: [], scores: LIVE, direction: 'LOWER_IS_BETTER', ...over,
   });
 
-  it('takes each entry\'s rank, total and scored pick count from its standing, keeps the counting rule\'s N it is read under, and orders by the frozen rank', () => {
-    // Live, entry-b leads (a correction arrived after settlement); frozen, entry-a won.
-    const live = [entry('entry-b', 2, -12, 1), entry('entry-a', 1, -3, 2), entry('entry-c', 3, null, null)];
-    const settled = applySettledContestStandings(live, [
-      { contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 6, score: -9 },
-      { contestEntryId: 'entry-b', position: 2, displayPosition: '2', scoredPickCount: 5, score: -7 },
-      { contestEntryId: 'entry-c', position: null, displayPosition: null, scoredPickCount: 0, score: null },
-    ]);
+  it('takes each entry\'s place, total and scored pick count from its standing, ordered by the frozen place, unranked last', () => {
+    const rows = settledRows({
+      submitted: [submitted('entry-c', 3, []), submitted('entry-b', 2, []), submitted('entry-a', 1, [])],
+      standings: [
+        { contestEntryId: 'entry-c', position: null, displayPosition: null, scoredPickCount: 0, score: null },
+        { contestEntryId: 'entry-b', position: 2, displayPosition: '2', scoredPickCount: 5, score: -7 },
+        { contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 6, score: -9 },
+      ],
+    });
 
-    expect(settled.map((row) => [row.entryId, row.position, row.displayPosition, row.score, row.scoredPickCount]))
-      .toEqual([
-        ['entry-a', 1, '1', -9, 6],
-        ['entry-b', 2, '2', -7, 5],
-        ['entry-c', null, null, null, 0],
-      ]);
-  });
-
-  it('keeps an entry with no standing on its live values, after every settled entry', () => {
-    const settled = applySettledContestStandings(
-      [entry('late', 1, -20, 1), entry('entry-a', 2, -3, 2)],
-      [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 2, score: -3 }],
-    );
-
-    expect(settled.map((row) => [row.entryId, row.position, row.score])).toEqual([
-      ['entry-a', 1, -3],
-      ['late', 1, -20],
+    expect(rows.map((row) => [row.entryId, row.position, row.displayPosition, row.score, row.scoredPickCount])).toEqual([
+      ['entry-a', 1, '1', -9, 6],
+      ['entry-b', 2, '2', -7, 5],
+      ['entry-c', null, null, null, 0],
     ]);
   });
-});
 
-describe('settled contest standings — order among equals', () => {
-  const live = (entryId: string, entryNumber: number, entryName: string) => ({
-    entryId, entryName, entryNumber, squadId: 's', squadName: 'S', score: null, position: null, displayPosition: null,
-    countingPickLimit: 1, scoredPickCount: 0, tiebreakerValue: null, picks: [],
+  it('shows each pick counting, dropped or unscored at the value it settled with, best first, though the live scores now say otherwise', () => {
+    const [row] = settledRows({
+      submitted: [submitted('entry-a', 1, ['scheffler', 'mcilroy', 'rahm', 'fitz'])],
+      standings: [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 3, score: -15 }],
+      settledPicks: [
+        settledPick('entry-a-scheffler', { result: RosterPickResult.COUNTED, scoredValue: -10 }),
+        settledPick('entry-a-mcilroy', { result: RosterPickResult.COUNTED, scoredValue: -5 }),
+        settledPick('entry-a-rahm', { result: RosterPickResult.DROPPED, scoredValue: 2 }),
+        settledPick('entry-a-fitz', { result: RosterPickResult.NOT_SCORED, scoredValue: null }),
+      ],
+    });
+
+    expect(row.picks.map((pick) => [pick.sportEventParticipantId, pick.participant.score, pick.isCounting, pick.isDropped])).toEqual([
+      ['scheffler', -10, true, false],
+      ['mcilroy', -5, true, false],
+      ['rahm', 2, false, true],
+      ['fitz', null, false, false],
+    ]);
+  });
+
+  it('leaves out an entry that settled with no standing, having none to show', () => {
+    expect(settledRows({
+      submitted: [submitted('late', 1, []), submitted('entry-a', 2, [])],
+      standings: [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 2, score: -3 }],
+    }).map((row) => row.entryId)).toEqual(['entry-a']);
+  });
+
+  it('refuses to show a settled entry\'s pick that no result was saved for, rather than work one out', () => {
+    expect(() => settledRows({
+      submitted: [submitted('entry-a', 1, ['rahm'])],
+      standings: [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, score: -8 }],
+    })).toThrow('has no saved result');
   });
 
   it('orders entries sharing a frozen place by entry number, then name, then id', () => {
-    const tied = { position: 1, displayPosition: 'T1', countingPickLimit: 1, scoredPickCount: 1, score: 5 };
-    const settled = applySettledContestStandings(
-      [live('d', 2, 'Alpha'), live('c', 1, 'Bravo'), live('b', 1, 'Alpha'), live('a', 1, 'Alpha')],
-      ['a', 'b', 'c', 'd'].map((contestEntryId) => ({ contestEntryId, ...tied })),
-    );
+    const tied = { position: 1, displayPosition: 'T1', scoredPickCount: 1, score: 5 };
+    const rows = settledRows({
+      submitted: [submitted('d', 2, [], 'Alpha'), submitted('c', 1, [], 'Bravo'), submitted('b', 1, [], 'Alpha'), submitted('a', 1, [], 'Alpha')],
+      standings: ['d', 'c', 'b', 'a'].map((contestEntryId) => ({ contestEntryId, ...tied })),
+    });
 
-    expect(settled.map((row) => row.entryId)).toEqual(['a', 'b', 'c', 'd']);
+    expect(rows.map((row) => row.entryId)).toEqual(['a', 'b', 'c', 'd']);
   });
 });
 

@@ -12,6 +12,7 @@
  * Scaffolding only: no assertions and no test-specific data here.
  */
 import { RosterPickPool } from '@poolmaster/shared/db';
+import { noGames } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
 import { NO_POLLS } from './week-polls';
@@ -28,6 +29,7 @@ import type {
   BracketSettledSeason,
   SettledRosterPicks,
   SettledSlot,
+  SettledSlotPick,
   SurvivorSettledSeason,
   SurvivorSettledWeek,
   ContestEntryWithSquad,
@@ -54,6 +56,7 @@ import type {
   Squad,
   SquadMembership,
   User,
+  ContestEntryRoundMatchPrediction,
 } from '@poolmaster/shared/domain';
 import { LeagueStatus,
   entrySlotIdsOf,
@@ -154,6 +157,8 @@ export class InMemoryContestWorld {
   readonly survivorWeeks = new Map<string, SurvivorSettledWeek>();
   /** A roster contest's settled pick results of each slot standing, by `entry:covered slot` (#3970). */
   readonly rosterPicks = new Map<string, SettledRosterPicks>();
+  /** The game picks kept beside this world, by `InMemoryGamePicks` (which sets them): what a settled bracket's champions are read from. */
+  gamePredictions: ReadonlyMap<string, ContestEntryRoundMatchPrediction> = new Map();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
   readonly leagues = new Map<string, League>();
@@ -1065,6 +1070,11 @@ export class InMemoryContestWorld {
           || left.entryNumber - right.entryNumber
           || left.entryName.localeCompare(right.entryName))
         .map(({ contestId, entryName }) => ({ contestId, entryName })),
+      // Each saved champion pick with what settlement saved on the pick row itself.
+      findSettledChampions: async (contestId) => [...this.gamePredictions.values()]
+        .filter((pick) => this.standings.get(pick.contestEntryId)?.contestId === contestId && this.bracketSeasons.get(pick.contestEntryId)?.championPredictionId === pick.id)
+        .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId))
+        .flatMap(({ contestEntryId, settled }) => (settled === null ? [] : [{ contestEntryId, sportEventParticipantId: settled.sportEventParticipantId, result: settled.result }])),
       // One per entry, keeping an entry's row id, as the adapter's update in place.
       upsertMany: async (contestId, writes) => {
         // The contest's champion rows are replaced whole with its standings, by none when no write names one.
@@ -1079,6 +1089,16 @@ export class InMemoryContestWorld {
     };
   }
 
+  /** Each saved pick result of the covered slots, of the pool asked for, by pick id. */
+  private settledRosterPicks(contestSeasonSlotIds: readonly string[], pool: RosterPickPool): SettledSlotPick[] {
+    return [...this.slotStandings.entries()].filter(([, row]) => contestSeasonSlotIds.includes(row.contestSeasonSlotId))
+      .flatMap(([key, { contestSeasonSlotId }]) => {
+        const saved = this.rosterPicks.get(key);
+        return saved?.pool === pool ? saved.picks.map((pick) => ({ contestSeasonSlotId, ...pick })) : [];
+      })
+      .sort((left, right) => compareIds(left.pickId, right.pickId));
+  }
+
   slotStandingRepo(): ContestEntrySlotStandingRepository {
     return {
       findByContest: async (contestId) =>
@@ -1090,6 +1110,20 @@ export class InMemoryContestWorld {
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
+      findSettledGameSlots: async (contestIds) => [...this.contests.values()].filter((contest) => contestIds.includes(contest.id))
+        .flatMap((contest) => contest.coveredSlots.flatMap(({ contestSeasonSlotId }) => {
+          const settled = this.settledSlots.get(contestSeasonSlotId);
+          return settled === undefined || settled.countedGameCount === null ? [] : [{ contestId: contest.id, contestSeasonSlotId, tiebreakerActual: settled.tiebreakerActual, countedGameCount: settled.countedGameCount }];
+        }))
+        .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId)),
+      findSettledSurvivorWeeks: async (contestEntryIds) => [...this.slotStandings.entries()].filter(([, row]) => contestEntryIds.includes(row.contestEntryId))
+        .sort(([, left], [, right]) => compareIds(left.contestEntryId, right.contestEntryId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId))
+        .flatMap(([key, { contestEntryId, contestSeasonSlotId }]) => {
+          const week = this.survivorWeeks.get(key);
+          return week === undefined ? [] : [{ contestEntryId, contestSeasonSlotId, ...week }];
+        }),
+      findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
+      findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
       saveSettledSlots: async (_contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
       },
@@ -1124,7 +1158,7 @@ export class InMemoryContestWorld {
 
   /**
    * Everything ContestService needs, wired to this world. The world keeps no games, so a test of
-   * game picks passes `predictions` and `matches` from an `InMemoryGamePicks` over it.
+   * game picks passes `predictions`, `matches` and `gameReaders()` from an `InMemoryGamePicks` over it.
    */
   contestServiceDeps(overrides: Partial<ContestServiceDeps> = {}): ContestServiceDeps {
     return {
@@ -1137,7 +1171,7 @@ export class InMemoryContestWorld {
       configurations: this.configurationRepo(),
       entries: this.entryRepo(),
       picks: this.pickRepo(),
-      predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [] },
+      predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [], findMissedInSettledSlots: async () => [] },
       seats: NO_BRACKET_SEATS,
       polls: NO_POLLS,
       expansions: {
@@ -1148,8 +1182,8 @@ export class InMemoryContestWorld {
       },
       participants: { findByIds: async () => [] },
       fieldRows: { findByIds: async () => [] },
-      matches: { findBySportEvent: async () => [], findBySportEvents: async () => [], findResultsBySportEvent: async () => [] },
-      eventGames: { slotShapes: async () => [], gameLocks: async () => [] },
+      matches: { findBySportEvent: async () => [], findBySportEvents: async () => [] },
+      ...noGames(),
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,

@@ -15,6 +15,7 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchGameRepository,
+  SlotResultsBatchRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportEventSlotParticipantValuationRepository,
@@ -94,6 +95,7 @@ export interface SportEventsWorld {
   field: SportEventParticipantRepository;
   rounds: SportEventRoundRepository;
   matches: SportEventRoundMatchRepository;
+  slotResults: SlotResultsBatchRepository;
   games: SportEventRoundMatchGameRepository;
   fieldGames: FieldGameRepository;
   seasonSlots: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots' | 'recordSyncedSlots' | 'findSlotsByIds'>;
@@ -158,6 +160,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     field,
     rounds: asWriteRouteCalls(integrationAdapters(app).sportEventRounds),
     matches: asWriteRouteCalls(integrationAdapters(app).sportEventRoundMatches),
+    slotResults: integrationAdapters(app).slotResultsBatch,
     games: asWriteRouteCalls(integrationAdapters(app).sportEventRoundMatchGames),
     fieldGames: asWriteRouteCalls(integrationAdapters(app).fieldGames),
     seasonSlots: asWriteRouteCalls(integrationAdapters(app).sportLeagueSeasons),
@@ -240,6 +243,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     field,
     rounds: store.roundRepo(),
     matches: store.matchRepo(),
+    slotResults: store.matchReads(),
     games: store.gameRepo(),
     fieldGames: store.fieldGameRepo(),
     seasonSlots: store.seasonRepo(),

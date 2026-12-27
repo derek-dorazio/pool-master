@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   ContestEntryRoundMatchPredictionRepository,
+  ContestEntryStandingRepository,
   SportEventParticipantRepository,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
@@ -15,12 +16,14 @@ import {
   ContestStatus,
   ContestType,
   HomeAway,
+  PickOutcome,
   PredictionVoidReason,
   SeasonSlotStatus,
   Sport,
   entrySlotIdsOf,
   sideParticipantId,
   type Contest,
+  type ContestEntryRoundMatchPrediction,
   type SportEventRoundMatchResults,
   StartPrecision,
   contestEntryStatusMoveTo,
@@ -28,6 +31,7 @@ import {
 import {
   PrismaContestEntryRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
+  PrismaContestEntryStandingRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -65,6 +69,7 @@ interface PicksWorld {
   matches: Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findBySportEvent' | 'findBySportEvents'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
+  standings: Pick<ContestEntryStandingRepository, 'findSettledChampions' | 'upsertMany'>;
   week(startDate: Date): Promise<Week>;
   /** A contest of the type on the events, in a league of its own, and one entry in it. */
   entry(sportEventIds: readonly string[], contestType?: ContestType): Promise<Entry>;
@@ -111,6 +116,7 @@ async function postgresWorld(): Promise<PicksWorld> {
     matches: matchRepo,
     field,
     predictions: asWriteRouteCalls(new PrismaContestEntryRoundMatchPredictionRepository(app)),
+    standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(app)),
     week: async (startDate) => {
       const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(app)), {
         sportLeagueId: sportLeague.id,
@@ -174,6 +180,7 @@ function inMemoryWorld(): PicksWorld {
     matches: games.matchRepo(),
     field: games.fieldRepo(),
     predictions: games.predictionRepo(),
+    standings: world.standingRepo(),
     week: async (startDate) => {
       const event = world.addSportEvent({ name: `Contract Week ${randomUUID().slice(0, 6)}`, startDate, sport: Sport.FOOTBALL });
       world.addSeasonSlot(event.id, { startsAt: startDate, status: SeasonSlotStatus.SCHEDULED });
@@ -324,6 +331,94 @@ describeRepositoryContract<PicksWorld>(
         await pickHome(w, entry, later, [1]);
         await pickHome(w, other, week, [2]);
         expect(gameIds(await w.predictions.findByEntryAndEvent(entry.entryId, week.sportEventId))).toEqual([1, 2, 3].map((n) => week.game(n).id));
+      });
+    });
+
+    /** Settles the entries' picks on the week's games: each pick on a game named in `wrong` as wrong, every other as right. */
+    async function settlePicks(w: PicksWorld, contestId: string, week: Week, picks: readonly ContestEntryRoundMatchPrediction[], wrong: readonly number[]) {
+      const wrongIds = wrong.map((matchNumber) => week.game(matchNumber).id);
+      await w.predictions.saveSettled({
+        contestId,
+        sportEventRoundMatchIds: [1, 2, 3].map((matchNumber) => week.game(matchNumber).id),
+        picks: picks.map((pick) => ({
+          predictionId: pick.id,
+          settled: { result: wrongIds.includes(pick.sportEventRoundMatchId) ? PickOutcome.BUSTED : PickOutcome.CORRECT, points: wrongIds.includes(pick.sportEventRoundMatchId) ? 0 : 1, sportEventParticipantId: expectDefined(pick.sportEventParticipantId ?? undefined) },
+        })),
+      });
+    }
+
+    describe('ContestEntryRoundMatchPredictionRepository.findInSeasonSlots', () => {
+      it('answers the entries\' picks on the named weeks\' games alone, by entry then in game order, each with its event, week, team and what settlement saved on it', async () => {
+        const w = world();
+        const week = await w.week(AT);
+        const later = await w.week(new Date(AT.getTime() + WEEK));
+        const entry = await w.entry([week.sportEventId, later.sportEventId]);
+        const other = await w.anotherEntry(entry);
+        const left = await w.anotherEntry(entry);
+        await pickHome(w, entry, week, [3, 1]);
+        await pickHome(w, entry, later, [2]);
+        await pickHome(w, other, week, [2]);
+        await pickHome(w, left, week, [1]);
+        const seasonSlotId = week.game(1).slot.seasonSlotId;
+        const picks = await w.predictions.findByEntriesAndEvent([entry.entryId], week.sportEventId);
+        await settlePicks(w, entry.contestId, week, picks, [3]);
+
+        const answered = await w.predictions.findInSeasonSlots([other.entryId, entry.entryId], [seasonSlotId]);
+
+        const wanted = new Map([[entry.entryId, [week.game(1).id, week.game(3).id]], [other.entryId, [week.game(2).id]]]);
+        expect(gameIds(answered)).toEqual([entry.entryId, other.entryId].sort(byText).flatMap((id) => wanted.get(id) ?? []));
+        expect(answered.every((pick) => pick.seasonSlotId === seasonSlotId && pick.sportEventId === week.sportEventId && pick.participantId !== null)).toBe(true);
+        expect(answered.filter((pick) => pick.contestEntryId === entry.entryId).map((pick) => pick.settled?.result)).toEqual([PickOutcome.CORRECT, PickOutcome.BUSTED]);
+        expect(await w.predictions.findInSeasonSlots([entry.entryId], [])).toEqual([]);
+        expect(await w.predictions.findInSeasonSlots([], [seasonSlotId])).toEqual([]);
+      });
+    });
+
+    describe('ContestEntryRoundMatchPredictionRepository.findMissedInSettledSlots', () => {
+      it('answers the picks the named contests\' settlement saved as wrong, with whose, which week and which team, and none that was right, not settled, or another contest\'s', async () => {
+        const w = world();
+        const week = await w.week(AT);
+        const later = await w.week(new Date(AT.getTime() + WEEK));
+        const entry = await w.entry([week.sportEventId, later.sportEventId]);
+        const elsewhere = await w.entry([week.sportEventId]);
+        await pickHome(w, entry, week, [3, 1, 2]);
+        await pickHome(w, entry, later, [1]);
+        await pickHome(w, elsewhere, week, [1]);
+        const picks = await w.predictions.findByEntriesAndEvent([entry.entryId], week.sportEventId);
+        await settlePicks(w, entry.contestId, week, picks, [3, 1]);
+        await settlePicks(w, elsewhere.contestId, week, await w.predictions.findByEntriesAndEvent([elsewhere.entryId], week.sportEventId), [1]);
+
+        const missed = await w.predictions.findMissedInSettledSlots([entry.contestId]);
+
+        const rows = await w.field.findBySportEvent(week.sportEventId);
+        const teamOf = (matchNumber: number) => expectDefined(rows.find((row) => row.id === sideParticipantId(week.game(matchNumber), 2))).participantId;
+        const inWeek = { contestId: entry.contestId, contestEntryId: entry.entryId, seasonSlotId: week.game(1).slot.seasonSlotId };
+        expect(missed).toEqual([{ ...inWeek, participantId: teamOf(1) }, { ...inWeek, participantId: teamOf(3) }]);
+        expect(await w.predictions.findMissedInSettledSlots([])).toEqual([]);
+      });
+    });
+
+    describe('ContestEntryStandingRepository.findSettledChampions', () => {
+      it('answers the team and result saved on each entry\'s champion pick, by entry, leaving out an entry with none, one never decided, and another contest\'s', async () => {
+        const w = world();
+        const week = await w.week(AT);
+        const first = await w.entry([week.sportEventId], ContestType.BRACKET);
+        const [second, without, undecided] = [await w.anotherEntry(first), await w.anotherEntry(first), await w.anotherEntry(first)];
+        const elsewhere = await w.entry([week.sportEventId], ContestType.BRACKET);
+        for (const each of [first, second, without, undecided, elsewhere]) await pickHome(w, each, week, [3]);
+        const pickOf = async (each: Entry) => expectDefined((await w.predictions.findByEntriesAndEvent([each.entryId], week.sportEventId)).at(0));
+        await settlePicks(w, first.contestId, week, [await pickOf(first), await pickOf(second)], [3]);
+        await settlePicks(w, elsewhere.contestId, week, [await pickOf(elsewhere)], []);
+        const standing = (each: Entry, championPredictionId: string | null) => ({
+          contestId: each.contestId, contestEntryId: each.entryId, position: 1, displayPosition: '1', scoredPickCount: 1, correctPickCount: 0, asOf: AT, settledAt: AT, totalScore: 0,
+          survivor: null, bracket: championPredictionId === null ? null : { championPredictionId },
+        });
+        await w.standings.upsertMany(first.contestId, [standing(first, (await pickOf(first)).id), standing(second, (await pickOf(second)).id), standing(without, null), standing(undecided, (await pickOf(undecided)).id)]);
+        await w.standings.upsertMany(elsewhere.contestId, [standing(elsewhere, (await pickOf(elsewhere)).id)]);
+
+        const team = expectDefined(sideParticipantId(week.game(3), 2));
+        expect(await w.standings.findSettledChampions(first.contestId))
+          .toEqual([first.entryId, second.entryId].sort(byText).map((contestEntryId) => ({ contestEntryId, sportEventParticipantId: team, result: PickOutcome.BUSTED })));
       });
     });
 

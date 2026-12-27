@@ -24,6 +24,7 @@ import {
   vendorPlace,
   type EnterableFactsWrite,
 } from '@poolmaster/shared/domain';
+import { expectDefined } from '../../support/expect-defined';
 import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -328,6 +329,98 @@ describeRepositoryContract<SportEventsWorld>(
         expect(await w.matches.findShapesInSeasonSlots([mine.event], [theirSlot])).toEqual([]);
         expect(await w.matches.findShapesInSeasonSlots([], [mySlot])).toEqual([]);
         expect(await w.matches.findShapesInSeasonSlots([mine.event], [])).toEqual([]);
+      });
+    });
+
+    /** Two football events, a four-team bracket with its first semifinal played 24-17 and a one-game one, with their whole matches. */
+    async function playedWorld() {
+      const w = world();
+      const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+      const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+      const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+      const { semiOne, semiTwo, final } = await fourTeamBracket(w, mine.event, mine.rowOf);
+      await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+      await w.matches.applyResults({
+        results: [{
+          id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2),
+          outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
+          gameOne: { gameId: (await matchOf(w, mine.event, semiOne)).games[0].id, scores: [{ sideNumber: 1, score: 24, shootoutScore: null }, { sideNumber: 2, score: 17, shootoutScore: null }], enterableFacts: FED_FACTS },
+        }],
+        sideFills: [], standings: [],
+      });
+      const whole = await w.matches.findBySportEvent(mine.event);
+      const theirWhole = await w.matches.findBySportEvent(theirs.event);
+      return { w, mine, theirs, semiOne, semiTwo, final, whole, theirWhole, mySlot: whole[0].slot.seasonSlotId, theirSlot: theirWhole[0].slot.seasonSlotId };
+    }
+    type WholeMatch = Awaited<ReturnType<typeof playedWorld>>['whole'][number];
+    const shapeOf = ({ games: _games, ...shape }: WholeMatch) => shape;
+    const scheduleOf = (match: WholeMatch) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) });
+
+    describe('SportEventRoundMatchRepository.findShapesBySportEvents', () => {
+      it('answers every match of the asked events, each event\'s in round and match-number order, with its winner and no Game, and nothing for no events', async () => {
+        const { w, mine, theirs, whole, theirWhole, semiOne } = await playedWorld();
+
+        const both = await w.matches.findShapesBySportEvents([theirs.event, mine.event, mine.event]);
+
+        expect(both.filter((match) => match.sportEventId === mine.event)).toEqual(whole.map(shapeOf));
+        expect(both.filter((match) => match.sportEventId === theirs.event)).toEqual(theirWhole.map(shapeOf));
+        expect(both).toHaveLength(4);
+        expect(both.find((match) => match.id === semiOne)?.sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.WON, MatchSideOutcome.LOST]);
+        expect(await w.matches.findShapesBySportEvents([mine.event])).toEqual(whole.map(shapeOf));
+        expect(await w.matches.findShapesBySportEvents([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findSchedulesInSeasonSlots', () => {
+      it('answers the asked events\' matches played in the named Season slots with each Game\'s schedule and no result, and nothing for another event\'s slot, for no events or for no slots', async () => {
+        const { w, mine, theirs, whole, theirWhole, mySlot, theirSlot } = await playedWorld();
+
+        const named = await w.matches.findSchedulesInSeasonSlots([mine.event], [theirSlot, mySlot, mySlot]);
+        const both = await w.matches.findSchedulesInSeasonSlots([mine.event, theirs.event], [mySlot, theirSlot]);
+
+        expect(named).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot).map(scheduleOf));
+        expect(named.length).toBeGreaterThan(0);
+        expect(both).toHaveLength(named.length + theirWhole.length);
+        expect(both.flatMap((match) => match.games).some((game) => 'sideResults' in game)).toBe(false);
+        expect(await w.matches.findSchedulesInSeasonSlots([mine.event], [theirSlot])).toEqual([]);
+        expect(await w.matches.findSchedulesInSeasonSlots([], [mySlot])).toEqual([]);
+        expect(await w.matches.findSchedulesInSeasonSlots([mine.event], [])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findSchedulesByMatchIds', () => {
+      it('answers each named match once, in id order, with its Games\' schedule and no result, and leaves out an id with no match', async () => {
+        const { w, whole, semiOne, final } = await playedWorld();
+
+        const named = await w.matches.findSchedulesByMatchIds([final, semiOne, semiOne, randomUUID()]);
+
+        expect(named).toEqual([final, semiOne].sort().map((id) => scheduleOf(expectDefined(whole.find((match) => match.id === id)))));
+        expect(await w.matches.findSchedulesByMatchIds([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findResultsInSeasonSlot', () => {
+      it('answers the event\'s matches in the one Season slot with their scores, in round and match-number order, and nothing for a slot the event does not play', async () => {
+        const { w, mine, whole, mySlot, theirSlot, semiOne } = await playedWorld();
+
+        const results = await w.matches.findResultsInSeasonSlot(mine.event, mySlot);
+
+        expect(results).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot));
+        expect(results.find((match) => match.id === semiOne)?.games[0].sideResults.map((side) => side.score)).toEqual([24, 17]);
+        expect(await w.matches.findResultsInSeasonSlot(mine.event, theirSlot)).toEqual([]);
+      });
+    });
+
+    describe('SlotResultsBatchRepository.findResultsOfSlots', () => {
+      it('answers each named slot of each named event with its scores, never one event\'s matches for another event\'s slot, and nothing for no slots', async () => {
+        const { w, mine, theirs, whole, theirWhole, mySlot, theirSlot } = await playedWorld();
+
+        const both = await w.slotResults.findResultsOfSlots([{ sportEventId: theirs.event, seasonSlotId: theirSlot }, { sportEventId: mine.event, seasonSlotId: mySlot }]);
+
+        expect(both.filter((match) => match.sportEventId === mine.event)).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot));
+        expect(both.filter((match) => match.sportEventId === theirs.event)).toEqual(theirWhole);
+        expect(await w.slotResults.findResultsOfSlots([{ sportEventId: mine.event, seasonSlotId: theirSlot }, { sportEventId: theirs.event, seasonSlotId: mySlot }])).toEqual([]);
+        expect(await w.slotResults.findResultsOfSlots([])).toEqual([]);
       });
     });
 

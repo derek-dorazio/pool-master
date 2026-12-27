@@ -75,6 +75,18 @@ function reader() {
         reads.push(`schedules:${sportEventIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(scheduleOf);
       },
+      findShapesBySportEvents: async (sportEventIds) => {
+        reads.push(`shapes:${sportEventIds.join(',')}`);
+        return STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(shapeOf);
+      },
+      findSchedulesInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
+        reads.push(`slotSchedules:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
+        return STORED.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId)).map(scheduleOf);
+      },
+      findSchedulesByMatchIds: async (matchIds) => {
+        reads.push(`matchSchedules:${matchIds.join(',')}`);
+        return STORED.filter((match) => matchIds.includes(match.id)).map(scheduleOf);
+      },
     },
     games: {
       findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
@@ -150,6 +162,50 @@ describe('EventGamesReader', () => {
     expect([game.scheduledDate, game.sides.map((side) => side.homeAway)]).toEqual([expectDefined(WON.games.at(0)).scheduledDate, [HomeAway.AWAY, HomeAway.HOME]]);
     expect('sideResults' in game).toBe(false);
     expect(reads).toEqual(['schedules:event-1']);
+  });
+
+  it('hands a rule over a whole bracket every match of the events asked about, from one read, with no Game on them', async () => {
+    const { games, reads } = reader();
+
+    const shapes = await games.eventShapes(['event-1']);
+
+    expect(shapes.map((match) => match.id)).toEqual(['wild-card-1', 'wild-card-2', 'divisional-1']);
+    expect(shapes.some((match) => 'games' in match)).toBe(false);
+    expect(reads).toEqual(['shapes:event-1']);
+  });
+
+  it('hands out a slot\'s games, or the games of named picks, with their kickoffs and no result, from one read each', async () => {
+    const { games, reads } = reader();
+
+    const slot = await games.slotSchedules(['event-1'], [WILD_CARD.seasonSlotId]);
+    const named = await games.matchSchedules(['divisional-1']);
+
+    expect([slot, named].map((matches) => matches.map((match) => match.id))).toEqual([['wild-card-1', 'wild-card-2'], ['divisional-1']]);
+    expect([...slot, ...named].flatMap((match) => match.games).every((game) => 'scheduledDate' in game && !('sideResults' in game))).toBe(true);
+    expect(reads).toEqual(['slotSchedules:event-1:season-wild-card', 'matchSchedules:divisional-1']);
+  });
+
+  it('reads once for the leaderboards built side by side, giving each only its own events\', slots\' and picks\' games', async () => {
+    const { games, reads } = reader();
+    const boards = games.batchedForLeaderboards();
+
+    const answers = await Promise.all([
+      boards.eventShapes(['event-1']), boards.eventShapes(['event-2']),
+      boards.slotShapes(['event-1'], [DIVISIONAL.seasonSlotId]), boards.slotShapes(['event-2'], [WILD_CARD.seasonSlotId]),
+      boards.slotSchedules(['event-1'], [WILD_CARD.seasonSlotId]), boards.slotSchedules(['event-2'], [WILD_CARD.seasonSlotId]),
+      boards.matchSchedules(['week-1']), boards.matchSchedules(['divisional-1']),
+    ]);
+
+    expect(answers.map((matches) => matches.map((match) => match.id))).toEqual([
+      ['wild-card-1', 'wild-card-2', 'divisional-1'], ['week-1'],
+      ['divisional-1'], ['week-1'],
+      ['wild-card-1', 'wild-card-2'], ['week-1'],
+      ['week-1'], ['divisional-1'],
+    ]);
+    expect(reads.sort()).toEqual([
+      'matchSchedules:week-1,divisional-1', 'shapes:event-1,event-2',
+      'slotSchedules:event-1,event-2:season-wild-card', 'slotShapes:event-1,event-2:season-divisional,season-wild-card',
+    ]);
   });
 
   it('names the provider\'s id of each Game of the event that holds one', async () => {

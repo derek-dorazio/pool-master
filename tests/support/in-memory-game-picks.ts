@@ -8,6 +8,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { gameReadersOver, inMemoryMatchReads, type InMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import type {
@@ -25,6 +26,7 @@ import {
   MatchStatus,
   ParticipantStatus,
   PeriodUnit,
+  PickOutcome,
   type BackgroundJobRequest,
   type ContestEntryRoundMatchPrediction,
   type SportLeagueParticipant,
@@ -50,7 +52,9 @@ export class InMemoryGamePicks {
   readonly writtenJobs: BackgroundJobRequest[] = [];
   private sequence = 0;
 
-  constructor(private readonly world: InMemoryContestWorld) {}
+  constructor(private readonly world: InMemoryContestWorld) {
+    world.gamePredictions = this.predictions;
+  }
 
   /**
    * A team in the event's field. `id` names the field row; by default it is numbered. `participantId`
@@ -158,21 +162,23 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findBySportEvent' | 'findBySportEvents' | 'findResultsBySportEvent' | 'findMovedToSlots'> {
+  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> & InMemoryMatchReads {
     // Read as the stored rows are once each slot's rule has run (#2048).
     const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
       .filter((match) => sportEventIds.includes(match.sportEventId))
       .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right)));
     return {
       findByGameId: async (gameId) => [...this.matches.values()].find((match) => match.games.some((game) => game.id === gameId)) ?? null,
-      // As the Prisma adapter answers it (#3964): each named Game found, in id order, with its match's shape.
-      findResultsByGameIds: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => [...this.matches.values()]
-        .flatMap(({ games, ...match }) => games.filter((game) => game.id === gameId).map((game) => ({ match, game })))),
+      ...inMemoryMatchReads(async () => findBySportEvents([...new Set([...this.matches.values()].map((match) => match.sportEventId))])),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
-      findResultsBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findMovedToSlots: async (ids) => movedToSlotsOf([...this.matches.values()], ids),
     };
+  }
+
+  /** The readers ContestService, the pick sheet, settlement and the reminders ask about these games, over `matchRepo`. */
+  gameReaders() {
+    return gameReadersOver(this.matchRepo());
   }
 
   fieldRepo(): Pick<SportEventParticipantRepository, 'findByIds' | 'findBySportEvent' | 'countDistinctParticipants'> {
@@ -223,15 +229,15 @@ export class InMemoryGamePicks {
   predictionRepo(): ContestEntryRoundMatchPredictionRepository {
     const key = (entryId: string, matchId: string) => `${entryId}:${matchId}`;
     // As the adapter orders them: by entry, then by round and game number, whatever the game's event.
-    const seasonPredictions = (contestEntryIds: readonly string[], sportEventIds: readonly string[]) => [...this.predictions.values()]
-      .filter((row) => contestEntryIds.includes(row.contestEntryId)
-        && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
+    const predictionsOn = (contestEntryIds: readonly string[], counts: (match: SportEventRoundMatchResults) => boolean) => [...this.predictions.values()]
+      .filter((row) => contestEntryIds.includes(row.contestEntryId) && counts(this.matchOf(row)))
       .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId) || compareMatchPlaces(this.matchOf(left), this.matchOf(right)))
       .map((row): ContestEntrySeasonPrediction => {
-        const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
+        const { sportEventId, slot: { seasonSlotId } } = this.matchOf(row);
         // Mirrors the adapter: a seat pick names no field row, so no participant (10h.2f.2).
-        return { ...row, sportEventId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
+        return { ...row, sportEventId, seasonSlotId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
       });
+    const seasonPredictions = (contestEntryIds: readonly string[], sportEventIds: readonly string[]) => predictionsOn(contestEntryIds, (match) => sportEventIds.includes(match.sportEventId));
     return {
       findByEntryAndEvent: async (contestEntryId, sportEventId) => [...this.predictions.values()]
         .filter((row) => row.contestEntryId === contestEntryId && this.inEvent(row, sportEventId))
@@ -241,6 +247,13 @@ export class InMemoryGamePicks {
         .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId)
           || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
+      findInSeasonSlots: async (contestEntryIds, seasonSlotIds) => predictionsOn(contestEntryIds, (match) => seasonSlotIds.includes(match.slot.seasonSlotId)),
+      // Mirrors the adapter: the picks saved as wrong of every entry of the contests, whatever the week.
+      findMissedInSettledSlots: async (contestIds) => {
+        const contestOf = new Map([...this.world.entries.values()].filter((entry) => contestIds.includes(entry.contestId)).map((entry) => [entry.id, entry.contestId]));
+        return predictionsOn([...contestOf.keys()], () => true).flatMap(({ settled, participantId, contestEntryId, seasonSlotId }) => (
+          settled?.result !== PickOutcome.BUSTED || participantId === null ? [] : [{ contestId: expectDefined(contestOf.get(contestEntryId)), contestEntryId, seasonSlotId, participantId }]));
+      },
       hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
       // Mirrors the adapter: every pick of the contest's entries on the games is written, one not named cleared.
       saveSettled: async ({ contestId, sportEventRoundMatchIds, picks }) => {

@@ -8,7 +8,6 @@ import type {
   ContestRepository,
   ContestSquaresRepository,
   SportEventRepository,
-  SportEventRoundMatchRepository,
   WeekPollReader,
   SettledPicksWrite,
   SettledSlot,
@@ -44,14 +43,15 @@ import {
   CONTEST_SETTLES_FROM,
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
-  atMostOne,
   type GameResult,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
-import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
-import type { PickEmScoring } from './pick-em-standings';
-import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
+import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
+import type { PickEmScoring, PickEmStandingsReadDeps } from './pick-em-standings';
+import type { EventGamesReads } from '../events/event-games-reader';
+import type { GameResultsReads } from '../events/game-results-reader';
+import { loadSurvivorSeason, openWeekShapes, type SurvivorStandingsReadDeps } from './survivor-standings';
 import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
 import {
   BracketScoringUnavailableError,
@@ -73,10 +73,9 @@ import {
   loadEventPicks,
   rankContestEvent,
   scoreContestField,
-  type ScoredMatchesReadDeps,
   submittedLeaderboardEntries,
 } from './contest-leaderboard-reads';
-import { readEventMatchesOnce, readEventsOnce, readOncePerKey } from '../events/event-reads';
+import { readEventsOnce, readOncePerKey } from '../events/event-reads';
 import type { ChampionshipService } from '../championship/service';
 import { readFinalStandings } from './final-standings';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -130,8 +129,11 @@ export interface ContestSettlementSummary {
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** The picks a settle reads, and saves the results of (#3969). */
-  predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'] & Pick<ContestEntryRoundMatchPredictionRepository, 'saveSettled'>;
-  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & ScoredMatchesReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findResultsByGameIds'>;
+  predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'] & PickEmStandingsReadDeps['predictions'] & Pick<ContestEntryRoundMatchPredictionRepository, 'saveSettled'>;
+  /** Who won an event's games, for every format scored by wins (#4052): no score. */
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes'>;
+  /** The scores a settle reads: a pick'em week's, a bracket's final, and a squares contest's one Game. */
+  gameResults: Pick<GameResultsReads, 'slotResults' | 'gameResult'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: BracketStandingsReadDeps['entries'] & Pick<ContestEntryRepository, 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
@@ -161,13 +163,11 @@ function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): outcome is 
 }
 
 /**
- * The reads of one contest's settlement (#1199): its events, their matches and fields, each read
- * once however many of its slots settle.
+ * The reads of one contest's settlement (#1199): its events and their fields, each read once
+ * however many of its slots settle.
  */
-type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents' | 'matches'> & {
+type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents'> & {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  /** The event reads a slot's settlement shares; a squares contest reads its one Game by id instead. */
-  matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'];
 };
 
 /** What one contest's settlement works from: its finished slots, and the events they are played in. */
@@ -304,7 +304,7 @@ export class ContestSettlementService {
   private async resettleSquares(contest: Contest, settleAt: Date): Promise<ContestSettlementSummary> {
     const none = { contestId: contest.id, ...NOTHING_SETTLED };
     const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
-    const played = gameId === undefined ? null : await this.squaresGameOf(gameId);
+    const played = gameId === undefined ? null : await this.deps.gameResults.gameResult(gameId);
     if (played === null || !isMatchDecided(played.game.status)) {
       this.logger.info({ contestId: contest.id, sportEventRoundMatchGameId: gameId ?? null, status: played?.game.status ?? null }, 'Skipped re-settling a squares contest because its Game is not decided');
       return none;
@@ -313,11 +313,6 @@ export class ContestSettlementService {
     if (sportEvent === null) return none;
     const settled = await this.settleSquaresContest(contest, sportEvent, played, settleAt);
     return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null };
-  }
-
-  /** A squares contest's Game, the one its contest row names, with the match it is a Game of; null when there is none. */
-  private async squaresGameOf(gameId: string): Promise<GameResult | null> {
-    return atMostOne(await this.deps.matches.findResultsByGameIds([gameId]), 'a squares contest\'s Game') ?? null;
   }
 
   /**
@@ -422,7 +417,7 @@ export class ContestSettlementService {
    * was cancelled: its contests never go live, so the job waits on no go-live for them (#2927).
    */
   async squaresContestsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<{ contestIds: string[]; gameCancelled: boolean }> {
-    const played = await this.squaresGameOf(sportEventRoundMatchGameId);
+    const played = await this.deps.gameResults.gameResult(sportEventRoundMatchGameId);
     if (played === null || !isMatchDecided(played.game.status)) {
       this.logger.info({ sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
       return { contestIds: [], gameCancelled: false };
@@ -440,7 +435,7 @@ export class ContestSettlementService {
   async settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean> {
     const [sportEvent, played, contest] = await Promise.all([
       this.deps.sportEvents.findById(input.sportEventId),
-      this.squaresGameOf(input.sportEventRoundMatchGameId),
+      this.deps.gameResults.gameResult(input.sportEventRoundMatchGameId),
       this.deps.contests.findById(input.contestId),
     ]);
     if (sportEvent === null || played === null || !isMatchDecided(played.game.status)) return false;
@@ -717,8 +712,12 @@ export class ContestSettlementService {
     const weekMatchIds: string[] = [];
     const picks: SettledPicksWrite['picks'][number][] = [];
     const settledSlots: SettledSlot[] = [];
+    const [entries, polls] = run.toSettle.length === 0 ? [[], new Map<string, never>()] : await Promise.all([
+      this.deps.entries.findByContestWithSquad(contest.id),
+      loadPickEmPolls(this.deps, scoring, [...new Set(run.toSettle.map((slot) => slot.sportEventId))]),
+    ]);
     for (const slot of run.toSettle) {
-      const week = await loadPickEmWeekStandings(reads, contest, slot, eventOf(run, slot), scoring);
+      const week = await loadPickEmWeekStandings(reads, { slot, sportEventId: eventOf(run, slot).id, scoring, entries, polls });
       // poolmaster-allow-query-in-loop: each finished week's standings are their own all-or-none write
       await this.deps.slotStandings.upsertMany(contest.id, [slot.contestSeasonSlotId], week.entries.map((standing) => ({
         contestId: contest.id,
@@ -735,7 +734,7 @@ export class ContestSettlementService {
         survivor: null,
         rosterPicks: null,
       })), run.frozenFollowUpsOf(slot.sportEventId));
-      weekMatchIds.push(...week.weekMatchIds);
+      weekMatchIds.push(...week.weekMatches.map((match) => match.id));
       // A pick'em pick names its team.
       picks.push(...settledPicksOf(week.picks, week.entries, (pick) => pick.sportEventParticipantId));
       settledSlots.push({ contestSeasonSlotId: slot.contestSeasonSlotId, tiebreakerActual: week.tiebreakerActual, countedGameCount: week.gameCount });
@@ -767,16 +766,16 @@ export class ContestSettlementService {
     const lives = survivorLivesOf((await reads.configurations.findByContest(contest.id))?.rules);
     const toSettle = new Set(run.toSettle.map((slot) => slot.contestSeasonSlotId));
     if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
-    const season = await loadSurvivorSeason(reads, contest, settleAt, lives);
     // A week's outcome depends on the weeks before it: a corrected week, or a week settled after a
     // later one (a postponed game played late), can put an entry out (or back in) for every later
-    // week, so each later frozen week is frozen again too, and its saved rows follow the run.
-    const earliest = season.weeks.findIndex((week) => toSettle.has(week.contestSeasonSlotId));
-    if (earliest >= 0) {
-      for (const week of season.weeks.slice(earliest + 1)) {
-        if (run.frozen.has(week.contestSeasonSlotId)) toSettle.add(week.contestSeasonSlotId);
-      }
-    }
+    // week, so each later frozen week is frozen again too, and its saved rows follow the run. The
+    // frozen weeks before the earliest one settled here are read as they were saved (#4052).
+    const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
+    const earliest = slotIds.findIndex((slotId) => toSettle.has(slotId));
+    const isFrozen = (slotId: string) => run.frozen.has(slotId);
+    const savedSlotIds = new Set((earliest < 0 ? slotIds : slotIds.slice(0, earliest)).filter(isFrozen));
+    if (earliest >= 0) for (const slotId of slotIds.slice(earliest).filter(isFrozen)) toSettle.add(slotId);
+    const season = await loadSurvivorSeason(reads, contest, settleAt, lives, openWeekShapes(reads.eventGames), savedSlotIds);
     let slotsSettled = 0;
     const weekMatchIds: string[] = [];
     const picks: SettledPicksWrite['picks'][number][] = [];
@@ -845,13 +844,12 @@ export class ContestSettlementService {
 
   /**
    * The reads of one settlement, shared by its slots (#1199). Settlement writes standings and
-   * contest statuses, never the events, matches or fields these hold.
+   * contest statuses, never the events or fields these hold.
    */
   private sharedReads(sportEvents: readonly SportEvent[]): SettlementReads {
     return {
       ...this.deps,
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
-      matches: readEventMatchesOnce(this.deps.matches),
       eventField: {
         scoringField: readOncePerKey((id) => this.deps.eventField.scoringField(id)),
         scoringPlayers: readOncePerKey((id) => this.deps.eventField.scoringPlayers(id)),

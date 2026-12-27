@@ -16,10 +16,16 @@
  *   season, by its participant, since each week has its own field rows. When the contest lets
  *   teams be picked again once every team is used (#787), the season runs in cycles: each team
  *   once a cycle, and a cycle ends when the entry has used every team (`survivorTeamsUsedInCycle`).
+ * - **A settled week is not worked out again** (#4052): how it went, why, and the lives lost by its
+ *   end were saved when it settled, and the run reads them. The run works out only the weeks still
+ *   open: one under way, or one waiting on a postponed game while later weeks have settled. A life
+ *   lost in such an open week counts on top of what a later settled week saved, so the entry is
+ *   out where its last life goes.
  * - **The score** is the weeks survived: entries out in the same week tie, and entries still
  *   standing at the end with the same lives left share the win.
  */
-import { MatchStatus, PickOutcome, SurvivorWeekCause, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, SurvivorWeekCause, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SettledPick, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { SurvivorSettledWeek } from '@poolmaster/shared/db';
 
 /** One week of the entry's season, as its read sees it. */
 export interface SurvivorWeek {
@@ -32,10 +38,14 @@ export interface SurvivorWeek {
   cancelled: boolean;
   /** Whether the entry submitted the week: each week, a playoff's rounds included, is submitted on its own slot (18.A0). */
   submitted: boolean;
-  /** The week's games, cancelled ones included: a pick on a cancelled game survives. */
-  games: readonly SportEventRoundMatchResults[];
-  /** The entry's pick in the week, when it has one: the game, the team's field row, and whether it was voided. */
-  pick: { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null } | null;
+  /** Whether the week has settled: how it went is in `saved`, never worked out from games. */
+  settled: boolean;
+  /** What a settled week saved for the entry; null for an entry already out, and for a week not settled. */
+  saved: SurvivorSettledWeek | null;
+  /** An open week's games, cancelled ones included: a pick on a cancelled game survives. None for a settled week, or one not started. */
+  games: readonly SportEventRoundMatchStructure[];
+  /** The entry's pick in the week, when it has one: the game, the team's field row, whether it was voided, and its saved result. */
+  pick: SurvivorPick | null;
   /** The picked team's participant, which "each team once" is checked on; null for a voided pick, whose team is not used up. */
   pickedParticipantId: string | null;
 }
@@ -47,7 +57,7 @@ export interface SurvivorWeekResult {
   outcome: SurvivorWeekOutcome | null;
   /** What decided the week (#3969): its pick, or no pick submitted; null where `outcome` is. */
   cause: SurvivorWeekCause | null;
-  /** How the week's pick stands (`survivorPickResult`); null with no pick, or a voided one, or where `outcome` is null. */
+  /** How the week's pick stands: its saved result in a settled week, else `survivorPickResult`; null with no pick, or a voided one, or where `outcome` is null. */
   pickResult: PickOutcome | null;
   /** The lives the entry had lost by the end of the week, this week's included. */
   livesLost: number;
@@ -69,7 +79,13 @@ export interface SurvivorRun {
   usedParticipantIds: Set<string>;
 }
 
-type SurvivorPick = { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null };
+/** A survivor pick as its week's outcome reads it; `settled` is what the week's settle saved on it. */
+export type SurvivorPick = {
+  sportEventRoundMatchId: string;
+  sportEventParticipantId: string;
+  void: PredictionVoid | null;
+  settled: Pick<SettledPick, 'result'> | null;
+};
 
 /**
  * How a submitted pick stands against its game, as a pick (#3969): CORRECT when its team won,
@@ -78,7 +94,7 @@ type SurvivorPick = { sportEventRoundMatchId: string; sportEventParticipantId: s
  * for nothing (#2016). Settlement saves it as the pick's result; don't use for: a settled week
  * (read the pick's saved result), or the week's outcome (`survivorRun`).
  */
-export function survivorPickResult(games: readonly SportEventRoundMatchResults[], pick: SurvivorPick): PickOutcome | null {
+export function survivorPickResult(games: readonly SportEventRoundMatchStructure[], pick: SurvivorPick): PickOutcome | null {
   if (pick.void !== null) return null;
   const game = games.find((candidate) => candidate.id === pick.sportEventRoundMatchId);
   if (!game || game.status === MatchStatus.CANCELLED) return PickOutcome.PUSH;
@@ -102,7 +118,7 @@ function weekOutcomeOfPick(result: PickOutcome | null): SurvivorWeekOutcome {
   }
 }
 
-/** The entry's season so far, its weeks in week order, with the contest's `lives` (`survivorLivesOf`). */
+/** The entry's season so far, its weeks in week order, with the contest's `lives` (`survivorLivesOf`): settled weeks as they were saved, open ones worked out. */
 export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): SurvivorRun {
   const results: SurvivorWeekResult[] = [];
   const usedParticipantIds = new Set<string>();
@@ -110,8 +126,11 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
   let eliminatedInSlotId: string | null = null;
   let weeksSurvived = 0;
   let livesLost = 0;
+  /** The lives lost in weeks still open, which no settled week's saved count holds. */
+  let livesLostInOpenWeeks = 0;
   for (const week of weeks) {
-    if (eliminatedAt !== null || week.cancelled) {
+    // A settled week with nothing saved for the entry is one it was already out for.
+    if (eliminatedAt !== null || week.cancelled || (week.settled && week.saved === null)) {
       results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome: null, cause: null, pickResult: null, livesLost });
       continue;
     }
@@ -121,7 +140,11 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
     let outcome: SurvivorWeekOutcome | null;
     let cause: SurvivorWeekCause | null = null;
     let pickResult: PickOutcome | null = null;
-    if (!week.started) {
+    if (week.saved !== null) {
+      ({ outcome, cause } = week.saved);
+      pickResult = week.pick?.settled?.result ?? null;
+      livesLost = week.saved.livesLost + livesLostInOpenWeeks;
+    } else if (!week.started) {
       outcome = null;
     } else if (!week.submitted || week.pick === null) {
       outcome = SurvivorWeekOutcome.ELIMINATED;
@@ -132,11 +155,15 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
       cause = SurvivorWeekCause.PICK;
     }
     if (outcome === SurvivorWeekOutcome.SURVIVED) weeksSurvived += 1;
-    if (outcome === SurvivorWeekOutcome.ELIMINATED) {
+    if (week.saved === null && outcome === SurvivorWeekOutcome.ELIMINATED) {
       livesLost += 1;
+      livesLostInOpenWeeks += 1;
+    }
+    if (outcome === SurvivorWeekOutcome.ELIMINATED || outcome === SurvivorWeekOutcome.LIFE_LOST) {
       if (livesLost < lives) {
         outcome = SurvivorWeekOutcome.LIFE_LOST;
       } else {
+        outcome = SurvivorWeekOutcome.ELIMINATED;
         eliminatedAt = results.length;
         eliminatedInSlotId = week.contestSeasonSlotId;
       }

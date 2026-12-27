@@ -17,7 +17,8 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationPickWrites, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { loadSurvivorWeeks } from '../../../packages/core-api/src/modules/contests/survivor-standings';
+import { loadSurvivorRecords, openWeekShapes } from '../../../packages/core-api/src/modules/contests/survivor-standings';
+import { createEventGamesReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
@@ -253,14 +254,14 @@ async function coverSlotNoEventHolds(fixture: SeasonDraw): Promise<string> {
 const eventOnSlot = (fixture: SeasonDraw, seasonSlotId: string) => createEventOnSlots(getPrisma(), { sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Final ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', seasonSlotIds: [seasonSlotId] });
 
 describe('a whole-Season survivor or pick\'em\'s weeks as its events appear (#2971 slice E)', () => {
-  it('loadSurvivorWeeks keeps every week\'s number when a later covered slot comes to hold an event, which then joins as the next week', async () => {
+  it('loadSurvivorRecords keeps every week\'s number when a later covered slot comes to hold an event, which then joins as the next week', async () => {
     const fixture = await seedSeasonContest();
     await getPrisma().contest.update({ where: { id: fixture.contestId }, data: { contestType: ContestType.SURVIVOR } });
     const seasonSlotId = await coverSlotNoEventHolds(fixture);
     const adapters = integrationAdapters();
     const weeksOf = async () => {
       const contest = expectDefined(await adapters.contests.findById(fixture.contestId) ?? undefined);
-      const weeks = await loadSurvivorWeeks({ sportEvents: adapters.sportEvents, matches: adapters.sportEventRoundMatches }, contest, new Date());
+      const { weeks } = await loadSurvivorRecords({ sportEvents: adapters.sportEvents, slotStandings: adapters.contestEntrySlotStandings, predictions: adapters.contestEntryRoundMatchPredictions }, contest, [], new Date(), openWeekShapes(createEventGamesReader(adapters)));
       return weeks.map((week) => [week.weekNumber, week.event.id]);
     };
 
