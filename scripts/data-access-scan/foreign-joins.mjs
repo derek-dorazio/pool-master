@@ -148,9 +148,28 @@ export function findForeignJoins(checker, sites, owners, relations) {
   });
 }
 
+/**
+ * The models of the schema the owner table did not give an owner. The table names every model, so
+ * any here means this script misread the table (its type was renamed or reshaped), and the lists
+ * below it would look cleaner than the code is.
+ */
+export function modelsWithNoOwner(owners, relations) {
+  return [...relations.keys()].filter((model) => !owners.has(model)).sort();
+}
+
 /** The scan's markdown: classes querying several owners' tables, then relations followed into another owner's model. */
-export function foreignJoinsReport(joins) {
+export function foreignJoinsReport(joins, unowned = []) {
   const lines = ['## Queries that reach another owner\'s tables', '', 'Owners are read from `ModelOwners`. A `where` on another owner\'s column is allowed and is not listed.', ''];
+  if (unowned.length > 0) {
+    lines.push(
+      `### The owner table could not be read in full: ${unowned.length} model(s) of the schema have no owner here`,
+      '',
+      `The table names every model, so this script misread it (\`${OWNERS_FILE}\`, the \`ModelOwners\` type). Fix \`readModelOwners\` before reading the lists below: a relation between two models with no owner is not listed.`,
+      '',
+      unowned.join(', '),
+      '',
+    );
+  }
   const byHolder = new Map();
   for (const join of joins) {
     const holder = `${join.file}#${join.enclosing.split('.')[0]}`;
@@ -174,7 +193,7 @@ export function foreignJoinsReport(joins) {
 export function scanForeignJoins(program = createProgram()) {
   const owners = readModelOwners(readFileSync(join(repoRoot, OWNERS_FILE), 'utf8'));
   const relations = readRelations(readFileSync(join(repoRoot, SCHEMA_FILE), 'utf8'));
-  return findForeignJoins(program.getTypeChecker(), findQueryCallSites(program), owners, relations);
+  return foreignJoinsReport(findForeignJoins(program.getTypeChecker(), findQueryCallSites(program), owners, relations), modelsWithNoOwner(owners, relations));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(foreignJoinsReport(scanForeignJoins()));
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(scanForeignJoins());

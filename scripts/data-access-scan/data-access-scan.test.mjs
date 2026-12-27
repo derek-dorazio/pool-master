@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 import { answerUsesReport, collectAnswerUses, showAnswerUses, summarizeAnswerUses } from './answer-uses.mjs';
 import { findFirstWithoutOrder } from './find-first.mjs';
-import { findForeignJoins, foreignJoinsReport, readModelOwners, readRelations } from './foreign-joins.mjs';
+import { findForeignJoins, foreignJoinsReport, modelsWithNoOwner, readModelOwners, readRelations } from './foreign-joins.mjs';
 import { findMultiWrites, WRITE_VERB } from './multi-writes.mjs';
 import { collectPortCalls, portCallsReport, summarize } from './port-calls.mjs';
 import { isTestPath } from './program.mjs';
@@ -214,6 +214,16 @@ describe('data-access scan', () => {
       assert.equal(joins[2].notFollowed, 1);
       assert.match(foreignJoinsReport(joins), /could not read \(1\)\n\n- `PrismaGameRepository\.read2`/);
     });
+  });
+
+  it('says first that the owner table could not be read when the table\'s type is renamed, and says nothing when every model has an owner', () => {
+    const relations = readRelations('model Game {\n  id String @id\n}\n\nmodel Team {\n  id String @id\n}\n');
+    const renamed = readModelOwners(`type OwnersOfModels = EveryModelOnce<{ Game: 'events'; Team: 'sportCatalog'; }>;`);
+    assert.deepEqual(modelsWithNoOwner(renamed, relations), ['Game', 'Team']);
+    assert.match(foreignJoinsReport([], modelsWithNoOwner(renamed, relations)), /tables\n\n.*\n\n### The owner table could not be read in full: 2 model\(s\)[\s\S]*Game, Team/);
+    const read = readModelOwners(`type ModelOwners = EveryModelOnce<{ Game: 'events'; Team: 'sportCatalog'; }>;`);
+    assert.deepEqual(modelsWithNoOwner(read, relations), []);
+    assert.doesNotMatch(foreignJoinsReport([], []), /could not be read in full/);
   });
 
   it('counts tests/, *.test.ts and __tests__ as test code', () => {

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { createProgram, findQueryCallSites } from '../query-call-sites.mjs';
 import { answerUsesReport, collectAnswerUses, summarizeAnswerUses } from './answer-uses.mjs';
 import { findFirstReport, findFirstWithoutOrder } from './find-first.mjs';
-import { foreignJoinsReport, scanForeignJoins } from './foreign-joins.mjs';
+import { scanForeignJoins } from './foreign-joins.mjs';
 import { findMultiWrites, multiWritesReport } from './multi-writes.mjs';
 import { collectPortCalls, portCallsReport, summarize } from './port-calls.mjs';
 import { createScanProgram, repoRoot } from './program.mjs';
@@ -34,7 +34,7 @@ const sections = [
   portCallsReport(summarize(collectPortCalls(scanProgram))),
   answerUsesReport(summarizeAnswerUses(collectAnswerUses(scanProgram))),
   purposeNotesReport(collectPurposeNotes(scanProgram)),
-  foreignJoinsReport(scanForeignJoins(coreApi)),
+  scanForeignJoins(coreApi),
   findFirstReport(findFirstWithoutOrder(findQueryCallSites(coreApi))),
   multiWritesReport(findMultiWrites(coreApi)),
 ];
