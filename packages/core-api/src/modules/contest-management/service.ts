@@ -82,7 +82,7 @@ import type {
   SquaresGameChoice,
   ContestTiebreaker,
   ContestRulesInput,
-  ContestWithPreset,
+  RunningContestShape,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -145,6 +145,21 @@ interface CreateContestManagementContext {
 }
 
 type LifecycleLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'>;
+
+/**
+ * The event Create contest's Set up page is for, as its header shows it (#3960): read with the
+ * offerings, so a commissioner sees an event not yet released (whose full read refuses them) with
+ * what its formats wait for.
+ */
+export interface OfferingsEvent extends OfferingEvent {
+  name: string | null;
+  weekName: EventWeekName | null;
+  sport: Sport;
+  startDate: Date;
+  championshipYear: number;
+  /** Whether its play has begun (`hasSportEventStarted`): the header then says it is under way. */
+  hasStarted: boolean;
+}
 
 export interface ContestCreateSportEventState {
   id: string;
@@ -490,7 +505,7 @@ export class ContestManagementService {
     const now = this.now();
     const [listings, contests] = await Promise.all([
       this.eventLists.get(sportLeagueId, now, () => this.eventListingsOf(sportLeagueId, now)),
-      this.contestRepo.findCurrentWithPresetByLeague(leagueId, now),
+      this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
     const listed = listings.map((listing) => ({
       group: listing.group,
@@ -518,19 +533,32 @@ export class ContestManagementService {
    * the league already runs on its slots (`offeringRunning`, #3460, #3468). 404 for an event that
    * does not exist.
    */
-  async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingEvent }> {
+  async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent }> {
     const event = await this.sportEventReader.findById(sportEventId);
     if (event === null) {
       this.logger.warn({ leagueId, sportEventId }, 'contest management offerings read for a missing event');
       throw new ContestManagementError('That event does not exist.', 'SPORT_EVENT_NOT_FOUND', 404);
     }
+    const now = this.now();
     const [{ offerings, events, templates }, contests] = await Promise.all([
-      this.offeringsReader.ofEvent(event.sportLeagueId, sportEventId),
-      this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
+      this.offeringsReader.ofEvent(event, now),
+      this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
     const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
     this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
-    return { offerings: leagueOfferings, event: events.find((each) => each.sportEventId === sportEventId) ?? { sportEventId, nextSlotName: null } };
+    return {
+      offerings: leagueOfferings,
+      event: {
+        sportEventId,
+        name: event.name,
+        weekName: event.weekName,
+        sport: event.sport,
+        startDate: event.startDate,
+        championshipYear: event.championshipYear,
+        hasStarted: hasSportEventStarted(event, now),
+        nextSlotName: events.find((each) => each.sportEventId === sportEventId)?.nextSlotName ?? null,
+      },
+    };
   }
 
   /**
@@ -547,13 +575,14 @@ export class ContestManagementService {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
       return { offering: null, ...NOTHING_RUNNING };
     }
-    const { offerings } = await this.offeringsReader.ofTemplateAtSlot(template.sportLeagueId, input.templateId, input.seasonSlotId);
+    const now = this.now();
+    const { offerings } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
       return { offering: null, ...NOTHING_RUNNING };
     }
-    const running = offeringRunning(await this.contestRepo.findCurrentWithPresetByLeague(input.leagueId, this.now()), offering);
+    const running = offeringRunning(await this.contestRepo.findRunningShapesByLeague(input.leagueId, now), offering);
     this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length }, 'contest management offering at slot read');
     return { offering, ...running };
   }
@@ -1904,7 +1933,7 @@ const NOTHING_RUNNING: OfferingRunning = { existingContestId: null, sameFormatRu
  * offering's preset, and its contests of the format from other presets. The rule create and Change
  * event check by (`contestsRunningOnSlots`), so what the offering says is what the action does.
  */
-function offeringRunning(contests: readonly ContestWithPreset[], offering: Pick<ContestOffering, 'contestType' | 'templateId' | 'seasonSlotIds'>): OfferingRunning {
+function offeringRunning(contests: readonly RunningContestShape[], offering: Pick<ContestOffering, 'contestType' | 'templateId' | 'seasonSlotIds'>): OfferingRunning {
   const running = contestsRunningOnSlots(contests, offering);
   return {
     existingContestId: running.samePreset?.id ?? null,
@@ -1913,7 +1942,7 @@ function offeringRunning(contests: readonly ContestWithPreset[], offering: Pick<
 }
 
 /** The league's contests running on one of the offerings' slots, of any preset, each once: an event list tile's mark (#3960). */
-function runningOnOfferings(contests: readonly ContestWithPreset[], offerings: readonly Pick<ContestOffering, 'contestType' | 'templateId' | 'seasonSlotIds'>[]): string[] {
+function runningOnOfferings(contests: readonly RunningContestShape[], offerings: readonly Pick<ContestOffering, 'contestType' | 'templateId' | 'seasonSlotIds'>[]): string[] {
   return [...new Set(offerings.flatMap((offering) => {
     const running = offeringRunning(contests, offering);
     return [...(running.existingContestId === null ? [] : [running.existingContestId]), ...running.sameFormatRunning.map((contest) => contest.contestId)];

@@ -311,7 +311,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 }
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
-type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & { endDate?: string | null };
+type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'readinessStatus'>> & { endDate?: string | null };
 type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
 
 /**
@@ -375,7 +375,25 @@ export async function offeringsServedFrom(
       offerings.push(offeringFixture(event, template, opening.opening));
     }
   }
-  return { data: { offerings, event: { sportEventId, nextSlotName: null } } };
+  return { data: { offerings, event: offeringEventFixture(sportEventId, event) } };
+}
+
+/**
+ * The event as the offerings read names it (#3960): the served event's name, sport, start and year,
+ * started only once its readiness says so. An event no list serves gets a placeholder name.
+ */
+export function offeringEventFixture(sportEventId: string, event: ServedEvent | undefined, overrides: Partial<ContestOfferingEventDto> = {}): ContestOfferingEventDto {
+  return {
+    sportEventId,
+    name: event?.name ?? `Event ${sportEventId}`,
+    weekName: event?.weekName ?? null,
+    sport: event?.sport ?? 'GOLF',
+    startDate: event?.startDate ?? '2099-04-09T12:00:00.000Z',
+    championshipYear: event?.championshipYear ?? 2099,
+    hasStarted: event?.readinessStatus === 'EVENT_STARTED',
+    nextSlotName: null,
+    ...overrides,
+  };
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingsQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
-import { toContestEventListResponse, toContestOfferingDto, toContestStartDto } from '../../mappers/contest-management.mapper';
+import { toContestEventListResponse, toContestOfferingListResponse, toContestStartDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
 import {
@@ -43,7 +43,7 @@ export function createContestManagementHandlers(
     logger.debug({ leagueId: request.params.id, sportEventId }, 'contest management offerings route start');
     const { offerings, event } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
     logger.info({ leagueId: request.params.id, sportEventId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send({ offerings: offerings.map(toContestOfferingDto), event });
+    return reply.send(toContestOfferingListResponse(offerings, event));
   }
 
   async function getOfferingAtSlot(

@@ -213,10 +213,11 @@ export function eventLevelOfferingsOf(
   const slotsById = new Map(seasonSlots.map((row) => [row.slot.id, row]));
   const offerings = templates.filter((template) => template.active).flatMap((template, templateIndex) => {
     const coverable = coverableSlots(template, seasonSlots);
+    // Every coverable slot an event holds counts toward the starts (a Season's first slot is its
+    // start whichever events were read); an offering is made only on a start whose event was read.
     const timed = coverable.flatMap((slot) => {
       const row = slotsById.get(slot.id);
-      const event = slot.sportEventId === null ? undefined : events.get(slot.sportEventId);
-      return row === undefined || event === undefined ? [] : [{ ...slot, status: row.slot.status, locksAt: row.slot.locksAt }];
+      return row === undefined || slot.sportEventId === null ? [] : [{ ...slot, status: row.slot.status, locksAt: row.slot.locksAt }];
     });
     return startSlotsOf(template.coverageMode, timed, now).flatMap((start) => {
       const sportEventId = start.sportEventId;

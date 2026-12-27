@@ -30,6 +30,7 @@ import {
   PickEmContestRulesSchema,
   ContestType,
   SlotKind,
+  Sport,
   SurvivorContestRulesSchema,
   SquaresContestRulesSchema,
   TemplateCoverageMode,
@@ -468,8 +469,13 @@ const ContestOfferingTeamDtoSchema = z.object({
 
 const ContestOfferingEventDtoSchema = z.object({
   sportEventId: z.uuid().describe('The event (SportEventDto.id) an offering is made on.'),
+  ...EVENT_NAME_FIELDS,
+  sport: z.enum(Sport).describe('Its sport, whose words the page uses ("golfer", "team").'),
+  startDate: z.iso.datetime().describe('When the event starts.'),
+  championshipYear: z.number().int().describe('The championship year a contest on it counts toward.'),
+  hasStarted: z.boolean().describe('Whether its play has begun: the header then says it is under way, and names the next slot to start. False for an event not released or waiting for its field, which has not started.'),
   nextSlotName: z.string().nullable().describe('The name of its next slot still to start ("Divisional round"); null when none is ahead.'),
-}).describe('The event the offerings are made on, as its Set up page reads it.');
+}).describe('The event the offerings are made on, as its Set up page\'s header shows it (#3960). Answered for an event not yet released too, whose full read (getEvent) refuses a commissioner, so Set up shows what its formats wait for.');
 
 const SameFormatRunningContestDtoSchema = z.object({
   contestId: z.uuid().describe('The league\'s contest (ContestDto.id).'),

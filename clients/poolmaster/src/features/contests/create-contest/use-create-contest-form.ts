@@ -80,24 +80,29 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const requestedStartingSlotId = searchParams.get('slot');
   const requestSettled = useRef(false);
 
-  // The event (its sport league, slots, tiers, prices and games), and what the league can make a
-  // contest of on it (#2020, #3960): the API's offerings, each a template plus the Season slots it
-  // would cover, whether it opens now and why not, and the event's next slot.
-  const eventQuery = useQuery({
-    ...getEventOptions({ path: { eventId: sportEventId } }),
-    select: (answer: SportEventResponse) => answer.event,
-    retry: false,
-  });
+  // What the league can make a contest of on the event (#2020, #3960): the API's offerings, each a
+  // template plus the Season slots it would cover, whether it opens now and why not, and the event
+  // as the page's header shows it, answered for an event not released yet too.
   const offeringsQuery = useContestOfferingsQuery(league?.id, sportEventId);
-  const selectedEvent = eventQuery.data ?? null;
-  const sport = selectedEvent?.sport ?? null;
-  const nextSlotName = offeringsQuery.data?.event.nextSlotName ?? null;
+  const offeredEvent = offeringsQuery.data?.event ?? null;
+  const sport = offeredEvent?.sport ?? null;
+  const nextSlotName = offeredEvent?.nextSlotName ?? null;
   const creatableOfferings = useMemo(
     () => (offeringsQuery.data?.offerings ?? []).filter((offering) => isCreatableContestType(offering.contestType)),
     [offeringsQuery.data],
   );
   // Only offerings that can open now are offered; the rest say what they wait for.
   const eventOfferings = useMemo(() => creatableOfferings.filter((offering) => offering.opening === ContestOpening.OPEN), [creatableOfferings]);
+  // The event's full read (its sport league, slots, tiers, prices and games), which a format's
+  // presets and rules need: read only once a format can open on it, so the event is released. An
+  // event not released yet is read by the root admin alone (getEvent), and its formats only wait.
+  const eventQuery = useQuery({
+    ...getEventOptions({ path: { eventId: sportEventId } }),
+    select: (answer: SportEventResponse) => answer.event,
+    enabled: eventOfferings.length > 0,
+    retry: false,
+  });
+  const selectedEvent = eventQuery.data ?? null;
   // The formats that can open on the event, in the offerings' order.
   const offeredContestTypes = useMemo(
     () => [...new Set(eventOfferings.map((offering) => offering.contestType))].filter(isCreatableContestType),
@@ -369,6 +374,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     memberRules,
     nextSlotName,
     offeredContestTypes,
+    offeredEvent,
     offeringsQuery,
     runningContestIds,
     sport,

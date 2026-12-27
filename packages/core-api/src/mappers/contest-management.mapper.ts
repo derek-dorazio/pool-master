@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, ContestOfferingDto, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -17,7 +17,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
-import type { ContestStart, LeagueContestEventListing } from '../modules/contest-management/service';
+import type { ContestStart, LeagueContestEventListing, OfferingsEvent } from '../modules/contest-management/service';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -115,6 +115,23 @@ export function toContestOfferingDto(offering: LeagueContestOffering): ContestOf
     teams: offering.teams.map((team) => ({ ...team })),
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
+  };
+}
+
+/** Create contest's Set up answer (#3960): one event's offerings, and the event as the header shows it. */
+export function toContestOfferingListResponse(offerings: readonly LeagueContestOffering[], event: OfferingsEvent): ContestOfferingListResponse {
+  return {
+    offerings: offerings.map(toContestOfferingDto),
+    event: {
+      sportEventId: event.sportEventId,
+      name: event.name,
+      weekName: event.weekName,
+      sport: event.sport,
+      startDate: event.startDate.toISOString(),
+      championshipYear: event.championshipYear,
+      hasStarted: event.hasStarted,
+      nextSlotName: event.nextSlotName,
+    },
   };
 }
 

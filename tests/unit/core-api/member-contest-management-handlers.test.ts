@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
-import { ContestEventGroup, ContestType, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEventGroup, ContestType, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
 import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
@@ -171,7 +171,7 @@ describe('contest management handlers', () => {
   });
 
   it('lists the asked event\'s offerings, with their dates as ISO strings, and the event they are made on', async () => {
-    const event = { sportEventId: 'event-1', nextSlotName: 'Divisional round' };
+    const event = { sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2027-01-09T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: 'Divisional round' };
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
     const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }));
@@ -179,7 +179,7 @@ describe('contest management handlers', () => {
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
 
     expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
-    expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event });
+    expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' } });
   });
 
   it('lists a sport league\'s events in their groups, Ready first, each start date as an ISO string, and tells the browser to ask again before reusing it', async () => {

@@ -14,7 +14,7 @@ import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
-import { WEEK_SLOT_ID, eventServedFrom, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
+import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
 
 /** Every sport the API offers, as the sport league list's `sports` answers them. */
 const EVERY_SPORT = Object.values(Sport);
@@ -655,7 +655,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' })],
-      event: { sportEventId: event.id, nextSlotName: null },
+      event: offeringEventFixture(event.id, undefined, { name: event.name }),
     } });
 
     renderCreateContestPage();
@@ -1060,6 +1060,28 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     expect(await screen.findByTestId('create-contest-no-formats')).toHaveTextContent('No contest can be set up on this event yet.');
     expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    // Its header says when it starts: an event whose field is not in has not started.
+    expect(screen.getByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
+    expect(screen.queryByText(/Under way/)).not.toBeInTheDocument();
+  });
+
+  it('shows the formats an event not released yet waits for, with their reason, from the offerings alone when the event read answers not found', async () => {
+    primeCommonMocks();
+    getEventMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_NOT_FOUND', message: 'Event not found.' } }, status: 404 });
+    const draft = { id: 'draft-1', name: 'The Open Championship', weekName: null, startDate: '2099-07-16T06:00:00.000Z' };
+    listContestOfferingsMock.mockResolvedValue({ data: {
+      offerings: [{ ...offeringFixture(draft, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' }), opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }],
+      event: offeringEventFixture(draft.id, undefined, { name: draft.name, startDate: draft.startDate }),
+    } });
+
+    renderCreateContestPage(setUpPath(draft.id));
+
+    const tiered = await screen.findByTestId('contest-format-TIERED');
+    expect(tiered).toBeDisabled();
+    expect(tiered).toHaveTextContent(`Not yet: ${enumLabel('ContestOpeningReason', 'EVENT_NOT_RELEASED')}`);
+    expect(screen.getByRole('heading', { name: 'The Open Championship' })).toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-page-error')).not.toBeInTheDocument();
+    expect(getEventMock).not.toHaveBeenCalled();
   });
 
   it('shows a format the event cannot open yet, unchosen and disabled, with what it waits for', async () => {
@@ -1826,7 +1848,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', teams: [{ participantId: 'team-buf', name: 'Buffalo Bills' }, { participantId: 'team-kc', name: 'Kansas City Chiefs' }] },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
       ],
-      event: { sportEventId: playoffs.id, nextSlotName: 'Super Bowl' },
+      event: offeringEventFixture(playoffs.id, undefined, { name: playoffs.name, sport: 'FOOTBALL', startDate: playoffs.startDate, hasStarted: true, nextSlotName: 'Super Bowl' }),
     } });
     renderCreateContestPage(setUpPath('nfl-playoffs'));
 
@@ -1853,7 +1875,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares' },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
       ],
-      event: { sportEventId: playoffs.id, nextSlotName: 'Conference Championship' },
+      event: offeringEventFixture(playoffs.id, undefined, { name: playoffs.name, sport: 'FOOTBALL', startDate: playoffs.startDate, hasStarted: true, nextSlotName: 'Conference Championship' }),
     } });
     renderCreateContestPage(setUpPath(playoffs.id, `?template=${NFL_SQUARES_TEMPLATE.id}&slot=slot-super-bowl`));
 

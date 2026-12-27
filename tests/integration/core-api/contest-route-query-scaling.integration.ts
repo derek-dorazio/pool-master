@@ -1250,6 +1250,18 @@ describe('A league\'s offerings are one event\'s, and its favorites read lists t
     expect(onSecond.offerings.map((offering) => offering.sportEventId)).toEqual([second]);
   });
 
+  it('answers a commissioner\'s read of an event not released yet: its name, start and year, not started, and every offering waiting for its release', async () => {
+    const prisma = getPrisma();
+    const { league, commissioner, eventIds: [draftId] } = await seedOfferings({ templates: 1, events: 1 });
+    const draft = await prisma.sportEvent.update({ where: { id: expectDefined(draftId) }, data: { status: SportEventStatus.DRAFT } });
+
+    const answer = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${draft.id}`, commissioner), ContestOfferingListResponseSchema);
+
+    expect(answer.event).toMatchObject({ sportEventId: draft.id, name: draft.name, sport: Sport.GOLF, startDate: draft.startDate.toISOString(), hasStarted: false });
+    expect(answer.offerings.length).toBeGreaterThan(0);
+    expect(answer.offerings.map((offering) => [offering.opening, offering.openingReason])).toEqual(answer.offerings.map(() => ['NOT_YET', 'EVENT_NOT_RELEASED']));
+  });
+
   it('lists the offered sports in display order, the favorites\' sport first, and opens on it', async () => {
     const prisma = getPrisma();
     const { league, commissioner, sportLeagueId } = await seedOfferings({ templates: 1, events: 1 });

@@ -32,6 +32,14 @@ export interface ContestOfferingsRead {
   seasonSlots: CurrentSeasonSlot[];
 }
 
+/** An event-level read: the templates, their current Season slots, the events read, and the offerings. */
+interface EventLevelRead {
+  templates: ContestConfigTemplate[];
+  seasonSlots: CurrentSeasonSlot[];
+  events: ReadonlyMap<string, ContestCreateSportEventState>;
+  offerings: EventLevelOffering[];
+}
+
 /** One sport league's offerings by the event-level step alone (#3960), and the events they are made on. */
 export interface EventLevelOfferingsRead {
   offerings: EventLevelOffering[];
@@ -49,24 +57,30 @@ export class ContestOfferingsReader {
   /**
    * One event's offerings, as Create contest's Set up page shows them (#3960): every active template
    * of the event's sport league offered on it, checked as creating a contest of it would check it
-   * (`checked`), with the event's next slot to start. Only this event's slots and games are read.
+   * (`checked`), with the event's next slot to start. The caller has read the event; it is not read
+   * again, and no other event of the Season is read: the Season's slots are read for coverage, and
+   * only this event's slots and games.
    * Don't use for the event list (`readEventLevel`: no game is read for a list), an event page's
    * Start (`ofTemplateAtSlot`: one template on one slot), or a contest in Set up moving to another
    * start (`listContestStarts` checks by Set Coverage's own checks and builds no offering).
    */
-  async ofEvent(sportLeagueId: string, sportEventId: string, now: Date = this.now()): Promise<ContestOfferingsRead> {
-    return this.checked(sportLeagueId, (offering) => offering.sportEventId === sportEventId, now);
+  async ofEvent(event: ContestCreateSportEventState, now: Date = this.now()): Promise<ContestOfferingsRead> {
+    const templates = await this.offered(await this.deps.templates.findActiveOfLeagues([event.sportLeagueId]));
+    return this.checked(await this.eventLevelOf(templates, () => Promise.resolve(new Map([[event.id, event]])), now), null, now);
   }
 
   /**
    * One template's offerings starting on, or covering, one Season slot, as an event page's Start
-   * names it (#2693, #3960), checked as creating a contest of it would check it (`checked`). Only
-   * those offerings' events' slots and games are read.
+   * names it (#2693, #3960), checked as creating a contest of it would check it (`checked`). The
+   * caller has read the template; only its slots, their events, and those offerings' events' slots
+   * and games are read.
    * Don't use for Set up's whole list of an event's offerings (`ofEvent`) or Change event's starts
    * (`listContestStarts`).
    */
-  async ofTemplateAtSlot(sportLeagueId: string, templateId: string, seasonSlotId: string, now: Date = this.now()): Promise<ContestOfferingsRead> {
-    return this.checked(sportLeagueId, (offering) => offering.templateId === templateId && (offering.startingSlotId === seasonSlotId || offering.seasonSlotIds.includes(seasonSlotId)), now);
+  async ofTemplateAtSlot(template: ContestConfigTemplate, seasonSlotId: string, now: Date = this.now()): Promise<ContestOfferingsRead> {
+    const templates = await this.offered([template]);
+    const read = await this.eventLevelOf(templates, (seasonSlots) => this.eventsOf(seasonSlots), now);
+    return this.checked(read, (offering) => offering.startingSlotId === seasonSlotId || offering.seasonSlotIds.includes(seasonSlotId), now);
   }
 
   /**
@@ -77,13 +91,11 @@ export class ContestOfferingsReader {
    * sport league, one event or one template (`readEventLevel`, `ofEvent`, `ofTemplateAtSlot`).
    */
   async ofEveryLeague(now: Date): Promise<ContestOfferingsRead> {
-    return this.checked(null, null, now);
+    return this.checked(await this.eventLevel(null, now), null, now);
   }
 
   /**
-   * The active templates of one sport league (or of all, for `null`), with the slots of its
-   * league's current Season a contest of each would cover (`eventLevelOfferingsOf`), those `keep`
-   * takes (all for `null`), with the teams seated in them and each of their events' next slot to
+   * The offerings of an event-level read (`eventLevelOf`), those `keep` takes (all for `null`), with the teams seated in them and each of their events' next slot to
    * start (`offeringEventsOf`), each as Create contest would take it on its event
    * (`offeringsCheckedAgainstEvents`, #3836). The same reads however many templates, slots and
    * events: the templates, their slots in the current Seasons, those slots' events, the kept
@@ -92,8 +104,8 @@ export class ContestOfferingsReader {
    * open brackets' events, the knockout check of the knockout-scored offerings' events and the
    * games of the open survivor and pick'em offerings' events (#3851) are all answered from it.
    */
-  private async checked(sportLeagueId: string | null, keep: ((offering: EventLevelOffering) => boolean) | null, now: Date): Promise<ContestOfferingsRead> {
-    const { templates, seasonSlots, events, offerings: eventLevel } = await this.eventLevel(sportLeagueId, now);
+  private async checked(read: EventLevelRead, keep: ((offering: EventLevelOffering) => boolean) | null, now: Date): Promise<ContestOfferingsRead> {
+    const { templates, seasonSlots, events, offerings: eventLevel } = read;
     const kept = keep === null ? eventLevel : eventLevel.filter(keep);
     // The events the kept offerings cover: their games name the teams and answer the checks.
     const eventOfSlot = new Map(seasonSlots.map((row) => [row.slot.id, row.sportEventId]));
@@ -127,13 +139,35 @@ export class ContestOfferingsReader {
     return { offerings, events };
   }
 
-  /** The templates, their current Season slots and events, and the offerings by the event-level step. */
-  private async eventLevel(sportLeagueId: string | null, now: Date) {
+  /** One sport league's (or, for `null`, every league's) offered templates, their current Season slots and those slots' events, and the offerings by the event-level step. */
+  private async eventLevel(sportLeagueId: string | null, now: Date): Promise<EventLevelRead> {
     const active = sportLeagueId === null ? await this.deps.templates.findActive() : await this.deps.templates.findActiveOfLeagues([sportLeagueId]);
-    const templates = offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
-    const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
+    return this.eventLevelOf(await this.offered(active), (seasonSlots) => this.eventsOf(seasonSlots), now);
+  }
+
+  /** The templates a league is offered: a player-pick template only where its sport league offers the Clutch Card (#2030). */
+  private async offered(active: readonly ContestConfigTemplate[]): Promise<ContestConfigTemplate[]> {
+    return offeredTemplates(active, await this.deps.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(active)));
+  }
+
+  /** The events the Season slots hold, read in one call; none when no slot has one yet. */
+  private async eventsOf(seasonSlots: readonly CurrentSeasonSlot[]): Promise<Map<string, ContestCreateSportEventState>> {
     const sportEventIds = [...new Set(seasonSlots.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
-    const events = new Map((sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds)).map((event) => [event.id, event]));
+    return new Map((sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds)).map((event) => [event.id, event]));
+  }
+
+  /**
+   * The templates' current Season slots, the events `eventsFor` gives for them, and the offerings by
+   * the event-level step: an offering is made only on an event in the map, so a map of one event
+   * gives that event's offerings alone.
+   */
+  private async eventLevelOf(
+    templates: ContestConfigTemplate[],
+    eventsFor: (seasonSlots: readonly CurrentSeasonSlot[]) => Promise<ReadonlyMap<string, ContestCreateSportEventState>>,
+    now: Date,
+  ): Promise<EventLevelRead> {
+    const seasonSlots = await this.deps.seasons.findCurrentSeasonSlots([...new Set(templates.flatMap((template) => template.slots.map((slot) => slot.id)))]);
+    const events = await eventsFor(seasonSlots);
     return { templates, seasonSlots, events, offerings: eventLevelOfferingsOf(templates, seasonSlots, events, now) };
   }
 

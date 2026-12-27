@@ -181,7 +181,10 @@ export function CreateContestPage() {
       />
     );
   }
-  if (selectedEvent === null || offeringsQuery.data === undefined) {
+  // The header is the offerings answer's event; a format that can open needs the event's full read
+  // too (its presets, tiers and prices), so the page waits for it when one can.
+  const event = draft.offeredEvent;
+  if (event === null || (draft.eventOfferings.length > 0 && selectedEvent === null)) {
     return <LoadingState body={displayString('page.contests.createLoadingEvents')} rows={4} testId="create-contest-page-loading" />;
   }
 
@@ -207,12 +210,12 @@ export function CreateContestPage() {
       breadcrumbs={[
         { href: buildLeagueAdminContestsPath(league.leagueCode), label: displayString('page.contests.contestsTitle') },
         { href: buildLeagueAdminContestCreatePath(league.leagueCode), label: displayString('page.contests.createSubmit') },
-        { label: eventNameLabel(selectedEvent) },
+        { label: eventNameLabel(event) },
       ]}
       cancelTo={buildLeagueAdminContestCreatePath(league.leagueCode)}
       help={displayString('page.contests.createHiddenHelp')}
       errorMessage={errorMessage}
-      extraAction={isFormatChosen ? (
+      extraAction={isFormatChosen && selectedEvent !== null ? (
         <PickPreviewAction
           configuration={draft.rulesConfiguration}
           contestName={values.contestName}
@@ -243,24 +246,24 @@ export function CreateContestPage() {
       }}
       pendingLabel={displayString('page.contests.createCreating')}
       meta={[
-        displayString('page.contests.createListStarts', { date: formatDateDisplay(selectedEvent.startDate, displayPreferences), startsIn: selectedEvent.contestEligible ? formatEventStartsIn(selectedEvent.startDate) : underWayLabel(draft.nextSlotName) }),
-        describeCountsToward(selectedEvent.championshipYear),
+        displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: event.hasStarted ? underWayLabel(draft.nextSlotName) : formatEventStartsIn(event.startDate) }),
+        describeCountsToward(event.championshipYear),
       ].join(' · ')}
       preview={(
         <>
           {planRefused ? <PlanRefusalNotice league={league} /> : null}
           {isFormatChosen && draft.memberRules !== null ? (
-            <MemberPreview eventName={eventNameLabel(selectedEvent)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
+            <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
           ) : null}
         </>
       )}
       submitLabel={displayString('page.contests.createSubmit')}
       submitTestId="create-contest-submit"
       testId="create-contest-page"
-      title={eventNameLabel(selectedEvent)}
+      title={eventNameLabel(event)}
     >
       <CreateContestFormatSection
-        extra={values.contestType === ContestType.SQUARES ? (
+        extra={values.contestType === ContestType.SQUARES && selectedEvent !== null ? (
           <SquaresGamePicker
             choices={draft.squaresGames}
             event={selectedEvent}
