@@ -583,6 +583,10 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
       findLeagueContestsOnSportEvents: async (leagueId, sportEventIds) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))).sort(oldestFirst),
+      findLeagueCompletedOneEventContests: async (leagueId, sportEventIds) => [...this.contests.values()]
+        .filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.COMPLETED && contest.sportEventIds.length === 1 && sportEventIds.includes(contest.sportEventIds[0] ?? ''))
+        .sort(oldestFirst)
+        .map(({ id, name }) => ({ id, name })),
       findDraftsLockingBy: async (query) => this.draftsLockingBy(query).sort(oldestFirst),
       findLeagueDraftsLockingBy: async (leagueId, query) => this.draftsLockingBy(query).filter((contest) => contest.leagueId === leagueId).sort(oldestFirst),
       findSweepstakesDueForDraw: unexercised('ContestRepository.findSweepstakesDueForDraw'),

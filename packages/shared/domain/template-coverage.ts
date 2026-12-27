@@ -4,7 +4,7 @@
  * event's or Season's slots, as the mode allows (resolved when a contest copies its slots, #2014).
  * Every rule here reads slot facts (competition, phase kind, slot kind, match format), never a name.
  */
-import { MatchFormat, ContestType, SeasonSlotStatus, SlotKind, TemplateCoverageMode } from '@poolmaster/contract';
+import { MatchFormat, ContestType, SlotKind, TemplateCoverageMode } from '@poolmaster/contract';
 import type { ContestTemplateSlot } from './contest-management-types';
 import type { Contest } from './types';
 import { knockoutRoundPoints, type KnockoutRoundPointsSettings } from './contest-scoring';
@@ -114,31 +114,6 @@ export function templateCoverageProblem(
     return TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT;
   }
   return null;
-}
-
-/** A Season slot as `firstWeekSlotIds` reads it: its competition, its kind and place, and its status. */
-interface WeekSlotCandidate {
-  id: string;
-  seasonCompetitionId: string;
-  slotKind: SlotKind;
-  weekNumber: number | null;
-  key: string;
-  status: SeasonSlotStatus;
-}
-
-/**
- * Each Season competition's first WEEK slot in play order (#2020), leaving out a cancelled one:
- * the week a league whose slots are weeks is told of, rather than every week. Read on the slot's
- * kind, which every league has, never on its event.
- */
-export function firstWeekSlotIds(slots: readonly WeekSlotCandidate[]): Set<string> {
-  const firsts = new Map<string, WeekSlotCandidate>();
-  for (const slot of slots) {
-    if (slot.slotKind !== SlotKind.WEEK || slot.status === SeasonSlotStatus.CANCELLED) continue;
-    const first = firsts.get(slot.seasonCompetitionId);
-    if (first === undefined || compareSlotDefinitions(slot, first) < 0) firsts.set(slot.seasonCompetitionId, slot);
-  }
-  return new Set([...firsts.values()].map((slot) => slot.id));
 }
 
 type CoveredSlot = Pick<ContestTemplateSlot, 'phase' | 'competitionOrderIndex' | 'slotKind' | 'weekNumber' | 'key'>;

@@ -165,7 +165,7 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contes
   logger: FastifyBaseLogger;
   /** The event pages an event's notice links to: the app's one event page service. */
   eventPages: CommissionerNoticeDeps['eventPages'];
-  /** The offerings Create contest offers, read the same way (#2020): the app's one offerings reader. */
+  /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticeDeps['offerings'];
 }): CommissionerNotices {
   return new CommissionerNotices({
@@ -307,7 +307,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'cont
   /** The sweeps' timers start each job (#3152). */
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
-  /** The offerings Create contest offers, read the same way (#2020): the app's one offerings reader. */
+  /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticesDueDeps['offerings'];
   logger?: FastifyBaseLogger;
 }): NamedDueNotifications[] {
