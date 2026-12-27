@@ -10,6 +10,7 @@ import type {
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
+  SettledRosterPick,
   SettledSurvivorWeekOutcome,
   SurvivorWeekCause,
 } from '../domain';
@@ -165,19 +166,43 @@ export interface ContestEntryPickRepository {
    */
   findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]>;
   /**
-   * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
-   * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season
-   * contest holds every week's.
-   * Cases:
-   * - every-event: the entries' picks in every event
-   * - one-event: only the picks in the named event
+   * The entries' picks in every event, with their field rows, of both pick kinds: a Season-team
+   * pick listed once, as its team's row in the first event of its contest whose field holds it.
+   * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or
+   * counts (`countByEntries`, `countByEntriesInEvent`).
    */
-  findByEntriesWithParticipant(
-    entryIds: readonly string[],
-    options?: { sportEventId?: string },
-  ): Promise<ContestEntryPickWithParticipant[]>;
-  /** Picks per entry; an entry with none is absent from the map. */
+  findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * The entries' picks in one event with their field rows (#1196, #3973): a lineup is one event's
+   * picks (#713). Only the table of the contest's pick pool (`rosterPickPoolOf`) is read, one
+   * statement, since an entry holds picks of that kind alone; a Season-team pick is answered as its
+   * team's row in the event's field, and left out where the field holds no row for the team.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: other teams' pick counts in a room whose picks are hidden (`countByEntriesInEvent`),
+   * or picks across every event (`findByEntriesWithParticipant`).
+   */
+  findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * Picks per entry across every event; an entry with none is absent from the map.
+   * Don't use for: one event's pick counts (a room's). Use countByEntriesInEvent.
+   */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many picks each entry holds in one event (#3973), Season-team picks counted where the
+   * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
+   * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
+   * every entry is full (the room's `isComplete` and status); the answer carries no count. An entry with
+   * none is absent from the map. One statement however many entries: only the table of the
+   * contest's pick pool (`rosterPickPoolOf`) is counted, since an entry holds picks of that kind alone.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: the picks themselves (findByEntriesInEvent), or counts across every
+   * event (countByEntries).
+   */
+  countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>>;
 }
 
 /** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */
@@ -339,7 +364,7 @@ export interface SettledStandingFacts {
   displayPosition: string | null;
   /** The entry's picks decided, right or wrong. */
   scoredPickCount: number;
-  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks have no result (roster contests, squares). */
+  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks are never right or wrong (roster contests, squares). */
   correctPickCount: number | null;
   asOf: Date | null;
   settledAt: Date;
@@ -426,11 +451,25 @@ export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
 }
 
 /**
- * A settled slot standing as settlement writes it, with survivor's own week outputs (null in every
- * other format), saved in their own row beside it. No slot standings read returns them: a read that
- * needs them is its own named call (#3964 slice 3).
+ * An entry's settled roster picks in one event (#3970): every pick it holds there, each with its
+ * result. `pool` says which table the pick ids are of (`rosterPickPoolOf`), and so where the
+ * results are kept.
  */
-export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & { survivor: SurvivorSettledWeek | null };
+export interface SettledRosterPicks {
+  pool: RosterPickPool;
+  picks: readonly (SettledRosterPick & { pickId: string })[];
+}
+
+/**
+ * A settled slot standing as settlement writes it, with what only some formats have saved in rows
+ * of their own beside it: survivor's week outputs, and a roster contest's pick results. Each is
+ * null in every other format. No slot standings read returns them: a read that needs them is its
+ * own named call (#3964 slice 3).
+ */
+export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & {
+  survivor: SurvivorSettledWeek | null;
+  rosterPicks: SettledRosterPicks | null;
+};
 
 /** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
 export interface ContestEntrySlotStandingRepository {
@@ -453,7 +492,9 @@ export interface ContestEntrySlotStandingRepository {
    * row written is left with none (a survivor week that nobody is left in). Every write must be
    * in a named slot. Settlement is their one writer, and `jobs`
    * (#1973) are written in the same transaction, rows changed or not. Survivor's week rows
-   * (#3969) are written in that transaction too, and replaced whole with their slot's standings.
+   * (#3969) and a roster contest's pick results (#3970) are written in that transaction too, and
+   * replaced whole with their slot's standings, in a fixed number of statements however many
+   * entries and picks.
    * Don't use for: a live board's week standings, which are worked out while the slot plays.
    */
   upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;

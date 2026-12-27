@@ -1,3 +1,4 @@
+import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -1348,6 +1349,34 @@ describe('Contract verification (root admin)', () => {
       });
       expect(fieldRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(fieldRes.json()).success).toBe(true);
+
+      // --- listEventFieldTeams (200, 404): a member's read; the whole field is a root admin's (403) ----
+      const member = await createTestUser();
+      const memberFieldRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants`, headers: withoutJsonBodyHeaders(member.headers) });
+      expect(memberFieldRes.statusCode).toBe(403);
+      expect(memberFieldRes.json()).toMatchObject({ error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED' } });
+      const teamsRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/field-teams`, headers: withoutJsonBodyHeaders(member.headers) });
+      expect(teamsRes.statusCode).toBe(200);
+      const teams = zEventFieldTeamListResponse.parse(teamsRes.json()).teams;
+      const fieldRows = SportEventParticipantListResponseSchema.parse(fieldRes.json()).participants;
+      expect(new Map(teams.map((team) => [team.id, [team.participant.name, team.participant.shortName]])))
+        .toEqual(new Map(fieldRows.map((row) => [row.id, [row.participant.name, row.participant.shortName ?? null]])));
+      const unknownTeamsRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${randomUUID()}/field-teams`, headers: withoutJsonBodyHeaders(member.headers) });
+      expect(unknownTeamsRes.statusCode).toBe(404);
+      expect(unknownTeamsRes.json()).toMatchObject({ error: { code: 'EVENT_NOT_FOUND' } });
+
+      // --- listEventBracketTeams (200, 403, 404): the root admin's match labels -----------------------
+      const bracketTeamsOf = (id: string, headers: Record<string, string>) => getApp().inject({ method: 'GET', url: `/api/v1/events/${id}/bracket-teams`, headers: withoutJsonBodyHeaders(headers) });
+      const bracketTeamsRes = await bracketTeamsOf(eventId, rootAdmin.headers);
+      expect(bracketTeamsRes.statusCode).toBe(200);
+      expect(new Map(zEventBracketTeamListResponse.parse(bracketTeamsRes.json()).teams.map((team) => [team.id, [team.name, team.seedNumber]])))
+        .toEqual(new Map(fieldRows.map((row) => [row.id, [row.participant.name, row.seedNumber]])));
+      const memberBracketTeamsRes = await bracketTeamsOf(eventId, member.headers);
+      expect(memberBracketTeamsRes.statusCode).toBe(403);
+      expect(memberBracketTeamsRes.json()).toMatchObject({ error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED' } });
+      const unknownBracketTeamsRes = await bracketTeamsOf(randomUUID(), rootAdmin.headers);
+      expect(unknownBracketTeamsRes.statusCode).toBe(404);
+      expect(unknownBracketTeamsRes.json()).toMatchObject({ error: { code: 'EVENT_NOT_FOUND' } });
 
       // The field upload is gone: a field's rankings, seeds and withdrawals come from the feed (#2008).
       // Two of the players on the field, as the field sync writes them.

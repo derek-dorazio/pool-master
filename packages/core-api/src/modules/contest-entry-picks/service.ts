@@ -78,7 +78,7 @@ export class ContestEntryPickService {
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
     const { entryId, pool, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
     const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
-    const write = decide(locked.picks);
+    const write = await decide(locked.picks);
     // The lineup the write leaves, built from the locked read rather than read again.
     let picks = locked.picks;
     // An entry's picks are of one kind (#2971): one holding Season teams takes no field row.

@@ -116,7 +116,7 @@ const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untier
 const fieldRow: SportEventParticipantView = {
   entry: { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p1', status: SportEventParticipantStatus.ACTIVE, createdAt: AT, updatedAt: AT },
   participant: buildParticipant({ id: 'p1', name: 'Scottie', createdAt: AT, updatedAt: AT }),
-  valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true, holdsSeat: null,
+  valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null,
 };
 const round: SportEventRoundView = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),
@@ -185,9 +185,14 @@ function fakes() {
     rounds: { listRoundViews: fn([round]), reschedule: fn([round]) },
     contests: { listContests: fn([contest]) },
     field: {
-      listEventParticipants: fn([fieldRow]),
+      adminField: fn([fieldRow]),
+      slotField: fn([fieldRow]),
+      fieldTeams: fn([{ id: 'sep-1', participant: { id: 'p-1', name: 'Ana Park' } }]),
+      bracketTeams: fn([
+        { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p-1', status: 'ACTIVE' as const, seedNumber: 1, name: 'Ana Park' },
+        { id: 'sep-2', sportEventId: EVENT_ID, participantId: 'p-2', status: 'ACTIVE' as const, name: 'Bea Lind' },
+      ]),
       getEventParticipant: fn(fieldRow),
-      listCachedEventParticipants: fn([fieldRow]),
       updateParticipants: fn([fieldRow]),
       adminActions: fn<{ noteRequired: boolean; moves: FieldRowStatusConsequence[]; entries: FieldRowEntryOffers }>({ noteRequired: true, moves: [WITHDRAW_CONSEQUENCE], entries: ROW_ENTRIES }),
       setStatus: fn<FieldRowStatusConsequence | null>(WITHDRAW_CONSEQUENCE),
@@ -477,7 +482,7 @@ describe('rounds, field and tiers', () => {
     ]);
   });
 
-  it('reads the cached field and answers each field write with the field', async () => {
+  it('reads the root admin\'s field and answers each field write with the field', async () => {
     const { services, handlers } = fakes();
 
     const listed = await callHandler(handlers.listEventParticipants, stubRequest({ params }));
@@ -488,6 +493,24 @@ describe('rounds, field and tiers', () => {
     expect(services.field.updateParticipants).toHaveBeenCalledWith(EVENT_ID, [], { userId: admin.userId, note: 'From the league' });
     expect(updated.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(removed.statusCode).toBe(204);
+  });
+
+  it('names who is on the field for a member\'s screen, a team with no short name as null, and reads no whole field for it (#3985)', async () => {
+    const { services, handlers } = fakes();
+
+    const listed = await callHandler(handlers.listEventFieldTeams, stubRequest({ params }));
+
+    expect(listed.body).toEqual({ teams: [{ id: 'sep-1', participant: { id: 'p-1', name: 'Ana Park', shortName: null } }] });
+    expect(services.field.adminField).not.toHaveBeenCalled();
+  });
+
+  it('answers a match label\'s teams with their names and seeds, no seed as null, and reads no whole field for it (#3985)', async () => {
+    const { services, handlers } = fakes();
+
+    const listed = await callHandler(handlers.listEventBracketTeams, stubRequest({ params }));
+
+    expect(listed.body).toEqual({ teams: [{ id: 'sep-1', name: 'Ana Park', seedNumber: 1 }, { id: 'sep-2', name: 'Bea Lind', seedNumber: null }] });
+    expect(services.field.adminField).not.toHaveBeenCalled();
   });
 
   it('reads and writes the set of the slot a slot route names, its FIELD set, answering each write with the field valued in that slot (#2044)', async () => {
@@ -509,7 +532,7 @@ describe('rounds, field and tiers', () => {
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
     expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
     expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', pricing: { salaryCap: 50000 } });
-    expect(services.field.listEventParticipants).toHaveBeenLastCalledWith(EVENT_ID, 'season-slot-r32');
+    expect(services.field.slotField).toHaveBeenLastCalledWith(EVENT_ID, 'season-slot-r32');
   });
 
   it('answers a tier list preview with the hand placements a save of the kept tier keys would end (#3287)', async () => {

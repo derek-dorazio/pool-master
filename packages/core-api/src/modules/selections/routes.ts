@@ -21,6 +21,7 @@ import { createSelectionHandlers } from './handler';
 import { createSquaresHandlers } from './squares-handler';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
+import type { EntryPickChangeService } from './entry-pick-change-service';
 import type { SquaresService } from './squares-service';
 import { AccessRole } from '../../plugins/route-access';
 
@@ -87,6 +88,8 @@ const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its co
 
 export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
   selectionService: SelectionService;
+  /** The two pick routes' service (#3973): one pick saved, reading only what the change checks. */
+  entryPickChangeService: EntryPickChangeService;
   predictionService: PredictionService;
   squaresService: SquaresService;
   /** The contest a route's path names: its league is the route's access scope. */
@@ -97,7 +100,7 @@ export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
 export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createSelectionHandlers(opts.selectionService, opts.predictionService);
+  const handlers = createSelectionHandlers(opts.selectionService, opts.entryPickChangeService, opts.predictionService);
   // #291 — the selection room shows every entry's picks, so reading it needs membership of the
   // contest's league, as every other contest read does.
   const { leagueMemberships: membershipRepo, contests: contestRepo } = opts;
@@ -110,7 +113,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Get current selection state for a contest',
       description:
-        'Returns the current selection-room state for one event of the contest (#713): `sportEventId`, else its next event that has not started, else its last; 404 CONTEST_EVENT_NOT_IN_CONTEST for an event the contest does not cover. It includes the event\'s field, its picks, and each entry\'s status in it. A budget contest lists the whole field as one group, dearest first, and carries `lineupSummary`: the viewed entry\'s spend against the salary cap. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A DRAFT contest answers 404 CONTEST_NOT_FOUND to anyone but its league\'s commissioners and root admins. Until the event\'s picks are revealed (the contest is live and the event has started, or a random draw has dealt) the pick history carries only the caller\'s own entries, and entryId selects another squad\'s entry only once they are; otherwise it falls back to the caller\'s own. 409 CONTEST_EVENT_REQUIRED for a contest that covers no event.',
+        'Returns the current selection-room state for one event of the contest (#713): `sportEventId`, else its next event that has not started, else its last; 404 CONTEST_EVENT_NOT_IN_CONTEST for an event the contest does not cover. It includes the event\'s field, its picks, and each entry\'s status in it. A budget contest lists the whole field as one group, dearest first, and carries `lineupSummary`: the viewed entry\'s spend against the salary cap. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A DRAFT contest answers 404 CONTEST_NOT_FOUND to anyone but its league\'s commissioners and root admins. Until the event\'s picks are revealed (the contest is live and the event has started, or a random draw has dealt) the pick history carries only the caller\'s own entries, and entryId selects another squad\'s entry only once they are; otherwise it falls back to the caller\'s own. 409 CONTEST_EVENT_REQUIRED for a contest that covers no event. Don\'t use for: a prediction contest\'s games and picks (getGamePicks) or a squares board (getSquaresBoard).',
       operationId: 'getSelectionState',
       params: contestIdParams,
       querystring: schemaRef('SelectionStateQuery'),
@@ -128,7 +131,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Select a pick',
       description:
-        `Selects one field row for the entry, in the event the row belongs to (#713, #1259). Selecting a row the entry already holds changes nothing. In a tiered contest a pick in a full tier replaces the tier's newest pick. In a budget contest a golfer with no price is refused with 400 PRICE_MISSING, a full roster with 400 ENTRY_COMPLETE, and the salary cap never refuses a pick: an entry may go over it while it rearranges. A withdrawn or otherwise unavailable row is refused with 400 PARTICIPANT_UNAVAILABLE. ${PICK_CHANGE_REFUSALS}`,
+        `Selects one field row for the entry, in the event the row belongs to (#713, #1259). Selecting a row the entry already holds changes nothing. In a tiered contest a pick in a full tier replaces the tier's newest pick. In a budget contest a golfer with no price is refused with 400 PRICE_MISSING, a full roster with 400 ENTRY_COMPLETE, and the salary cap never refuses a pick: an entry may go over it while it rearranges. A withdrawn or otherwise unavailable row is refused with 400 PARTICIPANT_UNAVAILABLE. ${PICK_CHANGE_REFUSALS} Don't use for: a prediction contest's game picks (saveGamePicks) or a squares box (claimSquaresBox).`,
       operationId: 'selectContestPick',
       params: selectionPickParams,
       response: {
@@ -148,7 +151,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Unselect a pick',
       description:
-        `Removes one field row from the entry's picks (#1259). Unselecting a row the entry does not hold changes nothing. A golfer who withdrew after being picked can still be removed. ${PICK_CHANGE_REFUSALS}`,
+        `Removes one field row from the entry's picks (#1259). Unselecting a row the entry does not hold changes nothing. A golfer who withdrew after being picked can still be removed. ${PICK_CHANGE_REFUSALS} Don't use for: a prediction contest's game picks (saveGamePicks) or a squares box (clearSquaresBox).`,
       operationId: 'unselectContestPick',
       params: selectionPickParams,
       response: {

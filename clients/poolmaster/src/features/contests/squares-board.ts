@@ -4,7 +4,7 @@ import type {
   SlotPeriodsDto,
   SportEventRoundMatchDto,
   SportEventRoundMatchGameDto,
-  SportEventParticipantDto,
+  EventFieldTeamDto,
   SquaresBoardResponse,
   SquaresBoxDto,
   SquaresWinnerDto,
@@ -113,7 +113,7 @@ export function formatSquaresGameTeams(game: SportEventRoundMatchDto, namesById:
 }
 
 /** The field's team names by field row. */
-export function teamNamesById(field: readonly SportEventParticipantDto[]): ReadonlyMap<string, string> {
+export function teamNamesById(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
   return new Map(field.map((row) => [row.id, row.participant.name]));
 }
 

@@ -62,7 +62,7 @@ const {
   getSportLeagueMock,
   listContestConfigTemplatesMock,
   listContestOfferingsMock,
-  listEventParticipantsMock,
+  listEventFieldTeamsMock,
   listEventRoundsMock,
   listEventSquaresGamesMock,
   listEventsMock,
@@ -89,7 +89,7 @@ const {
     getSportLeagueMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
     listContestOfferingsMock: vi.fn(),
-    listEventParticipantsMock: vi.fn(),
+    listEventFieldTeamsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
     listEventSquaresGamesMock: vi.fn(),
     listEventsMock: vi.fn(),
@@ -108,7 +108,7 @@ bindApiMocks({
   getSportLeague: getSportLeagueMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
   listContestOfferings: listContestOfferingsMock,
-  listEventParticipants: listEventParticipantsMock,
+  listEventFieldTeams: listEventFieldTeamsMock,
   listEventRounds: listEventRoundsMock,
   listEventSquaresGames: listEventSquaresGamesMock,
   listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
@@ -1864,9 +1864,9 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
         defaultSportEventRoundMatchGameId: 'game-sb-g1',
       },
     });
-    listEventParticipantsMock.mockResolvedValue({
+    listEventFieldTeamsMock.mockResolvedValue({
       data: {
-        participants: [
+        teams: [
           { id: 'field-chiefs', participant: { name: 'Kansas City Chiefs' } },
           { id: 'field-bills', participant: { name: 'Buffalo Bills' } },
         ],
@@ -1877,7 +1877,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
   afterEach(() => {
     for (const mock of [
       createContestMock, getEventBracketMock, getLeagueByCodeMock, getSportLeagueMock,
-      listContestConfigTemplatesMock, listEventParticipantsMock, listEventRoundsMock, listEventSquaresGamesMock, listEventsMock,
+      listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventRoundsMock, listEventSquaresGamesMock, listEventsMock,
     ]) {
       mock.mockReset();
     }
@@ -1902,7 +1902,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(await screen.findByTestId('contest-squares-games-loading')).toBeInTheDocument();
     await waitFor(() => {
       expect(listEventSquaresGamesMock).toHaveBeenCalled();
-      expect(listEventParticipantsMock).toHaveBeenCalled();
+      expect(listEventFieldTeamsMock).toHaveBeenCalled();
     });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -2160,7 +2160,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
   afterEach(() => {
     for (const mock of [
       createContestMock, getEventBracketMock, getLeagueByCodeMock, getSportLeagueMock,
-      listContestConfigTemplatesMock, listEventParticipantsMock, listEventsMock,
+      listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventsMock,
     ]) {
       mock.mockReset();
     }

@@ -34,13 +34,13 @@ export async function firstSquaresGameThroughApi(api: APIRequestContext, headers
   const { matches } = (await (await expectOk(api.get(`/api/v1/events/${eventId}/bracket`, { headers }), 'read the bracket')).json()) as SportEventBracketResponse;
   const match = matches.find((candidate) => candidate.id === matchId);
   if (!match) throw new Error(`the bracket has no match ${matchId}`);
-  const { participants } = (await (await expectOk(api.get(`/api/v1/events/${eventId}/participants`, { headers }), 'read the field')).json()) as {
-    participants: Array<{ id: string; participant: { name: string } }>;
+  const { teams: fieldTeams } = (await (await expectOk(api.get(`/api/v1/events/${eventId}/field-teams`, { headers }), 'read the field\'s teams')).json()) as {
+    teams: Array<{ id: string; participant: { name: string } }>;
   };
   const sides = match.games[0].sideResults;
   const teamOf = (sideNumber: number | undefined) => {
     const rowId = match.sides.find((side) => side.sideNumber === sideNumber)?.sportEventParticipantId;
-    const name = participants.find((row) => row.id === rowId)?.participant.name;
+    const name = fieldTeams.find((row) => row.id === rowId)?.participant.name;
     if (!name) throw new Error(`the first squares match has no team on side ${String(sideNumber)} in the field`);
     return name;
   };

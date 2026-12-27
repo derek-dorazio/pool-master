@@ -158,7 +158,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     matches: games.matchRepo(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
@@ -1057,6 +1057,10 @@ describe('ContestSettlementService — a survivor contest', () => {
         findBySportEvents: async (sportEventIds) => {
           reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.findBySportEvents(sportEventIds);
+        },
+        findResultsBySportEvent: async (sportEventId) => {
+          reads.push(`results:${sportEventId}`);
+          return matches.findResultsBySportEvent(sportEventId);
         },
         findResultsByGameIds: async (gameIds) => matches.findResultsByGameIds(gameIds),
       },

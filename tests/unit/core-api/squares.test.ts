@@ -141,7 +141,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     drawSeed: () => 'seed',
   };
   const service = calledVia(new SquaresService(serviceDeps), viaMemberRequest);
-  const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventParticipants: games.fieldService() });
+  const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventField: games.fieldService() });
   const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
@@ -1281,6 +1281,10 @@ describe('ContestSettlementService settling a squares contest with its game', ()
         findBySportEvents: async (sportEventIds) => {
           reads.push(...sportEventIds);
           return matches.findBySportEvents(sportEventIds);
+        },
+        findResultsBySportEvent: async (sportEventId) => {
+          reads.push(sportEventId);
+          return matches.findResultsBySportEvent(sportEventId);
         },
         findResultsByGameIds: async (gameIds) => {
           reads.push(...gameIds);

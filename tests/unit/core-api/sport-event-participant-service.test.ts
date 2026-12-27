@@ -70,7 +70,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides, raisedFlags };
 }
 
-describe('SportEventParticipantService.listEventParticipants', () => {
+describe('SportEventParticipantService.adminField', () => {
   it('returns each field row with its participant, valuation, standing and its side result in each FIELD Game', async () => {
     const { store, service, sport, event } = setup();
     const golfer = store.addParticipant(sport.id, 'Ana');
@@ -87,7 +87,7 @@ describe('SportEventParticipantService.listEventParticipants', () => {
       assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }],
     });
 
-    const [view] = await service.listEventParticipants(event.id);
+    const [view] = await service.adminField(event.id);
 
     expect(view.participant.name).toBe('Ana');
     expect(view.valuation).toMatchObject({ price: 9 });
@@ -102,7 +102,7 @@ describe('SportEventParticipantService.listEventParticipants', () => {
     store.addToField(event.id, member.id, { seedNumber: 1 });
     store.addToField(event.id, guest.id, { seedNumber: 2 });
 
-    const views = await service.listEventParticipants(event.id);
+    const views = await service.adminField(event.id);
 
     expect(views.map((view) => [view.participant.name, view.affiliatedWithSportLeague])).toEqual([['Member', true], ['Guest', false]]);
   });
@@ -112,8 +112,8 @@ describe('SportEventParticipantService.listEventParticipants', () => {
     const orphan = store.addSlottedEvent();
     store.addToField(orphan.id, store.addParticipant(sport.id, 'Solo').id);
 
-    await expect(service.listEventParticipants(orphan.id)).resolves.toEqual([expect.objectContaining({ affiliatedWithSportLeague: false })]);
-    await expect(service.listEventParticipants('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.adminField(orphan.id)).resolves.toEqual([expect.objectContaining({ affiliatedWithSportLeague: false })]);
+    await expect(service.adminField('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 });
 
@@ -142,27 +142,27 @@ describe('SportEventParticipantService — the field viewers share', () => {
     const contestReads = serviceSharing();
     const pickScreenReads = serviceSharing();
 
-    await contestReads.listCachedEventParticipants(event.id);
+    await contestReads.adminField(event.id);
     golfer.ranking = 1;
-    const shared = await pickScreenReads.listCachedEventParticipants(event.id);
+    const shared = await pickScreenReads.adminField(event.id);
     await store.sportEventRepo().markResultsChanged([event.id], []);
-    const reread = await pickScreenReads.listCachedEventParticipants(event.id);
+    const reread = await pickScreenReads.adminField(event.id);
 
     expect(shared.map((row) => row.entry.ranking)).toEqual([5]);
     expect(reread.map((row) => row.entry.ranking)).toEqual([1]);
   });
 
-  it('reads the field afresh at once when a write has forgotten it, and listEventParticipants always reads it now', async () => {
+  it('reads the field afresh at once when a write has forgotten it, and a field save always answers with the field read now', async () => {
     const { store, sport, event, fieldCache, serviceSharing } = sharing();
     const golfer = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { ranking: 5 });
     const service = serviceSharing();
 
-    await service.listCachedEventParticipants(event.id);
+    await service.adminField(event.id);
     golfer.ranking = 1;
-    const now = await service.listEventParticipants(event.id);
-    const stillShared = await service.listCachedEventParticipants(event.id);
+    const now = await service.updateParticipants(event.id, [{ sportEventParticipantId: golfer.id, ranking: 1 }], ADMIN);
+    const stillShared = await service.adminField(event.id);
     fieldCache.forget(event.id);
-    const afterTheWrite = await service.listCachedEventParticipants(event.id);
+    const afterTheWrite = await service.adminField(event.id);
 
     expect(now.map((row) => row.entry.ranking)).toEqual([1]);
     expect(stillShared.map((row) => row.entry.ranking)).toEqual([5]);
@@ -172,7 +172,39 @@ describe('SportEventParticipantService — the field viewers share', () => {
   it('does not keep a 404 for an unknown event, so an event created since is read', async () => {
     const { serviceSharing } = sharing();
 
-    await expect(serviceSharing().listCachedEventParticipants('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(serviceSharing().adminField('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('SportEventParticipantService — a slot\'s field and who is on the field', () => {
+  it('values a slot\'s field in the slot named, leaving its rows unvalued for a slot the event does not play, and refuses an unknown event with 404', async () => {
+    const { store, service, sport, event } = setup();
+    const entry = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id);
+    const slot = store.tierSetSlotOf(event.id);
+    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: inMemoryStandardPricing(), assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }] });
+
+    expect((await service.slotField(event.id, slot.seasonSlotId)).map((row) => row.valuation?.price)).toEqual([9]);
+    expect((await service.slotField(event.id, 'another-season-slot')).map((row) => row.valuation)).toEqual([null]);
+    await expect(service.slotField('missing', slot.seasonSlotId)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('names each team on the field by its field row, a withdrawn one included, and refuses an unknown event with 404', async () => {
+    const { store, service, sport, event } = setup();
+    const ana = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { seedNumber: 2, status: 'WITHDRAWN' });
+    const bea = store.addToField(event.id, store.addParticipant(sport.id, 'Bea').id, { seedNumber: 1 });
+
+    expect((await service.fieldTeams(event.id)).map((team) => [team.id, team.participant.name])).toEqual([[ana.id, 'Ana'], [bea.id, 'Bea']]);
+    await expect(service.fieldTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('labels an event\'s matches with each team\'s name and seed, in seed order, answers none for an event with no teams yet, and refuses an unknown event with 404', async () => {
+    const { store, service, sport, event } = setup();
+    expect(await service.bracketTeams(event.id)).toEqual([]);
+    store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id);
+    store.addToField(event.id, store.addParticipant(sport.id, 'Bea').id, { seedNumber: 1 });
+
+    expect((await service.bracketTeams(event.id)).map((team) => [team.name, team.seedNumber])).toEqual([['Bea', 1], ['Ana', undefined]]);
+    await expect(service.bracketTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 });
 
@@ -187,7 +219,7 @@ describe('SportEventParticipantService.getEventParticipant', () => {
 
     const one = await service.getEventParticipant(event.id, row.id);
 
-    expect(one).toEqual((await service.listEventParticipants(event.id))[1]);
+    expect(one).toEqual((await service.adminField(event.id))[1]);
     expect(one).toMatchObject({ participant: { name: 'Ana' }, affiliatedWithSportLeague: true });
     await expect(service.getEventParticipant(event.id, elsewhere.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     await expect(service.getEventParticipant('missing', row.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
