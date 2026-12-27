@@ -131,7 +131,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Get a sport event',
       description: 'One sport event, as its page reads it. 404 EVENT_NOT_FOUND for a DRAFT event unless the caller is a root admin, whose read of the one event alone carries adminCounts and a draft\'s release checks (#3974). '
-        + 'Don\'t use for: choosing an event to set a contest up on (listEvents).',
+        + 'Don\'t use for: choosing an event to set a contest up on (listContestEvents), or the header of an event\'s Set up page (listContestOfferings answers the event, a draft too).',
       operationId: 'getEvent',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventResponse'), ...errors(401, 404) },

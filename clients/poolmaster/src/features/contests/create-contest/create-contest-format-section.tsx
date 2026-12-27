@@ -130,11 +130,12 @@ export function CreateContestFormatSection({
           // A budget contest needs a priced field; the card says so rather than vanishing.
           const isUnavailable = choice.contestType === ContestType.BUDGET_PICK && isBudgetUnavailable;
           const Icon = choice.icon;
+          // The link to a contest already running sits beside the card, never inside its button.
           return (
+            <div className="grid gap-1" key={choice.contestType}>
             <ChoiceCard
               isDisabled={isUnavailable && !isSelected}
               isSelected={isSelected}
-              key={choice.contestType}
               onSelect={() => onSelectFormat(choice.contestType)}
               testId={`contest-format-${choice.contestType}`}
             >
@@ -147,14 +148,15 @@ export function CreateContestFormatSection({
                   </>
                 )}
               />
+            </ChoiceCard>
               {runningContestId === undefined ? null : (
                 <Text asChild size="sm">
-                  <Link className="underline" data-testid={`contest-format-${choice.contestType}-running`} onClick={(event) => event.stopPropagation()} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
+                  <Link className="justify-self-start underline" data-testid={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
                     {displayString('page.contests.createSetupRunning')}
                   </Link>
                 </Text>
               )}
-            </ChoiceCard>
+            </div>
           );
         })}
         {waitingFormats.map((waiting) => {
@@ -177,7 +179,7 @@ export function CreateContestFormatSection({
       {offeredContestTypes.length === 0 && waitingFormats.length === 0 ? (
         <Text as="p" data-testid="create-contest-no-formats" variant="meta">{displayString('page.contests.createSetupNoFormats')}</Text>
       ) : null}
-      {!isFormatChosen ? (
+      {!isFormatChosen && offeredContestTypes.length > 0 ? (
         <Text as="p" data-testid="create-contest-choose-format" variant="meta">{displayString('page.contests.createSetupChooseFormat')}</Text>
       ) : null}
       {isFormatChosen ? (

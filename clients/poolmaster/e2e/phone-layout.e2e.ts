@@ -137,4 +137,12 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     await expectFitsNarrowestPhone(page);
     await expectNoZoomingFields(page);
   });
+
+  await test.step('an event tile with six or more contest types wraps its pictures under the name, so the event list still fits the phone', async () => {
+    // The loaded NFL playoffs offer the most contest types of the browser suite's leagues.
+    await page.goto(`/league/${leagueCode}/admin/contests/new?sport=football&league=nfl`);
+    await expect(page.locator('li:nth-child(6) > a[data-testid^="create-contest-event-"]').first()).toBeVisible();
+    await expectFitsPhone(page);
+    await expectFitsNarrowestPhone(page);
+  });
 });

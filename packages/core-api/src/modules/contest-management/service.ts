@@ -309,7 +309,6 @@ export interface ContestManagementServiceDeps {
   sportEventReader: ContestCreateSportEventReader;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
-  /** A sport's sport leagues (#3953): a league's offerings are read one sport at a time. */
   /** Create contest's event list per sport league (#3960), the same for every office league: kept for the public reads' lifetime. */
   eventLists: ReadCache<ContestEventListing[]>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */

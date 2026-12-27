@@ -25,16 +25,17 @@ function contestTypeTarget(leagueCode: string, event: ContestEventDto, type: Lis
 
 /**
  * One event of Create contest's list (#3960): its name, when it starts and in how many days, and
- * at the far right its contest types as small How to Play pictures. The event opens its Set up
- * page with no format chosen; a picture opens it on that type, or, marked with a check, the
- * contest the league already runs of it.
+ * at the far right its contest types as small How to Play pictures, which wrap under the name on
+ * a narrow screen. A Coming soon event sits on the paler tile. The event opens its Set up page
+ * with no format chosen; a picture opens it on that type, or, marked with a check, the contest
+ * the league already runs of it.
  */
-export function ContestEventTile({ event, leagueCode, templateId }: { event: ContestEventDto; leagueCode: string; templateId: string | undefined }) {
+export function ContestEventTile({ event, isComingSoon, leagueCode, templateId }: { event: ContestEventDto; isComingSoon: boolean; leagueCode: string; templateId: string | undefined }) {
   const displayPreferences = useDisplayPreferences();
   const name = eventNameLabel(event);
   const testId = `create-contest-event-${event.sportEventId}`;
   return (
-    <Tile className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid={testId} padding="sm">
+    <Tile className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid={testId} padding="sm" variant={isComingSoon ? 'subtle' : 'default'}>
       <Link className="min-w-48 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })}>
         <Text className="block truncate" weight="semibold">{name}</Text>
         <Text className="block" variant="caption">

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
+import { ContestEventGroup } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { listContestEventsOptions, type SportLeagueDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
@@ -154,7 +155,7 @@ export function CreateContestListPage() {
                         <Heading level={3} variant="eyebrow">{enumLabel('ContestEventGroup', group.group)}</Heading>
                         <div className="grid gap-2">
                           {group.events.map((event) => (
-                            <ContestEventTile event={event} key={event.sportEventId} leagueCode={league.leagueCode} templateId={templateId} />
+                            <ContestEventTile event={event} isComingSoon={group.group === ContestEventGroup.COMING_SOON} key={event.sportEventId} leagueCode={league.leagueCode} templateId={templateId} />
                           ))}
                         </div>
                       </div>

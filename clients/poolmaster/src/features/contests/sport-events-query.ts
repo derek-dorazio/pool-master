@@ -14,9 +14,9 @@ export function offerableEventReads() {
 
 /**
  * A sport's events that can still take a contest, soonest first, as the API decides and orders
- * them (#3142): what Create contest chooses an event from, and what the contest types page checks for an event to create each contest type on
- * (#803). One query per sport, shared by both; none while no sport is on offer (the API needs a
- * sport, #3974).
+ * them (#3142): what the contest types page checks for an event to create each contest type on
+ * (#803). One query per sport; none while no sport is on offer (the API needs a sport, #3974).
+ * Not what Create contest chooses an event from: that is listContestEvents, one sport league's.
  */
 function sportEventsQueryOptions(sport: Sport) {
   return {

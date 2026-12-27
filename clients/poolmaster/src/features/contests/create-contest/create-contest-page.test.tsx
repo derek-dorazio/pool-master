@@ -1060,6 +1060,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     expect(await screen.findByTestId('create-contest-no-formats')).toHaveTextContent('No contest can be set up on this event yet.');
     expect(screen.getByTestId('create-contest-submit')).toBeDisabled();
+    expect(screen.queryByTestId('create-contest-choose-format')).not.toBeInTheDocument();
     // Its header says when it starts: an event whose field is not in has not started.
     expect(screen.getByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
     expect(screen.queryByText(/Under way/)).not.toBeInTheDocument();
@@ -1111,6 +1112,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     renderCreateContestPage();
 
     expect(await screen.findByTestId('contest-format-TIERED-running')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-running');
+    // A link inside the card's button would be a control inside a control: it sits beside the card.
+    expect(screen.getByTestId('contest-format-TIERED')).not.toContainElement(screen.getByTestId('contest-format-TIERED-running'));
   });
 });
 
