@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import type { ClientFor, Owner } from '../../packages/core-api/src/composition/model-owners';
 import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 
 /**
@@ -38,4 +39,14 @@ export function asPrismaClient(double: { [K in keyof PrismaClient]?: unknown }):
  */
 export function asAppClient(double: { [K in keyof PrismaClient]?: unknown }): AppDatabase {
   return unitOfWorkClient(asPrismaClient(double));
+}
+
+/**
+ * A partial Prisma double as one owner's client (`ClientFor`, #3975), for a unit test that builds
+ * that owner's adapter over it. A key that is not one of the owner's tables does not compile. It
+ * is the double itself, so a write runs outside a unit of work: what the test then proves is the
+ * statement and its answer, never the transaction.
+ */
+export function asOwnerClient<O extends Owner>(double: { [K in keyof ClientFor<O>]?: unknown }): ClientFor<O> {
+  return double as ClientFor<O>;
 }

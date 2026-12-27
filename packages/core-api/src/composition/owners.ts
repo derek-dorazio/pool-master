@@ -1,9 +1,39 @@
 // Where each kind of data gets its one owner (#3975; rules/architecture-rules.md §5 *The service, layer by layer*).
 
-import type { AdminOverrideSyncEffectWriter, WeekPollReader, WeekPollWriter } from '@poolmaster/shared/db';
+import type {
+  AdminOverrideSyncEffectWriter,
+  BackgroundJobRepository,
+  ChampionshipProfileRepository,
+  EmailMessageRepository,
+  EmailOptOutRepository,
+  EmailSuppressionRepository,
+  EventPageRepository,
+  PlatformLockProfileRepository,
+  PlatformPricingProfileRepository,
+  PlatformRatingProfileRepository,
+  PlatformRuntimeConfigRepository,
+  PlatformScoringProfileRepository,
+  PlatformTierProfileRepository,
+  PointsProfileRepository,
+  WeekPollReader,
+  WeekPollWriter,
+} from '@poolmaster/shared/db';
+import { DueRowClaims } from '../adapters/due-row-claims';
 import { PrismaAdminOverrideSyncEffectWriter } from '../adapters/prisma-admin-override-repository';
+import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
+import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
+import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
+import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
+import { PrismaEventPageRepository } from '../adapters/prisma-event-page-repository';
+import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
+import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
+import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
+import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
+import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
+import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
+import { RowLocks } from '../adapters/row-locks';
 import type { RepositoryClient } from '../core/repository-client';
 import type { AppDatabase } from '../core/unit-of-work';
 import type { ClientFor, Owner } from './model-owners';
@@ -34,6 +64,53 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
 }
 
 /**
+ * The profiles owner: the platform's tier, pricing, points, championship, lock, rating and scoring
+ * profiles. A row that names a profile is its own owner's, so how many leagues or event slots name
+ * one is asked of the sport catalog and the events.
+ */
+function buildProfilesOwner(client: ClientFor<'profiles'>) {
+  const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(client);
+  const platformPricingProfiles: PlatformPricingProfileRepository = new PrismaPlatformPricingProfileRepository(client);
+  const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(client);
+  const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(client);
+  const platformLockProfiles: PlatformLockProfileRepository = new PrismaPlatformLockProfileRepository(client);
+  const pointsProfiles: PointsProfileRepository = new PrismaPointsProfileRepository(client);
+  const championshipProfiles: ChampionshipProfileRepository = new PrismaChampionshipProfileRepository(client);
+  return { platformTierProfiles, platformPricingProfiles, platformScoringProfiles, platformRatingProfiles, platformLockProfiles, pointsProfiles, championshipProfiles };
+}
+
+/**
+ * The event pages owner: the public pages' own rows and their offers'. `EventPageReader` joins
+ * them to the leagues and contest setups they name.
+ */
+function buildEventPagesOwner(client: ClientFor<'eventPages'>) {
+  const eventPages: EventPageRepository = new PrismaEventPageRepository(client);
+  return { eventPages };
+}
+
+/** The email owner: each system email with what it was about, and who is not emailed. */
+function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
+  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(client, claims);
+  const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(client);
+  const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(client);
+  return { emailMessages, emailOptOuts, emailSuppressions };
+}
+
+/** What the platform owner is handed besides its client. */
+export interface PlatformOwnerDeps {
+  /** The lock a save of the settings takes on their row. */
+  readonly locks: RowLocks;
+  /** The job queue owner's write of the jobs a saved setting starts. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+}
+
+/** The platform owner: the runtime settings and the log of their changes. */
+function buildPlatformOwner(client: ClientFor<'platform'>, { locks, jobQueue }: PlatformOwnerDeps) {
+  const platformRuntimeConfig: PlatformRuntimeConfigRepository = new PrismaPlatformRuntimeConfigRepository(client, locks, jobQueue);
+  return { platformRuntimeConfig };
+}
+
+/**
  * The repository client as one owner's adapters hold it. This is the one cast of the owner hold
  * (#4020): `ClientFor` is derived from `RepositoryClient` by mapping, so it only takes abilities
  * away (other owners' delegates, and other owners' rows in a write's data) and names nothing the
@@ -54,8 +131,17 @@ export function buildOwners(fullClient: AppDatabase) {
   // The admin overrides owner's, built here from the whole client until that owner has its builder (#3975).
   const repositoryClient: RepositoryClient = fullClient;
   const overrideSyncEffects: AdminOverrideSyncEffectWriter = new PrismaAdminOverrideSyncEffectWriter(repositoryClient);
+  // The two that run raw locking statements, which only they may (#3154).
+  const locks = new RowLocks(fullClient);
+  const claims = new DueRowClaims(fullClient);
+  // The job queue owner's, built here from the whole client until that owner has its builder (#3975).
+  const jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> = new PrismaBackgroundJobRepository(repositoryClient, claims);
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects });
-  return { events };
+  const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
+  const eventPages = buildEventPagesOwner(clientFor<'eventPages'>(repositoryClient));
+  const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
+  const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue });
+  return { events, profiles, eventPages, email, platform };
 }
 
 /**

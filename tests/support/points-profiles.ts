@@ -2,7 +2,7 @@
  * The platform points and championship profiles (#2035) as the migration seeds them, with the
  * same ids, and in-memory profile repositories a service test reads them from.
  */
-import type { ChampionshipProfileRepository, LeagueChampionshipYearRecord, PointsProfileRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, LeagueChampionshipYearRecord, PointsProfileRepository, ProfileDeletion } from '@poolmaster/shared/db';
 import {
   ChampionshipCounting,
   isPlatformPointsProfile,
@@ -109,13 +109,12 @@ export class InMemoryPointsProfiles implements PointsProfileRepository {
     return created;
   }
 
-  async deleteUnlessUsed(id: string): Promise<number | null> {
+  async deleteUnlessUsed(id: string): Promise<ProfileDeletion> {
     const profile = this.profiles.find((candidate) => candidate.id === id && candidate.ownerLeagueId !== null);
-    if (profile === undefined) return null;
-    const users = [...this.named().values()].filter((named) => named === id).length + (this.frozenIds.has(id) ? 1 : 0);
-    if (users > 0) return users;
+    if (profile === undefined) return 'NOT_FOUND';
+    if (this.frozenIds.has(id) || [...this.named().values()].includes(id)) return 'IN_USE';
     this.profiles.splice(this.profiles.indexOf(profile), 1);
-    return 0;
+    return 'DELETED';
   }
 }
 

@@ -45,8 +45,9 @@ export type BackgroundJobRequeue =
 export interface BackgroundJobRepository {
   /**
    * Queues jobs in one write, each unless a job waiting for its first try holds its dedupe key;
-   * resolves to how many were written. For a job whose cause is written elsewhere, the adapter that
-   * writes the cause queues it in the same transaction instead.
+   * resolves to how many were written. It writes in the unit of work that is open, so an adapter of
+   * another owner that is handed it (`composition/owners.ts`) queues a job with the change that
+   * caused it: both commit or neither does.
    */
   enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>;
   /**

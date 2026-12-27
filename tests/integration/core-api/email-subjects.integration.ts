@@ -7,7 +7,6 @@
 import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import { EmailSubjectKind, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailLeagueSubjectQuery, type EmailSubject } from '@poolmaster/shared/domain';
-import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
@@ -16,18 +15,17 @@ import { expectDefined } from '../../support/expect-defined';
 import {
   cleanupTestData,
   createTestUser,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 const RUN = randomUUID().slice(0, 8);
 const DAY = 24 * 60 * 60 * 1000;
 
 function repository() {
-  return new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+  return integrationOwners().email.emailMessages;
 }
 
 /** A skipped email (no content to carry) to `recipientEmail`, about `about`. */

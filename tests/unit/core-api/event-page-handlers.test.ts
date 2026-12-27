@@ -5,12 +5,11 @@
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { type FastifyInstance } from 'fastify';
-import type { EventPageRepository } from '@poolmaster/shared/db';
 import type { EventPageResponse } from '@poolmaster/shared/dto';
 import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
-import { EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageService, type EventPageServiceDeps, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { PUBLIC_CACHE_CONTROL } from '../../../packages/core-api/src/core/public-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
@@ -45,10 +44,13 @@ const OFFER: EventPageOffer = {
   isPrimary: true,
 };
 
-const pages: EventPageRepository = {
+const pages: EventPageServiceDeps['pages'] = {
   findByUrlSegments: () => Promise.resolve(PAGE),
   findActive: () => Promise.resolve([PAGE]),
   findOffers: () => Promise.resolve([OFFER]),
+};
+
+const sportEvents: EventPageServiceDeps['sportEvents'] = {
   findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map(() => [{ seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: null, hasStarted: false }])),
 };
 
@@ -57,6 +59,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
   let computed = 0;
   const service = new EventPageService({ now: () => new Date(),
     pages,
+    sportEvents,
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
     pollSizes: NO_POLL_SIZES,
     scoringProfiles: { findBySportLeague: () => Promise.resolve(new Map()) },
@@ -94,8 +97,8 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
       findByUrlSegments: () => Promise.resolve(PAGE),
       findActive: () => Promise.resolve([PAGE, superBowl]),
       findOffers: () => Promise.resolve([OFFER, { ...OFFER, id: 'sb-tiered', eventPageId: superBowl.id }]),
-      findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])),
     },
+    sportEvents: { findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])) },
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
     pollSizes: NO_POLL_SIZES,
     scoringProfiles: { findBySportLeague: () => Promise.resolve(new Map()) },

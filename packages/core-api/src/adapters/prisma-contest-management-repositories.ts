@@ -102,6 +102,11 @@ export class PrismaContestConfigTemplateRepository
     return row ? mapContestConfigTemplate(row) : null;
   }
 
+  async findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
+    if (ids.length === 0) return [];
+    return this.findTemplates({ id: { in: [...new Set(ids)] } });
+  }
+
   async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
     if (sportLeagueIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfigTemplate.findMany({
@@ -278,7 +283,7 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
 }
 
 /** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
-export const TEMPLATE_INCLUDE = {
+const TEMPLATE_INCLUDE = {
   slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
@@ -297,7 +302,7 @@ function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
 }
 
 /** A template row as the domain reads it. */
-export function mapContestConfigTemplate(row: {
+function mapContestConfigTemplate(row: {
   id: string;
   sportLeagueId: string;
   coverageMode: TemplateCoverageMode;

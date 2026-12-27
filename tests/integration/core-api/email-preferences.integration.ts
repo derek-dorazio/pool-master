@@ -9,16 +9,16 @@ import {
   type EmailPreferencesResponse,
 } from '@poolmaster/shared/dto';
 import { readJwtSecret } from '../../../packages/core-api/src/core/config';
-import { PrismaEmailOptOutRepository, PrismaEmailSuppressionRepository } from '../../../packages/core-api/src/adapters';
 import { UnsubscribeTokens } from '../../../packages/core-api/src/modules/email';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
-import { asWriteRoute,
+import {
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   getApp,
-  getAppPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
 
 beforeAll(async () => {
@@ -65,7 +65,7 @@ describe('email preferences on the account', () => {
 
   it('says the address gets no email at all once it bounced for good', async () => {
     const member = await createTestUser();
-    await asWriteRoute(() => new PrismaEmailSuppressionRepository(getAppPrisma()).suppress({ email: member.user.email, suppressionReason: 'BOUNCE' }));
+    await asWriteRoute(() => integrationOwners().email.emailSuppressions.suppress({ email: member.user.email, suppressionReason: 'BOUNCE' }));
 
     const response = await getApp().inject({ method: 'GET', url: '/api/v1/users/me/email-preferences', headers: member.headers });
 
@@ -125,7 +125,7 @@ describe('one-click unsubscribe', () => {
 
     expect(response.statusCode).toBe(200);
     expect(expectMatchesSchema(EmailUnsubscribeResponseSchema, response.json())).toEqual({ category: 'LIVE_STANDINGS' });
-    await expect(new PrismaEmailOptOutRepository(getAppPrisma()).isOptedOut(member.user.id, 'LIVE_STANDINGS')).resolves.toBe(true);
+    await expect(integrationOwners().email.emailOptOuts.isOptedOut(member.user.id, 'LIVE_STANDINGS')).resolves.toBe(true);
   });
 
   it('turns the category off from the "Stop these emails" page\'s post with no body, and repeating it changes nothing', async () => {
@@ -137,7 +137,7 @@ describe('one-click unsubscribe', () => {
 
     expect(first.statusCode).toBe(200);
     expect(again.statusCode).toBe(200);
-    await expect(new PrismaEmailOptOutRepository(getAppPrisma()).findByUser(member.user.id)).resolves.toEqual(['RECEIPTS']);
+    await expect(integrationOwners().email.emailOptOuts.findByUser(member.user.id)).resolves.toEqual(['RECEIPTS']);
   });
 
   it('refuses a link this app did not issue with 400 EMAIL_UNSUBSCRIBE_LINK_INVALID and changes nothing', async () => {
@@ -148,6 +148,6 @@ describe('one-click unsubscribe', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json<{ error: { code: string } }>().error.code).toBe('EMAIL_UNSUBSCRIBE_LINK_INVALID');
-    await expect(new PrismaEmailOptOutRepository(getAppPrisma()).findByUser(member.user.id)).resolves.toEqual([]);
+    await expect(integrationOwners().email.emailOptOuts.findByUser(member.user.id)).resolves.toEqual([]);
   });
 });

@@ -5,8 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { FieldOrderBasis, Sport, PlatformTierProfileLastTier, TierProfileType } from '@poolmaster/shared/domain';
-import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../../../packages/core-api/src/adapters';
-import { eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { eachCallAsWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { SPORT_PLATFORM_TIER_PROFILE_CODE, sportLeagueRowDefaults } from '../../support/league-profiles';
 import { expectDefined } from '../../support/expect-defined';
 import type { ProfileTaken } from '@poolmaster/shared/db';
@@ -163,7 +162,7 @@ function written<T>(result: T | ProfileTaken): T {
 
 describe('PrismaPlatformTierProfileRepository', () => {
   it('creates, finds by id and lists a profile, a capped one reading back its cap', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const name = uniqueName('Capped');
     const code = uniqueCode();
     const created = written(await repo.create({ code, name, description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 }));
@@ -176,7 +175,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
   });
 
   it('creates a ranges profile with its sources and ranges and no equal-groups columns', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const code = uniqueCode();
     const name = uniqueName('Seed ranges');
     const created = written(await repo.create({ code, name, description: 'A profile for this test.', type: TierProfileType.RANGES, sources: SEED_FIRST, ranges: SEED_RANGES }));
@@ -195,7 +194,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
   });
 
   it('refuses in the database a source listed twice on one profile', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const profile = written(await repo.create({ code: uniqueCode(), name: uniqueName('Twice'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
     made.platformTierProfileIds.add(profile.id);
 
@@ -208,9 +207,9 @@ describe('PrismaPlatformTierProfileRepository', () => {
     await expect(prisma.platformTierProfile.create({ data: { code: uniqueCode(), name: uniqueName('No cap'), description: 'A profile for this test.', type: 'EQUAL_GROUPS', tierCount: 6, tierSize: 10, lastTier: 'CAPPED', lastTierMax: null } })).rejects.toThrow();
   });
 
-  it('reads a sport league\'s tier profile, counts the leagues naming each profile, and answers an unknown league with null', async () => {
+  it('reads the tier profile a sport league names, one other leagues name too, and answers an unknown league with null', async () => {
     const prisma = getPrisma();
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const profile = written(await repo.create({ code: uniqueCode(), name: uniqueName('Counted'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
     made.platformTierProfileIds.add(profile.id);
     const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
@@ -221,13 +220,10 @@ describe('PrismaPlatformTierProfileRepository', () => {
 
     await expect(repo.findBySportLeague(expectDefined(leagues[0]).id)).resolves.toMatchObject({ id: profile.id });
     await expect(repo.findBySportLeague(randomUUID())).resolves.toBeNull();
-    expect((await repo.countSportLeagues()).get(profile.id)).toBe(2);
-    await expect(repo.countSportLeaguesNaming(profile.id)).resolves.toBe(2);
-    await expect(repo.countSportLeaguesNaming(randomUUID())).resolves.toBe(0);
   });
 
   it('answers a create onto a name another tier profile has with nameTaken, writing nothing', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
     const first = written(await repo.create({ code: uniqueCode(), name: uniqueName('Taken'), description: 'A profile for this test.', ...layout }));
     made.platformTierProfileIds.add(first.id);
@@ -237,7 +233,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
   });
 
   it('answers a create onto a code another tier profile has with codeTaken, writing nothing', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
     const first = written(await repo.create({ code: uniqueCode(), name: uniqueName('Coded'), description: 'A profile for this test.', ...layout }));
     made.platformTierProfileIds.add(first.id);
@@ -252,9 +248,9 @@ describe('PrismaPlatformTierProfileRepository', () => {
     })).rejects.toThrow(/platform_tier_profiles_code_format/);
   });
 
-  it('refuses to delete a profile a sport league names, answering how many name it and keeping it; deletes one none names; answers an unknown one with null', async () => {
+  it('refuses to delete a profile a sport league names (IN_USE) and keeps it; deletes one none names (DELETED); answers an unknown one with NOT_FOUND', async () => {
     const prisma = getPrisma();
-    const repo = eachCallAsWriteRoute(new PrismaPlatformTierProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const used = written(await repo.create({ code: uniqueCode(), name: uniqueName('Used'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
     const unused = written(await repo.create({ code: uniqueCode(), name: uniqueName('Unused'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
     made.platformTierProfileIds.add(used.id);
@@ -263,18 +259,18 @@ describe('PrismaPlatformTierProfileRepository', () => {
     const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), platformTierProfileId: used.id, sportId: golf.id, name: uniqueName('Using tour') } });
     made.sportLeagueIds.add(league.id);
 
-    await expect(repo.deleteUnlessUsed(used.id)).resolves.toBe(1);
+    await expect(repo.deleteUnlessUsed(used.id)).resolves.toBe('IN_USE');
     await expect(repo.findById(used.id)).resolves.not.toBeNull();
-    await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe(0);
+    await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe('DELETED');
     await expect(repo.findById(unused.id)).resolves.toBeNull();
-    await expect(repo.deleteUnlessUsed(randomUUID())).resolves.toBeNull();
+    await expect(repo.deleteUnlessUsed(randomUUID())).resolves.toBe('NOT_FOUND');
   });
 });
 
 describe('PrismaPlatformPricingProfileRepository', () => {
   it('creates and reads a pricing profile, and refuses to delete one a sport league names', async () => {
     const prisma = getPrisma();
-    const repo = eachCallAsWriteRoute(new PrismaPlatformPricingProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']);
+    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformPricingProfiles, ['create', 'deleteUnlessUsed']);
     const name = uniqueName('Pricey');
     const code = uniqueCode();
     const profile = written(await repo.create({ code, name, description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES, steepness: 2.5 }));
@@ -288,9 +284,7 @@ describe('PrismaPlatformPricingProfileRepository', () => {
     await expect(repo.findBySportLeague(randomUUID())).resolves.toBeNull();
     await expect(repo.create({ code: uniqueCode(), name, description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES })).resolves.toBe('nameTaken');
     await expect(repo.create({ code, name: uniqueName('Recoded'), description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES })).resolves.toBe('codeTaken');
-    await expect(repo.countSportLeaguesNaming(profile.id)).resolves.toBe(1);
-    expect((await repo.countSportLeagues()).get(profile.id)).toBe(1);
-    await expect(repo.deleteUnlessUsed(profile.id)).resolves.toBe(1);
+    await expect(repo.deleteUnlessUsed(profile.id)).resolves.toBe('IN_USE');
     await expect(repo.findById(profile.id)).resolves.not.toBeNull();
   });
 });
@@ -299,7 +293,7 @@ describe('PrismaPlatformPricingProfileRepository.findAll', () => {
   it('lists every pricing profile by name', async () => {
     const stored = await getPrisma().platformPricingProfile.findMany({ select: { id: true }, orderBy: { name: 'asc' } });
 
-    const profiles = await eachCallAsWriteRoute(new PrismaPlatformPricingProfileRepository(getAppPrisma()), ['create', 'deleteUnlessUsed']).findAll();
+    const profiles = await eachCallAsWriteRoute(integrationOwners().profiles.platformPricingProfiles, ['create', 'deleteUnlessUsed']).findAll();
 
     expect(profiles.map((profile) => profile.id)).toEqual(stored.map((profile) => profile.id));
     expect(profiles.length).toBeGreaterThan(0);

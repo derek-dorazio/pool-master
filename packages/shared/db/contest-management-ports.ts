@@ -55,6 +55,13 @@ export interface ContestConfigTemplateRepository {
    */
   findById(id: string): Promise<ContestConfigTemplate | null>;
   /**
+   * The contest setups with these ids, each with its settings, in no particular order: the setups
+   * an event page's offers start as. An unknown id is left out; none for no ids. One read, however many.
+   * Called by: `EventPageReader.findOffers`.
+   * Don't use for: one setup (`findById`), or what a league offers (`findActiveOfLeagues`).
+   */
+  findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]>;
+  /**
    * The contest types each sport league offers (#2020): those of its active templates, in the
    * league's own order (each type where its first template sits: defaults first, then by sort
    * order, then name), the order its templates are listed in (#3140). A league with no

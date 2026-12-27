@@ -25,20 +25,19 @@ const SIX_OF_TEN: EqualGroupsWrite = { code: 'TIERS_6_OF_10', name: '6 tiers of 
 const STANDARD: PricingWrite = { code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: ODDS_FIRST, salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
 
 /**
- * Profiles in a list, each league naming one by id in `uses`.
+ * Profiles in a list: how many leagues name each by id in `uses`, and how many event slots in `slotUses`.
  */
 function memoryProfiles<TProfile extends { id: string; code: string; name: string }, TWrite extends { code: string; name: string }>(
   build: (id: string, write: TWrite) => TProfile,
 ) {
   const rows: TProfile[] = [];
   const uses = new Map<string, number>();
+  const slotUses = new Map<string, number>();
   let sequence = 0;
   const repo: ProfileRepository<TProfile, TWrite> = {
     findAll: async () => [...rows].sort((left, right) => left.name.localeCompare(right.name)),
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
     findBySportLeague: async () => null,
-    countSportLeagues: async () => new Map(uses),
-    countSportLeaguesNaming: async (id) => uses.get(id) ?? 0,
     // The unique indexes on code and name, as the adapter answers them.
     create: async (write) => {
       if (rows.some((row) => row.code === write.code)) return 'codeTaken';
@@ -49,24 +48,29 @@ function memoryProfiles<TProfile extends { id: string; code: string; name: strin
     },
     deleteUnlessUsed: async (id) => {
       const index = rows.findIndex((row) => row.id === id);
-      if (index < 0) return null;
-      const used = uses.get(id) ?? 0;
-      if (used === 0) rows.splice(index, 1);
-      return used;
+      if (index < 0) return 'NOT_FOUND';
+      if ((uses.get(id) ?? 0) + (slotUses.get(id) ?? 0) > 0) return 'IN_USE';
+      rows.splice(index, 1);
+      return 'DELETED';
     },
   };
-  return { repo, rows, uses };
+  /** How many leagues, and event slots, name a profile: the sport catalog's and the events' answers. */
+  const counts = {
+    countSportLeagues: async (ids: readonly string[]) => new Map([...uses].filter(([id]) => ids.includes(id))),
+    countEventSlots: async (id: string) => slotUses.get(id) ?? 0,
+  };
+  return { repo, rows, uses, slotUses, counts };
 }
 
 function tierService() {
   const store = memoryProfiles<PlatformTierProfile, TierWrite>((id, write) => ({ id, ...write, sources: [...write.sources], createdAt: T0, updatedAt: T0 }));
   const logger = fakeLogger();
-  return { ...store, logger, service: new ProfileService({ profiles: store.repo, kind: PLATFORM_TIER_PROFILE_KIND, logger }) };
+  return { ...store, logger, service: new ProfileService({ profiles: store.repo, ...store.counts, kind: PLATFORM_TIER_PROFILE_KIND, logger }) };
 }
 
 function pricingService() {
   const store = memoryProfiles<PlatformPricingProfile, PricingWrite>((id, write) => ({ id, ...write, sources: [...write.sources], createdAt: T0, updatedAt: T0 }));
-  return { ...store, service: new ProfileService({ profiles: store.repo, kind: PLATFORM_PRICING_PROFILE_KIND }) };
+  return { ...store, service: new ProfileService({ profiles: store.repo, ...store.counts, kind: PLATFORM_PRICING_PROFILE_KIND }) };
 }
 
 describe('ProfileService — tier profiles', () => {
@@ -148,6 +152,17 @@ describe('ProfileService — tier profiles', () => {
     });
     uses.set(profile.id, 1);
     await expect(service.delete(profile.id)).rejects.toMatchObject({ message: expect.stringContaining('named by 1 sport league or event tier set,') });
+    expect(rows).toHaveLength(1);
+  });
+
+  it('refuses to delete a profile only event slots record, counting the slots with the leagues in its message', async () => {
+    const { service, rows, uses, slotUses } = tierService();
+    const { profile } = await service.create(SIX_OF_TEN);
+    slotUses.set(profile.id, 1);
+
+    await expect(service.delete(profile.id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('named by 1 sport league or event tier set,') });
+    uses.set(profile.id, 2);
+    await expect(service.delete(profile.id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('named by 3 sport leagues or event tier sets,') });
     expect(rows).toHaveLength(1);
   });
 

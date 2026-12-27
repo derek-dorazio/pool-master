@@ -6,7 +6,7 @@
  */
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, EventPageRepository, PlatformScoringProfileRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, PlatformScoringProfileRepository, SportEventRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import {
   ContestOpening,
   type ContestType,
@@ -20,6 +20,7 @@ import {
   type EventPageOffer,
   type Sport,
 } from '@poolmaster/shared/domain';
+import type { EventPageReader } from './event-page-reader';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import type { ContestOpeningSetup, ContestOpeningWindow } from '../contest-management/contest-opening';
 
@@ -70,7 +71,9 @@ export type ContestOpeningAsk = (sportEventId: string, setup: ContestOpeningSetu
 export type ContestOpeningAskAt = (sportEventId: string, setup: ContestOpeningSetup, now: Date) => Promise<ContestOpeningWindow>;
 
 export interface EventPageServiceDeps {
-  pages: EventPageRepository;
+  pages: Pick<EventPageReader, 'findByUrlSegments' | 'findActive' | 'findOffers'>;
+  /** Each page's slot definition's Season slots not yet over, which its offers are shown with. */
+  sportEvents: Pick<SportEventRepository, 'findSlotsNotOver'>;
   /**
    * The opening question for one page read (#1316): the events it is asked about together are
    * read together, so a page costs the same statements for 2 offers as for 20.
@@ -89,7 +92,8 @@ export interface EventPageServiceDeps {
 
 /** Reads event pages and their offers, each with the next Season slot that can take it. */
 export class EventPageService {
-  private readonly pages: EventPageRepository;
+  private readonly pages: EventPageServiceDeps['pages'];
+  private readonly sportEvents: EventPageServiceDeps['sportEvents'];
   private readonly openings: EventPageServiceDeps['openings'];
   private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   private readonly scoringProfiles: EventPageServiceDeps['scoringProfiles'];
@@ -99,6 +103,7 @@ export class EventPageService {
 
   constructor(deps: EventPageServiceDeps) {
     this.pages = deps.pages;
+    this.sportEvents = deps.sportEvents;
     this.openings = deps.openings;
     this.clutchCardOffering = deps.clutchCardOffering;
     this.scoringProfiles = deps.scoringProfiles;
@@ -193,7 +198,7 @@ export class EventPageService {
   private async showOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<EventPageOfferView[]> {
     // Each offer is shown with its page's slot definition (#2050).
     const now = this.now();
-    const slots = await this.pages.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId), now);
+    const slots = await this.sportEvents.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId), now);
     const slotsByPage = new Map(pages.map((page, index) => [page.id, slots[index] ?? []]));
     const openingAt = this.openings();
     const askOpening: ContestOpeningAsk = (sportEventId, setup) => openingAt(sportEventId, setup, now);

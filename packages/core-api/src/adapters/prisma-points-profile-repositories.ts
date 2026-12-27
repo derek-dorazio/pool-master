@@ -5,10 +5,10 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipProfileRepository, PointsProfileRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, PointsProfileRepository, ProfileDeletion } from '@poolmaster/shared/db';
 import { isPlatformPointsProfile, type ChampionshipProfile, type PlatformPointsProfile, type PointsProfile, type PointsProfilePlace } from '@poolmaster/shared/domain';
 import { deleteUnlessUsed } from './prisma-profile-repositories';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 const POINTS_PROFILE_INCLUDE = {
   places: { orderBy: { place: 'asc' }, select: { place: true, points: true } },
@@ -37,7 +37,7 @@ function samePlaces(left: readonly PointsProfilePlace[], right: readonly PointsP
 }
 
 export class PrismaPointsProfileRepository implements PointsProfileRepository {
-  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient) {}
+  constructor(private readonly prisma: ClientFor<'profiles'>) {}
 
   async findForLeague(leagueId: string): Promise<PointsProfile[]> {
     const rows = await this.prisma.platformPointsProfile.findMany({
@@ -74,25 +74,15 @@ export class PrismaPointsProfileRepository implements PointsProfileRepository {
     }));
   }
 
-  async deleteUnlessUsed(id: string): Promise<number | null> {
+  async deleteUnlessUsed(id: string): Promise<ProfileDeletion> {
     // Only a league's own is ever deleted; the foreign keys of a league, a crowned cup and a closed
     // year refuse a profile still named, which closes the window a count-first check would leave.
-    return deleteUnlessUsed(
-      () => this.prisma.platformPointsProfile.delete({ where: { id, ownerLeagueId: { not: null } }, select: { id: true } }),
-      async () => {
-        const [leagues, cups, years] = await Promise.all([
-          this.prisma.league.count({ where: { platformPointsProfileId: id } }),
-          this.prisma.cup.count({ where: { crownedPointsProfileId: id } }),
-          this.prisma.leagueChampionshipYear.count({ where: { platformPointsProfileId: id } }),
-        ]);
-        return leagues + cups + years;
-      },
-    );
+    return deleteUnlessUsed(() => this.prisma.platformPointsProfile.delete({ where: { id, ownerLeagueId: { not: null } }, select: { id: true } }));
   }
 }
 
 export class PrismaChampionshipProfileRepository implements ChampionshipProfileRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'profiles'>) {}
 
   async findAll(): Promise<ChampionshipProfile[]> {
     return this.prisma.platformChampionshipProfile.findMany({ orderBy: { code: 'asc' }, select: { id: true, code: true, counting: true } });

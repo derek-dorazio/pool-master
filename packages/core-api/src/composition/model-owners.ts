@@ -11,7 +11,7 @@
  * built (`composition/owners.ts`), and what is not handed out cannot be held.
  */
 import type { Prisma } from '@prisma/client';
-import type { OwnedClient } from '../core/repository-client';
+import type { OwnedClient, OwnedTransactionClient } from '../core/repository-client';
 
 /**
  * The owners. Each is a module of the API (`src/modules/<name>`) except `jobQueue`, which is
@@ -277,3 +277,6 @@ type ModelsOf<O extends Owner> = { [Model in Prisma.ModelName]: ModelOwners[Mode
  * `RepositoryClient` from querying this owner's tables.
  */
 export type ClientFor<O extends Owner> = OwnedClient<ModelsOf<O>>;
+
+/** The client an adapter's own `$transaction` hands it, for a helper that runs inside one: `ClientFor`'s tables, held the same way. */
+export type TransactionClientFor<O extends Owner> = OwnedTransactionClient<ModelsOf<O>>;

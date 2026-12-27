@@ -3,7 +3,7 @@
  * able to take the contest (#2010), and retired pages and unknown addresses.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import type { EventPageRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import {
 
   ContestOpening,
@@ -20,7 +20,7 @@ import {
   type EventPageOffer,
 } from '@poolmaster/shared/domain';
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
-import { EventPageNotFoundError, EventPageService, eventPagesChangeAt } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageNotFoundError, EventPageService, eventPagesChangeAt, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
@@ -99,12 +99,14 @@ function build(options: {
 }) {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
-  const repo: EventPageRepository = {
+  const repo: EventPageServiceDeps['pages'] = {
     findByUrlSegments: (lookup) => Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
       && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
       && page.urlSegment === lookup.urlSegment) ?? null),
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
     findOffers: (ids) => Promise.resolve(offers.filter((each) => ids.includes(each.eventPageId))),
+  };
+  const sportEvents: EventPageServiceDeps['sportEvents'] = {
     findSlotsNotOver: (definitionIds) => {
       reads.slots += 1;
       return Promise.resolve(definitionIds.map((definitionId) => options.slots?.[definitionId] ?? []));
@@ -114,6 +116,7 @@ function build(options: {
   const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
   const service = new EventPageService({ now: () => new Date(),
     pages: repo,
+    sportEvents,
     clutchCardOffering: {
       findOfferingLeagueIds: (ids) => {
         reads.offering += 1;

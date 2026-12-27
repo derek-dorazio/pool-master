@@ -589,7 +589,11 @@
     "PrismaPollRankWriter": "epic #3975: #3984: PrismaWeekPollWriter on ClientFor<'events'>",
     "pollRankWriter": "epic #3975: #3984: owners.events.weekPollWriter; no key of the flat Adapters type",
     "findPollRankCountOfSeason": "epic #3975: #3984: LeaguePollSizes.ofSeason (sport catalog asks the providers' owner)",
-    "findPollRankCountOfProviderLeague": "epic #3975: #3984: ProviderSettingsRepository.findPollRankCounts"
+    "findPollRankCountOfProviderLeague": "epic #3975: #3984: ProviderSettingsRepository.findPollRankCounts",
+    "PlatformLockProfileSummary": "epic #3975: #3999: PlatformLockProfile; the league count is SportLeagueRepository.countNamingLockProfiles, joined by withSportLeagueCounts",
+    "PlatformRatingProfileSummary": "epic #3975: #3999: PlatformRatingProfile; the league count is SportLeagueRepository.countNamingRatingProfiles, joined by withSportLeagueCounts",
+    "PlatformScoringProfileSummary": "epic #3975: #3999: PlatformScoringProfile; the league count is SportLeagueRepository.countNamingScoringProfiles, joined by withSportLeagueCounts",
+    "countSportLeaguesNaming": "epic #3975: #3999: SportLeagueRepository.countNaming<kind>Profiles, asked of the sport catalog"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1179,5 +1183,9 @@
   "PrismaPollRankWriter": 0,
   "pollRankWriter": 0,
   "findPollRankCountOfSeason": 0,
-  "findPollRankCountOfProviderLeague": 0
+  "findPollRankCountOfProviderLeague": 0,
+  "PlatformLockProfileSummary": 0,
+  "PlatformRatingProfileSummary": 0,
+  "PlatformScoringProfileSummary": 0,
+  "countSportLeaguesNaming": 0
 }
