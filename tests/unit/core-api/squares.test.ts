@@ -1283,6 +1283,10 @@ describe('ContestSettlementService settling a squares contest with its game', ()
           reads.push(...sportEventIds);
           return matches.findBySportEvents(sportEventIds);
         },
+        findResultsBySportEvent: async (sportEventId) => {
+          reads.push(sportEventId);
+          return matches.findResultsBySportEvent(sportEventId);
+        },
         findResultsByGameIds: async (gameIds) => {
           reads.push(...gameIds);
           return matches.findResultsByGameIds(gameIds);

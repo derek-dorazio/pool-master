@@ -882,6 +882,7 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => this.events.find((row) => row.id === id) ?? null,
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
+      findPickTiming: unexercised('SportEventRepository.findPickTiming'),
       findLinks: unexercised('SportEventRepository.findLinks'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
@@ -1159,6 +1160,9 @@ export class InMemorySportEvents {
       .sort((left, right) => (left.seedNumber ?? Infinity) - (right.seedNumber ?? Infinity) || compareText(nameOf(left.participantId), nameOf(right.participantId)));
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
+      findSportEventIdOf: unexercised('SportEventParticipantRepository.findSportEventIdOf'),
+      findCheapestOpenRows: unexercised('SportEventParticipantRepository.findCheapestOpenRows'),
+      findDrawRows: unexercised('SportEventParticipantRepository.findDrawRows'),
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
       findRowLinks: unexercised('SportEventParticipantRepository.findRowLinks'),
       writePlayerRows: unexercised('SportEventParticipantRepository.writePlayerRows'),
@@ -1183,6 +1187,7 @@ export class InMemorySportEvents {
         return entry ? this.fieldRow(entry, sportLeagueId) : null;
       },
       countDistinctParticipants: unexercised('SportEventParticipantRepository.countDistinctParticipants'),
+      findPickSheetRows: unexercised('SportEventParticipantRepository.findPickSheetRows'),
       createMany: async (sportEventId, rows: readonly SportEventParticipantCreate[], jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { participantId } of rows) this.addToField(sportEventId, participantId);
@@ -1419,10 +1424,6 @@ export class InMemorySportEvents {
           },
           updatedAt: row.updatedAt,
         })),
-      matches: this.matchRows
-        .filter((match) => match.sides.some((side) => side.sportEventParticipantId === entry.id))
-        .sort(compareMatchPlaces)
-        .map(copyMatch),
       affiliatedWithSportLeague: this.participants.some((row) => row.id === entry.participantId && row.sportLeagueId === sportLeagueId),
       holdsSeat: this.seatedTeamsOf(entry.sportEventId)?.has(entry.participantId) ?? null,
     };

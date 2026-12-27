@@ -9,15 +9,15 @@
  * - **Finish position** (racing): one finishing place per race (or per stage), scored from the
  *   contest's points table; a non-finisher scores the table's "did not finish" value.
  * - **Head to head** (basketball's bracket, #698): points per match won, by the round's value
- *   plus a seed upset bonus (#699). It reads the event's matches (who beat whom) as its own field
- *   read; the methods below take what it needs from the field.
+ *   plus a seed upset bonus (#699). It reads the event's matches (who beat whom), handed to it
+ *   with the event (`scoresFromMatches`).
  *
  * Each method is here because golf already does it and a second family does it differently.
  */
 import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
-import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, ProviderCode } from '@poolmaster/shared/domain';
+import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchResults, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
@@ -51,12 +51,15 @@ export type FieldScoringRound = Pick<FieldRound, 'roundNumber' | 'calledOff'>;
 
 /**
  * What scoring a field reads off its event: with its rounds (#3523), each saying whether the feed
- * called it off (#3359), read for scoring alone (`FieldGameRepository.findFieldRounds`), so no
- * other event read pays for them. Only `scoreContestField` builds one from a read event.
+ * called it off (#3359), and its matches, each read for scoring alone
+ * (`FieldGameRepository.findFieldRounds`, `loadScoredMatches`), so no other event read pays for
+ * them. Only `scoreContestField` builds one from a read event.
  */
 export type FieldScoringEvent = FieldScoringEventRead & {
   /** The event's Round rows, by round number; none for an event that plays no FIELD round. */
   rounds: readonly FieldScoringRound[];
+  /** The event's head-to-head matches with their results, every one of them; none for a family that does not score from them. */
+  matches: readonly SportEventRoundMatchResults[];
 };
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
@@ -143,6 +146,14 @@ export interface ScoringFamilyModule {
    * the family.
    */
   boardLayout: BoardLayout;
+
+  /**
+   * Whether `scoreField` scores from the event's head-to-head matches (`FieldScoringEvent.matches`).
+   * A family that does not is never read them. Read in one place, `loadScoredMatches`.
+   *
+   * Don't use for: whether an event plays head to head (use its slots' `matchFormat`).
+   */
+  scoresFromMatches: boolean;
 
   /**
    * Each field row's score in one contest, or null while it is unscored, under that contest's

@@ -73,6 +73,8 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     sportEvents: withReads(deps.sportEvents, { findByIds: (ids) => sportEvents.load(ids) }),
     matches: {
       findBySportEvent: (sportEventId) => matches.load(sportEventId),
+      // One event's results for each board that scores its field, the boards' events read together.
+      findResultsBySportEvent: (sportEventId) => matches.load(sportEventId),
       // By event, as the port's read orders them.
       findBySportEvents: async (sportEventIds) => (await Promise.all([...new Set(sportEventIds)].sort().map((sportEventId) => matches.load(sportEventId)))).flat(),
     },
