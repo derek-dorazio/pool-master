@@ -1,7 +1,7 @@
 import type { Sport } from '@poolmaster/contract';
 import { useQueries } from '@tanstack/react-query';
 import { listEventsOptions, listEventsQueryKey, type SportEventListResponse } from '@/lib/api';
-import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { readsOf } from '@/lib/api-reads';
 
 /**
  * Every sport's list of events that can still take a contest: what a write that changes whether
@@ -16,18 +16,17 @@ export function offerableEventReads() {
  * A sport's events that can still take a contest, soonest first, as the API decides and orders
  * them (#3142): what Create contest chooses an event from, and what the contest types page checks for an event to create each contest type on
  * (#803). One query per sport, shared by both; none while no sport is on offer (the API needs a
- * sport, #3974, so the read waits until one is chosen).
+ * sport, #3974).
  */
-function sportEventsQueryOptions(sport: Sport | null, enabled: boolean) {
+function sportEventsQueryOptions(sport: Sport) {
   return {
-    ...readWhenKnown(listEventsOptions, sport === null ? null : { query: { sport } }),
+    ...listEventsOptions({ query: { sport } }),
     select: (answer: SportEventListResponse) => answer.events,
-    enabled: enabled && sport !== null,
     retry: false,
   };
 }
 
 /** Each sport's events a contest can still be made on, in `sports` order. */
 export function useSportEventsQueries(sports: readonly Sport[]) {
-  return useQueries({ queries: sports.map((sport) => sportEventsQueryOptions(sport, true)) });
+  return useQueries({ queries: sports.map((sport) => sportEventsQueryOptions(sport)) });
 }
