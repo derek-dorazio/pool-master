@@ -11,6 +11,7 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
 import { ContestOfferingsReader } from './offerings-reader';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { seasonPoolValues } from '../events/sport-event-tier-service';
 import { ContestManagementService, type ContestManagementServiceDeps } from './service';
 import type {
@@ -21,7 +22,6 @@ import type {
   ContestRepository,
   LeagueChampionshipYearRepository,
   PlayerTierSetRepository,
-  PollRankReader,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchRepository,
@@ -40,7 +40,8 @@ export interface ContestManagementPorts {
   readonly contests: ContestRepository;
   readonly leagueChampionshipYears: LeagueChampionshipYearRepository;
   readonly playerTierSets: PlayerTierSetRepository;
-  readonly pollRanks: PollRankReader;
+  /** How many teams a league's weekly poll ranks (#3975): a ranked pick'em's top N bound. */
+  readonly leaguePollSizes: LeaguePollSizes;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
   readonly sportEventRounds: SportEventRoundRepository;
@@ -51,7 +52,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -90,7 +91,7 @@ export function createContestManagementService(
     planEntitlements,
     championshipYears: ports.leagueChampionshipYears,
     clutchCardOffering: ports.clutchCardOfferings,
-    polls: ports.pollRanks,
+    pollSizes: ports.leaguePollSizes,
     contestOpened: options.contestOpened,
     domainEvents: options.domainEvents,
   });

@@ -50,6 +50,7 @@ import { SportEventTierService } from '../../../packages/core-api/src/modules/ev
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import type { ContestEventListing } from '../../../packages/core-api/src/modules/contest-management/event-list';
+import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
 const NFL = 'sport-league-nfl';
@@ -282,7 +283,7 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
     cups: { ensureCups: async () => undefined },
     planEntitlements: platinumEntitlements(),
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
-    polls: { findPollRankCounts: async () => new Map<string, number>(), findPollRankCountOfSeason: async () => null },
+    pollSizes: NO_POLL_SIZES,
     championshipYears: { findClosedYears: async () => [] },
     eventLists: new ReadCache<ContestEventListing[]>(30_000),
     domainEvents: testDomainEvents(),
