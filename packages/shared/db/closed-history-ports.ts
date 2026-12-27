@@ -6,8 +6,9 @@
  * rows, so each answer carries squad ids and the caller names them (`SquadRepository.findAllOfLeague`).
  */
 
-import type { ContestType, CupName, CupStanding } from '../domain';
+import type { ContestResultCount, ContestType, CupName, CupStanding } from '../domain';
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearStandingRecord } from './championship-ports';
+import type { HistoryContest } from './history-contest';
 
 /** A closed championship year as its page shows it. */
 export interface ClosedYearChampionship {
@@ -46,6 +47,38 @@ export interface ClosedYearSquadRow {
   leaderPoints: number;
   /** Null for a squad the close did not place. */
   standing: ClosedYearSquadStanding | null;
+}
+
+/** A final contest of a closed year, as a contest list shows it. */
+export interface ClosedYearContest {
+  /** The saved row's id, which tells rows apart. */
+  id: string;
+  /** The contest itself, for the link to its page; null once the contest is gone. */
+  contestId: string | null;
+  name: string;
+  contestType: ContestType;
+  sportLeagueName: string;
+  /** When it went final: its end, or for a contest with no end the time it settled. */
+  completedAt: Date;
+  /** How many entries it had, placed or not: a squares contest's field. */
+  entryCount: number;
+  /** Entries ranked in it; 0 when nobody placed. */
+  rankedEntryCount: number;
+  championshipCount: ContestResultCount;
+  /** The squads that finished 1st, several on a tie; none when nobody placed. */
+  winnerSquadIds: string[];
+}
+
+/** A final contest of a closed year with one squad's finish in it. */
+export interface ClosedYearSquadContest extends ClosedYearContest {
+  /** Null when the squad did not place in it. */
+  squadFinish: {
+    place: number;
+    /** Whether another entry shares the place. */
+    tied: boolean;
+    /** Tenths of a point, as the close scored it. */
+    points: number;
+  } | null;
 }
 
 /** A league's closed championship years, read from what each close wrote. Nothing here answers for an open year. */
@@ -88,12 +121,51 @@ export interface ClosedYearReader {
    */
   findSquadPlaces(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<number[]>;
   /**
-   * The two profiles a closed year froze, or null when the league has not closed that year: for the
-   * year's contest list (`HistoryService.listYearContests`), which still scores its finishes on
-   * read. It goes with that read, in the second part of #4015.
-   * Don't use for: a closed year's points, which its rows hold.
+   * Every final contest of one closed year with its winners, in no order, or null when the league
+   * has not closed that year: the year's contest list.
+   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsOfYear`), or one squad's
+   * contests (`findSquadCountedContests`, `findSquadEnteredContests`).
    */
-  findFrozenProfiles(key: LeagueChampionshipYearKey): Promise<{ platformPointsProfileId: string; platformChampionshipProfileId: string } | null>;
+  findContests(key: LeagueChampionshipYearKey): Promise<ClosedYearContest[] | null>;
+  /**
+   * The contests of one closed year that counted in the championship and the squad placed in, with
+   * `place` only those it finished in that place, in no order, each with its finish; null when the
+   * league has not closed that year: a row, or one cell, of the year's finish matrix.
+   * Cases:
+   * - every-place: every counted contest the squad placed in
+   * - one-place: only those it finished in the place named
+   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsPlacedIn`), or contests
+   * it only entered (`findSquadEnteredContests`).
+   */
+  findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null>;
+  /**
+   * The contests of one closed year the squad entered, placed or not, counted or not, in no order,
+   * each with its finish; null when the league has not closed that year: a team's Past contests.
+   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsEntered`), or the finish
+   * matrix (`findSquadCountedContests`).
+   */
+  findSquadEnteredContests(key: LeagueChampionshipYearKey, squadId: string): Promise<ClosedYearSquadContest[] | null>;
+  /**
+   * The contests of the named closed years that went final at or after the moment, in no order,
+   * each with the squad's finish, or none without a squad: League Home's recent finals just after
+   * a year closed.
+   * Due: a since-window: League Home's recent finals, the contests that went final in the last few days.
+   * Don't use for: the open years' (`ChampionshipRepository.findFinalContestsSince`), or a year's list (`findContests`).
+   */
+  findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]>;
+  /**
+   * The league's closed years that hold a final contest, newest first: which years a team's latest
+   * past contests run back over.
+   * Don't use for: every closed year (`findYearNumbers`).
+   */
+  findYearsWithContests(leagueId: string): Promise<number[]>;
+  /**
+   * The final contests of the named closed years, each with the perpetual trophy its close keyed
+   * and its squads' places, squares aside, in the order they settled: the closed part of what the
+   * record book, the perpetual trophies and a squad's recurring contests are worked out from.
+   * Don't use for: the open years' (`ChampionshipRepository.findOpenHistoryContests`), or a year's list (`findContests`).
+   */
+  findHistoryContests(leagueId: string, championshipYears: readonly number[]): Promise<HistoryContest[]>;
 }
 
 /** A crowned cup as screens name and link it: the four parts of its name are the ones its crowning copied. */

@@ -172,7 +172,7 @@ function yearReviews() {
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
   const championship = integrationChampionship();
   const cups = new CupService({ now: () => new Date(), cups: adapters.cups, crownedCups: adapters.crownedCups, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, liveContests: integrationContestService(), squads: adapters.squads, sportLeagues: adapters.sportLeagues, logger });
-  const history = new HistoryService({ finishes: adapters.championships, squads: adapters.squads, leagues: adapters.leagues, championship, cups, closedYears: adapters.closedYears, contests: adapters.contests, now: () => new Date(), logger });
+  const history = new HistoryService({ finishes: adapters.championships, squads: adapters.squads, leagues: adapters.leagues, championship, cups, closedYears: adapters.closedYears, now: () => new Date(), logger });
   return new YearReviewService({ history, leagues: adapters.leagues, squadMemberships: adapters.squadMemberships, users: adapters.users, appBaseUrl: 'https://app.example.test', email, planEntitlements: integrationPlanEntitlements(), logger });
 }
 

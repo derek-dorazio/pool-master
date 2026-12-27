@@ -1830,7 +1830,6 @@ export const enUS = {
     SPORT_PROVIDER_NOT_FOUND: 'Provider not found.',
     SQUAD_DELETE_HAS_RESULTS: 'This team has finished contests, so it stays in the results. It can stay inactive instead.',
     SQUAD_DELETE_REQUIRES_INACTIVE: 'This team must be inactive before it can be deleted.',
-    SQUAD_ID_REQUIRED: 'Team id is required.',
     SQUAD_INACTIVE: 'This team is inactive.',
     SQUAD_MEMBERSHIP_CONFLICT: 'That user is already a member of this league.',
     SQUAD_NAME_REQUIRED: 'Name cannot be blank.',

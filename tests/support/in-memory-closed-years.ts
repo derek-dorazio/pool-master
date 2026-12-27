@@ -4,7 +4,7 @@
  * finishes with the close's own computation. Its reads pass the same contract cases as the Prisma
  * adapter (contracts/closed-history.contract.integration).
  */
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearReader, ClosedYearSquadRow, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, YearCloseContest } from '@poolmaster/shared/db';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearContestRecord, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, HistoryContest, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, YearCloseContest } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, markSharedPlaces, type ChampionshipYearProfiles, type Squad } from '@poolmaster/shared/domain';
 import { yearCloseRecordOf } from '../../packages/core-api/src/modules/championship/year-close-record';
 import type { InMemoryChampionship } from './in-memory-championship';
@@ -57,11 +57,40 @@ export class InMemoryClosedYears implements ClosedYearReader {
       .flatMap((finish) => (finish.squadId === squadId && finish.outcome === ClosedYearFinishOutcome.PLACED ? [finish.place] : []));
   }
 
-  async findFrozenProfiles(key: LeagueChampionshipYearKey): Promise<{ platformPointsProfileId: string; platformChampionshipProfileId: string } | null> {
-    const year = this.yearOf(key);
-    if (year === null) return null;
-    const { platformPointsProfileId, platformChampionshipProfileId } = year.record;
-    return { platformPointsProfileId, platformChampionshipProfileId };
+  async findContests(key: LeagueChampionshipYearKey): Promise<ClosedYearContest[] | null> {
+    return this.yearOf(key)?.record.contests.map(contestOf) ?? null;
+  }
+
+  async findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null> {
+    return this.yearOf(key)?.record.contests
+      .filter((contest) => contest.championshipCount === ContestResultCount.COUNTED)
+      .map((contest) => squadContestOf(contest, squadId))
+      .filter((contest) => contest.squadFinish !== null && (place === null || contest.squadFinish.place === place)) ?? null;
+  }
+
+  async findSquadEnteredContests(key: LeagueChampionshipYearKey, squadId: string): Promise<ClosedYearSquadContest[] | null> {
+    return this.yearOf(key)?.record.contests
+      .filter((contest) => contest.finishes.some((finish) => finish.squadId === squadId))
+      .map((contest) => squadContestOf(contest, squadId)) ?? null;
+  }
+
+  async findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]> {
+    return this.ofLeague(leagueId)
+      .filter((year) => championshipYears.includes(year.championshipYear))
+      .flatMap((year) => year.record.contests)
+      .map((contest) => squadContestOf(contest, squadId))
+      .filter((contest) => contest.completedAt >= since);
+  }
+
+  async findYearsWithContests(leagueId: string): Promise<number[]> {
+    return this.ofLeague(leagueId).filter((year) => year.record.contests.length > 0).map((year) => year.championshipYear);
+  }
+
+  async findHistoryContests(leagueId: string, championshipYears: readonly number[]): Promise<HistoryContest[]> {
+    return this.ofLeague(leagueId)
+      .filter((year) => championshipYears.includes(year.championshipYear))
+      .flatMap((year) => year.record.contests.filter((contest) => contest.contestType !== ContestType.SQUARES).map((contest) => historyContestOf(contest, year.championshipYear)))
+      .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || (left.id < right.id ? -1 : 1));
   }
 
   private yearOf(key: LeagueChampionshipYearKey): InMemoryClosedYear | null {
@@ -76,6 +105,60 @@ export class InMemoryClosedYears implements ClosedYearReader {
 
 function countedContestsOf(year: InMemoryClosedYear): number {
   return year.record.contests.filter((contest) => contest.championshipCount === ContestResultCount.COUNTED).length;
+}
+
+/** The saved row's id: a contest is in one closed year at most, so its own id tells its row apart. */
+const rowIdOf = (contest: ClosedYearContestRecord): string => `year-contest-${contest.contestId}`;
+
+/** The squads that placed, by id, as the adapter orders them. */
+function placedIn(contest: ClosedYearContestRecord) {
+  return contest.finishes
+    .flatMap((finish) => (finish.outcome === ClosedYearFinishOutcome.PLACED ? [finish] : []))
+    .sort((left, right) => (left.squadId < right.squadId ? -1 : 1));
+}
+
+function contestOf(contest: ClosedYearContestRecord): ClosedYearContest {
+  return {
+    id: rowIdOf(contest),
+    contestId: contest.contestId,
+    name: contest.contestName,
+    contestType: contest.contestType,
+    sportLeagueName: contest.sportLeagueName,
+    completedAt: contest.endedAt ?? contest.settledAt,
+    entryCount: contest.entryCount,
+    rankedEntryCount: contest.rankedEntryCount,
+    championshipCount: contest.championshipCount,
+    winnerSquadIds: placedIn(contest).filter((finish) => finish.place === 1).map((finish) => finish.squadId),
+  };
+}
+
+function squadContestOf(contest: ClosedYearContestRecord, squadId: string | null): ClosedYearSquadContest {
+  const own = placedIn(contest).find((finish) => finish.squadId === squadId);
+  return { ...contestOf(contest), squadFinish: own === undefined ? null : { place: own.place, tied: own.tiedCount > 1, points: own.points } };
+}
+
+function historyContestOf(contest: ClosedYearContestRecord, championshipYear: number): HistoryContest {
+  const weekName = contest.eventWeekNumber === null ? null : { league: contest.sportLeagueName, weekNumber: contest.eventWeekNumber };
+  return {
+    id: rowIdOf(contest),
+    contestId: contest.contestId,
+    name: contest.contestName,
+    contestType: contest.contestType,
+    sportLeagueId: contest.sportLeagueId,
+    sportLeagueName: contest.sportLeagueName,
+    season: { id: contest.sportLeagueSeasonId, name: contest.seasonName, championshipYear },
+    previousSeasonId: contest.previousSeasonId,
+    completedAt: contest.endedAt,
+    settledAt: contest.settledAt,
+    rankedEntryCount: contest.rankedEntryCount,
+    trophy: contest.trophyTemplateId === null || contest.setupName === null ? null : {
+      key: { templateId: contest.trophyTemplateId, slotDefinitionIds: contest.trophySlotDefinitionIds },
+      setupName: contest.setupName,
+      soleSlotName: contest.soleSlotName,
+      event: contest.eventName === null && weekName === null ? null : { name: contest.eventName, weekName },
+    },
+    finishes: placedIn(contest).map(({ squadId, place, tiedCount }) => ({ squadId, place, tiedCount })).sort((left, right) => left.place - right.place),
+  };
 }
 
 /** Best place first, squads sharing one by id, as the adapter orders them. */
@@ -107,6 +190,8 @@ interface InMemoryYearClose {
   squads: ReadonlyArray<Pick<Squad, 'id' | 'name' | 'status'>>;
   cupName?: string;
   profiles?: ChampionshipYearProfiles;
+  /** What a contest holds beyond its finishes, by id: its name, type, trophy setup, end or entered squads. */
+  contests?: Readonly<Record<string, Partial<YearCloseContest>>>;
 }
 
 /** Closes the league's year as the year-end job does: its record built by `yearCloseRecordOf` from the championship's finishes of that year. */
@@ -130,6 +215,7 @@ export function closeInMemoryYear(closedYears: InMemoryClosedYears, championship
       entryCount: ofContest[0].rankedEntryCount,
       enteredSquadIds: ofContest.map((finish) => finish.squadId),
       finishes: ofContest,
+      ...close.contests?.[id],
     };
   });
   closedYears.years.push({

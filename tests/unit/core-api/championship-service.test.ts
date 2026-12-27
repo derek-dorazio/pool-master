@@ -172,16 +172,14 @@ describe('ChampionshipService (#863)', () => {
     expect(open.standings.at(0)).toMatchObject({ squad: BIRDIES, points: 100 });
   });
 
-  it('scores a year\'s contest list on the profiles the year closed on, and an open year\'s on the league\'s own', async () => {
+  it('scores open years\' contest lists on the profiles the league is on now, even once it has closed a year on others', async () => {
     const { close, cups, service } = build();
     close(2025, { points: FIELD_BEATEN_PROFILE, championship: CUP_CONTESTS_PROFILE });
     cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
-    const league = { id: LEAGUE, platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id };
 
-    const [closed, open] = await Promise.all([service.scoringOf(league, 2025), service.scoringOf(league, 2026)]);
+    const scoring = await service.scoringOf({ id: LEAGUE, platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }, [2026]);
 
-    expect(closed.profiles).toEqual({ points: FIELD_BEATEN_PROFILE, championship: CUP_CONTESTS_PROFILE });
-    expect(open.profiles).toEqual({ points: TOP_TEN_PROFILE, championship: ALL_CONTESTS_PROFILE });
+    expect(scoring.profiles).toEqual({ points: TOP_TEN_PROFILE, championship: ALL_CONTESTS_PROFILE });
   });
 
   it('writes no finish for a contest whose league has been deleted', async () => {

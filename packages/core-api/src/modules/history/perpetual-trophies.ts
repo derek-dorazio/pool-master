@@ -1,14 +1,15 @@
 /**
  * Perpetual trophies (#874, #2024, plan §9c): one per contest setup a league runs again Season
  * after Season, with a plate per Season naming its winners. Pure functions over the league's
- * completed contests and its finishes, worked out on read and never stored (Derek 12-02: no trophy
+ * final contests, each already keyed, worked out on read and never stored (Derek 12-02: no trophy
  * table, the contests are the record).
  *
- * A trophy's key is `trophyKeyOf`'s (shared domain), the one computation the year close saves.
+ * A contest arrives with its key: `trophyKeyOf`'s answer (shared domain) for an open year, the one
+ * its close saved for a closed one. Nothing here works a key out.
  */
 
-import type { TrophyContest } from '@poolmaster/shared/db';
-import { trophyKeyOf, type ContestType, type SettledContestSquadFinish, type TrophyKey } from '@poolmaster/shared/domain';
+import type { HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
+import type { ContestType, TrophyKey } from '@poolmaster/shared/domain';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 
 export interface PerpetualPlate {
@@ -23,7 +24,7 @@ export interface PerpetualPlate {
    */
   previousSeasonId: string | null;
   /** The Season's contests on the trophy, the one completed last first. */
-  contestIds: string[];
+  contests: HistoryContest[];
   /** Every squad that won one of them, each once; none when nobody placed. */
   winnerSquadIds: string[];
 }
@@ -46,54 +47,54 @@ export interface PerpetualTrophy {
   plates: PerpetualPlate[];
 }
 
+/** One contest on a trophy, with what its trophy is named from. */
+interface TrophyRun {
+  contest: HistoryContest;
+  trophy: HistoryContestTrophy;
+}
+
 /**
  * The league's perpetual trophies, in sports league and name order. A trophy shows from its first
  * Season. A plate's winners are its contests' 1st place squads.
  */
-export function buildPerpetualTrophies(contests: readonly TrophyContest[], finishes: readonly SettledContestSquadFinish[]): PerpetualTrophy[] {
-  const winners = new Map<string, string[]>();
-  for (const finish of finishes) {
-    if (finish.place === 1) winners.set(finish.contestId, [...(winners.get(finish.contestId) ?? []), finish.squadId]);
-  }
-  const winnersOf = (contest: TrophyContest): string[] => winners.get(contest.id) ?? [];
-
-  const byTrophy = new Map<string, { key: TrophyKey; runs: TrophyContest[] }>();
+export function buildPerpetualTrophies(contests: readonly HistoryContest[]): PerpetualTrophy[] {
+  const byTrophy = new Map<string, { key: TrophyKey; runs: TrophyRun[] }>();
   for (const contest of contests) {
-    const key = trophyKeyOf(contest);
-    if (key === null) continue;
+    const { trophy } = contest;
+    if (trophy === null) continue;
     // A map key only, never read back or sent: the typed ids side by side.
-    const mapKey = JSON.stringify([key.templateId, key.slotDefinitionIds]);
-    byTrophy.set(mapKey, { key, runs: [...(byTrophy.get(mapKey)?.runs ?? []), contest] });
+    const mapKey = JSON.stringify([trophy.key.templateId, trophy.key.slotDefinitionIds]);
+    byTrophy.set(mapKey, { key: trophy.key, runs: [...(byTrophy.get(mapKey)?.runs ?? []), { contest, trophy }] });
   }
 
   return [...byTrophy.values()]
     .map(({ key, runs }): PerpetualTrophy => {
-      const newestFirst = [...runs].sort((left, right) => right.season.championshipYear - left.season.championshipYear
-        || (right.completedAt?.getTime() ?? 0) - (left.completedAt?.getTime() ?? 0));
-      const [newest] = newestFirst as [TrophyContest, ...TrophyContest[]];
+      const newestFirst = [...runs].sort((left, right) => right.contest.season.championshipYear - left.contest.season.championshipYear
+        || (right.contest.completedAt?.getTime() ?? 0) - (left.contest.completedAt?.getTime() ?? 0));
+      const [newest] = newestFirst as [TrophyRun, ...TrophyRun[]];
       const plates = new Map<string, PerpetualPlate>();
-      for (const contest of newestFirst) {
+      for (const { contest } of newestFirst) {
         const plate = plates.get(contest.season.id) ?? {
           seasonId: contest.season.id,
           seasonName: contest.season.name,
           year: contest.season.championshipYear,
           previousSeasonId: contest.previousSeasonId,
-          contestIds: [],
+          contests: [],
           winnerSquadIds: [],
         };
         plates.set(contest.season.id, {
           ...plate,
-          contestIds: [...plate.contestIds, contest.id],
-          winnerSquadIds: [...new Set([...plate.winnerSquadIds, ...winnersOf(contest)])],
+          contests: [...plate.contests, contest],
+          winnerSquadIds: [...new Set([...plate.winnerSquadIds, ...contest.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId)])],
         });
       }
       return {
         ...key,
-        name: `${trophySubject(newest)} ${newest.templateName}`,
-        templateName: newest.templateName,
-        sportLeagueId: newest.sportLeagueId,
-        sportLeagueName: newest.sportLeagueName,
-        contestType: newest.contestType,
+        name: `${trophySubject(newest)} ${newest.trophy.setupName}`,
+        templateName: newest.trophy.setupName,
+        sportLeagueId: newest.contest.sportLeagueId,
+        sportLeagueName: newest.contest.sportLeagueName,
+        contestType: newest.contest.contestType,
         plates: [...plates.values()],
       };
     })
@@ -104,7 +105,6 @@ export function buildPerpetualTrophies(contests: readonly TrophyContest[], finis
  * What a trophy is run on, from its newest run: a single slot's proper name ("Masters"), else its
  * one event's name ("NFL Playoffs"), else its sports league ("NFL") for a season-long pool.
  */
-function trophySubject(newest: TrophyContest): string {
-  const slotName = newest.slotDefinitions.length === 1 ? newest.slotDefinitions.at(0)?.name ?? null : null;
-  return slotName ?? (newest.event === null ? null : eventNameLabel(newest.event)) ?? newest.sportLeagueName;
+function trophySubject({ contest, trophy }: TrophyRun): string {
+  return trophy.soleSlotName ?? (trophy.event === null ? null : eventNameLabel(trophy.event)) ?? contest.sportLeagueName;
 }
