@@ -56,7 +56,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'List event pages',
-      description: `The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row and the Clutch Card calendar (an event page's next up comes with the page, #3140). ${PUBLIC}`,
+      description: `The active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers and their next Season slots: How to Play's and the welcome page's Coming up row and the Clutch Card calendar (an event page's next up comes with the page, #3140). ${PUBLIC} Don't use for: one page at its address (getEventPage).`,
       operationId: 'listEventPages',
       querystring: schemaRef('EventPageListQuery'),
       response: { 200: schemaRef('EventPageListResponse') },
@@ -69,7 +69,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'Get an event page',
-      description: `One event page by its address: the sport's URL segment, the sport league's, then the page's (#2466). ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address, as when the address names another league than the page's. ${PUBLIC}`,
+      description: `One event page by its address: the sport's URL segment, the sport league's, then the page's (#2466). ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address, as when the address names another league than the page's. ${PUBLIC} Don't use for: the pages coming up (listEventPages).`,
       operationId: 'getEventPage',
       params: PAGE_PARAMS,
       response: { 200: schemaRef('EventPageResponse'), 404: schemaRef('ErrorEnvelope') },
