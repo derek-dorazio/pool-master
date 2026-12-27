@@ -502,13 +502,11 @@ export class ContestSettlementService {
           settledAt,
           totalScore: score,
           survivor: null,
-          // A box is no roster pick.
-          rosterPicks: null,
         };
       });
       // No follow-up job rides this write (#1973): a squares contest's grid is its board, and
       // boards are computed on read (#3089).
-      await this.deps.slotStandings.upsertMany(contest.id, [onlyEntrySlotOf(contest)], frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
+      await this.deps.slotStandings.upsertMany(contest.id, [onlyEntrySlotOf(contest)], frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest), rosterPicks: null })), []);
       await this.deps.standings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, bracket: null })));
       standingsUpserted = holders.length;
     }
@@ -555,7 +553,6 @@ export class ContestSettlementService {
       settledAt,
       totalScore: standing.score.points,
       survivor: null,
-      rosterPicks: null,
     }));
     const slotsSettled = await this.freezeOnlyEntrySlot(run, sportEvent, frozen);
     await this.deps.predictions.saveSettled({
@@ -684,16 +681,17 @@ export class ContestSettlementService {
   /**
    * Freezes a contest picked once on its one entry slot, unless its standings there are already
    * frozen (a retry after a failure part way keeps them). The single writer of
-   * ContestEntrySlotStanding for it: one all-or-none write. Answers how many slots it froze.
+   * ContestEntrySlotStanding for it: one all-or-none write. Such a contest picks games, so its
+   * rows hold no roster picks. Answers how many slots it froze.
    */
   private async freezeOnlyEntrySlot(
     run: ContestSettlementRun,
     sportEvent: SportEvent,
-    frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number], 'contestSeasonSlotId'>[],
+    frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number], 'contestSeasonSlotId' | 'rosterPicks'>[],
   ): Promise<number> {
     if (run.toSettle.length === 0) return 0;
     const contestSeasonSlotId = onlyEntrySlotOf(run.contest);
-    await this.deps.slotStandings.upsertMany(run.contest.id, [contestSeasonSlotId], frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.frozenFollowUpsOf(sportEvent.id));
+    await this.deps.slotStandings.upsertMany(run.contest.id, [contestSeasonSlotId], frozen.map((standing) => ({ ...standing, contestSeasonSlotId, rosterPicks: null })), run.frozenFollowUpsOf(sportEvent.id));
     return 1;
   }
 
