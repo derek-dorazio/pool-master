@@ -14,20 +14,15 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
   emailDay,
   formatPersonName,
-  ContestEntryStatus,
   EmailMessageStatus,
-  LeagueRole,
   PARTICIPANT_SCORING_DEFINITIONS,
   SportEventStatus,
-  contestEntrySlotStatus,
-  contestEntrySlotTiebreaker,
-  hasSubmittedAnySlot,
   type BackgroundJobRequest,
   type Contest,
   type League,
@@ -60,7 +55,7 @@ import {
   type SystemEmailTemplateKey,
 } from '../email';
 import { describeEventFormat, shareSummaryReads, summarizeContest, type ContestSummaryDeps } from './contest-summary';
-import { activeLeagueMembers, activeLeagueMembersWithRoles, commissionersAndEntrants, isCommissionerOrEntrant, type LeagueMemberDeps } from './league-members';
+import { activeLeagueMembers } from './league-members';
 import {
   contestEventChangedEmailsJob,
   lockMovedEmailsJob,
@@ -71,15 +66,17 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
-export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps {
+export interface ContestNoticeDeps extends ContestSummaryDeps {
   /** How many games an event has, for the email that says how it plays. */
   eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
-  entries: Pick<ContestEntryRepository, 'findByContest'>;
+  entries: Pick<ContestEntryRepository, 'findEntrants' | 'findEntrantsOfSlot' | 'findWithTiebreakerGuessOnSlot'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
+  /** The league's people an email goes to: all of them, its commissioners and entrants, or some of its members. */
+  users: Pick<UserRepository, 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   email: Pick<EmailService, 'sendMany'>;
   /** Where an event change queues each contest's email job (#1458); `sportEventChangedJobs` throws without it. */
   jobs?: JobRequests;
@@ -195,7 +192,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       return;
     }
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    await this.sendEach('CONTEST_OPENED', contest, league, await activeLeagueMembers(this.deps, league.id), (user) => ({
+    await this.sendEach('CONTEST_OPENED', contest, league, await activeLeagueMembers(this.deps.users, league.id), (user) => ({
       to: emailRecipientOf(user),
       about: { kind: EmailSubjectKind.CONTEST, contestId: contest.id },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -221,24 +218,22 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    */
   async contestStarted(contest: Contest, sportEvent: SportEvent): Promise<number> {
     const shared = shareSummaryReads(this.deps, [sportEvent]);
-    const [league, summary, entries] = await Promise.all([
+    // A contest goes live as its first covered slot starts (#2016): its entries are those that
+    // submitted that slot, the one entry slot of a contest picked once.
+    const entrySlotId = contest.coveredSlots.at(0)?.contestSeasonSlotId;
+    const [league, summary, submitted] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       summarizeContest(shared, contest),
-      this.deps.entries.findByContest(contest.id),
+      entrySlotId === undefined ? [] : this.deps.entries.findEntrantsOfSlot(entrySlotId),
     ]);
     if (!league || !summary) {
       this.skipped('email.contestStarted.skipped', contest, 'Skipped the contest is live email because its league, rules or events are gone');
       return 0;
     }
-    // A contest goes live as its first covered slot starts (#2016): its entries are those that
-    // submitted that slot, the one entry slot of a contest picked once.
-    const entrySlotId = contest.coveredSlots.at(0)?.contestSeasonSlotId ?? null;
-    const submitted = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
-    const entrants = new Set((await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]))
-      .map((owner) => owner.userId));
+    const entrants = await this.ownersOf(submitted);
     const eventFormat = await describeEventFormat(this.deps, sportEvent);
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    return this.queueEach('CONTEST_STARTED_SUMMARY', await activeLeagueMembers(this.deps, league.id), (user) => ({
+    return this.queueEach('CONTEST_STARTED_SUMMARY', await activeLeagueMembers(this.deps.users, league.id), (user) => ({
       to: emailRecipientOf(user),
       about: { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: sportEvent.id },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -266,10 +261,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * failure to queue throws, for its job to retry. Answers how many it queued (#1861).
    */
   async contestSettled(contest: Contest, final: ContestFinalStandings): Promise<number> {
-    const [league, members] = await Promise.all([
-      this.deps.leagues.findById(contest.leagueId),
-      activeLeagueMembersWithRoles(this.deps, contest.leagueId),
-    ]);
+    const league = await this.deps.leagues.findById(contest.leagueId);
     if (!league) {
       this.skipped('email.contestSettled.skipped', contest, 'Skipped the final results email because its league is gone');
       return 0;
@@ -283,28 +275,31 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     });
 
     if (final.entries.length === 0) {
-      const [sportEvents, entrants] = await Promise.all([
+      const [sportEvents, recipients] = await Promise.all([
         this.deps.sportEvents.findByIds(contest.sportEventIds),
-        this.entrantsOf(contest),
+        this.commissionersAndEntrants(contest),
       ]);
       const allCancelled = sportEvents.length > 0 && sportEvents.every((sportEvent) => sportEvent.status === SportEventStatus.CANCELLED);
       const outcome: ContestResultsOutcome = {
         kind: ContestResultsKind.NO_SCORES,
         cancelledEvents: allCancelled ? sportEvents.map((sportEvent) => eventNameLabel(sportEvent)) : [],
       };
-      const recipients = commissionersAndEntrants(members, entrants).map(({ user }) => user);
       return this.queueEach('CONTEST_RESULTS', recipients, (user) => resultsFor(user, outcome));
     }
 
     const format = final.scoringDefinitionId === null ? String : PARTICIPANT_SCORING_DEFINITIONS[final.scoringDefinitionId].format;
     const squadsByOwner = new Map<string, Set<string>>();
-    for (const owner of await this.deps.squadMemberships.findBySquads([...new Set(final.entries.map((entry) => entry.squadId))])) {
+    const [members, owners] = await Promise.all([
+      activeLeagueMembers(this.deps.users, league.id),
+      this.deps.squadMemberships.findBySquads([...new Set(final.entries.map((entry) => entry.squadId))]),
+    ]);
+    for (const owner of owners) {
       squadsByOwner.set(owner.userId, (squadsByOwner.get(owner.userId) ?? new Set<string>()).add(owner.squadId));
     }
     const leaders = leaderCount(final.entries);
     const entryUrlOf = (entryId: string): string => buildContestEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
     const winners = final.entries.filter((entry) => entry.position === 1);
-    return this.queueEach('CONTEST_RESULTS', members.map(({ user }) => user), (user) => {
+    return this.queueEach('CONTEST_RESULTS', members, (user) => {
       const squadIds = squadsByOwner.get(user.id) ?? new Set<string>();
       const lines = final.entries.map((entry): StandingsLine => ({
         place: entry.displayPosition,
@@ -438,10 +433,9 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * so a retry queues only what the failed try did not. Answers how many it queued (#1861).
    */
   async contestEventChanged(contest: Contest, sportEvent: SportEvent, change: ToldSportEventChange): Promise<number> {
-    const [league, sportLeague, members, told] = await Promise.all([
+    const [league, sportLeague, told] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-      activeLeagueMembersWithRoles(this.deps, contest.leagueId),
       this.toldOfChange(contest, sportEvent, change),
     ]);
     if (!league || told === null) {
@@ -451,8 +445,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? '');
     const about = eventChangeSubject(contest.id, sportEvent, change);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const recipients = members.filter(({ user, role }) => told.recipient(user.id, role)).map(({ user }) => user);
-    return this.queueEach('CONTEST_EVENT_CHANGED', recipients, (user) => ({
+    return this.queueEach('CONTEST_EVENT_CHANGED', told.recipients, (user) => ({
       to: emailRecipientOf(user),
       about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -471,38 +464,33 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     contest: Contest,
     sportEvent: SportEvent,
     change: ToldSportEventChange,
-  ): Promise<{ change: ContestEventChange; recipient: (userId: string, role: LeagueRole) => boolean } | null> {
+  ): Promise<{ change: ContestEventChange; recipients: User[] } | null> {
     switch (change.kind) {
       case ContestEventChangeKind.CANCELLED:
       case ContestEventChangeKind.RESCHEDULED: {
-        const entrants = await this.entrantsOf(contest);
         return {
           // A move tells only the start it moved to (#3039). A contest still taking picks on the
           // event hears its new closing time from the lock-moved email instead (#3440), so this one
           // never says when picks close.
           change: change.kind === ContestEventChangeKind.CANCELLED ? { kind: change.kind } : { kind: change.kind, newStart: sportEvent.startDate },
-          recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
+          recipients: await this.commissionersAndEntrants(contest),
         };
       }
       case ContestEventChangeKind.LOCK_MOVED: {
         // While the contest takes entries every active member may still enter, as the entry
         // reminders count them; later only its commissioners and the owners of its entries can act.
-        const entrants = change.entriesOpen ? null : await this.entrantsOf(contest);
         return {
           change: { kind: change.kind, entriesCloseAt: change.entriesCloseAt, window: change.window },
-          recipient: (userId, role) => entrants === null || isCommissionerOrEntrant(userId, role, entrants),
+          recipients: change.entriesOpen ? await activeLeagueMembers(this.deps.users, contest.leagueId) : await this.commissionersAndEntrants(contest),
         };
       }
       case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
         const slot = contest.coveredSlots.find((covered) => covered.seasonSlotId === change.seasonSlotId);
         if (slot === undefined) return null;
-        const guessed = (await this.deps.entries.findByContest(contest.id))
-          .filter((entry) => contestEntrySlotTiebreaker(entry, slot.contestSeasonSlotId) !== null);
-        const owners = new Set((await this.deps.squadMemberships.findBySquads([...new Set(guessed.map((entry) => entry.squadId))]))
-          .map((owner) => owner.userId));
+        const owners = await this.ownersOf(await this.deps.entries.findWithTiebreakerGuessOnSlot(slot.contestSeasonSlotId));
         return {
           change: { kind: change.kind, slotName: slotLabel(slot), gameStartsAt: change.gameStartsAt },
-          recipient: (userId) => owners.has(userId),
+          recipients: await this.deps.users.findActiveMembersAmong(contest.leagueId, [...owners]),
         };
       }
     }
@@ -515,16 +503,15 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * them once that day. A failure to queue throws, for its job to retry. Answers how many it queued.
    */
   async contestResultsCorrected(contest: Contest, slot: { seasonSlotId: string; name: string }, now: Date): Promise<number> {
-    const [league, members] = await Promise.all([
+    const [league, commissioners] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      activeLeagueMembersWithRoles(this.deps, contest.leagueId),
+      this.deps.users.findActiveCommissioners(contest.leagueId),
     ]);
     if (!league) {
       this.skipped('email.contestResultsCorrected.skipped', contest, 'Skipped the results corrected email because its league is gone');
       return 0;
     }
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const commissioners = members.filter(({ role }) => role === LeagueRole.COMMISSIONER).map(({ user }) => user);
     return this.queueEach('CONTEST_RESULTS_CORRECTED', commissioners, (user) => ({
       to: emailRecipientOf(user),
       about: { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId: contest.id, seasonSlotId: slot.seasonSlotId, day: emailDay(easternDateOf(now)) },
@@ -542,10 +529,15 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     return contests.filter((contest) => contest.sportEventIds.some((id) => playable.has(id)));
   }
 
-  /** The people owning an entry submitted for any of the contest's events, as E1 counts entrants. */
-  private async entrantsOf(contest: Contest): Promise<Set<string>> {
-    const submitted = (await this.deps.entries.findByContest(contest.id)).filter(hasSubmittedAnySlot);
-    const owners = await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]);
+  /** The league's commissioners, and the people owning an entry submitted for any of the contest's events, as E1 counts entrants. */
+  private async commissionersAndEntrants(contest: Contest): Promise<User[]> {
+    const entrants = await this.ownersOf(await this.deps.entries.findEntrants(contest.id));
+    return this.deps.users.findActiveCommissionersAnd(contest.leagueId, [...entrants]);
+  }
+
+  /** The people on the teams these entries belong to. */
+  private async ownersOf(entries: readonly EntryOfSquad[]): Promise<Set<string>> {
+    const owners = await this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]);
     return new Set(owners.map((owner) => owner.userId));
   }
 

@@ -1,6 +1,7 @@
 /**
  * Prisma adapter for the EventPageRepository port (#1007).
  */
+import type { Prisma } from '@prisma/client';
 import type { EventPageOfferRow, EventPageRepository, EventPageRow } from '@poolmaster/shared/db';
 import type { EventPageLookup, Sport } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
@@ -15,6 +16,9 @@ const PAGE_SELECT = {
   sportLeagueId: true,
   sportLeagueCompetitionSlotId: true,
 } as const;
+
+/** Grouped by sport in the sports' own display order, then each sport's pages in theirs. */
+const PAGE_ORDER = [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { displayOrder: 'asc' }, { urlSegment: 'asc' }] as const satisfies Prisma.EventPageOrderByWithRelationInput[];
 
 export class PrismaEventPageRepository implements EventPageRepository {
   constructor(private readonly prisma: ClientFor<'eventPages'>) {}
@@ -35,11 +39,19 @@ export class PrismaEventPageRepository implements EventPageRepository {
   }
 
   async findActive(sport?: Sport): Promise<EventPageRow[]> {
-    // Grouped by sport in the sports' own display order, then each sport's pages in theirs.
     return this.prisma.eventPage.findMany({
       where: { isActive: true, ...(sport !== undefined && { sportLeague: { sport: { sport } } }) },
       select: PAGE_SELECT,
-      orderBy: [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { displayOrder: 'asc' }, { urlSegment: 'asc' }],
+      orderBy: [...PAGE_ORDER],
+    });
+  }
+
+  async findActiveOfEvents(sportEventIds: readonly string[]): Promise<EventPageRow[]> {
+    if (sportEventIds.length === 0) return [];
+    return this.prisma.eventPage.findMany({
+      where: { isActive: true, definition: { seasonSlots: { some: { eventSlot: { sportEventId: { in: [...sportEventIds] } } } } } },
+      select: PAGE_SELECT,
+      orderBy: [...PAGE_ORDER],
     });
   }
 

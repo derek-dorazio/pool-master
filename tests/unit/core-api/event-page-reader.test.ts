@@ -24,7 +24,7 @@ function setup(id: string): ContestConfigTemplate {
 }
 
 function build(rows: Partial<EventPageRepository>, leagues: Record<string, SportLeagueAddress> = { 'league-nfl': NFL, 'league-pga': PGA }) {
-  const pages: EventPageRepository = { findByUrlSegments: async () => null, findActive: async () => [], findOffers: async () => [], ...rows };
+  const pages: EventPageRepository = { findByUrlSegments: async () => null, findActive: async () => [], findActiveOfEvents: async () => [], findOffers: async () => [], ...rows };
   const findAddresses = jest.fn(async (ids: readonly string[]) => new Map(Object.entries(leagues).filter(([id]) => ids.includes(id))));
   const findByIds = jest.fn<ReturnType<ContestConfigTemplateRepository['findByIds']>, [readonly string[]]>(async (ids) => [...ids].reverse().map(setup));
   return { findAddresses, findByIds, reader: new EventPageReader({ pages, sportLeagues: { findAddresses }, templates: { findByIds } }) };
@@ -41,6 +41,16 @@ describe('EventPageReader', () => {
       { id: 'sb', sport: 'FOOTBALL', sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl', displayOrder: 1, isActive: true, redirectTo: null, sportLeagueId: 'league-nfl', sportLeagueName: 'NFL', sportLeagueCompetitionSlotId: 'slot-sb' },
     ]);
     expect(findAddresses).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the pages of the events asked about their addresses, sending the events on as asked', async () => {
+    const findActiveOfEvents = jest.fn<ReturnType<EventPageRepository['findActiveOfEvents']>, [readonly string[]]>(async () => [MASTERS]);
+    const { reader } = build({ findActiveOfEvents });
+
+    const pages = await reader.findActiveOfEvents(['event-masters']);
+
+    expect(findActiveOfEvents).toHaveBeenCalledWith(['event-masters']);
+    expect(pages).toMatchObject([{ id: 'masters', sportUrlSegment: 'golf', sportLeagueUrlSegment: 'pga', sportLeagueName: 'PGA Tour' }]);
   });
 
   it('gives a retired page the address of the page it redirects to, by that page\'s own league', async () => {

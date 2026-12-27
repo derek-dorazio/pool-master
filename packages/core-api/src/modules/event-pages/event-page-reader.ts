@@ -37,11 +37,21 @@ export class EventPageReader {
 
   /**
    * The active pages, of one sport or every sport, by sport then display order.
-   * Called by: `EventPageService`, for the coming pages, a page's next up and the pages emails link to.
+   * Called by: `EventPageService`, for the coming pages and a page's next up.
    * Don't use for: one page's address (`findByUrlSegments`), which also finds a retired page.
    */
   async findActive(sport?: Sport): Promise<EventPage[]> {
     return this.addressed(await this.deps.pages.findActive(sport));
+  }
+
+  /**
+   * The active pages showing a slot definition one of these events' Season slots is of, by sport
+   * then display order. None for no events.
+   * Called by: `EventPageService.pagesByEvent`, for the pages emails link to.
+   * Don't use for: a list of pages to show (`findActive`).
+   */
+  async findActiveOfEvents(sportEventIds: readonly string[]): Promise<EventPage[]> {
+    return this.addressed(await this.deps.pages.findActiveOfEvents(sportEventIds));
   }
 
   /**

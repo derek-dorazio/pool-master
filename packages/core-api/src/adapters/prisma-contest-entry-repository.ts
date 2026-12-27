@@ -2,6 +2,7 @@
  * Prisma adapter for ContestEntryRepository port.
  */
 
+import type { Prisma } from '@prisma/client';
 import type {
   ContestEntryCreate,
   ContestEntryEdit,
@@ -11,10 +12,11 @@ import type {
   ContestEntryRepository,
   ContestEntryTotals,
   ContestEntryWithSquad,
+  EntryOfSquad,
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus, type ContestEntryStatus } from '@poolmaster/shared/domain';
+import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, ContestEntryStatus, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { createEntrySlotsAndReturn, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
@@ -25,6 +27,9 @@ const ENTRY_NAME_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id', 's
 
 /** Every entry read carries its row for each covered slot it has one for (#2016). */
 const ENTRY_SLOTS = { slots: { select: { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
+
+/** Whose entry it is, with none of its slots. */
+const ENTRY_OF_SQUAD = { id: true, squadId: true } as const satisfies Prisma.ContestEntrySelect;
 
 export class PrismaContestEntryRepository implements ContestEntryRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
@@ -57,6 +62,24 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       orderBy: [{ entryNumber: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+  }
+
+  async findEntrants(contestId: string): Promise<EntryOfSquad[]> {
+    return this.prisma.contestEntry.findMany({ where: { contestId, ...SUBMITTED_ENTRY_WHERE }, select: ENTRY_OF_SQUAD });
+  }
+
+  async findEntrantsOfSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]> {
+    return this.prisma.contestEntry.findMany({
+      where: { slots: { some: { contestSeasonSlotId, status: ContestEntryStatus.SUBMITTED } } },
+      select: ENTRY_OF_SQUAD,
+    });
+  }
+
+  async findWithTiebreakerGuessOnSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]> {
+    return this.prisma.contestEntry.findMany({
+      where: { slots: { some: { contestSeasonSlotId, tiebreakerValue: { not: null } } } },
+      select: ENTRY_OF_SQUAD,
+    });
   }
 
   async findByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]> {

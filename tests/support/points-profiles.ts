@@ -67,7 +67,7 @@ export function customProfile(id: string, ownerLeagueId: string, points: readonl
 
 /**
  * Points profiles in memory: the platform ones, plus any a test adds. `leagueProfileIds` names the
- * profile each league is on, which `findForLeague` and `deleteUnlessUsed` read as the leagues table.
+ * profile each league is on, which `findForLeague`, `isPickableByLeague` and `deleteUnlessUsed` read as the leagues table.
  */
 export class InMemoryPointsProfiles implements PointsProfileRepository {
   readonly profiles: PointsProfile[] = [...PLATFORM_POINTS_PROFILES];
@@ -88,6 +88,10 @@ export class InMemoryPointsProfiles implements PointsProfileRepository {
   async findForLeague(leagueId: string): Promise<PointsProfile[]> {
     const current = this.named().get(leagueId);
     return this.profiles.filter((profile) => profile.ownerLeagueId === null || (profile.ownerLeagueId === leagueId && profile.id === current));
+  }
+
+  async isPickableByLeague(leagueId: string, platformPointsProfileId: string): Promise<boolean> {
+    return (await this.findForLeague(leagueId)).some((profile) => profile.id === platformPointsProfileId);
   }
 
   async findPlatform(): Promise<PlatformPointsProfile[]> {

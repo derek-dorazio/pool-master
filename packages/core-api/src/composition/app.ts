@@ -512,7 +512,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const yearReviews = new YearReviewService({
     history: historyService,
     leagues: adapters.leagues,
-    memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
     appBaseUrl,

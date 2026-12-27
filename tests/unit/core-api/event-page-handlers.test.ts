@@ -47,6 +47,7 @@ const OFFER: EventPageOffer = {
 const pages: EventPageServiceDeps['pages'] = {
   findByUrlSegments: () => Promise.resolve(PAGE),
   findActive: () => Promise.resolve([PAGE]),
+  findActiveOfEvents: () => Promise.resolve([PAGE]),
   findOffers: () => Promise.resolve([OFFER]),
 };
 
@@ -96,6 +97,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
     pages: {
       findByUrlSegments: () => Promise.resolve(PAGE),
       findActive: () => Promise.resolve([PAGE, superBowl]),
+      findActiveOfEvents: () => Promise.resolve([PAGE, superBowl]),
       findOffers: () => Promise.resolve([OFFER, { ...OFFER, id: 'sb-tiered', eventPageId: superBowl.id }]),
     },
     sportEvents: { findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])) },

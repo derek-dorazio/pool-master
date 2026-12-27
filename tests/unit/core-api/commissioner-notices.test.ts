@@ -76,7 +76,8 @@ describe('CommissionerNotices', () => {
   let outbox: InMemoryEmailMessages;
   let templates: ContestConfigTemplate[];
   let eventPages: Map<string, EventPage>;
-  let eventPageReads: number;
+  /** The events each read of the pages asked about. */
+  let eventPageReads: string[][];
   let sportLeagueReads: number;
   /** Each league's favorite sport leagues (#2709); a league left out favors none. */
   let favorites: Map<string, Set<string>>;
@@ -103,7 +104,7 @@ describe('CommissionerNotices', () => {
       template({ id: 'weekly', name: "Weekly Pick'em", sportLeagueId: 'nfl', contestType: ContestType.PICK_EM, slots: ['Week 1', 'Week 2'].map((name) => ({ id: slotOf(name), slotKind: SlotKind.WEEK }) as ContestTemplateSlot) }),
     ];
     eventPages = new Map();
-    eventPageReads = 0;
+    eventPageReads = [];
     sportLeagueReads = 0;
   });
 
@@ -150,9 +151,8 @@ describe('CommissionerNotices', () => {
           return ids.map((id) => ({ id, name: SPORT_LEAGUE_NAMES[id] ?? id } as SportLeague));
         },
       },
-      memberships: world.membershipRepo(),
       users: world.userRepo(),
-      eventPages: { pagesByEvent: () => { eventPageReads += 1; return Promise.resolve(eventPages); } },
+      eventPages: { pagesByEvent: (ids) => { eventPageReads.push([...ids]); return Promise.resolve(new Map([...eventPages].filter(([id]) => ids.includes(id)))); } },
       standings: world.standingRepo(),
       email: wrapEmail(email),
       appBaseUrl: 'https://app.example.test/',
@@ -289,24 +289,21 @@ describe('CommissionerNotices', () => {
   /** The repositories a run reads per event or league, each read spied on (#1255). */
   function spiedReads() {
     const contests = world.contestRepo();
-    const memberships = world.membershipRepo();
     const users = world.userRepo();
     const reads = {
       contestsOnEvents: jest.spyOn(contests, 'findBySportEvents'),
       contestsOfLeague: jest.spyOn(contests, 'findLeagueContestsOnSportEvents'),
-      memberships: jest.spyOn(memberships, 'findByLeagues'),
-      users: jest.spyOn(users, 'findActiveByLeagues'),
+      commissioners: jest.spyOn(users, 'findActiveCommissioners'),
       toldByPrefix: jest.spyOn(outbox, 'findLeaguesTold'),
     };
     const counts = () => Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]));
     /** The leagues each league-keyed read named, one list per call. */
     const leaguesNamed = () => ({
       contestsOfLeague: reads.contestsOfLeague.mock.calls.map(([leagueId]) => [leagueId]),
-      memberships: reads.memberships.mock.calls.map(([leagueIds]) => [...leagueIds]),
-      users: reads.users.mock.calls.map(([leagueIds]) => [...leagueIds]),
+      commissioners: reads.commissioners.mock.calls.map(([leagueId]) => [leagueId]),
     });
     const reset = () => { for (const read of Object.values(reads)) read.mockClear(); };
-    return { deps: { contests, memberships, users }, counts, leaguesNamed, reset };
+    return { deps: { contests, users }, counts, leaguesNamed, reset };
   }
 
   function person(leagueId: string, firstName: string, role: LeagueRole = LeagueRole.COMMISSIONER) {
@@ -658,7 +655,7 @@ describe('CommissionerNotices', () => {
       const run = notices(deps);
 
       await run.sweep.queueDue(NOW);
-      expect(counts()).toEqual({ contestsOnEvents: 1, contestsOfLeague: 0, memberships: 0, users: 0, toldByPrefix: 2 });
+      expect(counts()).toEqual({ contestsOnEvents: 1, contestsOfLeague: 0, commissioners: 0, toldByPrefix: 2 });
       reset();
       await run.runJobs(NOW);
 
@@ -666,8 +663,8 @@ describe('CommissionerNotices', () => {
       expect(counts()).toMatchObject({ contestsOnEvents: 0, toldByPrefix: 0 });
       const ownLeague = (named: string[][]) => named.every((ids) => ids.length === 1);
       const named = leaguesNamed();
-      expect([ownLeague(named.contestsOfLeague), ownLeague(named.memberships), ownLeague(named.users)]).toEqual([true, true, true]);
-      expect(new Set(named.memberships.flat())).toEqual(new Set(leagues.map((league) => league.id)));
+      expect([ownLeague(named.contestsOfLeague), ownLeague(named.commissioners)]).toEqual([true, true]);
+      expect(new Set(named.commissioners.flat())).toEqual(new Set(leagues.map((league) => league.id)));
       expect(sent('EVENT_READY_FOR_CONTESTS')).toHaveLength(5);
       expect(new Set(sent('EVENT_COMING_UP').map(({ userId }) => userId))).toEqual(new Set(commissioners.map((user) => user.id)));
     });
@@ -684,7 +681,7 @@ describe('CommissionerNotices', () => {
       await notices(deps).queueDue(new Date(NOW.getTime() + HOUR));
 
       expect(outbox.rows).toHaveLength(toldBefore);
-      expect(counts()).toMatchObject({ memberships: 0, users: 0 });
+      expect(counts()).toMatchObject({ commissioners: 0 });
     });
 
     it('tells commissioners of leagues with no contest on a released event within 7 days, with its field and the default setups offered on it in their order, each opening Create contest with the setup and the event chosen', async () => {
@@ -737,8 +734,9 @@ describe('CommissionerNotices', () => {
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/play/golf/pga/the-open'))).toHaveLength(1);
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contest-types'))).toHaveLength(1);
       expect(comingUp.some((text) => text.includes('See every way to play'))).toBe(false);
-      // Three notices, each a job of its own (#3069).
-      expect(eventPageReads).toBe(3);
+      // Three notices, each a job of its own (#3069) that asks only about its own event.
+      expect(eventPageReads.map((ids) => ids.length)).toEqual([1, 1, 1]);
+      expect(new Set(eventPageReads.flat()).size).toBe(3);
     });
 
     it("tells a league with favorite sports only of its favorites, coming up or ready, so a league favoring racing hears nothing of golf while one favoring golf is told", async () => {
@@ -903,18 +901,17 @@ describe('CommissionerNotices', () => {
       event({ name: 'The Masters', startDate: mondayPlus(2) });
       event({ name: 'RBC Heritage', startDate: mondayPlus(4) });
       event({ name: 'Valspar Championship', startDate: mondayPlus(6) });
-      const { deps, counts, leaguesNamed, reset } = spiedReads();
+      const { deps, counts, reset } = spiedReads();
       const run = notices(deps);
 
       await run.sweep.queueDue(MONDAY);
-      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 0, memberships: 0, users: 0 });
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 0, commissioners: 0 });
       reset();
       await run.runJobs(MONDAY);
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toHaveLength(2);
       // One read of each per league's job, every one naming that league alone.
-      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 2, memberships: 2, users: 2, toldByPrefix: 0 });
-      expect(leaguesNamed().memberships.every((ids) => ids.length === 1)).toBe(true);
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, contestsOfLeague: 2, commissioners: 2, toldByPrefix: 0 });
     });
 
     it('reads no events, contests or commissioners on a later sweep of a Monday whose digests were all sent (#1169)', async () => {
@@ -927,7 +924,7 @@ describe('CommissionerNotices', () => {
       await notices(deps).queueDue(new Date(MONDAY.getTime() + 5 * 60_000));
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toHaveLength(1);
-      expect(counts()).toMatchObject({ contestsOnEvents: 0, memberships: 0, users: 0 });
+      expect(counts()).toMatchObject({ contestsOnEvents: 0, commissioners: 0 });
     });
 
     it('names the sport leagues of every upcoming event from one read', async () => {
@@ -1052,9 +1049,9 @@ describe('CommissionerNotices', () => {
       const run = notices({
         users: {
           ...users,
-          findActiveByLeagues: async (leagueIds, roles) => {
-            if (leagueIds.includes(failing.id)) throw new Error('connection reset');
-            return users.findActiveByLeagues(leagueIds, roles);
+          findActiveCommissioners: async (leagueId) => {
+            if (leagueId === failing.id) throw new Error('connection reset');
+            return users.findActiveCommissioners(leagueId);
           },
         },
       });
@@ -1165,6 +1162,18 @@ describe('CommissionerNotices', () => {
       expect(sent('EVENT_WEEKLY_DIGEST')).toEqual([]);
     });
 
+    it('reads the events, sport leagues and pages only of the sets the digest league hears about, and sends nothing when it hears of none', async () => {
+      const office = world.addLeague({ name: 'Office League', eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+      person(office.id, 'Casey');
+      favorites.set(office.id, new Set(['nascar']));
+      event({ name: 'The Masters', startDate: mondayPlus(2) });
+      const { service } = notices();
+
+      await expect(service.sendNotice({ of: CommissionerNoticeOf.WEEKLY_DIGEST, leagueId: office.id }, MONDAY)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+
+      expect([sportLeagueReads, eventPageReads.flat(), sent('EVENT_WEEKLY_DIGEST')]).toEqual([0, [], []]);
+    });
+
     it('sends nothing from a league\'s job run again once it has been told, or after the league closed', async () => {
       const office = world.addLeague({ name: 'Office League' });
       person(office.id, 'Casey');
@@ -1214,7 +1223,6 @@ describe('CommissionerNotices', () => {
       }
       const configurations = world.configurationRepo();
       const leagueRepo = world.leagueRepo();
-      const memberships = world.membershipRepo();
       const users = world.userRepo();
       const contests = world.contestRepo();
       const reads = {
@@ -1226,24 +1234,23 @@ describe('CommissionerNotices', () => {
         leagueById: jest.spyOn(leagueRepo, 'findById'),
         told: jest.spyOn(outbox, 'findLeaguesTold'),
         toldForContest: jest.spyOn(outbox, 'findTold'),
-        memberships: jest.spyOn(memberships, 'findByLeagues'),
-        users: jest.spyOn(users, 'findActiveByLeagues'),
+        commissioners: jest.spyOn(users, 'findActiveCommissioners'),
       };
 
-      const run = notices({ configurations, contests, leagues: leagueRepo, memberships, users });
+      const run = notices({ configurations, contests, leagues: leagueRepo, users });
       const counts = () => Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]));
 
       await run.sweep.queueDue(NOW);
-      expect(counts()).toEqual({ drafts: 1, leagueDrafts: 0, rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, memberships: 0, users: 0 });
+      expect(counts()).toEqual({ drafts: 1, leagueDrafts: 0, rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, commissioners: 0 });
       for (const read of Object.values(reads)) read.mockClear();
       await run.runJobs(NOW);
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(6);
       // One of each read per league's job, for its own two drafts, and again in each draft's own
       // notice job (#3069), which alone reads the league's commissioners.
-      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 9, rules: 9, rulesOfOne: 0, leagues: 9, leagueById: 0, told: 0, toldForContest: 9, memberships: 6, users: 6 });
-      // Each job's read answers again with the same leagues, to see whom it read.
-      const readUsers = (await Promise.all(reads.users.mock.calls.map((args) => users.findActiveByLeagues(...args)))).flat();
+      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 9, rules: 9, rulesOfOne: 0, leagues: 9, leagueById: 0, told: 0, toldForContest: 9, commissioners: 6 });
+      // Each job's read answers again for the same league, to see whom it read.
+      const readUsers = (await Promise.all(reads.commissioners.mock.calls.map((args) => users.findActiveCommissioners(...args)))).flat();
       expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
     });
 
@@ -1254,11 +1261,11 @@ describe('CommissionerNotices', () => {
       world.addConfiguration(world.addContest(office.id, { status: ContestStatus.DRAFT, sportEventIds: [masters.id] }).id);
       await notices().queueDue(NOW);
       const leagueRepo = world.leagueRepo();
-      const memberships = world.membershipRepo();
+      const users = world.userRepo();
       const leagueReads = jest.spyOn(leagueRepo, 'findByIds');
-      const memberReads = jest.spyOn(memberships, 'findByLeagues');
+      const memberReads = jest.spyOn(users, 'findActiveCommissioners');
 
-      await notices({ leagues: leagueRepo, memberships }).queueDue(new Date(NOW.getTime() + HOUR));
+      await notices({ leagues: leagueRepo, users }).queueDue(new Date(NOW.getTime() + HOUR));
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(1);
       expect([leagueReads.mock.calls.length, memberReads.mock.calls.length]).toEqual([0, 0]);

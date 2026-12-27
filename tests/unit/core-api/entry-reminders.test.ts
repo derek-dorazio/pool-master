@@ -154,7 +154,6 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       },
       squares: { findSquares: async (contestId) => boxes.filter((box) => box.contestId === contestId) },
       leagues: world.leagueRepo(),
-      memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,

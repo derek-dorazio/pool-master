@@ -178,7 +178,7 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
 
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
 export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
-  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] } },
+  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findTiebreakerGameIds: async () => [] } },
 };
 
 /**

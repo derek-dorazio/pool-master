@@ -24,6 +24,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { participantLeagueIdForSport } from '../../support/participant-league';
+import { expectSameStatementCount } from '../query-scaling';
 import { gameLocksAt } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -203,6 +204,57 @@ describe('Event page offers', () => {
       await prisma.sportLeagueCompetitionSlot.deleteMany({ where: { sportLeagueId: switchedOff.id } });
       await prisma.sportLeaguePhase.deleteMany({ where: { sportLeagueId: switchedOff.id } });
       await prisma.sportLeague.delete({ where: { id: switchedOff.id } });
+    }
+  });
+});
+
+describe('PrismaEventPageRepository.findActiveOfEvents', () => {
+  /** `count` active pages, each on a slot definition of its own that an event of its own plays, in display order. */
+  async function pagesWithEvents(count: number) {
+    const prisma = getPrisma();
+    const { sportLeagueId } = await freshEventEdition(prisma);
+    const made = [];
+    for (let index = 0; index < count; index += 1) {
+      const definitionId = await keyedSlotDefinitionId(prisma, sportLeagueId, `PAGE_OF_EVENT_${randomUUID().replace(/-/g, '_').toUpperCase()}`);
+      const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear: 2040 })), status: SportEventStatus.SCHEDULED, name: `Page event ${randomUUID()}`, slots: [{ startsAt: new Date('2040-01-09T18:00:00.000Z') }] });
+      await putEventInSlot(prisma, event.id, definitionId, { isTestData: false });
+      const page = await prisma.eventPage.create({ data: { urlSegment: `of-event-${randomUUID()}`, displayOrder: 900 + index, sportLeagueId, sportLeagueCompetitionSlotId: definitionId } });
+      made.push({ page, eventId: event.id });
+    }
+    return made;
+  }
+  const removePages = (made: Awaited<ReturnType<typeof pagesWithEvents>>) => getPrisma().eventPage.deleteMany({ where: { id: { in: made.map(({ page }) => page.id) } } });
+
+  it('answers the active pages showing a slot of one of the events, in display order, not a retired page or another event\'s, and none for no events', async () => {
+    const pages = integrationOwners().eventPages.eventPages;
+    const made = await pagesWithEvents(4);
+    const [first, second, retired] = made.map((each) => expectDefined(each));
+    try {
+      await getPrisma().eventPage.update({ where: { id: expectDefined(retired).page.id }, data: { isActive: false } });
+
+      const found = await pages.findActiveOfEvents([second, first, retired].map((each) => expectDefined(each).eventId));
+
+      expect(found.map((page) => page.id)).toEqual([expectDefined(first).page.id, expectDefined(second).page.id]);
+      await expect(pages.findActiveOfEvents([])).resolves.toEqual([]);
+    } finally {
+      await removePages(made);
+    }
+  });
+
+  it('sends the same statements for 2 events as for 20', async () => {
+    const all: Awaited<ReturnType<typeof pagesWithEvents>> = [];
+    try {
+      await expectSameStatementCount({
+        seed: async (count) => {
+          const made = await pagesWithEvents(count);
+          all.push(...made);
+          return made.map(({ eventId }) => eventId);
+        },
+        call: (eventIds) => integrationOwners().eventPages.eventPages.findActiveOfEvents(eventIds),
+        rowsShown: (found) => found.length,
+      });
+    } finally {
+      await removePages(all);
     }
   });
 });

@@ -176,7 +176,7 @@ function yearReviews() {
   const championship = integrationChampionship();
   const cups = new CupService({ now: () => new Date(), cups: adapters.cups, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, liveContests: integrationContestService(), squads: adapters.squads, sportLeagues: adapters.sportLeagues, logger });
   const history = new HistoryService({ finishes: adapters.championships, squads: adapters.squads, leagues: adapters.leagues, championship, cups, closedYears: adapters.leagueChampionshipYears, contests: adapters.contests, now: () => new Date(), logger });
-  return new YearReviewService({ history, leagues: adapters.leagues, memberships: adapters.leagueMemberships, squadMemberships: adapters.squadMemberships, users: adapters.users, appBaseUrl: 'https://app.example.test', email, planEntitlements: integrationPlanEntitlements(), logger });
+  return new YearReviewService({ history, leagues: adapters.leagues, squadMemberships: adapters.squadMemberships, users: adapters.users, appBaseUrl: 'https://app.example.test', email, planEntitlements: integrationPlanEntitlements(), logger });
 }
 
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
