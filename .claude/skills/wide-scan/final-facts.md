@@ -27,23 +27,31 @@ writer skips it or a reader goes around it.
 
 ## Step 1 — list the finishing moves, then walk outward
 
-Start from the model's own statement of what finishes, never from a list written here:
+Start from the model's own statement of what finishes, never from a list written here. A thing
+is final when its owner has stored that it is, and the model stores that in two ways
+(`rules/domain-model-conventions-rules.md` §17 *One computation per fact*, "Final is the
+owner's stored status"): a status with no move out, and a row written once whose presence
+closes the thing (a year with no such row is open). Find both:
 
 ```bash
-# Every status with a transition table; a status whose row is empty has no move out
+# 1. Every status with a transition table; a status whose row is empty has no move out
 rg -n -A12 "satisfies StatusMoves<|^export const \w+ = \{$" packages/shared/domain -g '!*.test.*' | rg "\]: \[\],|satisfies StatusMoves"
 
 # The one writer of each move
 rg -n "moveStatus\(" packages/shared/db packages/core-api/src -g '!*.test.*'
 
-# Readers that work a value out: live computations called outside the open path
-rg -n -g '!*.test.*' "compute\w+|calculate\w+|rank\w+|tally\w+|standingsOf|leaderboardOf|summar\w+" packages/core-api/src/modules
+# 2. Every model whose comment says its row closes, settles, crowns or finishes a thing
+rg -n -i -B2 -A6 "Definitive for:.*(closed|final|settled|crowned|finished|complete|ended|over\b)" packages/core-api/prisma/schema.prisma
+rg -n -i "written once|never rewritten|set once" packages/core-api/prisma/schema.prisma
 ```
 
-For each status that has no move out, and each status the rule names as final for its thing:
+Read every `Definitive for:` line too, not only the ones the search words catch: a model that
+closes a thing in other words is still a start.
 
-1. **The finalising write.** Find the service or job that makes the move, and list every row
-   and column it writes in the same unit of work.
+For each status that has no move out, and each written-once row that closes a thing:
+
+1. **The finalising write.** Find the service or job that makes the move or writes the closing
+   row, and list every row and column it writes in the same unit of work.
 2. **What is shown of the finished thing.** List every route whose answer describes it (the
    DTO fields, from the mapper), every email that reports it, and every later job that reads it
    (a year close reading settled contests, a cup reading finishes). Read
@@ -51,7 +59,15 @@ For each status that has no move out, and each status the rule names as final fo
    out from an answer is shown, and is not saved.
 3. **Compare.** Each value from 2 is either a column from 1 read as saved, or a finding.
    Follow each mapper field back to its source: a field filled by a function call, a sum, a
-   sort or a count over detailed rows is worked out.
+   sort or a count over detailed rows is worked out. Search for the working-out inside the
+   files that step 2 named for this one thing, never over the whole tree, where it matches
+   every live board:
+
+   ```bash
+   rg -n "compute\w+|calculate\w+|rank\w+|tally\w+|standingsOf|leaderboardOf|summar\w+|\.reduce\(|\.sort\(" <the reader files of this finished thing>
+   ```
+
+   A saved row with a freshly computed value laid over it is the same finding.
 4. **Corrections.** Find the owner's stated correction path (a re-settle, an override) and
    check it rewrites every saved value, so a correction cannot leave the headline and the
    detail disagreeing.
@@ -66,8 +82,10 @@ For each status that has no move out, and each status the rule names as final fo
 - **Not every status with no move out finishes something shown.** A sent email and a revoked
   invitation have no totals to save. Walk each one, and list the ones with nothing to compare
   under checked and acceptable.
-- **A finishing moment with no status.** If a thing becomes final by a date or a flag and has
-  no transition table, that is itself a Model finding; do not add it to a list here.
+- **Final by a reader's sum, with nothing stored.** A thing treated as final by a date or a
+  count a reader works out, with neither a status nor a written-once row, is itself a Model
+  finding: the rule requires the owner to store that it is final. A written-once closing row
+  is not this; it is a start for Step 1, and its readers are walked like any other.
 - **The same finding for every sport is one finding.** The owner and its write are global; a
   fix is never one league's (`rules/workflow-rules.md` §1 *One global solution, never one
   sport's*).

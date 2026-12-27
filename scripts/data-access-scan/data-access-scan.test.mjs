@@ -153,10 +153,12 @@ describe('data-access scan', () => {
       ]);
     });
 
-    it('reports a list a caller picks one row from, an answer only counted, and the properties no caller reads', () => {
+    it('reports a list a caller picks one row from, an answer only counted, and the relations no caller reads apart from the columns', () => {
       const summary = summarizeAnswerUses(collectAnswerUses(readsProgram, { root: '/repo' }));
       const findByEvent = summary.find((item) => item.key === 'GameRepository.findByEvent');
-      assert.deepEqual(findByEvent.neverReadDirectly, ['id', 'venue']);
+      assert.deepEqual(findByEvent.answer.relations, ['scores', 'venue']);
+      assert.deepEqual(findByEvent.relationsNeverReadDirectly, ['venue']);
+      assert.deepEqual(findByEvent.columnsNeverReadDirectly, ['id']);
       assert.deepEqual(findByEvent.pickedFromList.map((call) => call.caller), ['GameService.firstKickoff']);
       assert.deepEqual(findByEvent.onlyCountedOrTested.map((call) => call.caller), ['GameService.hasGames']);
       assert.match(answerUsesReport(summary), /A list a caller picks one row from \(1\)\n\n- `GameRepository\.findByEvent`/);

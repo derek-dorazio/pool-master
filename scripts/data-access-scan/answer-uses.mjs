@@ -118,10 +118,16 @@ function readsOfBinding(checker, isFollowed, name, out, depth, memo) {
   visit(scope);
 }
 
-/** The answer of a callable: its row type's name, whether it is a list, and the row's properties. */
+/** Whether a property holds a related record or a row list, not a plain column: an object or an array, a `Date` aside. */
+function isRelation(checker, type) {
+  const parts = (type.isUnion() ? type.types : [type]).filter((part) => !(part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)));
+  return parts.some((part) => part.flags & ts.TypeFlags.Object && (checker.isArrayType(part) || checker.typeToString(part) !== 'Date'));
+}
+
+/** The answer of a callable: its row type's name, whether it is a list, the row's properties, and which of them are relations or row lists. */
 function answerOf(checker, declaration) {
   const signature = checker.getSignatureFromDeclaration(declaration);
-  if (!signature) return { type: '?', list: false, properties: [] };
+  if (!signature) return { type: '?', list: false, properties: [], relations: [] };
   let type = checker.getReturnTypeOfSignature(signature);
   type = checker.getAwaitedType(type) ?? type;
   if (type.isUnion()) type = type.types.find((part) => !(part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined))) ?? type;
@@ -129,7 +135,13 @@ function answerOf(checker, declaration) {
   if (list) type = checker.getTypeArguments(type)[0] ?? type;
   const name = checker.typeToString(type).slice(0, 80);
   const plain = type.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike | ts.TypeFlags.VoidLike) || /^(Map|Set|Date|Promise)\b/.test(name);
-  return { type: name, list, properties: plain ? [] : checker.getPropertiesOfType(type).map((property) => property.getName()) };
+  const properties = plain ? [] : checker.getPropertiesOfType(type);
+  return {
+    type: name,
+    list,
+    properties: properties.map((property) => property.getName()),
+    relations: properties.filter((property) => isRelation(checker, checker.getTypeOfSymbolAtLocation(property, declaration))).map((property) => property.getName()),
+  };
 }
 
 /** `Owner.name` of a called declaration, or null for one with no name. */
@@ -173,7 +185,11 @@ export function collectAnswerUses(program, { root } = {}) {
   return [...callables.values()];
 }
 
-/** Per callable: its calls, the files they are in, the distinct sets of properties callers read, and the properties no caller reads directly. */
+/**
+ * Per callable: its calls, the files they are in, the distinct sets of properties callers read,
+ * and what no caller reads directly, relations and row lists apart from plain columns: an unread
+ * column of a row that is read is no finding, an unread relation or row list can be one.
+ */
 export function summarizeAnswerUses(callables) {
   return callables.map((callable) => {
     const properties = new Set(callable.answer.properties);
@@ -186,7 +202,8 @@ export function summarizeAnswerUses(callables) {
       handedOn: callable.calls.filter((call) => call.reads.some((read) => read.startsWith('>'))).length,
       pickedFromList: callable.answer.list ? callable.calls.filter((call) => call.reads.includes('#picked')) : [],
       onlyCountedOrTested: callable.calls.filter((call) => call.reads.length > 0 && call.reads.every((read) => read === '#length' || read === '#exists')),
-      neverReadDirectly: callable.answer.properties.filter((property) => !readByAny.has(property)),
+      relationsNeverReadDirectly: callable.answer.relations.filter((property) => !readByAny.has(property)),
+      columnsNeverReadDirectly: callable.answer.properties.filter((property) => !readByAny.has(property) && !callable.answer.relations.includes(property)),
     };
   });
 }
@@ -197,9 +214,9 @@ const site = (call) => `${call.caller || '(module)'} (${call.file}:${call.line})
 export function showAnswerUses(summary, name) {
   const lines = [];
   for (const callable of summary.filter((item) => item.key === name || item.key.endsWith(`.${name}`))) {
-    lines.push(`## \`${callable.key}\` (${callable.file}:${callable.line})`, '', `Answers ${callable.answer.list ? 'a list of ' : ''}\`${callable.answer.type}\`: ${callable.answer.properties.join(', ') || 'no properties'}`, '');
+    lines.push(`## \`${callable.key}\` (${callable.file}:${callable.line})`, '', `Answers ${callable.answer.list ? 'a list of ' : ''}\`${callable.answer.type}\`: ${callable.answer.properties.map((property) => (callable.answer.relations.includes(property) ? `${property}*` : property)).join(', ') || 'no properties'} (\`*\` is a relation or row list)`, '');
     for (const call of callable.calls) lines.push(`- ${site(call)}: ${call.reads.join(', ') || 'reads nothing of it'}`);
-    lines.push('', `No caller reads directly: ${callable.neverReadDirectly.join(', ') || 'none'}`, '');
+    lines.push('', `Relations and row lists no caller reads directly: ${callable.relationsNeverReadDirectly.join(', ') || 'none'}`, `Columns no caller reads directly (no finding by themselves): ${callable.columnsNeverReadDirectly.join(', ') || 'none'}`, '');
   }
   return lines.join('\n');
 }
@@ -208,8 +225,8 @@ export function showAnswerUses(summary, name) {
 export function answerUsesReport(summary, { top = 60 } = {}) {
   const lines = ['## What callers read of each answer', '', 'A place to start reading, not a list of faults. `node scripts/data-access-scan/answer-uses.mjs --show <Name>` prints every caller of one.', ''];
   const shared = summary.filter((item) => item.answer.properties.length > 0 && item.files >= 2 && item.readSets.length >= 2).sort((a, b) => b.calls.length * b.readSets.length - a.calls.length * a.readSets.length);
-  lines.push(`### One answer, callers reading different parts (first ${Math.min(top, shared.length)} of ${shared.length}, most calls and most different parts first)`, '', '| Call | Answers | Calls | Files | Different parts read | Handed on whole | No caller reads directly |', '|---|---|---|---|---|---|---|');
-  for (const item of shared.slice(0, top)) lines.push(`| \`${item.key}\` (${item.file}:${item.line}) | ${item.answer.list ? 'list of ' : ''}\`${item.answer.type}\` (${item.answer.properties.length}) | ${item.calls.length} | ${item.files} | ${item.readSets.length} | ${item.handedOn} | ${item.neverReadDirectly.join(', ') || '-'} |`);
+  lines.push(`### One answer, callers reading different parts (first ${Math.min(top, shared.length)} of ${shared.length}, most calls and most different parts first)`, '', 'An unread column of a row that is read is no finding; an unread relation or row list can be one, so the two are apart.', '', '| Call | Answers | Calls | Files | Different parts read | Handed on whole | Relations and row lists no caller reads directly | Columns no caller reads directly |', '|---|---|---|---|---|---|---|---|');
+  for (const item of shared.slice(0, top)) lines.push(`| \`${item.key}\` (${item.file}:${item.line}) | ${item.answer.list ? 'list of ' : ''}\`${item.answer.type}\` (${item.answer.properties.length}) | ${item.calls.length} | ${item.files} | ${item.readSets.length} | ${item.handedOn} | ${item.relationsNeverReadDirectly.join(', ') || '-'} | ${item.columnsNeverReadDirectly.join(', ') || '-'} |`);
   const picked = summary.filter((item) => item.pickedFromList.length > 0).sort((a, b) => b.pickedFromList.length - a.pickedFromList.length);
   lines.push('', `### A list a caller picks one row from (${picked.length})`, '');
   for (const item of picked) lines.push(`- \`${item.key}\` (${item.file}:${item.line}): ${item.pickedFromList.map(site).join('; ')}`);

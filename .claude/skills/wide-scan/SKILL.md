@@ -125,7 +125,8 @@ rename names the old symbol.
 - **An open PR fixes it**: in progress.
 - **A closed issue or a log line decided it**: decided, with that verdict. Never a new ticket.
 - **Nothing matches**: file one ticket for the finding, in the Step 2 form, with the label
-  `wide-scan`, the commit scanned, and the Readers and tests lines a ticket carries
+  `wide-scan` (if the label is missing, create it first, or section 8 of the report comes back
+  empty), the commit scanned, and the Readers and tests lines a ticket carries
   (`rules/workflow-rules.md` §1 *A slice ticket is a checklist*). Findings of one cause are one ticket
   that lists every place.
 - **The fix needs the owner to choose** (two homes are possible, or the model must change
