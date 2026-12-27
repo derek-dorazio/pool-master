@@ -578,6 +578,23 @@ describe('CupService (#841)', () => {
       ]);
     });
 
+    it('answers the cup\'s own record of each contest it counts, in the order they went final, with each squad\'s place and points, and none for a contest nobody placed in (#3971)', async () => {
+      const { cups, service, contest, ensure } = build();
+      await ensure(KEY);
+      contest('masters', [['eagles', 1], ['birdies', 2]]);
+      contest('open', [['birdies', 1]]);
+      contest('washout', []);
+
+      const crowning = await service.crowningOf(expectDefined(cups.cups[0]));
+
+      expect(crowning?.contests.map((row) => [row.contestId, row.contestName, row.rankedEntryCount, row.finishes])).toEqual([
+        ['masters', 'Contest masters', 2, [{ squadId: 'eagles', place: 1, tiedCount: 1, points: 1000 }, { squadId: 'birdies', place: 2, tiedCount: 1, points: 800 }]],
+        ['open', 'Contest open', 1, [{ squadId: 'birdies', place: 1, tiedCount: 1, points: 1000 }]],
+        ['washout', 'Contest washout', 0, []],
+      ]);
+      expect(crowning?.contests.every((row) => row.endedAt !== null && row.contestType === ContestType.TIERED)).toBe(true);
+    });
+
     it('gives squads sharing a place the same trophy, and its frozen standings still mark that place shared once reopened', async () => {
       const { cups, service, contest, ensure, crown } = build();
       await ensure(KEY);

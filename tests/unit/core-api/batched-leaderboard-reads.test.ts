@@ -27,13 +27,13 @@ function pick(id: string, entryId: string, sportEventId: string): ContestEntryEv
 function prediction(id: string, contestEntryId: string, sportEventId: string): ContestEntrySeasonPrediction {
   return {
     id, contestEntryId, sportEventId, sportEventRoundMatchId: `match-${id}`, sportEventParticipantId: `sep-${id}`, participantId: null,
-    fedSeasonSeatId: null, confidence: null, pickedAt: T, void: null, createdAt: T, updatedAt: T,
+    fedSeasonSeatId: null, confidence: null, pickedAt: T, void: null, settled: null, createdAt: T, updatedAt: T,
   };
 }
 
 const STANDING: ContestEntrySlotStandingResult = {
   id: 'standing-1', contestId: 'c2', contestEntryId: 'e3', contestSeasonSlotId: 'week-2', position: 1, displayPosition: '1',
-  scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T,
+  scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T, correctPickCount: null,
 };
 
 function ports() {
@@ -47,7 +47,7 @@ function ports() {
   const picks = [pick('p1', 'e1', 'week-1'), pick('p2', 'e3', 'week-2')];
   const predictions = [prediction('g1', 'e1', 'week-1'), prediction('g2', 'e3', 'week-2')];
   const matches = [legacyMatch({ id: 'm2', sportEventId: 'week-2' }), legacyMatch({ id: 'm1', sportEventId: 'week-1' })];
-  const batchedFieldReads = fieldReads(async () => []);
+  const batchedFields = fieldReads(async () => []);
   const reads = {
     contests: { ...world.contestRepo(), findWithDrawByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
     configurations: {
@@ -58,12 +58,12 @@ function ports() {
     entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))) },
     picks: { ...world.pickRepo(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
-    matches: { findBySportEvent: async () => [], findBySportEvents: jest.fn(async (_ids: readonly string[]) => matches) },
+    matches: { findBySportEvent: async () => [], findResultsBySportEvent: async () => [], findBySportEvents: jest.fn(async (_ids: readonly string[]) => matches) },
     predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions) },
     participants: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildParticipant({ id }))) },
-    eventParticipants: { ...fieldReads(async () => []), batchedFieldReads: () => batchedFieldReads },
+    eventField: { ...fieldReads(async () => []), batchedForLeaderboards: () => batchedFields },
   };
-  return { reads, batchedFieldReads, deps: batchedLeaderboardDeps(world.contestServiceDeps(reads)) };
+  return { reads, batchedFields, deps: batchedLeaderboardDeps(world.contestServiceDeps(reads)) };
 }
 
 describe('batchedLeaderboardDeps', () => {
@@ -114,18 +114,19 @@ describe('batchedLeaderboardDeps', () => {
   });
 
   it('answers events, participants and matches as their ports do, matches by event, in one read each', async () => {
-    const { reads, batchedFieldReads, deps } = ports();
+    const { reads, batchedFields, deps } = ports();
 
-    const [events, people, weekTwo, both] = await Promise.all([
+    const [events, people, weekTwo, both, weekOneResults] = await Promise.all([
       deps.sportEvents.findByIds(['week-1']),
       deps.participants.findByIds(['p-1']),
       deps.matches.findBySportEvent('week-2'),
       deps.matches.findBySportEvents(['week-2', 'week-1', 'week-2']),
+      deps.matches.findResultsBySportEvent('week-1'),
     ]);
 
     expect([events.map((row) => row.id), people.map((row) => row.id)]).toEqual([['week-1'], ['p-1']]);
-    expect([weekTwo.map((row) => row.id), both.map((row) => row.id)]).toEqual([['m2'], ['m1', 'm2']]);
+    expect([weekTwo.map((row) => row.id), both.map((row) => row.id), weekOneResults.map((row) => row.id)]).toEqual([['m2'], ['m1', 'm2'], ['m1']]);
     expect(reads.matches.findBySportEvents).toHaveBeenCalledTimes(1);
-    expect(deps.eventParticipants).toBe(batchedFieldReads);
+    expect(deps.eventField).toBe(batchedFields);
   });
 });

@@ -62,7 +62,7 @@ interface Entry {
 }
 
 interface PicksWorld {
-  matches: Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findBySportEvent' | 'findBySportEvents'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
   week(startDate: Date): Promise<Week>;
@@ -260,6 +260,19 @@ describeRepositoryContract<PicksWorld>(
         const second = week.game(2);
         expect((await w.matches.findByGameId(expectDefined(second.games[0]).id))?.id).toBe(second.id);
         expect(await w.matches.findByGameId(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findResultsBySportEvent', () => {
+      it('answers the one event\'s games in game order with their results, and no other event\'s', async () => {
+        const w = world();
+        const week = await w.week(AT);
+        await w.week(new Date(AT.getTime() + WEEK));
+
+        const results = await w.matches.findResultsBySportEvent(week.sportEventId);
+
+        expect(results.map((match) => match.id)).toEqual([1, 2, 3].map((n) => week.game(n).id));
+        expect(results).toEqual(await w.matches.findBySportEvents([week.sportEventId]));
       });
     });
 

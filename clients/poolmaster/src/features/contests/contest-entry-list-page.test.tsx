@@ -8,7 +8,7 @@ import { LineupValue } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
-import { NFL_TEAMS, pickEmEventFieldFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
+import { NFL_TEAMS, eventFieldTeamsFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
 
 const {
@@ -21,7 +21,7 @@ const {
   listContestEntriesMock,
   getLeagueMock,
   getSquaresBoardMock,
-  listEventParticipantsMock,
+  listEventFieldTeamsMock,
   listEventSlotParticipantsMock,
   listEventSlotTiersMock,
   mockLogger,
@@ -48,7 +48,7 @@ const {
     getSquaresBoardMock: vi.fn(),
     withdrawContestEntryMock: vi.fn(),
     listContestEntriesMock: vi.fn(),
-    listEventParticipantsMock: vi.fn(),
+    listEventFieldTeamsMock: vi.fn(),
     listEventSlotParticipantsMock: vi.fn(),
     listEventSlotTiersMock: vi.fn(),
     mockLogger: logger,
@@ -72,7 +72,7 @@ bindApiMocks({
   withdrawContestEntry: withdrawContestEntryMock,
   listContestEntries: listContestEntriesMock,
   // #1740 — a lineup pick's tier or price is its field row's: the event's field and tiers.
-  listEventParticipants: listEventParticipantsMock,
+  listEventFieldTeams: listEventFieldTeamsMock,
   listEventSlotParticipants: listEventSlotParticipantsMock,
   listEventSlotTiers: listEventSlotTiersMock,
   updateContestEntry: updateContestEntryMock,
@@ -266,7 +266,7 @@ function primeMocks(opts?: {
   });
 
   // The page reads nothing of the event's field, tiers or pricing for a lineup (#3140): the entries carry it.
-  listEventParticipantsMock.mockResolvedValue({ data: { participants: [] } });
+  listEventFieldTeamsMock.mockResolvedValue({ data: { teams: [] } });
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [] } });
   getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', name: 'The Masters', pricing: null } } });
@@ -341,7 +341,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     getEventBracketMock.mockReset();
     getGamePicksMock.mockReset();
     listContestEntriesMock.mockReset();
-    listEventParticipantsMock.mockReset();
+    listEventFieldTeamsMock.mockReset();
     listEventSlotParticipantsMock.mockReset();
     listEventSlotTiersMock.mockReset();
     getLeagueMock.mockReset();
@@ -542,7 +542,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       'Scottie Scheffler',
     ]);
     expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
-    expect(listEventParticipantsMock).not.toHaveBeenCalled();
+    expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
     expect(listEventSlotTiersMock).not.toHaveBeenCalled();
   });
 
@@ -609,7 +609,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(within(picks).getByTestId('contest-entry-pick-entry-1-week2-game-1')).toHaveTextContent('BUF at KC');
     // The games, their teams and results come with the picks: no event read of its own.
     expect(getEventBracketMock).not.toHaveBeenCalled();
-    expect(listEventParticipantsMock).not.toHaveBeenCalled();
+    expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
     expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } }));
     expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
 
@@ -632,7 +632,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('names the team on the status line of the viewer\'s own survivor entry, by the name of the week it is picked for (Week 5 in a contest from Week 5), and another team\'s pick nowhere', async () => {
     primeMocks({ contestType: 'SURVIVOR', entries: [MINE, THEIRS] });
-    listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
+    listEventFieldTeamsMock.mockResolvedValue({ data: { teams: eventFieldTeamsFixture() } });
     getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({
       status: 'SUBMITTED',
       survivor: { eliminatedInSlotId: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 5', roundOfEvent: false }] },

@@ -95,6 +95,49 @@ type Client = Awaited<ReturnType<typeof buildRegisteredUser>>['client'];
 type Side = 'home' | 'away';
 
 /**
+ * What settlement saved of a survivor contest, read from the tables (#3969): each entry's saved
+ * picks as [week, result, points, whether the saved team is the one it named], each week's counted
+ * games and tiebreaker actual, each entry's week row as [week, outcome, cause, lives lost, correct
+ * picks], and its season row as [weeks survived, the week it went out].
+ */
+async function savedSurvivorFacts(contestId: string, weekEventIds: readonly string[]) {
+  const db = getFunctionalPrisma();
+  const weekSlots = await Promise.all(weekEventIds.map((eventId) => standingSlotOfEventRow(db, contestId, eventId)));
+  const weekOfSlot = (slotId: string | null) => (slotId === null ? null : weekSlots.indexOf(slotId) + 1);
+  const [picks, slots, weeks, seasons] = await Promise.all([
+    db.contestEntryRoundMatchPrediction.findMany({
+      where: { contestEntry: { contestId } },
+      select: { contestEntryId: true, sportEventParticipantId: true, settledResult: true, settledPoints: true, settledSportEventParticipantId: true, sportEventRoundMatch: { select: { sportEventId: true } } },
+    }),
+    db.contestSeasonSlot.findMany({ where: { contestId }, select: { id: true, tiebreakerActual: true, countedGameCount: true } }),
+    db.contestEntrySlotStanding.findMany({ where: { contestId }, select: { contestEntryId: true, contestSeasonSlotId: true, correctPickCount: true, survivorWeek: { select: { outcome: true, cause: true, livesLost: true } } } }),
+    db.contestEntryStanding.findMany({ where: { contestId }, select: { contestEntryId: true, correctPickCount: true, survivor: { select: { weeksSurvived: true, outContestSeasonSlotId: true } } } }),
+  ]);
+  const byEntry = <T,>(rows: readonly (readonly [string, T])[]) => {
+    const grouped: Record<string, T[]> = {};
+    for (const [entryId, row] of rows) (grouped[entryId] ??= []).push(row);
+    for (const list of Object.values(grouped)) list.sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+    return grouped;
+  };
+  return {
+    picks: byEntry(picks.map((pick) => [pick.contestEntryId, [
+      weekEventIds.indexOf(pick.sportEventRoundMatch.sportEventId) + 1, pick.settledResult, pick.settledPoints,
+      pick.settledResult === null ? null : pick.settledSportEventParticipantId === pick.sportEventParticipantId,
+    ]] as const)),
+    slots: weekSlots.map((slotId) => {
+      const slot = expectDefined(slots.find((row) => row.id === slotId));
+      return [slot.tiebreakerActual, slot.countedGameCount];
+    }),
+    weeks: byEntry(weeks.map((week) => [week.contestEntryId, [
+      weekOfSlot(week.contestSeasonSlotId), week.survivorWeek?.outcome ?? null, week.survivorWeek?.cause ?? null, week.survivorWeek?.livesLost ?? null, week.correctPickCount,
+    ]] as const)),
+    seasons: Object.fromEntries(seasons.map((season) => [season.contestEntryId, [
+      season.correctPickCount, season.survivor?.weeksSurvived ?? null, weekOfSlot(season.survivor?.outContestSeasonSlotId ?? null),
+    ]])),
+  };
+}
+
+/**
  * A basketball conference of the run's own with its weeks loaded as their feed states them, a week
  * apart from the first: each four unlinked games an hour apart, game 1 first, Duke-Vermont,
  * Houston-Texas, Purdue-Akron, Baylor-Colgate.
@@ -454,5 +497,21 @@ describe('SDK Functional: a survivor season (#719)', () => {
       [entries.bob, 1, '2'],
       [entries.cara, 0, '3'],
     ]);
+    // What settlement saved: each pick's result and team (no points in survivor), four games
+    // counted a week, each week's outcome and the lives lost by its end, and each season's weeks survived.
+    expect(await savedSurvivorFacts(contestId, [week1.eventId, week2.eventId])).toEqual({
+      picks: {
+        [entries.alice]: [[1, 'CORRECT', null, true], [2, 'CORRECT', null, true]],
+        [entries.bob]: [[1, 'BUSTED', null, true], [2, 'CORRECT', null, true]],
+        [entries.cara]: [[1, 'BUSTED', null, true], [2, 'BUSTED', null, true]],
+      },
+      slots: [[null, 4], [null, 4]],
+      weeks: {
+        [entries.alice]: [[1, 'SURVIVED', 'PICK', 0, 1], [2, 'SURVIVED', 'PICK', 0, 1]],
+        [entries.bob]: [[1, 'LIFE_LOST', 'PICK', 1, 0], [2, 'SURVIVED', 'PICK', 1, 1]],
+        [entries.cara]: [[1, 'LIFE_LOST', 'PICK', 1, 0], [2, 'ELIMINATED', 'PICK', 2, 0]],
+      },
+      seasons: { [entries.alice]: [2, 2, null], [entries.bob]: [1, 1, null], [entries.cara]: [0, 0, 2] },
+    });
   });
 });

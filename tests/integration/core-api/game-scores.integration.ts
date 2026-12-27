@@ -58,7 +58,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
-import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -2278,7 +2278,7 @@ describe('period scores from the feed (#2476)', () => {
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
         const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
         const before = await overrides();
 
         const closed = await read(admin, overrideId);
@@ -2332,7 +2332,7 @@ describe('period scores from the feed (#2476)', () => {
         await drainBackgroundJobs();
         await pastItsSyncWindow(event.id);
         const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
         const pointsBefore = await pointsOf(HOME_SIDE);
 
         const refused = await enter(HOME_SIDE, ADMIN_HOME);
@@ -2348,7 +2348,7 @@ describe('period scores from the feed (#2476)', () => {
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
         await drainBackgroundJobs();
         const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
         const pointsBefore = await pointsOf(HOME_SIDE);
 
         const refused = await enter(HOME_SIDE, ADMIN_HOME);
@@ -2814,14 +2814,13 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(overrides().find(randomUUID())).resolves.toBeNull();
   });
 
-  it('names a Game\'s side results by side number (findSideResultIds), and none for a Game with no side result', async () => {
-    const { first } = await gamesWithSides();
+  it('answers the id of one side\'s result in the Game (findSideResultId), and null for a side number it has no result for and for no such Game', async () => {
+    const { first, second } = await gamesWithSides();
     const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
-    const found = await games.findSideResultIds(first.id);
-
-    expect([...found].sort((a, b) => a.sideNumber - b.sideNumber)).toEqual(first.sideResultIds.map((id, index) => ({ sideNumber: index + 1, id })));
-    await expect(games.findSideResultIds(randomUUID())).resolves.toEqual([]);
+    expect(await Promise.all([games.findSideResultId(first.id, 1), games.findSideResultId(first.id, 2), games.findSideResultId(second.id, 1)])).toEqual([first.sideResultIds[0], first.sideResultIds[1], second.sideResultIds[0]]);
+    await expect(games.findSideResultId(first.id, 9)).resolves.toBeNull();
+    await expect(games.findSideResultId(randomUUID(), 1)).resolves.toBeNull();
   });
 
   it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), [by-sync] with no one named and [by-admin] in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {

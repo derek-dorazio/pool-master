@@ -10,11 +10,11 @@ import { useActivity } from './use-activity';
 import { EventSlotsTab } from './event-slots-tab';
 import { seasonSlotFixture, sportEventFixture } from './sport-test-fixtures';
 
-// The slot dialog reads the event's tiebreaker games beside its bracket and field; none here.
+// The slot dialog reads the event's tiebreaker games beside its bracket and its teams; none here.
 bindApiMocks({
   listEventSlotTiebreakers: vi.fn(() => ({ data: { slots: [] } })),
   getEventBracket: vi.fn(() => ({ data: { matches: [] } })),
-  listEventParticipants: vi.fn(() => ({ data: { participants: [] } })),
+  listEventBracketTeams: vi.fn(() => ({ data: { teams: [] } })),
 });
 
 /** The Event page's outlet context, its jobs read as the page reads them (the read waits for a grid's filters, so none runs). */

@@ -131,20 +131,42 @@ export interface FieldRoundGame {
   roundNumber: number;
   gameId: string;
   status: MatchStatus;
-  /** The Season slot the round is played in: what a change to the Game's status settles. */
+}
+
+/** A round's FIELD Game with the Season slot the round is played in: what a change to the Game's status settles. */
+export interface FieldRoundGameInSlot extends FieldRoundGame {
   seasonSlotId: string;
 }
 
+/** One competitor's side in a FIELD Game: where an override of its round or race result is (#3284). */
+export interface FieldGameSideKey {
+  gameId: string;
+  sideNumber: number;
+}
+
 export interface FieldGameRepository {
-  /** Every side result in the event's FIELD Games, by round then field row. Empty before the first. */
+  /**
+   * Every side result in the event's FIELD Games, by round then field row. Empty before the first.
+   * For a caller that ranks or totals the event from them.
+   * Don't use for: named competitors' sides (`findSideResults`).
+   */
   findResults(sportEventId: string): Promise<FieldSideResult[]>;
-  /** The side results of these FIELD Games, of any events, in one read (#3284): what overrides of rounds read. None for no Games. */
-  findResultsOfGames(gameIds: readonly string[]): Promise<FieldSideResult[]>;
-  /** Every standing in the event, by field row. */
+  /**
+   * The results of these sides of FIELD Games, of any events, in one read (#3284): what overrides of
+   * rounds and race results, and a correction of one, read. A side the Game does not have is left
+   * out; none for no sides.
+   * Don't use for: an event's whole results (`findResults`).
+   */
+  findSideResults(sides: readonly FieldGameSideKey[]): Promise<FieldSideResult[]>;
+  /**
+   * Every standing in the event, by field row.
+   * Don't use for: named field rows, such as an override of a place (`findStandingsOfRows`).
+   */
   findStandings(sportEventId: string): Promise<FieldStanding[]>;
   /**
    * The standings of these field rows, of any events, in one read (#3284): what overrides of a
    * field row's place read. A row with no standing yet has none in the answer; none for no rows.
+   * Don't use for: an event's whole standings (`findStandings`).
    */
   findStandingsOfRows(sportEventParticipantIds: readonly string[]): Promise<FieldStanding[]>;
   /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */
@@ -163,11 +185,30 @@ export interface FieldGameRepository {
    */
   findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]>;
   /**
-   * Each of the events' rounds that has a FIELD Game, by event then round number (#3700): its Game 1,
-   * the Game's status and the round's slot. A round never played has none until a result or a
-   * call-off creates it. One statement however many events.
+   * The rounds whose FIELD Game 1 these are, by round number, in one statement however many (#3700):
+   * what a feed's write decides each standing override of a round's status against. A Game that is no
+   * round's FIELD Game (a bracket's) is left out; none for no ids.
+   * Don't use for: what a status settles (`findRoundGamesInSlots`), or one round (`findRoundGame`).
    */
-  findRoundGames(sportEventIds: readonly string[]): Promise<FieldRoundGame[]>;
+  findRoundGamesByIds(gameIds: readonly string[]): Promise<FieldRoundGame[]>;
+  /**
+   * `findRoundGamesByIds` with the Season slot each round is played in, of any events, in one
+   * statement however many: what overrides of Games' statuses show and settle.
+   * Don't use for: a caller that does not read the slot (`findRoundGamesByIds`).
+   */
+  findRoundGamesInSlots(gameIds: readonly string[]): Promise<FieldRoundGameInSlot[]>;
+  /**
+   * One round's FIELD Game, by the round's number (#3700): what a call-off of the round reads. Null
+   * for a round never played, which has none yet, and for a round of head-to-head matches.
+   * Don't use for: a Game known by its id (`findRoundGameById`).
+   */
+  findRoundGame(sportEventId: string, roundNumber: number): Promise<FieldRoundGame | null>;
+  /**
+   * The event's round FIELD Game of this id (#3700): the round an override of a Game's status is
+   * about. Null for a Game that is no round's of the event.
+   * Don't use for: a Game found by its round's number (`findRoundGame`).
+   */
+  findRoundGameById(sportEventId: string, gameId: string): Promise<FieldRoundGame | null>;
   /**
    * All or none, in one transaction and in a fixed number of statements however big the field: a
    * round's Match and Game are created with its first result, and a competitor new to a round gets

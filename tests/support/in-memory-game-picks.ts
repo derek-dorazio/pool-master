@@ -33,7 +33,7 @@ import {
 import { weekRoundSlot, withSlotTiebreakers } from './round-slots';
 import { legacyMatch } from './match-sides';
 import { expectDefined } from './expect-defined';
-import type { EventFieldReads } from '../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { LeaderboardFieldReads } from '../../packages/core-api/src/modules/events/event-field-reader';
 import { fieldReads } from './field-reads';
 import type { InMemoryContestWorld } from './in-memory-contest-world';
 
@@ -158,7 +158,7 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> {
+  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findBySportEvent' | 'findBySportEvents' | 'findResultsBySportEvent' | 'findMovedToSlots'> {
     // Read as the stored rows are once each slot's rule has run (#2048).
     const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
       .filter((match) => sportEventIds.includes(match.sportEventId))
@@ -170,6 +170,7 @@ export class InMemoryGamePicks {
         .flatMap(({ games, ...match }) => games.filter((game) => game.id === gameId).map((game) => ({ match, game })))),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
+      findResultsBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findMovedToSlots: async (ids) => movedToSlotsOf([...this.matches.values()], ids),
     };
   }
@@ -189,8 +190,8 @@ export class InMemoryGamePicks {
    * The event's field as the field service publishes it: only the rows, their teams and their
    * seeds matter here. Nothing is kept, so the shared read is the current one too.
    */
-  fieldService(): EventFieldReads {
-    const listEventParticipants = async (sportEventId: string) => [...this.field.values()]
+  fieldService(): LeaderboardFieldReads {
+    const field = async (sportEventId: string) => [...this.field.values()]
       .filter((row) => row.sportEventId === sportEventId)
       .map((row) => ({
         entry: row,
@@ -200,10 +201,9 @@ export class InMemoryGamePicks {
         standing: null,
         rounds: [],
         fieldResults: [],
-        matches: [],
         affiliatedWithSportLeague: true, holdsSeat: null,
       }));
-    return fieldReads(listEventParticipants);
+    return fieldReads(field);
   }
 
   participantRepo(): Pick<SportLeagueParticipantRepository, 'findByIds'> {
@@ -242,6 +242,14 @@ export class InMemoryGamePicks {
           || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
+      // Mirrors the adapter: every pick of the contest's entries on the games is written, one not named cleared.
+      saveSettled: async ({ contestId, sportEventRoundMatchIds, picks }) => {
+        const settledOf = new Map(picks.map((pick) => [pick.predictionId, pick.settled]));
+        for (const [rowKey, row] of this.predictions) {
+          if (!sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || this.world.entries.get(row.contestEntryId)?.contestId !== contestId) continue;
+          this.predictions.set(rowKey, { ...row, settled: settledOf.get(row.id) ?? null });
+        }
+      },
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
@@ -296,6 +304,7 @@ export class InMemoryGamePicks {
             ...save,
             pickedAt: when,
             void: null,
+            settled: existing?.settled ?? null,
             createdAt: existing?.createdAt ?? when,
             updatedAt: when,
           });

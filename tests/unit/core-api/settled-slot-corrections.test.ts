@@ -27,7 +27,7 @@ function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[
         return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, sportEventRoundMatchGameId: id })));
       },
     },
-    slots: { findBySportEvents: (sportEventIds) => { reads.push(...sportEventIds); return Promise.resolve(slots); } },
+    slots: { findSlots: (asked) => { reads.push(...asked.map((each) => `${each.sportEventId}:${each.seasonSlotId}`)); return Promise.resolve(slots.filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId))); } },
     findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
   });
   return { step, reads, raised, logger };
@@ -39,7 +39,7 @@ describe('SettledSlotCorrections', () => {
 
     await step.raiseIfSettled('event-1', ['week-1', 'week-1', 'week-3']);
 
-    expect(reads).toEqual(['event-1']);
+    expect(reads).toEqual(['event-1:week-1', 'event-1:week-3']);
     expect(raised).toEqual([{
       kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
       severity: ProviderSyncFindingSeverity.WARNING,
@@ -61,7 +61,7 @@ describe('SettledSlotCorrections', () => {
     expect([reads, raised.map((raise) => raise.seasonSlotId)]).toEqual([[], ['week-1']]);
 
     await step.raiseIfSettled('event-1', ['week-1', 'week-2'], [], asked);
-    expect([reads, raised.map((raise) => raise.seasonSlotId)]).toEqual([['event-1'], ['week-1', 'week-1', 'week-2']]);
+    expect([reads, raised.map((raise) => raise.seasonSlotId)]).toEqual([['event-1:week-1', 'event-1:week-2'], ['week-1', 'week-1', 'week-2']]);
   });
 
   it('raises by the asked settled slots of a change to a Game when the asked Games are the changed ones, and reads again when they differ (#3731)', async () => {
@@ -80,7 +80,7 @@ describe('SettledSlotCorrections', () => {
 
     await step.raiseIfSettled('event-1', ['week-1']);
 
-    expect(reads).toEqual(['event-1']);
+    expect(reads).toEqual(['event-1:week-1']);
     expect(raised).toEqual([]);
   });
 
@@ -89,7 +89,7 @@ describe('SettledSlotCorrections', () => {
 
     await step.raiseIfSettled('event-1', [], [{ id: 'game-3', seasonSlotId: 'finals' }, { id: 'game-4', seasonSlotId: 'finals' }]);
 
-    expect(reads).toEqual(['squares:game-3,game-4:COMPLETED', 'event-1']);
+    expect(reads).toEqual(['squares:game-3,game-4:COMPLETED', 'event-1:finals']);
     expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'finals' })]);
   });
 
@@ -114,7 +114,7 @@ describe('SettledSlotCorrections', () => {
   it('stops before the write when the raise fails, so the failure reaches the writer', async () => {
     const step = new SettledSlotCorrections({
       contests: { findSquaresOnGames: () => Promise.resolve([]) },
-      slots: { findBySportEvents: () => Promise.resolve([slot('week-1', SeasonSlotStatus.COMPLETED)]) },
+      slots: { findSlots: () => Promise.resolve([slot('week-1', SeasonSlotStatus.COMPLETED)]) },
       findings: { raise: () => Promise.reject(new Error('findings write failed')) },
     });
 
@@ -129,12 +129,12 @@ describe('settledSlotsOf, many changes at once (#3349)', () => {
     const slots = [slot('week-1', SeasonSlotStatus.COMPLETED), { ...slot('week-2', SeasonSlotStatus.IN_PROGRESS), sportEventId: 'event-2' }];
     const deps = {
       contests: { findSquaresOnGames: (gameIds: readonly string[]) => { reads.push('squares'); return Promise.resolve(gameIds.filter((id) => settledSquaresGameIds.includes(id)).map((id) => ({ id: `contest-on-${id}`, sportEventRoundMatchGameId: id }))); } },
-      slots: { findBySportEvents: (ids: readonly string[]) => { reads.push(`slots:${ids.join(',')}`); return Promise.resolve(slots.filter((each) => ids.includes(each.sportEventId))); } },
+      slots: { findSlots: (asked: ReadonlyArray<{ sportEventId: string; seasonSlotId: string }>) => { reads.push(`slots:${asked.map((each) => `${each.sportEventId}/${each.seasonSlotId}`).join(',')}`); return Promise.resolve(slots.filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId))); } },
     };
     return { deps, reads };
   }
 
-  it('answers each change\'s settled slots in its own order across events, in one read of the squares contests and one of the events\' slots', async () => {
+  it('answers each change\'s settled slots in its own order across events, in one read of the squares contests and one of the slots named', async () => {
     const { deps, reads } = reading(['game-2']);
 
     const settled = await settledSlotsOf(deps, [
@@ -144,7 +144,7 @@ describe('settledSlotsOf, many changes at once (#3349)', () => {
     ]);
 
     expect(settled.map((slots) => slots.map((each) => each.seasonSlotId))).toEqual([['week-1'], ['week-2'], []]);
-    expect(reads).toEqual(['squares', 'slots:event-1,event-2']);
+    expect(reads).toEqual(['squares', 'slots:event-1/week-1,event-2/week-2']);
   });
 
   it('reads nothing when no change names a slot or a Game, and no slots when no named Game had a squares contest settle and no slot is named', async () => {

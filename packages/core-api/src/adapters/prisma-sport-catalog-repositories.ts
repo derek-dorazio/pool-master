@@ -28,6 +28,11 @@ import type {
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
   FieldRowLink,
+  PickSheetFieldRow,
+  SportEventPickTiming,
+  PickSheetRowsQuery,
+  DrawFieldRow,
+  CheapestOpenRowsQuery,
   FedFieldRow,
   FedFieldWrite,
   FieldSyncTarget,
@@ -36,6 +41,10 @@ import type {
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventParticipantView,
+  ScoringFieldRow,
+  RoundProgressRow,
+  BracketTeam,
+  FieldTeam,
   FieldReadEvent,
   FieldGameResultView,
   SportEventAtProviderId,
@@ -72,6 +81,7 @@ import type {
   SportRepository,
   TierAssignment,
   HandTierPlacement,
+  RowValuation,
   ValuationTierKeyAndPrice,
   ValuedSlot,
   EventSlotStartTiming,
@@ -99,13 +109,13 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
-import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
+import { GAME_SIDE_RESULTS_INCLUDE, toGameSideResult } from './prisma-match-repositories';
 import { mapToSportLeagueParticipant } from './prisma-sport-league-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
 import { FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderCodeOf, syncProviderNameOf, eventSyncRowsOf, NAMED_AT_OUR_KEYS_COUNT, nameableAtOurKeys, type SyncProviderRow, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
@@ -526,6 +536,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
       const row = await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id }, include: SPORT_EVENT_INCLUDE });
       return row ? toSportEvent(row) : null;
     });
+  }
+
+  async findPickTiming(id: string): Promise<SportEventPickTiming | null> {
+    const row = await this.prisma.sportEvent.findUnique({ where: { id }, select: { id: true, status: true, startDate: true } });
+    return row ? { id: row.id, status: row.status, startDate: row.startDate } : null;
   }
 
   async findByIds(ids: readonly string[]): Promise<SportEvent[]> {
@@ -1435,6 +1450,16 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
     return rows.map(toSportEventRound);
   }
 
+  async findByNumber(sportEventId: string, roundNumber: number): Promise<SportEventRound | null> {
+    const row = await this.prisma.sportEventRound.findUnique({ where: { sportEventId_roundNumber: { sportEventId, roundNumber } }, include: ROUND_SLOT_INCLUDE });
+    return row === null ? null : toSportEventRound(row);
+  }
+
+  async findIdByNumber(sportEventId: string, roundNumber: number): Promise<string | null> {
+    const row = await this.prisma.sportEventRound.findUnique({ where: { sportEventId_roundNumber: { sportEventId, roundNumber } }, select: { id: true } });
+    return row?.id ?? null;
+  }
+
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventRound.findMany({
@@ -1546,31 +1571,51 @@ const BUILT_SET_SELECT = { platformTierProfileId: true, platformPricingProfileId
  * The events whose FIELD matches a field read looks up (#2227): those with a slot played as a
  * FIELD. A head-to-head event has none, so its read skips the lookup.
  */
-function fieldPlayingEventIds(events: readonly FieldReadEvent[]): string[] {
+function fieldPlayingEventIds(events: readonly Pick<FieldReadEvent, 'sportEventId' | 'playsField'>[]): string[] {
   return events.filter((event) => event.playsField).map((event) => event.sportEventId);
 }
 
 /**
- * Everything a field row is read with (#1163). Prisma 6 reads each relation with its own
+ * What a field row is read with (#1163): its participant, its valuations and its standing, for a
+ * screen or a score that shows the event's field. Prisma 6 reads each relation with its own
  * statement on one connection, so the whole field is a handful of sequential queries; empty
- * relations return nothing.
+ * relations return nothing. A row's side results in FIELD Games are read by `readFieldResults`.
+ *
+ * Don't use for: a team's games or scores, which no field read loads (use the match repository's
+ * `findResultsBySportEvent`, once for the event).
  */
-function fieldRowInclude(fieldMatchIds: readonly string[]) {
-  return {
-    participant: true,
-    // Its valuation in each slot's set, and its event's slots as the tier-set rule reads them, in the
-    // same query: a field row is read with its tier-set slot's (#2044). With each valuation, the
-    // standing overrides holding its tier or price by hand (#3287), one more statement for the field.
-    valuations: { include: { adminOverrides: { where: { status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] } }, select: { id: true, fact: true } } } },
-    sportEvent: { select: { status: true, slots: { select: { id: true, seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT }, ...BUILT_SET_SELECT } } } },
-    standing: true,
-    // FIELD matches (a golf round, a race) name every runner: their side results are read by
-    // `readFieldResults`, the row's own only, rather than each match whole for every row.
-    matchSides: { where: { sportEventRoundMatchId: { notIn: [...fieldMatchIds] } }, select: { match: { include: MATCH_INCLUDE } } },
-  } satisfies Prisma.SportEventParticipantInclude;
+const FIELD_ROW_INCLUDE = {
+  participant: true,
+  // Its valuation in each slot's set, of which the row shows its tier-set slot's (#2044). With each
+  // valuation, the standing overrides holding its tier or price by hand (#3287), one more statement
+  // for the field.
+  valuations: { include: { adminOverrides: { where: { status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] } }, select: { id: true, fact: true } } } },
+  standing: true,
+} satisfies Prisma.SportEventParticipantInclude;
+
+type FieldRow = Prisma.SportEventParticipantGetPayload<{ include: typeof FIELD_ROW_INCLUDE }>;
+
+/**
+ * An event as the tier-set rule reads it, to say which slot's set values its field rows: its status
+ * and its slots. A read of a whole field reads the event once with its rows under it, never the
+ * event again with each row (#3985).
+ */
+const FIELD_EVENT_SELECT = { id: true, status: true, slots: { select: { id: true, seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT }, ...BUILT_SET_SELECT } } } as const satisfies Prisma.SportEventSelect;
+
+type FieldEventRow = Prisma.SportEventGetPayload<{ select: typeof FIELD_EVENT_SELECT }>;
+
+/** An event read once with its field's rows under it, in field order. */
+const EVENT_FIELD_SELECT = { ...FIELD_EVENT_SELECT, sportEventParticipants: { where: FIELD_ROWS, include: FIELD_ROW_INCLUDE, orderBy: FIELD_ORDER } } satisfies Prisma.SportEventSelect;
+
+/** The event slot whose set values the event's field rows (`chooseTierSetSlot`); undefined for an event covering no slot. */
+function tierSetSlotIdOf(event: FieldEventRow): string | undefined {
+  return chooseTierSetSlot(inPlayOrder(event.slots), event)?.row.id;
 }
 
-type FieldRow = Prisma.SportEventParticipantGetPayload<{ include: ReturnType<typeof fieldRowInclude> }>;
+/** The event slot played in `seasonSlotId`; undefined when the event covers no such slot. */
+function eventSlotIdOf(event: FieldEventRow, seasonSlotId: string): string | undefined {
+  return event.slots.find((slot) => slot.seasonSlot.id === seasonSlotId)?.id;
+}
 
 /**
  * The rows' side results in their events' FIELD Games (#2008), in one read, by field row and in
@@ -1608,18 +1653,14 @@ async function readFieldResults(db: Db, fieldMatchIds: readonly string[], sportE
 
 /**
  * A field row, flagged when its participant belongs to `sportLeagueId`, its event's, with its
- * valuation in its event's tier-set slot's set (`chooseTierSetSlot`), or in the set of the slot
- * played in `seasonSlotId`.
+ * valuation in the set of the event slot `valuingSlotId`, and none when that is undefined.
  */
-function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: ReadonlyMap<string, FieldGameResultView[]>, seated: ReadonlyMap<string, ReadonlySet<string>>, seasonSlotId?: string): SportEventParticipantView {
-  const { participant, valuations, sportEvent, standing, matchSides, ...entry } = row;
-  const tierSetSlotId = seasonSlotId === undefined
-    ? chooseTierSetSlot(inPlayOrder(sportEvent.slots), sportEvent)?.row.id
-    : sportEvent.slots.find((slot) => slot.seasonSlot.id === seasonSlotId)?.id;
+function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: ReadonlyMap<string, FieldGameResultView[]>, seated: ReadonlyMap<string, ReadonlySet<string>>, valuingSlotId: string | undefined): SportEventParticipantView {
+  const { participant, valuations, standing, ...entry } = row;
   return {
     entry: toSportEventParticipant(entry),
     participant: mapToSportLeagueParticipant(participant),
-    ...valuationWithHandValues(valuations.find((valuation) => valuation.sportEventSlotId === tierSetSlotId)),
+    ...valuationWithHandValues(valuations.find((valuation) => valuation.sportEventSlotId === valuingSlotId)),
     standing: standing
       ? {
         id: standing.id,
@@ -1635,18 +1676,27 @@ function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: Readonly
       }
       : null,
     fieldResults: fieldResults.get(row.id) ?? [],
-    matches: matchSides
-      .map((side) => toSportEventRoundMatch(side.match))
-      .sort(compareMatchPlaces),
     affiliatedWithSportLeague: participant.sportLeagueId === sportLeagueId,
     holdsSeat: seated.get(row.sportEventId)?.has(row.participantId) ?? null,
   };
 }
 
-/**
- * A field read's rows with seated events' seeds from their seats, in field order: by event as
- * read, then seed, unseeded last; rows of one seed keep the read's order (by name).
- */
+/** The columns scoring reads of a row picked from (`ScoringFieldRow`). */
+const SCORING_ROW_SELECT = {
+  id: true, sportEventId: true, participantId: true, status: true, seedNumber: true,
+  participant: { select: { id: true, name: true } },
+  standing: { select: { position: true, status: true, scoreToPar: true, asOf: true } },
+} as const satisfies Prisma.SportEventParticipantSelect;
+
+/** A row as scoring reads it, with its own FIELD results and whether its team holds a Season seat. */
+function toScoringRow(
+  { participant, standing, seedNumber, ...entry }: Prisma.SportEventParticipantGetPayload<{ select: typeof SCORING_ROW_SELECT }>,
+  fieldResults: FieldGameResultView[],
+  holdsSeat: boolean | null,
+): ScoringFieldRow {
+  return { entry: { ...entry, seedNumber: seedNumber ?? undefined }, participant, standing, fieldResults, holdsSeat };
+}
+
 /** A field read's seats as the two maps its rows read: each seated event's seeds, and its seated teams. */
 function seedsAndSeated(seats: ReadonlyMap<string, EventSeatTeams>) {
   return {
@@ -1655,6 +1705,10 @@ function seedsAndSeated(seats: ReadonlyMap<string, EventSeatTeams>) {
   };
 }
 
+/**
+ * A field read's rows with seated events' seeds from their seats, in field order: by event as
+ * read, then seed, unseeded last; rows of one seed keep the read's order (by name).
+ */
 function inSeatSeedOrder<T extends { sportEventId: string; participantId: string; seedNumber: number | null }>(rows: readonly T[], seatSeeds: ReadonlyMap<string, ReadonlyMap<string, number>>): T[] {
   const seeded = rows.map((row) => seededBySeat(row, seatSeeds));
   if (seatSeeds.size === 0) return seeded;
@@ -1686,11 +1740,30 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return row ? toSportEventParticipant(seededBySeat(row, await readSeatSeeds(this.prisma, [row.sportEventId]))) : null;
   }
 
+  async findSportEventIdOf(id: string): Promise<string | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id }, select: { sportEventId: true } });
+    return row?.sportEventId ?? null;
+  }
+
+  async findOnField(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id: sportEventParticipantId, sportEventId, ...FIELD_ROWS } });
+    return row === null ? null : toSportEventParticipant(seededBySeat(row, await readSeatSeeds(this.prisma, [sportEventId])));
+  }
+
+  async findFieldRowStatus(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantStatus | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id: sportEventParticipantId, sportEventId, ...FIELD_ROWS }, select: { status: true } });
+    return row?.status ?? null;
+  }
+
   async findByIds(ids: readonly string[]): Promise<SportEventParticipant[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.sportEventParticipant.findMany({ where: { id: { in: [...ids] } } });
     const seatSeeds = await readSeatSeeds(this.prisma, [...new Set(rows.map((row) => row.sportEventId))]);
     return rows.map((row) => toSportEventParticipant(seededBySeat(row, seatSeeds)));
+  }
+
+  async findDrawRows(sportEventId: string): Promise<DrawFieldRow[]> {
+    return this.prisma.sportEventParticipant.findMany({ where: { sportEventId, ...FIELD_ROWS }, select: { id: true, participantId: true, status: true } });
   }
 
   async findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]> {
@@ -1723,69 +1796,183 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return inSeatSeedOrder(rows, await readSeatSeeds(this.prisma, sportEventIds)).map(toSportEventParticipant);
   }
 
-  async findFieldForEvent(event: FieldReadEvent, seasonSlotId?: string): Promise<SportEventParticipantView[]> {
+  async findFieldForEvent(event: FieldReadEvent): Promise<SportEventParticipantView[]> {
+    return this.valuedField(event, tierSetSlotIdOf);
+  }
+
+  async findSlotField(event: FieldReadEvent, seasonSlotId: string): Promise<SportEventParticipantView[]> {
+    return this.valuedField(event, (fieldEvent) => eventSlotIdOf(fieldEvent, seasonSlotId));
+  }
+
+  /** The event's whole field rows, valued in the set of the slot `valuingSlotOf` names. */
+  private async valuedField(event: FieldReadEvent, valuingSlotOf: (fieldEvent: FieldEventRow) => string | undefined): Promise<SportEventParticipantView[]> {
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds([event]));
-    const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: event.sportEventId, ...FIELD_ROWS },
-      include: fieldRowInclude(fieldMatchIds),
-      orderBy: FIELD_ORDER,
-    });
+    const fieldEvent = await this.prisma.sportEvent.findUnique({ where: { id: event.sportEventId }, select: EVENT_FIELD_SELECT });
+    if (fieldEvent === null) return [];
     // The seated teams are the seat seeds' own remembered read: no statement more.
     const [fieldResults, seats] = await Promise.all([
-      readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id)),
+      readFieldResults(this.prisma, fieldMatchIds, fieldEvent.sportEventParticipants.map((row) => row.id)),
       readEventSeats(this.prisma, [event.sportEventId]),
     ]);
     const { seatSeeds, seated } = seedsAndSeated(seats);
-    return inSeatSeedOrder(rows, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seated, seasonSlotId));
+    const valuingSlotId = valuingSlotOf(fieldEvent);
+    return inSeatSeedOrder(fieldEvent.sportEventParticipants, seatSeeds).map((row) => toFieldRow(row, event.sportLeagueId, fieldResults, seated, valuingSlotId));
   }
 
   async findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
-    const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: event.sportEventId, teamSportEventParticipantId: { not: null } },
-      include: fieldRowInclude([]),
+    const fieldEvent = await this.prisma.sportEvent.findUnique({
+      where: { id: event.sportEventId },
+      select: { ...FIELD_EVENT_SELECT, sportEventParticipants: { where: { teamSportEventParticipantId: { not: null } }, include: FIELD_ROW_INCLUDE } },
     });
+    if (fieldEvent === null) return [];
+    const rows = fieldEvent.sportEventParticipants;
     // The set the contest picks from: the first covered slot any player row is valued in. A player
     // row is valued only in player sets, so any valuation of it is one.
     const valuedSlotIds = new Set(rows.flatMap((row) => row.valuations.map((valuation) => valuation.sportEventSlotId)));
-    const eventSlots = rows.at(0)?.sportEvent.slots ?? [];
-    const setSeasonSlotId = coveredSeasonSlotIds.find((seasonSlotId) => eventSlots.some((slot) => slot.seasonSlot.id === seasonSlotId && valuedSlotIds.has(slot.id)));
-    return rows.map((row) => (setSeasonSlotId === undefined
-      ? { ...toFieldRow(row, event.sportLeagueId, new Map(), new Map()), valuation: null, handValues: NO_HAND_VALUES }
-      : toFieldRow(row, event.sportLeagueId, new Map(), new Map(), setSeasonSlotId)));
+    const setSlotId = coveredSeasonSlotIds
+      .map((seasonSlotId) => eventSlotIdOf(fieldEvent, seasonSlotId))
+      .find((slotId) => slotId !== undefined && valuedSlotIds.has(slotId));
+    return rows.map((row) => toFieldRow(row, event.sportLeagueId, new Map(), new Map(), setSlotId));
   }
 
   async findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]> {
     if (events.length === 0) return [];
+    const sportEventIds = events.map((event) => event.sportEventId);
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds(events));
-    const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: events.map((event) => event.sportEventId) }, ...FIELD_ROWS },
-      include: fieldRowInclude(fieldMatchIds),
-      orderBy: FIELD_ORDER,
-    });
+    const fieldEvents = new Map((await this.prisma.sportEvent.findMany({ where: { id: { in: sportEventIds } }, select: EVENT_FIELD_SELECT })).map((row) => [row.id, row]));
     const [fieldResults, seats] = await Promise.all([
-      readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id)),
-      readEventSeats(this.prisma, events.map((event) => event.sportEventId)),
+      readFieldResults(this.prisma, fieldMatchIds, [...fieldEvents.values()].flatMap((fieldEvent) => fieldEvent.sportEventParticipants.map((row) => row.id))),
+      readEventSeats(this.prisma, sportEventIds),
     ]);
     const { seatSeeds, seated } = seedsAndSeated(seats);
-    const seeded = inSeatSeedOrder(rows, seatSeeds);
-    return events.flatMap(({ sportEventId, sportLeagueId }) => seeded
-      .filter((row) => row.sportEventId === sportEventId)
-      .map((row) => toFieldRow(row, sportLeagueId, fieldResults, seated)));
+    return events.flatMap(({ sportEventId, sportLeagueId }) => {
+      const fieldEvent = fieldEvents.get(sportEventId);
+      if (fieldEvent === undefined) return [];
+      const valuingSlotId = tierSetSlotIdOf(fieldEvent);
+      return inSeatSeedOrder(fieldEvent.sportEventParticipants, seatSeeds).map((row) => toFieldRow(row, sportLeagueId, fieldResults, seated, valuingSlotId));
+    });
+  }
+
+  async findScoringFields(events: readonly Pick<FieldReadEvent, 'sportEventId' | 'playsField'>[]): Promise<ScoringFieldRow[]> {
+    if (events.length === 0) return [];
+    const sportEventIds = events.map((event) => event.sportEventId);
+    const [fieldMatchIds, rows, seats] = await Promise.all([
+      readFieldMatchIds(this.prisma, fieldPlayingEventIds(events)),
+      this.prisma.sportEventParticipant.findMany({ where: { sportEventId: { in: sportEventIds }, ...FIELD_ROWS }, select: SCORING_ROW_SELECT, orderBy: FIELD_ORDER }),
+      readEventSeats(this.prisma, sportEventIds),
+    ]);
+    const fieldResults = await readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id));
+    const { seatSeeds, seated } = seedsAndSeated(seats);
+    const eventOrder = new Map(sportEventIds.map((sportEventId, index) => [sportEventId, index]));
+    const inEventOrder = [...rows].sort((left, right) => (eventOrder.get(left.sportEventId) ?? 0) - (eventOrder.get(right.sportEventId) ?? 0));
+    return inSeatSeedOrder(inEventOrder, seatSeeds).map((row) => toScoringRow(row, fieldResults.get(row.id) ?? [], seated.get(row.sportEventId)?.has(row.participantId) ?? null));
+  }
+
+  async findScoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]> {
+    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, teamSportEventParticipantId: { not: null } }, select: SCORING_ROW_SELECT });
+    // A player row plays no match of its own and holds no seat: its team does.
+    return rows.map((row) => toScoringRow(row, [], null));
+  }
+
+  async findRoundProgress(event: Pick<FieldReadEvent, 'sportEventId' | 'playsField'>): Promise<RoundProgressRow[]> {
+    const [fieldMatchIds, rows] = await Promise.all([
+      readFieldMatchIds(this.prisma, fieldPlayingEventIds([event])),
+      this.prisma.sportEventParticipant.findMany({ where: { sportEventId: event.sportEventId, ...FIELD_ROWS }, select: { id: true, status: true, standing: { select: { status: true } } } }),
+    ]);
+    const fieldResults = await readFieldResults(this.prisma, fieldMatchIds, rows.map((row) => row.id));
+    return rows.map(({ standing, ...entry }) => ({ entry, standing, fieldResults: fieldResults.get(entry.id) ?? [] }));
+  }
+
+  async findBracketTeams(sportEventIds: readonly string[]): Promise<BracketTeam[]> {
+    if (sportEventIds.length === 0) return [];
+    const [rows, seatSeeds] = await Promise.all([
+      this.prisma.sportEventParticipant.findMany({
+        where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
+        select: { id: true, sportEventId: true, participantId: true, status: true, seedNumber: true, participant: { select: { name: true } } },
+        orderBy: [{ sportEventId: 'asc' }, ...FIELD_ORDER],
+      }),
+      readSeatSeeds(this.prisma, sportEventIds),
+    ]);
+    return inSeatSeedOrder(rows, seatSeeds).map(({ participant, seedNumber, ...row }) => ({ ...row, seedNumber: seedNumber ?? undefined, name: participant.name }));
+  }
+
+  async findFieldTeams(sportEventId: string): Promise<FieldTeam[] | null> {
+    const event = await this.prisma.sportEvent.findUnique({
+      where: { id: sportEventId },
+      select: { sportEventParticipants: { where: FIELD_ROWS, select: { id: true, participant: { select: { id: true, name: true, shortName: true } } }, orderBy: { participant: { name: 'asc' } } } },
+    });
+    return event === null ? null : event.sportEventParticipants.map(({ participant, ...row }) => ({ ...row, participant: { ...participant, shortName: participant.shortName ?? undefined } }));
   }
 
   async findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null> {
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds([event]));
-    const row = await this.prisma.sportEventParticipant.findUnique({
+    const found = await this.prisma.sportEventParticipant.findUnique({
       where: { id: sportEventParticipantId, sportEventId: event.sportEventId, ...FIELD_ROWS },
-      include: fieldRowInclude(fieldMatchIds),
+      include: { ...FIELD_ROW_INCLUDE, sportEvent: { select: FIELD_EVENT_SELECT } },
     });
-    if (row === null) return null;
+    if (found === null) return null;
+    const { sportEvent, ...row } = found;
     const [fieldResults, seats] = await Promise.all([
       readFieldResults(this.prisma, fieldMatchIds, [row.id]),
       readEventSeats(this.prisma, [event.sportEventId]),
     ]);
     const { seatSeeds, seated } = seedsAndSeated(seats);
-    return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults, seated);
+    return toFieldRow(seededBySeat(row, seatSeeds), event.sportLeagueId, fieldResults, seated, tierSetSlotIdOf(sportEvent));
+  }
+
+  async findPickSheetRows({ sportEventId, setKind, sportEventSlotId, ids }: PickSheetRowsQuery): Promise<PickSheetFieldRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.sportEventParticipant.findMany({
+      relationLoadStrategy: 'join',
+      // The set's own rows: an event's player rows for a PLAYER set, its team rows otherwise.
+      where: { id: { in: [...ids] }, sportEventId, ...(setKind === TierSetKind.PLAYER ? { teamSportEventParticipantId: { not: null } } : FIELD_ROWS) },
+      select: {
+        id: true,
+        participantId: true,
+        status: true,
+        // A row has at most one valuation per slot and set kind; with no slot there is none to read.
+        valuations: {
+          where: { sportEventSlotId: sportEventSlotId ?? { in: [] }, setKind },
+          select: { sportEventSlotTierId: true, price: true },
+          take: 1,
+        },
+      },
+    });
+    return rows.map((row) => {
+      const valuation = row.valuations.at(0);
+      return {
+        id: row.id,
+        participantId: row.participantId,
+        status: row.status,
+        valuation: valuation === undefined ? null : {
+          sportEventSlotTierId: valuation.sportEventSlotTierId,
+          price: valuation.price === null ? null : Number(valuation.price),
+        },
+      };
+    });
+  }
+
+  async findCheapestOpenRows({ sportEventId, setKind, sportEventSlotId, excludingIds, limit }: CheapestOpenRowsQuery): Promise<PickSheetFieldRow[]> {
+    if (sportEventSlotId === null || limit <= 0) return [];
+    const valuations = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      relationLoadStrategy: 'join',
+      where: {
+        sportEventSlotId,
+        setKind,
+        price: { not: null },
+        // The set's own rows: an event's player rows for a PLAYER set, its team rows otherwise.
+        sportEventParticipant: { sportEventId, status: IN_FIELD_STATUS, id: { notIn: [...excludingIds] }, ...(setKind === TierSetKind.PLAYER ? { teamSportEventParticipantId: { not: null } } : FIELD_ROWS) },
+      },
+      orderBy: [{ price: 'asc' }, { sportEventParticipantId: 'asc' }],
+      take: limit,
+      select: { sportEventSlotTierId: true, price: true, sportEventParticipant: { select: { id: true, participantId: true, status: true } } },
+    });
+    return valuations.map((valuation) => ({
+      id: valuation.sportEventParticipant.id,
+      participantId: valuation.sportEventParticipant.participantId,
+      status: valuation.sportEventParticipant.status,
+      valuation: { sportEventSlotTierId: valuation.sportEventSlotTierId, price: valuation.price === null ? null : Number(valuation.price) },
+    }));
   }
 
   async countDistinctParticipants(sportEventIds: readonly string[]): Promise<number> {
@@ -2095,6 +2282,12 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     return rows.map(toTier);
   }
 
+  async findByKeys(sportEventSlotId: string, setKind: TierSetKind, tierKeys: readonly string[]): Promise<SportEventSlotTier[]> {
+    if (tierKeys.length === 0) return [];
+    const rows = await this.prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId, setKind, tierKey: { in: [...tierKeys] } }, orderBy: { tierNumber: 'asc' } });
+    return rows.map(toTier);
+  }
+
   async findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotTier[]> {
     if (sportEventSlotIds.length === 0) return [];
     // Read once per request: a contest's rules check and its reply both ask for the same slots'
@@ -2188,6 +2381,17 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
     return rows.map(toValuation);
   }
 
+  async findLastPlaces(sportEventSlotTierIds: readonly string[], exceptRowIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    if (sportEventSlotTierIds.length === 0) return new Map();
+    const tiers = await this.prisma.sportEventSlotParticipantValuation.groupBy({
+      by: ['sportEventSlotTierId'],
+      where: { sportEventSlotTierId: { in: [...sportEventSlotTierIds] }, sportEventParticipantId: { notIn: [...exceptRowIds] } },
+      _max: { tierOrderIndex: true },
+      orderBy: { sportEventSlotTierId: 'asc' },
+    });
+    return new Map(tiers.flatMap(({ sportEventSlotTierId, _max: { tierOrderIndex } }) => (sportEventSlotTierId === null || tierOrderIndex === null ? [] : [[sportEventSlotTierId, tierOrderIndex] as const])));
+  }
+
   async findSeasonPoolSets(sportEventSlotIds: readonly string[]): Promise<Map<string, SeasonPoolSet>> {
     if (sportEventSlotIds.length === 0) return new Map();
     const slotIds = [...sportEventSlotIds];
@@ -2234,6 +2438,25 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       relationLoadStrategy: 'join',
     });
     return rows.map((row) => ({ id: row.id, tierKey: row.tier?.tierKey ?? null, price: row.price === null ? null : Number(row.price) }));
+  }
+
+  async findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]> {
+    if (sportEventParticipantIds.length === 0) return [];
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId, setKind, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: { id: true, sportEventParticipantId: true, price: true, tier: { select: { tierKey: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(({ id, sportEventParticipantId, price, tier }) => ({ id, sportEventParticipantId, tierKey: tier?.tierKey ?? null, price: price === null ? null : Number(price) }));
+  }
+
+  async findIdsOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (sportEventParticipantIds.length === 0) return new Map();
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId, setKind, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: { id: true, sportEventParticipantId: true },
+    });
+    return new Map(rows.map((row) => [row.sportEventParticipantId, row.id]));
   }
 
   async assignTiers(slot: ValuedSlot, placements: readonly HandTierPlacement[]): Promise<void> {

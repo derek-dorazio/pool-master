@@ -138,7 +138,7 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   entries: Pick<ContestEntryRepository, 'findByContest'>;
   /** A roster draft's picks, for its progress. */
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesInEvent'>;
+  picks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
@@ -468,8 +468,7 @@ export class EntryReminders {
       case ContestType.TIERED:
       case ContestType.CLUTCH_CARD:
       case ContestType.BUDGET_PICK: {
-        const picks = await this.deps.picks.findByEntriesInEvent(ids, sportEvent.id, due.pool);
-        made = countBy(picks.map((pick) => pick.entryId));
+        made = await this.deps.picks.countByEntriesInEvent(ids, sportEvent.id, due.pool);
         // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
         of = rules.contestType === ContestType.BUDGET_PICK
           ? rules.rosterSize

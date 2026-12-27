@@ -47,6 +47,12 @@ export interface SelectionParticipant {
   isAvailable: boolean;
 }
 
+/**
+ * A field row as a pick change checks it (#3973): what the engines' tier check, the budget cap and
+ * the cheapest open fill read, and no name, ranking or seed. A `SelectionParticipant` is one.
+ */
+export type PickSheetParticipant = Pick<SelectionParticipant, 'sportEventParticipantId' | 'participantId' | 'status' | 'price' | 'tierNumber' | 'isAvailable'>;
+
 /** One field row's effective tier and price, keyed by `sportEventParticipantId`. */
 export interface ParticipantValuation {
   tierNumber: number | null;

@@ -3,10 +3,13 @@ import { describe, it } from 'node:test';
 
 import ts from 'typescript';
 
+import { answerUsesReport, collectAnswerUses, showAnswerUses, summarizeAnswerUses } from './answer-uses.mjs';
 import { findFirstWithoutOrder } from './find-first.mjs';
+import { findForeignJoins, foreignJoinsReport, modelsWithNoOwner, readModelOwners, readRelations } from './foreign-joins.mjs';
 import { findMultiWrites, WRITE_VERB } from './multi-writes.mjs';
 import { collectPortCalls, portCallsReport, summarize } from './port-calls.mjs';
 import { isTestPath } from './program.mjs';
+import { collectPurposeNotes, purposeNotesReport, sameAnswerGroups } from './purpose-notes.mjs';
 
 /** A program of virtual files under `/repo`, with the standard library. */
 function programOf(files) {
@@ -104,6 +107,123 @@ describe('data-access scan', () => {
     const sites = calls.map((call) => ({ operation: call.expression.name.text, call }));
     assert.equal(findFirstWithoutOrder(sites).length, 1);
     assert.equal(findFirstWithoutOrder(sites)[0].call, calls[0]);
+  });
+
+  describe('what callers read of an answer, and purpose notes', () => {
+    const READS_PORT = '/repo/packages/shared/db/game-ports.ts';
+    const READS_SERVICE = '/repo/packages/core-api/src/modules/games/service.ts';
+    const READS_TEST = '/repo/tests/unit/games.test.ts';
+    const readsProgram = programOf({
+      [READS_PORT]: `export interface Game { id: string; kickoff: Date; scores: { points: number }[]; slotIds: string[]; venue: { name: string } }
+      export interface GameRepository {
+        /** The event's Games with their scores, for settling. Don't use for: kickoff times (\`findTimes\`). */
+        findByEvent(eventId: string): Promise<Game[]>;
+        findTimes(eventId: string): Promise<Game[]>;
+        /** One Game by its id. */
+        findById(id: string): Promise<Game | null>;
+      }`,
+      [READS_SERVICE]: `import type { Game, GameRepository } from '../../../../shared/db/game-ports';
+      const kickoffOf = (game: Game) => game.kickoff;
+      export class GameService {
+        constructor(private readonly games: GameRepository) {}
+        /** The event's total score. */
+        async total(eventId: string) {
+          const games = await this.games.findByEvent(eventId);
+          return games.flatMap((game) => game.scores);
+        }
+        async firstKickoff(eventId: string) {
+          const games = await this.games.findByEvent(eventId);
+          return kickoffOf(games[0]);
+        }
+        async hasGames(eventId: string) {
+          return (await this.games.findByEvent(eventId)).length > 0;
+        }
+        private async hidden() {}
+      }`,
+      [READS_TEST]: `import type { GameRepository } from '../../packages/shared/db/game-ports';
+      declare const games: GameRepository;
+      void games.findByEvent('e').then((rows) => rows[0].venue);`,
+    });
+
+    it('records what each production caller reads of an answer, through a helper it is handed to, and leaves test callers out', () => {
+      const findByEvent = collectAnswerUses(readsProgram, { root: '/repo' }).find((item) => item.key === 'GameRepository.findByEvent');
+      assert.deepEqual(findByEvent.calls.map((call) => [call.caller, call.reads]), [
+        ['GameService.total', ['scores']],
+        ['GameService.firstKickoff', ['#picked', 'kickoff']],
+        ['GameService.hasGames', ['#length']],
+      ]);
+    });
+
+    it('reports a list a caller picks one row from, an answer only counted, and the relations no caller reads apart from the columns', () => {
+      const summary = summarizeAnswerUses(collectAnswerUses(readsProgram, { root: '/repo' }));
+      const findByEvent = summary.find((item) => item.key === 'GameRepository.findByEvent');
+      assert.deepEqual(findByEvent.answer.relations, ['scores', 'venue']);
+      assert.deepEqual(findByEvent.relationsNeverReadDirectly, ['venue']);
+      assert.deepEqual(findByEvent.columnsNeverReadDirectly, ['id', 'slotIds']);
+      assert.deepEqual(findByEvent.pickedFromList.map((call) => call.caller), ['GameService.firstKickoff']);
+      assert.deepEqual(findByEvent.onlyCountedOrTested.map((call) => call.caller), ['GameService.hasGames']);
+      assert.match(answerUsesReport(summary), /A list a caller picks one row from \(1\)\n\n- `GameRepository\.findByEvent`/);
+      assert.match(showAnswerUses(summary, 'findByEvent'), /GameService\.total \(packages\/core-api\/src\/modules\/games\/service\.ts:\d+\): scores/);
+    });
+
+    it('lists the port and public service methods with no doc comment and leaves private ones out', () => {
+      const notes = collectPurposeNotes(readsProgram, { root: '/repo' });
+      assert.deepEqual(notes.filter((method) => !method.hasDoc).map((method) => method.key), ['GameRepository.findTimes', 'GameService.firstKickoff', 'GameService.hasGames']);
+    });
+
+    it('groups reads of one port that answer the same rows when a member has no Don\'t use for line', () => {
+      const groups = sameAnswerGroups(collectPurposeNotes(readsProgram, { root: '/repo' }));
+      assert.deepEqual(groups.map((group) => [group.id, group.members.map((member) => [member.key, member.hasDontUseFor])]), [
+        ['GameRepository -> Game', [['GameRepository.findByEvent', true], ['GameRepository.findTimes', false], ['GameRepository.findById', false]]],
+      ]);
+      assert.match(purposeNotesReport(collectPurposeNotes(readsProgram, { root: '/repo' })), /Port methods with no doc comment \(1\)/);
+    });
+  });
+
+  describe('queries that reach another owner\'s tables', () => {
+    const owners = readModelOwners(`type ModelOwners = EveryModelOnce<{ Game: 'events'; Side: 'events'; Team: 'sportCatalog'; Contest: 'contests'; }>;`);
+    const relations = readRelations(`model Game {\n  id String @id\n  sides Side[]\n  contests Contest[]\n  kickoff DateTime\n}\n\nmodel Side {\n  id String @id\n  team Team @relation(fields: [teamId], references: [id])\n  teamId String\n}\n\nmodel Team {\n  id String @id\n}\n\nmodel Contest {\n  id String @id\n}\n`);
+    const source = ts.createSourceFile('/repo/adapter.ts', `const SIDES = { include: { team: true } } as const;
+      db.game.findMany({ where: { contests: { some: {} } }, include: { sides: SIDES, _count: { select: { contests: true } } } });
+      db.game.findMany({ select: { id: true, sides: true } });
+      db.game.findMany({ include: buildInclude() });`, ts.ScriptTarget.Latest, true);
+    const calls = [];
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && node.expression.getText().startsWith('db.')) calls.push(node);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    const checker = { getSymbolAtLocation: (node) => (node.text === 'SIDES' ? { flags: 0, declarations: [source.statements[0].declarationList.declarations[0]] } : undefined) };
+    const sites = calls.map((call, index) => ({ key: `k${index}`, file: 'packages/core-api/src/adapters/prisma-game-repository.ts', line: index + 1, enclosing: `PrismaGameRepository.read${index}`, model: 'game', call }));
+    const joins = findForeignJoins(checker, sites, owners, relations);
+
+    it('reads each model\'s owner from the ModelOwners table and each relation from the schema', () => {
+      assert.equal(owners.get('Team'), 'sportCatalog');
+      assert.deepEqual([...relations.get('Game')], [['sides', 'Side'], ['contests', 'Contest']]);
+    });
+
+    it('lists a relation followed into another owner\'s model, through a shared include and a count, and leaves a where filter out', () => {
+      assert.deepEqual(joins[0].foreign, [
+        { path: 'sides.team', model: 'Team', owner: 'sportCatalog' },
+        { path: '_count.contests', model: 'Contest', owner: 'contests' },
+      ]);
+    });
+
+    it('lists nothing for a query that stays inside its owner\'s models, and counts an include it could not read', () => {
+      assert.deepEqual(joins[1].foreign, []);
+      assert.equal(joins[2].notFollowed, 1);
+      assert.match(foreignJoinsReport(joins), /could not read \(1\)\n\n- `PrismaGameRepository\.read2`/);
+    });
+  });
+
+  it('says first that the owner table could not be read when the table\'s type is renamed, and says nothing when every model has an owner', () => {
+    const relations = readRelations('model Game {\n  id String @id\n}\n\nmodel Team {\n  id String @id\n}\n');
+    const renamed = readModelOwners(`type OwnersOfModels = EveryModelOnce<{ Game: 'events'; Team: 'sportCatalog'; }>;`);
+    assert.deepEqual(modelsWithNoOwner(renamed, relations), ['Game', 'Team']);
+    assert.match(foreignJoinsReport([], modelsWithNoOwner(renamed, relations)), /tables\n\n.*\n\n### The owner table could not be read in full: 2 model\(s\)[\s\S]*Game, Team/);
+    const read = readModelOwners(`type ModelOwners = EveryModelOnce<{ Game: 'events'; Team: 'sportCatalog'; }>;`);
+    assert.deepEqual(modelsWithNoOwner(read, relations), []);
+    assert.doesNotMatch(foreignJoinsReport([], []), /could not be read in full/);
   });
 
   it('counts tests/, *.test.ts and __tests__ as test code', () => {

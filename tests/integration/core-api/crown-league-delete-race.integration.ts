@@ -60,6 +60,7 @@ async function openCupInInactiveLeague() {
   const crowning = {
     crownedAt: new Date('2026-09-30T12:00:00.000Z'),
     pointsProfileId: STANDARD_PROFILE.id,
+    contests: [],
     standings: teams.map((team, index) => ({
       cupId: cup.id, squadId: team.id, position: index + 1, displayPosition: String(index + 1), points: 1000 - index * 200, wins: index === 0 ? 1 : 0, podiums: 1, contestsCounted: 1,
       trophy: index === 0 ? CupTrophy.CHAMPION : CupTrophy.RUNNER_UP,

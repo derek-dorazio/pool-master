@@ -5,6 +5,7 @@ import { SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
+  PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -46,7 +47,7 @@ function lifecycleCountingSettlements() {
     {
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
-      eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()) }),
+      eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()), games: new PrismaSportEventRoundMatchGameRepository(getAppPrisma()) }),
       findings: integrationSyncFindings(),
       goLiveJobs: queue,
     },

@@ -605,7 +605,6 @@ export function buildSportEventParticipantView(
     handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
     fieldResults: [],
-    matches: [],
     affiliatedWithSportLeague: true, holdsSeat: null,
     ...rest,
   };

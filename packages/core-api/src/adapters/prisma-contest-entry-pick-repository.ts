@@ -186,4 +186,14 @@ export class PrismaContestEntryPickRepository implements ContestEntryPickReposit
     for (const row of [...picks, ...seasonTeamPicks]) counts.set(row.entryId, (counts.get(row.entryId) ?? 0) + row._count.id);
     return counts;
   }
+
+  async countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>> {
+    if (entryIds.length === 0) return new Map();
+    const ofEntries = { entryId: { in: [...entryIds] } };
+    // The pool's one table: an entry holds picks of its contest's pool alone.
+    const rows = pool === RosterPickPool.SEASON_TEAMS
+      ? await this.prisma.contestEntrySeasonTeamPick.groupBy({ by: ['entryId'], where: { ...ofEntries, seasonTeam: { team: { sportEventParticipants: { some: { sportEventId } } } } }, _count: { id: true } })
+      : await this.prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { ...ofEntries, sportEventParticipant: { sportEventId } }, _count: { id: true } });
+    return new Map(rows.map((row) => [row.entryId, row._count.id]));
+  }
 }

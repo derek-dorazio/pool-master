@@ -601,6 +601,20 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(toContestWithCoverage);
   }
 
+  async findLeagueCompletedOneEventContests(leagueId: string, sportEventIds: readonly string[]): Promise<Array<Pick<Contest, 'id' | 'name'>>> {
+    if (sportEventIds.length === 0) return [];
+    return this.prisma.contest.findMany({
+      where: {
+        leagueId,
+        status: ContestStatus.COMPLETED,
+        // Every covered slot on one of the events, and at least one: a contest on that event alone.
+        OR: [...new Set(sportEventIds)].map((sportEventId) => ({ seasonSlots: { some: { seasonSlot: { eventSlot: { sportEventId } } }, every: { seasonSlot: { eventSlot: { sportEventId } } } } })),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true },
+    });
+  }
+
   async findDraftsLockingBy(query: DraftsLockingByQuery): Promise<ContestWithDraw[]> {
     const rows = await this.prisma.contest.findMany({
       where: draftsLockingByWhere(query),

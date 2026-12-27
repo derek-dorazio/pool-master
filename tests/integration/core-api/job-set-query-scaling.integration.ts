@@ -46,7 +46,7 @@ import { integrationChampionship } from '../helpers';
 import { testDomainEvents } from '../../support/domain-events';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
-import { endJobAnswer, integrationContestService, integrationEventFieldCache } from '../helpers';
+import { endJobAnswer, integrationContestService } from '../helpers';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { homePicks, playGames, predictionService, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
@@ -140,7 +140,7 @@ function liveStandings() {
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
   return createLiveStandings(integrationAdapters(), {
     email, jobs: integrationBackgroundJobs().queue, readConfig: integrationEmailConfig, appBaseUrl: 'https://app.example.test', logger,
-    planEntitlements: integrationPlanEntitlements(), leaderboards: integrationContestService(), fieldCache: integrationEventFieldCache,
+    planEntitlements: integrationPlanEntitlements(), leaderboards: integrationContestService(),
   });
 }
 
@@ -182,7 +182,10 @@ function yearReviews() {
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
 const yearCloser = () => calledVia(new ChampionshipYearCloseService({
   years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
-  standings: integrationChampionship(),
+  leagues: integrationAdapters().leagues,
+  pointsProfiles: integrationAdapters().pointsProfiles,
+  championshipProfiles: integrationAdapters().championshipProfiles,
+  cupContests: integrationAdapters().championships,
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => new Date(),
 }), viaJobHandler);

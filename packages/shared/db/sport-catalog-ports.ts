@@ -54,7 +54,6 @@ import type {
   SportConfig,
   SportEvent,
   SportEventContest,
-  SportEventRoundMatchResults,
   SportEventRoundMatchGameSideResult,
   SportEventParticipant,
   SportEventParticipantStanding,
@@ -480,16 +479,29 @@ export interface CoveredProviderEvent {
   status: SportEventStatus;
 }
 
+/** One event's status and start, as a pick change's window check reads them (#3973). */
+export interface SportEventPickTiming {
+  id: string;
+  status: SportEventStatus;
+  startDate: Date | null;
+}
+
 export interface SportEventRepository {
   /**
    * One event with its Season, sport league, sync providers, provider mappings, slot definitions and
    * round schedule. Being retired (#3981), and gains no caller: #3981 adds how the event is fed
    * (`findSyncDetail`) and the narrow reads its other callers need (exists, status and times, scoring
    * family, name and league, Season and slot), and each use moves to one of them.
-   * Don't use for: an event's name (`findLinks`), its feed scope (`findFeedScope`), or where live
-   * scores go (`findLiveScoreTarget`).
+   * Don't use for: an event's name (`findLinks`), its feed scope (`findFeedScope`), where live
+   * scores go (`findLiveScoreTarget`), or whether a pick change on it is still open (`findPickTiming`).
    */
   findById(id: string): Promise<SportEvent | null>;
+  /**
+   * One event's status and start, for the window check of a pick change (#3973): whether picks on
+   * the event are still open. Null for an unknown event. One row, no relations.
+   * Don't use for: anything shown of the event, or its slots, league or providers. Use findById.
+   */
+  findPickTiming(id: string): Promise<SportEventPickTiming | null>;
   /**
    * The event a provider's live scores are written to (#2182), by our id, with what decides whether
    * it takes them now and which scoring family writes them: its status and end, its provider's
@@ -630,20 +642,25 @@ export interface SportEventRepository {
    * league's, whatever loaded it (#3871). A synced slot is never removed.
    */
   deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<void>;
-  /** Event participants per event, for each id asked about (0 where none). */
+  /**
+   * Event participants per event, for each id asked about (0 where none).
+   * Don't use for: the release checks, which count only a slot set's active rows with no tier or
+   * price (`countUntieredActiveParticipants`, `countUnpricedActiveParticipants`).
+   */
   countParticipants(sportEventIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * Active field rows with no tier in one event slot's set (#2044): a root admin's readiness count
    * of the one event they open (#3974). An event can't be released while any remain in its first
    * slot's set (#431). One auto-tiering placed beyond a capped last tier (no tier, but a tier
    * source) is not counted: the league's layout leaves it out (#1844). Don't use for a list of
-   * events: no list shows it.
+   * events: no list shows it. Nor for prices (`countUnpricedActiveParticipants`).
    */
   countUntieredActiveParticipants(slot: ValuedSlot): Promise<number>;
   /**
    * Active field rows with no price in one event slot's set (#2044): a root admin's readiness
    * count of the one event they open (#3974). An event can't be released while any remain in its
-   * first slot's set (#93). Don't use for a list of events: no list shows it.
+   * first slot's set (#93). Don't use for a list of events: no list shows it. Nor for tiers
+   * (`countUntieredActiveParticipants`).
    */
   countUnpricedActiveParticipants(slot: ValuedSlot): Promise<number>;
   /**
@@ -760,6 +777,8 @@ export interface SportEventRepository {
    * - live-only: an `IN_PROGRESS` event only, as the scheduled live-score sweep reads them
    * - due-to-start: with `startedBy`, also a `SCHEDULED` auto-lifecycle event that starts by then
    * Due: an event in play, or a scheduled one starting by the notification's time: the live-score sweep pulls its scores.
+   * Don't use for: a game's notification, which names its events by our ids
+   * (`findNotifiedEventsOfGames`).
    */
   findNotifiedEventsByProviderId(query: ProviderIdNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
@@ -770,6 +789,8 @@ export interface SportEventRepository {
    * - live-only: `IN_PROGRESS` events only
    * - due-to-start: with `startedBy`, also `SCHEDULED` auto-lifecycle events that start by then
    * Due: an event in play, or a scheduled one starting by the notification's time: the live-score sweep pulls its scores.
+   * Don't use for: an event's own notification, which names it by the provider's id
+   * (`findNotifiedEventsByProviderId`).
    */
   findNotifiedEventsOfGames(query: GameNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
@@ -794,9 +815,28 @@ export interface SportEventRoundSchedule {
 export type SportEventRoundCreate = SportEventRoundSchedule & { sportEventId: string; seasonSlotId: string };
 
 export interface SportEventRoundRepository {
-  /** Ordered by round number. */
+  /**
+   * Every round of the event, ordered by round number.
+   * Don't use for: one round the caller can number (`findByNumber`), or several events
+   * (`findBySportEvents`).
+   */
   findBySportEvent(sportEventId: string): Promise<SportEventRound[]>;
-  /** Every round of the events, in one read however many events (#3745): by event, then round number. */
+  /**
+   * The event's round of this number with its slot and schedule: what a score entered for the round
+   * is checked on. Null when the event has no such round.
+   * Don't use for: whether the event has the round, or its id (`findIdByNumber`), or the event's
+   * rounds together (`findBySportEvent`).
+   */
+  findByNumber(sportEventId: string, roundNumber: number): Promise<SportEventRound | null>;
+  /**
+   * The id of the event's round of this number, null when the event has none: what a call-off checks
+   * the round it names by, and what an email about a round is keyed on.
+   */
+  findIdByNumber(sportEventId: string, roundNumber: number): Promise<string | null>;
+  /**
+   * Every round of the events, in one read however many events (#3745): by event, then round number.
+   * Don't use for: one event (`findBySportEvent`).
+   */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]>;
   /** Creates the given rounds, of one event or several, in one insert (#1253). */
   createMany(rounds: readonly SportEventRoundCreate[]): Promise<void>;
@@ -874,7 +914,15 @@ export interface FieldGameResultView {
   updatedAt: Date;
 }
 
-/** One field row, as every reader of an event's participants sees it (#236). */
+/**
+ * One field row with everything a field screen shows of it (#236): who it is, its valuation and what
+ * holds that by hand, its standing and its own side results in FIELD Games. The root admin's field
+ * tab, a slot's field on the pick page and a roster leaderboard's shown event each show the whole row.
+ *
+ * Don't use for: scoring or ranking a field (use `ScoringFieldRow`); which teams are in the event
+ * (use `FieldTeam`); a team's games or scores, which are the event's, not a field row's (use
+ * `SportEventRoundMatchRepository.findResultsBySportEvent`, once for the event).
+ */
 export interface SportEventParticipantView {
   entry: SportEventParticipant;
   participant: SportLeagueParticipant;
@@ -891,8 +939,6 @@ export interface SportEventParticipantView {
    * Game, a golf round. A round with no side for the row (after a cut) has none.
    */
   fieldResults: FieldGameResultView[];
-  /** The head-to-head matches naming this row on either side, in match order: head to head scores from them (#699). FIELD matches are in `fieldResults`. */
-  matches: SportEventRoundMatchResults[];
   /** Whether the participant is affiliated with the event's sport league — false flags an invite from elsewhere. */
   affiliatedWithSportLeague: boolean;
   /**
@@ -901,6 +947,55 @@ export interface SportEventParticipantView {
    * bracket is drawn, a team holding no seat is out of it. From the field read's own seat read.
    */
   holdsSeat: boolean | null;
+}
+
+/**
+ * What scoring reads of one row picked from in an event: whether it is still in the field, its seed,
+ * its standing and its own results in FIELD Games. A roster contest's settlement scores and ranks a
+ * field from these alone, and so does its leaderboard in an event it is not showing.
+ *
+ * Don't use for: a price or a tier, which no score reads (use `SportEventParticipantView`); a team's
+ * games (use `SportEventRoundMatchRepository.findResultsBySportEvent`, once for the event).
+ */
+export interface ScoringFieldRow {
+  entry: Pick<SportEventParticipant, 'id' | 'sportEventId' | 'participantId' | 'status' | 'seedNumber'>;
+  participant: Pick<SportLeagueParticipant, 'id' | 'name'>;
+  standing: Pick<SportEventParticipantStanding, 'position' | 'status' | 'scoreToPar' | 'asOf'> | null;
+  /** Its side result in each FIELD Game of the event, in round order, as `SportEventParticipantView.fieldResults`. */
+  fieldResults: FieldGameResultView[];
+  /** Whether its team holds a Season seat of the event, as `SportEventParticipantView.holdsSeat`. */
+  holdsSeat: boolean | null;
+}
+
+/**
+ * How far one field row has played: whether it is still in the event, and its own results round by
+ * round. What says which round the whole field has finished.
+ *
+ * Don't use for: a score or a place (use `ScoringFieldRow`).
+ */
+export interface RoundProgressRow {
+  entry: Pick<SportEventParticipant, 'id' | 'status'>;
+  standing: Pick<SportEventParticipantStanding, 'status'> | null;
+  fieldResults: FieldGameResultView[];
+}
+
+/**
+ * One team of a bracket as its picks are scored and a root admin's match labels name it: its name, its
+ * seed and whether it withdrew.
+ *
+ * Don't use for: what a team scored or won, which its event's Games say (use
+ * `SportEventRoundMatchRepository.findResultsBySportEvent`).
+ */
+export type BracketTeam = Pick<SportEventParticipant, 'id' | 'sportEventId' | 'participantId' | 'status' | 'seedNumber'> & { name: string };
+
+/**
+ * One team or competitor of an event's field as a member's screen names it: the field row and who it is.
+ *
+ * Don't use for: a seed, a price, a tier or a result (use `SportEventParticipantView`).
+ */
+export interface FieldTeam {
+  id: string;
+  participant: Pick<SportLeagueParticipant, 'id' | 'name' | 'shortName'>;
 }
 
 /**
@@ -917,22 +1012,63 @@ export interface FieldReadEvent {
 export interface SportEventParticipantRepository {
   /**
    * One field row of an event with its seed, for a place, status or pick write that names the row.
-   * Don't use for: an event's field (`findBySportEvent`) or several rows (`findByIds`).
+   * Don't use for: an event's field (`findBySportEvent`), one row read as the field reads it
+   * (`findFieldRow`), several rows (`findByIds`), or only which event a row is in (a pick change:
+   * `findSportEventIdOf`).
    */
   findById(id: string): Promise<SportEventParticipant | null>;
-  /** The rows with these ids, in no set order; an id with no row is left out (#1201). */
+  /**
+   * Which event a field row is in, or null for no such row: the one event a pick change on that
+   * row touches (#3973). One statement, no seat or participant read.
+   * Don't use for: the row's status, seed or values. Use `findById`, or the pick sheet.
+   */
+  findSportEventIdOf(id: string): Promise<string | null>;
+  /**
+   * The row of this id on the event's field, with its Season seat's seed: what a root admin's
+   * change of one field row is checked on. Null for another event's row, and for a player row
+   * (#2025), which is not on the field.
+   * Don't use for: a row of any kind by its id alone (`findById`), or the whole field (`findBySportEvent`).
+   */
+  findOnField(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant | null>;
+  /**
+   * The status of the row of this id on the event's field, with no seat read: what a root admin's
+   * move of its status starts from. Null where `findOnField` is.
+   * Don't use for: a change that reads the row's seed (`findOnField`).
+   */
+  findFieldRowStatus(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantStatus | null>;
+  /**
+   * The rows with these ids, in no set order; an id with no row is left out (#1201).
+   * Don't use for: one row (`findById`), or an event's field (`findBySportEvent`).
+   */
   findByIds(ids: readonly string[]): Promise<SportEventParticipant[]>;
   /**
    * Ordered by seed, unseeded last. A seated event's rows carry their Season seats' seeds (#2182,
    * 10h.2c.5), as every read of a field row does.
+   * Don't use for: several events (`findBySportEvents`), the player rows, which this leaves out
+   * (`findPlayersBySportEvent`), or the field with its standings and valuations
+   * (`findFieldForEvent`).
    */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
   /**
+   * The event's field rows a random draw deals from (#3973): each team row's id, participant and
+   * status, in no order, and nothing else (no seed, seat, name or value). One statement.
+   * Use it for: the automatic draw (`SelectionService.drawWhenDue`).
+   * Don't use it for: the room or a field page (`findBySportEvent`, `findFieldForEvent`), or a pick
+   * change's rows (`findPickSheetRows`).
+   */
+  findDrawRows(sportEventId: string): Promise<DrawFieldRow[]>;
+  /**
    * The event's player rows (#2025, #2030): the rows a contest picking players picks from, each
    * pointing at its team's row. In no set order; one read.
+   * Don't use for: the team rows, which this leaves out (`findBySportEvent`), several events
+   * (`findPlayersBySportEvents`), or the player rows with their valuations
+   * (`findPlayerFieldForEvent`).
    */
   findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
-  /** Several events' player rows in one read, as `findPlayersBySportEvent` reads one event's. */
+  /**
+   * Several events' player rows in one read, as `findPlayersBySportEvent` reads one event's.
+   * Don't use for: one event (`findPlayersBySportEvent`).
+   */
   findPlayersBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
@@ -942,30 +1078,137 @@ export interface SportEventParticipantRepository {
    * only these. The field read's own seat read answers it.
    */
   findSeatedTeams(sportEventId: string): Promise<ReadonlySet<string> | null>;
-  /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */
+  /**
+   * Several events' fields in one read (#1201), each event's ordered by seed, unseeded last.
+   * Don't use for: one event (`findBySportEvent`), or the fields with their standings and results
+   * (`findFieldsForEvents`).
+   */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /**
-   * The event's field as every reader sees it, in one read (#1163): each row with its
-   * participant, valuation, standing, rounds, race result and matches, in seed order, unseeded
-   * last. Every scoring family's rows come along; a family's empty ones cost nothing.
-   * Each row's valuation is its event's tier-set slot's (#2044), or the one played in `seasonSlotId`'s.
+   * An event's field with everything a field screen shows of a row, in seed order, unseeded last
+   * (#1163): the root admin's field tab, and a roster leaderboard's shown event. Each row's valuation
+   * is its event's tier-set slot's (#2044).
+   *
+   * Don't use for: the field valued for one slot (use `findSlotField`); scoring (use
+   * `findScoringFields`); which teams are in the event (use `findFieldTeams`, or `findBracketTeams`
+   * for a bracket); a team's games or scores (use `SportEventRoundMatchRepository.findResultsBySportEvent`,
+   * once for the event); one row (use `findFieldRow`); several events (use `findFieldsForEvents`); the
+   * players of a player-pick contest (use `findPlayerFieldForEvent`); the rows and seeds alone (use
+   * `findBySportEvent`).
    */
-  findFieldForEvent(event: FieldReadEvent, seasonSlotId?: string): Promise<SportEventParticipantView[]>;
+  findFieldForEvent(event: FieldReadEvent): Promise<SportEventParticipantView[]>;
   /**
-   * The event's player rows as a contest picking players reads them (#2030): each with its
-   * participant and valuations, as `findFieldForEvent` reads a field row. A player row plays no
-   * match of its own, so it has no results. Each row's valuation is in the player set of the first
-   * of `coveredSeasonSlotIds` (the contest's covered slots of the event, in play order) that holds
-   * one, the set the contest picks from; none when no covered slot holds one. In no set order; one read.
+   * An event's field as the pick page of one slot shows it (#2044): the whole row, valued in the set
+   * of the slot the event plays in `seasonSlotId`, in seed order, unseeded last. A row has no
+   * valuation when the event plays no such slot.
+   *
+   * Don't use for: a field not asked about for one slot (use `findFieldForEvent`), or scoring (use
+   * `findScoringFields`).
+   */
+  findSlotField(event: FieldReadEvent, seasonSlotId: string): Promise<SportEventParticipantView[]>;
+  /**
+   * The event's player rows as the leaderboard of a contest picking players shows them (#2030): each
+   * with its participant and valuation. A player row plays no match of its own, so it has no results.
+   * Each row's valuation is in the player set of the first of `coveredSeasonSlotIds` (the contest's
+   * covered slots of the event, in play order) that holds one, the set the contest picks from; none
+   * when no covered slot holds one. In no set order; one read.
+   *
+   * Don't use for: settling or scoring those players (use `findScoringPlayers`); the event's teams or
+   * competitors (use `findFieldForEvent`); a player's Game scores (use
+   * `GamePlayerScoreRepository.findCompositeTotals`); the player rows' own columns (use
+   * `findPlayersBySportEvent`).
    */
   findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]>;
   /**
    * `findFieldForEvent` for several events in the same few statements (#1315), each event's
    * participants flagged against its own sport league: in the order of `events`, then in seed order.
+   * For the shown events of leaderboards built for many contests at once.
+   *
+   * Don't use for: one event (use `findFieldForEvent`); events scored but not shown (use
+   * `findScoringFields`); any event's games or scores; the rows and seeds alone (use
+   * `findBySportEvents`).
    */
   findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]>;
-  /** One field row of the event, read as `findFieldForEvent` reads each, or null when the event has no such row. */
+  /**
+   * The events' fields as scoring reads them, in the same few statements however many events: in the
+   * order of `events`, then in seed order, unseeded last. For settling a roster contest, and for its
+   * leaderboard's events that are scored and not shown.
+   *
+   * Don't use for: a field shown on a screen (use `findFieldForEvent`); the players of a player-pick
+   * contest (use `findScoringPlayers`); how far the field has played (use `findRoundProgress`).
+   */
+  findScoringFields(events: readonly Pick<FieldReadEvent, 'sportEventId' | 'playsField'>[]): Promise<ScoringFieldRow[]>;
+  /**
+   * The event's player rows as a contest picking players scores them (#2030): who each is, with no
+   * results of its own. In no set order; one read.
+   *
+   * Don't use for: the players with their tiers and prices (use `findPlayerFieldForEvent`), or their
+   * Game scores (use `GamePlayerScoreRepository.findCompositeTotals`).
+   */
+  findScoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]>;
+  /**
+   * How far each row of the event's field has played, round by round, in no set order: what the
+   * standings emails tell the last finished round by.
+   *
+   * Don't use for: scores or places (use `findScoringFields`), or an event of head-to-head matches,
+   * whose rounds are its Games' (use `SportEventRoundMatchRepository.findResultsBySportEvent`).
+   */
+  findRoundProgress(event: Pick<FieldReadEvent, 'sportEventId' | 'playsField'>): Promise<RoundProgressRow[]>;
+  /**
+   * The teams of the events' brackets, in the same few statements however many events: name, seed
+   * (a seated event's from its Season seats) and status, by event in id order, then by seed, unseeded
+   * last. What a bracket contest's picks are scored against, with the event's Games, and what the root
+   * admin's screens label an event's matches with.
+   *
+   * Don't use for: a field a contest picks a roster from (use `findScoringFields`); the names a
+   * member's screen shows (use `findFieldTeams`).
+   */
+  findBracketTeams(sportEventIds: readonly string[]): Promise<BracketTeam[]>;
+  /**
+   * Who is on one event's field, by name; null for an unknown event. For a member's screen that names
+   * an event's teams.
+   *
+   * Don't use for: anything a team is worth or has scored (use `findFieldForEvent` or
+   * `findScoringFields`), or a bracket's seeds (use `findBracketTeams`).
+   */
+  findFieldTeams(sportEventId: string): Promise<FieldTeam[] | null>;
+  /**
+   * One field row of the event with everything a field screen shows of it, or null when the event has
+   * no such row: what a write to that row answers with.
+   *
+   * Don't use for: the whole field (use `findFieldForEvent`), or the row's own columns alone (use
+   * `findById`).
+   */
   findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null>;
+  /**
+   * The named rows of an event's pick sheet, as a pick change checks them (#3973): of `ids`, each
+   * that is a row of the event's set of `setKind` (a team row for a FIELD set, a player row for a
+   * PLAYER set), with only its id, participant and status, and its tier and price in
+   * `sportEventSlotId`'s set, null where it has none or no slot is given (an event holding no set).
+   * An id that is not such a row is left out. One statement, in no set order, however large the
+   * field; no name, ranking, seed or result.
+   * Use it for: a pick change's picked row and the rows its entry holds, and a drawn contest's
+   * receipts' dealt rows (`SportEventTierService.getPickSheetRows`).
+   * Don't use it for: the room or anything shown on a screen (`findBySportEvent` with the tier
+   * service's `getEffectiveTiersAndValuations`), a field page (`findFieldForEvent`), or a budget's
+   * cheapest open places (`findCheapestOpenRows`).
+   * Cases:
+   * - team-rows: a FIELD set, the event's team rows (no team row of their own)
+   * - player-rows: a PLAYER set, the event's player rows
+   */
+  findPickSheetRows(query: PickSheetRowsQuery): Promise<PickSheetFieldRow[]>;
+  /**
+   * The cheapest rows of an event's pick sheet an entry could still add (#3973): rows of the set of
+   * `setKind` in the field (`IN_FIELD_STATUS`) and priced in `sportEventSlotId`'s set, leaving out
+   * `excludingIds` (the entry's own picks), cheapest first, at most `limit`. What a budget lineup's
+   * cheapest fill of its open places needs. One statement; none when no slot is given or `limit` is 0.
+   * Use it for: a budget pick change's answer (`SportEventTierService.getCheapestOpenRows`).
+   * Don't use it for: the named rows a pick change checks (`findPickSheetRows`), or the room's field.
+   * Cases:
+   * - team-rows: a FIELD set, the event's team rows
+   * - player-rows: a PLAYER set, the event's player rows
+   */
+  findCheapestOpenRows(query: CheapestOpenRowsQuery): Promise<PickSheetFieldRow[]>;
   /** How many different participants the events' fields hold between them: a season's teams (#836). */
   countDistinctParticipants(sportEventIds: readonly string[]): Promise<number>;
   /**
@@ -1001,14 +1244,22 @@ export interface SportEventParticipantRepository {
    * statement per kind of change, in the caller's unit of work.
    */
   writePlayerRows(write: PlayerRowsWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
-  /** The event's team rows (#2025: no player row), in one read: a field that withdraws a team the feed left out reads them all. */
+  /**
+   * The event's team rows (#2025: no player row), in one read: a field that withdraws a team the feed left out reads them all.
+   * Don't use for: reporting the teams the feed left out by name and feed id
+   * (`findTeamRowsWithFeedIds`), or only named participants' rows (`findRowsOfParticipants`).
+   */
   findTeamRows(sportEventId: string): Promise<FedFieldRow[]>;
   /**
    * The event's team rows as `findTeamRows`, each with its team's name and feed id at the provider
    * (null where it has none), in one read: a field that reports the teams the feed left out.
+   * Don't use for: a withdraw, which needs only the rows (`findTeamRows`).
    */
   findTeamRowsWithFeedIds(sportEventId: string, providerCode: ProviderCode): Promise<FedFieldRow[]>;
-  /** The event's rows of these participants, in one read. */
+  /**
+   * The event's rows of these participants, in one read.
+   * Don't use for: every team row (`findTeamRows`).
+   */
   findRowsOfParticipants(sportEventId: string, participantIds: readonly string[]): Promise<FedFieldRow[]>;
   /**
    * Writes a provider's field onto the event (#1183) with the follow-up jobs: the new rows, each
@@ -1050,6 +1301,42 @@ export interface FedFieldWrite {
   withdrawn: readonly string[];
 }
 
+/** The pick sheet a read is of: an event's rows of one set kind, valued in one slot's set. */
+export interface PickSheetScope {
+  sportEventId: string;
+  setKind: TierSetKind;
+  /** The slot whose set values the rows; null when the event holds no set, so no row has a valuation. */
+  sportEventSlotId: string | null;
+}
+
+/** Which rows `findPickSheetRows` reads: the named rows of one pick sheet. */
+export interface PickSheetRowsQuery extends PickSheetScope {
+  ids: readonly string[];
+}
+
+/** Which rows `findCheapestOpenRows` reads: one pick sheet's cheapest rows still open to an entry. */
+export interface CheapestOpenRowsQuery extends PickSheetScope {
+  /** The entry's own picks' rows, never offered back to it. */
+  excludingIds: readonly string[];
+  limit: number;
+}
+
+/** A row as a pick change checks it (#3973): no name, ranking or seed, only what the checks read. */
+export interface PickSheetFieldRow {
+  id: string;
+  participantId: string;
+  status: SportEventParticipantStatus;
+  /** Its valuation in the asked slot's set, or null where it has none there. */
+  valuation: { sportEventSlotTierId: string | null; price: number | null } | null;
+}
+
+/** A field row as a random draw deals it (`findDrawRows`, #3973). */
+export interface DrawFieldRow {
+  id: string;
+  participantId: string;
+  status: SportEventParticipantStatus;
+}
+
 /** A row of an event as `findRowLinks` reads it: a team row has no team row id. */
 export interface FieldRowLink {
   id: string;
@@ -1075,8 +1362,17 @@ export interface SportEventSlotTierRepository {
    * Don't use for: finding the slots due a player set. Use `SportEventRepository.findPlayerSetDue`.
    */
   findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
-  /** The tiers of the slot's set of `setKind` (#2030), ordered by tier number. */
+  /**
+   * The tiers of the slot's set of `setKind` (#2030), ordered by tier number.
+   * Don't use for: tiers the caller can name (`findByKeys`).
+   */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotTier[]>;
+  /**
+   * The tiers with these keys in the slot's set of `setKind`, ordered by tier number: the tiers a
+   * move by hand names. A key the set has no tier for is left out; none for no keys.
+   * Don't use for: the whole set (`findBySlot`).
+   */
+  findByKeys(sportEventSlotId: string, setKind: TierSetKind, tierKeys: readonly string[]): Promise<SportEventSlotTier[]>;
   /** Several slots' tiers of their sets of `setKind` in one read (#1201), each slot's ordered by tier number. */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotTier[]>;
   /** Creates the given tiers, of one slot or several, in one insert (#1253). */
@@ -1134,6 +1430,11 @@ export interface ValuationTierKeyAndPrice {
 /** The slot a valuation write is on: its id, and its event's, which its field rows are of. */
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
+/** A field row's valuation in a slot's set: its id, the row, its tier's key and its price. */
+export interface RowValuation extends ValuationTierKeyAndPrice {
+  sportEventParticipantId: string;
+}
+
 /** An event slot due a player tier set (`SportEventRepository.findPlayerSetDue`), as its build reads it. */
 export interface PlayerSetDueSlot extends ValuedSlot {
   /** The event's Season slots before it in play order: a team that lost a decided match in one is out of the set. */
@@ -1141,10 +1442,20 @@ export interface PlayerSetDueSlot extends ValuedSlot {
 }
 
 export interface SportEventSlotParticipantValuationRepository {
-  /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
+  /**
+   * Every valuation in the slot's set of `setKind` (#2030), with or without a tier.
+   * Don't use for: where a tier's order ends (`findLastPlaces`).
+   */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
+  /**
+   * The highest place held in each of these tiers by a field row other than `exceptRowIds`, by
+   * tier id, in one grouped read: where a row moved into the tier by hand is placed after. A tier
+   * no other row holds a place in is left out; none for no tiers.
+   * Don't use for: the valuations themselves (`findBySlot`).
+   */
+  findLastPlaces(sportEventSlotTierIds: readonly string[], exceptRowIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /**
    * Each slot's team set as a whole-Season pool reads it (#3075), by slot, in one read however many
    * slots: every team of the slot's Season with its value there (a team whose field row holds no
@@ -1157,6 +1468,21 @@ export interface SportEventSlotParticipantValuationRepository {
    * override of either holds now. A valuation id with no row is left out.
    */
   findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]>;
+  /**
+   * What the slot's set of `setKind` holds of these field rows, each by its row, in one read: the
+   * values a root admin's save of those rows is compared with. A row with no valuation is left out;
+   * none for no rows.
+   * Don't use for: the whole set (`findBySlot`), valuations known by their own ids
+   * (`findTierKeysAndPrices`), or the ids alone (`findIdsOfRows`).
+   */
+  findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]>;
+  /**
+   * The ids of these field rows' valuations in the slot's set of `setKind`, by field row, in one
+   * read: what the overrides a save opens are keyed by, once the save has written each row's
+   * valuation. A row with no valuation is left out; none for no rows.
+   * Don't use for: what the valuations hold (`findOfRows`).
+   */
+  findIdsOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
    * A root admin's hand placements of field rows in the slot's tiers, all or none (#3287): each
    * row's tier and place, its source left as the calculation wrote it. Prices are untouched.
@@ -1536,7 +1862,10 @@ export type ProfileTaken = 'codeTaken' | 'nameTaken';
  * of. Reference data, a handful of rows, never paged.
  */
 export interface ProfileRepository<TProfile, TWrite> {
-  /** Every profile, by name. */
+  /**
+   * Every profile, by name.
+   * Don't use for: one profile (`findById`), or the one a sport league names (`findBySportLeague`).
+   */
   findAll(): Promise<TProfile[]>;
   /**
    * One profile of this kind by id: a tier or pricing profile a sport league names, for tier and price
@@ -1544,7 +1873,10 @@ export interface ProfileRepository<TProfile, TWrite> {
    * when only the league is known (`findBySportLeague`).
    */
   findById(id: string): Promise<TProfile | null>;
-  /** The profile the sport league names. Null when no such sport league exists. */
+  /**
+   * The profile the sport league names. Null when no such sport league exists.
+   * Don't use for: a profile known by id (`findById`).
+   */
   findBySportLeague(sportLeagueId: string): Promise<TProfile | null>;
   /** How many sport leagues name each profile, by profile id; a profile none names is absent. */
   countSportLeagues(): Promise<Map<string, number>>;
@@ -1679,13 +2011,18 @@ export interface SportLeagueSeasonRepository {
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
   findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
   /**
-   * Every Season of the sport league, earliest first, each with its id at this provider mapping: for
-   * the events sync (`LeagueEventsSync.parts`) matching the feed's seasons against the league's.
-   * Don't use for: the Season's league (`findLeagueOfSeason`), or one Season (by id, or the current
-   * one). Four callers read the whole list for one Season today, `seasonSyncOf`, `syncNowJob`,
-   * `LeagueRosterSync.fetch` and `ProviderDocumentScopes.seasonScope`; #4003 gives them a one-Season read.
+   * Every Season of the league, earliest first, each with its id at the provider mapping: what the
+   * events sync of a league reads to choose the Seasons it syncs and to judge whether its last has
+   * ended.
+   * Don't use for: one Season the caller can name (`findSeasonForSync`).
    */
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
+  /**
+   * One Season of the league with its id at the provider mapping: what a sync, an upload or a
+   * document read of that Season asks the provider by. Null for a Season that is not the league's.
+   * Don't use for: a league's Seasons together (`findForSync`).
+   */
+  findSeasonForSync(season: { sportLeagueId: string; sportLeagueSeasonId: string }, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason | null>;
   /**
    * The league's Season competitions whose first game is still to be read (#2142, slice 26.4): of
    * its current Season and the one before it (the Seasons a rating window reads), each with a slot
@@ -1701,9 +2038,13 @@ export interface SportLeagueSeasonRepository {
    * start after `now`, the only ones `currentSeasonOf` reads it for (#3752); every other Season
    * answers false without its events being read.
    * Due: every league, once a day: the nightly current-Season recompute chooses each one's current Season again.
+   * Don't use for: one league (`findCurrentSeasonFactsOfLeague`).
    */
   findCurrentSeasonFacts(now: Date): Promise<SportLeagueCurrentSeasonFacts[]>;
-  /** One league's current Season and its Seasons, answered as `findCurrentSeasonFacts` answers them at `now`; null when there is no such league. */
+  /**
+   * One league's current Season and its Seasons, answered as `findCurrentSeasonFacts` answers them at `now`; null when there is no such league.
+   * Don't use for: the nightly pass over every league (`findCurrentSeasonFacts`).
+   */
   findCurrentSeasonFactsOfLeague(sportLeagueId: string, now: Date): Promise<SportLeagueCurrentSeasonFacts | null>;
   /**
    * What a root admin's next Season (#1995) is checked and proposed from: the league's selected
@@ -1731,7 +2072,10 @@ export interface SportLeagueSeasonRepository {
   addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome>;
   /** Points each league named at its new current Season, in one transaction. */
   setCurrentSeasons(changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>): Promise<void>;
-  /** One Season slot with its Season and the event on it, or null for an unknown id (#2004). */
+  /**
+   * One Season slot with its Season and the event on it, or null for an unknown id (#2004).
+   * Don't use for: several slots (`findSlotsByIds`).
+   */
   findSlot(seasonSlotId: string): Promise<SeasonSlotWithEvent | null>;
   /**
    * The Season's slots that play any of the definitions, each with its competition, the event on
@@ -1745,7 +2089,35 @@ export interface SportLeagueSeasonRepository {
    * resolved from. One read, however many leagues and definitions.
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
-  /** Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006). */
+  /**
+   * Each of these Season competitions' first week slot that an active setup lists and that is not
+   * cancelled (#2020, #3955), the lowest by week number then key: the week a
+   * set of weeks must hold for the commissioner notices to tell of it. One read; a competition with
+   * no such week answers none. Don't use for: the slots an offering is built on
+   * (`findCurrentSeasonSlots`).
+   */
+  findFirstSetUpWeekSlotIds(seasonCompetitionIds: readonly string[]): Promise<string[]>;
+  /**
+   * The current Season slots an active default setup lists that start after `after` and by `by`
+   * (#3955), every sport league's: where the commissioner notices sweep finds which default setups
+   * have something coming up. One read. Don't use for: a league that hears about only its favorite
+   * sport leagues (`findDefaultListedSlotsOfSportLeaguesStartingBetween`), the slots an offering is
+   * built on (`findCurrentSeasonSlots`).
+   * Due: the commissioner notices tell of a set once it starts within their two weeks.
+   */
+  findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The same slots as `findDefaultListedSlotsStartingBetween`, of these sport leagues only (#3955):
+   * a league's notices job, for a league that hears about only its favorites. None for no sport
+   * leagues. Don't use for: the sweep or a league with no favorites, which hear about every sport
+   * league (`findDefaultListedSlotsStartingBetween`).
+   * Due: the commissioner notices tell of a set once it starts within their two weeks.
+   */
+  findDefaultListedSlotsOfSportLeaguesStartingBetween(sportLeagueIds: readonly string[], after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
+  /**
+   * Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006).
+   * Don't use for: one slot (`findSlot`).
+   */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**
    * Adds a labelled test slot of a definition to a Season (#2004), copying the definition's series
@@ -1760,6 +2132,7 @@ export interface SportLeagueSeasonRepository {
    * tournament code it was linked to by name (#2011), whether one of the league's active contest
    * templates lists that definition, the event on it and its dates. Test slots are left out, since
    * the sync never reads or writes them. A fixed number of reads however many slots.
+   * Don't use for: test slots, which this leaves out (`findTestSyncSlots`).
    */
   findSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
   /**
@@ -1767,6 +2140,7 @@ export interface SportLeagueSeasonRepository {
    * provider names our own keys (`Provider.namesOurKeys`): each is placed by its own id, which the
    * provider's document names it by, and by nothing else, as an event of its own. Empty for any
    * other provider, whose feed never reaches a test slot. One read.
+   * Don't use for: the Season's real slots (`findSyncSlots`).
    */
   findTestSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
   /**
@@ -1779,6 +2153,7 @@ export interface SportLeagueSeasonRepository {
    * Which sessions a league's provider mapping plays as Rounds (`playedSessionsOf`, #2045, #3290):
    * every session for a provider that names our own keys, otherwise the session types its mapping
    * rows name (BALLDONTLIE F1's `Race`). One read.
+   * Don't use for: an event whose provider mapping is not known (`findEventPlayedSessions`).
    */
   findPlayedSessions(sportLeagueProviderMappingId: string): Promise<PlayedSessions>;
   /**
@@ -1789,6 +2164,7 @@ export interface SportLeagueSeasonRepository {
   /**
    * Which sessions the event's league plays as Rounds, by the provider mapping its scores sync reads
    * (`playedSessionsOf`, #2045, #3290); none when its scores sync reads no provider. One read.
+   * Don't use for: a sync that already holds its provider mapping (`findPlayedSessions`).
    */
   findEventPlayedSessions(sportEventId: string): Promise<PlayedSessions>;
   /**
@@ -1821,11 +2197,14 @@ export interface SportLeagueSeasonRepository {
    * slots too) with its status, posted start, window and lock, and its Games with their status,
    * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
    * fixed number of reads however many events (#3117).
+   * Don't use for: a lock profile change, which moves every unfinished event of the league
+   * (`findUnfinishedEventLocks`).
    */
   findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
   /**
    * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
    * change of its lock profile can move a lock of. One read.
+   * Don't use for: events known by id (`findEventLocks`).
    */
   findUnfinishedEventLocks(sportLeagueId: string): Promise<EventLocks[]>;
   /**

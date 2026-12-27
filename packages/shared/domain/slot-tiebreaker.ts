@@ -24,7 +24,7 @@ export interface SlotTiebreakerCandidate {
 }
 
 /** Whether the rule can choose the Game: it is still in the slot and not cancelled. */
-export function canBeSlotTiebreaker(game: SlotTiebreakerCandidate): boolean {
+export function canBeSlotTiebreaker(game: Pick<SlotTiebreakerCandidate, 'moved' | 'status'>): boolean {
   return !game.moved && game.status !== MatchStatus.CANCELLED;
 }
 

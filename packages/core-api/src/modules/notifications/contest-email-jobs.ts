@@ -35,7 +35,7 @@ export interface ContestEmailJobDeps {
   /** The event's games, where they decide a contest's pick windows (`pickWindowsReadMatches`). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
-  slots: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
+  slots: Pick<SlotTiebreakerRepository, 'findTiebreakerGame'>;
   /**
    * The start a contest's members were last told its event moved to, for whether a move still
    * stands (#3039), and the lock they were last told its entries close at (#3440).
@@ -158,10 +158,8 @@ export class ContestEmailJobs {
       case ContestEventChangeKind.CANCELLED:
         return sportEvent.status === SportEventStatus.CANCELLED ? { kind: change.kind } : null;
       case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
-        const slot = (await this.deps.slots.findBySportEvents([sportEvent.id]))
-          .find((read) => read.seasonSlotId === change.seasonSlotId && read.tiebreakerGameId === change.tiebreakerGameId);
-        const game = slot?.games.find((read) => read.id === change.tiebreakerGameId);
-        return game === undefined ? null : { ...change, gameStartsAt: game.scheduledDate };
+        const game = await this.deps.slots.findTiebreakerGame(sportEvent.id, change.seasonSlotId);
+        return game?.gameId === change.tiebreakerGameId ? { ...change, gameStartsAt: game.scheduledDate } : null;
       }
     }
   }

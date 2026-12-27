@@ -5,7 +5,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { eventMatchColumns } from './event-match-columns';
 import { EventMatchDialog } from './event-match-dialog';
 import { eventMatchRows } from './event-match-rows';
-import { useSportEventBracketQuery, useSportEventFieldQuery } from './use-sport-event';
+import { useSportEventBracketQuery, useSportEventBracketTeamsQuery } from './use-sport-event';
 
 /**
  * The Event page's Matches section (#1890), on an event played as matches (a week of games, a
@@ -13,21 +13,21 @@ import { useSportEventBracketQuery, useSportEventFieldQuery } from './use-sport-
  */
 export function EventMatchesCard({ event }: { event: SportEventDto }) {
   const bracketQuery = useSportEventBracketQuery(event.id);
-  const fieldQuery = useSportEventFieldQuery(event.id);
+  const teamsQuery = useSportEventBracketTeamsQuery(event.id);
   const columns = useMemo(() => eventMatchColumns(), []);
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
   const rows = useMemo(() => {
-    if (bracketQuery.data === undefined || fieldQuery.data === undefined) return undefined;
-    return eventMatchRows(bracketQuery.data, fieldQuery.data);
-  }, [bracketQuery.data, fieldQuery.data]);
-  const failed = bracketQuery.isError ? bracketQuery : fieldQuery;
+    if (bracketQuery.data === undefined || teamsQuery.data === undefined) return undefined;
+    return eventMatchRows(bracketQuery.data, teamsQuery.data);
+  }, [bracketQuery.data, teamsQuery.data]);
+  const failed = bracketQuery.isError ? bracketQuery : teamsQuery;
 
   return (
     <SectionCard headingLevel={3} padded testId="root-admin-event-matches" title="Matches">
       <QueryState
         error={extractErrorMessage(failed.error, { fallback: 'We could not load the matches right now.' })}
         loading="Loading matches..."
-        query={{ data: rows, isError: bracketQuery.isError || fieldQuery.isError, refetch: refetchFailed(bracketQuery, fieldQuery) }}
+        query={{ data: rows, isError: bracketQuery.isError || teamsQuery.isError, refetch: refetchFailed(bracketQuery, teamsQuery) }}
         testId="root-admin-event-matches-state"
       >
         {(loaded) => {

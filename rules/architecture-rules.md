@@ -793,19 +793,26 @@ where the answer is computed from rows or joins reads, never to forward a call. 
 another owner's facts asks that owner by id and joins the answers in a service or reader class
 (`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
 the providers each one's poll size); a return type carries another owner's ids, never its rows. A
-`where` filter on another owner's column is fine. Three ways of reaching another owner's table
-from an owned model are not, and the compiler cannot see them, so review holds that half
-(`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or `_count`
-through a relation; a nested write (`data: { relation: { create | update | … } }`), which changes
-the other owner's rows; and a relation call on a query (`findUnique(…).relation()`), which returns
-them. A write that must change another owner's
-table in the same unit of work is handed that owner's named writer by the root. An owner that asks
-another is built after it, so two owners cannot need each other. The move is per kind of data: each
-ticket takes its ports' keys off the flat `Adapters` type, whose remaining keys are the work left,
-and there is no list of exceptions. Until that type is empty the block is one-sided for a moved
-table: its owner's adapters cannot reach out and nobody else can hold its port, but an adapter
-still built on the whole `RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the events owner's `weekPolls` and
-`weekPollWriter`) is the built example.
+`where` filter on another owner's column is fine. **An adapter writes only its owner's tables: it
+names another owner's row by id, and never creates, connects, updates or deletes it through a
+relation.** `ClientFor` holds that too: in the data of every write of an owned model, a relation
+field that leads to another owner's model is `never`, at any depth, so the nested write does not
+compile; a foreign key id and a nested write of the owner's own rows do. Where two owners' rows
+must be written together, the service calls both owners' writers in one unit of work; if that is
+awkward for rows always written as one thing, the owner table is wrong and is what changes. Two
+ways of reading another owner's table from an owned model are not held by the compiler, so review
+holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or
+`_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write
+that must change another owner's table in the same unit of work is handed that owner's named writer
+by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
+abilities away; the root makes it with the one cast of the hold (`clientFor` in
+`composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
+after it, so two owners cannot need each other. The move is per kind of data: each ticket takes its
+ports' keys off the flat `Adapters` type, whose remaining keys are the work left, and there is no
+list of exceptions. Until that type is empty the block is one-sided for a moved table: its owner's
+adapters cannot reach out and nobody else can hold its port, but an adapter still built on the whole
+`RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the
+events owner's `weekPolls` and `weekPollWriter`) is the built example.
 
 ### Traps in the service layers
 
@@ -855,6 +862,11 @@ situation silently depends on the code of all the others.
   A private query builder that several named repository methods call, each passing its own
   fixed shape, is that helper and is fine; copying the `where` into each method instead is the
   other failure (`domain-model-conventions-rules.md` §17 *One computation per fact*).
+- **A closed year and an open year are two questions.** History, trophies, records and a
+  crowned cup are read by functions that touch only the rows the year close and the crowning
+  wrote; the year in play is read by others, from the in-season rows. Neither falls back to the
+  other, and no function serves both through a parameter
+  (`domain-model-concepts.md` §1 *A closed year is read from its own record*).
 - **A read loads what its question needs, and no more.** A repository method, a reader method
   and a route are each named for one question and select only the rows and columns that answer
   it. A read that many callers share because it "has everything" is the failure: each caller

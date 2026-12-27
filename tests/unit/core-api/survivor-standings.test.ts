@@ -142,7 +142,7 @@ describe('loadSurvivorWeeks', () => {
 
 /** A survivor entry's team pick of a week's game, standing unless voided, picked at NOW. */
 function seasonPick(pick: Pick<ContestEntrySeasonPrediction, 'id' | 'contestEntryId' | 'sportEventRoundMatchId' | 'sportEventId' | 'sportEventParticipantId' | 'participantId'> & Partial<ContestEntrySeasonPrediction>): ContestEntrySeasonPrediction {
-  return { fedSeasonSeatId: null, confidence: null, pickedAt: NOW, void: null, createdAt: NOW, updatedAt: NOW, ...pick };
+  return { fedSeasonSeatId: null, confidence: null, pickedAt: NOW, void: null, settled: null, createdAt: NOW, updatedAt: NOW, ...pick };
 }
 
 describe('loadSurvivorSeason', () => {

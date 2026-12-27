@@ -627,7 +627,7 @@ describe('StrokePlayResultService — provider sync', () => {
       const sync = await syncSetup({ standingOverridesToWrite: (_scope, facts) => Promise.resolve(standing.filter((each) => facts.includes(each.fact))) });
       await sync.store.addRounds(sync.event.id, fourRounds);
       await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], ProviderCode.BALLDONTLIE);
-      const gameOf = async (roundNumber: number) => expectDefined((await sync.fieldGames.findRoundGames([sync.event.id])).find((each) => each.roundNumber === roundNumber));
+      const gameOf = async (roundNumber: number) => expectDefined(await sync.fieldGames.findRoundGame(sync.event.id, roundNumber) ?? undefined);
       /** The admin's correction holding the round's Game CANCELLED, as the call-off's entry records it. */
       const correct = async (roundNumber: number) => {
         const { gameId } = await gameOf(roundNumber);
@@ -649,9 +649,9 @@ describe('StrokePlayResultService — provider sync', () => {
 
     it('fails the call-off, rather than answering no Game, when its write leaves the round with none', async () => {
       const { service, event, fieldGames } = await callOffSetup();
-      const read = fieldGames.findRoundGames.bind(fieldGames);
+      const read = fieldGames.findRoundGame.bind(fieldGames);
       // Read before the write as the store holds it; after it, as a store that lost the round's Game.
-      jest.spyOn(fieldGames, 'findRoundGames').mockImplementationOnce(read).mockResolvedValueOnce([]);
+      jest.spyOn(fieldGames, 'findRoundGame').mockImplementationOnce(read).mockResolvedValueOnce(null);
 
       await expect(service.callOffRound(event.id, 4, ROOT_ADMIN, AT)).rejects.toThrow(/has no FIELD Game after its call-off wrote one/);
     });

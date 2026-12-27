@@ -235,7 +235,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     expansions: { findHighestBands: async () => new Map() },
     picks: fakeContestEntryPickRepo(),
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
-    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
+    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
     participants: { findByIds: jest.fn().mockResolvedValue([]) },
     fieldRows: { findByIds: jest.fn().mockResolvedValue([]) },
     standings: fakeContestEntryStandingRepo(),
@@ -256,7 +256,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
       countParticipants: jest.fn().mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 1]))),
     }),
     sportLeagues: { findById: jest.fn().mockResolvedValue({ id: 'pga-tour', name: 'PGA Tour' }) },
-    eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn().mockResolvedValue([])),
+    eventField: fieldReads(jest.fn().mockResolvedValue([])),
     tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) },
     // A fake key read reports newer results each time (repo-fakes), so with no late board sent every read computes.
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(100),
@@ -388,7 +388,7 @@ const GOLF_TIEBREAKER_CONFIGURATION: ContestConfiguration = {
   updatedAt: new Date('2026-01-01'),
 };
 
-/** One golfer as `SportEventParticipantService.listEventParticipants` returns them. */
+/** One golfer as the shown event's field returns them. */
 function buildGolfFieldView(input: {
   id: string;
   participantName: string;
@@ -441,7 +441,6 @@ function buildGolfFieldView(input: {
       thru: round.thru ?? undefined,
       status: round.status === 'IN_PROGRESS' ? null : GameSideStatus.FINISHED,
     })),
-    matches: [],
     affiliatedWithSportLeague: true,
   };
 }
@@ -556,7 +555,7 @@ describe('ContestService', () => {
         sides: [{ sideNumber: 1, sportEventParticipantId: `${seasonSlotId}-home` }, { sideNumber: 2, sportEventParticipantId: `${seasonSlotId}-away` }],
       });
       const findBySportEvents = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => now });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents }, now: () => now });
       const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => ({
         id, status, startDate, slotDefinitions: [{ id: definitionId, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
@@ -588,7 +587,7 @@ describe('ContestService', () => {
 
     it('leaves out a live weekly contest whose next week no event plays yet, or whose week has no games placed, and reads no games for one with no event at all', async () => {
       const findBySportEvents = jest.fn().mockResolvedValue([]);
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => new Date('2026-12-10T12:00:00.000Z') });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents }, now: () => new Date('2026-12-10T12:00:00.000Z') });
       const unplayed = buildCoveredSlot({ seasonSlotId: 'week-16', sportEventId: null });
       const noGames = buildCoveredSlot({ seasonSlotId: 'week-15', slotDefinitionId: 'def-15', sportEventId: 'event-15', startsAt: new Date('2026-12-13T18:00:00.000Z') });
       const event15 = { id: 'event-15', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2026-12-13T18:00:00.000Z'), slotDefinitions: [{ id: 'def-15', matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }] };
@@ -607,7 +606,7 @@ describe('ContestService', () => {
 
     it('reads nothing when no listed contest is live and picked slot by slot', async () => {
       const findBySportEvents = jest.fn();
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents } });
 
       const open = await service.findOpenPickSlots([buildContest({ id: 'open', contestType: ContestType.PICK_EM, status: ContestStatus.OPEN })], new Map());
 
@@ -844,7 +843,7 @@ describe('ContestService', () => {
         { sportEventId: 'week-13', status: 'COMPLETED', slot: { seasonSlotId: 'slot-13' } },
         { sportEventId: 'week-13', status: 'SCHEDULED', slot: { seasonSlotId: 'slot-13' } },
       ]);
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents } });
       const week = (seasonSlotId: string, sportEventId: string, status: SeasonSlotStatus) => buildCoveredSlot({ seasonSlotId, sportEventId, status, slotKind: SlotKind.WEEK });
       const contests = [
         buildContest({ id: 'one-week', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('slot-12', 'week-12', SeasonSlotStatus.IN_PROGRESS)] }),
@@ -867,7 +866,7 @@ describe('ContestService', () => {
 
     it('reads no games when no listed contest counts them', async () => {
       const findBySportEvents = jest.fn();
-      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents } });
 
       await expect(service.findLiveProgress([buildContest({ id: 'open', status: 'OPEN', coveredSlots: [buildCoveredSlot({ sportEventId: 'e1' })] })])).resolves.toEqual(new Map());
       expect(findBySportEvents).not.toHaveBeenCalled();
@@ -1349,7 +1348,7 @@ describe('ContestService', () => {
           findByEntriesAndEvents: jest.fn().mockResolvedValue([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), buildGolfLeaderboardPick('pick-2', 'entry-2', 'sep-2')]),
         }),
         // No golfer has a score yet.
-        eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn()),
+        eventField: fieldReads(jest.fn().mockResolvedValue([])),
       });
 
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
@@ -1384,7 +1383,7 @@ describe('ContestService', () => {
             findByIds: jest.fn().mockResolvedValue([event]),
             countParticipants: jest.fn().mockResolvedValue(new Map([[event.id, 1]])),
           }),
-          eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn()),
+          eventField: fieldReads(jest.fn().mockResolvedValue([])),
         });
         return (await service.getLeaderboard('contest-1', 'user-1')).board;
       };
@@ -1423,7 +1422,7 @@ describe('ContestService', () => {
         picks: fakeContestEntryPickRepo({
           findByEntriesAndEvents: jest.fn().mockResolvedValue([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), buildGolfLeaderboardPick('pick-2', 'entry-2', 'sep-2')]),
         }),
-        eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn()),
+        eventField: fieldReads(jest.fn().mockResolvedValue([])),
       });
 
       const whole = await service.getLeaderboard('contest-1', 'user-1');
@@ -1459,7 +1458,7 @@ describe('ContestService', () => {
           scoring: TEST_SCORING,
         }),
       });
-      const listEventParticipants = jest.fn().mockResolvedValue([
+      const leaderboardField = jest.fn().mockResolvedValue([
         buildGolfFieldView({
           id: 'sep-1',
           participantName: 'Rory McIlroy',
@@ -1540,7 +1539,7 @@ describe('ContestService', () => {
         squadMemberships: createMockSquadMembershipRepo(),
         entries: entryRepo,
         picks: pickRepo,
-        eventParticipants: fieldReads(listEventParticipants, jest.fn()),
+        eventField: fieldReads(leaderboardField),
       });
 
       const { board: result } = await service.getLeaderboard('contest-1', 'user-1');
@@ -1567,7 +1566,7 @@ describe('ContestService', () => {
       expect(rory?.rounds.map(({ status, golf }) => formatRound({ status, ...expectDefined(golf) })))
         .toEqual(['69', '-2']);
       // The board is computed from the field as read now, not a copy kept for 30 seconds (#1435).
-      expect(listEventParticipants).toHaveBeenCalledWith('event-1');
+      expect(leaderboardField).toHaveBeenCalledWith('event-1');
     });
 
     it('ranks a Clutch Card\'s leaderboard by its players\' summed Game scores, shows each pick\'s points, Games and stat line, and sizes its lineup by the player set\'s tiers', async () => {
@@ -1579,8 +1578,8 @@ describe('ContestService', () => {
         ...buildGolfFieldView({ id, participantName: name, eventScoreToPar: 0, eventStrokes: 0, status: 'COMPLETE' }),
         valuation: { sportEventSlotTierId: tierId },
       });
-      const listEventPlayers = jest.fn().mockResolvedValue([player('sep-qb', 'Quinn Barr', 'tier-1'), player('sep-wr', 'Wes Rowe', 'tier-2'), player('sep-te', 'Ty Ellis', 'tier-2')]);
-      const listEventParticipants = jest.fn().mockResolvedValue([]);
+      const leaderboardPlayers = jest.fn().mockResolvedValue([player('sep-qb', 'Quinn Barr', 'tier-1'), player('sep-wr', 'Wes Rowe', 'tier-2'), player('sep-te', 'Ty Ellis', 'tier-2')]);
+      const leaderboardField = jest.fn().mockResolvedValue([]);
       const findCompositeTotals = jest.fn().mockResolvedValue([
         { participantId: 'participant-sep-qb', total: 31, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ weight: { stat: 'PASSING_TOUCHDOWNS', points: 6, perUnits: 1 }, value: 3 }] },
         { participantId: 'participant-sep-wr', total: 18, gameCount: 1, asOf: new Date('2027-01-10T23:00:00.000Z'), stats: [{ weight: { stat: 'RECEPTIONS', points: 1, perUnits: 1 }, value: 6 }] },
@@ -1611,7 +1610,7 @@ describe('ContestService', () => {
             buildGolfLeaderboardPick('pick-4', 'entry-2', 'sep-wr'),
           ]),
         }),
-        eventParticipants: fieldReads(listEventParticipants, listEventParticipants, listEventPlayers),
+        eventField: fieldReads(leaderboardField, leaderboardPlayers),
         compositeTotals: { findCompositeTotals },
       });
 
@@ -1622,8 +1621,8 @@ describe('ContestService', () => {
       expect(board.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([['entry-2', 49, 1], ['entry-1', 18, 2]]);
       expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, pointsText: '31', gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3, points: 18 }] }], ['pick-4', { points: 18, pointsText: '18', gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6, points: 6 }] }]]);
       expect(board.entries[1].picks.find((pick) => pick.pickId === 'pick-2')?.composite).toEqual({ points: null, pointsText: null, gameCount: 0, stats: [] });
-      expect(listEventPlayers).toHaveBeenCalledWith('event-1', [contest.coveredSlots[0]?.seasonSlotId]);
-      expect(listEventParticipants).not.toHaveBeenCalled();
+      expect(leaderboardPlayers).toHaveBeenCalledWith('event-1', [contest.coveredSlots[0]?.seasonSlotId]);
+      expect(leaderboardField).not.toHaveBeenCalled();
       expect(findCompositeTotals).toHaveBeenCalledTimes(1);
     });
 
@@ -2555,7 +2554,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
         picks: fakeContestEntryPickRepo({
           findByEntriesAndEvents: jest.fn().mockResolvedValue([pick('pick-1', 'entry-1', 'sep-1'), pick('pick-2', 'entry-1', 'sep-2')]),
         }),
-        eventParticipants: fieldReads(jest.fn().mockResolvedValue([
+        eventField: fieldReads(jest.fn().mockResolvedValue([
           golfer('sep-1', -4, new Date('2026-02-02T18:00:00.000Z')),
           // A golfer with no standing time yet leaves the board's time to the others.
           golfer('sep-2', -2, undefined),
@@ -2821,18 +2820,18 @@ describe('ContestService boards read for emails and my entries', () => {
     buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], status: ContestStatus.ACTIVE, ...overrides });
 
   it('reads a lineup contest\'s board for its standings emails from the field as it stands', async () => {
-    const listEventParticipants = jest.fn().mockResolvedValue([]);
+    const leaderboardField = jest.fn().mockResolvedValue([]);
     const service = buildService({
       configurations: createMockContestConfigurationRepo({
         findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
       }),
-      eventParticipants: fieldReads(listEventParticipants),
+      eventField: fieldReads(leaderboardField),
     });
 
     const leaderboard = await service.leaderboardOf(activeContest());
 
     expect(leaderboard.sportEventId).toBe('event-1');
-    expect(listEventParticipants).toHaveBeenCalledWith('event-1');
+    expect(leaderboardField).toHaveBeenCalledWith('event-1');
   });
 
   it.each([
@@ -3037,7 +3036,7 @@ describe('ContestService list reads', () => {
   });
 
   it('gives a live one-slot prediction contest whose slot has no games yet no progress', async () => {
-    const matches = { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) };
+    const matches = { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) };
     const service = buildService({ matches });
     const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, coveredSlots: [buildCoveredSlot({ sportEventId: 'event-1', slotKind: SlotKind.WEEK, status: SeasonSlotStatus.IN_PROGRESS })] });
 
@@ -3089,7 +3088,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     ]);
     const service = buildService({
       configurations: createMockContestConfigurationRepo({ findByContest }),
-      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
+      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       now: () => now,
     });
     return { findByContest, findBySportEvents, service };
@@ -3160,7 +3159,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     const service = buildService({
       contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([squares, later]) }),
       configurations: createMockContestConfigurationRepo({ findByContests }),
-      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
+      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       entries: createMockEntryRepo({ countByContests: jest.fn().mockResolvedValue(new Map()) }),
       now: () => new Date(KICKOFF.getTime() + 60_000),
     });
@@ -3192,7 +3191,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     const listAt = (now: Date) => buildService({
       contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(live) }),
       configurations: createMockContestConfigurationRepo({ findByContest }),
-      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
+      matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       memberships: createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
       }),
@@ -3259,7 +3258,7 @@ describe('ContestService.sendEntrySubmittedEmails — when picks can change unti
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
       }),
       users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
-      matches: { findBySportEvent, findBySportEvents: jest.fn().mockResolvedValue([]) },
+      matches: { findBySportEvent, findResultsBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
       email: stubInstance(EmailService, { sendMany }),
       appBaseUrl: 'https://app.primetimecommissioner.com',
     });
