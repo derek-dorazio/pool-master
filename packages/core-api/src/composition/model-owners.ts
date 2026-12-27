@@ -253,13 +253,17 @@ type ModelsOf<O extends Owner> = { [Model in Prisma.ModelName]: ModelOwners[Mode
  * another owner's table (`this.prisma.contest` in an events adapter) does not compile; that fact is
  * asked of its owner by id, and the two answers are joined in the service.
  *
- * The app's full client is assignable to it with no cast, so the composition root passes the one
- * client to every owner's builder.
+ * The composition root makes it from the one repository client (`clientFor` in
+ * `composition/owners.ts`, the hold's one cast) and passes it to the owner's builder.
  *
- * Don't use for: stopping what reaches another owner's table through a relation of an owned
- * model. Prisma's types still allow a nested `select`, `include` or `_count`, a nested write
- * (`data: { relation: { update } }`) and a relation call (`findUnique(…).relation()`); those are
- * held by the port's return type (other owners' ids, never their rows) and by review. Nor does it
+ * A write's data is narrowed the same way (#4020): a relation field that leads to another owner's
+ * model is `never`, so a nested create, connect, update or delete of another owner's row does not
+ * compile. A foreign key id, and a nested write of the owner's own rows, do.
+ *
+ * Don't use for: stopping a read of another owner's table through a relation of an owned model.
+ * Prisma's types still allow a nested `select`, `include` or `_count` and a relation call
+ * (`findUnique(…).relation()`); those are held by the port's return type (other owners' ids,
+ * never their rows) and by review. Nor does it
  * stop an adapter still built on the whole `RepositoryClient` from querying this owner's tables.
  */
 export type ClientFor<O extends Owner> = OwnedClient<ModelsOf<O>>;

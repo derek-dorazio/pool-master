@@ -793,13 +793,19 @@ where the answer is computed from rows or joins reads, never to forward a call. 
 another owner's facts asks that owner by id and joins the answers in a service or reader class
 (`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
 the providers each one's poll size); a return type carries another owner's ids, never its rows. A
-`where` filter on another owner's column is fine. Three ways of reaching another owner's table
-from an owned model are not, and the compiler cannot see them, so review holds that half
-(`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or `_count`
-through a relation; a nested write (`data: { relation: { create | update | … } }`), which changes
-the other owner's rows; and a relation call on a query (`findUnique(…).relation()`), which returns
-them. A write that must change another owner's
-table in the same unit of work is handed that owner's named writer by the root. An owner that asks
+`where` filter on another owner's column is fine. **An adapter writes only its owner's tables: it
+names another owner's row by id, and never creates, connects, updates or deletes it through a
+relation.** `ClientFor` holds that too: in the data of every write of an owned model, a relation
+field that leads to another owner's model is `never`, at any depth, so the nested write does not
+compile; a foreign key id and a nested write of the owner's own rows do. Where two owners' rows
+must be written together, the service calls both owners' writers in one unit of work; if that is
+awkward for rows always written as one thing, the owner table is wrong and is what changes. Two
+ways of reading another owner's table from an owned model are not held by the compiler, so review
+holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or
+`_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write that must change another owner's
+table in the same unit of work is handed that owner's named writer by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes abilities
+away; the root makes it with the one cast of the hold (`clientFor` in `composition/owners.ts`),
+and no adapter or owner builder casts. An owner that asks
 another is built after it, so two owners cannot need each other. The move is per kind of data: each
 ticket takes its ports' keys off the flat `Adapters` type, whose remaining keys are the work left,
 and there is no list of exceptions. Until that type is empty the block is one-sided for a moved

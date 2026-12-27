@@ -55,11 +55,29 @@ describe('RepositoryClient', () => {
     expect(unguarded).toBeInstanceOf(Function);
   });
 
-  it('refuses at compile time a plain Prisma client as an owner\'s narrowed client too, and takes the app\'s full client with no cast', () => {
+  it('refuses at compile time a plain Prisma client as an owner\'s narrowed client too', () => {
     // @ts-expect-error The narrowed client keeps the mark only `unitOfWorkClient` gives.
     const unguarded = (plain: PrismaClient): OwnedClient<'SportEvent'> => plain;
-    const whole = (client: AppDatabase): OwnedClient<'SportEvent'> => client;
-    expect([unguarded, whole]).toHaveLength(2);
+    expect(unguarded).toBeInstanceOf(Function);
+  });
+
+  it('refuses at compile time a nested write into another owner\'s table, on the client and in a transaction, and takes a same-owner nested write and a foreign key id', () => {
+    type EventsTables = 'SportEvent' | 'SportEventRound' | 'SportEventParticipant';
+    const writes = (owned: OwnedClient<EventsTables>) => [
+      // @ts-expect-error A nested update of another owner's row (the participant's) is no data of this owner's write.
+      owned.sportEventParticipant.update({ where: { id: 'row' }, data: { participant: { update: { name: 'x' } } } }),
+      // @ts-expect-error Nor is connecting one: the row names it by id.
+      owned.sportEventParticipant.update({ where: { id: 'row' }, data: { participant: { connect: { id: 'participant' } } } }),
+      // @ts-expect-error Nor one reached through an owned row's own nested write.
+      owned.sportEventRound.update({ where: { id: 'round' }, data: { sportEvent: { update: { sportLeague: { update: { name: 'x' } } } } } }),
+      // @ts-expect-error Nor inside a transaction's callback.
+      owned.$transaction((tx) => tx.sportEventParticipant.update({ where: { id: 'row' }, data: { participant: { update: { name: 'x' } } } })),
+      owned.sportEventParticipant.update({ where: { id: 'row' }, data: { participantId: 'participant' } }),
+      owned.sportEventRound.update({ where: { id: 'round' }, data: { sportEvent: { update: { name: 'x' } } } }),
+    ];
+    const selected = (owned: OwnedClient<EventsTables>) => owned.sportEventRound.update({ where: { id: 'round' }, data: { roundNumber: 2 }, select: { roundNumber: true } });
+    const roundNumber = async (owned: OwnedClient<EventsTables>): Promise<number> => (await selected(owned)).roundNumber;
+    expect([writes, roundNumber]).toHaveLength(2);
   });
 
   it('takes the app\'s full client and a full transaction client with no cast, and keeps each query\'s result type in both $transaction forms', () => {
