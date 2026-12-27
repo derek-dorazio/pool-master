@@ -21,6 +21,7 @@ import { buildParticipant } from '../../factories';
 import { recordingDerivations } from '../../support/event-derivations';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { seasonPollSizeOf } from '../../support/week-polls';
 
 // A root admin's poll for a week whose feed sends none (#3898): checked against the league's poll
 // size and teams, written through the poll's one writer with a FILL on the week's Season slot, the
@@ -69,9 +70,10 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
   const service = calledVia(new WeekPollFillService({
     seasons: { findSlotStartTargets: async () => (slot === null ? [] : [slot]) },
-    polls: {
-      findPollRankCountOfSeason: async () => pollRankCount,
-      findWeekPolls: async (ids: readonly string[]) => new Map(stored === null ? [] : ids.map((id) => [id, stored] as const)),
+    pollSizes: seasonPollSizeOf(pollRankCount).pollSizes,
+    polls: { findWeekPolls: async (ids: readonly string[]) => new Map(stored === null ? [] : ids.map((id) => [id, stored] as const)) },
+    rankedContests: {
+      lockRankedContestsOfWeek: async (week: { sportLeagueSeasonId: string; seasonSlotId: string }) => { steps.push(`lock ranked contests of ${week.sportLeagueSeasonId}/${week.seasonSlotId}`); },
       findRankedWeeksPastRemoval: async (weeks: ReadonlyArray<{ seasonSlotId: string }>, now: Date) => {
         steps.push(`read past removal at ${now.toISOString()}`);
         return new Set(pastRemoval ? weeks.map((week) => week.seasonSlotId) : []);
@@ -79,7 +81,6 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
     },
     writer: {
       writeWeekPolls: async (polls: readonly WeekPollWrite[], fills: WeekPollFillEffects) => { written.push({ polls, fills }); return polls.map((poll) => poll.seasonSlotId); },
-      lockRankedContestsOfWeek: async (week: { sportLeagueSeasonId: string; seasonSlotId: string }) => { steps.push(`lock ranked contests of ${week.sportLeagueSeasonId}/${week.seasonSlotId}`); },
       clearWeekPoll: async (seasonSlotId: string) => { steps.push('clear'); cleared.push(seasonSlotId); },
     },
     participants: {
