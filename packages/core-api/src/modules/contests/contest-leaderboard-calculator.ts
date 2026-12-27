@@ -32,7 +32,7 @@ import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
 } from '../../mappers/contests.mapper';
-import type { SportEventParticipantView } from '../events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import type { KnockoutTeamRecord } from '../scoring-families/head-to-head/score-team';
 
 export interface ContestCountingRule {

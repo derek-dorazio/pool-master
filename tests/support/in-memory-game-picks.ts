@@ -33,7 +33,7 @@ import {
 import { weekRoundSlot, withSlotTiebreakers } from './round-slots';
 import { legacyMatch } from './match-sides';
 import { expectDefined } from './expect-defined';
-import type { EventFieldReads } from '../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { LeaderboardFieldReads } from '../../packages/core-api/src/modules/events/event-field-reader';
 import { fieldReads } from './field-reads';
 import type { InMemoryContestWorld } from './in-memory-contest-world';
 
@@ -190,8 +190,8 @@ export class InMemoryGamePicks {
    * The event's field as the field service publishes it: only the rows, their teams and their
    * seeds matter here. Nothing is kept, so the shared read is the current one too.
    */
-  fieldService(): EventFieldReads {
-    const listEventParticipants = async (sportEventId: string) => [...this.field.values()]
+  fieldService(): LeaderboardFieldReads {
+    const field = async (sportEventId: string) => [...this.field.values()]
       .filter((row) => row.sportEventId === sportEventId)
       .map((row) => ({
         entry: row,
@@ -203,7 +203,7 @@ export class InMemoryGamePicks {
         fieldResults: [],
         affiliatedWithSportLeague: true, holdsSeat: null,
       }));
-    return fieldReads(listEventParticipants);
+    return fieldReads(field);
   }
 
   participantRepo(): Pick<SportLeagueParticipantRepository, 'findByIds'> {

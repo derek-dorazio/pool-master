@@ -261,9 +261,10 @@ function world({
       findByEntriesAndEvents: jest.fn().mockImplementation(async (entryIds: readonly string[], sportEventIds: readonly string[]) =>
         picks.filter((row) => entryIds.includes(row.entryId) && sportEventIds.includes(row.sportEventId))),
     }),
-    eventParticipants: {
-      listEventParticipants: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
-      listEventPlayers: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+    eventField: {
+      scoringField: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+      scoringPlayers: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+      bracketTeams: jest.fn().mockResolvedValue([]),
     },
     compositeTotals: { findCompositeTotals: jest.fn().mockResolvedValue(compositeTotals) },
     // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.

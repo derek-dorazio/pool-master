@@ -1162,7 +1162,7 @@ export class InMemoryContestWorld {
       users: this.userRepo(),
       sportEvents: this.sportEventRepo(),
       sportLeagues: this.sportLeagueRepo(),
-      eventParticipants: fieldReads(async () => []),
+      eventField: fieldReads(async () => []),
       tiers: { tierSetSlots: async () => new Map(), pickValuesForSportEvents: async () => new Map() },
       planEntitlements: this.planEntitlements(),
       ...overrides,

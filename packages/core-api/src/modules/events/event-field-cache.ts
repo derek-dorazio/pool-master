@@ -1,5 +1,5 @@
 /**
- * The event fields this container read lately (#1163), keyed by sport event and kept at the
+ * The root admin's event fields this container read lately (#1163), keyed by sport event and kept at the
  * versions of everything the field shows (#3688): the event's results version (scores, standings,
  * rows joining or leaving), its field version (valuations and hand values) and its participants'
  * own versions (names, nationalities, statuses), all read in one statement before each poll. A write

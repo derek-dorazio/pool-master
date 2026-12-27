@@ -29,7 +29,7 @@ import type { EventWeekName,
   ContestType,
   LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
-import type { ContestEntryTotals } from '@poolmaster/shared/db';
+import type { ContestEntryTotals, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
@@ -47,7 +47,6 @@ import {
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
-import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 

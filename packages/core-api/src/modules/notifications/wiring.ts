@@ -10,7 +10,6 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
-import type { EventFieldCache } from '../events/event-field-cache';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
 import { ContestEmailJobs, type ContestEmailJobDeps } from './contest-email-jobs';
@@ -249,13 +248,11 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventPa
   planEntitlements: PlanEntitlementsService;
   /** The app's one contest service (#3004): live standings read each contest's leaderboard through it. */
   leaderboards: LiveStandingsDeps['leaderboards'];
-  /** The app's one event field cache, built in index.ts (#1163). */
-  fieldCache: EventFieldCache;
 }): LiveStandings {
   return new LiveStandings({
     contests: ports.contests,
     sportEvents: ports.sportEvents,
-    eventParticipants: createEventFieldReader(ports, options.fieldCache),
+    eventField: createEventFieldReader(ports),
     slotStandings: ports.contestEntrySlotStandings,
     matches: ports.sportEventRoundMatches,
     rounds: ports.sportEventRounds,

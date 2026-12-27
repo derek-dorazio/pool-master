@@ -28,7 +28,6 @@ import { reseedByesOf } from '../events/seeded-bracket';
 import { resolveContestScoringDefinition, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
 import {
   loadContestScoringConfiguration,
-  loadEventField,
   type ContestLeaderboardReadDeps,
 } from './contest-leaderboard-reads';
 
@@ -104,11 +103,11 @@ export async function loadBracketStandings(
   const sportEventId = sportEvent.id;
   const entrySlotId = entryOnlySlotOf(contest);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
-  const [configuration, entries, matches, field, eventSeats] = await Promise.all([
+  const [configuration, entries, matches, teams, eventSeats] = await Promise.all([
     loadContestScoringConfiguration(deps, contest),
     entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId }),
     deps.matches.findBySportEvent(sportEventId),
-    loadEventField(deps, contest, sportEventId),
+    deps.eventField.bracketTeams(sportEventId),
     deps.seats.findForEvent(sportEventId),
   ]);
   const scoring = resolveContestScoringDefinition(configuration);
@@ -120,10 +119,10 @@ export async function loadBracketStandings(
   }
   const settings = scoring.scoring.settings;
   const games = eventCancelled ? [] : contestCoveredGames(matches, scoring.coverage);
-  const seedOf = knockoutSeeds(field.map((row) => row.entry));
-  const withdrawn = withdrawnRowIds(field.map((row) => row.entry), matches);
+  const seedOf = knockoutSeeds(teams);
+  const withdrawn = withdrawnRowIds(teams, matches);
   const fedSeats = fedSeatsOf(eventSeats, matches);
-  const reseedByes = reseedByesOf(eventSeats, field.map((row) => row.entry));
+  const reseedByes = reseedByesOf(eventSeats, teams);
   const predictions = await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId);
 
   const picksByEntry = new Map<string, typeof predictions>();
@@ -134,19 +133,19 @@ export async function loadBracketStandings(
   }
 
   const final = bracketFinal(games);
-  const rowOf = new Map(field.map((row) => [row.entry.id, row]));
+  const teamOf = new Map(teams.map((team) => [team.id, team]));
   const scored = entries.map((entry) => {
     const { kept } = resolveBracketPicks(games, picksByEntry.get(entry.id) ?? [], seedOf, withdrawn, fedSeats, reseedByes);
     const score = scoreBracketPicks(games, kept, seedOf, settings, withdrawn, fedSeats);
     const finalPick = final ? kept.find((pick) => pick.sportEventRoundMatchId === final.id) : undefined;
     // A champion picked as a play-in-fed seat is named once its play-in is final (10h.2f.2).
     const championTeam = finalPick === undefined ? null : pickedTeamOf(holderOf(finalPick), matches, fedSeats);
-    const row = championTeam === null ? undefined : rowOf.get(championTeam);
-    const champion: BracketChampionPick | null = final && row
+    const team = championTeam === null ? undefined : teamOf.get(championTeam);
+    const champion: BracketChampionPick | null = final && team
       ? {
-        sportEventParticipantId: row.entry.id,
-        name: row.participant.name,
-        seedNumber: row.entry.seedNumber ?? null,
+        sportEventParticipantId: team.id,
+        name: team.name,
+        seedNumber: team.seedNumber ?? null,
         outcome: score.picks.get(final.id)?.outcome ?? PickOutcome.PENDING,
       }
       : null;

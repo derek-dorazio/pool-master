@@ -362,16 +362,15 @@ export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundM
   return new EventGamesReader({ matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames });
 }
 
-/** The event's field as the contest and email readers read it, on the one field cache (#1163). */
-export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>, fieldCache: EventFieldCache): EventFieldReader {
+/** The event's field as the contest and email readers read it, one read per question (#3985). */
+export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventParticipants' | 'sportEvents'>): EventFieldReader {
   return new EventFieldReader({
     sportEvents: ports.sportEvents,
     field: ports.sportEventParticipants,
-    fieldCache,
   });
 }
 
-/** The event's field as the event admin screens read and write it, on the same field cache. */
+/** The event's field as the event screens read it and the root admin writes it, the root admin's field tab on the field cache. */
 export function createSportEventParticipantService(
   ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'participants' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   /** The event's derived facts (#3111): a field write's new results version (#3113). */

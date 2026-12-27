@@ -4,7 +4,7 @@ import { refetchFailed } from '@/features/shared/ui';
 import { listEventSquaresGamesOptions, type SportEventListItemDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { teamNamesById } from './squares-board';
-import { eventFieldQueryOptions } from './use-event-games';
+import { eventFieldTeamsQueryOptions } from './use-event-games';
 
 
 /**
@@ -18,15 +18,15 @@ export function useSquaresGameChoices(event: SportEventListItemDto | null) {
     ...readWhenKnown(listEventSquaresGamesOptions, eventId === '' ? null : { path: { eventId } }),
     retry: false,
   });
-  const fieldQuery = useQuery(eventFieldQueryOptions(eventId));
-  const namesById = useMemo(() => (fieldQuery.data ? teamNamesById(fieldQuery.data) : new Map<string, string>()), [fieldQuery.data]);
+  const teamsQuery = useQuery(eventFieldTeamsQueryOptions(eventId));
+  const namesById = useMemo(() => (teamsQuery.data ? teamNamesById(teamsQuery.data) : new Map<string, string>()), [teamsQuery.data]);
   return {
     games: choicesQuery.data?.games ?? [],
     defaultGameId: choicesQuery.data?.defaultSportEventRoundMatchGameId ?? null,
     namesById,
-    isLoading: choicesQuery.isLoading || fieldQuery.isLoading,
-    isError: choicesQuery.isError || fieldQuery.isError,
+    isLoading: choicesQuery.isLoading || teamsQuery.isLoading,
+    isError: choicesQuery.isError || teamsQuery.isError,
     /** Reads again whichever of the two failed. */
-    retry: refetchFailed(choicesQuery, fieldQuery),
+    retry: refetchFailed(choicesQuery, teamsQuery),
   };
 }
