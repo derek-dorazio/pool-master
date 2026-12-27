@@ -18,7 +18,7 @@ import {
   teardownIntegrationTests,
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
-  integrationEventFieldCache, integrationEventDerivations,
+  integrationEventDerivations,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
@@ -242,7 +242,7 @@ function pickReadsOf(statements: readonly RecordedStatement[], sportEventIds: re
 const majorIds = (season: Awaited<ReturnType<typeof fourMajors>>) => season.majors.map((major) => major.event.id);
 
 function serviceOn(prisma: AppDatabase) {
-  return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
+  return createContestService(integrationAdapters(prisma), getApp().log, { planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
 }
 
 describe('ContestService.getLeaderboard reads (#1162)', () => {

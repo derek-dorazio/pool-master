@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { getEventBracketQueryKey, getEventQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
+import { getEventBracketQueryKey, getEventQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
 import { useProvidersQuery } from './use-providers-query';
 import { useUpdateSportLeague } from './use-update-sport-league';
 import {
@@ -121,6 +121,7 @@ describe('a root admin\'s event writes reach the commissioner\'s and member\'s c
     getEventBracketQueryKey({ path: { eventId: EVENT } }),
     listEventRoundsQueryKey({ path: { eventId: EVENT } }),
     listEventParticipantsQueryKey({ path: { eventId: EVENT } }),
+    listEventFieldTeamsQueryKey({ path: { eventId: EVENT } }),
     listEventSlotParticipantsQueryKey({ path: { eventId: EVENT, seasonSlotId: SLOT } }),
     listEventSlotTiersQueryKey({ path: { eventId: EVENT, seasonSlotId: SLOT } }),
   ];

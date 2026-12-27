@@ -76,7 +76,7 @@ export function useSportEventQuery(eventId: string) {
   return useQuery({ ...sportEventQueryOptions(eventId), staleTime: 0 });
 }
 
-/** The event's field: the shared read, which the admin pages' saves refresh. */
+/** The event's whole field, for the root admin's pages, which their saves refresh. */
 export function useSportEventFieldQuery(eventId: string) {
   return useQuery(eventFieldQueryOptions(eventId));
 }

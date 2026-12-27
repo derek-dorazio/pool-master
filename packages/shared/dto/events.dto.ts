@@ -452,6 +452,21 @@ export const SportEventParticipantListResponseSchema = z.object({
 }).describe('An event\'s field.');
 export type SportEventParticipantListResponse = z.infer<typeof SportEventParticipantListResponseSchema>;
 
+const EventFieldTeamDtoSchema = z.object({
+  id: z.uuid().describe('Field row identifier: what a pick or a game side names the team by.'),
+  status: SportEventParticipantStatusDtoSchema,
+  participant: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    shortName: z.string().nullable().describe('Null for a participant with none.'),
+  }).describe('Who the row is.'),
+}).describe('One team or competitor on an event\'s field, by name. Not for a seed, price, tier or result: those are SportEventParticipantDto\'s.');
+
+const EventFieldTeamListResponseSchema = z.object({
+  teams: z.array(EventFieldTeamDtoSchema).describe('By name.'),
+}).describe('Who is on an event\'s field.');
+export type EventFieldTeamListResponse = z.infer<typeof EventFieldTeamListResponseSchema>;
+
 /** The largest value a 32-bit integer column (a ranking, a seed, a round number) can hold (#437). */
 export const MAX_INT32 = 2147483647;
 
@@ -556,6 +571,8 @@ registerSchema('SportEventParticipantStandingDto', SportEventParticipantStanding
 registerSchema('SportEventParticipantRoundDto', SportEventParticipantRoundDtoSchema);
 registerSchema('SportEventParticipantDto', SportEventParticipantDtoSchema);
 registerSchema('SportEventParticipantListResponse', SportEventParticipantListResponseSchema);
+registerSchema('EventFieldTeamDto', EventFieldTeamDtoSchema);
+registerSchema('EventFieldTeamListResponse', EventFieldTeamListResponseSchema);
 registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipantsRequestSchema);
 registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);

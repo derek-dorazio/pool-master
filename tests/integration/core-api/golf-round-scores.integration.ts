@@ -133,7 +133,7 @@ describe('Golf round scores — admin correction surface', () => {
 
     // #236 — the per-round score read is the field read now: every field row with its
     // FIELD Game results (#2008) and its standing.
-    const views = await integrationSportEventServices().field.listEventParticipants(event.id);
+    const views = await integrationSportEventServices().field.adminField(event.id);
     const byName = new Map(views.map((view) => [view.participant.name, view]));
 
     expect(byName.get('Jordan Spieth')).toMatchObject({ fieldResults: [], standing: null });

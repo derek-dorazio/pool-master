@@ -88,6 +88,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     },
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },
-    eventParticipants: deps.eventParticipants.batchedFieldReads(),
+    eventField: deps.eventField.batchedForLeaderboards(),
   };
 }

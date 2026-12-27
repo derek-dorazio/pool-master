@@ -2,7 +2,8 @@ import {
   loadContestScoringConfiguration,
   loadEventPicks,
   submittedLeaderboardEntries,
-  loadEventField,
+  loadLeaderboardField,
+  loadScoringField,
   loadScoredMatches,
   scoreContestField,
   toParticipantScores,
@@ -11,8 +12,6 @@ import type { ContestScoringSettings } from '@poolmaster/shared/domain';
 import { ContestEntryStatus, GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, FieldRound, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { FieldScoringEvent, FieldScoringEventRead } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
-import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
-import { stubInstance } from '../../support/stub-instance';
 import { buildCoveredSlot, buildSportEventParticipantView } from '../../factories';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { legacyMatch } from '../../support/match-sides';
@@ -182,21 +181,30 @@ describe('composite total scoring', () => {
     expect(findFieldRounds).not.toHaveBeenCalled();
   });
 
-  it('reads a player-pick contest\'s field from the event\'s player rows, valued in the set of its covered slots of that event in play order, and any other contest\'s from its field', async () => {
+  const coveredSlots = [
+    buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'wild-card-2027' }),
+    buildCoveredSlot({ sportEventId: 'event-2', seasonSlotId: 'other-event-2027' }),
+    buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'divisional-2027' }),
+  ];
+
+  it('shows a player-pick contest\'s board the event\'s player rows, valued in the set of its covered slots of that event in play order, and any other contest\'s board its field', async () => {
     const playerRow = buildSportEventParticipantView({ entry: { id: 'player-row' } });
     const fieldRow = buildSportEventParticipantView({ entry: { id: 'field-row' } });
-    const listEventPlayers = jest.fn().mockResolvedValue([playerRow]);
-    const listEventParticipants = jest.fn().mockResolvedValue([fieldRow]);
-    const deps = { eventParticipants: stubInstance(SportEventParticipantService, { listEventPlayers, listEventParticipants }) };
-    const coveredSlots = [
-      buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'wild-card-2027' }),
-      buildCoveredSlot({ sportEventId: 'event-2', seasonSlotId: 'other-event-2027' }),
-      buildCoveredSlot({ sportEventId: 'event-1', seasonSlotId: 'divisional-2027' }),
-    ];
+    const leaderboardPlayers = jest.fn().mockResolvedValue([playerRow]);
+    const deps = { eventField: { leaderboardPlayers, leaderboardField: async () => [fieldRow] } };
 
-    await expect(loadEventField(deps, { contestType: ContestType.CLUTCH_CARD, coveredSlots }, 'event-1')).resolves.toEqual([playerRow]);
-    expect(listEventPlayers).toHaveBeenCalledWith('event-1', ['wild-card-2027', 'divisional-2027']);
-    await expect(loadEventField(deps, { contestType: ContestType.TIERED, coveredSlots }, 'event-1')).resolves.toEqual([fieldRow]);
+    await expect(loadLeaderboardField(deps, { contestType: ContestType.CLUTCH_CARD, coveredSlots }, 'event-1')).resolves.toEqual([playerRow]);
+    expect(leaderboardPlayers).toHaveBeenCalledWith('event-1', ['wild-card-2027', 'divisional-2027']);
+    await expect(loadLeaderboardField(deps, { contestType: ContestType.TIERED, coveredSlots }, 'event-1')).resolves.toEqual([fieldRow]);
+  });
+
+  it('scores a player-pick contest from the event\'s player rows and any other contest from its field, with no tier or price read', async () => {
+    const playerRow = buildSportEventParticipantView({ entry: { id: 'player-row' } });
+    const fieldRow = buildSportEventParticipantView({ entry: { id: 'field-row' } });
+    const deps = { eventField: { scoringPlayers: async () => [playerRow], scoringField: async () => [fieldRow] } };
+
+    await expect(loadScoringField(deps, { contestType: ContestType.CLUTCH_CARD }, 'event-1')).resolves.toEqual([playerRow]);
+    await expect(loadScoringField(deps, { contestType: ContestType.TIERED }, 'event-1')).resolves.toEqual([fieldRow]);
   });
 });
 

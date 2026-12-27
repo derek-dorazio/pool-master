@@ -902,10 +902,12 @@ export interface FieldGameResultView {
 }
 
 /**
- * One field row, as every reader of an event's participants sees it (#236): who it is, its
- * valuation, its standing and its own side results in FIELD Games.
+ * One field row with everything a field screen shows of it (#236): who it is, its valuation and what
+ * holds that by hand, its standing and its own side results in FIELD Games. The root admin's field
+ * tab, a slot's field on the pick page and a roster leaderboard's shown event each show the whole row.
  *
- * Don't use for: a team's games or scores, which are the event's, not a field row's (use
+ * Don't use for: scoring or ranking a field (use `ScoringFieldRow`); which teams are in the event
+ * (use `FieldTeam`); a team's games or scores, which are the event's, not a field row's (use
  * `SportEventRoundMatchRepository.findResultsBySportEvent`, once for the event).
  */
 export interface SportEventParticipantView {
@@ -932,6 +934,56 @@ export interface SportEventParticipantView {
    * bracket is drawn, a team holding no seat is out of it. From the field read's own seat read.
    */
   holdsSeat: boolean | null;
+}
+
+/**
+ * What scoring reads of one row picked from in an event: whether it is still in the field, its seed,
+ * its standing and its own results in FIELD Games. A roster contest's settlement scores and ranks a
+ * field from these alone, and so does its leaderboard in an event it is not showing.
+ *
+ * Don't use for: a price or a tier, which no score reads (use `SportEventParticipantView`); a team's
+ * games (use `SportEventRoundMatchRepository.findResultsBySportEvent`, once for the event).
+ */
+export interface ScoringFieldRow {
+  entry: Pick<SportEventParticipant, 'id' | 'sportEventId' | 'participantId' | 'status' | 'seedNumber'>;
+  participant: Pick<SportLeagueParticipant, 'id' | 'name'>;
+  standing: Pick<SportEventParticipantStanding, 'position' | 'status' | 'scoreToPar' | 'asOf'> | null;
+  /** Its side result in each FIELD Game of the event, in round order, as `SportEventParticipantView.fieldResults`. */
+  fieldResults: FieldGameResultView[];
+  /** Whether its team holds a Season seat of the event, as `SportEventParticipantView.holdsSeat`. */
+  holdsSeat: boolean | null;
+}
+
+/**
+ * How far one field row has played: whether it is still in the event, and its own results round by
+ * round. What says which round the whole field has finished.
+ *
+ * Don't use for: a score or a place (use `ScoringFieldRow`).
+ */
+export interface RoundProgressRow {
+  entry: Pick<SportEventParticipant, 'id' | 'status'>;
+  standing: Pick<SportEventParticipantStanding, 'status'> | null;
+  fieldResults: FieldGameResultView[];
+}
+
+/**
+ * One team of a bracket as its picks are scored: its name, its seed and whether it withdrew.
+ *
+ * Don't use for: what a team scored or won, which its event's Games say (use
+ * `SportEventRoundMatchRepository.findResultsBySportEvent`).
+ */
+export type BracketTeam = Pick<SportEventParticipant, 'id' | 'sportEventId' | 'participantId' | 'status' | 'seedNumber'> & { name: string };
+
+/**
+ * One team or competitor of an event's field as a member's screen names it: the field row, who it is
+ * and whether it is still in the field.
+ *
+ * Don't use for: a seed, a price, a tier or a result (use `SportEventParticipantView`).
+ */
+export interface FieldTeam {
+  id: string;
+  status: SportEventParticipantStatus;
+  participant: Pick<SportLeagueParticipant, 'id' | 'name' | 'shortName'>;
 }
 
 /**
@@ -1006,40 +1058,94 @@ export interface SportEventParticipantRepository {
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /**
-   * An event's field rows with what a field screen and a roster score read of a row, in one read
-   * (#1163): participant, valuation, standing and its own results in FIELD Games (golf rounds, a
-   * race), in seed order, unseeded last. Each row's valuation is its event's tier-set slot's
-   * (#2044), or the one played in `seasonSlotId`'s.
+   * An event's field with everything a field screen shows of a row, in seed order, unseeded last
+   * (#1163): the root admin's field tab, and a roster leaderboard's shown event. Each row's valuation
+   * is its event's tier-set slot's (#2044).
    *
-   * Don't use for: a team's games or scores (use `SportEventRoundMatchRepository.findResultsBySportEvent`,
-   * once for the event); one row (use `findFieldRow`); several events (use `findFieldsForEvents`);
-   * the players of a player-pick contest (use `findPlayerFieldForEvent`); the rows and seeds alone
-   * (use `findBySportEvent`).
+   * Don't use for: the field valued for one slot (use `findSlotField`); scoring (use
+   * `findScoringFields`); which teams are in the event (use `findFieldTeams`, or `findBracketTeams`
+   * for a bracket); a team's games or scores (use `SportEventRoundMatchRepository.findResultsBySportEvent`,
+   * once for the event); one row (use `findFieldRow`); several events (use `findFieldsForEvents`); the
+   * players of a player-pick contest (use `findPlayerFieldForEvent`); the rows and seeds alone (use
+   * `findBySportEvent`).
    */
-  findFieldForEvent(event: FieldReadEvent, seasonSlotId?: string): Promise<SportEventParticipantView[]>;
+  findFieldForEvent(event: FieldReadEvent): Promise<SportEventParticipantView[]>;
   /**
-   * The event's player rows as a contest picking players reads them (#2030): each with its
-   * participant and valuations, as `findFieldForEvent` reads a field row. A player row plays no
-   * match of its own, so it has no results. Each row's valuation is in the player set of the first
-   * of `coveredSeasonSlotIds` (the contest's covered slots of the event, in play order) that holds
-   * one, the set the contest picks from; none when no covered slot holds one. In no set order; one read.
+   * An event's field as the pick page of one slot shows it (#2044): the whole row, valued in the set
+   * of the slot the event plays in `seasonSlotId`, in seed order, unseeded last. A row has no
+   * valuation when the event plays no such slot.
    *
-   * Don't use for: the event's teams or competitors (use `findFieldForEvent`), a player's Game scores
-   * (use `GamePlayerScoreRepository.findCompositeTotals`), or the player rows' own columns (use
+   * Don't use for: a field not asked about for one slot (use `findFieldForEvent`), or scoring (use
+   * `findScoringFields`).
+   */
+  findSlotField(event: FieldReadEvent, seasonSlotId: string): Promise<SportEventParticipantView[]>;
+  /**
+   * The event's player rows as the leaderboard of a contest picking players shows them (#2030): each
+   * with its participant and valuation. A player row plays no match of its own, so it has no results.
+   * Each row's valuation is in the player set of the first of `coveredSeasonSlotIds` (the contest's
+   * covered slots of the event, in play order) that holds one, the set the contest picks from; none
+   * when no covered slot holds one. In no set order; one read.
+   *
+   * Don't use for: settling or scoring those players (use `findScoringPlayers`); the event's teams or
+   * competitors (use `findFieldForEvent`); a player's Game scores (use
+   * `GamePlayerScoreRepository.findCompositeTotals`); the player rows' own columns (use
    * `findPlayersBySportEvent`).
    */
   findPlayerFieldForEvent(event: FieldReadEvent, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]>;
   /**
    * `findFieldForEvent` for several events in the same few statements (#1315), each event's
    * participants flagged against its own sport league: in the order of `events`, then in seed order.
-   * For boards built for many contests at once.
+   * For the shown events of leaderboards built for many contests at once.
    *
-   * Don't use for: one event (use `findFieldForEvent`), any event's games or scores, or the rows and
-   * seeds alone (use `findBySportEvents`).
+   * Don't use for: one event (use `findFieldForEvent`); events scored but not shown (use
+   * `findScoringFields`); any event's games or scores; the rows and seeds alone (use
+   * `findBySportEvents`).
    */
   findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]>;
   /**
-   * One field row of the event, read as `findFieldForEvent` reads each, or null when the event has
+   * The events' fields as scoring reads them, in the same few statements however many events: in the
+   * order of `events`, then in seed order, unseeded last. For settling a roster contest, and for its
+   * leaderboard's events that are scored and not shown.
+   *
+   * Don't use for: a field shown on a screen (use `findFieldForEvent`); the players of a player-pick
+   * contest (use `findScoringPlayers`); how far the field has played (use `findRoundProgress`).
+   */
+  findScoringFields(events: readonly Pick<FieldReadEvent, 'sportEventId' | 'playsField'>[]): Promise<ScoringFieldRow[]>;
+  /**
+   * The event's player rows as a contest picking players scores them (#2030): who each is, with no
+   * results of its own. In no set order; one read.
+   *
+   * Don't use for: the players with their tiers and prices (use `findPlayerFieldForEvent`), or their
+   * Game scores (use `GamePlayerScoreRepository.findCompositeTotals`).
+   */
+  findScoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]>;
+  /**
+   * How far each row of the event's field has played, round by round, in no set order: what the
+   * standings emails tell the last finished round by.
+   *
+   * Don't use for: scores or places (use `findScoringFields`), or an event of head-to-head matches,
+   * whose rounds are its Games' (use `SportEventRoundMatchRepository.findResultsBySportEvent`).
+   */
+  findRoundProgress(event: Pick<FieldReadEvent, 'sportEventId' | 'playsField'>): Promise<RoundProgressRow[]>;
+  /**
+   * The teams of the events' brackets, in the same few statements however many events: name, seed
+   * (a seated event's from its Season seats) and status, by event in id order, then by seed, unseeded
+   * last. What a bracket contest's picks are scored against, with the event's Games.
+   *
+   * Don't use for: a field a contest picks a roster from (use `findScoringFields`); the names a
+   * member's screen shows (use `findFieldTeams`).
+   */
+  findBracketTeams(sportEventIds: readonly string[]): Promise<BracketTeam[]>;
+  /**
+   * Who is on one event's field and whether each is still in it, by name; null for an unknown event.
+   * For a member's screen that names an event's teams.
+   *
+   * Don't use for: anything a team is worth or has scored (use `findFieldForEvent` or
+   * `findScoringFields`), or a bracket's seeds (use `findBracketTeams`).
+   */
+  findFieldTeams(sportEventId: string): Promise<FieldTeam[] | null>;
+  /**
+   * One field row of the event with everything a field screen shows of it, or null when the event has
    * no such row: what a write to that row answers with.
    *
    * Don't use for: the whole field (use `findFieldForEvent`), or the row's own columns alone (use

@@ -6,8 +6,8 @@
  */
 
 import { isInField, latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
-import type { SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
-import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
+import type { EventFieldTeamListResponse, SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
+import type { FieldTeam, SportEventParticipantView } from '@poolmaster/shared/db';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
 import { scoredRoundsOf } from '../modules/scoring-families/stroke-play/scored-rounds';
 import { mapSportLeagueParticipantToDto } from './participants.mapper';
@@ -74,6 +74,13 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
     inField: isInField(entry),
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
+  };
+}
+
+/** Who is on an event's field, as a member's screen names its teams (#3985). */
+export function mapFieldTeamsToResponse(teams: readonly FieldTeam[]): EventFieldTeamListResponse {
+  return {
+    teams: teams.map(({ id, status, participant }) => ({ id, status, participant: { id: participant.id, name: participant.name, shortName: participant.shortName ?? null } })),
   };
 }
 

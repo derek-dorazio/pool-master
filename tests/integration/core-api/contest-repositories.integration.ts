@@ -30,7 +30,6 @@ import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring
   teardownIntegrationTests,
   integrationSyncFindings,
   endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
-  integrationEventFieldCache,
   asRootAdminRequest,
   integrationEmailOutboxDeps,
 } from '../helpers';
@@ -2675,7 +2674,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
 describe('Live standings, a job per live contest (#2849)', () => {
   function liveStandings() {
     const jobs = integrationBackgroundJobs();
-    return createLiveStandings(integrationAdapters(), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(),
+    return createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

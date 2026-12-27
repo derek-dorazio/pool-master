@@ -65,7 +65,7 @@ import {
 } from './contest-leaderboard-calculator';
 import {
   loadContestScoringConfiguration,
-  loadEventField,
+  loadScoringField,
   loadScoredMatches,
   loadEventPicks,
   rankContestEvent,
@@ -73,7 +73,7 @@ import {
   type ScoredMatchesReadDeps,
   submittedLeaderboardEntries,
 } from './contest-leaderboard-reads';
-import { readEventMatchesOnce, readEventsOnce, readOncePerFirstKey, readOncePerKey } from '../events/event-reads';
+import { readEventMatchesOnce, readEventsOnce, readOncePerKey } from '../events/event-reads';
 import type { ChampionshipService } from '../championship/service';
 import { readFinalStandings } from './final-standings';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -634,7 +634,7 @@ export class ContestSettlementService {
       for (const sportEventId of finishedEventIds) {
         const sportEvent = eventOf(run, { sportEventId });
         const contestSeasonSlotId = firstCoveredSlotOfEvent(contest, sportEventId) ?? entrySlotId;
-        const [field, matches] = await Promise.all([loadEventField(reads, contest, sportEventId), loadScoredMatches(this.deps, sportEvent, scoring.scoring)]);
+        const [field, matches] = await Promise.all([loadScoringField(reads, contest, sportEventId), loadScoredMatches(this.deps, sportEvent, scoring.scoring)]);
         const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId, field, matches, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
         const { rows: rankedEntries, scores: participants, tiebreakerActual } = rankContestEvent({
           field, scores, countingRule, direction: scoring.definition.direction,
@@ -840,10 +840,10 @@ export class ContestSettlementService {
       ...this.deps,
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
       matches: readEventMatchesOnce(this.deps.matches),
-      eventParticipants: {
-        listEventParticipants: readOncePerKey((id) => this.deps.eventParticipants.listEventParticipants(id)),
-        // One settlement is one contest's, so its covered slots of an event are the same each time.
-        listEventPlayers: readOncePerFirstKey((id, coveredSeasonSlotIds: readonly string[]) => this.deps.eventParticipants.listEventPlayers(id, coveredSeasonSlotIds)),
+      eventField: {
+        scoringField: readOncePerKey((id) => this.deps.eventField.scoringField(id)),
+        scoringPlayers: readOncePerKey((id) => this.deps.eventField.scoringPlayers(id)),
+        bracketTeams: readOncePerKey((id) => this.deps.eventField.bracketTeams(id)),
       },
     };
   }

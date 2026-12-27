@@ -13,6 +13,7 @@ import type {
   SportEventsAtProviderIdQuery,
   SportEventsAtProviderIdResponse,
   SportEventListResponse,
+  EventFieldTeamListResponse,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
   GolfRoundEntryResponse,
@@ -48,6 +49,7 @@ import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffR
 import { ProviderSyncKind, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapSportEventRoundMatchToDto,
+  mapFieldTeamsToResponse,
   mapSportEventParticipantToDto,
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -144,10 +146,9 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     await sportEvents.requireEvent(eventId);
   }
 
-  /** The field read now: what a write to it answers with. */
-  /** The field read now; each row's valuation in the set of the slot played in `seasonSlotId`, else the tier-set slot's (#2044). */
-  async function fieldResponse(eventId: string, seasonSlotId?: string): Promise<SportEventParticipantListResponse> {
-    return { participants: (await field.listEventParticipants(eventId, seasonSlotId)).map(mapSportEventParticipantToDto) };
+  /** One slot's field read now, each row valued in that slot's set (#2044): what its pick page shows, and what a write to its tiers or prices answers with. */
+  async function slotFieldResponse(eventId: string, seasonSlotId: string): Promise<SportEventParticipantListResponse> {
+    return { participants: (await field.slotField(eventId, seasonSlotId)).map(mapSportEventParticipantToDto) };
   }
 
   /** One field row read now: what a write to that row answers with, rather than the whole field (#1163). */
@@ -251,9 +252,14 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { rounds: (await rounds.listRoundViews(request.params.eventId)).map(mapSportEventRoundToDto) };
     },
 
-    // Every contest's pick screens poll it: the field read in the last 30 seconds answers (#1163).
+    /** The whole field, for the root admin's screens. */
     listEventParticipants: async (request: FastifyRequest<EventParams>): Promise<SportEventParticipantListResponse> => {
-      return { participants: (await field.listCachedEventParticipants(request.params.eventId)).map(mapSportEventParticipantToDto) };
+      return { participants: (await field.adminField(request.params.eventId)).map(mapSportEventParticipantToDto) };
+    },
+
+    /** Who is on the field, for a member's screen that names its teams (#3985). */
+    listEventFieldTeams: async (request: FastifyRequest<EventParams>): Promise<EventFieldTeamListResponse> => {
+      return mapFieldTeamsToResponse(await field.fieldTeams(request.params.eventId));
     },
 
     updateEventParticipants: async (
@@ -311,7 +317,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
       await tiers.listTiers(eventId, { seasonSlotId });
-      return fieldResponse(eventId, seasonSlotId);
+      return slotFieldResponse(eventId, seasonSlotId);
     },
 
     listEventSlotTiers: async (request: FastifyRequest<SlotParams>): Promise<SportEventTierListResponse> => {
@@ -343,7 +349,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
       await tiers.autoAssignTiers({ sportEventId: eventId, seasonSlotId, ...request.body });
-      return fieldResponse(eventId, seasonSlotId);
+      return slotFieldResponse(eventId, seasonSlotId);
     },
 
     replaceEventSlotTierAssignments: async (
@@ -352,7 +358,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
       await tiers.replaceTierAssignments({ sportEventId: eventId, seasonSlotId, assignments: request.body.assignments, admin: { userId: rootAdminUserId(request), note: request.body.note } });
-      return fieldResponse(eventId, seasonSlotId);
+      return slotFieldResponse(eventId, seasonSlotId);
     },
 
     autoAssignEventSlotPrices: async (
@@ -361,7 +367,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
       await tiers.autoAssignPrices({ sportEventId: eventId, seasonSlotId, pricing: request.body });
-      return fieldResponse(eventId, seasonSlotId);
+      return slotFieldResponse(eventId, seasonSlotId);
     },
 
     previewEventSlotPrices: async (

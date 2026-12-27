@@ -18,7 +18,7 @@ import { participantScoreDetailFor } from '../../../packages/core-api/src/module
 import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { byeEntries, isOutWithNoFieldRow, knockoutSeeds, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { bracketRoundSlots, roundSlot, weekRoundSlot } from '../../support/round-slots';
 

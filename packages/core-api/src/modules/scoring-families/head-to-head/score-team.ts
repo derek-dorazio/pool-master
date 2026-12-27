@@ -48,7 +48,7 @@ import {
   type SportEventParticipant,
   openingRoundNumber,
 } from '@poolmaster/shared/domain';
-import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
+import type { ScoringFieldRow } from '@poolmaster/shared/db';
 import { isMatchRoundDecided } from './finished-rounds';
 
 /**
@@ -108,7 +108,7 @@ export function byeEntries(
  * bracket does not name yet is out, and such a team goes out by losing a Game.
  */
 function leftOutOfKnockout(
-  field: readonly SportEventParticipantView[],
+  field: readonly ScoringFieldRow[],
   knockout: ReadonlyArray<Pick<SportEventRoundMatchResults, 'roundNumber' | 'sides'>>,
 ): Set<string> {
   if (!openingRoundIsDrawn(knockout)) return new Set();
@@ -131,7 +131,7 @@ function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatchRe
  * matches.
  */
 export function isOutWithNoFieldRow(
-  field: ReadonlyArray<Pick<SportEventParticipantView, 'holdsSeat'>>,
+  field: ReadonlyArray<Pick<ScoringFieldRow, 'holdsSeat'>>,
   matches: ReadonlyArray<Pick<SportEventRoundMatchResults, 'roundNumber' | 'sides' | 'slot'>>,
   event: { status: SportEventStatus },
 ): boolean {
@@ -268,7 +268,7 @@ function matchesByTeam(matches: readonly SportEventRoundMatchResults[]): Readonl
  * once for the event: a round with a match still to be drawn is not a decided or a drawn round.
  */
 export function scoreKnockoutField(
-  field: readonly SportEventParticipantView[],
+  field: readonly ScoringFieldRow[],
   matches: readonly SportEventRoundMatchResults[],
   settings: KnockoutRoundPointsSettings,
   coverage: ContestRoundCoverage,
@@ -277,7 +277,7 @@ export function scoreKnockoutField(
   // play-off is no round of the bracket.
   const bracket = matches.filter((match) => playsKnockoutRounds(match.slot.slotKind));
   const teamMatches = matchesByTeam(matches);
-  const matchesOf = (row: SportEventParticipantView) => teamMatches.get(row.entry.id) ?? [];
+  const matchesOf = (row: ScoringFieldRow) => teamMatches.get(row.entry.id) ?? [];
   const decided = new Map<string, DecidedMatch>();
   for (const match of bracket) {
     const result = decidedResult(match);
@@ -294,7 +294,7 @@ export function scoreKnockoutField(
   // A win before the knockout rounds scores only where the contest says what (#2971): a covered
   // week of a season or group matchday. A draw there is a result too, so the field is scored.
   const winPointsBefore = nonKnockoutWinPoints(settings);
-  const playedBefore = (row: SportEventParticipantView) => (winPointsBefore === null ? [] : matchesOf(row).filter((match) => (
+  const playedBefore = (row: ScoringFieldRow) => (winPointsBefore === null ? [] : matchesOf(row).filter((match) => (
     playsBeforeKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
   )));
   const anyCoveredResult = [...decided.values()].some((result) => coversMatchRound(coverage, result.match))

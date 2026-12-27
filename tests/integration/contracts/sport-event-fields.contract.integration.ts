@@ -153,7 +153,10 @@ describeRepositoryContract<SportEventsWorld>(
         ]);
       });
 
-      it('reads the valuation in the Season slot named instead of the tier-set slot', async () => {
+    });
+
+    describe('SportEventParticipantRepository.findSlotField', () => {
+      it('answers the event\'s field valued in the Season slot named instead of the tier-set slot, and unvalued for a slot the event does not play', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
@@ -162,8 +165,78 @@ describeRepositoryContract<SportEventsWorld>(
         const pricing = await leaguePricing(w, league);
         await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: first, pricing, assignments: [{ sportEventParticipantId: amy, price: 5_000, source: ValuationSource.AUTO_ODDS }] });
         await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: later, pricing, assignments: [{ sportEventParticipantId: amy, price: 7_000, source: ValuationSource.AUTO_ODDS }] });
-        const [row] = await w.field.findFieldForEvent({ sportEventId: event, sportLeagueId: league.id, playsField: true }, later.seasonSlotId);
-        expect(row.valuation?.price).toBe(7_000);
+        const asked = { sportEventId: event, sportLeagueId: league.id, playsField: true };
+        expect((await w.field.findSlotField(asked, later.seasonSlotId)).map((row) => [row.entry.id, row.valuation?.price])).toEqual([[amy, 7_000]]);
+        expect((await w.field.findSlotField(asked, randomUUID())).map((row) => [row.entry.id, row.valuation])).toEqual([[amy, null]]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findScoringFields', () => {
+      it('answers the events\' rows as scoring reads them, event by event in the order asked, each by seed then name, and none for no event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await fieldOf(w, league, ['Zed', { name: 'Amy', status: SportEventParticipantStatus.WITHDRAWN }, { name: 'Top', seedNumber: 1 }]);
+        const second = await fieldOf(w, league, ['Bob'], 12);
+        await fieldOf(w, league, ['Elsewhere'], 19);
+        const rows = await w.field.findScoringFields([{ sportEventId: second.event, playsField: true }, { sportEventId: first.event, playsField: true }]);
+        expect(rows.map((row) => [row.entry.id, row.participant.name, row.entry.seedNumber, row.entry.status, row.standing, row.fieldResults, row.holdsSeat])).toEqual([
+          [second.rowOf('Bob'), 'Bob', undefined, SportEventParticipantStatus.ACTIVE, null, [], null],
+          [first.rowOf('Top'), 'Top', 1, SportEventParticipantStatus.ACTIVE, null, [], null],
+          [first.rowOf('Amy'), 'Amy', undefined, SportEventParticipantStatus.WITHDRAWN, null, [], null],
+          [first.rowOf('Zed'), 'Zed', undefined, SportEventParticipantStatus.ACTIVE, null, [], null],
+        ]);
+        expect(await w.field.findScoringFields([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findScoringPlayers', () => {
+      it('answers none for an event whose field holds teams alone', async () => {
+        const w = world();
+        const { event } = await fieldOf(w, await w.sportLeague(), ['Amy']);
+        expect(await w.field.findScoringPlayers(event)).toEqual([]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findRoundProgress', () => {
+      it('answers one entry for each of the event\'s rows with its status, none played before a round is, not another event\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, ['Amy', { name: 'Bob', status: SportEventParticipantStatus.WITHDRAWN }]);
+        await fieldOf(w, league, ['Elsewhere'], 12);
+        const rows = await w.field.findRoundProgress({ sportEventId: event, playsField: true });
+        expect([...rows].sort((left, right) => byText(left.entry.id, right.entry.id))).toEqual([
+          { entry: { id: rowOf('Amy'), status: SportEventParticipantStatus.ACTIVE }, standing: null, fieldResults: [] },
+          { entry: { id: rowOf('Bob'), status: SportEventParticipantStatus.WITHDRAWN }, standing: null, fieldResults: [] },
+        ].sort((left, right) => byText(left.entry.id, right.entry.id)));
+      });
+    });
+
+    describe('SportEventParticipantRepository.findBracketTeams', () => {
+      it('answers each event\'s teams in event id order, each by seed then name, with its seed and status, and none for no event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await fieldOf(w, league, ['Zed', { name: 'Amy', seedNumber: 2, status: SportEventParticipantStatus.WITHDRAWN }]);
+        const second = await fieldOf(w, league, ['Bob'], 12);
+        await fieldOf(w, league, ['Elsewhere'], 19);
+        const ofFirst = [['Amy', first.rowOf('Amy'), 2, SportEventParticipantStatus.WITHDRAWN], ['Zed', first.rowOf('Zed'), undefined, SportEventParticipantStatus.ACTIVE]];
+        const ofSecond = [['Bob', second.rowOf('Bob'), undefined, SportEventParticipantStatus.ACTIVE]];
+        const teams = await w.field.findBracketTeams([second.event, first.event]);
+        expect(teams.map((team) => [team.name, team.id, team.seedNumber, team.status])).toEqual(byText(first.event, second.event) < 0 ? [...ofFirst, ...ofSecond] : [...ofSecond, ...ofFirst]);
+        expect(await w.field.findBracketTeams([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findFieldTeams', () => {
+      it('answers who is on the event\'s field by name, each with its status, and null for an unknown event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, [{ name: 'Zed', seedNumber: 1 }, { name: 'Amy', status: SportEventParticipantStatus.ELIMINATED }]);
+        await fieldOf(w, league, ['Elsewhere'], 12);
+        expect((await w.field.findFieldTeams(event))?.map((team) => [team.id, team.participant.name, team.status])).toEqual([
+          [rowOf('Amy'), 'Amy', SportEventParticipantStatus.ELIMINATED],
+          [rowOf('Zed'), 'Zed', SportEventParticipantStatus.ACTIVE],
+        ]);
+        expect(await w.field.findFieldTeams(randomUUID())).toBeNull();
       });
     });
 

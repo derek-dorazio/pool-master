@@ -13,7 +13,7 @@ import {
   mapSportLeagueParticipantToDto,
 } from '../../../packages/core-api/src/mappers/participants.mapper';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { golfRound } from '../../support/golf-rounds';
 
 const created = new Date('2026-01-01T00:00:00.000Z');
