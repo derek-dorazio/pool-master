@@ -12,6 +12,7 @@ import type {
   WeekPollReader,
   SettledPicksWrite,
   SettledSlot,
+  SettledRosterPicks,
   ContestEntryStandingWrite,
 } from '@poolmaster/shared/db';
 import {
@@ -21,6 +22,7 @@ import {
   ContestType,
   SurvivorWeekOutcome,
   PickOutcome,
+  RosterPickResult,
   settledPickResultOf,
   type SettledSurvivorWeekOutcome,
   type ContestEntryRoundMatchPrediction,
@@ -46,6 +48,7 @@ import {
   type GameResult,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
+import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
@@ -499,6 +502,8 @@ export class ContestSettlementService {
           settledAt,
           totalScore: score,
           survivor: null,
+          // A box is no roster pick.
+          rosterPicks: null,
         };
       });
       // No follow-up job rides this write (#1973): a squares contest's grid is its board, and
@@ -550,6 +555,7 @@ export class ContestSettlementService {
       settledAt,
       totalScore: standing.score.points,
       survivor: null,
+      rosterPicks: null,
     }));
     const slotsSettled = await this.freezeOnlyEntrySlot(run, sportEvent, frozen);
     await this.deps.predictions.saveSettled({
@@ -634,12 +640,15 @@ export class ContestSettlementService {
         const contestSeasonSlotId = firstCoveredSlotOfEvent(contest, sportEventId) ?? entrySlotId;
         const field = await loadEventField(reads, contest, sportEventId);
         const scores = await scoreContestField(reads, { contestId: contest.id, sportEventId, field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage });
+        const submitted = submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks.inField);
         const { rows: rankedEntries, scores: participants, tiebreakerActual } = rankContestEvent({
           field, scores, countingRule, direction: scoring.definition.direction,
-          submitted: submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks.inField),
+          submitted,
           tiebreaker: configuration?.tiebreaker ?? null,
         });
         const asOf = resolveContestStandingAsOf(participants, settleAt);
+        const heldBy = new Map(submitted.map((entry) => [entry.id, entry.picks]));
+        const outsideField = picks.outsideField.get(sportEventId);
         frozen.push(...rankedEntries.map((entry) => ({
           contestId: contest.id,
           contestEntryId: entry.entryId,
@@ -647,12 +656,16 @@ export class ContestSettlementService {
           position: entry.position,
           displayPosition: entry.displayPosition,
           scoredPickCount: entry.scoredPickCount,
-          // A roster pick's own settled facts are #3970's.
+          // A roster pick is counted or dropped, never right or wrong: its result is its own row (#3970).
           correctPickCount: null,
           asOf,
           settledAt,
           totalScore: entry.score,
           survivor: null,
+          rosterPicks: {
+            pool: scoring.rosterPickPool,
+            picks: settledRosterPicksOf([...(heldBy.get(entry.entryId) ?? []), ...(outsideField?.get(entry.entryId) ?? [])], entry),
+          },
         })));
         // A field contest scores no games, so it counts none.
         settledSlots.push({ contestSeasonSlotId, tiebreakerActual, countedGameCount: null });
@@ -721,6 +734,7 @@ export class ContestSettlementService {
         settledAt,
         totalScore: standing.score.points,
         survivor: null,
+        rosterPicks: null,
       })), run.frozenFollowUpsOf(slot.sportEventId));
       weekMatchIds.push(...week.weekMatchIds);
       // A pick'em pick names its team.
@@ -798,6 +812,7 @@ export class ContestSettlementService {
         settledAt,
         totalScore: survived,
         survivor: settledWeek,
+        rosterPicks: null,
       })), run.frozenFollowUpsOf(week.event.id));
       weekMatchIds.push(...week.games.map((game) => game.id));
       // Survivor gives a pick no points: its result alone is saved.
@@ -985,6 +1000,22 @@ function settledPicksOf<P extends Pick<ContestEntryRoundMatchPrediction, 'id' | 
     const result = scored === undefined ? null : settledPickResultOf(scored.outcome);
     const team = teamOf(prediction);
     return scored === undefined || result === null || team === null ? [] : [{ predictionId: prediction.id, settled: { result, points: scored.points, sportEventParticipantId: team } }];
+  });
+}
+
+/**
+ * The settled result of each roster pick an entry holds in an event (#3970), from the standing the
+ * event was ranked with: COUNTED or DROPPED at the value it was scored at, and NOT_SCORED for a
+ * pick with no score there, a Season team with no row in the event's field among them. Every pick
+ * held gets one, so a settled event leaves none without a result.
+ */
+function settledRosterPicksOf(held: readonly { id: string }[], standing: Pick<ContestEntryStandingRow, 'picks'>): SettledRosterPicks['picks'] {
+  const scoredById = new Map(standing.picks.map((pick) => [pick.pickId, pick]));
+  return held.map(({ id: pickId }) => {
+    const scored = scoredById.get(pickId);
+    const scoredValue = scored?.participant.score ?? null;
+    if (scored === undefined || scoredValue === null) return { pickId, result: RosterPickResult.NOT_SCORED, scoredValue: null };
+    return { pickId, result: scored.isCounting ? RosterPickResult.COUNTED : RosterPickResult.DROPPED, scoredValue };
   });
 }
 

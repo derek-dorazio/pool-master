@@ -5,7 +5,10 @@
  */
 import type { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
-import { sportPlay } from '../../support/sport-play';
+import { sportEventSlots, sportPlay } from '../../support/sport-play';
+import { expectDefined } from '../../support/expect-defined';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
+import { bracketRoundSlots } from '../../support/round-slots';
 import type {
   CompositeTotal,
   ContestEntrySlotStandingRepository,
@@ -17,7 +20,12 @@ import type {
   ContestRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { LeagueStatus,
+  GameSideStatus,
+  MatchEnding,
+  MatchStatus,
+  RosterPickResult,
   ContestStatus,
   ContestType,
   PickEmMode,
@@ -51,7 +59,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/week-polls';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
-import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 const MASTERS = 'event-masters';
@@ -389,6 +397,51 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     expect(frozenRows(w.slotStandings)).toEqual([['entry-b', 31, 1], ['entry-a', 12, 2]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+  });
+
+  /** A field row's race result, official, at a finishing place; nothing else of the row is scored. */
+  const runner = (sportEventParticipantId: string, position: number) => ({
+    ...golfer(sportEventParticipantId, 0),
+    standing: null,
+    fieldResults: [{
+      sportEventRoundId: 'round-1', roundNumber: 1, gameStatus: MatchStatus.COMPLETED, gameCompletedAt: T, updatedAt: T,
+      result: { sportEventRoundMatchSideId: `side-${sportEventParticipantId}`, sideNumber: 1, score: null, periodScores: [], position, startPosition: null, scoreToPar: null, periodsCompleted: null, status: GameSideStatus.FINISHED },
+    }],
+  });
+  /** The two teams of one decided knockout game in the contest's covered slot, `sep-m1` beating `sep-m2`. */
+  const knockoutTeams = () => {
+    const slot = { ...expectDefined(bracketRoundSlots(1)[0]), slotDefinitionId: expectDefined(COVERED_SLOTS[0]).slotDefinitionId };
+    const game = legacyMatch({
+      id: 'match-1', sportEventId: MASTERS, roundNumber: 1, slot, matchNumber: 1, homeSportEventParticipantId: 'sep-m1', awaySportEventParticipantId: 'sep-m2',
+      isNeutralSite: true, scheduledDate: null, status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null,
+      ending: MatchEnding.PLAYED, advancesToMatchId: null, advancesToSide: null, seedGroupId: null, seedGroupCode: null, seedGroupName: null, homeSpread: null, completedAt: null, periodScores: [], createdAt: T, updatedAt: T,
+    });
+    return ['sep-m1', 'sep-m2'].map((id) => ({ ...golfer(id, 0), standing: null, fieldResults: [], matches: [game] }));
+  };
+  const COMPOSITE = [['sep-m1', 12], ['sep-m2', 31]].map(([id, total]) => ({ participantId: `participant-${id}`, total: Number(total), gameCount: 1, asOf: T, stats: [] }));
+
+  // Entry A holds both rows and one counts, whichever the contest's scoring definition ranks better.
+  it.each([
+    ['STROKES_TO_PAR_TOTAL', Sport.GOLF, TEST_SCORING, null, { 'pick-a-m': -6, 'pick-a-2': -1 }, 'pick-a-m'],
+    ['FINISH_POSITION_POINTS', Sport.HORSE_RACING, { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }], didNotFinishPoints: -1 } }, () => [runner('sep-m1', 2), runner('sep-m2', 1)], { 'pick-a-m': 3, 'pick-a-2': 5 }, 'pick-a-2'],
+    ['KNOCKOUT_ROUND_POINTS', Sport.BASKETBALL, DOUBLING_KNOCKOUT_SCORING, knockoutTeams, { 'pick-a-m': 1, 'pick-a-2': 0 }, 'pick-a-m'],
+    ['COMPOSITE_TOTAL', Sport.FOOTBALL, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} }, null, { 'pick-a-m': 12, 'pick-a-2': 31 }, 'pick-a-2'],
+  ] as const)('saves each pick of a contest scored by %s at the value it was scored at, the better one COUNTED and equal to the frozen total, the other DROPPED (#3970)', async (_definition, sport, scoring, field, values, counted) => {
+    const w = world({ scoring: scoring as ContestScoring, compositeTotals: COMPOSITE });
+    w.events.set(MASTERS, { ...(w.events.get(MASTERS) as SportEvent), sport, ...sportPlay(sport), slotDefinitions: sportEventSlots(sport) });
+    w.contests.set('majors', { ...w.contest(), coveredSlotDefinitionIds: COVERED_SLOTS.map((slot) => slot.slotDefinitionId) });
+    if (field !== null) w.fields.set(MASTERS, field() as never);
+    w.picks.push(pick('pick-a-2', 'entry-a', MASTERS, 'sep-m2'));
+    w.finish(SLOT);
+
+    await settle(w);
+
+    const written = expectDefined(expectDefined(w.eventStandingWrites.mock.calls[0])[2].find((row) => row.contestEntryId === 'entry-a'));
+    expect(written.rosterPicks).toEqual({
+      pool: RosterPickPool.EVENT_FIELD,
+      picks: Object.entries(values).map(([pickId, scoredValue]) => ({ pickId, result: pickId === counted ? RosterPickResult.COUNTED : RosterPickResult.DROPPED, scoredValue })),
+    });
+    expect(written.totalScore).toBe(values[counted]);
   });
 
   it('leaves a Clutch Card live, freezing nothing, while a Game of its finished slot waits on its final box score, and says when to look again', async () => {

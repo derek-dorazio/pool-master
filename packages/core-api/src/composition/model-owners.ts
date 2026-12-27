@@ -200,7 +200,9 @@ type ModelOwners = EveryModelOnce<{
   ContestEntrySurvivorStanding: 'contests';
   ContestEntrySlotSurvivorStanding: 'contests';
   ContestEntryPick: 'contests';
+  ContestEntryPickResult: 'contests';
   ContestEntrySeasonTeamPick: 'contests';
+  ContestEntrySeasonTeamPickResult: 'contests';
   ContestDraw: 'contests';
   ContestSquaresGame: 'contests';
   ContestEntrySquare: 'contests';

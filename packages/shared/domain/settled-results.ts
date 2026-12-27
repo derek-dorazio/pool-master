@@ -1,5 +1,5 @@
 /**
- * What settlement saves of a pick and an entry (#3969): the settled values of a pick's outcome and
+ * What settlement saves of a pick and an entry (#3969, #3970): the settled values of a pick's outcome and
  * a survivor week's, and what decided a survivor week. A saved value is the settle step's alone;
  * a Re-settle of the slot writes it again, and no read works it out from the games' scores
  * (`domain-model-concepts.md` *settle*).
@@ -37,3 +37,24 @@ export interface SettledPick {
 export function settledPickResultOf(outcome: PickOutcome): SettledPickResult | null {
   return outcome === PickOutcome.PENDING ? null : outcome;
 }
+
+/**
+ * How a roster pick settled in an event (#3970), by the contest's best-N counting rule: COUNTED,
+ * its value is in the entry's total; DROPPED, it was scored but better picks filled the count;
+ * NOT_SCORED, its participant has no score in the event. A pick not settled yet has none.
+ */
+export const RosterPickResult = {
+  COUNTED: 'COUNTED',
+  DROPPED: 'DROPPED',
+  NOT_SCORED: 'NOT_SCORED',
+} as const;
+export type RosterPickResult = (typeof RosterPickResult)[keyof typeof RosterPickResult];
+
+/**
+ * A roster pick as its event's settle saves it: its result, and the value it was scored at under
+ * the contest's scoring definition, which it has unless NOT_SCORED. An entry's COUNTED values add
+ * up to its slot standing's total. Don't use for: a pick still in play, which the board works out live.
+ */
+export type SettledRosterPick =
+  | { result: typeof RosterPickResult.COUNTED | typeof RosterPickResult.DROPPED; scoredValue: number }
+  | { result: typeof RosterPickResult.NOT_SCORED; scoredValue: null };

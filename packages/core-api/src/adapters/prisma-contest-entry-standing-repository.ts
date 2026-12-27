@@ -14,6 +14,7 @@ import type {
   ContestWinner,
   SettledSlot,
 } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -169,27 +170,48 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     const written = new Set(writes.map(keyOf));
     const staleIds = [...stored.entries()].filter(([key]) => !written.has(key)).map(([, row]) => row.id);
     const survivors = writes.flatMap((write) => (write.survivor === null ? [] : [{ key: keyOf(write), ...write.survivor }]));
-    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0 && survivors.length === 0) {
+    const rosters = writes.flatMap((write) => (write.rosterPicks === null ? [] : [{ key: keyOf(write), ...write.rosterPicks }]));
+    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0 && survivors.length === 0 && rosters.length === 0) {
       await insertBackgroundJobs(this.prisma, jobs);
       return;
     }
     await this.prisma.$transaction(async (tx) => {
       if (staleIds.length > 0) await tx.contestEntrySlotStanding.deleteMany({ where: { id: { in: staleIds } } });
-      await Promise.all(updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, survivor: _survivor, ...standing } }) =>
+      await Promise.all(updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, survivor: _survivor, rosterPicks: _rosterPicks, ...standing } }) =>
         // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
         tx.contestEntrySlotStanding.update({ where: { id }, data: standing })));
-      if (creates.length > 0) await tx.contestEntrySlotStanding.createMany({ data: creates.map(({ survivor: _survivor, ...standing }) => standing), skipDuplicates: true });
+      if (creates.length > 0) await tx.contestEntrySlotStanding.createMany({ data: creates.map(({ survivor: _survivor, rosterPicks: _rosterPicks, ...standing }) => standing), skipDuplicates: true });
       await insertBackgroundJobs(tx, jobs);
-      if (survivors.length === 0) return;
-      // Survivor's week rows of the written slots are replaced whole with their standings (#3969).
+      if (survivors.length === 0 && rosters.length === 0) return;
       const idOf = new Map((await tx.contestEntrySlotStanding.findMany({
         where: { contestId, contestSeasonSlotId: { in: slotIds } },
         select: { id: true, contestEntryId: true, contestSeasonSlotId: true },
       })).map((row) => [keyOf(row), row.id]));
-      await tx.contestEntrySlotSurvivorStanding.deleteMany({ where: { slotStanding: { contestId, contestSeasonSlotId: { in: slotIds } } } });
-      await tx.contestEntrySlotSurvivorStanding.createMany({
-        data: survivors.map(({ key, outcome, cause, livesLost }) => ({ contestEntrySlotStandingId: standingIdOf(idOf, key), outcome, cause, livesLost })),
-      });
+      const ofSlots = { slotStanding: { contestId, contestSeasonSlotId: { in: slotIds } } };
+      if (survivors.length > 0) {
+        // Survivor's week rows of the written slots are replaced whole with their standings (#3969).
+        await tx.contestEntrySlotSurvivorStanding.deleteMany({ where: ofSlots });
+        await tx.contestEntrySlotSurvivorStanding.createMany({
+          data: survivors.map(({ key, outcome, cause, livesLost }) => ({ contestEntrySlotStandingId: standingIdOf(idOf, key), outcome, cause, livesLost })),
+        });
+      }
+      // A roster contest's pick results are replaced whole with their standings too (#3970), in the
+      // table of the pool its picks are of.
+      const resultsIn = (pool: RosterPickPool) => rosters.filter((roster) => roster.pool === pool)
+        .map(({ key, picks }) => ({ contestEntrySlotStandingId: standingIdOf(idOf, key), picks }));
+      const [eventField, seasonTeams] = [resultsIn(RosterPickPool.EVENT_FIELD), resultsIn(RosterPickPool.SEASON_TEAMS)];
+      if (eventField.length > 0) {
+        await tx.contestEntryPickResult.deleteMany({ where: ofSlots });
+        await tx.contestEntryPickResult.createMany({
+          data: eventField.flatMap(({ contestEntrySlotStandingId, picks }) => picks.map(({ pickId, result, scoredValue }) => ({ contestEntryPickId: pickId, contestEntrySlotStandingId, result, scoredValue }))),
+        });
+      }
+      if (seasonTeams.length > 0) {
+        await tx.contestEntrySeasonTeamPickResult.deleteMany({ where: ofSlots });
+        await tx.contestEntrySeasonTeamPickResult.createMany({
+          data: seasonTeams.flatMap(({ contestEntrySlotStandingId, picks }) => picks.map(({ pickId, result, scoredValue }) => ({ contestEntrySeasonTeamPickId: pickId, contestEntrySlotStandingId, result, scoredValue }))),
+        });
+      }
     });
   }
 
