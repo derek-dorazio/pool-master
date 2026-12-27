@@ -1042,8 +1042,7 @@ export interface ContestRepository {
   findRowById(id: string): Promise<ContestRow | null>;
   /**
    * The contest's own row and the Season slots it covers, in play order, with the events they are
-   * played in (#3986); null when there is none: for settling it, moving its coverage or naming one
-   * of its slots.
+   * played in (#3986); null when there is none: for settling it or naming one of its slots.
    * Don't use for: a check of its row alone (`findRowById`), or whether it takes or shows picks
    * (`findWithDrawById`).
    */

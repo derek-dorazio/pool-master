@@ -153,10 +153,11 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}): LeaguePo
 
 /** No championship year of the league is closed (#2021): creation's closed-year check passes. */
 const noClosedYears = { isClosed: jest.fn().mockResolvedValue(false) , findClosedYears: jest.fn().mockResolvedValue([]) };
-/** The sport catalog a sport's offerings are scoped by (#3953): every sport league is the template fixture's. */
+
 /** The league every contest here is in, active unless a case says not; another id's is active too. */
 const leaguesOf = (status: LeagueStatus = LeagueStatus.ACTIVE): ContestManagementServiceDeps['leagues'] => ({ findById: async (id) => buildLeague({ id, status }) });
 
+/** The sport catalog a sport's offerings are scoped by (#3953): every sport league is the template fixture's. */
 const sportCatalog: ContestManagementServiceDeps['sportCatalog'] = {
   sports: { findBySport: jest.fn(async (sport) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: 1, createdAt: CONTEST_MANAGEMENT_TEST_NOW, updatedAt: CONTEST_MANAGEMENT_TEST_NOW })) },
   sportLeagues: { findAll: jest.fn(async () => [buildSportLeague({ id: PGA_TOUR_LEAGUE_ID })]) },
