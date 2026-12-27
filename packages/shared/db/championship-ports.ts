@@ -66,7 +66,10 @@ export interface ChampionshipRepository {
    * Re-settle (18.B), its squads placed again, one no longer placed gone. Answers how many it wrote.
    */
   replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number>;
-  /** Every finish of the league, of every year, in the order their contests settled. */
+  /**
+   * Every finish of the league, of every year, in the order their contests settled.
+   * Don't use for: one year (`findByLeagueYear`).
+   */
   findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]>;
   /**
    * The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782).
@@ -74,6 +77,7 @@ export interface ChampionshipRepository {
    * - whole-year: every finish of the year
    * - settled-since: only those whose contest settled at or after the moment
    * Due: a since-window: League Home's recent finals, the finishes settled in the last few days.
+   * Don't use for: every year of the league (`findByLeague`).
    */
   findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
   /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
@@ -96,11 +100,13 @@ export interface ChampionshipRepository {
    * - finished-since: the year's contests that went final at or after the moment
    * - named-contests: the named contests that are completed
    * Due: a since-window: League Home's recent finals, the contests ended or settled in the last few days.
+   * Don't use for: League Home's recent finals across a year's close (`findFinalContestsSince`).
    */
   findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
   /**
    * The league's completed contests of every championship year that went final at or after the
    * moment (#3135): League Home's recent finals, which can count in two years around a year's close.
+   * Don't use for: one year's contests (`findFinalContests`).
    */
   findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]>;
   /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
@@ -237,7 +243,10 @@ export interface ChampionshipYearRepository {
  * Select-only (#2364): a profile is made or deleted, never changed.
  */
 export interface PointsProfileRepository {
-  /** What a league can pick: every platform profile, then the league's own one it names, if any. */
+  /**
+   * What a league can pick: every platform profile, then the league's own one it names, if any.
+   * Don't use for: scoring a year or cup from the profiles it names (`findByIds`).
+   */
   findForLeague(leagueId: string): Promise<PointsProfile[]>;
   /** Every platform profile, by code, with its places: what the root admin's Profiles page lists (#2483). */
   findPlatform(): Promise<PlatformPointsProfile[]>;
@@ -247,7 +256,11 @@ export interface PointsProfileRepository {
    * admin's list (`findPlatform`).
    */
   findByIds(ids: readonly string[]): Promise<PointsProfile[]>;
-  /** The league's own profile with exactly these places, made when it has none. */
+  /**
+   * The league's own profile with exactly these places, made when it has none.
+   * Don't use for: reading what a league may pick, since it writes when none matches
+   * (`findForLeague`).
+   */
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
   /** Deletes a league's own profile nothing names any more: 0 once deleted, how many name it when it stays, null when no league owns that id (a platform profile, or gone). */
   deleteUnlessUsed(id: string): Promise<number | null>;

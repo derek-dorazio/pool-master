@@ -97,7 +97,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List sport leagues',
-      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport\'s leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport\'s types, not the full catalog.',
+      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport\'s leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport\'s types, not the full catalog. Don\'t use for: one sport league\'s settings (getSportLeague), or the root admin\'s Sports page (listSportLeagueOverviews).',
       operationId: 'listSportLeagues',
       querystring: schemaRef('SportLeagueListQuery'),
       response: { 200: schemaRef('SportLeagueListResponse'), ...errors(404) },
@@ -113,7 +113,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'The root admin\'s Sports page (#1847): every sport league, on or off, never paged, by sport (most popular first) then name. '
         + 'Each row carries its provider, sync health from the latest run of each of its syncs, '
         + 'its issues (failed syncs, draft events held by the automatic release), its season, its next event and its event count. '
-        + 'No contest counts. Read from a fixed number of grouped queries, however many leagues. Root admin only.',
+        + 'No contest counts. Read from a fixed number of grouped queries, however many leagues. Root admin only. Don\'t use for: the public list of sport leagues (listSportLeagues), or one sport league\'s settings (getSportLeague).',
       operationId: 'listSportLeagueOverviews',
       response: { 200: schemaRef('SportLeagueOverviewListResponse'), ...errors(401, 403) },
     },
@@ -497,7 +497,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'The League page\'s Events grid (#1865): every event of the sport league, every year, never paged, by start. '
         + 'Each carries its release mode and date, its latest automatic release check, its field size, its own issues (SYNC, RELEASE) and when a sync last ran on it. '
         + 'Read from a fixed number of grouped queries, however many events. Root admin only. '
-        + 'Don\'t use for: the events a contest can be set up on (listEvents, by sport); one event\'s readiness counts and release checks (getEvent).',
+        + 'Don\'t use for: the events a contest can be set up on (listEvents, by sport); one event\'s readiness counts and release checks (getEvent), or its header and syncs (getEventOverview).',
       operationId: 'listSportLeagueEventOverviews',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueEventOverviewListResponse'), ...errors(401, 403, 404) },
@@ -511,7 +511,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'List every participant of a sport league with its feed id and who added it',
       description: 'The League page\'s Participants grid (#1865): every participant of the sport league, never paged, by name, '
-        + 'with its provider\'s feed id, when a sync last saw it in the feed, and whether the feed or a root admin added it. Read in a fixed number of queries. Root admin only.',
+        + 'with its provider\'s feed id, when a sync last saw it in the feed, and whether the feed or a root admin added it. Read in a fixed number of queries. Root admin only. Don\'t use for: who competes, best rank first (listSportLeagueParticipants), or one participant (getParticipant).',
       operationId: 'listSportLeagueParticipantOverviews',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueParticipantOverviewListResponse'), ...errors(401, 403, 404) },
@@ -524,7 +524,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s participants',
-      description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged.',
+      description: 'Who competes in the sport league (#1853), best rank first, unranked last, then by name. Never paged. Don\'t use for: the League page\'s Participants grid with feed ids (listSportLeagueParticipantOverviews), or one participant (getParticipant).',
       operationId: 'listSportLeagueParticipants',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueParticipantListResponse'), ...errors(404) },
