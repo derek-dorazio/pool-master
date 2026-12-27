@@ -42,7 +42,7 @@ export interface RoundCallOffRead {
 
 export interface RoundCallOffEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findHandEntryState'>;
-  rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+  rounds: Pick<SportEventRoundRepository, 'findIdByNumber'>;
   /** Each scoring family's owner of a round's call-off, or null where it has none (the composition root's map). */
   owners: RoundCallOffOwners;
   contests: Pick<ContestRepository, 'countOnEvent'>;
@@ -113,9 +113,9 @@ export class RoundCallOffEntry {
 
   /** The event's family's owner; null where the family declares none. 404 EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND for a round the event does not have. */
   private async ownerOf(sportEventId: string, roundNumber: number): Promise<RoundCallOffOwner | null> {
-    const [event, rounds] = await Promise.all([this.deps.sportEvents.findById(sportEventId), this.deps.rounds.findBySportEvent(sportEventId)]);
+    const [event, roundId] = await Promise.all([this.deps.sportEvents.findById(sportEventId), this.deps.rounds.findIdByNumber(sportEventId, roundNumber)]);
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    if (!rounds.some((round) => round.roundNumber === roundNumber)) throw new SportEventError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_NOT_FOUND', 404);
+    if (roundId === null) throw new SportEventError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_NOT_FOUND', 404);
     return this.deps.owners[event.scoringFamily];
   }
 

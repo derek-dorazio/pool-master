@@ -8,7 +8,7 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestResettleRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -48,7 +48,7 @@ export interface OverrideOfferInput {
    * answer it by (the override's own read, `AdminOverrideFactState.settledSlot`, by the same rule);
    * otherwise the fact's `settledSlotsOf` answers it, with the other rows of its fact.
    */
-  settledSlot?: () => Promise<SlotStatusState | null>;
+  settledSlot?: () => Promise<EventSlotState | null>;
 }
 
 /** What one override offers now. */
@@ -61,7 +61,7 @@ export interface OverrideOffer {
    */
   yearClosed: boolean;
   /** The settled slot a change to its value leaves behind; null where none is, or no offered action changes the value. */
-  settledSlot: SlotStatusState | null;
+  settledSlot: EventSlotState | null;
 }
 
 export interface AdminOverrideOffersDeps {
@@ -149,11 +149,11 @@ export class AdminOverrideOffers {
     const offered = rows.map(({ override, value, fillReplacedOpen, settledSlot }) => ({ override, settledSlot, actions: this.actionsOf(override, value, fillReplacedOpen, isStanding) }));
     // The settled slot of each override offering a change of its value, one fact at a time, and whether its year is closed.
     const changing = offered.filter(({ actions }) => actions.some((action) => VALUE_CHANGING_ACTIONS.has(action)));
-    const settled = new Map<string, SlotStatusState | null>();
+    const settled = new Map<string, EventSlotState | null>();
     for (const { override, settledSlot } of changing) if (settledSlot !== undefined) settled.set(override.id, await settledSlot());
     const asked = changing.flatMap(({ override, settledSlot }) => (settledSlot === undefined ? [override] : []));
     for (const [id, slot] of await eachFactRead(asked, (fact, ofFact) => this.deps.facts[fact].settledSlotsOf(ofFact))) settled.set(id, slot);
-    const slots = [...settled.values()].filter((slot): slot is SlotStatusState => slot !== null);
+    const slots = [...settled.values()].filter((slot): slot is EventSlotState => slot !== null);
     const closed = await yearClosedSlotsOf(this.deps.resettles, slots.filter((slot, index) => slots.findIndex((each) => each.seasonSlotId === slot.seasonSlotId) === index));
     // The overrides whose removal could no longer undo what the entry did (a cancelled game that ended a contest, #3284), one read per fact asked.
     const removing = offered.flatMap(({ override, actions }) => (actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? [override] : []));

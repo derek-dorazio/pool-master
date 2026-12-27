@@ -70,6 +70,18 @@ describe('PrismaSportLeagueSeasonRepository', () => {
     expect(otherMapping.map((season) => season.providerSeasonId)).toEqual([null, null, null]);
   });
 
+  it('gives one Season of the league for its sync (findSeasonForSync) with the provider id of the mapping asked for, none for another mapping, and null for another league\'s Season', async () => {
+    const { league, mappingId, s2026 } = await seasonedLeague();
+    const other = await seasonedLeague();
+    const repository = seasonRepository();
+    const season = { sportLeagueId: league.id, sportLeagueSeasonId: s2026 };
+
+    expect(await repository.findSeasonForSync(season, mappingId)).toEqual((await repository.findForSync(league.id, mappingId)).find((each) => each.id === s2026));
+    expect(await repository.findSeasonForSync(season, mappingId)).toMatchObject({ id: s2026, providerSeasonId: '2026' });
+    expect(await repository.findSeasonForSync(season, randomUUID())).toMatchObject({ id: s2026, providerSeasonId: null });
+    expect(await repository.findSeasonForSync({ sportLeagueId: league.id, sportLeagueSeasonId: other.s2026 }, mappingId)).toBeNull();
+  });
+
   it('reads each league\'s current Season and its Seasons\' spans, marking only a Season still ahead that the sync has made an event in', async () => {
     const { league, s2025, s2026, s2027 } = await seasonedLeague();
     await eventIn(league.id, s2026, true);

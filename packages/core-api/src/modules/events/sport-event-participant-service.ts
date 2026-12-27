@@ -65,7 +65,7 @@ import {
 import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
-import { notInFieldError, SportEventError } from './errors';
+import { notInFieldError, notOnFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
@@ -155,8 +155,8 @@ export interface SportEventParticipantServiceDeps {
    * The event's tier-set slot, whose set a price or tier in a save goes into (#2044), and that set's
    * tiers and valuations, read when a save moves a participant into another tier.
    */
-  tiers: Pick<SportEventSlotTierRepository, 'findTierSlots' | 'findBySlot'>;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlot'>;
+  tiers: Pick<SportEventSlotTierRepository, 'findTierSlots' | 'findByKeys'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findLastPlaces' | 'findOfRows' | 'findIdsOfRows'>;
   /** The fields read lately: the app's one cache, which every field write forgets. */
   fieldCache: EventFieldCache;
   /** The contests on an event whose boards a field row's status move changes, for its consequence (#3300). */
@@ -346,7 +346,7 @@ export class SportEventParticipantService implements EventFieldReads {
       if (entered.length > 0) await this.deps.entries.recordMany(lock, entered.map(({ entry, decision }) => ({ subject: { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision })), source, at);
       if (valued !== null && enteredValuations.length > 0) {
         // A row valued for the first time has its valuation only now: its overrides are keyed by it.
-        const valuationIdOf = new Map((await this.deps.valuations.findBySlot(valued.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
+        const valuationIdOf = await this.deps.valuations.findIdsOfRows(valued.id, TierSetKind.FIELD, enteredValuations.map(({ change }) => change.rowId));
         await this.deps.entries.recordMany(lock, enteredValuations.map(({ change, decision }) => ({ subject: { fact: change.fact, subjectId: valuationIdOf.get(change.rowId) ?? missingValuation(change.rowId) }, decision })), source, at);
       }
       this.deps.logger?.info({ sportEventId, entered: entered.length, valuationsHeldByHand: enteredValuations.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers and prices held against the calculation');
@@ -367,12 +367,11 @@ export class SportEventParticipantService implements EventFieldReads {
    * row's, a move to another tier. A value sent unchanged is not a change.
    */
   private async valuationChanges(slot: SportEventTierSlot, updates: readonly FieldEntryUpdate[]): Promise<ValuationChange[]> {
-    const [tiers, valuations] = await Promise.all([this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)]);
-    const keyOf = new Map(tiers.map((tier) => [tier.id, tier.tierKey]));
+    const valuations = await this.deps.valuations.findOfRows(slot.id, TierSetKind.FIELD, updates.map((update) => update.sportEventParticipantId));
     const storedOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation]));
     return updates.flatMap(({ sportEventParticipantId: rowId, price, tierKey }): ValuationChange[] => {
       const stored = storedOf.get(rowId);
-      const storedKey = stored?.sportEventSlotTierId == null ? null : keyOf.get(stored.sportEventSlotTierId) ?? null;
+      const storedKey = stored?.tierKey ?? null;
       return [
         ...(price === undefined || price === (stored?.price ?? null) ? [] : [{ fact: AdminOverrideFact.SLOT_VALUATION_PRICE, rowId, valuationId: stored?.id ?? null, stored: stored?.price ?? null, entered: price } as const]),
         ...(tierKey === undefined || tierKey === storedKey ? [] : [{ fact: AdminOverrideFact.SLOT_VALUATION_TIER, rowId, valuationId: stored?.id ?? null, stored: storedKey, entered: tierKey } as const]),
@@ -474,26 +473,27 @@ export class SportEventParticipantService implements EventFieldReads {
   async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus, admin: FieldRowAdmin): Promise<FieldRowStatusConsequence | null> {
     // The event's lock first, before the row is read (#3501): the field sync's write waits for the move, or the move for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_STATUS], { sportEventId });
-    const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
-    if (row.status === toStatus) return null;
+    const fromStatus = await this.deps.field.findFieldRowStatus(sportEventId, sportEventParticipantId);
+    if (fromStatus === null) throw notOnFieldError(sportEventId, sportEventParticipantId);
+    if (fromStatus === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
     const source = await this.handSourceOf(sportEventId, admin);
-    const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
-    const decision = statusDecision(await this.deps.overrides.standingOverride(subject), row.status, toStatus);
+    const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: sportEventParticipantId } as const;
+    const decision = statusDecision(await this.deps.overrides.standingOverride(subject), fromStatus, toStatus);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
         // A move back to what removing the standing correction writes is that removal's (#3510).
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${row.id}'s status`),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${sportEventParticipantId}'s status`),
         // A move to the row's own status returned above, and a status may always be corrected.
-        [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as the same value.`),
-        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as fed in full.`),
+        [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${sportEventParticipantId}'s status move to ${toStatus} was refused as the same value.`),
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Field row ${sportEventParticipantId}'s status move to ${toStatus} was refused as fed in full.`),
       });
     }
     const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
     const at = this.deps.now();
-    await this.writeStatus(event, row.id, toStatus, source, at);
+    await this.writeStatus(event, sportEventParticipantId, toStatus, source, at);
     await this.deps.entries.record(lock, subject, decision, source, at);
-    this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus: row.status, toStatus } }, 'A root admin moved a field row\'s status');
+    this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus, toStatus } }, 'A root admin moved a field row\'s status');
     return consequence;
   }
 
@@ -554,10 +554,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * roster, so it is no fact a root admin enters (#3286).
    */
   private async requireFieldRow(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant> {
-    const row = (await this.deps.field.findBySportEvent(sportEventId)).find((entry) => entry.id === sportEventParticipantId);
-    if (row === undefined) {
-      throw new SportEventError(`Not on sport event ${sportEventId}'s field: ${sportEventParticipantId}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
-    }
+    const row = await this.deps.field.findOnField(sportEventId, sportEventParticipantId);
+    if (row === null) throw notOnFieldError(sportEventId, sportEventParticipantId);
     return row;
   }
 
@@ -591,23 +589,15 @@ export class SportEventParticipantService implements EventFieldReads {
   ): Promise<Map<string, TierMove>> {
     const moves = updates.filter((update): update is FieldEntryUpdate & { tierKey: string } => update.tierKey !== undefined);
     if (moves.length === 0) return new Map();
-    const [tiers, valuations] = await Promise.all([
-      this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
-      this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
-    ]);
-    const tierIdByKey = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
-    const unknownKeys = [...new Set(moves.map((move) => move.tierKey))].filter((key) => !tierIdByKey.has(key));
+    const tierKeys = [...new Set(moves.map((move) => move.tierKey))];
+    const tierIdByKey = new Map((await this.deps.tiers.findByKeys(slot.id, TierSetKind.FIELD, tierKeys)).map((tier) => [tier.tierKey, tier.id]));
+    const unknownKeys = tierKeys.filter((key) => !tierIdByKey.has(key));
     if (unknownKeys.length > 0) {
       this.deps.logger?.warn({ sportEventId, unknownKeys }, 'Refused a move into a tier the event does not have');
       throw new SportEventError(`Unknown tier key(s): ${unknownKeys.join(', ')}.`, 'UNKNOWN_TIER_KEY', 422);
     }
-    const moving = new Set(moves.map((move) => move.sportEventParticipantId));
-    const nextPlace = new Map<string, number>();
-    for (const valuation of valuations) {
-      if (valuation.sportEventSlotTierId === null || moving.has(valuation.sportEventParticipantId)) continue;
-      const place = (valuation.tierOrderIndex ?? -1) + 1;
-      nextPlace.set(valuation.sportEventSlotTierId, Math.max(nextPlace.get(valuation.sportEventSlotTierId) ?? 0, place));
-    }
+    const lastPlaces = await this.deps.valuations.findLastPlaces([...tierIdByKey.values()], moves.map((move) => move.sportEventParticipantId));
+    const nextPlace = new Map([...lastPlaces].map(([tierId, place]) => [tierId, place + 1]));
     const placed = new Map<string, TierMove>();
     for (const move of moves) {
       const sportEventSlotTierId = tierIdByKey.get(move.tierKey) as string;
