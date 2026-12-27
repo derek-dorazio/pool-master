@@ -89,7 +89,9 @@ export interface SurvivorRun {
   /**
    * The covered slot of the first settled week whose saved result a cancelled week before it has
    * undone (#4052): the entry was out, or a life down, by the week since cancelled. The contest's
-   * next settle settles the weeks again from there. Null when every saved result holds.
+   * next settle settles the weeks again from there. Null when every saved result holds. With any
+   * week cancelled before it, a week completed by hand with this entry's pick undecided is named
+   * too, so each later settle saves it again until the pick's game has a result.
    */
   settleAgainFromSlotId: string | null;
 }
