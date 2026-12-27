@@ -1759,7 +1759,14 @@ export interface ProfileRepository<TProfile, TWrite> {
 }
 
 export type PlatformTierProfileRepository = ProfileRepository<PlatformTierProfile, PlatformTierProfileWrite>;
-export type PlatformPricingProfileRepository = ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite>;
+export interface PlatformPricingProfileRepository extends ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite> {
+  /**
+   * Whether a pricing profile with this id exists: the check on the profile a slot's prices say they started from.
+   * Called by: `SportEventTierService.autoAssignPrices`.
+   * Don't use for: a profile whose settings or sources are read (`findById`).
+   */
+  exists(id: string): Promise<boolean>;
+}
 
 /** The customer contests on one sport event (#1889), for the root admin's Event page. */
 export interface SportEventContestReader {

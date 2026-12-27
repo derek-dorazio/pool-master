@@ -289,6 +289,16 @@ describe('PrismaPlatformPricingProfileRepository', () => {
   });
 });
 
+describe('PrismaPlatformPricingProfileRepository.exists', () => {
+  it('says a stored pricing profile exists and an unknown id does not', async () => {
+    const standard = await getPrisma().platformPricingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
+    const { platformPricingProfiles } = integrationOwners().profiles;
+
+    await expect(platformPricingProfiles.exists(standard.id)).resolves.toBe(true);
+    await expect(platformPricingProfiles.exists(randomUUID())).resolves.toBe(false);
+  });
+});
+
 describe('PrismaPlatformPricingProfileRepository.findAll', () => {
   it('lists every pricing profile by name', async () => {
     const stored = await getPrisma().platformPricingProfile.findMany({ select: { id: true }, orderBy: { name: 'asc' } });

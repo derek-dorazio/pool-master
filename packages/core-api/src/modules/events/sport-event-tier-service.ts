@@ -241,7 +241,7 @@ export interface SportEventTierServiceDeps {
   /** The event's sport league's tier profile (#1844), the layout auto-tiering fills. */
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   /** The event's sport league's pricing profile (#1844), which prices a synced field never priced before. */
-  platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'>;
+  platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'>;
   /** The clock a slot's lock is judged passed by (#3078): a locked slot's set is fixed. */
   now: Clock;
   /**
@@ -769,8 +769,7 @@ export class SportEventTierService {
     if (problem) {
       throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
     }
-    const startedFrom = await this.deps.platformPricingProfiles.findById(pricing.platformPricingProfileId);
-    if (!startedFrom) {
+    if (!(await this.deps.platformPricingProfiles.exists(pricing.platformPricingProfileId))) {
       throw new SportEventError(`Pricing profile ${pricing.platformPricingProfileId} was not found.`, 'PLATFORM_PRICING_PROFILE_NOT_FOUND', 404);
     }
     const [{ sources }, knockedOut] = await Promise.all([this.requirePlatformPricingProfile(event), this.knockedOutEntering(sportEventId, slot)]);

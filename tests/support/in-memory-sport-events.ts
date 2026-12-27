@@ -1282,10 +1282,10 @@ export class InMemorySportEvents {
   }
 
   /** The pricing profile each sport league names, by league id. */
-  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'> {
+  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'> {
     return {
       findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformPricingProfiles, sportLeagueId, 'platformPricingProfileId'),
-      findById: async (id) => this.platformPricingProfiles.find((row) => row.id === id) ?? null,
+      exists: async (id) => this.platformPricingProfiles.some((row) => row.id === id),
     };
   }
 

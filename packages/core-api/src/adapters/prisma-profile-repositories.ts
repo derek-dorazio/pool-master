@@ -155,6 +155,10 @@ export class PrismaPlatformPricingProfileRepository implements PlatformPricingPr
     return row ? toPlatformPricingProfile(row) : null;
   }
 
+  async exists(id: string): Promise<boolean> {
+    return (await this.prisma.platformPricingProfile.findUnique({ where: { id }, select: { id: true } })) !== null;
+  }
+
   async findBySportLeague(sportLeagueId: string): Promise<PlatformPricingProfile | null> {
     // The league names exactly one, so the filter finds one row or, for an unknown league, none.
     const row = await this.prisma.platformPricingProfile.findFirst({ where: { sportLeagues: { some: { id: sportLeagueId } } }, include: PRICING_PROFILE_INCLUDE });
