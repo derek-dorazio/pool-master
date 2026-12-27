@@ -213,10 +213,15 @@ type ModelOwners = EveryModelOnce<{
   SportLeagueCupDefinitionContestType: 'cups';
   Cup: 'cups';
   CupStanding: 'cups';
+  CupContest: 'cups';
+  CupStandingContest: 'cups';
   ContestSquadFinish: 'championship';
   ChampionshipYear: 'championship';
   LeagueChampionshipYear: 'championship';
   LeagueChampionshipYearStanding: 'championship';
+  LeagueChampionshipYearContest: 'championship';
+  LeagueChampionshipYearContestTrophySlot: 'championship';
+  LeagueChampionshipYearContestFinish: 'championship';
 
   // Public event pages and what each offers.
   EventPage: 'eventPages';

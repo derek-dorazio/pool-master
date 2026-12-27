@@ -264,8 +264,8 @@ describe('PrismaCupRepository (#841)', () => {
     await expect(repo.findStandings([cup.id])).resolves.toEqual([]);
     await expect(prisma.cup.update({ where: { id: cup.id }, data: { status: 'CROWNED' } })).rejects.toThrow();
 
-    const crowned = await repo.crown(cup.id, { crownedAt, pointsProfileId: profile.id, standings });
-    const again = await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, standings });
+    const crowned = await repo.crown(cup.id, { crownedAt, pointsProfileId: profile.id, contests: [], standings });
+    const again = await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, contests: [], standings });
 
     expect(crowned).toMatchObject({ status: 'crowned', cup: { id: cup.id, status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: profile.id } });
     expect(again).toEqual({ status: 'notCrowned' });
@@ -288,7 +288,7 @@ describe('PrismaCupRepository (#841)', () => {
       cupId, squadId, position, displayPosition: String(position), points: 1000 - position * 100, wins: 0, podiums: 1, contestsCounted: 1, trophy: null,
     });
     for (const cup of cups.slice(0, 2)) {
-      await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, standings: [standing(cup.id, squads.birdies.id, 2), standing(cup.id, squads.eagles.id, 1)] });
+      await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [standing(cup.id, squads.birdies.id, 2), standing(cup.id, squads.eagles.id, 1)] });
     }
 
     const rows = await repo.findStandings(cups.map((cup) => cup.id));
@@ -389,7 +389,7 @@ describe('PrismaCupRepository (#841)', () => {
     const lastSeasonCup = await repo.ensure(await cupKey(sportLeagueId, 2025));
     const listedCup = await repo.ensure({ ...(await cupKey(sportLeagueId)), cupDefinitionId: listing.id });
     const crowned = await repo.ensure({ ...(await cupKey(sportLeagueId, 2026, other.league.id)), cupDefinitionId: listing.id });
-    await repo.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [{
+    await repo.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [{
       cupId: crowned.id, squadId: squads.eagles.id, position: 1, displayPosition: '1', points: 0, wins: 0, podiums: 0, contestsCounted: 0, trophy: null,
     }] });
     // The listed cups list the Masters' slot definition only.

@@ -19,7 +19,7 @@ import { expectConstantQueries, expectSameStatementCount } from '../query-scalin
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { correctResult, GAMES_PER_WEEK, playGames, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
-import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
@@ -236,7 +236,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();
     const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
     const before = await corrected.settled();
 
     const res = await corrected.resettle();
@@ -260,7 +260,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const sameLeague = await contestIn(leagueId, 'Second pool');
     const closedLeague = await prisma.league.create({ data: { cupName: 'Closed Cup', leagueCode: 'CLOSEDRESETTLE', name: 'Closed League' }, select: { id: true } });
     const standing = await contestIn(closedLeague.id, 'Closed-year pool');
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
     const url = `/api/v1/events/${corrected.event.id}/slots/${corrected.week1Slot.seasonSlotId}/resettle`;
 
     const preview = await get(url, corrected.admin);
@@ -283,7 +283,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();
     const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
 
     const preview = await get(`/api/v1/events/${corrected.event.id}/slots/${corrected.week1Slot.seasonSlotId}/resettle`, corrected.admin);
 
@@ -457,7 +457,7 @@ describe('PrismaContestResettleRepository', () => {
         data: { leagueId: closedLeague.id, ...(await contestOnEvents(prisma, [season.event.id])), name: 'Closed-year pool', status: ContestStatus.COMPLETED, contestType: season.contest.contestType },
         select: { championshipYear: true },
       });
-      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
 
       const counted = await resettles().countCandidates(await slotOfSeason(seasonSlotId));
       const listed = await resettles().findCandidates(seasonSlotId);
@@ -490,7 +490,7 @@ describe('PrismaContestResettleRepository', () => {
         data: { leagueId: closedLeague.id, ...(await contestOnEvents(prisma, [season.event.id])), name: 'Closed-year pool', status: ContestStatus.COMPLETED, contestType: season.contest.contestType },
         select: { championshipYear: true },
       });
-      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
       const weekOne = await slotOfSeason(seasonSlotId);
       const weekTwo = await slotOfSeason(expectDefined(season.contest.coveredSlots[1], 'week 2').seasonSlotId);
       const completedOnly = { contestType: season.contest.contestType, status: ContestStatus.COMPLETED };

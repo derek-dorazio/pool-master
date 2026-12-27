@@ -855,6 +855,11 @@ situation silently depends on the code of all the others.
   A private query builder that several named repository methods call, each passing its own
   fixed shape, is that helper and is fine; copying the `where` into each method instead is the
   other failure (`domain-model-conventions-rules.md` §17 *One computation per fact*).
+- **A closed year and an open year are two questions.** History, trophies, records and a
+  crowned cup are read by functions that touch only the rows the year close and the crowning
+  wrote; the year in play is read by others, from the in-season rows. Neither falls back to the
+  other, and no function serves both through a parameter
+  (`domain-model-concepts.md` §1 *A closed year is read from its own record*).
 - **A read loads what its question needs, and no more.** A repository method, a reader method
   and a route are each named for one question and select only the rows and columns that answer
   it. A read that many callers share because it "has everything" is the failure: each caller
