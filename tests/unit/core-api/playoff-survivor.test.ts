@@ -16,7 +16,7 @@
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {

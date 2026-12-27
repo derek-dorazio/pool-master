@@ -50,8 +50,6 @@ import type {
   PlayerRatingRepository,
   PlayerTierSetRepository,
   PointsProfileRepository,
-  PollRankReader,
-  PollRankWriter,
   ProviderRemapRepository,
   ProviderDefinitionMappingRepository,
   ProviderDocumentRepository,
@@ -133,8 +131,6 @@ import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platf
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
 import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
-import { PrismaPollRankReader } from '../adapters/prisma-poll-rank-reader';
-import { PrismaPollRankWriter } from '../adapters/prisma-poll-rank-writer';
 import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
 import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
@@ -172,7 +168,9 @@ export interface BuildAdaptersDeps {
 }
 
 /**
- * Builds every repository, reader and transaction adapter once, over the one client.
+ * Builds every repository, reader and transaction adapter whose data has no owner builder yet
+ * (#3975), once, over the one client. A kind of data that gets its owner in `composition/owners.ts`
+ * leaves this function and its keys leave `Adapters`; no key is added here again.
  *
  * Each is declared as its port, so what the root hands out is the port and nothing an adapter
  * class adds to it. No logic belongs here: one construction per line.
@@ -252,8 +250,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
-  const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
-  const pollRankWriter: PollRankWriter = new PrismaPollRankWriter(prisma, locks);
   const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
   const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(prisma);
@@ -338,8 +334,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     scopeLocks,
     slotNamePatterns,
     clutchCardOfferings,
-    pollRanks,
-    pollRankWriter,
     eventPages,
     emailMessages,
     emailOptOuts,

@@ -418,6 +418,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     setSyncProviders: one(),
     ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
+    findEventsProviderLeagueIds: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
 }
@@ -589,6 +590,9 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     moveStatus: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),
+    findUnfinishedRankedContests: many(),
+    findRankedWeeksPastRemoval: jest.fn().mockResolvedValue(new Set()),
+    lockRankedContestsOfWeek: nothing(),
     ...overrides,
   };
   // The head is the stubbed contest's own fields unless a test stubs it.
