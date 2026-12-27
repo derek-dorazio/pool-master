@@ -8,6 +8,7 @@ import type {
   GamePickVoid,
   LockedPredictionSeason,
   LockedPredictionWeek,
+  SettledPicksWrite,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
 import {
@@ -16,6 +17,7 @@ import {
   type ContestType,
   type ContestEntryRoundMatchPrediction,
   type MatchPlace,
+  type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
@@ -56,9 +58,41 @@ function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
     pickedAt: row.pickedAt,
     // The database keeps the two set together.
     void: row.voidedAt === null || row.voidReason === null ? null : { at: row.voidedAt, reason: row.voidReason },
+    // The database keeps the result and its team set together.
+    settled: row.settledResult === null || row.settledSportEventParticipantId === null
+      ? null
+      : { result: row.settledResult, points: row.settledPoints, sportEventParticipantId: row.settledSportEventParticipantId },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/**
+ * Pick ids per settle statement (#3969): far under PostgreSQL's 32,767 bind variables, so the
+ * statement count grows by one per batch and never per pick.
+ */
+const SETTLED_IDS_PER_STATEMENT = 10_000;
+
+/** The ids in batches of at most `SETTLED_IDS_PER_STATEMENT`. */
+function batchesOf(ids: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let start = 0; start < ids.length; start += SETTLED_IDS_PER_STATEMENT) batches.push(ids.slice(start, start + SETTLED_IDS_PER_STATEMENT));
+  return batches;
+}
+
+/**
+ * The one statement that saves a batch of picks' shared result, points and team (#3969). Its picks
+ * are held to the settled games of the contest, so a stray id writes nothing.
+ */
+function settledGroupUpdate(
+  prisma: RepositoryClient,
+  settledGames: Prisma.ContestEntryRoundMatchPredictionWhereInput,
+  { settled, predictionIds }: { settled: SettledPick; predictionIds: readonly string[] },
+) {
+  return prisma.contestEntryRoundMatchPrediction.updateMany({
+    where: { ...settledGames, id: { in: [...predictionIds] } },
+    data: { settledResult: settled.result, settledPoints: settled.points, settledSportEventParticipantId: settled.sportEventParticipantId },
+  });
 }
 
 /** A prediction contest entry's game picks (#716). */
@@ -104,6 +138,30 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     const row = await this.prisma.contestEntryRoundMatchPrediction.findFirst({ where: { sportEventRoundMatchId }, select: { id: true } });
     return row !== null;
   }
+
+  async saveSettled(write: SettledPicksWrite): Promise<void> {
+    if (write.sportEventRoundMatchIds.length === 0) return;
+    const settledGames = { contestEntry: { contestId: write.contestId }, sportEventRoundMatchId: { in: [...new Set(write.sportEventRoundMatchIds)] } };
+    // One statement per distinct saved value over a batch of pick ids, never one per pick.
+    const groups = new Map<string, { settled: SettledPick; predictionIds: string[] }>();
+    for (const { predictionId, settled } of write.picks) {
+      const key = `${settled.result}:${settled.points ?? ''}:${settled.sportEventParticipantId}`;
+      const group = groups.get(key);
+      if (group) group.predictionIds.push(predictionId);
+      else groups.set(key, { settled, predictionIds: [predictionId] });
+    }
+    const batches = [...groups.values()].flatMap(({ settled, predictionIds }) => batchesOf(predictionIds).map((batch) => ({ settled, predictionIds: batch })));
+    // Every saved value of the games is cleared first, by contest and games alone, and the named
+    // picks are written again: a Re-settle replaces them whole, and no list of ids is bound twice.
+    await this.prisma.$transaction([
+      this.prisma.contestEntryRoundMatchPrediction.updateMany({
+        where: settledGames,
+        data: { settledResult: null, settledPoints: null, settledSportEventParticipantId: null },
+      }),
+      ...batches.map((batch) => settledGroupUpdate(this.prisma, settledGames, batch)),
+    ]);
+  }
+
 
   async findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]> {
     if (sportEventRoundMatchIds.length === 0) return [];
