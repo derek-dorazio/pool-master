@@ -134,9 +134,9 @@ export class InMemoryChampionshipProfiles implements ChampionshipProfileReposito
   }
 }
 
-/** A league scoring every year on these profiles, none closed, no contest in a cup: a `scoringOf` answer. */
+/** A year scored on these profiles, no contest in a cup: a `scoringOf` answer. */
 export function scoringOn(points: PointsProfile = STANDARD_PROFILE, championship: ChampionshipProfile = ALL_CONTESTS_PROFILE, cupContestIds: ReadonlySet<string> = new Set()): ChampionshipScoring {
-  return { profilesOf: () => ({ points, championship }), closedYearOf: () => null, cupContestIds };
+  return { profiles: { points, championship }, cupContestIds };
 }
 
 /** The profile ids a closed year a test writes froze: the league defaults, Standard and All contests. */

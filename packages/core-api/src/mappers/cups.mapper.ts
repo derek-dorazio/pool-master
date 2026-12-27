@@ -1,14 +1,14 @@
 import { cupWords } from '@poolmaster/shared/display-strings';
 import { scoreRankOf } from '@poolmaster/shared/domain';
-import type { CupDto, CupProjectionDto, CupSquadPointsDto, CupStandingRowDto } from '@poolmaster/shared/dto';
-import type { CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/service';
+import type { CupDto, CupProjectionDto, CupSquadPointsDto, CupPlaceDto, CupStandingRowDto } from '@poolmaster/shared/dto';
+import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/service';
 
-/** The cup's full name in the source language: its Season, its sports league and its definition's name, "2026 PGA TOUR Season Cup". */
-export function cupName({ cup, definition, sportLeagueName }: Pick<CupView, 'cup' | 'definition' | 'sportLeagueName'>): string {
-  return `${String(cup.championshipYear)} ${sportLeagueName} ${cupWords(definition).name}`;
+/** The cup's full name in the source language: its Season, its sports league and its own name, "2026 PGA TOUR Season Cup". */
+export function cupName(cup: Pick<CupIdentityView, 'championshipYear' | 'sportLeagueName' | 'nameKind' | 'properName'>): string {
+  return `${String(cup.championshipYear)} ${cup.sportLeagueName} ${cupWords(cup).name}`;
 }
 
-export function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
+export function toCupPlaceDto(row: CupPlaceView): CupPlaceDto {
   return {
     squadId: row.squad.id,
     squadName: row.squad.name,
@@ -22,23 +22,26 @@ export function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
     podiums: row.podiums,
     contestsCounted: row.contestsCounted,
     movement: row.movement,
-    pointsAfter: row.pointsAfter,
     trophy: row.trophy,
   };
+}
+
+function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
+  return { ...toCupPlaceDto(row), pointsAfter: row.pointsAfter };
 }
 
 export function toCupDto(view: CupView): CupDto {
   return {
     id: view.cup.id,
-    leagueId: view.cup.leagueId,
+    leagueId: view.leagueId,
     championshipYear: view.cup.championshipYear,
     sportLeagueId: view.cup.sportLeagueId,
-    sportLeagueName: view.sportLeagueName,
-    nameKind: view.definition.nameKind,
-    properName: view.definition.properName,
-    name: cupName(view),
+    sportLeagueName: view.cup.sportLeagueName,
+    nameKind: view.cup.nameKind,
+    properName: view.cup.properName,
+    name: cupName(view.cup),
     status: view.cup.status,
-    crownedAt: view.cup.crownedAt?.toISOString() ?? null,
+    crownedAt: view.crownedAt?.toISOString() ?? null,
     isShown: view.isShown,
     isOver: view.isOver,
     expectedCrowningAt: view.expectedCrowning?.at.toISOString() ?? null,
@@ -46,13 +49,14 @@ export function toCupDto(view: CupView): CupDto {
     isRecentlyCrowned: view.isRecentlyCrowned,
     standings: view.standings.map(toCupStandingRowDto),
     contests: view.contests.map((row) => ({
-      contestId: row.contest.id,
-      name: row.contest.name,
-      status: row.contest.status,
-      contestType: row.contest.contestType,
+      id: row.id,
+      contestId: row.contestId,
+      name: row.name,
+      status: row.status,
+      contestType: row.contestType,
       count: row.count,
-      firstEventStartsAt: row.contest.firstEventStartsAt.toISOString(),
-      completedAt: row.contest.completedAt?.toISOString() ?? null,
+      firstEventStartsAt: row.firstEventStartsAt.toISOString(),
+      completedAt: row.completedAt?.toISOString() ?? null,
       winners: row.winners.map((squad) => ({ squadId: squad.id, squadName: squad.name })),
     })),
   };
@@ -61,14 +65,15 @@ export function toCupDto(view: CupView): CupDto {
 export function toCupSquadPointsDto(view: CupSquadPointsView): CupSquadPointsDto {
   return {
     cupId: view.cup.id,
-    cupName: cupName(view),
+    cupName: cupName(view.cup),
     squadId: view.squad.id,
     squadName: view.squad.name,
     points: view.points,
     contests: view.contests.map((row) => ({
-      contestId: row.contest.id,
-      name: row.contest.name,
-      completedAt: row.contest.completedAt?.toISOString() ?? null,
+      id: row.id,
+      contestId: row.contestId,
+      name: row.name,
+      completedAt: row.completedAt?.toISOString() ?? null,
       place: row.finish?.place ?? null,
       displayPlace: row.finish === null ? null : scoreRankOf(row.finish.place, row.finish.tiedCount > 1).displayPosition,
       rankedEntryCount: row.finish?.rankedEntryCount ?? 0,

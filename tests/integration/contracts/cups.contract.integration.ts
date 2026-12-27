@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { CupRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, CupTrophy, SeasonSlotStatus, Sport, type CupStanding } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
@@ -132,17 +132,13 @@ function inMemoryWorld(): CupsWorld {
     },
     squad: async () => randomUUID(),
     finish: async (contestId, squadId, place) => {
-      cups.finishes.push({ contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4, recordedAt: new Date() });
+      cups.finishes.push({ contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 });
     },
     seasonId: async (championshipYear) => cups.season(sportLeagueId, championshipYear).id,
   };
 }
 
 const key = (w: CupsWorld, championshipYear = YEAR, leagueId = w.leagueId) => ({ leagueId, championshipYear, sportLeagueId: w.sportLeagueId, cupDefinitionId: w.definitionId });
-
-function standing(cupId: string, squadId: string, position: number): CupStanding {
-  return { cupId, squadId, position, displayPosition: String(position), points: 100 - position, wins: 0, podiums: 1, contestsCounted: 1, trophy: position === 1 ? CupTrophy.CHAMPION : null };
-}
 
 describeRepositoryContract<CupsWorld>(
   'CupRepository',
@@ -242,58 +238,60 @@ describeRepositoryContract<CupsWorld>(
       });
     });
 
-    describe('CupRepository.findByLeague', () => {
-      it('answers every year\'s cups of the league oldest first, none of another league', async () => {
+    /** The league's crowned 2025 cup and its open 2026 and 2027 ones, 2027's made first, and another league's open 2026 cup. */
+    async function openAndCrowned(w: CupsWorld) {
+      await w.contest({ startDate: '2025-04-09T12:00:00.000Z', championshipYear: 2025 });
+      await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
+      await w.contest({ startDate: '2027-04-09T12:00:00.000Z', championshipYear: 2027 });
+      const next = await w.cups.ensure(key(w, 2027));
+      const current = await w.cups.ensure(key(w));
+      const crowned = await w.cups.ensure(key(w, 2025));
+      await w.cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] });
+      await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
+      return { next, current };
+    }
+
+    describe('CupRepository.findOpenByLeagueYear', () => {
+      it('answers the league\'s open cups of the year, not a crowned one, another year\'s or another league\'s', async () => {
         const w = world();
-        await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
-        await w.contest({ championshipYear: 2027, startDate: '2027-04-09T12:00:00.000Z' });
-        const first = await w.cups.ensure(key(w, 2027));
-        const second = await w.cups.ensure(key(w));
-        await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        expect((await w.cups.findByLeague(w.leagueId)).map((cup) => cup.id)).toEqual([first.id, second.id]);
+        const { current } = await openAndCrowned(w);
+        expect((await w.cups.findOpenByLeagueYear(w.leagueId, YEAR)).map((cup) => cup.id)).toEqual([current.id]);
+        expect(await w.cups.findOpenByLeagueYear(w.leagueId, 2025)).toEqual([]);
       });
     });
 
-    describe('CupRepository.findChampionshipYears', () => {
-      it('answers the years the league has a cup and a contest past draft, newest first', async () => {
+    describe('CupRepository.findOpenByLeague', () => {
+      it('answers every year\'s open cups of the league oldest first, none crowned and none of another league', async () => {
         const w = world();
-        await w.contest({ startDate: '2025-04-09T12:00:00.000Z', championshipYear: 2025 });
-        await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
-        await w.contest({ startDate: '2027-04-09T12:00:00.000Z', championshipYear: 2027 });
+        const { next, current } = await openAndCrowned(w);
+        expect((await w.cups.findOpenByLeague(w.leagueId)).map((cup) => cup.id)).toEqual([next.id, current.id]);
+      });
+    });
+
+    describe('CupRepository.findOpenCupYears', () => {
+      it('answers the years the league has an open cup and a contest past draft, newest first, leaving out a year whose cup is crowned', async () => {
+        const w = world();
+        await openAndCrowned(w);
         await w.contest({ startDate: '2028-04-09T12:00:00.000Z', championshipYear: 2028, status: ContestStatus.DRAFT });
-        for (const year of [2025, 2026, 2028]) await w.cups.ensure(key(w, year));
-        expect(await w.cups.findChampionshipYears(w.leagueId)).toEqual([2026, 2025]);
+        await w.cups.ensure(key(w, 2028));
+        expect(await w.cups.findOpenCupYears(w.leagueId)).toEqual([2027, 2026]);
       });
     });
 
-    describe('CupRepository.findContests', () => {
-      it('answers the league\'s contests of the cup\'s Season by first event start, leaving out drafts, other years and other leagues', async () => {
+    describe('CupRepository.findContestsOfSeasons', () => {
+      it('answers the league\'s contests of the Seasons named by first event start, leaving out drafts, other years and other leagues, and none for no Season', async () => {
         const w = world();
         const later = await w.contest({ startDate: '2026-06-18T12:00:00.000Z', status: ContestStatus.ACTIVE });
         const earlier = await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
-        await w.contest({ startDate: '2026-05-01T12:00:00.000Z', status: ContestStatus.DRAFT });
-        await w.contest({ startDate: '2027-04-09T12:00:00.000Z', championshipYear: 2027 });
-        await w.contest({ startDate: '2026-05-02T12:00:00.000Z', inOtherLeague: true });
-        const contests = await w.cups.findContests({ leagueId: w.leagueId, championshipYear: YEAR, sportLeagueId: w.sportLeagueId });
-        expect(contests.map((contest) => contest.id)).toEqual([earlier.contestId, later.contestId]);
-      });
-    });
-
-    describe('CupRepository.findLeagueContests', () => {
-      it('[every-year] answers the league\'s contests of every year by first event start, leaving out drafts', async () => {
-        const w = world();
-        const thisYear = await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
-        const lastYear = await w.contest({ startDate: '2025-04-09T12:00:00.000Z', championshipYear: 2025 });
-        await w.contest({ startDate: '2026-05-01T12:00:00.000Z', status: ContestStatus.DRAFT });
-        await w.contest({ startDate: '2026-05-02T12:00:00.000Z', inOtherLeague: true });
-        expect((await w.cups.findLeagueContests(w.leagueId)).map((row) => [row.contest.id, row.championshipYear])).toEqual([[lastYear.contestId, 2025], [thisYear.contestId, YEAR]]);
-      });
-
-      it('[one-year] answers one year\'s contests alone', async () => {
-        const w = world();
-        const thisYear = await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
+        const next = await w.contest({ startDate: '2027-04-09T12:00:00.000Z', championshipYear: 2027 });
         await w.contest({ startDate: '2025-04-09T12:00:00.000Z', championshipYear: 2025 });
-        expect((await w.cups.findLeagueContests(w.leagueId, YEAR)).map((row) => row.contest.id)).toEqual([thisYear.contestId]);
+        await w.contest({ startDate: '2026-05-01T12:00:00.000Z', status: ContestStatus.DRAFT });
+        await w.contest({ startDate: '2026-05-02T12:00:00.000Z', inOtherLeague: true });
+        const of = async (...years: number[]) => (await w.cups.findContestsOfSeasons(w.leagueId, years.map((championshipYear) => ({ championshipYear, sportLeagueId: w.sportLeagueId }))))
+          .map((row) => [row.contest.id, row.championshipYear]);
+        expect(await of(YEAR)).toEqual([[earlier.contestId, YEAR], [later.contestId, YEAR]]);
+        expect(await of(2027, YEAR)).toEqual([[earlier.contestId, YEAR], [later.contestId, YEAR], [next.contestId, 2027]]);
+        expect(await of()).toEqual([]);
       });
     });
 
@@ -305,19 +303,6 @@ describeRepositoryContract<CupsWorld>(
         await w.finish(asked.contestId, squad, 2);
         await w.finish(other.contestId, squad, 1);
         expect((await w.cups.findFinishes([asked.contestId])).map((row) => [row.contestId, row.squadId, row.place])).toEqual([[asked.contestId, squad, 2]]);
-      });
-    });
-
-    describe('CupRepository.findStandings', () => {
-      it('answers the asked crowned cups\' standings by position, none of a cup not asked', async () => {
-        const w = world();
-        await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
-        const [eagles, birdies] = [await w.squad(), await w.squad()];
-        const cup = await w.cups.ensure(key(w));
-        const other = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [standing(cup.id, birdies, 2), standing(cup.id, eagles, 1)] });
-        await w.cups.crown(other.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] });
-        expect((await w.cups.findStandings([cup.id])).map((row) => [row.squadId, row.position])).toEqual([[eagles, 1], [birdies, 2]]);
       });
     });
 

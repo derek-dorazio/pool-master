@@ -4,6 +4,8 @@ import type {
   AdminOverrideSyncEffectWriter,
   BackgroundJobRepository,
   ChampionshipProfileRepository,
+  ClosedYearReader,
+  CrownedCupReader,
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
@@ -21,6 +23,8 @@ import type {
 import { DueRowClaims } from '../adapters/due-row-claims';
 import { PrismaAdminOverrideSyncEffectWriter } from '../adapters/prisma-admin-override-repository';
 import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
+import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
+import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
 import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
 import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
 import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
@@ -123,6 +127,24 @@ function clientFor<O extends Owner>(client: RepositoryClient): ClientFor<O> {
 }
 
 /**
+ * The championship owner (#3971): so far, what a league's closed years saved. An open year's
+ * finishes and the close itself wait for their own ticket (#3975).
+ */
+function buildChampionshipOwner(client: ClientFor<'championship'>) {
+  const closedYears: ClosedYearReader = new PrismaClosedYearReader(client);
+  return { closedYears };
+}
+
+/**
+ * The cups owner (#3971): so far, what a league's crowned cups saved. An open cup's reads and the
+ * crowning itself wait for their own ticket (#3975).
+ */
+function buildCupsOwner(client: ClientFor<'cups'>) {
+  const crownedCups: CrownedCupReader = new PrismaCrownedCupReader(client);
+  return { crownedCups };
+}
+
+/**
  * Builds every owner once, in dependency order: an owner is given the already-built owners (or,
  * until they have a builder, their named reads and writes) it asks, so two owners cannot need
  * each other.
@@ -137,11 +159,13 @@ export function buildOwners(fullClient: AppDatabase) {
   // The job queue owner's, built here from the whole client until that owner has its builder (#3975).
   const jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> = new PrismaBackgroundJobRepository(repositoryClient, claims);
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects });
+  const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient));
+  const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient));
   const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
   const eventPages = buildEventPagesOwner(clientFor<'eventPages'>(repositoryClient));
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue });
-  return { events, profiles, eventPages, email, platform };
+  return { events, championship, cups, profiles, eventPages, email, platform };
 }
 
 /**

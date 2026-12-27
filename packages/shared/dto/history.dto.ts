@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus, CupTrophy, RecordType, ContestType, SummaryTile, TrophyKind } from '@poolmaster/shared/domain';
 import { ChampionshipSquadDtoSchema, ChampionshipStandingRowDtoSchema } from './championship.dto';
-import { CupStandingRowDtoSchema } from './cups.dto';
+import { CupPlaceDtoSchema } from './cups.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -116,7 +116,7 @@ export const SquadCupDtoSchema = z.object({
   status: z.enum(CupStatus),
   contestsCounted: z.number().int().describe('The cup\'s contests that counted, so the client can leave off a cup not yet on show.'),
   squadCount: z.number().int().describe('Squads in the cup\'s standings.'),
-  standing: CupStandingRowDtoSchema.describe('The squad\'s row of the cup\'s standings, as the Points race shows it.'),
+  standing: CupPlaceDtoSchema.describe('The squad\'s row of the cup\'s standings.'),
 }).describe('One squad\'s place in a cup.');
 export type SquadCupDto = z.infer<typeof SquadCupDtoSchema>;
 
