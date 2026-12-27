@@ -34,6 +34,11 @@ const ENTRY_OF_SQUAD = { id: true, squadId: true } as const satisfies Prisma.Con
 export class PrismaContestEntryRepository implements ContestEntryRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
+  async findById(id: string): Promise<ContestEntry | null> {
+    const row = await this.prisma.contestEntry.findUnique({ where: { id }, include: ENTRY_SLOTS });
+    return row ? mapToEntry(row) : null;
+  }
+
   async findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null> {
     const row = await this.prisma.contestEntry.findUnique({
       where: { id },
@@ -120,6 +125,11 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
     });
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+  }
+
+  async findToDeal(contestId: string): Promise<ContestEntry[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, include: ENTRY_SLOTS });
+    return rows.map(mapToEntry);
   }
 
   async findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]> {

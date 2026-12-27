@@ -270,7 +270,7 @@ describe('Player tier sets (#2030)', () => {
     expect(new Set(valuations.map((row) => row.sportEventParticipantId))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
   });
 
-  it('reads a Clutch Card\'s player rows for its leaderboard valued in the set of its first covered slot holding one, and unvalued when none of its slots holds one', async () => {
+  it('reads a Clutch Card\'s player rows for its leaderboard valued in the set of its first covered slot holding one, unvalued when none of its slots holds one, and the same players to score', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
     const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
@@ -280,10 +280,13 @@ describe('Player tier sets (#2030)', () => {
 
     const valued = await fieldRows.findPlayerFieldForEvent(event, [finalSeasonSlotId, playoff.semifinalSeasonSlotId]);
     const unvalued = await fieldRows.findPlayerFieldForEvent(event, [finalSeasonSlotId]);
+    const scored = await fieldRows.findScoringPlayers(playoff.event.id);
 
     expect(new Set(valued.map((row) => row.entry.id))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
     expect(valued.every((row) => row.valuation !== null && playerTierIds.has(row.valuation.sportEventSlotTierId ?? ''))).toBe(true);
     expect(unvalued.map((row) => row.valuation)).toEqual(playoff.playerRows.map(() => null));
+    // Settlement scores the same players, whoever they are, with no set to value them in (#3985).
+    expect(new Map(scored.map((row) => [row.entry.id, row.participant.name]))).toEqual(new Map(valued.map((row) => [row.entry.id, row.participant.name])));
   });
 
   it('lists each slot\'s player set on the event read beside its team set, locked, never the tier-set slot and with its picks per tier, and reads a slot\'s player tiers by the slot route\'s set kind, its team tiers by default (#2054)', async () => {

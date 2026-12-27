@@ -37,7 +37,7 @@ export async function writeSettledStandings(prisma: PrismaClient, contestId: str
  * places go in one call.
  */
 export async function writeSettledSlotStandings(prisma: PrismaClient, contestId: string, contestSeasonSlotId: string, places: readonly SettledPlace[]): Promise<void> {
-  const writes: ContestEntrySlotStandingWrite[] = places.map((place) => ({ ...standingOf(contestId, place), contestSeasonSlotId, survivor: null }));
+  const writes: ContestEntrySlotStandingWrite[] = places.map((place) => ({ ...standingOf(contestId, place), contestSeasonSlotId, survivor: null, rosterPicks: null }));
   await seedUnit(prisma, async () => adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, [contestSeasonSlotId], writes, []));
 }
 

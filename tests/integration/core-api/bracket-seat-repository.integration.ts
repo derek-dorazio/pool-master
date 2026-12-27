@@ -232,6 +232,10 @@ describe('PrismaBracketSeatRepository', () => {
       expect(await read()).toEqual([[teamB, 1], [teamA, 2], [playoff.teams[2], null], [playoff.teams[3], null]]);
       const view = await field.findFieldForEvent({ sportEventId: playoff.eventId, sportLeagueId: playoff.sportLeagueId, playsField: false });
       expect(view.map((row) => [row.entry.participantId, row.entry.seedNumber ?? null])).toEqual(await read());
+      const scored = await field.findScoringFields([{ sportEventId: playoff.eventId, playsField: false }]);
+      expect(scored.map((row) => [row.entry.participantId, row.entry.seedNumber ?? null, row.holdsSeat])).toEqual(view.map((row) => [row.entry.participantId, row.entry.seedNumber ?? null, row.holdsSeat]));
+      expect(scored.map((row) => row.holdsSeat)).toEqual([true, true, false, false]);
+      expect((await field.findBracketTeams([playoff.eventId])).map((team) => [team.participantId, team.seedNumber ?? null])).toEqual(await read());
 
       const fieldBefore = await prisma.sportEventParticipant.findMany({ where: { sportEventId: playoff.eventId }, select: { id: true, seedNumber: true, updatedAt: true }, orderBy: { id: 'asc' } });
       await seats.setTeams([{ seatId: bySeed[1].seatId, participantId: teamC, teamSetAt: SET_AT }], [], []);

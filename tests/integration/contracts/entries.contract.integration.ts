@@ -17,6 +17,7 @@ import type {
   SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { LeagueStatus,
   ContestEntryStatus,
   ContestStatus,
@@ -50,7 +51,7 @@ import { rowLocksOver } from '../../support/lock-code';
 
 interface EntriesWorld {
   entries: ContestEntryRepository;
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
+  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant' | 'findByEntriesInEvent'>;
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
@@ -180,7 +181,7 @@ function standing(contestId: string, contestEntryId: string, position: number | 
 
 /** The same standing in one covered slot: a slot standing has no bracket row. */
 function slotStanding(contestId: string, contestEntryId: string, position: number | null, contestSeasonSlotId: string): ContestEntrySlotStandingWrite {
-  return { contestId, contestEntryId, contestSeasonSlotId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, correctPickCount: null, asOf: null, settledAt: JOINED, totalScore: null, survivor: null };
+  return { contestId, contestEntryId, contestSeasonSlotId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, correctPickCount: null, asOf: null, settledAt: JOINED, totalScore: null, survivor: null, rosterPicks: null };
 }
 
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
@@ -327,6 +328,22 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntryRepository.findToDeal', () => {
+      it('answers the contest\'s entries with no team name, not another contest\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const first = await enter(w, contest, squad);
+        const second = await enter(w, contest, await w.squad(league));
+        await enter(w, other, squad);
+        const rows = await w.entries.findToDeal(contest.id);
+        expect([...ids(rows)].sort()).toEqual([first, second].sort());
+        expect(rows.some((row) => 'squadName' in row)).toBe(false);
+      });
+    });
+
     describe('ContestEntryRepository.findByContestWithSquad', () => {
       it('answers the contest\'s entries by entry number, and only those submitted on a slot when asked', async () => {
         const w = world();
@@ -446,8 +463,22 @@ describeRepositoryContract<EntriesWorld>(
         const picked = [await w.pick(entry, first), await w.pick(other, second), await w.pick(entry, second)];
         await w.pick(await enter(w, contest, squad), first);
         expect(ids(await w.picks.findByEntriesWithParticipant([entry, other]))).toEqual(picked);
-        expect(ids(await w.picks.findByEntriesWithParticipant([entry, other], { sportEventId: second }))).toEqual([picked[1], picked[2]]);
         expect(await w.picks.findByEntriesWithParticipant([])).toEqual([]);
+      });
+    });
+
+    describe('ContestEntryPickRepository.findByEntriesInEvent', () => {
+      it('answers the entries\' field-row picks in one event in the order picked, leaving another event\'s and another entry\'s out', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest, eventIds: [first, second] } = await w.contest(league);
+        const squad = await w.squad(league);
+        const entry = await enter(w, contest, squad);
+        const other = await enter(w, contest, squad);
+        const picked = [await w.pick(entry, first), await w.pick(other, second), await w.pick(entry, second)];
+        await w.pick(await enter(w, contest, squad), second);
+        expect(ids(await w.picks.findByEntriesInEvent([entry, other], second, RosterPickPool.EVENT_FIELD))).toEqual([picked[1], picked[2]]);
+        expect(await w.picks.findByEntriesInEvent([], second, RosterPickPool.EVENT_FIELD)).toEqual([]);
       });
     });
 

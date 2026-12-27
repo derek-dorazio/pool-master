@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '@/lib/logger';
 import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf, teamNamesOfGames } from './pick-em-board';
-import { NFL_TEAMS, pickEmEventFieldFixture, pickEmLeaderboardFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
+import { NFL_TEAMS, eventFieldTeamsFixture, pickEmLeaderboardFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
 
-const teamName = teamNameIn(teamNamesOf(pickEmEventFieldFixture('week-2')));
+const teamName = teamNameIn(teamNamesOf(eventFieldTeamsFixture()));
 const kickoff = (startsAt: string) => `kicks off ${startsAt}`;
 
 describe('pickEmBoardGames', () => {

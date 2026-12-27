@@ -76,7 +76,7 @@ import {
   EmailSubjectKind,
   isSlotStatusSettled,
 } from '@poolmaster/shared/domain';
-import type { ContestLeaderboardEntryRow } from '../../mappers/contests.mapper';
+import type { ContestLeaderboardEntryRow, ContestLeaderboardModel } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
 import { contestWeeksOf, type ContestWeek } from '../contests/contest-weeks';
 import { contestEventWindow } from '../contests/entry-window';
@@ -98,7 +98,7 @@ import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { contestLiveStandingsJob, contestStandingsMomentJob, sameStandingsAbout, type ContestStandingsAbout } from './live-standings-job-requests';
-import type { SportEventParticipantService, SportEventParticipantView } from '../events/sport-event-participant-service';
+import type { EventFieldReader } from '../events/event-field-reader';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
 import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
 import { lastFinishedMatchRound } from '../scoring-families/head-to-head/finished-rounds';
@@ -119,8 +119,8 @@ export interface LiveStandingsDeps {
   /** Where a results write's event job queues each live contest's check (#2849). */
   jobs: JobRequests;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  /** An event's field, with each golfer's rounds, for when a round finished. */
-  eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
+  /** How far each golfer of an event has played, for when a round finished. */
+  eventField: Pick<EventFieldReader, 'roundProgress'>;
   /** When each covered slot of a contest settled: a season contest's events, a pick'em or survivor contest's weeks. */
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest'>;
   leaderboards: Pick<ContestService, 'leaderboardOf' | 'pickEmLeaderboardOf' | 'survivorLeaderboardOf' | 'bracketStandingsOf'>;
@@ -269,10 +269,9 @@ export class LiveStandings {
     const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
     // Still to tell: due now, or not yet due, rather than past its hour.
     const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
-    const fieldOf = (sportEventId: string): Promise<SportEventParticipantView[]> => this.deps.eventParticipants.listEventParticipants(sportEventId);
     if (isRosterContestType(contest.contestType)) {
       return [
-        ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
+        ...await this.dueRoundStandings(contest, contestEvents, isDue),
         ...await this.dueEventResults(contest, contestEvents, window),
       ];
     }
@@ -285,7 +284,6 @@ export class LiveStandings {
   private async dueRoundStandings(
     contest: Contest,
     contestEvents: SportEvent[],
-    fieldOf: (sportEventId: string) => Promise<SportEventParticipantView[]>,
     isDue: (at: Date) => boolean,
   ): Promise<DueStandings[]> {
     const due: DueStandings[] = [];
@@ -293,7 +291,7 @@ export class LiveStandings {
       if (sportEvent.status !== SportEventStatus.IN_PROGRESS || !eventStoresGolfRoundScores(sportEvent)) continue;
       // With no rounds there is no telling the last round, and a one-round event has none to report between.
       if (sportEvent.roundCount < 2) continue;
-      const finished = lastFinishedRound(await fieldOf(sportEvent.id), holesPerRound(sportEvent));
+      const finished = lastFinishedRound(await this.deps.eventField.roundProgress(sportEvent.id), holesPerRound(sportEvent));
       if (!finished || finished.roundNumber >= sportEvent.roundCount || !isDue(finished.finishedAt)) continue;
       const roundNumber = finished.roundNumber;
       const sportEventRoundId = await this.roundIdOf(sportEvent.id, roundNumber);
@@ -801,7 +799,7 @@ function movementOf(entryId: string, position: number | null, lastPositions: Rea
 /** The reader's picks cut in `roundNumber`, by entry. */
 function cutNews(
   entries: readonly ContestLeaderboardEntryRow[],
-  fieldRows: ReadonlyMap<string, SportEventParticipantView>,
+  fieldRows: ReadonlyMap<string, ContestLeaderboardModel['participants'][number]>,
   roundNumber: number,
   entryUrlOf: (entryId: string) => string,
 ): StandingsCutNews[] {

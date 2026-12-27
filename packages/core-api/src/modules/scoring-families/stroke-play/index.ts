@@ -11,6 +11,7 @@ import { buildUnplayedRoundContext, scoreGolferForContest, unplayedRoundToParOf 
 
 export const strokePlayScoringFamily: ScoringFamilyModule = {
   boardLayout: BoardLayout.FIELD,
+  scoresFromMatches: false,
   scoreField(field, event, scoring) {
     const unplayedRoundToPar = unplayedRoundToParOf(scoring);
     const context = unplayedRoundToPar === null ? null : buildUnplayedRoundContext(field, event, unplayedRoundToPar);

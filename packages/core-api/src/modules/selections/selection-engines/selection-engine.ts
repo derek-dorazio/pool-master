@@ -17,7 +17,7 @@
  */
 
 import type { ContestConfiguration, RosterContestType } from '@poolmaster/shared/domain';
-import type { FieldGroup, LineupIssue, LineupSummary, SelectionTierConfig, SelectionParticipant } from '../types';
+import type { FieldGroup, LineupIssue, LineupSummary, PickSheetParticipant, SelectionTierConfig, SelectionParticipant } from '../types';
 import { LineupIssueKind } from '../types';
 
 /** What a selection does to the entry. */
@@ -84,7 +84,7 @@ export interface LineupPick {
 /** Everything an engine needs to decide one selection on one entry. */
 export interface SelectionRequest {
   /** The participant being selected, with its effective tier already resolved; the entry does not hold them. */
-  participant: SelectionParticipant;
+  participant: PickSheetParticipant;
   /** The entry's picks, oldest first. */
   existingPicks: readonly EntryPick[];
   tiers: readonly SelectionTierConfig[];
@@ -154,7 +154,7 @@ export interface SelectionEngine {
    * type has nothing to say. `openField` is the golfers this entry could still add (available
    * and not already on it), for what the open places could cost.
    */
-  summarizeLineup(input: LineupInput & { openField: readonly SelectionParticipant[] }): LineupSummary | null;
+  summarizeLineup(input: LineupInput & { openField: readonly PickSheetParticipant[] }): LineupSummary | null;
 
   /**
    * The round a pick shows in within the room's history. `tierNumber` is the tier the pick's

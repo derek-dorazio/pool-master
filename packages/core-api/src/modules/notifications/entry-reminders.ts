@@ -28,19 +28,21 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type {
-  ContestConfigurationRepository,
-  ContestEntryRoundMatchPredictionRepository,
-  ContestEntryPickRepository,
-  ContestEntryRepository,
-  ContestRepository,
-  ContestSquaresRepository,
-  LeagueRepository,
-  SportEventRoundMatchRepository,
-  SportEventRepository,
-  SportLeagueRepository,
-  SquadMembershipRepository,
-  UserRepository,
+import {
+  rosterPickPoolOf,
+  type RosterPickPool,
+  type ContestConfigurationRepository,
+  type ContestEntryRoundMatchPredictionRepository,
+  type ContestEntryPickRepository,
+  type ContestEntryRepository,
+  type ContestRepository,
+  type ContestSquaresRepository,
+  type LeagueRepository,
+  type SportEventRoundMatchRepository,
+  type SportEventRepository,
+  type SportLeagueRepository,
+  type SquadMembershipRepository,
+  type UserRepository,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -137,7 +139,7 @@ export interface EntryReminderDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   entries: Pick<ContestEntryRepository, 'findByContest'>;
   /** A roster draft's picks, for its progress. */
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
+  picks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
@@ -165,6 +167,8 @@ interface DueReminder {
   rules: ContestRules | undefined;
   /** The rounds the window picks (#2014): a pick'em week's slot, or every round a bracket covers. */
   coverage: ContestRoundCoverage;
+  /** Which table the contest's roster picks are in (`rosterPickPoolOf`), for a draft's pick count. */
+  pool: RosterPickPool;
   sportEvent: SportEvent;
   /** The entry slot an entry's status for the window is kept on (#2016). */
   entrySlotId: string | null;
@@ -264,6 +268,7 @@ export class EntryReminders {
   ): Promise<{ due: DueReminder[]; next: Date | null }> {
     const configuration = await deps.configurations.findByContest(contest.id);
     const rules = configuration?.rules;
+    const pool = rosterPickPoolOf(configuration?.coverageMode ?? null);
     const cutoff = contestCutoff(rules, contest);
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
@@ -280,7 +285,7 @@ export class EntryReminders {
     ));
     const countdowns = open.flatMap(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage, closesAt }) => {
       const hours = dueReminderHours(closesAt, reminderHours, now);
-      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
+      return hours === null ? [] : [{ contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
     });
     // The opened notice comes before the countdown: once a slot's first reminder is due, the
     // reminders tell of it instead.
@@ -290,7 +295,7 @@ export class EntryReminders {
       .flatMap(({ slot, closesAt }) => open
         .filter((scope) => scope.contestSeasonSlotId === slot.contestSeasonSlotId)
         .map(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage }) => ({
-          contest, rules, coverage, sportEvent, entrySlotId, contestSeasonSlotId, closesAt,
+          contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt,
           // Whole hours left, for the email only: not one of the reminder offsets.
           hours: Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS),
           openedSlotName: slotLabel(slot),
@@ -465,8 +470,7 @@ export class EntryReminders {
       case ContestType.TIERED:
       case ContestType.CLUTCH_CARD:
       case ContestType.BUDGET_PICK: {
-        const picks = await this.deps.picks.findByEntriesWithParticipant(ids, { sportEventId: sportEvent.id });
-        made = countBy(picks.map((pick) => pick.entryId));
+        made = await this.deps.picks.countByEntriesInEvent(ids, sportEvent.id, due.pool);
         // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
         of = rules.contestType === ContestType.BUDGET_PICK
           ? rules.rosterSize

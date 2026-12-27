@@ -200,7 +200,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     await runner.drain();
   };
   // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
-  const liveStandings = calledVia(createLiveStandings(integrationAdapters(prisma), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements }), viaJobHandler);
+  const liveStandings = calledVia(createLiveStandings(integrationAdapters(prisma), { leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements }), viaJobHandler);
   return { sweep, logger, liveStandings, draftEventNotices };
 }
 

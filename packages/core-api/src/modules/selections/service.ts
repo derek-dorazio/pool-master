@@ -1,25 +1,25 @@
 /**
- * SelectionService — the selection room's two operations, their rules, guards, ordering and side
- * effects (#324, `docs/LAYERS.md` §2.4).
+ * SelectionService — the selection room (#324, `docs/LAYERS.md` §2.4): showing it, a setup's pick
+ * preview, submitting an entry, a random draw (by its commissioner or automatically) and the
+ * draw's receipts. Saving one pick is not here: `EntryPickChangeService` does that, reading one
+ * entry and no names (#3973).
  *
- * Before this, all of it lived in `routes.ts`: fifteen module-private functions and thirteen
+ * Before #324, all of it lived in `routes.ts`: fifteen module-private functions and thirteen
  * direct Prisma calls, with the submission path's ten validation rules interleaved with the
  * writes that depend on them. The rules were never wrong — they are more thorough than the
  * `engine/` classes #323 deleted — they were just unreachable from anywhere but an HTTP
  * request, so the only way to test a selection rule was to send one.
  *
- * **A pick change is one of two explicit calls (#1259).** Selecting places a pick, or *replaces*
- * the entry's newest pick in a tier that is already full; unselecting removes one. Each is
- * idempotent: selecting a held pick or unselecting one not held changes nothing. Each answers
- * with only what changed on the entry, never the whole room. (The old toggle, where re-sending a
- * held pick removed it, is gone: a double tap could undo itself.)
+ * **Each operation reads what it answers, by a loader named for it (#3973).** `loadRoom` (the
+ * room), `loadEntrySlotRoom` (a submit, which answers with the room), `loadReceipts` (a drawn
+ * contest's receipts) and `loadDraw` (what a draw deals from, no names). Each reads its one event,
+ * never every event the contest covers, and none takes a flag that changes what it reads.
  *
  * **This is the shared handler; the per-type rules are engines (#198).** Auth, the pick
  * window, participant-in-event, availability, exclusivity and persistence are the same for
- * every contest type and live here. What differs (roster size, what a selection does to the
- * entry, lineup completeness, a pick's round) is a `SelectionEngine`, looked up by the
- * contest's `ContestType`; every type has one. An engine's `evaluate` returns
- * which outcome applies, and this service performs it.
+ * every contest type and live here and in `EntryPickChangeService`. What differs (roster size,
+ * what a selection does to the entry, lineup completeness, a pick's round) is a
+ * `SelectionEngine`, looked up by the contest's `ContestType`; every type has one.
  *
  * Dependencies arrive as an **options object**. `docs/LAYERS.md` §5 records why: the services
  * with twelve, nine and seven positional constructor parameters could not be safely
@@ -28,7 +28,6 @@
 
 import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
-import { tierLabel } from '@poolmaster/shared/display-strings';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -38,22 +37,22 @@ import {
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
-  eventOfCoveredSlot,
   contestRoundCoverage,
+  isInField,
   isPredictionContestType,
   type BudgetContestRules,
+  type Contest,
   type ContestEntry,
+  type ContestConfiguration,
+  type RosterContestType,
   type SportLeagueParticipant,
   type SportEvent,
   type SportEventParticipant,
   type TieredContestRules,
-  currentCoveredSlot,
   contestSetChoice,
   tierSetKindOf,
   TierSetKind,
-  isPicksByTierRules,
   hasSportEventStarted,
-  LineupValue,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type {
@@ -64,28 +63,34 @@ import type {
   ContestEntryRepository,
   ContestRepository,
   LeagueMembershipRepository,
-  LockedEntryPick,
   PendingDrawReceipts,
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
   SportEventRepository,
-  SportEventRoundMatchRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
 import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
   type ContestEntryPickService,
-  type EntryChangeResult,
-  type LockedEntryEvent,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
-import { lineupValueShown } from '../contests/entry-lineup';
-import type { SportEventTierGroup, SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
+import type { SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
-  buildSelectionTiers,
+  buildAvailableParticipantIds,
+  buildPickHistory,
+  buildPriceLookup,
+  lineupIssues,
+  openFieldOf,
+  roomEventIdOf,
+  selectionTiersOf,
+  takesPicks,
+  withSlotStatus,
+  showsPrice,
+} from './selection-checks';
+import {
   buildEntryUserIdMap,
   buildSelectionParticipants,
   buildTierByParticipantId,
@@ -95,26 +100,14 @@ import {
 } from './selection-rules';
 import { getSelectionEngine } from './selection-engines/registry';
 import { dealRandomDraw } from './selection-engines/random-draw';
-import {
-  SelectionOutcomeKind,
-  SelectionRejectCode,
-  type EngineRules,
-  type EntryPick,
-  type SelectionEngine,
-  type SelectionRejection,
-} from './selection-engines/selection-engine';
+import type { EngineRules, SelectionEngine } from './selection-engines/selection-engine';
 import {
   LineupIssueKind,
-  type LineupIssue,
   type LineupPreview,
   type SelectionContext,
   type SelectionEntry,
-  type PickHistoryRow,
   type SelectionView,
   type SelectionGroup,
-  type SelectionParticipant,
-  type SelectionPickResult,
-  type SelectionTierConfig,
 } from './types';
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -144,10 +137,8 @@ export interface SelectionServiceDeps {
    * room can be built without mail; the contests module owns the email.
    */
   entryReceipts?: Pick<ContestService, 'sendEntrySubmittedEmails'>;
-  /** Read for the contest's events' start times, the cutoff for each event's pick changes. */
+  /** Read for the one event an operation is about: its start times close its picks. */
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  /** An event's games: a test slot's pick window runs on them once its event is under way (#2615). */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   now: Clock;
   /** A Season's teams: what the draw of a contest covering a whole Season deals (#2971). */
   seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamIds'>;
@@ -180,23 +171,6 @@ export interface PreviewLineupInput {
   sportEventParticipantIds: readonly string[];
 }
 
-export interface PickChangeInput {
-  contestId: string;
-  entryId: string;
-  /** The field row picked or unpicked, not the canonical participant. */
-  sportEventParticipantId: string;
-  actorUserId?: string;
-}
-
-/** What a pick change has checked and read before it writes. */
-interface PickChange {
-  context: SelectionContext;
-  engine: SelectionEngine;
-  entry: SelectionContext['entries'][number];
-  rosterSize: number;
-  selectionParticipant: SelectionParticipant;
-}
-
 /**
  * What the automatic Sweepstakes draw did (#2700): drew it; found it drawn already; found it
  * closed (no longer an open Sweepstakes taking picks) or not yet due; found no entry to deal; or
@@ -214,6 +188,27 @@ export interface RunDrawInput {
   actorUserId?: string;
 }
 
+/** A contest the room serves: a roster contest, never squares or game picks (`findRosterContest`). */
+type RosterContest = Contest & { contestType: RosterContestType };
+
+/**
+ * What a random draw deals from (`loadDraw`, #601): no names, tiers, prices or squads. The pick
+ * window and whether the event still takes picks are the contest's on the entry slot's event.
+ */
+interface DrawContext {
+  contest: Contest;
+  contestType: RosterContestType;
+  pool: RosterPickPool;
+  sportEvent: SportEvent;
+  entrySlotId: string;
+  configuration: ContestConfiguration | null;
+  entries: ContestEntry[];
+  pickWindow: SelectionContext['pickWindow'];
+  acceptsPicks: boolean;
+  /** The field rows still in the field (on a seated event, only its seated teams'), by id. */
+  availableFieldIds: string[];
+}
+
 export interface SubmitEntryInput {
   contestId: string;
   entryId: string;
@@ -223,8 +218,8 @@ export interface SubmitEntryInput {
 }
 
 /**
- * Owns the selection room's two operations and their rules; picks are written through
- * `ContestEntryPickService`.
+ * Owns the selection room, a submit and a random draw; picks are written through
+ * `ContestEntryPickService`. A single pick change is `EntryPickChangeService`'s.
  */
 export class SelectionService {
   constructor(private readonly deps: SelectionServiceDeps) {}
@@ -285,7 +280,7 @@ export class SelectionService {
    * gives (#117).
    */
   async getSelectionState(input: GetSelectionStateInput): Promise<SelectionView> {
-    const context = await this.loadContext(input.contestId, input.sportEventId);
+    const context = await this.loadRoom(input.contestId, input.sportEventId);
 
     if (
       context.contest.status === ContestStatus.DRAFT
@@ -309,247 +304,6 @@ export class SelectionService {
   }
 
   /**
-   * Selects one field row for an entry (#1259), and answers with only what changed. Selecting a
-   * pick the entry already holds changes nothing. A full tier swaps out its newest pick.
-   *
-   * The guards run in `loadPickChange`'s order, and that order is part of the contract. The
-   * engine decides on the entry's picks as they stand under the entry's lock, so two changes to
-   * one entry never decide on the same picks.
-   */
-  async selectPick(input: PickChangeInput): Promise<SelectionPickResult> {
-    const change = await this.loadPickChange(input);
-    const { context, engine, rosterSize, selectionParticipant } = change;
-    const { contestId, entryId, sportEventParticipantId } = input;
-    // What `decide` placed, read after the write; a field, so the closure's assignment is seen.
-    const placed: { lineupSlot: number | null; replacedPickId: string | null } = { lineupSlot: null, replacedPickId: null };
-    const followUps = await this.returnedToDraft(change);
-    const result = await this.deps.pickWrites.changeEntryPick({
-      entryId,
-      pool: context.pool,
-      sportEventId: context.sportEvent.id,
-      contestSeasonSlotId: context.entrySlotId,
-      at: this.now(),
-      settle: (state) => this.statusAfterPickChange(change, state),
-      jobs: followUps.jobs,
-      decide: (picks) => {
-        if (picks.some((pick) => pick.sportEventParticipantId === sportEventParticipantId)) return null;
-        if (!selectionParticipant.isAvailable) {
-          throw selectionErrors.participantUnavailable(sportEventParticipantId, selectionParticipant.status);
-        }
-        const outcome = engine.evaluate({
-          participant: selectionParticipant,
-          existingPicks: picks.map(toEntryPick),
-          tiers: context.tiers,
-          rosterSize,
-        });
-        if (outcome.kind === SelectionOutcomeKind.REJECT) {
-          throw rejectionError(outcome, { contestId, entryId, participantId: sportEventParticipantId, rosterSize });
-        }
-        // Accept, or replace: a replacement first displaces the pick it takes the place of.
-        placed.replacedPickId = outcome.kind === SelectionOutcomeKind.REPLACE ? outcome.replacedPickId : null;
-        placed.lineupSlot = outcome.lineupSlot;
-        return { removePickId: placed.replacedPickId, add: { sportEventParticipantId, participantId: selectionParticipant.participantId, lineupSlot: outcome.lineupSlot } };
-      },
-    });
-
-    if (result.picksChanged) {
-      this.deps.logger?.info(
-        {
-          action: 'selection.selectPick.placed',
-          data: { contestId, entryId, sportEventParticipantId, ...placed },
-        },
-        placed.replacedPickId ? 'Replaced a pick in a full tier' : 'Placed a selection',
-      );
-    }
-    return this.afterPickChange(change, result, followUps);
-  }
-
-  /**
-   * Unselects one field row from an entry (#1259), and answers with only what changed.
-   * Unselecting a pick the entry does not hold changes nothing. A golfer who withdrew after
-   * being picked can still be removed, or the entry would be stuck holding them.
-   */
-  async unselectPick(input: PickChangeInput): Promise<SelectionPickResult> {
-    const change = await this.loadPickChange(input);
-    const { context, engine, rosterSize } = change;
-    const { contestId, entryId, sportEventParticipantId } = input;
-    const refusal = engine.refuseUnselect();
-    if (refusal) throw rejectionError(refusal, { contestId, entryId, participantId: sportEventParticipantId, rosterSize });
-
-    let removedPickId: string | null = null;
-    const followUps = await this.returnedToDraft(change);
-    const result = await this.deps.pickWrites.changeEntryPick({
-      entryId,
-      pool: context.pool,
-      sportEventId: context.sportEvent.id,
-      contestSeasonSlotId: context.entrySlotId,
-      at: this.now(),
-      settle: (state) => this.statusAfterPickChange(change, state),
-      jobs: followUps.jobs,
-      decide: (picks) => {
-        removedPickId = picks.find((pick) => pick.sportEventParticipantId === sportEventParticipantId)?.id ?? null;
-        return removedPickId ? { removePickId: removedPickId, add: null } : null;
-      },
-    });
-
-    if (result.picksChanged) {
-      this.deps.logger?.info(
-        { action: 'selection.unselectPick.removed', data: { contestId, entryId, sportEventParticipantId, pickId: removedPickId } },
-        'Unselected a participant on the entry',
-      );
-    }
-    return this.afterPickChange(change, result, followUps);
-  }
-
-  /**
-   * Everything a pick change checks before it writes, in the contract's order: an unknown entry
-   * answers 404 before an unauthenticated caller 401, because which entry was meant is not a
-   * secret and a missing one is the more specific complaint; then ownership, the pick window,
-   * the roster, and the field row being in the contest's event.
-   */
-  private async loadPickChange(input: PickChangeInput): Promise<PickChange> {
-    const { contestId, entryId, sportEventParticipantId, actorUserId } = input;
-    // The pick is in the event its field row belongs to (#713); a row from outside the contest
-    // is refused below, after the entry and actor checks.
-    const fieldRow = await this.deps.field.findById(sportEventParticipantId);
-    const context = await this.loadContext(contestId, fieldRow?.sportEventId, { fallBackToCurrent: true });
-
-    const entry = context.entries.find((candidate) => candidate.id === entryId);
-    if (!entry) throw selectionErrors.entryNotFound(entryId, contestId);
-
-    if (!actorUserId) throw selectionErrors.authSessionRequired();
-
-    const ownsEntry = context.squadMemberships.some(
-      (membership) => membership.squadId === entry.squadId && membership.userId === actorUserId,
-    );
-    if (!ownsEntry) throw selectionErrors.entryAccessDenied();
-
-    const engine = getSelectionEngine(context.contestType);
-
-    // Placing, swapping and unselecting alike: once the contest leaves OPEN its picks are
-    // revealed to the league, so a change after that would be made with the others in view;
-    // and once the event's start time passes the golfers are playing.
-    if (!context.acceptsPicks) {
-      this.deps.logger?.warn(
-        { action: 'selection.pickChange.locked', data: { contestId, entryId, status: context.contest.status } },
-        'Refused a pick change on a contest that no longer takes picks',
-      );
-      throw lockedSelectionError(context, contestId);
-    }
-
-    const rosterSize = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
-    if (rosterSize <= 0) throw selectionErrors.selectionConfigBroken(contestId);
-
-    if (!fieldRow || fieldRow.sportEventId !== context.sportEvent.id) {
-      throw selectionErrors.participantNotInEvent(sportEventParticipantId, contestId);
-    }
-    const selectionParticipant = context.selectionParticipants.find(
-      (participant) => participant.sportEventParticipantId === sportEventParticipantId,
-    );
-    if (!selectionParticipant) {
-      throw selectionErrors.participantNotSelectable(sportEventParticipantId, contestId);
-    }
-
-    return { context, engine, entry, rosterSize, selectionParticipant };
-  }
-
-  /**
-   * After a pick change: the entry's status as the locked change left it, and its picks read
-   * once for the answer.
-   */
-  private async afterPickChange(change: PickChange, result: EntryChangeResult, followUps: JobsForWrite): Promise<SelectionPickResult> {
-    if (result.statusChanged) followUps.queued();
-    const picks = await this.findEventPicks(change.context, [change.entry.id]);
-    const context = result.statusChanged
-      ? withEntry(change.context, withSlotStatus(change.entry, change.context.entrySlotId, result))
-      : change.context;
-    return this.pickResult({ ...change, context }, picks);
-  }
-
-  /**
-   * The follow-ups of a pick change sending the entry's submitted lineup back to DRAFT, the one
-   * move a pick change makes, for its write to carry (#1969). Collected on every pick change,
-   * before the write knows whether the entry moves, so the handlers of
-   * `CONTEST_ENTRY_SLOT_STATUS_CHANGED` must stay read-free.
-   */
-  private returnedToDraft(change: PickChange): Promise<JobsForWrite> {
-    return this.entryStatusChanged(change.context.contest.id, change.entry.id, change.context.entrySlotId, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT);
-  }
-
-  /** The follow-ups of one entry's row for a slot moving `from` → `to`, from the domain event map. */
-  private entryStatusChanged(contestId: string, entryId: string, contestSeasonSlotId: string, from: ContestEntryStatus, to: ContestEntryStatus): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collect(this.entryStatusEvent(contestId, entryId, contestSeasonSlotId, from, to));
-  }
-
-  private entryStatusEvent(contestId: string, contestEntryId: string, contestSeasonSlotId: string, from: ContestEntryStatus, to: ContestEntryStatus) {
-    return { type: DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED, contestEntrySlot: { contestId, contestEntryId, contestSeasonSlotId }, from, to } as const;
-  }
-
-  /**
-   * Under the entry's lock, after a pick change on a submitted event: a lineup it could no longer
-   * be submitted with goes back to DRAFT (#481), so it stops counting until its owner fixes it
-   * and submits again. That is a lineup left short, or a budget lineup a swap took over the cap
-   * (#93). A swap within a full tier, or one that stays under the cap, keeps the event
-   * submitted. Only the changed event moves (#713). The status is the one read under the lock,
-   * so a submit that committed while the change waited is judged too (#1300).
-   */
-  private statusAfterPickChange(
-    change: PickChange,
-    state: LockedEntryEvent & { picksChanged: boolean },
-  ): ContestEntryStatus | null {
-    if (!state.picksChanged || state.status !== ContestEntryStatus.SUBMITTED) return null;
-    const { issues } = lineupIssues(change.context, change.engine, state.picks, change.rosterSize);
-    if (issues.length === 0) return null;
-    this.deps.logger?.info(
-      {
-        action: 'selection.pickChange.returnedToDraft',
-        data: {
-          contestId: change.context.contest.id,
-          entryId: change.entry.id,
-          sportEventId: change.context.sportEvent.id,
-          issues: issues.map((issue) => issue.kind),
-        },
-      },
-      'A pick change left a submitted lineup unsubmittable; the entry is a draft again',
-    );
-    return ContestEntryStatus.DRAFT;
-  }
-
-  /** The entry's picks, its status in the event and its lineup summary: what the room merges in. */
-  private pickResult(change: PickChange, picks: readonly ContestEntryPickWithParticipant[]): SelectionPickResult {
-    const { context, engine, rosterSize } = change;
-    const entryId = change.entry.id;
-    const entry = context.entries.find((candidate) => candidate.id === entryId) ?? change.entry;
-    const priceBySportEventParticipantId = buildPriceLookup(context);
-    const held = new Set(picks.map((pick) => pick.sportEventParticipantId));
-    const available = buildAvailableParticipantIds(context);
-    return {
-      contestId: context.contest.id,
-      entryId,
-      sportEventId: context.sportEvent.id,
-      entryStatus: contestEntrySlotStatus(entry, context.entrySlotId),
-      picks: this.buildPickHistory({
-        picks,
-        contestEntryById: new Map([[entry.id, entry]]),
-        tierByParticipantId: buildTierByParticipantId(context.tiers),
-        priceBySportEventParticipantId,
-        engine,
-      }),
-      lineupSummary: engine.summarizeLineup({
-        configuration: context.configuration,
-        salaryCap: context.salaryCap,
-        rosterSize,
-        tiers: context.tiers,
-        picks: picks.map((pick) => ({
-          participantId: pick.participant.participantId,
-          price: priceBySportEventParticipantId.get(pick.sportEventParticipantId),
-        })),
-        openField: openFieldOf(context, available, held),
-      }),
-    };
-  }
-
-  /**
    * Submit an entry (#481): its owner declares the lineup final, and from then on it counts on
    * the leaderboard, in standings and at settlement. Refused unless the lineup is complete.
    *
@@ -560,7 +314,7 @@ export class SelectionService {
    */
   async submitEntry(input: SubmitEntryInput): Promise<SelectionView> {
     const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
-    const context = await this.loadContext(contestId, undefined, { entrySlotId: contestSeasonSlotId });
+    const context = await this.loadEntrySlotRoom(contestId, contestSeasonSlotId);
 
     const entry = context.entries.find((candidate) => candidate.id === entryId);
     if (!entry) throw selectionErrors.entryNotFound(entryId, contestId);
@@ -625,8 +379,9 @@ export class SelectionService {
       },
     });
 
-    // The event's picks are read once more, for every entry: the receipt and the room use them (#1254).
-    const picks = await this.findEventPicks(context, context.entries.map((candidate) => candidate.id));
+    // The event's picks are read once more, as the room shows them (#1254, #3973): every entry's
+    // once revealed, else the actor's own and every entry's count. The receipt takes this entry's.
+    const roomPicks = await this.readRoomPicks(context, actorEntryIdsOf(context, actorUserId));
     let submittedContext = context;
     if (result.statusChanged) {
       followUps.queued();
@@ -637,7 +392,7 @@ export class SelectionService {
       );
       // The picks are already submitted, so a receipt that cannot be queued is logged and never fails the submit.
       try {
-        await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(submittedContext, [entryId], picks));
+        await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(submittedContext, [entryId], roomPicks.picks.filter((pick) => pick.entryId === entryId)));
       } catch (error) {
         this.deps.logger?.error(
           { action: 'selection.submitEntry.receiptFailed', data: { contestId, entryId, error: errorMessage(error) } },
@@ -646,7 +401,7 @@ export class SelectionService {
       }
     }
 
-    return this.buildRoomView({ context: submittedContext, engine, selectedEntryId: entryId, actorUserId, picks });
+    return this.buildRoomView({ context: submittedContext, engine, selectedEntryId: entryId, actorUserId, roomPicks });
   }
 
   /**
@@ -661,57 +416,58 @@ export class SelectionService {
    */
   async runDraw(input: RunDrawInput): Promise<SelectionView> {
     const { contestId, actorUserId } = input;
-    const context = await this.loadContext(contestId, undefined, { onEntrySlotEvent: true });
+    const room = await this.loadDrawRoom(contestId);
 
-    const refusal = randomDrawRefusal(context);
+    const refusal = randomDrawRefusal(room);
     if (refusal) throw refusal;
 
-    const engine = getSelectionEngine(context.contestType);
-    const dealt = await this.recordDraw(context, actorUserId ?? null);
+    const engine = getSelectionEngine(room.contestType);
+    const dealt = await this.recordDraw(drawOfRoom(room), actorUserId ?? null);
     switch (dealt.outcome) {
       case 'alreadyDrawn':
         throw selectionErrors.drawAlreadyRun(contestId);
       case 'fieldTooSmall':
-        throw selectionErrors.drawFieldTooSmall(contestId, dealt.fieldSize, context.entries.length, dealt.picksPerEntry);
+        throw selectionErrors.drawFieldTooSmall(contestId, dealt.fieldSize, room.entries.length, dealt.picksPerEntry);
       case 'drawn':
         break;
     }
     // The draw changed only what `recordDraw` wrote: the contest is drawn and every entry
     // submitted at the draw's time (#1196). The receipts are not sent here: the draw is marked as
     // owing them, and the next receipts sweep sends them (#1171, `sendDrawReceipts`).
-    const drawnContext = withDraw(context, dealt.drawnAt, this.now());
-    const picks = await this.findEventPicks(drawnContext, context.entries.map((entry) => entry.id));
+    const drawnRoom = withDraw(room, dealt.drawnAt, this.now());
+    // A drawn contest's picks are revealed: every entry's, read once and counted from that read.
+    const roomPicks = await this.readRoomPicks(drawnRoom, actorEntryIdsOf(drawnRoom, actorUserId));
 
-    return this.buildRoomView({ context: drawnContext, engine, actorUserId, picks });
+    return this.buildRoomView({ context: drawnRoom, engine, actorUserId, roomPicks });
   }
 
   /**
    * The automatic draw (#2700): draws a Sweepstakes still undrawn once its lock passes (#3078), by the draw a commissioner's `runDraw` makes, with no one as its drawer.
    * The contest is read again here, so one drawn meanwhile by its commissioner, closed, or whose
    * cutoff moved later draws nothing. One the field cannot deal answers `fieldTooSmall` with its
-   * event, for the job to raise a finding.
+   * event, for the job to raise a finding. It reads what the draw deals from (`loadDraw`), never the room.
    */
   async drawWhenDue(contestId: string): Promise<SweepstakesAutoDrawOutcome> {
-    const context = await this.loadContext(contestId, undefined, { onEntrySlotEvent: true });
+    const draw = await this.loadDraw(contestId);
     // The draw route's own rule (`randomDrawRefusal`): one drawn already, or no longer an open
     // Sweepstakes taking picks, draws nothing; one with no entry is reported once it is due.
-    const refusal = randomDrawRefusal(context);
+    const refusal = randomDrawRefusal(draw);
     if (refusal?.code === 'CONTEST_DRAW_ALREADY_RUN') return { outcome: 'alreadyDrawn' };
     // The automatic draw runs at the contest's lock (#3078), the moment its picks close: the closed
     // window that refuses a commissioner's draw is the one this draw waits for. An inactive league's
     // contest is never drawn for it (#2692).
     // At the lock the go-live job can take the contest live first: a live one undrawn is still dealt.
-    const liveUndrawn = refusal?.code === 'CONTEST_DRAW_NOT_OPEN' && context.contest.status === ContestStatus.ACTIVE;
+    const liveUndrawn = refusal?.code === 'CONTEST_DRAW_NOT_OPEN' && draw.contest.status === ContestStatus.ACTIVE;
     const waitsForLock = refusal === null || liveUndrawn || refusal.code === 'CONTEST_EVENT_ALREADY_STARTED' || refusal.code === 'CONTEST_DRAW_NO_ENTRIES';
-    if (!waitsForLock || isLeagueReadOnly({ status: context.contest.leagueStatus })) return { outcome: 'closed' };
+    if (!waitsForLock || isLeagueReadOnly({ status: draw.contest.leagueStatus })) return { outcome: 'closed' };
     // The contest's window on its event (`contestEventWindow`): its covered slot's lock, never the event's start.
-    if (!hasSportEventStarted(context.pickWindow, this.now())) return { outcome: 'notDue' };
-    if (context.entries.length === 0) return { outcome: 'noEntries' };
-    const dealt = await this.recordDraw(context, null);
+    if (!hasSportEventStarted(draw.pickWindow, this.now())) return { outcome: 'notDue' };
+    if (draw.entries.length === 0) return { outcome: 'noEntries' };
+    const dealt = await this.recordDraw(draw, null);
     if (dealt.outcome === 'fieldTooSmall') {
-      return { outcome: 'fieldTooSmall', sportEvent: context.sportEvent, fieldSize: dealt.fieldSize, entryCount: context.entries.length, picksPerEntry: dealt.picksPerEntry };
+      return { outcome: 'fieldTooSmall', sportEvent: draw.sportEvent, fieldSize: dealt.fieldSize, entryCount: draw.entries.length, picksPerEntry: dealt.picksPerEntry };
     }
-    return dealt.outcome === 'drawn' ? { outcome: 'drawn', sportEvent: context.sportEvent } : { outcome: dealt.outcome };
+    return dealt.outcome === 'drawn' ? { outcome: 'drawn', sportEvent: draw.sportEvent } : { outcome: dealt.outcome };
   }
 
   /**
@@ -724,23 +480,23 @@ export class SelectionService {
    * any other deals the available field of its one event.
    */
   private async recordDraw(
-    context: SelectionContext,
+    draw: DrawContext,
     drawnByUserId: string | null,
   ): Promise<{ outcome: 'drawn'; drawnAt: Date } | { outcome: 'alreadyDrawn' } | { outcome: 'fieldTooSmall'; fieldSize: number; picksPerEntry: number }> {
-    const contestId = context.contest.id;
-    const engine = getSelectionEngine(context.contestType);
-    const picksPerEntry = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
+    const contestId = draw.contest.id;
+    // A draw deals a set count to every entry, read from its rules alone: it has no tiers.
+    const picksPerEntry = getSelectionEngine(draw.contestType).rosterSize({ configuration: draw.configuration, tiers: [] });
     if (picksPerEntry <= 0) throw selectionErrors.selectionConfigBroken(contestId);
 
-    const { pool } = context;
+    const { pool } = draw;
     const fieldIds = pool === RosterPickPool.SEASON_TEAMS
-      ? await this.deps.seasonTeams.findSeasonTeamIds(context.contest.sportLeagueSeasonId)
-      : [...buildAvailableParticipantIds(context)];
-    if (fieldIds.length < context.entries.length * picksPerEntry) {
+      ? await this.deps.seasonTeams.findSeasonTeamIds(draw.contest.sportLeagueSeasonId)
+      : draw.availableFieldIds;
+    if (fieldIds.length < draw.entries.length * picksPerEntry) {
       this.deps.logger?.warn(
         {
           action: 'selection.runDraw.fieldTooSmall',
-          data: { contestId, fieldSize: fieldIds.length, entryCount: context.entries.length, picksPerEntry, automatic: drawnByUserId === null },
+          data: { contestId, fieldSize: fieldIds.length, entryCount: draw.entries.length, picksPerEntry, automatic: drawnByUserId === null },
         },
         'Refused a draw the field cannot deal',
       );
@@ -751,15 +507,15 @@ export class SelectionService {
     const deal = dealRandomDraw({
       seed,
       poolIds: fieldIds,
-      entryIds: context.entries.map((entry) => entry.id),
+      entryIds: draw.entries.map((entry) => entry.id),
       picksPerEntry,
     });
 
     // The draw submits every entry, so each entry's move to SUBMITTED is written with it (#1969).
-    const followUps = await this.deps.domainEvents.collectAll(context.entries
-      .map((entry) => ({ entryId: entry.id, from: contestEntrySlotStatus(entry, context.entrySlotId) }))
+    const followUps = await this.deps.domainEvents.collectAll(draw.entries
+      .map((entry) => ({ entryId: entry.id, from: contestEntrySlotStatus(entry, draw.entrySlotId) }))
       .filter(({ from }) => from !== ContestEntryStatus.SUBMITTED)
-      .map(({ entryId, from }) => this.entryStatusEvent(contestId, entryId, context.entrySlotId, from, ContestEntryStatus.SUBMITTED)));
+      .map(({ entryId, from }) => this.entryStatusEvent(contestId, entryId, draw.entrySlotId, from, ContestEntryStatus.SUBMITTED)));
     let drawnAt: Date;
     try {
       ({ drawnAt } = await this.deps.pickWrites.recordDraw({
@@ -769,7 +525,7 @@ export class SelectionService {
         fieldOrder: deal.fieldOrder,
         entryOrder: deal.entryOrder,
         drawnByUserId,
-        sportEventId: context.sportEvent.id,
+        sportEventId: draw.sportEvent.id,
         entries: deal.entries,
         jobs: followUps.jobs,
       }));
@@ -783,7 +539,7 @@ export class SelectionService {
     this.deps.logger?.info(
       {
         action: 'selection.runDraw.drawn',
-        data: { contestId, entryCount: context.entries.length, picksPerEntry, fieldSize: fieldIds.length, automatic: drawnByUserId === null },
+        data: { contestId, entryCount: draw.entries.length, picksPerEntry, fieldSize: fieldIds.length, automatic: drawnByUserId === null },
       },
       'Ran a random draw',
     );
@@ -792,24 +548,42 @@ export class SelectionService {
 
   /**
    * Queues every entry of a drawn sweepstakes contest its receipt of the dealt picks (#867), for
-   * the receipts sweep once the draw has marked them owed (#1171). The contest's room context is
-   * read once, the entries' picks in one read, and the receipts go to the outbox in one batch, so
-   * the reads do not grow with the entries. The event is the one the draw dealt, as it recorded
-   * it, even when the sweep runs after it started. A failure is thrown, so the sweep tries again.
+   * the receipts sweep once the draw has marked them owed (#1171). The receipts' room is read once
+   * (`loadReceipts`), the entries' picks in one read, and the receipts go to the outbox in one
+   * batch, so the reads do not grow with the entries. The event is the one the draw dealt, as it
+   * recorded it, even when the sweep runs after it started. A failure is thrown, so the sweep tries again.
    */
   async sendDrawReceipts(pending: PendingDrawReceipts): Promise<void> {
-    const context = await this.loadContext(pending.contestId, pending.sportEventId);
-    const entryIds = context.entries.map((entry) => entry.id);
-    const picks = await this.findEventPicks(context, entryIds);
-    await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(context, entryIds, picks));
+    await this.deps.entryReceipts?.sendEntrySubmittedEmails(await this.loadReceipts(pending.contestId, pending.sportEventId));
+  }
+
+  /**
+   * The picks a room shows, and every entry's pick count, in the room's event (#3973). Once the
+   * event's picks are revealed, every entry's picks, counted from them; until then only the
+   * viewer's entries' picks, and the counts by one grouped read, so the room never loads the
+   * other teams' picks it hides.
+   */
+  private async readRoomPicks(
+    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool'>,
+    actorEntryIds: ReadonlySet<string>,
+  ): Promise<RoomPicks> {
+    if (context.picksRevealed) {
+      const picks = await this.findEventPicks(context, context.entries.map((entry) => entry.id));
+      return { picks, pickCounts: countPicks(picks) };
+    }
+    const [picks, pickCounts] = await Promise.all([
+      actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks(context, [...actorEntryIds]),
+      this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
+    ]);
+    return { picks, pickCounts };
   }
 
   /** The entries' picks in the context's event (#713): a lineup is one event's picks. */
   private findEventPicks(
-    context: SelectionContext,
+    context: Pick<SelectionContext, 'sportEvent' | 'pool'>,
     entryIds: readonly string[],
   ): Promise<ContestEntryPickWithParticipant[]> {
-    return this.deps.picks.findByEntriesWithParticipant(entryIds, { sportEventId: context.sportEvent.id });
+    return this.deps.picks.findByEntriesInEvent(entryIds, context.sportEvent.id, context.pool);
   }
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */
@@ -823,77 +597,177 @@ export class SelectionService {
     return this.deps.now();
   }
 
+  /** The follow-ups of one entry's row for a slot moving `from` → `to`, from the domain event map. */
+  private entryStatusChanged(contestId: string, entryId: string, contestSeasonSlotId: string, from: ContestEntryStatus, to: ContestEntryStatus): Promise<JobsForWrite> {
+    return this.deps.domainEvents.collect(this.entryStatusEvent(contestId, entryId, contestSeasonSlotId, from, to));
+  }
+
+  private entryStatusEvent(contestId: string, contestEntryId: string, contestSeasonSlotId: string, from: ContestEntryStatus, to: ContestEntryStatus) {
+    return { type: DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED, contestEntrySlot: { contestId, contestEntryId, contestSeasonSlotId }, from, to } as const;
+  }
+
   /**
-   * Everything one operation reads about a contest and one of its events (#713): the event
-   * named, else the contest's next event not yet started, else its last. An event the contest
-   * does not cover answers 404, unless `fallBackToCurrent` (a pick names its event through its
-   * field row, which is refused with its own error). Three parallel reads, then the squad
-   * memberships, the field's participants and the event's tiers and valuations, which need the
-   * entries and the field first. The field is read once and handed to the tier read (#1196).
+   * The room on one event, as a member sees it (#713): the event asked for, else the event of the
+   * slot the contest's pages open on (`roomEventIdOf`). An event the contest does not cover answers 404.
+   * Use it for: `getSelectionState` alone.
+   * Don't use it for: a pick change (`EntryPickChangeService`, which reads one entry and no names),
+   * a submit (`loadEntrySlotRoom`), a draw (`loadDrawRoom`, `loadDraw`) or receipts (`loadReceipts`).
    */
-  private async loadContext(
-    contestId: string,
-    requestedSportEventId?: string,
-    options?: { fallBackToCurrent?: boolean; entrySlotId?: string; onEntrySlotEvent?: boolean },
-  ): Promise<SelectionContext> {
+  private async loadRoom(contestId: string, sportEventId?: string): Promise<SelectionContext> {
+    const contest = await this.findRosterContest(contestId);
+    return this.readRoom(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }));
+  }
+
+  /**
+   * The room on the event of the entry slot a submit names (#2016): a roster contest's entries
+   * have one row, so the slot named must be it (404 otherwise), and its lineup is picked on that
+   * slot's event. It answers the room because the submit answers with it.
+   * Use it for: `submitEntry` alone.
+   * Don't use it for: showing the room (`loadRoom`) or a pick change (`EntryPickChangeService`).
+   */
+  private async loadEntrySlotRoom(contestId: string, contestSeasonSlotId: string): Promise<SelectionContext> {
+    const contest = await this.findRosterContest(contestId);
+    if (contestSeasonSlotId !== entryOnlySlotOf(contest)) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
+    return this.readRoom(contest, roomEventIdOf(contest, { contestSeasonSlotId, now: this.now() }));
+  }
+
+  /**
+   * The room on the entry slot's event (#2971), the event a draw deals on: the one event of most
+   * contests, the first of one covering a whole Season. The commissioner's draw answers with the
+   * room as dealt, so it reads the room once, before the draw, and the answer is that room with
+   * what the draw wrote (`withDraw`), never a second read.
+   * Use it for: `runDraw` alone.
+   * Don't use it for: the automatic draw, which answers no room (`loadDraw`).
+   */
+  private async loadDrawRoom(contestId: string): Promise<SelectionContext> {
+    const contest = await this.findRosterContest(contestId);
+    return this.readRoom(contest, roomEventIdOf(contest, { contestSeasonSlotId: entryOnlySlotOf(contest) ?? undefined, now: this.now() }));
+  }
+
+  /**
+   * What the receipts of a drawn contest name (#867, #1171, #3973), and nothing a room shows: the
+   * event the draw dealt, as the draw recorded it, whatever the clock says now; the configuration;
+   * each entry with its squad's name; the squads' members (who each receipt goes to); the entries'
+   * picks there with their names; and those picks' tiers and prices on the set, read by id. No
+   * field, field names, tier lists or pick window.
+   * Use it for: `sendDrawReceipts` alone.
+   * Don't use it for: showing the room (`loadRoom`), or a draw (`loadDraw`).
+   */
+  private async loadReceipts(contestId: string, sportEventId: string): Promise<EntrySubmittedReceiptInput> {
+    const contest = await this.findRosterContest(contestId);
+    const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }));
+    const entrySlotId = entryOnlySlotOf(contest);
+    if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
+    const [configuration, entries, sheet] = await Promise.all([
+      this.deps.configurations.findByContest(contestId),
+      this.deps.entries.findByContest(contestId),
+      // The set the contest picks from: the first slot it covers holding one (#2044).
+      this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
+    ]);
+    const [squadMemberships, picks] = await Promise.all([
+      this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
+      this.findEventPicks({ sportEvent, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
+    ]);
+    const pickRows = await this.deps.tiers.getPickSheetRows(sheet, picks.map((pick) => pick.sportEventParticipantId));
+    return {
+      contest,
+      sportEvent,
+      contestSeasonSlotId: entrySlotId,
+      configuration,
+      salaryCap: sheet.salaryCap,
+      valuations: pickRows.map(({ sportEventParticipantId, tierNumber, price }) => ({ sportEventParticipantId, tierNumber, price })),
+      squadMemberships,
+      entries,
+      picks,
+    };
+  }
+
+  /**
+   * What a random draw deals from (#601, #2971), and nothing a screen shows: the contest, the
+   * entry slot's event (the one event of most contests, the first of one covering a whole Season),
+   * the configuration, the entries with their slot statuses, and the ids of the field rows still
+   * in the field (only the seated teams' on a seated event). No names, tiers, prices or squads.
+   * Use it for: `drawWhenDue`, the automatic draw, which answers an outcome and no room.
+   * Don't use it for: the commissioner's draw, which answers with the room (`loadDrawRoom`).
+   */
+  private async loadDraw(contestId: string): Promise<DrawContext> {
+    const contest = await this.findRosterContest(contestId);
+    const now = this.now();
+    const entrySlotId = entryOnlySlotOf(contest);
+    const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { contestSeasonSlotId: entrySlotId ?? undefined, now }));
+    if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
+    const [configuration, entries, eventField, seatedTeams] = await Promise.all([
+      this.deps.configurations.findByContest(contestId),
+      // The entries it deals to and submits, with their slot rows and no squad.
+      this.deps.entries.findToDeal(contestId),
+      // The rows it deals from: ids, participant and status, no seeds or names.
+      this.deps.field.findDrawRows(sportEvent.id),
+      // A random draw on a seated event deals only its seated teams (#2971).
+      this.deps.field.findSeatedTeams(sportEvent.id),
+    ]);
+    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
+    return {
+      contest,
+      contestType: contest.contestType,
+      pool: rosterPickPoolOf(configuration?.coverageMode ?? null),
+      sportEvent,
+      entrySlotId,
+      configuration,
+      entries,
+      pickWindow,
+      acceptsPicks: areEventPicksOpen(contest, pickWindow, now),
+      availableFieldIds: randomDrawField(eventField, seatedTeams).filter(isInField).map((row) => row.id),
+    };
+  }
+
+  /** The contest a roster read is about: 404 when there is none, 409 for squares and game-pick contests. */
+  private async findRosterContest(contestId: string): Promise<RosterContest> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    const { contestType } = contest;
-    if (contestType === ContestType.SQUARES) {
-      throw selectionErrors.contestTakesSquares(contestId);
-    }
-    if (isPredictionContestType(contestType)) {
-      throw selectionErrors.contestTakesGamePicks(contestId);
-    }
+    if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
+    if (isPredictionContestType(contest.contestType)) throw selectionErrors.contestTakesGamePicks(contestId);
+    return contest as RosterContest;
+  }
 
-    const now = this.now();
-    const eventsById = new Map(
-      (await this.deps.sportEvents.findByIds(contest.sportEventIds)).map((event) => [event.id, event]),
-    );
-    // A roster contest's entries have one row (#2016): an entry slot named must be it, and it is
-    // picked on its own slot's event.
+  /** The one contest event `sportEventId` names, read alone (never the contest's every event); 409 when there is none. */
+  private async findContestEvent(contest: Contest, sportEventId: string | undefined): Promise<SportEvent> {
+    const sportEvent = sportEventId === undefined ? undefined : (await this.deps.sportEvents.findByIds([sportEventId])).at(0);
+    if (!sportEvent) throw selectionErrors.contestHasNoEvent(contest.id);
+    return sportEvent;
+  }
+
+  /**
+   * The room on one event of the contest (#713): its configuration, entries, the entered squads'
+   * members, its field by name with its tiers and prices, and its pick window. Three parallel
+   * reads, then the squad memberships, the field's participants and the event's tiers and
+   * valuations, which need the entries and the field first. The field is read once and handed to
+   * the tier read (#1196). Only `loadRoom`, `loadEntrySlotRoom`, `loadDrawRoom` and `loadReceipts` call it.
+   */
+  private async readRoom(contest: RosterContest, sportEventId: string | undefined): Promise<SelectionContext> {
+    const { id: contestId, contestType } = contest;
+    const sportEvent = await this.findContestEvent(contest, sportEventId);
     const entrySlotId = entryOnlySlotOf(contest);
-    if (options?.entrySlotId !== undefined && options.entrySlotId !== entrySlotId) {
-      throw selectionErrors.slotNotInContest(options.entrySlotId, contestId);
-    }
-    // A draw is made on the entry slot's event (#2971): the one event of most contests, and the
-    // first of one covering a whole Season, whose later slots are current once its first has locked.
-    const namedSlotId = options?.entrySlotId ?? (options?.onEntrySlotEvent ? entrySlotId ?? undefined : undefined);
-    const slotEventId = namedSlotId === undefined ? null : eventOfCoveredSlot(contest, namedSlotId);
-    const requestedEventId = slotEventId ?? requestedSportEventId;
-    const requested = requestedEventId === undefined ? undefined : eventsById.get(requestedEventId);
-    if (requestedSportEventId !== undefined && !requested && !options?.fallBackToCurrent) {
-      throw selectionErrors.eventNotInContest(requestedSportEventId, contestId);
-    }
-    // With none named, the event of the slot the contest's pages open on (#2014).
-    const currentSlotEventId = currentCoveredSlot(contest.coveredSlots, now)?.sportEventId;
-    const sportEvent = requested ?? (currentSlotEventId ? eventsById.get(currentSlotEventId) : undefined);
-    if (!sportEvent || entrySlotId === null) {
-      throw selectionErrors.contestHasNoEvent(contestId);
-    }
-
-    const sportEventId = sportEvent.id;
-    // The window reads the event's games only where it closes at one Game's lock: a squares grid's.
-    const windowReadsGames = contest.contestType === ContestType.SQUARES && contest.squaresGame !== undefined;
-    const [configuration, entries, eventField, matches, seatedTeams] = await Promise.all([
+    if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
+    const now = this.now();
+    const [configuration, entries, eventField, seatedTeams] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
-      tierSetKindOf(contest.contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId),
-      windowReadsGames ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
+      tierSetKindOf(contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
       // A random draw on a seated event deals only its seated teams (#2971).
-      contest.contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEventId) : Promise.resolve(null),
+      contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEvent.id) : Promise.resolve(null),
     ]);
     const field = randomDrawField(eventField, seatedTeams);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
-    // a play-in under way does not lock a contest on the rounds after it.
-    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches);
+    // a play-in under way does not lock a contest on the rounds after it. A roster contest's window
+    // never closes on one Game (only squares does, refused above), so it reads no games.
+    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
+      this.readEventField(sportEvent, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
 
     return {
@@ -954,14 +828,11 @@ export class SelectionService {
     engine: SelectionEngine;
     selectedEntryId?: string;
     actorUserId?: string;
-    /** Every entry's picks in the event, when the caller already read them after its last write. */
-    picks?: readonly ContestEntryPickWithParticipant[];
+    /** The room's picks and counts (`readRoomPicks`), when the caller already read them after its last write. */
+    roomPicks?: RoomPicks;
   }): Promise<SelectionView> {
     const { context, engine, actorUserId } = input;
     const { contest, configuration, tiers, entries: contestEntries } = context;
-    const entryIds = contestEntries.map((entry) => entry.id);
-
-    const picks = await (input.picks ?? this.findEventPicks(context, entryIds));
 
     const rosterSize = engine.rosterSize({ configuration, tiers });
     const entryUserIdMap = buildEntryUserIdMap(contestEntries, context.squadMemberships);
@@ -974,20 +845,12 @@ export class SelectionService {
     // an active member of, co-owners included, not only the squad's first member, which is who
     // `entryUserIdMap` attributes an entry to.
     const { picksRevealed } = context;
-    const actorSquadIds = new Set(
-      actorUserId
-        ? context.squadMemberships
-          .filter((membership) => membership.userId === actorUserId)
-          .map((membership) => membership.squadId)
-        : [],
-    );
-    const actorEntryIds = new Set(
-      contestEntries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id),
-    );
+    const actorEntryIds = actorEntryIdsOf(context, actorUserId);
+    const { picks, pickCounts } = input.roomPicks ?? await this.readRoomPicks(context, actorEntryIds);
     const visiblePicks = picksRevealed ? picks : picks.filter((pick) => actorEntryIds.has(pick.entryId));
 
     const picksByEntry = new Map<string, ContestEntryPickWithParticipant[]>();
-    for (const pick of picks) {
+    for (const pick of visiblePicks) {
       const existing = picksByEntry.get(pick.entryId) ?? [];
       existing.push(pick);
       picksByEntry.set(pick.entryId, existing);
@@ -997,7 +860,7 @@ export class SelectionService {
       id: entry.id,
       userId: entryUserIdMap.get(entry.id) ?? '',
       name: entry.name,
-      pickCount: picksByEntry.get(entry.id)?.length ?? 0,
+      pickCount: pickCounts.get(entry.id) ?? 0,
       status: contestEntrySlotStatus(entry, context.entrySlotId),
     }));
 
@@ -1034,7 +897,7 @@ export class SelectionService {
       rosterSize,
       status,
       entries,
-      picks: this.buildPickHistory({
+      picks: buildPickHistory({
         picks: visiblePicks,
         contestEntryById,
         tierByParticipantId,
@@ -1066,58 +929,31 @@ export class SelectionService {
     };
   }
 
-  /**
-   * The room's pick history, each pick placed in a round.
-   *
-   * A pick carries the round it was stored with, and these counters are the fallback for one
-   * that does not: the running index within its entry, and within its entry's picks from the
-   * same tier. The round it shows in is the engine's: in a tiered room it *is* the tier
-   * number, which is why a tiered history is grouped by tier rather than by when the picks
-   * were made.
-   */
-  private buildPickHistory(input: {
-    picks: readonly ContestEntryPickWithParticipant[];
-    contestEntryById: ReadonlyMap<string, ContestEntry>;
-    tierByParticipantId: ReadonlyMap<string, { tierId: string; tierNumber: number }>;
-    priceBySportEventParticipantId: ReadonlyMap<string, number | undefined>;
-    engine: SelectionEngine;
-  }): PickHistoryRow[] {
-    const pickIndexByEntry = new Map<string, number>();
-    const pickIndexByEntryTier = new Map<string, number>();
+}
 
-    return input.picks.map((pick, index) => {
-      const entry = input.contestEntryById.get(pick.entryId);
-      const tier = input.tierByParticipantId.get(pick.participant.participantId);
+/** The picks a room shows and every entry's pick count in its event (`readRoomPicks`). */
+interface RoomPicks {
+  picks: readonly ContestEntryPickWithParticipant[];
+  pickCounts: ReadonlyMap<string, number>;
+}
 
-      const entryPickIndex = (pickIndexByEntry.get(pick.entryId) ?? 0) + 1;
-      pickIndexByEntry.set(pick.entryId, entryPickIndex);
+/**
+ * The viewer's entries in the room (#713): those of every squad they are a member of, co-owners
+ * included, not only the squad's first member, which is who the room attributes an entry to.
+ */
+function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMemberships'>, actorUserId: string | undefined): ReadonlySet<string> {
+  if (actorUserId === undefined) return new Set();
+  const actorSquadIds = new Set(context.squadMemberships
+    .filter((membership) => membership.userId === actorUserId)
+    .map((membership) => membership.squadId));
+  return new Set(context.entries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id));
+}
 
-      const tierKey = `${pick.entryId}:${tier?.tierId ?? ''}`;
-      const tierPickIndex = tier ? (pickIndexByEntryTier.get(tierKey) ?? 0) + 1 : entryPickIndex;
-      if (tier) pickIndexByEntryTier.set(tierKey, tierPickIndex);
-
-      return {
-        // A draw's pick carries its place in the deal; a member's has none, and the picks come
-        // in the order they were made (#2630).
-        pickNumber: pick.pickSequence ?? index + 1,
-        round: input.engine.historyRound({ tierNumber: tier?.tierNumber, entryPickIndex }),
-        pickInRound: pick.lineupSlot ?? tierPickIndex,
-        entryId: pick.entryId,
-        // A pick whose entry or participant has gone missing falls back to the id, so the
-        // history stays renderable rather than showing a blank row.
-        entryName: entry?.name ?? pick.entryId,
-        sportEventParticipantId: pick.sportEventParticipantId,
-        participantName: pick.participant.participantName,
-        price: input.priceBySportEventParticipantId.get(pick.sportEventParticipantId),
-        tierId: tier?.tierId,
-        tierName: tier === undefined ? undefined : tierLabel(tier.tierNumber),
-        isAutoPicked: pick.isAutoPicked,
-        pickedAt: pick.pickedAt,
-      };
-    });
-  }
-
-  /** The field as the engine groups it, with which rows the viewed entry holds. */
+/** Each entry's number of picks among `picks`, for a room that read every entry's picks. */
+function countPicks(picks: readonly ContestEntryPickWithParticipant[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const pick of picks) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
+  return counts;
 }
 
 /**
@@ -1143,118 +979,6 @@ function buildSelectionGroups(
     }));
 }
 
-/**
- * Whether the room shows each golfer's salary (#3450): only where picks are bought, the one owner
- * of what a pick shows (`lineupValueShown`, #3140). The event's slot prices its field for budget
- * contests, so a tiered or drawn room on the same event holds prices it must not pass on; the
- * engine's own budget checks still read them from the context.
- */
-function showsPrice(contestType: SelectionContext['contestType']): boolean {
-  return lineupValueShown(contestType) === LineupValue.PRICE;
-}
-
-/**
- * The set's tiers as a contest picking by tier takes them (a tiered contest from its field set, a
- * Clutch Card from its player set, #2030): each tier in play with its picks. Any other rules, and
- * a configuration without typed settings, take no picks per tier: the roster is 0, and the room
- * fails (a 500) rather than guessing a number.
- */
-function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
-  const rules = configuration?.rules;
-  return rules != null && isPicksByTierRules(rules)
-    ? buildSelectionTiers(tierGroups, rules.picksPerTier)
-    : buildSelectionTiers(tierGroups, 0);
-}
-
-/** What is still selectable: every field row that is itself available. */
-function buildAvailableParticipantIds(context: Pick<SelectionContext, 'selectionParticipants'>): Set<string> {
-  return new Set(context.selectionParticipants
-    .filter((participant) => participant.isAvailable)
-    .map((participant) => participant.sportEventParticipantId));
-}
-
-/** The field a lineup could still add: available rows it does not hold, for a budget's cheapest fill. */
-function openFieldOf(
-  context: Pick<SelectionContext, 'selectionParticipants'>,
-  available: ReadonlySet<string>,
-  held: ReadonlySet<string>,
-): SelectionContext['selectionParticipants'] {
-  return context.selectionParticipants.filter((participant) =>
-    available.has(participant.sportEventParticipantId) && !held.has(participant.sportEventParticipantId));
-}
-
-/** The shape an engine reasons over: a pick's id, whom it points at, and its place. */
-function toEntryPick(pick: LockedEntryPick): EntryPick {
-  return { id: pick.id, participantId: pick.participantId, lineupSlot: pick.lineupSlot ?? undefined };
-}
-
-/** Each field row's price in dollars, by its `sportEventParticipantId`. */
-function buildPriceLookup(context: SelectionContext): ReadonlyMap<string, number | undefined> {
-  return new Map(
-    context.selectionParticipants.map((participant) => [participant.sportEventParticipantId, participant.price]),
-  );
-}
-
-/**
- * The contract error an engine's rejection answers with, one case per reject code; a tier the
- * set does not have is a fault (a 500).
- */
-function rejectionError(
-  rejection: SelectionRejection,
-  request: { contestId: string; entryId: string; participantId: string; rosterSize: number },
-): Error {
-  switch (rejection.code) {
-    case SelectionRejectCode.DEALT_BY_DRAW:
-      return selectionErrors.dealtByDraw(request.contestId);
-    case SelectionRejectCode.ENTRY_COMPLETE:
-      return selectionErrors.entryComplete(request.entryId, request.rosterSize);
-    case SelectionRejectCode.PRICE_MISSING:
-      return selectionErrors.priceMissing(request.participantId);
-    case SelectionRejectCode.TIER_MISSING:
-      return selectionErrors.tierMissing(request.participantId);
-    case SelectionRejectCode.TIER_NOT_FOUND:
-      return selectionErrors.tierNotInSet(rejection.tierNumber, request.contestId);
-  }
-}
-
-/**
- * Why the room refuses a pick change: a drawn contest's picks are the draw's (#601); otherwise
- * the contest no longer takes picks, or the event has started while it still does.
- */
-function lockedSelectionError(context: SelectionContext, contestId: string): SelectionError {
-  if (context.contest.drawnAt) return selectionErrors.dealtByDraw(contestId);
-  return takesPicks(context.contest.status)
-    ? selectionErrors.selectionLockedByEventStart(contestId)
-    : selectionErrors.selectionLocked(contestId, context.contest.status);
-}
-
-/** Whether the contest's status takes picks, so a refusal can only be its event's start (#713). */
-function takesPicks(status: ContestStatus): boolean {
-  return status === ContestStatus.OPEN || status === ContestStatus.ACTIVE;
-}
-
-/** What stops an entry's lineup, of `picks` (its picks in the context's event), being submitted. */
-function lineupIssues(
-  context: SelectionContext,
-  engine: SelectionEngine,
-  picks: readonly Pick<LockedEntryPick, 'participantId' | 'sportEventParticipantId'>[],
-  rosterSize: number,
-): { issues: LineupIssue[]; pickCount: number } {
-  const priceBySportEventParticipantId = buildPriceLookup(context);
-  return {
-    pickCount: picks.length,
-    issues: engine.findLineupIssues({
-      configuration: context.configuration,
-      salaryCap: context.salaryCap,
-      rosterSize,
-      tiers: context.tiers,
-      picks: picks.map((pick) => ({
-        participantId: pick.participantId,
-        price: priceBySportEventParticipantId.get(pick.sportEventParticipantId),
-      })),
-    }),
-  };
-}
 
 /** What an entry receipt needs from the room, so the receipt reads none of it again (#1196). */
 function receiptInput(
@@ -1277,8 +1001,24 @@ function receiptInput(
   };
 }
 
+/** What the commissioner's draw deals from, out of the room it read (`loadDrawRoom`): the room's available field. */
+function drawOfRoom(room: SelectionContext): DrawContext {
+  return {
+    contest: room.contest,
+    contestType: room.contestType,
+    pool: room.pool,
+    sportEvent: room.sportEvent,
+    entrySlotId: room.entrySlotId,
+    configuration: room.configuration,
+    entries: room.entries,
+    pickWindow: room.pickWindow,
+    acceptsPicks: room.acceptsPicks,
+    availableFieldIds: [...buildAvailableParticipantIds(room)],
+  };
+}
+
 /**
- * The context as `recordDraw` leaves it: the contest drawn, and every event row of every entry
+ * The room as `recordDraw` leaves it: the contest drawn, and every event row of every entry
  * submitted at the draw's time, as its one update writes them. The pick window and the reveal
  * follow from the drawn contest.
  */
@@ -1293,18 +1033,6 @@ function withDraw(context: SelectionContext, drawnAt: Date, now: Date): Selectio
     })),
     acceptsPicks: areEventPicksOpen(contest, context.pickWindow, now),
     picksRevealed: areEventPicksRevealed(contest, context.pickWindow, now),
-  };
-}
-
-/** The entry with its status on one slot row as a locked change left it. */
-function withSlotStatus<Entry extends ContestEntry>(entry: Entry, contestSeasonSlotId: string, result: EntryChangeResult): Entry {
-  const current = entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
-  const changed = { ...current, contestSeasonSlotId, status: result.status, submittedAt: result.submittedAt ?? undefined };
-  return {
-    ...entry,
-    slots: current
-      ? entry.slots.map((slot) => (slot.contestSeasonSlotId === contestSeasonSlotId ? changed : slot))
-      : [...entry.slots, changed],
   };
 }
 
@@ -1323,7 +1051,7 @@ function withEntry(context: SelectionContext, updated: SelectionContext['entries
  * before its event's start, and have at least one entry. Whether the field can deal every entry
  * is the deal's own refusal, found only when the draw runs.
  */
-function randomDrawRefusal(context: SelectionContext): SelectionError | null {
+function randomDrawRefusal(context: Pick<DrawContext, 'contest' | 'acceptsPicks' | 'entries'>): SelectionError | null {
   const { contest } = context;
   if (contest.contestType !== ContestType.RANDOM_DRAW) return selectionErrors.notRandomDraw(contest.id, contest.contestType);
   if (contest.drawnAt) return selectionErrors.drawAlreadyRun(contest.id);

@@ -15,14 +15,14 @@ import {
   standingStatusForResult,
 } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-order';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 
 // The finish-position family's scoring rules (#622): what a runner's result earns under a
 // contest's points table, and when a runner is left unscored.
 
 const family = getScoringFamilyModule(ScoringFamily.FINISH_POSITION);
-const RACE: FieldScoringEvent = { sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING), rounds: [{ roundNumber: 1, calledOff: false }], status: SportEventStatus.COMPLETED, slotDefinitions: [] };
+const RACE: FieldScoringEvent = { sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING), rounds: [{ roundNumber: 1, calledOff: false }], status: SportEventStatus.COMPLETED, slotDefinitions: [], matches: [] };
 const WIN_PLACE_SHOW: ContestScoringSettings = {
   scoringDefinition: 'FINISH_POSITION_POINTS',
   settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: -1 },
@@ -53,7 +53,7 @@ function field(runners: RunnerInput[]): SportEventParticipantView[] {
       },
       updatedAt: new Date('2026-05-02T22:00:00.000Z'),
     }];
-    return { entry, participant, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults, matches: [], affiliatedWithSportLeague: true, holdsSeat: null };
+    return { entry, participant, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults, affiliatedWithSportLeague: true, holdsSeat: null };
   });
 }
 
