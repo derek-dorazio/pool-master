@@ -171,7 +171,9 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findByEmail: one(),
     findActiveRootAdmins: many(),
     findActiveByLeague: many(),
-    findActiveByLeagues: many(),
+    findActiveCommissioners: many(),
+    findActiveCommissionersAnd: many(),
+    findActiveMembersAmong: many(),
     findByIdentifier: one(),
     findHolderOtherThan: one(),
     create: echoCreate('user'),
@@ -266,12 +268,14 @@ export function fakeLeagueMembershipRepo(
 ): LeagueMembershipRepository {
   return {
     findByLeague: many(),
+    findCommissioners: many(),
     lockLeague: nothing(),
-    findByLeagues: many(),
     findByUser: many(),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findByLeagueAndUser: one(),
-    findActiveJoinedSince: many(),
+    findMembersJoinedBetween: many(),
+    findLeagueMembersJoinedBetween: many(),
+    countMemberJoinsBefore: jest.fn().mockResolvedValue(0),
     create: echoCreate('league-membership'),
     changeRole: echoChange((role: LeagueRole) => ({ role })),
     rejoinAsMember: echoChange((joinedAt: Date) => ({ role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })),
@@ -283,6 +287,7 @@ export function fakeLeagueMembershipRepo(
 export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRepository {
   return {
     findById: one(),
+    findByIds: many(),
     findByLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),
@@ -332,6 +337,7 @@ export function fakeSquadOwnerInvitationRepo(
   const repo: SquadOwnerInvitationRepository = {
     findById: one(),
     findByLeague: many(),
+    findBySquad: many(),
     findByCode: one(),
     findPendingByLeagueAndEmail: one(),
     revokePendingBySquad: jest.fn().mockResolvedValue(0),
@@ -658,6 +664,9 @@ export function fakeContestEntryRepo(
     findToDeal: many(),
     findByContestWithSquad: many(),
     findByContestsWithSquad: many(),
+    findEntrants: many(),
+    findEntrantsOfSlot: many(),
+    findWithTiebreakerGuessOnSlot: many(),
     findByContestAndSquad: many(),
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),

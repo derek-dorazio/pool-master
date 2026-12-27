@@ -31,7 +31,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const settings = new LeagueEventEmailSettingsService({
       leagues: world.leagues,
       favorites,
-      sportLeagues: { findAll: async () => [pgaTour, nascar] },
+      sportLeagues: { findByIds: async (ids) => [pgaTour, nascar].filter(({ id }) => ids.includes(id)) },
       sportLeagueSummaries: { listSportLeagues: async () => summaries },
     });
     return { world, saved, settings };

@@ -48,6 +48,12 @@ export class PrismaSquadRepository implements SquadRepository {
     });
   }
 
+  async findByIds(ids: readonly string[]): Promise<Squad[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.squad.findMany({ where: { id: { in: [...new Set(ids)] } } });
+    return rows.map(mapToSquad);
+  }
+
   async findByLeague(leagueId: string, includeInactive = false): Promise<Squad[]> {
     const rows = await this.prisma.squad.findMany({
       where: {

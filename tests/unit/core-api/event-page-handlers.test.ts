@@ -48,6 +48,7 @@ const OFFER: EventPageOffer = {
 const pages: EventPageRepository = {
   findByUrlSegments: () => Promise.resolve(PAGE),
   findActive: () => Promise.resolve([PAGE]),
+  findActiveOfEvents: () => Promise.resolve([PAGE]),
   findOffers: () => Promise.resolve([OFFER]),
   findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map(() => [{ seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: null, hasStarted: false }])),
 };
@@ -93,6 +94,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
     pages: {
       findByUrlSegments: () => Promise.resolve(PAGE),
       findActive: () => Promise.resolve([PAGE, superBowl]),
+      findActiveOfEvents: () => Promise.resolve([PAGE, superBowl]),
       findOffers: () => Promise.resolve([OFFER, { ...OFFER, id: 'sb-tiered', eventPageId: superBowl.id }]),
       findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])),
     },

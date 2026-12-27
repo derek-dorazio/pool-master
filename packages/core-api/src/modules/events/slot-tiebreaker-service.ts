@@ -100,7 +100,7 @@ export class SlotTiebreakerService {
   /** Each slot of the event with its tiebreaker game and the Games it could be. */
   async listSlotTiebreakers(sportEventId: string): Promise<SlotTiebreakerView[]> {
     const now = this.now();
-    const slots = await this.deps.slots.findBySportEvents([sportEventId]);
+    const slots = await this.deps.slots.findChoicesByEvent(sportEventId);
     return slots.map((slot) => viewOf(slot, now));
   }
 

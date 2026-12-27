@@ -8,10 +8,9 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, EmailSubjectKind, LeagueRole, type ContestRow, formatPersonName } from '@poolmaster/shared/domain';
+import type { LeagueMembershipRepository, LeagueRepository, UserRepository } from '@poolmaster/shared/db';
+import { isActiveAccount, isActiveLeague, EmailSubjectKind, LeagueMembershipStatus, type ContestRow, type User, formatPersonName } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
-import { activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 
 /** One expansion, as the email tells it. */
@@ -25,8 +24,10 @@ export interface ContestExpansionNotice {
   granted: boolean;
 }
 
-export interface ContestExpandedNoticeDeps extends LeagueMemberDeps {
+export interface ContestExpandedNoticeDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
+  users: Pick<UserRepository, 'findById' | 'findActiveCommissioners'>;
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -41,13 +42,15 @@ export class ContestExpandedNotices {
     try {
       const league = await this.deps.leagues.findById(contest.leagueId);
       if (!league || !isActiveLeague(league)) return;
-      const members = await activeLeagueMembersWithRoles(this.deps, league.id);
-      const expander = members.find(({ user }) => user.id === expandedById)?.user;
+      const [commissioners, expander] = await Promise.all([
+        this.deps.users.findActiveCommissioners(league.id),
+        granted ? null : this.activeMember(league.id, expandedById),
+      ]);
       // A root admin outside the league expanding as a commissioner would is named as the product too.
-      const expandedBy = !granted && expander ? formatPersonName(expander) : null;
+      const expandedBy = expander && formatPersonName(expander);
       const contestUrl = buildContestAdminUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-      const commissioners = members.filter(({ user, role }) => role === LeagueRole.COMMISSIONER && user.id !== expandedById);
-      await this.deps.email.sendMany('CONTEST_EXPANDED', commissioners.map(({ user }) => ({
+      const told = commissioners.filter((user) => user.id !== expandedById);
+      await this.deps.email.sendMany('CONTEST_EXPANDED', told.map((user) => ({
         to: emailRecipientOf(user),
         about: { kind: EmailSubjectKind.CONTEST_ENTRIES_LIMIT, contestId: contest.id, entriesPerContest },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -66,5 +69,14 @@ export class ContestExpandedNotices {
         data: { leagueId: contest.leagueId, contestId: contest.id, entriesPerContest, error: errorMessage(error) },
       }, 'Failed to queue the contest expanded email');
     }
+  }
+
+  /** The person as an active member of the league with an active account; null when they are not one. */
+  private async activeMember(leagueId: string, userId: string): Promise<User | null> {
+    const [membership, user] = await Promise.all([
+      this.deps.memberships.findByLeagueAndUser(leagueId, userId),
+      this.deps.users.findById(userId),
+    ]);
+    return membership?.status === LeagueMembershipStatus.ACTIVE && user && isActiveAccount(user) ? user : null;
   }
 }

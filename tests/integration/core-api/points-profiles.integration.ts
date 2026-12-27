@@ -55,6 +55,20 @@ describe('points profiles (#2035)', () => {
     expect((await repo.findForLeague(other.id)).map((profile) => profile.id)).not.toContain(own.id);
   });
 
+  it('PrismaPointsProfileRepository.isPickableByLeague says yes to a platform profile and the league\'s own one it is on, and no to its own one it is not on, another league\'s and an unknown id', async () => {
+    const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
+    const league = await seedLeague();
+    const other = await seedLeague();
+    const on = await repo.findOrCreateForLeague(league.id, placesOf([10, 6, 3]));
+    const unnamed = await repo.findOrCreateForLeague(league.id, placesOf([12, 6]));
+    await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: on.id } });
+
+    const answers = await Promise.all([TOP_TEN_PROFILE.id, on.id, unnamed.id, randomUUID()].map((id) => repo.isPickableByLeague(league.id, id)));
+
+    expect(answers).toEqual([true, true, false, false]);
+    await expect(repo.isPickableByLeague(other.id, on.id)).resolves.toBe(false);
+  });
+
   it('lists the platform points profiles by code and leaves out a league\'s own', async () => {
     const repo = eachCallAsWriteRoute(new PrismaPointsProfileRepository(getAppPrisma()), ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const own = await repo.findOrCreateForLeague((await seedLeague()).id, placesOf([9, 4]));

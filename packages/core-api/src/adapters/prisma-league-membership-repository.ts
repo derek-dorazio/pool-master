@@ -16,6 +16,9 @@ import type { RowLocks } from './row-locks';
 /** A join that lost to the same person's join sent at the same moment names the membership (#2869). */
 const LEAGUE_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'user_id'], key: UniqueKey.LEAGUE_MEMBERSHIP }];
 
+/** A join: an ACTIVE membership that is not a commissioner's. */
+const ACTIVE_MEMBER = { role: LeagueRole.MEMBER, status: MembershipStatus.ACTIVE } as const;
+
 export class PrismaLeagueMembershipRepository implements LeagueMembershipRepository {
   constructor(
     private readonly prisma: RepositoryClient | RepositoryTransactionClient,
@@ -31,19 +34,18 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return rows.map(mapToMembership);
   }
 
+  async findCommissioners(leagueId: string): Promise<LeagueMembership[]> {
+    const rows = await this.prisma.leagueMembership.findMany({
+      where: { leagueId, role: LeagueRole.COMMISSIONER, status: MembershipStatus.ACTIVE },
+      orderBy: { joinedAt: 'asc' },
+    });
+    return rows.map(mapToMembership);
+  }
+
   async lockLeague(leagueId: string): Promise<void> {
     await this.locks.leagueForMembership(leagueId);
     // What the request read before the lock may have changed while it waited for it.
     for (const read of [ReadMemoKey.leagueMembership, ReadMemoKey.squad, ReadMemoKey.squadMembership]) forgetReads(read);
-  }
-
-  async findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]> {
-    if (leagueIds.length === 0) return [];
-    const rows = await this.prisma.leagueMembership.findMany({
-      where: { leagueId: { in: [...new Set(leagueIds)] }, status: MembershipStatus.ACTIVE, ...(roles && { role: { in: [...roles] } }) },
-      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
-    });
-    return rows.map(mapToMembership);
   }
 
   async countActiveByLeagues(leagueIds: string[]): Promise<Map<string, number>> {
@@ -87,12 +89,26 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       this.cache.read(leagueId, userId, load));
   }
 
-  async findActiveJoinedSince(since: Date): Promise<LeagueMembership[]> {
+  async findMembersJoinedBetween({ from, to }: { from: Date; to: Date }): Promise<LeagueMembership[]> {
     const rows = await this.prisma.leagueMembership.findMany({
-      where: { status: MembershipStatus.ACTIVE, joinedAt: { gte: since } },
+      where: { ...ACTIVE_MEMBER, joinedAt: { gte: from, lt: to } },
       orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToMembership);
+  }
+
+  async findLeagueMembersJoinedBetween(leagueId: string, { from, to }: { from: Date; to: Date }): Promise<LeagueMembership[]> {
+    const rows = await this.prisma.leagueMembership.findMany({
+      where: { leagueId, ...ACTIVE_MEMBER, joinedAt: { gte: from, lt: to } },
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(mapToMembership);
+  }
+
+  countMemberJoinsBefore({ id, leagueId, joinedAt }: Pick<LeagueMembership, 'id' | 'leagueId' | 'joinedAt'>, since: Date): Promise<number> {
+    return this.prisma.leagueMembership.count({
+      where: { leagueId, ...ACTIVE_MEMBER, joinedAt: { gte: since }, OR: [{ joinedAt: { lt: joinedAt } }, { joinedAt, id: { lt: id } }] },
+    });
   }
 
   async create(

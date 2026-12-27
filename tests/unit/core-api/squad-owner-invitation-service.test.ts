@@ -71,7 +71,7 @@ const BEER_BELLIES = {
 function createSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRepository {
   return fakeSquadRepo({
     findById: jest.fn().mockResolvedValue(BEER_BELLIES),
-    findByLeague: jest.fn().mockResolvedValue([BEER_BELLIES]),
+    findByIds: jest.fn().mockResolvedValue([BEER_BELLIES]),
     ...overrides,
   });
 }
@@ -488,7 +488,7 @@ describe('SquadOwnerInvitationService', () => {
     expect(invitationRepo.findByLeague).toHaveBeenCalledWith('league-1');
   });
 
-  it('lists a league\'s invitations across teams with one read of the league\'s teams, not one per invitation (#1182)', async () => {
+  it('lists a league\'s invitations across teams with one read of the teams they name, not one per invitation nor the whole league\'s (#1182)', async () => {
     const invitation = (id: string, squadId: string) => ({
       id,
       leagueId: 'league-1',
@@ -505,7 +505,7 @@ describe('SquadOwnerInvitationService', () => {
       updatedAt: new Date('2026-04-16T00:00:00Z'),
     });
     const squads = createSquadRepo({
-      findByLeague: jest.fn().mockResolvedValue([
+      findByIds: jest.fn().mockResolvedValue([
         BEER_BELLIES,
         { ...BEER_BELLIES, id: 'squad-2', name: 'Weekend Hackers', status: SquadStatus.INACTIVE },
       ]),
@@ -535,8 +535,9 @@ describe('SquadOwnerInvitationService', () => {
       ['invite-2', 'Weekend Hackers'],
       ['invite-3', 'Beer Bellies'],
     ]);
-    expect(squads.findByLeague).toHaveBeenCalledTimes(1);
-    expect(squads.findByLeague).toHaveBeenCalledWith('league-1', true);
+    expect(squads.findByIds).toHaveBeenCalledTimes(1);
+    expect(squads.findByIds).toHaveBeenCalledWith(['squad-1', 'squad-2', 'squad-1']);
+    expect(squads.findByLeague).not.toHaveBeenCalled();
     expect(squads.findById).not.toHaveBeenCalled();
   });
 
