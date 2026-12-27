@@ -4,7 +4,7 @@
  * tiebreaker. One read for the live leaderboard and for settlement, so the two cannot drift
  * apart, as bracket-standings.ts is for brackets. The scoring rules are in game-picks.ts.
  */
-import type { ContestEntryWithSquad, PollRankReader } from '@poolmaster/shared/db';
+import type { ContestEntryWithSquad, WeekPollReader } from '@poolmaster/shared/db';
 import {
   ContestType,
   SeasonSlotStatus,
@@ -29,7 +29,7 @@ import type { BracketStandingsReadDeps } from './bracket-standings';
 
 export type PickEmStandingsReadDeps = Pick<BracketStandingsReadDeps, 'configurations' | 'entries' | 'predictions' | 'matches'> & {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
-  polls: Pick<PollRankReader, 'findForEvents'>;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
 };
 
 export interface PickEmEntryStanding {
@@ -50,6 +50,12 @@ export interface PickEmWeekStandings {
   gameCount: number;
   /** The tiebreaker game's combined score once it is played: what the tiebreakers are measured against. */
   tiebreakerTotalPoints: number | null;
+  /** The value the entries' tiebreaker guesses were ranked against, by the contest's tiebreaker kind; null with none (#3969). */
+  tiebreakerActual: number | null;
+  /** The games of the week's own slot, cancelled and left-out ones too: every pick a settle of the week saves or clears (#3969). */
+  weekMatchIds: string[];
+  /** The standing picks scored: what the entries' scores key their picks' outcomes by game (#3969). */
+  picks: ContestEntryRoundMatchPrediction[];
   /** Ranked, best first. */
   entries: PickEmEntryStanding[];
 }
@@ -164,10 +170,11 @@ export async function loadPickEmWeekStandings(
     score: scoreGamePicks(games, picksByEntry.get(entry.id) ?? [], scoring),
     tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
   }));
+  // A pick'em week reads Games, not a field, so a winning score against par is not among its facts.
+  const actual = tiebreakerActual(scoring.tiebreaker, { winningScoreToPar: null, tiebreakerGameTotalPoints: tiebreakerTotal });
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points })),
-    // A pick'em week reads Games, not a field, so a winning score against par is not among its facts.
-    tiebreakerActual(scoring.tiebreaker, { winningScoreToPar: null, tiebreakerGameTotalPoints: tiebreakerTotal }),
+    actual,
   );
   return {
     contestSeasonSlotId: entrySlotId,
@@ -175,6 +182,9 @@ export async function loadPickEmWeekStandings(
     slotCancelled,
     gameCount: games.length,
     tiebreakerTotalPoints: tiebreakerTotal,
+    tiebreakerActual: actual,
+    weekMatchIds: [...weekMatchIds],
+    picks: predictions,
     entries: ranked
       .map(({ entry, score, tiebreakerValue, position, displayPosition }) => ({ entry, score, tiebreakerValue, position, displayPosition }))
       .sort((left, right) => left.position - right.position || left.entry.entryNumber - right.entry.entryNumber || left.entry.name.localeCompare(right.entry.name)),

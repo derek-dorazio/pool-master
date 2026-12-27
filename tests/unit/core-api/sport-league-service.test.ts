@@ -111,7 +111,7 @@ function buildService(overrides: {
   lockTimes?: { lockProfileChange: jest.Mock };
   findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
   remapRuns?: { findLatestRemap: jest.Mock };
-  polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
+  polls?: { findPollRankCounts?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
   clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
 } = {}) {
@@ -159,11 +159,9 @@ function buildService(overrides: {
       findLatestRemap: overrides.remapRuns?.findLatestRemap ?? jest.fn().mockResolvedValue({ status: BackgroundJobStatus.SUCCEEDED, kickoffOverrides: [] }),
     },
     // No ranked pick'em is set up, open or live, unless a test says so.
-    polls: {
-      findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(null),
-      findUnfinishedRankedContests: jest.fn().mockResolvedValue([]),
-      ...overrides.polls,
-    },
+    rankedContests: { findUnfinishedRankedContests: overrides.polls?.findUnfinishedRankedContests ?? jest.fn().mockResolvedValue([]) },
+    // No provider league sends a poll unless a test says so.
+    providerPollSizes: { findPollRankCounts: overrides.polls?.findPollRankCounts ?? jest.fn().mockResolvedValue(new Map()) },
     // No admin override stands on the league's Games unless a test says so.
     overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
     // No Clutch Card is set up, open or live, unless a test says so.
@@ -663,15 +661,15 @@ describe('SportLeagueService — event sync', () => {
     const noPollRefusal = noPoll.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     await expect(noPollRefusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
     await expect(noPollRefusal).rejects.toThrow(/Top 25 Pick'em \(top 25\), Top 10 Pick'em \(top 10\)/);
-    expect(noPoll.deps.polls.findPollRankCountOfProviderLeague).toHaveBeenCalledWith('pl-pga');
+    expect(noPoll.deps.providerPollSizes.findPollRankCounts).toHaveBeenCalledWith(['pl-pga']);
     expect(findUnfinishedRankedContests).toHaveBeenCalledWith('sl-pga');
     expect(noPoll.deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
 
-    const smaller = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(10) } });
+    const smaller = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCounts: jest.fn().mockResolvedValue(new Map([['pl-pga', 10]])) } });
     const preview = await smaller.service.previewSyncProviderChange('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(preview).toMatchObject({ state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], strandedRankedContests: [{ id: 'contest-top-25', name: 'Top 25 Pick\'em', rankedTopN: 25 }] });
 
-    const covers = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(25) } });
+    const covers = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCounts: jest.fn().mockResolvedValue(new Map([['pl-pga', 25]])) } });
     await covers.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(covers.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
   });

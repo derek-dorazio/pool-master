@@ -66,7 +66,7 @@ function direct() {
         return requests.map((request) => ({ valued: request.sportEventId !== 'event-unvalued', unvaluedParticipantIds: [], outsideSeasonParticipantIds: [], request }));
       },
     },
-    polls: { findPollRankCounts: polls.read },
+    pollSizes: { ofLeagues: polls.read },
   };
   return { reads, events, games, knockout, bracket, prices, tierSizes, caps, polls, pools, cutoffs, structureReads };
 }
@@ -82,7 +82,7 @@ describe('batchedCoverageReads', () => {
       knockout: await batched.events.findKnockoutProblems(ids),
       bracket: await batched.events.findBracketProblems(ids),
       prices: await batched.events.findActiveFieldPrices(ids),
-      polls: await batched.polls.findPollRankCounts(ids),
+      polls: await batched.pollSizes.ofLeagues(ids),
     });
     const [first, second] = await Promise.all([asked(['event-a']), asked(['event-b', 'event-missing'])]);
 

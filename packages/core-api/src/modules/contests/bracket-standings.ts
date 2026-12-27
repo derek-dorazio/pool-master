@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -54,6 +54,8 @@ export interface BracketEntryStanding {
   score: BracketScore;
   /** The team the entry picks to win the final, and how that pick stands; null with no final pick standing. */
   champion: BracketChampionPick | null;
+  /** The entry's pick on the bracket's final, which a settle saves as its champion pick (#3969); null with none. */
+  championPredictionId: string | null;
   position: number;
   displayPosition: string;
 }
@@ -65,6 +67,14 @@ export interface BracketStandings {
   finalTotalPoints: number | null;
   /** The bracket's games, cancelled ones left out (all of them when the event was cancelled): an entry picks each one. */
   gameCount: number;
+  /** The value the entries' tiebreaker guesses were ranked against, by the contest's tiebreaker kind; null with none (#3969). */
+  tiebreakerActual: number | null;
+  /** Every game of the event: every pick a settle of the bracket saves or clears (#3969). */
+  eventMatchIds: string[];
+  /** The entries' picks on the event: what their scores key the picks' outcomes by game (#3969). */
+  picks: ContestEntryRoundMatchPrediction[];
+  /** The team each pick stands for, by pick id: its team, or the team its play-in-fed seat holds now; null for a seat not yet filled (#3969). */
+  pickTeams: Map<string, string | null>;
   /** Ranked, best first. */
   entries: BracketEntryStanding[];
 }
@@ -140,23 +150,28 @@ export async function loadBracketStandings(
         outcome: score.picks.get(final.id)?.outcome ?? PickOutcome.PENDING,
       }
       : null;
-    return { entry, score, champion };
+    return { entry, score, champion, championPredictionId: finalPick?.id ?? null };
   });
   const finalTotal = finalTotalPoints(games);
+  const actual = tiebreakerActual(configuration?.tiebreaker ?? null, {
+    // A bracket reads Games, not a field's strokes, so a winning score against par is not among its facts.
+    winningScoreToPar: null,
+    tiebreakerGameTotalPoints: finalTotal,
+  });
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotId) })),
-    tiebreakerActual(configuration?.tiebreaker ?? null, {
-      // A bracket reads Games, not a field's strokes, so a winning score against par is not among its facts.
-      winningScoreToPar: null,
-      tiebreakerGameTotalPoints: finalTotal,
-    }),
+    actual,
   );
   return {
     eventCancelled,
     finalTotalPoints: finalTotal,
     gameCount: games.length,
+    tiebreakerActual: actual,
+    eventMatchIds: matches.map((match) => match.id),
+    picks: predictions,
+    pickTeams: new Map(predictions.map((prediction) => [prediction.id, pickedTeamOf(holderOf(prediction), matches, fedSeats)])),
     entries: ranked
-      .map(({ entry, score, champion, position, displayPosition }) => ({ entry, score, champion, position, displayPosition }))
+      .map(({ entry, score, champion, championPredictionId, position, displayPosition }) => ({ entry, score, champion, championPredictionId, position, displayPosition }))
       .sort((left, right) => left.position - right.position || left.entry.entryNumber - right.entry.entryNumber || left.entry.name.localeCompare(right.entry.name)),
   };
 }

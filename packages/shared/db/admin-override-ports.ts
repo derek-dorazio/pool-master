@@ -9,6 +9,7 @@ import type {
   AdminOverrideKey,
   AdminOverrideNamedLocation,
   AdminOverrideSubjectRef,
+  AdminOverrideSyncEffect,
   BackgroundJobStarter,
   Sport,
   StandingAdminOverride,
@@ -182,4 +183,21 @@ export interface AdminOverrideRepository {
    * its own feed value, bounded as `closeManyByAdmin` is.
    */
   keepEachOverFeed(keeps: readonly AdminOverrideHeldKeep[], keep: Omit<AdminOverrideKeep, 'keptAgainstFeedValue'>): Promise<string[]>;
+}
+
+/**
+ * A sync's effect on the overrides its write met (#3281, #3975): the admin overrides owner's one
+ * write of it, handed to a fact's writer that another owner builds, so the fact and its override
+ * still change in the same unit of work and the fact's adapter queries no override table.
+ */
+export interface AdminOverrideSyncEffectWriter {
+  /**
+   * Closes or holds each override as its effect says, at `at`; one that no longer stands is left
+   * as it is. One guarded write per effect: a standing override is rare, so a run has few or none.
+   * Called by: the adapter of a fed fact's writer, inside that write's unit of work (the week poll
+   * writer, `PrismaWeekPollWriter.writeWeekPolls`).
+   * Don't use for: a root admin's own close or keep (`AdminOverrideRepository.closeByAdmin`,
+   * `keepEachOverFeed`); a service never calls this, the fact's write does.
+   */
+  applySyncEffects(effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void>;
 }

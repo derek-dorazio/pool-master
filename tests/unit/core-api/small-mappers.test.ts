@@ -508,7 +508,7 @@ describe('toGamePicksResponse', () => {
     confidenceValues: [],
     voidedPicks: [],
   });
-  const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, createdAt: AT, updatedAt: AT };
+  const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, settled: null, createdAt: AT, updatedAt: AT };
 
   it('sends a ranked pick\'em\'s slate with its top N and the time its poll set it, and no slate for an unranked contest', () => {
     expect(toGamePicksResponse(view([], null, { rankedTopN: 25, setAt: AT })).slate).toEqual({ rankedTopN: 25, setAt: ISO });
@@ -532,7 +532,7 @@ describe('toGamePicksResponse', () => {
   });
 
   it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a team on no side', () => {
-    const elsewhere: GamePickGame['pick'] = { id: 'pick-x', contestEntryId: 'en1', sportEventRoundMatchId: 'm2', sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT, void: null, createdAt: AT, updatedAt: AT };
+    const elsewhere: GamePickGame['pick'] = { id: 'pick-x', contestEntryId: 'en1', sportEventRoundMatchId: 'm2', sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT, void: null, settled: null, createdAt: AT, updatedAt: AT };
 
     const dto = toGamePicksResponse(view([game({ pick }), game({ pick: elsewhere })], AT));
 
