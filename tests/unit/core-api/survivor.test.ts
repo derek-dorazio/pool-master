@@ -40,7 +40,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
-import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
+import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorSavedWeek, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -375,16 +375,37 @@ describe('survivorRun', () => {
       expect(survivorRun([lostAndSaved('w1'), missedAndSettled('w2')], 1)).toMatchObject({ eliminatedAt: 0, livesLost: 1, weeks: [{}, { outcome: null, cause: null, livesLost: 1 }] });
     });
 
-    it('is refused when the entry submitted the week and was still in: its saved result is missing', () => {
-      const submittedAndMissing = survivorWeek({ sportEventId: 'w2', settled: true });
+    it('stays undecided when the entry submitted the week and was still in: its pick\'s game had no result when the week settled', () => {
+      const run = survivorRun([survivedAndSaved('w1'), survivorWeek({ sportEventId: 'w2', settled: true })], 1);
 
-      expect(() => survivorRun([survivedAndSaved('w1'), submittedAndMissing], 1)).toThrow('Survivor week slot-w2 has settled, but nothing was saved for an entry that submitted it and was still in.');
+      expect(run).toMatchObject({ eliminatedAt: null, weeksSurvived: 1, settleAgainFromSlotId: null, weeks: [{}, { outcome: SurvivorWeekOutcome.PENDING, cause: null }] });
     });
 
     it('stays undecided while an earlier week is open, which settles this one again, for an entry that submitted it', () => {
       const run = survivorRun([survivorWeek({ sportEventId: 'w1', ...winning, pickedParticipantId: 'bills' }), survivorWeek({ sportEventId: 'w2', settled: true })], 1);
 
       expect(run).toMatchObject({ eliminatedAt: null, weeksSurvived: 1, livesLost: 0, weeks: [{ outcome: SurvivorWeekOutcome.SURVIVED }, { outcome: SurvivorWeekOutcome.PENDING, cause: null }] });
+    });
+  });
+
+  describe('a settled week behind a week cancelled since', () => {
+    const cancelled = survivorWeek({ sportEventId: 'w1', cancelled: true });
+    const saved = (id: string, outcome: SurvivorSavedWeek['outcome']) => survivorWeek({ sportEventId: id, settled: true, saved: { outcome, cause: SurvivorWeekCause.PICK } });
+
+    it('stays undecided where it saved nothing for an entry that submitted it, and names itself as the week to settle again from', () => {
+      const run = survivorRun([cancelled, survivorWeek({ sportEventId: 'w2', settled: true }), survivorWeek({ sportEventId: 'w3', settled: true })], 1);
+
+      expect(run).toMatchObject({ eliminatedAt: null, settleAgainFromSlotId: 'slot-w2', weeks: [{ outcome: null }, { outcome: SurvivorWeekOutcome.PENDING }, { outcome: SurvivorWeekOutcome.PENDING }] });
+    });
+
+    it('is the week to settle again from where it saved the entry out and now costs only a life', () => {
+      const run = survivorRun([cancelled, saved('w2', SurvivorWeekOutcome.ELIMINATED), survivorWeek({ sportEventId: 'w3', settled: true })], 2);
+
+      expect(run).toMatchObject({ eliminatedAt: null, livesLost: 1, settleAgainFromSlotId: 'slot-w2', weeks: [{}, { outcome: SurvivorWeekOutcome.LIFE_LOST }, { outcome: SurvivorWeekOutcome.PENDING }] });
+    });
+
+    it('is not settled again where what it saved still holds', () => {
+      expect(survivorRun([cancelled, saved('w2', SurvivorWeekOutcome.SURVIVED), saved('w3', SurvivorWeekOutcome.ELIMINATED)], 1)).toMatchObject({ settleAgainFromSlotId: null, eliminatedAt: 2 });
     });
   });
 
@@ -1231,6 +1252,106 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
     expect(context.world.survivorSeasons.get('entry-alice')).toEqual({ weeksSurvived: 0, outContestSeasonSlotId: context.slotOf(context.week1.id) });
     const board = await context.leaderboard();
     expect(board.entries.map((entry) => [entry.entryName, entry.weeksSurvived])).toEqual([['Bob', 1], ['Cara', 1], ['Alice', 0], ['Dan', 0]]);
+  });
+
+  it('shows the week undecided for a pick whose game had no result when a root admin completed the week by hand, and still settles the weeks after it', async () => {
+    const context = setup();
+    const { g1, g3, g4 } = context.gamesByNumber;
+    context.setNow(later(WEEK_2, 48));
+    // Bills v Jets is never played; Bob's Chiefs win. The root admin completes week 1 as it stands.
+    context.play(context.gamesByNumber.g2, MatchSide.HOME);
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    const board = await context.leaderboard();
+    expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Alice'))).toMatchObject({ alive: true, weeksSurvived: 0 });
+
+    context.play(g3, MatchSide.HOME);
+    context.play(g4, MatchSide.HOME);
+    await expect(settle(context, context.week2.id, later(WEEK_2, 48))).resolves.toMatchObject({ slotsSettled: 1 });
+
+    expect((await savedWeek(context, context.week2.id))['entry-alice']).toMatchObject({ outcome: SurvivorWeekOutcome.SURVIVED, livesLost: 0 });
+    // The game is played after all: the Re-settle of week 1 saves what it decided.
+    context.play(g1, MatchSide.AWAY);
+    const week1SeasonSlotId = expectDefined(context.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === context.slotOf(context.week1.id))).seasonSlotId;
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: week1SeasonSlotId, settleAt: later(WEEK_2, 72) });
+    expect((await savedWeek(context, context.week1.id))['entry-alice']).toMatchObject({ outcome: SurvivorWeekOutcome.ELIMINATED });
+    expect(await savedWeek(context, context.week2.id)).not.toHaveProperty('entry-alice');
+  });
+
+  describe('a week cancelled after a later week settled (#4052)', () => {
+    /** Fay lets week 1 go by and picks the Bills, who win week 2, which settles while week 1 is open; then week 1 is cancelled. */
+    const cancelWeek1AfterWeek2Settled = async (rules: Parameters<typeof setup>[0] = {}) => {
+      const context = setup(rules);
+      const { g3, g6 } = context.gamesByNumber;
+      const fay = context.enter('Fay', [
+        { sportEventId: context.week2.id, pick: [g3, 'Bills'], submitted: true },
+        { sportEventId: context.week3.id, pick: [g6, 'Chiefs'], submitted: true },
+      ]);
+      context.setNow(later(WEEK_2, 48));
+      context.playWeek2();
+      await settle(context, context.week2.id, later(WEEK_2, 48));
+      const beforeCancel = await savedWeek(context, context.week2.id);
+      context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
+      return { context, fay, beforeCancel };
+    };
+    const onBoard = async (context: Context, name: string) => expectDefined((await context.leaderboard()).entries.find((entry) => entry.entryName === name));
+
+    it('shows the board with the later week undecided for an entry the cancel brings back in, until the next settle', async () => {
+      const { context, beforeCancel } = await cancelWeek1AfterWeek2Settled();
+      expect(beforeCancel).not.toHaveProperty('entry-fay');
+
+      expect(await onBoard(context, 'Fay')).toMatchObject({ weeksSurvived: 0, alive: true });
+    });
+
+    it('settles the later week again on the settle after the cancel, saving the week of the entry it brings back in, and once only', async () => {
+      const { context } = await cancelWeek1AfterWeek2Settled();
+
+      await expect(context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 72) })).resolves.toMatchObject({ slotsSettled: 1, completed: false });
+
+      expect((await savedWeek(context, context.week2.id))['entry-fay']).toEqual({ outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0, correctPickCount: 1 });
+      expect(await onBoard(context, 'Fay')).toMatchObject({ weeksSurvived: 1, alive: true });
+      await expect(context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 96) })).resolves.toMatchObject({ slotsSettled: 0 });
+      expect(await frozenAsOf(context)).toEqual([[context.slotOf(context.week2.id), later(WEEK_2, 72).getTime()]]);
+    });
+
+    it('completes the contest on its last week with the week it brought back counted, though no settle ran in between', async () => {
+      const { context, fay } = await cancelWeek1AfterWeek2Settled();
+      context.playWeek3();
+      context.setNow(later(WEEK_3, 48));
+
+      await expect(settle(context, context.week3.id, later(WEEK_3, 48))).resolves.toMatchObject({ slotsSettled: 2, completed: true });
+
+      expect(context.world.survivorSeasons.get(fay.id)).toEqual({ weeksSurvived: 2, outContestSeasonSlotId: null });
+      expect(await onBoard(context, 'Fay')).toMatchObject({ weeksSurvived: 2, displayPosition: '1' });
+    });
+
+    it('saves a week that put the entry out as a life lost once the cancel gives back the life lost before it', async () => {
+      const context = setup({ lives: 2 });
+      // Bob's Chiefs lose week 1, still open, and the Jets lose week 2: out, until week 1 is cancelled.
+      context.setNow(later(WEEK_2, 48));
+      context.play(context.gamesByNumber.g2, MatchSide.AWAY);
+      context.playWeek2();
+      await settle(context, context.week2.id, later(WEEK_2, 48));
+      expect((await savedWeek(context, context.week2.id))['entry-bob']).toMatchObject({ outcome: SurvivorWeekOutcome.ELIMINATED, livesLost: 2 });
+      context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
+
+      await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 72) });
+
+      expect((await savedWeek(context, context.week2.id))['entry-bob']).toMatchObject({ outcome: SurvivorWeekOutcome.LIFE_LOST, livesLost: 1 });
+    });
+
+    it('leaves the later week as it was saved where the cancel changes no entry\'s week', async () => {
+      const context = setup();
+      context.setNow(later(WEEK_2, 48));
+      context.playWeek1();
+      context.playWeek2();
+      context.world.entries.delete('entry-cara');
+      await settle(context, context.week2.id, later(WEEK_2, 48));
+      context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
+
+      await expect(context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 72) })).resolves.toMatchObject({ slotsSettled: 0 });
+
+      expect(await frozenAsOf(context)).toEqual([[context.slotOf(context.week2.id), later(WEEK_2, 48).getTime()]]);
+    });
   });
 
   it('saves each week\'s outcome, what decided it and the lives lost by then, and each deciding pick\'s result with no points', async () => {

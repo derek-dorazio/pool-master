@@ -19,6 +19,7 @@ import {
   MatchStatus,
   type BackgroundJobRequest,
   ContestType,
+  SeasonSlotStatus,
   SurvivorWeekOutcome,
   PickOutcome,
   RosterPickResult,
@@ -349,13 +350,10 @@ export class ContestSettlementService {
     const events = await this.deps.sportEvents.findByIds(eventIds);
     const reads = this.sharedReads(events);
     // Every standings write carries what its event's frozen standings set off (#1973). Its dedupe
-    // key keeps one waiting per event. A settle may freeze each later frozen week again too
-    // (survivor, whose weeks depend on the weeks before), so it covers every counted slot from the
-    // earliest one it settles; a Re-settle, every counted slot.
-    const played = counted.filter(isPlayedSlot);
-    const earliestSettled = played.findIndex((slot) => toSettle.includes(slot));
-    const frozenSlots = input.resettleSeasonSlotId === null ? (earliestSettled < 0 ? [] : played.slice(earliestSettled)) : played;
-    const settledEventIds = [...new Set(frozenSlots.map((slot) => slot.sportEventId))];
+    // key keeps one waiting per event. A settle may freeze an already frozen week again too
+    // (survivor, whose weeks depend on the weeks before), so it covers every counted slot; only a
+    // slot written queues its own.
+    const settledEventIds = [...new Set(counted.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
     // The contest's own fact, not the event's results (#3113): no results version moves and no event lock is taken.
     const frozenFollowUps = await this.deps.domainEvents.collectEach(
       settledEventIds.map((sportEventId) => ({ type: DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN, contestId, sportEventId })),
@@ -769,7 +767,8 @@ export class ContestSettlementService {
    * playoff's rounds included, #785), and each entry still in coming into it is frozen on that slot
    * when it COMPLETES, with 1 when it survived the week and 0 when it went out, survivors first.
    * Entries out before the week have no standing for it, and a cancelled week counts for nothing
-   * (#743). A week settles once. Once every week is finished, the contest standings are ranked from
+   * (#743). A week settles once, unless a week before it changes what it saved: one settled or
+   * re-settled after it, or one cancelled after it settled (#4052). Once every week is finished, the contest standings are ranked from
    * the season's run, as the live board ranks it (entries still in first, then lives left (#1754),
    * then weeks survived, entries out in the same week sharing a place), and the contest is
    * COMPLETED.
@@ -778,18 +777,31 @@ export class ContestSettlementService {
     const { contest, reads, settleAt, settledAt } = run;
     const lives = survivorLivesOf((await reads.configurations.findByContest(contest.id))?.rules);
     const toSettle = new Set(run.toSettle.map((slot) => slot.contestSeasonSlotId));
-    if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
+    const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
+    const isFrozen = (slotId: string) => run.frozen.has(slotId);
+    // A week cancelled before a frozen one may have undone what that one saved.
+    const firstCancelled = contest.coveredSlots.findIndex((slot) => slot.status === SeasonSlotStatus.CANCELLED);
+    const cancelledBeforeFrozen = firstCancelled >= 0 && slotIds.slice(firstCancelled).some(isFrozen);
+    if (toSettle.size === 0 && !run.allFinished && !cancelledBeforeFrozen) return NOTHING_SETTLED;
     // A week's outcome depends on the weeks before it: a corrected week, or a week settled after a
     // later one (a postponed game played late), can put an entry out (or back in) for every later
     // week, so each later frozen week is frozen again too, and its saved rows follow the run. The
     // frozen weeks before the earliest one settled here are read as they were saved (#4052).
-    const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
     const found = slotIds.findIndex((slotId) => toSettle.has(slotId));
     const earliest = found < 0 ? slotIds.length : found;
-    const isFrozen = (slotId: string) => run.frozen.has(slotId);
-    const savedSlotIds = new Set(slotIds.slice(0, earliest).filter(isFrozen));
-    for (const slotId of slotIds.slice(earliest).filter(isFrozen)) toSettle.add(slotId);
-    const season = await loadSurvivorSeason(reads, contest, settleAt, lives, openWeekShapes(reads.eventGames), savedSlotIds);
+    const seasonSettledFrom = (from: number) => loadSurvivorSeason(reads, contest, settleAt, lives, openWeekShapes(reads.eventGames), new Set(slotIds.slice(0, from).filter(isFrozen)));
+    let settledFrom = earliest;
+    let season = await seasonSettledFrom(settledFrom);
+    // A week cancelled after a later one settled brings back an entry it had put out, or gives back
+    // a life (#4052): the weeks are settled again from the first whose saved result no longer holds.
+    const undone = new Set(season.entries.map(({ run: entryRun }) => entryRun.settleAgainFromSlotId));
+    const firstUndone = slotIds.findIndex((slotId) => undone.has(slotId));
+    if (firstUndone >= 0 && firstUndone < earliest) {
+      settledFrom = firstUndone;
+      season = await seasonSettledFrom(settledFrom);
+    }
+    for (const slotId of slotIds.slice(settledFrom).filter(isFrozen)) toSettle.add(slotId);
+    if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
     let slotsSettled = 0;
     const weekMatchIds: string[] = [];
     const picks: SettledPicksWrite['picks'][number][] = [];

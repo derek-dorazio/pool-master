@@ -23,6 +23,10 @@
  * - **A settled week with nothing saved** is one the entry was already out for, or one it let pass:
  *   an entry has no standing until it first submits a week, so the weeks settled before then hold
  *   no row for it, and each costs a life as any week with no pick does.
+ * - **A settled week with nothing saved for an entry that submitted it and is still in** stays
+ *   undecided until it is settled again. Either the entry was out when it settled, by a week still
+ *   open then: it is settled again once that week settles or is cancelled. Or its pick's game had
+ *   no result when a root admin completed the week by hand: a Re-settle decides it.
  * - **The score** is the weeks survived: entries out in the same week tie, and entries still
  *   standing at the end with the same lives left share the win.
  */
@@ -82,6 +86,12 @@ export interface SurvivorRun {
   livesLeft: number;
   /** The participants the entry picked in the weeks it submitted, before it went out. */
   usedParticipantIds: Set<string>;
+  /**
+   * The covered slot of the first settled week whose saved result a cancelled week before it has
+   * undone (#4052): the entry was out, or a life down, by the week since cancelled. The contest's
+   * next settle settles the weeks again from there. Null when every saved result holds.
+   */
+  settleAgainFromSlotId: string | null;
 }
 
 /** A survivor pick as its week's outcome reads it; `settled` is what the week's settle saved on it. */
@@ -131,9 +141,11 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
   let eliminatedInSlotId: string | null = null;
   let weeksSurvived = 0;
   let livesLost = 0;
-  /** Whether a week before this one is still to settle: when it does, this one is settled again after it. */
-  let earlierWeekOpen = false;
+  let settleAgainFromSlotId: string | null = null;
+  /** Whether a week before this one was cancelled, so it may have undone what this one saved. */
+  let earlierWeekCancelled = false;
   for (const week of weeks) {
+    if (week.cancelled) earlierWeekCancelled = true;
     if (eliminatedAt !== null || week.cancelled) {
       results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome: null, cause: null, pickResult: null, livesLost });
       continue;
@@ -148,9 +160,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
       ({ outcome, cause } = week.saved);
       pickResult = week.pick?.settled?.result ?? null;
     } else if (week.settled && week.submitted) {
-      // The entry was out when the week settled, by an earlier week's result since corrected: that
-      // week's own settle saves this one again. With no such week, what the settle saved is missing.
-      if (!earlierWeekOpen) throw new Error(`Survivor week ${week.contestSeasonSlotId} has settled, but nothing was saved for an entry that submitted it and was still in.`);
+      // Undecided for the entry when the week settled, or settled with the entry out by a week since undone.
       outcome = SurvivorWeekOutcome.PENDING;
     } else if (!week.started) {
       outcome = null;
@@ -163,7 +173,6 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
       cause = SurvivorWeekCause.PICK;
     }
     if (outcome === SurvivorWeekOutcome.SURVIVED) weeksSurvived += 1;
-    if (!week.settled) earlierWeekOpen = true;
     if (outcome === SurvivorWeekOutcome.ELIMINATED || outcome === SurvivorWeekOutcome.LIFE_LOST) {
       livesLost += 1;
       if (livesLost < lives) {
@@ -174,9 +183,13 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
         eliminatedInSlotId = week.contestSeasonSlotId;
       }
     }
+    // A settled week saved nothing where the entry is back in, or saved the entry out where the week now costs it one life of two.
+    if (week.settled && earlierWeekCancelled && settleAgainFromSlotId === null && (outcome === SurvivorWeekOutcome.PENDING || (week.saved !== null && week.saved.outcome !== outcome))) {
+      settleAgainFromSlotId = week.contestSeasonSlotId;
+    }
     results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome, cause, pickResult, livesLost });
   }
-  return { weeks: results, eliminatedAt, eliminatedInSlotId, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds };
+  return { weeks: results, eliminatedAt, eliminatedInSlotId, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds, settleAgainFromSlotId };
 }
 
 /**
