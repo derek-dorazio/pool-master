@@ -702,6 +702,7 @@ export function fakeContestEntrySlotStandingRepo(
     findByContests: many(),
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
     upsertMany: nothing(),
+    saveSettledSlots: nothing(),
     ...overrides,
   };
 }

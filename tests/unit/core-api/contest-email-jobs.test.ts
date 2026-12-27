@@ -46,7 +46,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
   };
   const at = new Date('2026-04-13T00:00:00.000Z');
   const standing = (contestEntryId: string, position: number, totalScore: number): ContestEntryStandingResult => ({
-    id: `standing-${contestEntryId}`, contestId: 'contest-1', contestEntryId, position, displayPosition: String(position), scoredPickCount: 1, totalScore, asOf: at, settledAt: at,
+    id: `standing-${contestEntryId}`, contestId: 'contest-1', contestEntryId, position, displayPosition: String(position), scoredPickCount: 1, correctPickCount: null, totalScore, asOf: at, settledAt: at,
   });
   const entry = (id: string, name: string, squadId: string, squadName: string): ContestEntryWithSquad => ({
     id, contestId: 'contest-1', squadId, squadName, entryNumber: 1, name, slots: [], createdAt: at, updatedAt: at,

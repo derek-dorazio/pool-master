@@ -476,6 +476,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       confidence: null,
       pickedAt: new Date('2026-03-01T00:00:00.000Z'),
       void: null,
+      settled: null,
       createdAt: new Date('2026-03-01T00:00:00.000Z'),
       updatedAt: new Date('2026-03-01T00:00:00.000Z'),
     };

@@ -3,10 +3,12 @@ import { describe, it } from 'node:test';
 
 import ts from 'typescript';
 
+import { answerUsesReport, collectAnswerUses, showAnswerUses, summarizeAnswerUses } from './answer-uses.mjs';
 import { findFirstWithoutOrder } from './find-first.mjs';
 import { findMultiWrites, WRITE_VERB } from './multi-writes.mjs';
 import { collectPortCalls, portCallsReport, summarize } from './port-calls.mjs';
 import { isTestPath } from './program.mjs';
+import { collectPurposeNotes, purposeNotesReport, sameAnswerGroups } from './purpose-notes.mjs';
 
 /** A program of virtual files under `/repo`, with the standard library. */
 function programOf(files) {
@@ -104,6 +106,77 @@ describe('data-access scan', () => {
     const sites = calls.map((call) => ({ operation: call.expression.name.text, call }));
     assert.equal(findFirstWithoutOrder(sites).length, 1);
     assert.equal(findFirstWithoutOrder(sites)[0].call, calls[0]);
+  });
+
+  describe('what callers read of an answer, and purpose notes', () => {
+    const READS_PORT = '/repo/packages/shared/db/game-ports.ts';
+    const READS_SERVICE = '/repo/packages/core-api/src/modules/games/service.ts';
+    const READS_TEST = '/repo/tests/unit/games.test.ts';
+    const readsProgram = programOf({
+      [READS_PORT]: `export interface Game { id: string; kickoff: Date; scores: number[]; venue: { name: string } }
+      export interface GameRepository {
+        /** The event's Games with their scores, for settling. Don't use for: kickoff times (\`findTimes\`). */
+        findByEvent(eventId: string): Promise<Game[]>;
+        findTimes(eventId: string): Promise<Game[]>;
+        /** One Game by its id. */
+        findById(id: string): Promise<Game | null>;
+      }`,
+      [READS_SERVICE]: `import type { Game, GameRepository } from '../../../../shared/db/game-ports';
+      const kickoffOf = (game: Game) => game.kickoff;
+      export class GameService {
+        constructor(private readonly games: GameRepository) {}
+        /** The event's total score. */
+        async total(eventId: string) {
+          const games = await this.games.findByEvent(eventId);
+          return games.flatMap((game) => game.scores);
+        }
+        async firstKickoff(eventId: string) {
+          const games = await this.games.findByEvent(eventId);
+          return kickoffOf(games[0]);
+        }
+        async hasGames(eventId: string) {
+          return (await this.games.findByEvent(eventId)).length > 0;
+        }
+        private async hidden() {}
+      }`,
+      [READS_TEST]: `import type { GameRepository } from '../../packages/shared/db/game-ports';
+      declare const games: GameRepository;
+      void games.findByEvent('e').then((rows) => rows[0].venue);`,
+    });
+
+    it('records what each production caller reads of an answer, through a helper it is handed to, and leaves test callers out', () => {
+      const findByEvent = collectAnswerUses(readsProgram, { root: '/repo' }).find((item) => item.key === 'GameRepository.findByEvent');
+      assert.deepEqual(findByEvent.calls.map((call) => [call.caller, call.reads]), [
+        ['GameService.total', ['scores']],
+        ['GameService.firstKickoff', ['#picked', 'kickoff']],
+        ['GameService.hasGames', ['#length']],
+      ]);
+    });
+
+    it('reports a list a caller picks one row from, an answer only counted, and the relations no caller reads apart from the columns', () => {
+      const summary = summarizeAnswerUses(collectAnswerUses(readsProgram, { root: '/repo' }));
+      const findByEvent = summary.find((item) => item.key === 'GameRepository.findByEvent');
+      assert.deepEqual(findByEvent.answer.relations, ['scores', 'venue']);
+      assert.deepEqual(findByEvent.relationsNeverReadDirectly, ['venue']);
+      assert.deepEqual(findByEvent.columnsNeverReadDirectly, ['id']);
+      assert.deepEqual(findByEvent.pickedFromList.map((call) => call.caller), ['GameService.firstKickoff']);
+      assert.deepEqual(findByEvent.onlyCountedOrTested.map((call) => call.caller), ['GameService.hasGames']);
+      assert.match(answerUsesReport(summary), /A list a caller picks one row from \(1\)\n\n- `GameRepository\.findByEvent`/);
+      assert.match(showAnswerUses(summary, 'findByEvent'), /GameService\.total \(packages\/core-api\/src\/modules\/games\/service\.ts:\d+\): scores/);
+    });
+
+    it('lists the port and public service methods with no doc comment and leaves private ones out', () => {
+      const notes = collectPurposeNotes(readsProgram, { root: '/repo' });
+      assert.deepEqual(notes.filter((method) => !method.hasDoc).map((method) => method.key), ['GameRepository.findTimes', 'GameService.firstKickoff', 'GameService.hasGames']);
+    });
+
+    it('groups reads of one port that answer the same rows when a member has no Don\'t use for line', () => {
+      const groups = sameAnswerGroups(collectPurposeNotes(readsProgram, { root: '/repo' }));
+      assert.deepEqual(groups.map((group) => [group.id, group.members.map((member) => [member.key, member.hasDontUseFor])]), [
+        ['GameRepository -> Game', [['GameRepository.findByEvent', true], ['GameRepository.findTimes', false], ['GameRepository.findById', false]]],
+      ]);
+      assert.match(purposeNotesReport(collectPurposeNotes(readsProgram, { root: '/repo' })), /Port methods with no doc comment \(1\)/);
+    });
   });
 
   it('counts tests/, *.test.ts and __tests__ as test code', () => {

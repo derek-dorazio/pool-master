@@ -24,6 +24,10 @@ import type {
   ContestEntryRepository,
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
+  BracketSettledSeason,
+  SettledSlot,
+  SurvivorSettledSeason,
+  SurvivorSettledWeek,
   ContestEntryWithSquad,
   ContestRepository,
   ContestStatusMoveWrite,
@@ -140,6 +144,14 @@ export class InMemoryContestWorld {
   readonly picks = new Map<string, ContestEntryPickWithParticipant>();
   /** Settled per-event standings, keyed by entry and event (#713). */
   readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
+  /** What each covered slot's settle saved on it, by covered slot (#3969). */
+  readonly settledSlots = new Map<string, Omit<SettledSlot, 'contestSeasonSlotId'>>();
+  /** Survivor's settled season row of each entry's standing, by entry (#3969). */
+  readonly survivorSeasons = new Map<string, SurvivorSettledSeason>();
+  /** A bracket's settled champion pick of each entry's standing, by entry (#3969). */
+  readonly bracketSeasons = new Map<string, BracketSettledSeason>();
+  /** Survivor's settled week row of each slot standing, by `entry:covered slot` (#3969). */
+  readonly survivorWeeks = new Map<string, SurvivorSettledWeek>();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
   readonly leagues = new Map<string, League>();
@@ -1057,9 +1069,14 @@ export class InMemoryContestWorld {
           || left.entryName.localeCompare(right.entryName))
         .map(({ contestId, entryName }) => ({ contestId, entryName })),
       // One per entry, keeping an entry's row id, as the adapter's update in place.
-      upsertMany: async (_contestId, writes) => {
-        for (const write of writes) {
+      upsertMany: async (contestId, writes) => {
+        // The contest's champion rows are replaced whole with its standings, by none when no write names one.
+        for (const entryId of this.bracketSeasons.keys()) if (this.standings.get(entryId)?.contestId === contestId) this.bracketSeasons.delete(entryId);
+        for (const { survivor, bracket, ...write } of writes) {
           this.standings.set(write.contestEntryId, { id: this.standings.get(write.contestEntryId)?.id ?? this.nextId('standing'), ...write });
+          if (survivor === null) this.survivorSeasons.delete(write.contestEntryId);
+          else this.survivorSeasons.set(write.contestEntryId, survivor);
+          if (bracket !== null) this.bracketSeasons.set(write.contestEntryId, bracket);
         }
       },
     };
@@ -1076,15 +1093,25 @@ export class InMemoryContestWorld {
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
-      upsertMany: async (contestId, writes) => {
-        const slots = new Set(writes.map((write) => write.contestSeasonSlotId));
+      saveSettledSlots: async (_contestId, slots) => {
+        for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
+      },
+      upsertMany: async (contestId, contestSeasonSlotIds, writes) => {
+        const slots = new Set(contestSeasonSlotIds);
+        const outside = writes.find((write) => !slots.has(write.contestSeasonSlotId));
+        if (outside !== undefined) throw new Error(`A slot standing of slot ${outside.contestSeasonSlotId} was written, but that slot is not one being replaced`);
         const written = new Set(writes.map((write) => `${write.contestEntryId}:${write.contestSeasonSlotId}`));
         for (const [key, row] of this.slotStandings) {
-          if (row.contestId === contestId && slots.has(row.contestSeasonSlotId) && !written.has(key)) this.slotStandings.delete(key);
+          if (row.contestId === contestId && slots.has(row.contestSeasonSlotId) && !written.has(key)) {
+            this.slotStandings.delete(key);
+            this.survivorWeeks.delete(key);
+          }
         }
-        for (const write of writes) {
+        for (const { survivor, ...write } of writes) {
           const key = `${write.contestEntryId}:${write.contestSeasonSlotId}`;
           this.slotStandings.set(key, { id: this.slotStandings.get(key)?.id ?? this.nextId('slot-standing'), ...write });
+          if (survivor === null) this.survivorWeeks.delete(key);
+          else this.survivorWeeks.set(key, survivor);
         }
       },
     };

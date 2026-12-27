@@ -35,6 +35,11 @@ export type {
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
   ContestWinner,
+  SettledStandingFacts,
+  SettledSlot,
+  BracketSettledSeason,
+  SurvivorSettledSeason,
+  SurvivorSettledWeek,
 } from './contest-management-ports';
 export { RosterPickPool, rosterPickPoolOf } from './contest-management-ports';
 export type {
@@ -62,6 +67,7 @@ export type {
   ContestEntryRoundMatchPredictionSave,
   ContestEntryRoundMatchPredictionSaveResult,
   ContestEntrySeasonPrediction,
+  SettledPicksWrite,
   GamePickVoid,
   VoidedGamePick,
   ContestEntryRoundMatchPredictionWrite,

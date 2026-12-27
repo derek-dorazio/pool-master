@@ -443,27 +443,42 @@ hand-placed tier. Four things stop it, and all four are required.
 A reviewer who finds a decision cited in a PR, a plan or a ticket checks that its home says
 it and that the log has its line, and asks for whichever is missing.
 
-### Wide scans report; they file nothing
+### Wide scans report, and ticket every real defect
 
-A review sees one diff, so it cannot see a fact worked out in five places or a helper
-written three times; each copy looks fine on its own. Wide scans read the whole tree, when
-the owner asks, to find what reviews let through. The `wide-scan` skill sequences them.
+A review sees one diff, so it cannot see a fact worked out in five places, a helper written
+three times, or one read gaining a caller a week; each copy looks fine on its own. Wide scans
+read the whole tree to find what reviews let through. The `wide-scan` skill sequences them.
 
-- **A scan runs when the owner asks, with its question stated first.** None runs while the
-  moves in `architecture-principles.md` §5 are in flight: a finding from running the app
-  outranks a finding from reading it (§1 there).
-- **The output is a findings document, and nothing else.** A scan changes no code and files
-  no ticket. The owner reads the findings and decides which become work; a finding the owner
-  defers stays in the next scan's report, and one the owner has decided is marked so in the
-  document and is not raised again (*Decisions are written once, where the thing lives, and
-  logged*).
-- **A scan checks the decisions log before it reports.** A finding whose subject has a line in
-  the log is reported with that line as its verdict.
+- **A scan runs when the owner asks, and as the repeating pass on the timing the owner set.**
+  The repeating pass is the whole suite over the whole codebase, the web app included. When one
+  run cannot hold the whole suite, the scans rotate in the order the skill states and the
+  report says which ran; a run never quietly reads a part.
+- **The output is a findings document, and a ticket for every real defect.** A scan changes no
+  code. A finding whose verdict is real defect gets a ticket in the same run: a defect found
+  and left standing gives the next session permission to copy it (§2 *A new rule lands with
+  every break of it listed and ticketed*). Nothing is kept as accepted: no count is carried
+  from run to run and no list of allowed places is written.
+- **Search before filing: open issues, closed issues, open PRs and the decisions log.** A match
+  is reported with what it matched and is not filed again: an open issue as already ticketed, an
+  open PR as in progress, and a closed issue or a line in the log as decided, with that decision
+  as the verdict (*Decisions are written once, where the thing lives, and logged*). A finding
+  closed as kept or not planned never comes back as a new ticket. The report cites the search
+  behind each ticket it filed.
+- **A finding that needs the owner's choice is a question, not a ticket.** The scan files
+  defects; it does not decide. A choice goes to the owner in the usual form (*Name the kind of
+  every question*), and becomes a ticket when it is answered.
 - **Every finding is one issue of one kind** (*Name the kind of every question*), with the
   real case that goes wrong, a fix in the same kind and a verdict (real defect, acceptable,
-  or already ticketed).
+  already ticketed, in progress, or decided). An acceptable finding stays in the report with
+  its reason, so the next run does not raise it again.
+- **Functional faults first; size is a clue.** A scan asks whether an owner saves what it
+  owns, whether a fact is worked out once, and whether a call is used for its purpose. How much
+  a call loads is a place to look, never a finding by itself.
 - **A finding cites code, not memory.** Each one names the files and symbols it read; a
   suspected finding that could not be traced is listed as untraced, not as a defect.
+- **The scan's scripts are tools, never gates.** A script a scan runs prints a report for a
+  person to read. It is in no gate, fails nothing, and its output is not committed
+  (`architecture-principles.md` §3 *How a rule is enforced*).
 
 ### Tracker conventions: scope of use
 

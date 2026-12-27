@@ -583,13 +583,13 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     });
     const ana = member(league.id, 'Ana');
     const settledAt = new Date('2026-04-13T00:00:00.000Z');
-    await world.slotStandingRepo().upsertMany(contest.id, [{
+    await world.slotStandingRepo().upsertMany(contest.id, [slotOf(world, contest.id, masters.id)], [{
       contestId: contest.id,
       contestEntryId: 'e1',
       contestSeasonSlotId: slotOf(world, contest.id, masters.id),
       position: 2,
       displayPosition: 'T2',
-      scoredPickCount: 4,
+      scoredPickCount: 4, correctPickCount: null, survivor: null,
       totalScore: -9,
       asOf: settledAt,
       settledAt,
@@ -608,13 +608,13 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     outbox.rows.length = 0;
     world.sportEvents.set(pga.id, { ...pga, status: SportEventStatus.COMPLETED });
     const pgaSettledAt = new Date('2026-05-18T00:00:00.000Z');
-    await world.slotStandingRepo().upsertMany(contest.id, [{
+    await world.slotStandingRepo().upsertMany(contest.id, [slotOf(world, contest.id, pga.id)], [{
       contestId: contest.id,
       contestEntryId: 'e1',
       contestSeasonSlotId: slotOf(world, contest.id, pga.id),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 4,
+      scoredPickCount: 4, correctPickCount: null, survivor: null,
       totalScore: -5,
       asOf: pgaSettledAt,
       settledAt: pgaSettledAt,
@@ -677,13 +677,13 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   }
 
   async function settle(contestId: string, sportEventId: string, contestEntryId: string, settledAt: Date) {
-    await world.slotStandingRepo().upsertMany(contestId, [{
+    await world.slotStandingRepo().upsertMany(contestId, [slotOf(world, contestId, sportEventId)], [{
       contestId,
       contestEntryId,
       contestSeasonSlotId: slotOf(world, contestId, sportEventId),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1,
+      scoredPickCount: 1, correctPickCount: null, survivor: null,
       totalScore: 1,
       asOf: settledAt,
       settledAt,
@@ -805,13 +805,13 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   }
 
   async function settleSlot(contestId: string, contestSeasonSlotId: string, contestEntryId: string, settledAt: Date) {
-    await world.slotStandingRepo().upsertMany(contestId, [{
+    await world.slotStandingRepo().upsertMany(contestId, [contestSeasonSlotId], [{
       contestId,
       contestEntryId,
       contestSeasonSlotId,
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1,
+      scoredPickCount: 1, correctPickCount: null, survivor: null,
       totalScore: 1,
       asOf: settledAt,
       settledAt,
@@ -1337,10 +1337,10 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const firstAt = new Date('2026-04-13T00:00:00.000Z');
     await settle(contest.id, masters.id, 'e1', firstAt);
     // The slot is written whole, so the later entry's write keeps the first one's row.
-    const first = (await world.slotStandingRepo().findByContest(contest.id)).map(({ id: _id, ...standing }) => standing);
-    await world.slotStandingRepo().upsertMany(contest.id, [...first, {
+    const first = (await world.slotStandingRepo().findByContest(contest.id)).map(({ id: _id, ...standing }) => ({ ...standing, survivor: null }));
+    await world.slotStandingRepo().upsertMany(contest.id, [slotOf(world, contest.id, masters.id)], [...first, {
       contestId: contest.id, contestEntryId: 'e2', contestSeasonSlotId: slotOf(world, contest.id, masters.id), position: 2, displayPosition: '2',
-      scoredPickCount: 4, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
+      scoredPickCount: 4, correctPickCount: null, survivor: null, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
     }], []);
     boards.set(contest.id, [row('e1', ana.squad, 1, -9)]);
 
@@ -1359,9 +1359,9 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const ana = member(league.id, 'Ana');
     const settledAt = new Date('2026-04-13T00:00:00.000Z');
     await settle(added.id, masters.id, 'e1', settledAt);
-    await world.slotStandingRepo().upsertMany(added.id, [{
+    await world.slotStandingRepo().upsertMany(added.id, [unlinked.contestSeasonSlotId], [{
       contestId: added.id, contestEntryId: 'e1', contestSeasonSlotId: unlinked.contestSeasonSlotId, position: 1, displayPosition: '1',
-      scoredPickCount: 1, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
+      scoredPickCount: 1, correctPickCount: null, survivor: null, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
     }], []);
     boards.set(added.id, [row('e1', ana.squad, 1, -9)]);
 
