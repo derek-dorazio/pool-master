@@ -319,13 +319,23 @@ export interface SportEventTierSlot {
 // Core event data, beside the round schedule: one game of one round, two sides and a result.
 
 /**
- * One game or match of an event, played in one of its rounds. In a knockout bracket it is also a
- * bracket slot: `advancesToMatchId` and `advancesToSideNumber` name the match and side its winner
- * moves on to (null for the final). Its two `sides` (#2046) are in side-number order, each a field
- * row or empty until it is decided (a later-round slot waiting on its feeder match). Its `games`
- * hold each side's score; a single game is Game 1, a best-of series one Game per game played.
+ * One game or match of an event, played in one of its rounds, as its shape (#3953, #3964): its
+ * round, slot, place, status, links, seed group and sides, with no Game. In a knockout bracket it
+ * is also a bracket slot: `advancesToMatchId` and `advancesToSideNumber` name the match and side
+ * its winner moves on to (null for the final). Its two `sides` (#2046) are in side-number order,
+ * each a field row or empty until it is decided (a later-round slot waiting on its feeder match).
+ *
+ * A match is read at one of three depths, each its own type, so code can only read what it asked
+ * for (`rules/architecture-rules.md` §5 *One function per question*): this shape (who plays whom,
+ * and who won), its schedule (`SportEventRoundMatchSchedule`: each Game's kickoff, lock and
+ * status) or its results (`SportEventRoundMatchResults`: each Game's scores). What a check of an
+ * event's games reads (whether they form a bracket, play a knockout round, how many a slot has)
+ * is the shape, so such a check can never read a kickoff or a score.
+ *
+ * Don't use for: a game time or status (take a `SportEventRoundMatchSchedule`); a score (take a
+ * `SportEventRoundMatchResults`). A function that needs either says so in its parameter type.
  */
-export interface SportEventRoundMatch extends DomainEntity {
+export interface SportEventRoundMatchStructure extends DomainEntity {
   sportEventId: string;
   /** The round it is played in, by number. */
   roundNumber: number;
@@ -360,17 +370,33 @@ export interface SportEventRoundMatch extends DomainEntity {
   seedGroupName: string | null;
   /** Side 1 then side 2 (#2046). */
   sides: readonly SportEventRoundMatchSide[];
-  /** The match's Games in game-number order, each with its side results (#2046). */
-  games: readonly SportEventRoundMatchGame[];
 }
 
 /**
- * A match as its shape (#3953): its round, slot, place, status, links, seed group and sides,
- * without its Games or their results. What a check of an event's games reads (whether they form a
- * bracket, play a knockout round, or how many a slot has and how many lack a spread), so such a
- * check can never read a score.
+ * A match as its schedule (#3964): its shape and each of its Games' kickoff, lock, status and
+ * where each side plays it, in game-number order. No score: a pick window, a reminder or the
+ * feed's placement of games reads this, so none of them can read a result.
+ *
+ * Don't use for: a score, or anything worked out from one (take a `SportEventRoundMatchResults`,
+ * from the results reads); a check that reads no Game (take a `SportEventRoundMatchStructure`).
  */
-export type SportEventRoundMatchStructure = Omit<SportEventRoundMatch, 'games'>;
+export interface SportEventRoundMatchSchedule extends SportEventRoundMatchStructure {
+  games: readonly SportEventRoundMatchScheduledGame[];
+}
+
+/**
+ * A match with its results (#3964): its shape and each of its Games with both sides' scores,
+ * shoot-out and period scores, in game-number order. Only a read of one event's results, or of the
+ * Games a row names, answers with it, and only it can be handed to a score helper (`matchScoreOf`,
+ * `gameScoreOf`) or the wire mapper. A single game is Game 1, a best-of series one Game per game played.
+ *
+ * Don't use for: a parameter of code that reads only game times (take a
+ * `SportEventRoundMatchSchedule`) or only the bracket (take a `SportEventRoundMatchStructure`),
+ * since asking for this type makes every caller load scores.
+ */
+export interface SportEventRoundMatchResults extends SportEventRoundMatchStructure {
+  games: readonly SportEventRoundMatchGame[];
+}
 
 /**
  * One side of a match (#2046): its fixed place, set by whoever created the match (the sync puts the
@@ -396,12 +422,12 @@ export interface SportEventRoundMatchSide {
 }
 
 /**
- * One game of a match (#2007): a single-game match has its Game 1, a best-of series one Game per
- * game played. Every match has its Game 1 from the moment it is loaded. A Game holds the provider's
- * score of that game alone, as each side's result (#2046). Its provider game ids are its provider
- * mappings, one per provider.
+ * One game of a match as it is scheduled (#2007, #3964): a single-game match has its Game 1, a
+ * best-of series one Game per game played. Every match has its Game 1 from the moment it is
+ * loaded. Its provider game ids are its provider mappings, one per provider. It holds no score:
+ * a Game with its scores is a `SportEventRoundMatchGame`.
  */
-export interface SportEventRoundMatchGame extends DomainEntity {
+export interface SportEventRoundMatchScheduledGame extends DomainEntity {
   sportEventId: string;
   sportEventRoundMatchId: string;
   /** The slot the match's round is played in, the same as the round's. */
@@ -413,7 +439,7 @@ export interface SportEventRoundMatchGame extends DomainEntity {
   scheduledDatePrecision: StartPrecision | null;
   /** When picks on the Game close (#3074): its own lock, kept apart from its kickoff; null with no kickoff yet. */
   locksAt: Date | null;
-  /** Neither side plays at home (#2047); its side results then say NONE for home or away. */
+  /** Neither side plays at home (#2047); its sides then say NONE for home or away. */
   isNeutralSite: boolean;
   status: MatchStatus;
   /** When the game was last written COMPLETED; null for any other status. */
@@ -426,8 +452,38 @@ export interface SportEventRoundMatchGame extends DomainEntity {
   movedToGameId: string | null;
   /** When a provider last sent a notification about the game (#1499); null until one does. */
   lastProviderNotificationAt: Date | null;
+  /**
+   * Where each side plays this game, in side-number order: written with the Game when its match
+   * is loaded, before any score. Empty for a Game neither side is written on yet.
+   */
+  sides: readonly SportEventRoundMatchGameSide[];
+}
+
+/** One side's place in one Game (#2046, #3964): at home, away, or neither at a neutral site. */
+export interface SportEventRoundMatchGameSide {
+  sideNumber: number;
+  homeAway: HomeAway;
+}
+
+/**
+ * One game of a match with its result (#2046): the scheduled Game and the provider's score of
+ * that game alone, as each side's result.
+ */
+export interface SportEventRoundMatchGame extends SportEventRoundMatchScheduledGame {
   /** Each side's result in this game, in side-number order; empty for neither side yet written. */
   sideResults: readonly SportEventRoundMatchGameSideResult[];
+}
+
+/**
+ * One Game with its result and the match it is a Game of, as the match's shape (#3964): what a
+ * read of the Games a row names answers with. The match's other Games are not read.
+ *
+ * Don't use for: a series score or anything over a match's other Games (read the event's
+ * results, `SportEventRoundMatchResults`).
+ */
+export interface GameResult {
+  match: SportEventRoundMatchStructure;
+  game: SportEventRoundMatchGame;
 }
 
 /** One side's result in one Game (#2046). */
@@ -436,7 +492,6 @@ export interface SportEventRoundMatchGameSideResult {
   sideNumber: number;
   /** The side's score in the game, overtime included and a shoot-out never; null until it starts. */
   score: number | null;
-  homeAway: HomeAway;
   /** A FIELD Game's finishing place (#2008): 1 the winner, a dead heat sharing a place; null until placed. */
   position: number | null;
   /** Where the side started (a race's grid or post position); null where none was sent. */

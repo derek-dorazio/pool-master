@@ -1,12 +1,16 @@
 /**
  * Reading a match's sides and its Games' side results (#2046): the one place each fact about a
  * side is worked out, which every reader (pick'em, brackets, squares, the API's mappers) calls.
+ *
+ * Each helper takes the depth of match it reads (#3964): one that reads sides, status or slot
+ * takes the shape; one that reads where a side plays takes the schedule; one that reads a score
+ * takes the results, so a caller holding a shape or a schedule cannot ask for a score.
  */
 import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, SeriesFormat } from '@poolmaster/contract';
-import type { SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundMatchSide } from './sport-catalog-types';
+import type { SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchSide, SportEventRoundMatchStructure } from './sport-catalog-types';
 
 /** What reading a match's sides needs of it. */
-export type MatchWithSides = Pick<SportEventRoundMatch, 'id' | 'sides'>;
+export type MatchWithSides = Pick<SportEventRoundMatchStructure, 'id' | 'sides'>;
 
 /** A match's side by its number; a match has both its sides from the moment it is created. */
 export function sideOf(match: MatchWithSides, sideNumber: number): SportEventRoundMatchSide {
@@ -47,7 +51,7 @@ export function winningSide(match: MatchWithSides): SportEventRoundMatchSide | n
  * when it ended level. The one reading of a knockout result: knockout scoring reads who won, and a
  * later slot's tier set who is out (`knockedOutBefore`).
  */
-export function decidedResult(match: MatchWithSides & Pick<SportEventRoundMatch, 'status'>): { winner: string | null; loser: string | null } | null {
+export function decidedResult(match: MatchWithSides & Pick<SportEventRoundMatchStructure, 'status'>): { winner: string | null; loser: string | null } | null {
   const winner = winningSide(match);
   if (match.status !== MatchStatus.COMPLETED || winner === null) return null;
   return { winner: winner.sportEventParticipantId, loser: opposingSideOf(match, winner.sideNumber).sportEventParticipantId };
@@ -59,7 +63,7 @@ export function decidedResult(match: MatchWithSides & Pick<SportEventRoundMatch,
  * order. A team on a bye lost nothing, so it is still in.
  */
 export function knockedOutBefore(
-  matches: ReadonlyArray<MatchWithSides & Pick<SportEventRoundMatch, 'status' | 'slot'>>,
+  matches: ReadonlyArray<MatchWithSides & Pick<SportEventRoundMatchStructure, 'status' | 'slot'>>,
   earlierSeasonSlotIds: ReadonlySet<string>,
 ): Set<string> {
   return new Set(matches.flatMap((match) => {
@@ -93,16 +97,16 @@ export function shootoutScoreOf(game: Pick<SportEventRoundMatchGame, 'sideResult
   return sideResultOf(game, sideNumber)?.periodScores.find((period) => period.kind === PeriodKind.SHOOTOUT)?.score ?? null;
 }
 
-/** Where a side played a Game; NONE while no result says. */
-export function homeAwayOf(game: Pick<SportEventRoundMatchGame, 'sideResults'>, sideNumber: number): HomeAway {
-  return sideResultOf(game, sideNumber)?.homeAway ?? HomeAway.NONE;
+/** Where a side plays a Game; NONE while the Game has neither side written. */
+export function homeAwayOf(game: Pick<SportEventRoundMatchScheduledGame, 'sides'>, sideNumber: number): HomeAway {
+  return game.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? HomeAway.NONE;
 }
 
 /**
  * Where a side is billed for its match: where it played Game 1, which a single game and a
- * series' opener share. NONE while the match has no Game 1 or no result says, as at a neutral site.
+ * series' opener share. NONE while the match has no Game 1 or its sides are not written, as at a neutral site.
  */
-export function matchHomeAwayOf(match: Pick<SportEventRoundMatch, 'games'>, sideNumber: number): HomeAway {
+export function matchHomeAwayOf(match: Pick<SportEventRoundMatchSchedule, 'games'>, sideNumber: number): HomeAway {
   const gameOne = match.games.find((game) => game.gameNumber === 1);
   return gameOne === undefined ? HomeAway.NONE : homeAwayOf(gameOne, sideNumber);
 }
@@ -123,8 +127,8 @@ function gameWinnerSideNumber(game: Pick<SportEventRoundMatchGame, 'status' | 's
   return firstKicks > secondKicks ? first.sideNumber : second.sideNumber;
 }
 
-/** A match's Game by its number, or null while it has none. */
-export function gameNumbered(match: Pick<SportEventRoundMatch, 'games'>, gameNumber: number): SportEventRoundMatchGame | null {
+/** A match's Game by its number, as deep as the match was read (its schedule or its result), or null while it has none. */
+export function gameNumbered<Game extends Pick<SportEventRoundMatchScheduledGame, 'gameNumber'>>(match: { games: readonly Game[] }, gameNumber: number): Game | null {
   return match.games.find((game) => game.gameNumber === gameNumber) ?? null;
 }
 
@@ -133,7 +137,7 @@ export function gameNumbered(match: Pick<SportEventRoundMatch, 'games'>, gameNum
  * Games its series score (`seriesScoresOf`): the Games it won in a best-of series, its goals over
  * the legs of a tie. Null while a single game has no score, or a series has no Game decided.
  */
-export function matchScoreOf(match: Pick<SportEventRoundMatch, 'slot' | 'games'> & Pick<SeriesMatch, 'sides'>, sideNumber: number): number | null {
+export function matchScoreOf(match: Pick<SportEventRoundMatchResults, 'slot' | 'games'> & Pick<SeriesMatch, 'sides'>, sideNumber: number): number | null {
   if (match.slot.seriesGames === 1) {
     const gameOne = gameNumbered(match, 1);
     return gameOne === null ? null : gameScoreOf(gameOne, sideNumber);
@@ -162,8 +166,8 @@ export interface SeriesGameState {
 
 /** What a series count reads of its match: its slot's length and format, and its sides. */
 export interface SeriesMatch {
-  slot: Pick<SportEventRoundMatch['slot'], 'seriesGames' | 'seriesFormat'>;
-  sides: readonly Pick<SportEventRoundMatch['sides'][number], 'sideNumber'>[];
+  slot: Pick<SportEventRoundMatchStructure['slot'], 'seriesGames' | 'seriesFormat'>;
+  sides: readonly Pick<SportEventRoundMatchStructure['sides'][number], 'sideNumber'>[];
 }
 
 /** A stored Game as a series count reads it. */
@@ -254,7 +258,7 @@ export function runningPeriodScores(game: Pick<SportEventRoundMatchGame, 'sideRe
  * while a side holds no team, or when either side's time is not known (set before it was stored).
  * A game between the match's teams is its game only if it kicks off after this.
  */
-export function sidesSetAt(match: Pick<SportEventRoundMatch, 'sides'>): Date | null {
+export function sidesSetAt(match: Pick<SportEventRoundMatchStructure, 'sides'>): Date | null {
   const times = match.sides.map((side) => (side.sportEventParticipantId === null ? null : side.teamSetAt));
   if (times.length !== 2 || times.some((time) => time === null)) return null;
   return new Date(Math.max(...times.map((time) => time?.getTime() ?? 0)));

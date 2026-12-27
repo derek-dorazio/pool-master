@@ -27,7 +27,12 @@ can judge:
    a where handed in from another file that compares a time or an event date the due-read check
    could not follow (`rules/domain-model-conventions-rules.md` §17 *The model, not the clock,
    says what happened*).
-6. **A rule with no check.** A data-access decision written in a rule, a plan or a review that
+6. **A read that returns more than its callers use.** Every check on the rules page measures
+   what a method takes in. None measures what it returns, so a read with one fixed query that
+   loads everything passes them all. Look for a read with many production callers that returns an
+   entity with its relations, a caller that reads one field of a wide answer, and a service
+   loader or reader that several actions share.
+7. **A rule with no check.** A data-access decision written in a rule, a plan or a review that
    has no row on the rules page, or a row whose `Review holds it` reason a check could now hold.
 
 A finding is a **Logic/API** question unless it shows the model itself is wrong (a missing key
@@ -56,6 +61,30 @@ Then:
 - Read each `Review holds it` and `Pending:` row of the rules page against the code it covers.
 - Search for wheres built in one file and passed to a query in another, which the checks read as
   given: `rg -n "where: \w+[,}]" packages/core-api/src/adapters`.
+
+## Step 2 — what reads return
+
+The report above reads inputs. Measure outputs three ways, cheapest first:
+
+1. **Callers per read.** Rank reads by production call sites; many callers of one read that
+   returns an entity is where to look first.
+
+   ```bash
+   git grep -hoE "[a-zA-Z]+\.(find|list|read|load)[A-Za-z]*\(" -- packages/core-api/src/modules ':!*.test.ts' \
+     | sort | uniq -c | sort -rn | head -40
+   ```
+
+2. **Rename a property and compile.** For a read near the top, rename one relation or row list
+   on its return type in `packages/shared`, then run `npx tsc -p packages/shared` and
+   `npx tsc --noEmit` in `packages/core-api`. Each error is a caller that reads it; a caller
+   with no error loads it unread. Restore the name and rebuild shared. Change the entity's
+   type, not the port's return type: helpers that take the whole entity then over-report.
+3. **Data loaded against data answered.** On a local stack with the test data loaded
+   (the `run-local-stack` skill), record for each request the size of what its statements
+   returned beside the size of its answer, and rank routes and jobs by the gap. The recording
+   is a local edit to the request's query counter that is thrown away after the scan and
+   never committed (`rules/testing-rules.md` §1B *Forbidden Application-Code Patterns*). Say
+   in the report which routes and jobs the run did not reach.
 
 ## Traps
 

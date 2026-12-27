@@ -6,7 +6,7 @@ import {
   SlotPairing,
   type BracketSeat,
   type BracketSlot,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
 import {
@@ -65,7 +65,7 @@ const NFL_SEATS: BracketSeat[] = [
  * The event's bracket as the seated load stores it: one row per match, each side its seat's team
  * (side 1 away, side 2 home, as the stored sides are), and its seed group where exactly one reaches it.
  */
-function storedBracket(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): SportEventRoundMatch[] {
+function storedBracket(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): SportEventRoundMatchResults[] {
   const { matches, problems } = bracketFromSeats(slots, seats);
   expect(problems).toEqual([]);
   const roundSlots = bracketRoundSlots(slots.length, { pairing: SlotPairing.RESEEDED });
@@ -98,7 +98,7 @@ function byesOf(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): R
 }
 
 /** The bracket with each named match of a round won by the team given. */
-function won(bracket: readonly SportEventRoundMatch[], roundNumber: number, winners: ReadonlyMap<number, string>): SportEventRoundMatch[] {
+function won(bracket: readonly SportEventRoundMatchResults[], roundNumber: number, winners: ReadonlyMap<number, string>): SportEventRoundMatchResults[] {
   return bracket.map((match) => {
     const winner = match.roundNumber === roundNumber ? winners.get(match.matchNumber) : undefined;
     if (winner === undefined) return match;
@@ -108,7 +108,7 @@ function won(bracket: readonly SportEventRoundMatch[], roundNumber: number, winn
 }
 
 /** The bracket with a round's matchups placed, as setting the round stores them. */
-function placed(bracket: readonly SportEventRoundMatch[], roundNumber: number, matchups: readonly RoundMatchup[]): SportEventRoundMatch[] {
+function placed(bracket: readonly SportEventRoundMatchResults[], roundNumber: number, matchups: readonly RoundMatchup[]): SportEventRoundMatchResults[] {
   return bracket.map((match) => {
     const matchup = match.roundNumber === roundNumber ? matchups.find((each) => each.matchNumber === match.matchNumber) : undefined;
     if (matchup === undefined) return match;

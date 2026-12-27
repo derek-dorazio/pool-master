@@ -10,6 +10,8 @@ import type {
   ReplaceSportEventTierAssignmentsRequest,
   ReplaceSportEventTiersRequest,
   SportEventListQuery,
+  SportEventsAtProviderIdQuery,
+  SportEventsAtProviderIdResponse,
   SportEventListResponse,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
@@ -50,6 +52,7 @@ import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
   mapSportEventTierToDto,
+  mapSportEventListItemToDto,
   mapSportEventToDto,
   toProviderManualSyncSubmissionResponse,
   toRoundMatchupsResponse,
@@ -94,15 +97,6 @@ function rootAdminUserId(request: FastifyRequest): string {
   const userId = request.authUser?.userId;
   if (userId === undefined) throw new Error('A root admin route ran without a signed-in user.');
   return userId;
-}
-
-/**
- * The one event list a caller other than a root admin may read (#1348, #3142): a sport's events
- * that can still take a contest, what Create contest chooses from. A sport league's across every
- * Season is the root admin's catalog alone.
- */
-function isMemberEventList(query: SportEventListQuery): boolean {
-  return query.sport !== undefined;
 }
 
 export interface EventHandlerDeps {
@@ -162,20 +156,18 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
   }
 
   return {
+    /**
+     * A sport's events a contest can be made on now, and those coming up (#3974): one question,
+     * whoever asks. The service decides from the caller's access which events they see.
+     */
     listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
       const logger = request.contextLogger;
-      // A DRAFT event is the admin's work in progress: only a root admin sees it (#431), and only
-      // a root admin's list counts its readiness (#1198).
-      const rootAdmin = isRootAdmin(request);
-      if (!rootAdmin && !isMemberEventList(request.query)) {
-        logger.warn({ action: 'events.route.list.forbidden', data: { ...request.query } }, 'Rejected an unbounded sport event list from a caller without the root-admin claim');
-        throw new SportEventError('Only a root admin may list events beyond those open for contests.', 'ROOT_ADMIN_ACCESS_REQUIRED', 403);
-      }
-      const { query } = request;
+      const { sport } = request.query;
       const asOf = now();
-      const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map((summary) => mapSportEventToDto(summary, asOf));
-      // A sport's list also names what is coming up but not yet open (#3458), for Create contest.
-      const upcoming = query.sport === undefined ? [] : (await eventOverviews.listUpcomingEvents(query.sport)).map(mapUpcomingSportEventToDto);
+      const summaries = await sportEvents.listOfferableEvents(sport, { isRootAdmin: isRootAdmin(request) });
+      const events = summaries.map((summary) => mapSportEventListItemToDto(summary, asOf));
+      // What is coming up but not yet open (#3458), for Create contest.
+      const upcoming = (await eventOverviews.listUpcomingEvents(sport)).map(mapUpcomingSportEventToDto);
       logger.info({
         action: 'events.route.list.success',
         data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length, upcomingCount: upcoming.length },
@@ -183,8 +175,14 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { events, upcoming };
     },
 
+    /** The sport league's events a provider names by one id (#3974), for a loader of its documents. */
+    findSportLeagueEventsAtProviderId: async (request: FastifyRequest<{ Querystring: SportEventsAtProviderIdQuery }>): Promise<SportEventsAtProviderIdResponse> => {
+      const { sportLeagueId, providerCode, externalId } = request.query;
+      return { events: await sportEvents.findSportLeagueEventsAtProviderId(sportLeagueId, providerCode, externalId) };
+    },
+
     getEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
-      // As in listEvents: a draft is a 404 to anyone but a root admin, whose read alone counts readiness.
+      // A draft is a 404 to anyone but a root admin, whose read of the one event alone counts readiness (#3974).
       const summary = isRootAdmin(request)
         ? await sportEvents.requireAdminSummaryWithReleaseChecks(request.params.eventId)
         : await sportEvents.requireReleasedSummary(request.params.eventId);

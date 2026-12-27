@@ -28,7 +28,7 @@ import {
   type BackgroundJobRequest,
   type ContestEntryRoundMatchPrediction,
   type SportLeagueParticipant,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventParticipant, SportEventParticipantStatus, SeasonSlotStatus, CONTEST_ENTRY_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { weekRoundSlot, withSlotTiebreakers } from './round-slots';
 import { legacyMatch } from './match-sides';
@@ -40,7 +40,7 @@ import type { InMemoryContestWorld } from './in-memory-contest-world';
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 
 export class InMemoryGamePicks {
-  readonly matches = new Map<string, SportEventRoundMatch>();
+  readonly matches = new Map<string, SportEventRoundMatchResults>();
   readonly field = new Map<string, SportEventParticipant>();
   readonly participants = new Map<string, SportLeagueParticipant>();
   readonly predictions = new Map<string, ContestEntryRoundMatchPrediction>();
@@ -90,7 +90,7 @@ export class InMemoryGamePicks {
     kickoff: Date | null,
     status: MatchStatus = MatchStatus.SCHEDULED,
     teams?: { home: string; away: string },
-  ): SportEventRoundMatch {
+  ): SportEventRoundMatchResults {
     const home = this.addTeam(sportEventId, `Home ${matchNumber}`, { participantId: teams?.home });
     const away = this.addTeam(sportEventId, `Away ${matchNumber}`, { participantId: teams?.away });
     // A football week's game, played in four quarters (#2047), in its event's Season slot (#2016),
@@ -122,7 +122,7 @@ export class InMemoryGamePicks {
   }
 
   /** Stores games as they are, replacing any with the same id: a bracket, or its results. */
-  putMatches(matches: readonly SportEventRoundMatch[]): void {
+  putMatches(matches: readonly SportEventRoundMatchResults[]): void {
     for (const match of matches) {
       this.matches.set(match.id, match);
       // A game's slot is a Season slot of its event, so a contest added on the event covers it.
@@ -137,7 +137,7 @@ export class InMemoryGamePicks {
   }
 
   /** The earliest Game 1 lock among the slot's stored games and `match`, or null while none has one. */
-  private earliestLockOf(seasonSlotId: string, match: SportEventRoundMatch): Date | null {
+  private earliestLockOf(seasonSlotId: string, match: SportEventRoundMatchResults): Date | null {
     const locks = [...this.matches.values(), match]
       .filter((each) => each.slot.seasonSlotId === seasonSlotId)
       .flatMap((each) => each.games.flatMap((game) => (game.gameNumber === 1 && game.locksAt !== null ? [game.locksAt.getTime()] : [])));
@@ -148,7 +148,7 @@ export class InMemoryGamePicks {
    * Stores a bracket and a field row for every team it names, the row id being the team's id and
    * its seed taken from `seedOf`.
    */
-  addBracket(matches: readonly SportEventRoundMatch[], seedOf: ReadonlyMap<string, number | null>): void {
+  addBracket(matches: readonly SportEventRoundMatchResults[], seedOf: ReadonlyMap<string, number | null>): void {
     this.putMatches(matches);
     for (const match of matches) {
       for (const team of matchParticipantIds(match)) {
@@ -158,13 +158,16 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> {
+  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> {
     // Read as the stored rows are once each slot's rule has run (#2048).
     const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
       .filter((match) => sportEventIds.includes(match.sportEventId))
       .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right)));
     return {
       findByGameId: async (gameId) => [...this.matches.values()].find((match) => match.games.some((game) => game.id === gameId)) ?? null,
+      // As the Prisma adapter answers it (#3964): each named Game found, in id order, with its match's shape.
+      findResultsByGameIds: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => [...this.matches.values()]
+        .flatMap(({ games, ...match }) => games.filter((game) => game.id === gameId).map((game) => ({ match, game })))),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
       findMovedToSlots: async (ids) => movedToSlotsOf([...this.matches.values()], ids),
@@ -212,7 +215,7 @@ export class InMemoryGamePicks {
   }
 
   /** The pick's game's round and number: picks read in game order, round first, as the Prisma adapter orders them. */
-  private matchOf(row: ContestEntryRoundMatchPrediction): SportEventRoundMatch {
+  private matchOf(row: ContestEntryRoundMatchPrediction): SportEventRoundMatchResults {
     return expectDefined(this.matches.get(row.sportEventRoundMatchId));
   }
 

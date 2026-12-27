@@ -513,16 +513,6 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('SportEventRepository.findBySportLeague', () => {
-      it('answers the sport league\'s events by start, whatever their status', async () => {
-        const w = world();
-        const later = await w.event({ startDate: at(72) });
-        const sooner = await w.event({ startDate: at(24), status: SportEventStatus.IN_PROGRESS });
-        const mine = [later.id, sooner.id];
-        expect(among(ids(await w.events.findBySportLeague(later.sportLeagueId)), mine)).toEqual([sooner.id, later.id]);
-      });
-    });
-
     describe('SportEventRepository.findDraftsWithSlotStartingWithin', () => {
       it('answers the draft events with a slot not cancelled whose posted start falls in the window, by start, though the feed calls the slot under way early', async () => {
         const w = world();

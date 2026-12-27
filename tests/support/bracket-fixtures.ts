@@ -9,7 +9,7 @@
 import {
   MatchStatus,
   SlotKind,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
 import { bracketRoundSlots, reseedingBracketRoundSlots, roundSlot, withSlotTiebreakers } from './round-slots';
@@ -32,7 +32,7 @@ export interface BracketMatchSpec {
  * The bracket's games, each round in a slot of its own (#2006): the last round in the FINAL slot,
  * the one before in the SEMIFINAL, unless `slotOf` names a round's slot.
  */
-export function bracketMatches(sportEventId: string, specs: readonly BracketMatchSpec[], slotOf?: (roundNumber: number) => SportEventRoundSlot): SportEventRoundMatch[] {
+export function bracketMatches(sportEventId: string, specs: readonly BracketMatchSpec[], slotOf?: (roundNumber: number) => SportEventRoundSlot): SportEventRoundMatchResults[] {
   const rounds = Math.max(0, ...specs.map((spec) => spec.round));
   const slots = bracketRoundSlots(rounds);
   return withSlotTiebreakers(specs.map((spec) => legacyMatch({
@@ -62,7 +62,7 @@ const { HOME, AWAY } = MatchSide;
  * semifinals 5 and 6, whose losers meet in game 7 (the third-place game) and whose winners meet in
  * the final, game 8. `quarterfinals` false leaves them out: four teams seated in the semifinals.
  */
-export function thirdPlaceBracket(quarterfinals = true, sportEventId = 'event-third-place'): SportEventRoundMatch[] {
+export function thirdPlaceBracket(quarterfinals = true, sportEventId = 'event-third-place'): SportEventRoundMatchResults[] {
   const first = quarterfinals ? 1 : 0;
   const slotOf = (round: number) => roundSlot(round === first ? SlotKind.QUARTERFINAL : round === first + 1 ? SlotKind.SEMIFINAL : round === first + 2 ? SlotKind.THIRD_PLACE : SlotKind.FINAL);
   return bracketMatches(sportEventId, [
@@ -83,7 +83,7 @@ export function thirdPlaceBracket(quarterfinals = true, sportEventId = 'event-th
  * Eight seeded teams over three rounds, every game linked to the next: 1v8 and 4v5 feed game 5,
  * 2v7 and 3v6 feed game 6, and games 5 and 6 feed the final, game 7.
  */
-export function eightTeamBracket(sportEventId = 'event-bracket'): SportEventRoundMatch[] {
+export function eightTeamBracket(sportEventId = 'event-bracket'): SportEventRoundMatchResults[] {
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'T1', away: 'T8', advancesTo: { matchNumber: 5, side: HOME } },
     { matchNumber: 2, round: 1, home: 'T4', away: 'T5', advancesTo: { matchNumber: 5, side: AWAY } },
@@ -99,7 +99,7 @@ export function eightTeamBracket(sportEventId = 'event-bracket'): SportEventRoun
  * Six teams over three rounds, the top two seeds on a bye: 4v5 and 3v6 play first, and their
  * winners visit T1 (game 3) and T2 (game 4), who are placed straight into round 2.
  */
-export function sixTeamByeBracket(sportEventId = 'event-bye'): SportEventRoundMatch[] {
+export function sixTeamByeBracket(sportEventId = 'event-bye'): SportEventRoundMatchResults[] {
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'T4', away: 'T5', advancesTo: { matchNumber: 3, side: AWAY } },
     { matchNumber: 2, round: 1, home: 'T3', away: 'T6', advancesTo: { matchNumber: 4, side: AWAY } },
@@ -127,7 +127,7 @@ export const NFL_SEEDS: ReadonlyMap<string, number | null> = new Map(
  * link nowhere, and conference championships and a Super Bowl fed by links. Every slot pairs its
  * winners by reseeding, as the NFL's reference data marks them, so rounds 2 to 4 are reseeded (#1926).
  */
-export function nflPlayoff(sportEventId = 'event-nfl'): SportEventRoundMatch[] {
+export function nflPlayoff(sportEventId = 'event-nfl'): SportEventRoundMatchResults[] {
   const slots = reseedingBracketRoundSlots(4, [1, 2, 3, 4]);
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'AFC-2', away: 'AFC-7', region: 'AFC' },
@@ -157,7 +157,7 @@ export interface GameResult {
 }
 
 /** The bracket with these games played, by match number; the others are left as they are. */
-export function withResults(bracket: readonly SportEventRoundMatch[], results: ReadonlyMap<number, GameResult>): SportEventRoundMatch[] {
+export function withResults(bracket: readonly SportEventRoundMatchResults[], results: ReadonlyMap<number, GameResult>): SportEventRoundMatchResults[] {
   return bracket.map((match) => {
     const result = results.get(match.matchNumber);
     if (result === undefined) return match;

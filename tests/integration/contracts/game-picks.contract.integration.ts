@@ -21,7 +21,7 @@ import {
   entrySlotIdsOf,
   sideParticipantId,
   type ContestWithDraw,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   StartPrecision,
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
@@ -51,7 +51,7 @@ import { feedWrite } from '../../support/feed-bracket-load';
 
 interface Week {
   sportEventId: string;
-  game(matchNumber: number): SportEventRoundMatch;
+  game(matchNumber: number): SportEventRoundMatchResults;
 }
 
 interface Entry {
@@ -62,7 +62,7 @@ interface Entry {
 }
 
 interface PicksWorld {
-  matches: Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findBySportEvent' | 'findBySportEvents'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
   week(startDate: Date): Promise<Week>;
@@ -260,6 +260,21 @@ describeRepositoryContract<PicksWorld>(
         const second = week.game(2);
         expect((await w.matches.findByGameId(expectDefined(second.games[0]).id))?.id).toBe(second.id);
         expect(await w.matches.findByGameId(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findResultsByGameIds', () => {
+      it('answers each named game once with the match it is played in, in id order, and no game that was not named or that no match has', async () => {
+        const w = world();
+        const week = await w.week(AT);
+        const named = [expectDefined(week.game(3).games[0]).id, expectDefined(week.game(1).games[0]).id];
+
+        const results = await w.matches.findResultsByGameIds([...named, randomUUID(), expectDefined(named[0])]);
+
+        expect(results.map(({ game }) => game.id)).toEqual([...named].sort(byText));
+        expect(results.map(({ match, game }) => [match.id, game.sportEventRoundMatchId])).toEqual(results.map(({ game }) => [game.sportEventRoundMatchId, game.sportEventRoundMatchId]));
+        expect(results.map(({ match }) => match.id)).not.toContain(week.game(2).id);
+        expect(await w.matches.findResultsByGameIds([])).toEqual([]);
       });
     });
 

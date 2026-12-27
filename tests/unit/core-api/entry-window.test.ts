@@ -357,26 +357,26 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
   const live = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined };
 
   it('closes week 6 at its first game and reveals it, while week 7 stays open with its picks hidden until its own first game', () => {
-    expect(slotPickWindow(live, cutoff, week6, eventOf(week6), [game(week6, ['a', 'b'])], NOW, PickWindowScope.SLOT))
+    expect(slotPickWindow(live, cutoff, week6, eventOf(week6), [game(week6, ['a', 'b'])], [], NOW, PickWindowScope.SLOT))
       .toEqual({ closesAt: week6.locksAt, isOpen: false, isRevealed: true, hasClosed: true });
-    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], NOW, PickWindowScope.SLOT))
+    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], [], NOW, PickWindowScope.SLOT))
       .toEqual({ closesAt: week7.locksAt, isOpen: true, isRevealed: false, hasClosed: false });
   });
 
   it('keeps a slot closed to picks until its matchups are known: no game yet, or a side still waiting on the game before', () => {
-    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [], NOW, PickWindowScope.SLOT).isOpen).toBe(false);
-    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [game(week7, ['c', null])], NOW, PickWindowScope.SLOT).isOpen).toBe(false);
-    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd']), game(week7, ['e', null], MatchStatus.CANCELLED)], NOW, PickWindowScope.SLOT).isOpen).toBe(true);
+    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [], [], NOW, PickWindowScope.SLOT).isOpen).toBe(false);
+    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [game(week7, ['c', null])], [], NOW, PickWindowScope.SLOT).isOpen).toBe(false);
+    expect(slotPickWindow(live, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd']), game(week7, ['e', null], MatchStatus.CANCELLED)], [], NOW, PickWindowScope.SLOT).isOpen).toBe(true);
   });
 
   it('opens a slot played as a field, a golf round or a race, with no matchups to wait for', () => {
-    expect(slotPickWindow(live, cutoff, week7, eventOf(week7, MatchFormat.FIELD), [], NOW, PickWindowScope.SLOT).isOpen).toBe(true);
+    expect(slotPickWindow(live, cutoff, week7, eventOf(week7, MatchFormat.FIELD), [], [], NOW, PickWindowScope.SLOT).isOpen).toBe(true);
   });
 
   it('takes no picks in a contest in Set up or after a draw, and reveals a drawn slot at once', () => {
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.DRAFT, drawnAt: undefined }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], NOW, PickWindowScope.SLOT))
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.DRAFT, drawnAt: undefined }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], [], NOW, PickWindowScope.SLOT))
       .toMatchObject({ isOpen: false, isRevealed: false });
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: NOW }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], NOW, PickWindowScope.SLOT))
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: NOW }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], [], NOW, PickWindowScope.SLOT))
       .toMatchObject({ isOpen: false, isRevealed: true });
   });
 
@@ -386,13 +386,13 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
     const final = { ...week7, sportEventId: 'playoffs' };
     const bracketCutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [firstRound, final] } as const;
 
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, bracketCutoff, firstRound, playoffs, [game(firstRound, ['a', 'b'])], NOW, PickWindowScope.CONTEST))
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, bracketCutoff, firstRound, playoffs, [game(firstRound, ['a', 'b'])], [], NOW, PickWindowScope.CONTEST))
       .toEqual({ closesAt: firstRound.locksAt, isOpen: true, isRevealed: false, hasClosed: false });
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, bracketCutoff, final, playoffs, [], NOW, PickWindowScope.SLOT).closesAt).toEqual(final.locksAt);
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, bracketCutoff, final, playoffs, [], [], NOW, PickWindowScope.SLOT).closesAt).toEqual(final.locksAt);
   });
 
   it('gives a slot no event plays yet no close time, closed to picks and not revealed', () => {
-    expect(slotPickWindow(live, cutoff, week7, undefined, [], NOW, PickWindowScope.SLOT)).toEqual({ closesAt: null, isOpen: false, isRevealed: false, hasClosed: false });
+    expect(slotPickWindow(live, cutoff, week7, undefined, [], [], NOW, PickWindowScope.SLOT)).toEqual({ closesAt: null, isOpen: false, isRevealed: false, hasClosed: false });
   });
 });
 

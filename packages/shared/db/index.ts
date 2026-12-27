@@ -143,7 +143,9 @@ export type {
 } from './field-game-ports';
 export type {
   BracketStandingWrite,
+  EventMatchCount,
   EventMatchStructures,
+  GameLock,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,
@@ -201,6 +203,7 @@ export type {
   ValuedSlot,
   SportEventParticipantView,
   FieldReadEvent,
+  SportEventAtProviderId,
   SportEventLink,
   CoveredProviderEvent,
   SportEventProviderSummary,

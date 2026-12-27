@@ -23,7 +23,7 @@ import { isActiveLeague,
   EventEmailDelivery,
   firstWeekSlotIds,
   type League,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   SlotKind,
   EmailSubjectKind,
   emailDay,
@@ -392,7 +392,7 @@ export class CommissionerNoticesDue {
       return rules ? [{ contest, first, rules }] : [];
     });
     const onAGame = [...new Set(ruled.filter(({ contest, rules }) => closesOnAGame(contest, rules)).map(({ first }) => first.id))];
-    const gamesByEvent = new Map<string, SportEventRoundMatch[]>();
+    const gamesByEvent = new Map<string, SportEventRoundMatchResults[]>();
     for (const game of onAGame.length === 0 ? [] : await this.deps.matches.findBySportEvents(onAGame)) {
       gamesByEvent.set(game.sportEventId, [...(gamesByEvent.get(game.sportEventId) ?? []), game]);
     }
