@@ -148,6 +148,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return prices;
     },
     findMatchStructures: (sportEventIds) => matches.findStructuresBySportEvents(sportEventIds),
+    findEventShapes: (sportEventIds) => eventGames.eventShapes(sportEventIds),
     countEventGames: (sportEventIds) => matches.countWeekGamesBySportEvents(sportEventIds),
     findBracketProblems: bracketProblemsOf,
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await matches.findBySportEvent(sportEventId), seasonSlotId),

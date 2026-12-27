@@ -212,9 +212,17 @@ export interface ContestCreateSportEventReader {
    * The events' matches as their shape and their Season slots' teams, in one read with no Game and
    * no score (#3953): what Create contest's offerings read once, for the slots' teams they show
    * and the matches they hand to the checks above. Don't use for: the checks alone, which read the
-   * events' shapes themselves (the commissioner notices, #3955).
+   * events' shapes (`findEventShapes`; the commissioner notices, Change event's list, #3955).
    */
   findMatchStructures(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
+  /**
+   * The events' head-to-head matches as their shape, with no Game, no score and no slot team, in
+   * one read (the event games reader's `eventShapes`, #3955): what a caller asking both the bracket
+   * and the knockout check of the same events reads once and hands to each (Change event's list).
+   * Don't use for: Create contest's offerings, which also show the slots' teams
+   * (`findMatchStructures`); a check asked alone, which reads them itself.
+   */
+  findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /**
@@ -514,7 +522,8 @@ export class ContestManagementService {
    * cannot change (open, or squares). The same statements however many starts: the contest with
    * its coverage, its configuration and template, the league's running contests as the duplicate
    * rule reads them, the Season's coverable slots, and each check's read once for every start, the
-   * events' games read once for all three game checks (`batchedCoverageReads`). Don't use for
+   * events' matches read once as their shape for the bracket and knockout checks and the games
+   * counted by the database (`batchedCoverageReads`). Don't use for
    * Create contest (`listContestOfferings`) or an event page's Start (`offeringAtSlot`), which
    * choose among every preset rather than move one contest.
    */
