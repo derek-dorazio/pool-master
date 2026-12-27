@@ -10,7 +10,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import type { LeagueMembership, LeagueRole as LeagueRoleType } from '@poolmaster/shared/domain';
-import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
+import { isActiveMembership, LeagueRole } from '@poolmaster/shared/domain';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -76,7 +76,7 @@ export class MemberService {
     }
     // The seat's own flags decide (#3134): the screen offers only what this write takes.
     if (!takesRoleChange(membership, input.newRole)) {
-      const inactive = membership.status !== LeagueMembershipStatus.ACTIVE;
+      const inactive = !isActiveMembership(membership);
       this.logger?.warn({
         action: inactive ? 'leagueMember.changeRole.inactive' : 'leagueMember.changeRole.unchanged',
         data: {
@@ -137,7 +137,7 @@ export class MemberService {
       }, 'Cannot remove missing league member');
       throw new MemberNotFoundError(userId, leagueId);
     }
-    if (membership.status !== LeagueMembershipStatus.ACTIVE) {
+    if (!isActiveMembership(membership)) {
       this.logger?.warn({
         action: 'leagueMember.remove.alreadyInactive',
         data: { leagueId, userId, status: membership.status },

@@ -20,7 +20,9 @@ import type {
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
-import { isActiveLeague,
+import {
+  isActiveMembership,
+  isActiveLeague,
   EmailSubjectKind,
   assertNever,
   formatPersonName,
@@ -28,7 +30,6 @@ import { isActiveLeague,
   InvitationStatus,
   invitationStateOf,
   InviteType,
-  LeagueMembershipStatus,
   LeagueRole,
   itemAt,
 } from '@poolmaster/shared/domain';
@@ -562,7 +563,7 @@ export class InvitationService {
       userId,
       { fresh: true },
     );
-    if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+    if (isActiveMembership(existingMembership)) {
       this.logger?.warn({
         action: 'leagueInvitation.accept.alreadyMember',
         data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
@@ -648,7 +649,7 @@ export class InvitationService {
       this.deps.memberships.findByLeagueAndUser(invitation.leagueId, userId),
       this.resolveRecipientUser(userId),
     ]);
-    if (!league || !isActiveLeague(league) || membership?.status !== LeagueMembershipStatus.ACTIVE || !recipient) return DISCARD_BACKGROUND_JOB;
+    if (!league || !isActiveLeague(league) || !isActiveMembership(membership) || !recipient) return DISCARD_BACKGROUND_JOB;
     const emailLeague: EmailLeague = { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan };
     const [teamName, openContests] = await Promise.all([
       this.resolveUserTeamName(league.id, userId),
@@ -688,7 +689,6 @@ export class InvitationService {
     const squadMembership = await this.deps.squadMemberships.findByLeagueAndUserWithSquadName(leagueId, userId);
     return squadMembership?.squadName;
   }
-
 
   /**
    * What someone holding a league invite code sees before they join: the league's name and whether

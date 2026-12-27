@@ -54,6 +54,8 @@ import type {
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
+  isActiveSquadMembership,
+  isActiveMembership,
   EmailSubjectKind,
   formatPersonName,
   contestRoundCoverage,
@@ -75,10 +77,8 @@ import {
   firstCoveredSlotOfEvent,
   picksSlotBySlot,
   hasSubmittedAnySlot,
-  LeagueMembershipStatus,
   SeasonSlotStatus,
   SportEventStatus,
-  SquadMembershipStatus,
   SurvivorWeekOutcome,
   PickOutcome,
   sideOfParticipant,
@@ -309,7 +309,6 @@ export type StoredLeaderboard = { [Kind in LeaderboardKind]: { kind: Kind; board
 function eventNotInContest(): ContestOperationError {
   return new ContestOperationError('That event is not one this contest covers.', CONTEST_EVENT_NOT_IN_CONTEST);
 }
-
 
 /**
  * One entry's row on any kind of board: whose it is, its place (null while it has none), and
@@ -838,7 +837,7 @@ export class ContestService {
    */
   private async findActiveSquadId(leagueId: string, userId: string): Promise<string | null> {
     const squadMembership = await this.deps.squadMemberships.findByLeagueAndUser(leagueId, userId);
-    return squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null;
+    return isActiveSquadMembership(squadMembership) ? squadMembership.squadId : null;
   }
 
   /**
@@ -2098,11 +2097,11 @@ export class ContestService {
     // shows an ACTIVE league row and an ended team row: read the league row again, and the caller
     // is the former member they now are. A rejoin restores both rows together, so the other order
     // only ever shows an ended league row first, which is refused as ended.
-    const leagueRow = firstLeagueRow?.status === LeagueMembershipStatus.ACTIVE && squadRow?.status !== SquadMembershipStatus.ACTIVE
+    const leagueRow = isActiveMembership(firstLeagueRow) && !isActiveSquadMembership(squadRow)
       ? await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId)
       : firstLeagueRow;
-    const membership = leagueRow?.status === LeagueMembershipStatus.ACTIVE ? leagueRow : null;
-    const squadMembership = membership && squadRow?.status === SquadMembershipStatus.ACTIVE
+    const membership = isActiveMembership(leagueRow) ? leagueRow : null;
+    const squadMembership = membership && isActiveSquadMembership(squadRow)
       ? squadRow
       : null;
 

@@ -8,11 +8,12 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Squad } from '@poolmaster/shared/domain';
+import type { Squad,
+  SquadMembershipStatus } from '@poolmaster/shared/domain';
 import {
+  isActiveSquadMembership,
+  isActiveMembership,
   isActiveSquad,
-  LeagueMembershipStatus,
-  SquadMembershipStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
@@ -296,7 +297,7 @@ export class SquadService {
     }, 'Removing squad owner');
     await this.requireLeagueScopedSquad(leagueId, squadId);
     const membership = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
-    if (!membership || membership.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(membership)) {
       this.logger?.warn({
         action: 'squad.removeOwner.notFound',
         data: { leagueId, squadId, actorUserId, targetUserId },
@@ -463,7 +464,7 @@ export class SquadService {
 
   private async requireActiveLeagueMembership(memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>, leagueId: string, userId: string) {
     const membership = await memberships.findByLeagueAndUser(leagueId, userId);
-    if (!membership || membership.status !== LeagueMembershipStatus.ACTIVE) {
+    if (!isActiveMembership(membership)) {
       this.logger?.warn({
         action: 'squad.requireLeagueMembership.missing',
         data: {
@@ -487,7 +488,7 @@ export class SquadService {
    */
   private async ensureUserCanJoinLeagueSquad(leagueId: string, userId: string): Promise<void> {
     const existing = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, userId);
-    if (existing && existing.status === SquadMembershipStatus.ACTIVE) {
+    if (isActiveSquadMembership(existing)) {
       this.logger?.warn({
         action: 'squad.ensureJoinable.activeConflict',
         data: { leagueId, userId, squadId: existing.squadId },

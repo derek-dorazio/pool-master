@@ -14,15 +14,16 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { isActiveLeague,
+import {
+  isActiveSquadMembership,
+  isActiveMembership,
+  isActiveLeague,
   EmailSubjectKind,
   formatPersonName,
   assertNever,
   invitationStateOf,
   isActiveSquad,
-  LeagueMembershipStatus,
   LeagueRole,
-  SquadMembershipStatus,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -205,7 +206,7 @@ export class SquadOwnerInvitationService {
       input.squadId,
       input.targetUserId,
     );
-    if (!targetMembership || targetMembership.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(targetMembership)) {
       throw new SquadOwnerInvitationNotFoundError(
         `Active owner not found for user ${input.targetUserId}`,
       );
@@ -243,7 +244,7 @@ export class SquadOwnerInvitationService {
     // at once both passed the check above, and the second finds the owner gone here (#2870),
     // whatever address it names, as it does when sent again afterwards.
     const seat = await this.squadMembershipRepo.findBySquadAndUser(input.squadId, input.targetUserId);
-    if (seat?.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(seat)) {
       throw new SquadOwnerInvitationNotFoundError(`Active owner not found for user ${input.targetUserId}`);
     }
     const created = await this.invitationRepo.create({
@@ -559,7 +560,7 @@ export class SquadOwnerInvitationService {
     // Fresh, not the task's membership cache (#1438): someone removed on another task moments ago
     // can be invited back at once.
     const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId, { fresh: true });
-    if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+    if (isActiveMembership(existingMembership)) {
       throw new SquadOwnerInvitationOperationError(
         'That email already belongs to a current league member',
         'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
@@ -584,7 +585,7 @@ export class SquadOwnerInvitationService {
   ): Promise<LeagueMembership> {
     const now = this.now();
     const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId, { fresh: true });
-    if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+    if (isActiveMembership(existingMembership)) {
       throw leagueMemberConflictError();
     }
     // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
@@ -601,10 +602,10 @@ export class SquadOwnerInvitationService {
     const squadMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, userId);
     // The user was no active league member a moment ago, and an active squad membership comes
     // only with an active league membership (`domain-model-conventions-rules.md` §12).
-    if (squadMembership?.status === SquadMembershipStatus.ACTIVE && squadMembership.squadId !== squadId) {
+    if (isActiveSquadMembership(squadMembership) && squadMembership.squadId !== squadId) {
       throw new Error(`User ${userId} holds an active team in league ${leagueId} without an active league membership.`);
     }
-    if (squadMembership?.status === SquadMembershipStatus.ACTIVE) {
+    if (isActiveSquadMembership(squadMembership)) {
       return membership;
     }
     // The team is read again behind its row lock: a commissioner who ended it since the check
