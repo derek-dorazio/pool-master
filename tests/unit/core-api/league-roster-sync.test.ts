@@ -100,7 +100,7 @@ function build(options: {
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
     sportLeagues: { findById: jest.fn(async () => league) },
-    seasons: { findForSync: jest.fn(async () => seasons) },
+    seasons: { findSeasonForSync: jest.fn(async (at: { sportLeagueSeasonId: string }) => seasons.find((each) => each.id === at.sportLeagueSeasonId) ?? null) },
     rosterSource: { listSeasonRoster },
     rosters,
     // The players the roster already holds, as their rows hold them; no root admin's override stands on any.

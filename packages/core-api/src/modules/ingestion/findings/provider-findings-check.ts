@@ -116,7 +116,7 @@ export interface ProviderFindingsCheckOptions {
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
   /** The open failed jobs, as Findings reads them (#3309): a slot whose settle failed for good is that failure's (#3546). */
-  failedJobs: Pick<BackgroundJobRepository, 'findOpenFailedOfTypes'>;
+  failedJobs: Pick<BackgroundJobRepository, 'findSubjectsWithOpenFailure'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveSeasonFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
   now: Clock;
 }
@@ -303,13 +303,12 @@ export class ProviderFindingsCheck {
   }
 
   /**
-   * The slots among these whose settle job failed for good and is still open (#3546), read through
-   * the one read of open failures Findings shows, by the job's typed slot subject. None read for no slots.
+   * The slots among these whose settle job failed for good and is still open (#3546), judged open
+   * as Findings judges it, by the job's typed slot subject. None read for no slots.
    */
-  private async slotsWithOpenSettleFailure(slots: readonly CoveredSlotAwaitingSettleView[]): Promise<Set<string>> {
+  private async slotsWithOpenSettleFailure(slots: readonly CoveredSlotAwaitingSettleView[]): Promise<ReadonlySet<string>> {
     if (slots.length === 0) return new Set();
-    const failures = await this.options.failedJobs.findOpenFailedOfTypes([BackgroundJobType.SETTLE_SLOT_CONTESTS]);
-    return new Set(failures.flatMap((job) => (job.subject?.kind === BackgroundJobSubjectKind.SEASON_SLOT ? [job.subject.id] : [])));
+    return this.options.failedJobs.findSubjectsWithOpenFailure(BackgroundJobType.SETTLE_SLOT_CONTESTS, { kind: BackgroundJobSubjectKind.SEASON_SLOT, ids: slots.map((slot) => slot.seasonSlotId) });
   }
 
   /**

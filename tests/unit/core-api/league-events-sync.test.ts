@@ -185,6 +185,7 @@ function build(options: {
   };
   const seasons = {
     findForSync: jest.fn(async (sportLeagueId: string) => options.seasons?.get(sportLeagueId) ?? []),
+    findSeasonForSync: jest.fn(async (at: { sportLeagueId: string; sportLeagueSeasonId: string }) => (options.seasons?.get(at.sportLeagueId) ?? []).find((each) => each.id === at.sportLeagueSeasonId) ?? null),
   };
   const findings = {
     raise: mockFn<ProviderSyncFindingService['raise']>(async () => undefined),

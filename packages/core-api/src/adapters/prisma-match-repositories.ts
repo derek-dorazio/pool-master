@@ -709,12 +709,9 @@ async function eventLeagueMappingOf(tx: RepositoryTransactionClient, sportEventI
 export class PrismaSportEventRoundMatchGameRepository implements SportEventRoundMatchGameRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]> {
-    const rows = await this.prisma.sportEventRoundMatchGameSideResult.findMany({
-      where: { sportEventRoundMatchGameId: gameId },
-      select: { id: true, side: { select: { sideNumber: true } } },
-    });
-    return rows.map((row) => ({ sideNumber: row.side.sideNumber, id: row.id }));
+  async findSideResultId(gameId: string, sideNumber: number): Promise<string | null> {
+    const row = await this.prisma.sportEventRoundMatchGameSideResult.findFirst({ where: { sportEventRoundMatchGameId: gameId, side: { sideNumber } }, select: { id: true } });
+    return row?.id ?? null;
   }
 
   async findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]> {

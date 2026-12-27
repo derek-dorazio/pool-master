@@ -17,6 +17,7 @@ import {
   type BackgroundJobOutcome,
   type BackgroundJobRequest,
   type BackgroundJobResult,
+  type BackgroundJobSubjectKind,
   type BackgroundJobType,
   type JobErrorType,
 } from '@poolmaster/shared/domain';
@@ -326,6 +327,17 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     });
     const done = await this.doneByNewerSuccess(failed);
     return failed.filter((row) => !done.has(row.id)).map((row) => toBackgroundJob(row, row.startedBy));
+  }
+
+  async findSubjectsWithOpenFailure(type: BackgroundJobType, subject: { kind: BackgroundJobSubjectKind; ids: readonly string[] }): Promise<ReadonlySet<string>> {
+    if (subject.ids.length === 0) return new Set();
+    const failed = await this.prisma.backgroundJob.findMany({
+      where: { status: BackgroundJobStatus.FAILED, type, subjectKind: subject.kind, subjectId: { in: [...subject.ids] } },
+      select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true },
+      orderBy: { id: 'asc' },
+    });
+    const done = await this.doneByNewerSuccess(failed);
+    return new Set(failed.flatMap((row) => (done.has(row.id) || row.subjectId === null ? [] : [row.subjectId])));
   }
 
   async countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]> {
