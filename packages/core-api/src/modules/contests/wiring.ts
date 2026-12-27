@@ -37,6 +37,7 @@ import type {
   WeekPollReader,
   SportEventParticipantRepository,
   SportEventRepository,
+  SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
@@ -68,6 +69,8 @@ export interface ContestPorts {
   readonly weekPolls: Pick<WeekPollReader, 'findForEvents'>;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  /** The Games' provider ids, held only to build the event games reader. */
+  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEvents: SportEventRepository;
   readonly sportLeagues: SportLeagueRepository;
   readonly squadMemberships: SquadMembershipRepository;
@@ -105,7 +108,7 @@ const leaderboardCacheMaxStaleMs = readLeaderboardCacheMaxStaleMs(process.env);
 const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;

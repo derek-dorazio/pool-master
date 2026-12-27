@@ -58,7 +58,7 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       tags: ['Participants'],
       summary: 'Get a participant by ID',
       description:
-        'Returns participant detail for the target participant identifier.',
+        'Returns participant detail for the target participant identifier. Don\'t use for: a sport league\'s participants (listSportLeagueParticipants), or the League page\'s Participants grid (listSportLeagueParticipantOverviews).',
       operationId: 'getParticipant',
       response: {
         200: schemaRef('SportLeagueParticipantResponse'),

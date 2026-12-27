@@ -86,11 +86,16 @@ export interface UserRepository {
    * Don't use for: several users (`findByIds`).
    */
   findById(id: string): Promise<User | null>;
-  /** The users with these ids, in one read (#1196); an id with no user is left out. */
+  /**
+   * The users with these ids, in one read (#1196); an id with no user is left out.
+   * Don't use for: one user (`findById`), or a league's members (`findActiveByLeague`).
+   */
   findByIds(ids: readonly string[]): Promise<User[]>;
   /**
    * The account holding this address, for an owner invitation to an address that may already have an
    * account.
+   * Don't use for: a sign-in or a taken-name check, which match the username too
+   * (`findByIdentifier`, `findHolderOtherThan`).
    */
   findByEmail(email: string): Promise<User | null>;
   /**
@@ -102,7 +107,10 @@ export interface UserRepository {
    */
   holdActor(id: string, purpose: ActorHold): Promise<boolean>;
 
-  /** The active root admins, who get the platform's own notices (#1313). */
+  /**
+   * The active root admins, who get the platform's own notices (#1313).
+   * Don't use for: whether one user is a root admin (`findById` and its `isRootAdmin`).
+   */
   findActiveRootAdmins(): Promise<User[]>;
 
   /**
@@ -115,6 +123,8 @@ export interface UserRepository {
    *
    * A removed member's INACTIVE row is left out in SQL (#1182): every caller wants the
    * current members, and a league's removed members only grow over the years.
+   * Don't use for: several leagues (`findActiveByLeagues`), or the seats themselves, with their
+   * roles and status (`LeagueMembershipRepository.findByLeague`).
    */
   findActiveByLeague(leagueId: string): Promise<User[]>;
   /**
@@ -123,6 +133,9 @@ export interface UserRepository {
    * Cases:
    * - every-role: the leagues' active members, whatever their role
    * - named-roles: only the active members holding one of the named roles
+   *
+   * Don't use for: one league (`findActiveByLeague`), or the seats themselves
+   * (`LeagueMembershipRepository.findByLeagues`).
    */
   findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]>;
 
@@ -135,6 +148,8 @@ export interface UserRepository {
    * and a reset reach the address's owner. Written out by hand in FOUR
    * places before #202: `auth-service`'s login, its registration collision check, and
    * `account/service`'s two near-identical email- and username-availability checks.
+   * Don't use for: a rename's availability check, which must leave the renaming account out
+   * (`findHolderOtherThan`), or an address alone (`findByEmail`).
    */
   findByIdentifier(identifier: string): Promise<User | null>;
 
@@ -142,6 +157,7 @@ export interface UserRepository {
    * A user other than `exceptUserId` holding `identifier` as their email or username: the
    * availability check for a rename. Not `findByIdentifier` and an id comparison, which can be
    * handed the subject's own row when another account also matches (#1012).
+   * Don't use for: a sign-in or a registration (`findByIdentifier`).
    */
   findHolderOtherThan(identifier: string, exceptUserId: string): Promise<User | null>;
 
@@ -314,12 +330,16 @@ export interface LeagueRepository {
    * code (`LeagueInvitationRepository.findByCode`).
    */
   findById(id: string): Promise<League | null>;
-  /** The leagues named, in no particular order; an id with no league is left out (#1255). */
+  /**
+   * The leagues named, in no particular order; an id with no league is left out (#1255).
+   * Don't use for: one league (`findById`), or the user's leagues (`findByUser`).
+   */
   findByIds(ids: readonly string[]): Promise<League[]>;
   /**
    * The league holding this league code: create's taken-code check and opening a league by its code
    * (members only).
-   * Don't use for: an invitation's code (`LeagueInvitationRepository.findByCode`).
+   * Don't use for: an invitation's code (`LeagueInvitationRepository.findByCode`), or a league
+   * known by id (`findById`).
    */
   findByCode(code: string): Promise<League | null>;
 
@@ -332,6 +352,9 @@ export interface LeagueRepository {
    * Cases:
    * - first-page: with no league to start after, the first `limit` leagues
    * - after-league: the first `limit` leagues after `afterLeagueId`
+   *
+   * Don't use for: a screen, leagues known by id (`findByIds`), or the user's leagues
+   * (`findByUser`).
    */
   findPage(afterLeagueId: string | null, limit: number): Promise<League[]>;
 
@@ -344,6 +367,7 @@ export interface LeagueRepository {
    * application code: `membershipRepo.findByUser` followed by a `findById` per membership,
    * which is N+1 and had to log and skip memberships whose league had vanished. One query
    * cannot produce that orphan case, because the join only returns rows that exist.
+   * Don't use for: leagues known by id (`findByIds`), or a sweep over every league (`findPage`).
    */
   findByUser(userId: string): Promise<League[]>;
 
@@ -425,6 +449,7 @@ export interface LeagueRepository {
    * - every-league: every league ending in the window, for the sweep
    * - given-leagues: only the given leagues ending in the window, for one league's job
    * Due: a plan's renewal time comes within the window: the renewal reminder and renewal jobs act on it.
+   * Don't use for: a sweep over every league (`findPage`).
    */
   findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
 
@@ -461,6 +486,9 @@ export interface LeagueMembershipRepository {
    * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
    * the task's cache: `requireCommissionerLeft` reads the commissioners with it under the league
    * row lock, so it must stay uncached and ACTIVE-only.
+   * Don't use for: several leagues (`findByLeagues`), the members' accounts
+   * (`UserRepository.findActiveByLeague`), or one user's seat or a removed member's, since it reads
+   * active seats only (`findByLeagueAndUser`).
    */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
   /**
@@ -477,6 +505,8 @@ export interface LeagueMembershipRepository {
    * Cases:
    * - every-role: the leagues' active memberships, whatever their role
    * - named-roles: only the active memberships with one of the named roles
+   *
+   * Don't use for: one league (`findByLeague`, which is never cached).
    */
   findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]>;
   /**
@@ -500,12 +530,15 @@ export interface LeagueMembershipRepository {
    * the task's short membership cache (#1438), which can be up to one TTL behind a removal made
    * on another task. A check that decides a write (is this user already a member?) passes
    * `{ fresh: true }` to read the database instead.
+   * Don't use for: a league's members (`findByLeague`), or all of the user's leagues
+   * (`findByUser`).
    */
   findByLeagueAndUser(leagueId: string, userId: string, options?: MembershipReadOptions): Promise<LeagueMembership | null>;
   /**
    * Every league's active memberships that joined at or after `since`, in the order they joined:
    * the next day's "New member joined" email lists a busy day's joins (#903).
    * Due: a since-window: the members who joined since the digest's last run.
+   * Don't use for: one league's members (`findByLeague`).
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
   /**
@@ -567,8 +600,9 @@ export interface SquadRepository {
   /**
    * One squad's own row, flat: no relation, no computed field. For its league (a scope check), its
    * status, or its name and icon for an invitation. It must never grow: a caller that needs more than
-   * the squad's own columns gets a named read. Don't use for: the squad with its owners
-   * (`findDetailsById`).
+   * the squad's own columns gets a named read.
+   * Don't use for: the squad with its owners (`findDetailsById`), or the league's squads
+   * (`findByLeague`).
    */
   findById(id: string): Promise<Squad | null>;
   /**
@@ -576,14 +610,22 @@ export interface SquadRepository {
    * Cases:
    * - active-only: the league's active squads (the default)
    * - with-inactive: every squad of the league, inactive ones too
+   *
+   * Don't use for: the squads with their owners (`findDetailsByLeague`), one squad (`findById`), or
+   * how many are active (`countActiveByLeague`).
    */
   findByLeague(leagueId: string, includeInactive?: boolean): Promise<Squad[]>;
   /**
-   * One squad with its owners, for the squad's page. Don't use for: a check on the squad alone, its
-   * league or name (`findById`).
+   * One squad with its owners, for the squad's page.
+   * Don't use for: a check on the squad alone, its league or name (`findById`), or the Teams page
+   * (`findDetailsByLeague`).
    */
   findDetailsById(id: string): Promise<SquadDetails | null>;
-  /** Every squad in the league, active and inactive, oldest first, with its owners. */
+  /**
+   * Every squad in the league, active and inactive, oldest first, with its owners.
+   * Don't use for: the squads alone, without owners (`findByLeague`), or one squad's page
+   * (`findDetailsById`).
+   */
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   /**
    * How many active squads the league has, one count, for the league page's team count.
@@ -626,12 +668,17 @@ export interface SquadRepository {
 export type SquadDetailsEdit = Partial<Pick<Squad, 'name' | 'iconKey'>>;
 
 export interface SquadMembershipRepository {
-  /** The squad's active memberships, in join order. */
+  /**
+   * The squad's active memberships, in join order.
+   * Don't use for: several squads (`findBySquads`), or one user's seat, which may have ended
+   * (`findBySquadAndUser`).
+   */
   findBySquad(squadId: string): Promise<SquadMembership[]>;
   /**
    * The active memberships of several squads at once, join order then id. One grouped query instead
    * of one per squad — added in #324 so a selection room can resolve every entry's owner without a
    * query per entry, the same reason `countActiveByLeagues` exists above.
+   * Don't use for: one squad (`findBySquad`).
    */
   findBySquads(squadIds: readonly string[]): Promise<SquadMembership[]>;
   /**
@@ -647,11 +694,16 @@ export interface SquadMembershipRepository {
    * (`findBySquadAndUser`), or the squad's name too (`findByLeagueAndUserWithSquadName`).
    */
   findByLeagueAndUser(leagueId: string, userId: string): Promise<SquadMembership | null>;
-  /** `findByLeagueAndUser` with the squad's name, in the same read. */
+  /**
+   * `findByLeagueAndUser` with the squad's name, in the same read.
+   * Don't use for: several people (`findByLeagueUsersWithSquadName`), or the seat alone
+   * (`findByLeagueAndUser`).
+   */
   findByLeagueAndUserWithSquadName(leagueId: string, userId: string): Promise<SquadMembershipWithSquadName | null>;
   /**
    * `findByLeagueAndUserWithSquadName` for several people, each in their league, in one read
    * (#1336): one row for each pair that has a squad, in no order.
+   * Don't use for: one person (`findByLeagueAndUserWithSquadName`).
    */
   findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]>;
   /**
@@ -741,12 +793,15 @@ export interface SquadOwnerInvitationRepository {
 export interface LeagueInvitationRepository {
   /**
    * One league invitation, for its resend, its welcome email and rereading it after a refused accept.
-   * Don't use for: an invite link (`findByCode`).
+   * Don't use for: an invite link (`findByCode`), or the league's invitation list
+   * (`findOutstandingByLeague`).
    */
   findById(id: string): Promise<LeagueInvitation | null>;
   /**
    * The league's outstanding invitations, newest first (#221, #1182): every PENDING invitation,
    * plus email invites that went EXPIRED unaccepted, filtered in SQL.
+   * Don't use for: whether an address is already invited (`findPendingByEmails`), or one invitation
+   * (`findById`).
    */
   findOutstandingByLeague(leagueId: string): Promise<LeagueInvitation[]>;
   /**
@@ -755,7 +810,10 @@ export interface LeagueInvitationRepository {
    * (`LeagueRepository.findByCode`).
    */
   findByCode(inviteCode: string): Promise<LeagueInvitation | null>;
-  /** The league's PENDING invitations to any of the addresses, in one read (#1173). */
+  /**
+   * The league's PENDING invitations to any of the addresses, in one read (#1173).
+   * Don't use for: the league's invitation list (`findOutstandingByLeague`).
+   */
   findPendingByEmails(leagueId: string, emails: readonly string[]): Promise<LeagueInvitation[]>;
   /** Creates the invitation in `LEAGUE_INVITATION_INITIAL_STATUS` (PENDING). */
   create(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueInvitation>;
@@ -834,6 +892,7 @@ export interface SportLeagueParticipantRepository {
   /**
    * A sport league's participants (#1853), loaded test data alike (#3871): best rank first,
    * unranked last, then by name. Never paged.
+   * Don't use for: participants known by id (`findByIds`).
    */
   findBySportLeague(sportLeagueId: string): Promise<SportLeagueParticipant[]>;
   /** Re-ranks participants of the sport league, all or none. */
@@ -935,9 +994,16 @@ export interface SportLeagueParticipantProviderMappingRepository {
    * Cases:
    * - by-event: the mappings in the sport league of the event being synced
    * - by-league: the mappings in the sport league named, for a read of a whole Season's, such as a week's poll (#2165)
+   *
+   * Don't use for: one participant's ids (`findByParticipant`), or every mapping of the sport
+   * league (`findByProviderAndSportLeague`).
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<SportLeagueParticipantProviderMapping[]>;
-  /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
+  /**
+   * Every mapping a provider has for the participants of one sport league, in one read. Never paged.
+   * Don't use for: one participant's ids (`findByParticipant`), or matching a sync's feed ids,
+   * which reads only those (`findByProviderExternalIds`).
+   */
   findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]>;
   /** The Provider row of this id (#3421), null for none: what a root admin's bind names. One read. */
   findProvider(providerId: string): Promise<ProviderRowRef | null>;
@@ -1163,12 +1229,14 @@ export interface ContestRepository {
    * leagues they are in: what a root admin is told a slot's start takes live (#3300). The slot is
    * named with its Season, which the caller read it with. Counts only, two reads however many
    * cover it.
+   * Don't use for: the boards a field row's change moves (`countOnEvent`).
    */
   countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * How many contests in one of `statuses` cover a slot the event is played in, and how many
    * leagues they are in: the boards a field row's change moves (#3300, #3114). Counts only, two
    * reads.
+   * Don't use for: what a slot's start takes live (`countCoveringSeasonSlot`).
    */
   countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
@@ -1501,12 +1569,18 @@ export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contes
 export interface ContestEntryRepository {
   /**
    * One entry with its squad's name, for an entry's own page and edits and the pick writes that check
-   * whose entry it is. Don't use for: a contest's entries (`findByContest`).
+   * whose entry it is.
+   * Don't use for: a contest's entries (`findByContestWithSquad`), or one squad's entries
+   * (`findBySquadAndContests`).
    */
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
    * In creation order, then id, each with its squad's name in the same read, so a caller that
-   * shows whose entry it is reads no entry again (#2600).
+   * shows whose entry it is reads no entry again (#2600). Read today by the selection room, which
+   * lists entries in this order (#324), and by four emails that use no order: the entry reminder,
+   * the contest-is-live email, a change notice and the entrants of a contest (#3990 moves them).
+   * Don't use for: a board, settlement or the entries that submitted a slot, which list in
+   * entry-number order (`findByContestWithSquad`), or several contests (`findByContestsWithSquad`).
    */
   findByContest(contestId: string): Promise<ContestEntryWithSquad[]>;
   /**
@@ -1515,9 +1589,16 @@ export interface ContestEntryRepository {
    * Cases:
    * - every-entry: every entry of the contest
    * - submitted-for: the entries that submitted the named covered slot
+   *
+   * Don't use for: the selection room, which lists entries in creation order (`findByContest`), or
+   * several contests (`findByContestsWithSquad`).
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
-  /** Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order. */
+  /**
+   * Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order.
+   * Don't use for: one contest (`findByContestWithSquad`), or one squad's entries
+   * (`findBySquadAndContests`).
+   */
   findByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
   /** The squad's entries in one contest, drafts included, in entry-number order (#1167). */
   findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]>;
@@ -1526,15 +1607,22 @@ export interface ContestEntryRepository {
   /**
    * The squad's entries in the contests, drafts included, in entry-number order within each
    * contest (#1197): one read for a squad's entries across a league's current contests.
+   * Don't use for: every squad's entries (`findByContestsWithSquad`), or one entry
+   * (`findByIdWithSquad`).
    */
   findBySquadAndContests(squadId: string, contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
   /** One contest's entry totals (#1197): what a single-contest read reports. */
   countForContest(contestId: string): Promise<ContestEntryTotals>;
-  /** Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none. */
+  /**
+   * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
+   * Don't use for: the number of entries shown for a contest, which leaves drafts out
+   * (`countSubmittedByContests`), or one contest's totals (`countForContest`).
+   */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * The entries of each contest that submitted at least one event, by contest id (#1161); 0 for
    * one with none. A draft is not an entry until its owner submits it (#481).
+   * Don't use for: every entry, drafts included (`countByContests`).
    */
   countSubmittedByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**
@@ -1692,9 +1780,15 @@ export interface SettledPicksWrite {
 }
 
 export interface ContestEntryRoundMatchPredictionRepository {
-  /** The entry's picks on the event's games. */
+  /**
+   * The entry's picks on the event's games.
+   * Don't use for: several entries, such as a leaderboard or settlement (`findByEntriesAndEvent`).
+   */
   findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
-  /** Several entries' picks on the event's games, by entry, each in game order: a leaderboard's or settlement's read. */
+  /**
+   * Several entries' picks on the event's games, by entry, each in game order: a leaderboard's or settlement's read.
+   * Don't use for: one entry's pick sheet (`findByEntryAndEvent`).
+   */
   findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
   /** Several entries' picks on several events' games, each with its event and team: a survivor season's read (#719). */
   findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;

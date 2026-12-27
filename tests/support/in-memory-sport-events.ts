@@ -54,6 +54,7 @@ import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
+import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
@@ -175,7 +176,7 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
 
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
 export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
-  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] } },
 };
 
 /**
@@ -1450,6 +1451,18 @@ export class InMemorySportEvents {
       // In memory a Provider is named by its code alone, which stands for its id.
       // In memory a side result has no id of its own: nothing here hangs an override on one.
       findSideResultId: unexercised('SportEventRoundMatchGameRepository.findSideResultId'),
+      // As the Prisma adapter answers them (#4035): the event's Games' ids at the provider, and the asked ids a Game of another event of its league holds.
+      findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
+        const games = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
+        return this.gameMappings.filter((mapping) => mapping.providerCode === providerCode && games.has(mapping.sportEventRoundMatchGameId))
+          .map((mapping) => ({ gameId: mapping.sportEventRoundMatchGameId, externalId: mapping.externalId }))
+          .sort((left, right) => left.gameId.localeCompare(right.gameId));
+      },
+      findProviderIdsHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
+        const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
+        const elsewhere = new Set(this.gameRows.filter((game) => game.sportEventId !== sportEventId && leagueOf(game.sportEventId) === leagueOf(sportEventId)).map((game) => game.id));
+        return [...new Set(externalIds)].filter((id) => this.gameMappings.some((mapping) => mapping.providerCode === providerCode && mapping.externalId === id && elsewhere.has(mapping.sportEventRoundMatchGameId))).sort();
+      },
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
@@ -1524,6 +1537,11 @@ export class InMemorySportEvents {
         }
       },
     };
+  }
+
+  /** The event games reader over this store (#3964), as the composition root builds it over the database. */
+  eventGames(): EventGamesReader {
+    return new EventGamesReader({ matches: this.matchRepo(), games: this.gameRepo() });
   }
 
   matchRepo(): SportEventRoundMatchRepository {
@@ -1605,6 +1623,9 @@ export class InMemorySportEvents {
       findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
         .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
         .map(({ games: _games, ...match }) => match),
+      // As the Prisma adapter answers them (#3964): the events' matches less their Games, and with their Games less every score.
+      findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents(sportEventIds))
+        .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
       findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)
         .filter((game) => game.id === gameId)
         .map((game) => ({ id: game.id, locksAt: game.locksAt }))),
@@ -1646,14 +1667,11 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      edit: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
+      edit: async (id, { spread, gameOneHomeAway = [], kickoff }, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
-        Object.assign(row, patch);
         if (kickoff !== undefined) Object.assign(row, kickoff.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
-        setTeams(row, sides);
         if (spread !== undefined) row.sides = row.sides.map((side) => (side.sideNumber === 1 ? { ...side, spread } : side));
-        row.games = row.games.map((game) => ({ ...game, isNeutralSite: isNeutralSite ?? game.isNeutralSite }));
         row.games = row.games.map((game) => (game.gameNumber !== 1 ? game : {
           ...game,
           sides: game.sides.map((side) => ({ ...side, homeAway: gameOneHomeAway.find((each) => each.sideNumber === side.sideNumber)?.homeAway ?? side.homeAway })),

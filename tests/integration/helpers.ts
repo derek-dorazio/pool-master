@@ -93,7 +93,8 @@ import { createContestNotices } from '../../packages/core-api/src/modules/notifi
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
-import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
+import { createEventGamesReader, createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
+import type { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
 import type { SportDataProviderLookup } from '../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -684,6 +685,11 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
+}
+
+/** The event games reader as the app builds it (#3964): what the feed's placement reads an event's stored games through. */
+export function integrationEventGames(prisma: AppDatabase = getAppPrisma()): EventGamesReader {
+  return createEventGamesReader(integrationAdapters(prisma));
 }
 
 /**

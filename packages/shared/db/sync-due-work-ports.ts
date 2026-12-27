@@ -193,6 +193,7 @@ export interface SyncDueWorkReader {
   /**
    * Which of the leagues have a roster to sync (#2025): those whose provider mapping names the
    * provider's code for at least one of the league's positions. In one read.
+   * Don't use for: which leagues read box scores (`findPlayerPickLeagueIds`).
    */
   findRosteredLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
   /**
@@ -264,6 +265,7 @@ export interface SyncDueWorkReader {
   /**
    * Which of the leagues offer a contest picking players (#2025, #2026): those with an active
    * template of a type in `PLAYER_PICK_CONTEST_TYPES`. Only they read box scores. In one read.
+   * Don't use for: which leagues sync a roster (`findRosteredLeagueIds`).
    */
   findPlayerPickLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
   /**

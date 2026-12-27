@@ -284,7 +284,6 @@ export function buildUnplacedGamesRead(adapters: Adapters, deps: Pick<UnplacedGa
   return new UnplacedGamesRead({
     ...deps,
     sportEvents: adapters.sportEvents,
-    matches: adapters.sportEventRoundMatches,
     mappings: adapters.participantProviderMappings,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
