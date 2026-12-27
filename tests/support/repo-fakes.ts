@@ -483,6 +483,8 @@ export function fakeSportEventParticipantRepo(
 ): SportEventParticipantRepository {
   return {
     findById: one(),
+    findOnField: one(),
+    findFieldRowStatus: one(),
     findByIds: many(),
     findBySportEvent: many(),
     findPlayersBySportEvent: many(),
@@ -691,6 +693,7 @@ export function fakeContestEntrySlotStandingRepo(
     findByContests: many(),
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
     upsertMany: nothing(),
+    saveSettledSlots: nothing(),
     ...overrides,
   };
 }

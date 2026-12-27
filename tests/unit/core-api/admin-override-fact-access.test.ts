@@ -36,7 +36,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import type { FieldRoundGame, FieldSideResult, FieldStanding, SeasonSlotStartTarget, SlotStatusState, SportEventRoundMatchGameSync, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
+import type { FieldRoundGameInSlot, FieldSideResult, FieldStanding, SeasonSlotStartTarget, SlotStatusState, SportEventRoundMatchGameSync, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
 import type { FieldRowPlace, StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/modules/events/admin-override-fact-access';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
@@ -118,15 +118,15 @@ function setup() {
   const gameStatusOwner = { roundToCallOff: jest.fn<RoundCallOffOwner['roundToCallOff']>(), callOffRound: jest.fn<RoundCallOffOwner['callOffRound']>(), writeGameStatus };
   const findBySportEvents = jest.fn(async (_ids: readonly string[]) => matches);
   const findBySportEvent = jest.fn(async (_id: string) => matches);
-  const findResultsOfGames = jest.fn(async (_gameIds: readonly string[]) => GOLF_ROUNDS);
+  const findSideResults = jest.fn(async (sides: ReadonlyArray<{ gameId: string; sideNumber: number }>) => GOLF_ROUNDS.filter((round) => sides.some((side) => side.gameId === round.gameId && side.sideNumber === round.sideNumber)));
   const correctResult = jest.fn(async (_sportEventId: string, _at: { gameId: string; sideNumber: number }, _result: unknown, _source: unknown, _when: Date) => ({ sideResultId: 'side-result-written' }));
   const correctRound = jest.fn(async (_sportEventId: string, _at: { gameId: string; sideNumber: number }, _round: StrokePlayRound, _source: unknown, _when: Date) => undefined);
   const findStandingsOfRows = jest.fn(async (_rowIds: readonly string[]): Promise<FieldStanding[]> => PLACE_STANDINGS);
   // A field round's FIELD Game (#3700), held apart from the bracket's Games.
-  const findRoundGames = jest.fn(async (_eventIds: readonly string[]): Promise<FieldRoundGame[]> => [{ sportEventId: EVENT_ID, roundNumber: 4, gameId: 'field-game-4', status: MatchStatus.CANCELLED, seasonSlotId: 'slot-round-4' }]);
+  const findRoundGamesInSlots = jest.fn(async (gameIds: readonly string[]): Promise<FieldRoundGameInSlot[]> => [{ sportEventId: EVENT_ID, roundNumber: 4, gameId: 'field-game-4', status: MatchStatus.CANCELLED, seasonSlotId: 'slot-round-4' }].filter((game) => gameIds.includes(game.gameId)));
   const writePlace = jest.fn(async (_sportEventId: string, _rowId: string, _place: FieldRowPlace | null, _source: unknown, _when: Date) => undefined);
   // The decided match's slot is COMPLETED, and a COMPLETED squares contest was played on its Game 1.
-  const slotsOf = jest.fn(async (_ids: readonly string[]) => [{ ...SETTLED_SLOT, seasonSlotId: match.slot.seasonSlotId }]);
+  const slotsOf = jest.fn(async (_slots: ReadonlyArray<{ sportEventId: string; seasonSlotId: string }>) => [{ ...SETTLED_SLOT, seasonSlotId: match.slot.seasonSlotId }]);
   const squaresOn = jest.fn(async (gameIds: readonly string[]) => gameIds.includes(gameOneId) ? [{ squaresGame: { sportEventRoundMatchGameId: gameOneId } } as Contest] : []);
   const fieldRows: SportEventParticipant[] = [FIELD_ROW];
   const findByIds = jest.fn(async (ids: readonly string[]) => fieldRows.filter((row) => ids.includes(row.id)));
@@ -144,7 +144,7 @@ function setup() {
   const writeByAdmin = jest.fn(async () => undefined);
   const writeFacts = jest.fn(async (..._input: unknown[]) => undefined);
   // Player player-1 scored 12 points in Game 1, the only stat row stored.
-  const findGameStats = jest.fn(async (_gameIds: readonly string[]) => [{ id: 'stat-row-1', sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameOneId, sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.POINTS, value: 12 }]);
+  const findStats = jest.fn(async (keys: ReadonlyArray<{ sportEventRoundMatchGameId: string; participantId: string; stat: SportStat }>) => [{ id: 'stat-row-1', sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameOneId, sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.POINTS, value: 12 }].filter((row) => keys.some((key) => key.sportEventRoundMatchGameId === row.sportEventRoundMatchGameId && key.participantId === row.participantId && key.stat === row.stat)));
   const writeStat = jest.fn(async (..._input: unknown[]) => undefined);
   const boxScoreProviderOf = jest.fn(async (_sportEventId: string) => ProviderCode.BALLDONTLIE);
   // Participant 1 corrected to a Danish name, its status INACTIVE; no other participant is stored.
@@ -171,12 +171,12 @@ function setup() {
     results: { saveSidePeriodScores, saveSideFinal },
     // The event's family writes its Games' statuses; a family with none declares no writer.
     gameStatusOwners: { [ScoringFamily.HEAD_TO_HEAD]: gameStatusOwner, [ScoringFamily.STROKE_PLAY]: gameStatusOwner, [ScoringFamily.FINISH_POSITION]: null },
-    slots: { findBySportEvents: slotsOf },
+    slots: { findSlots: slotsOf },
     contests: { findSquaresOnGames: squaresOn },
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
-    fieldGames: { findResultsOfGames, findStandingsOfRows, findRoundGames },
+    fieldGames: { findSideResults, findStandingsOfRows, findRoundGamesInSlots },
     strokePlay: { correctRound, writePlace },
     raceResults: { correctResult },
     seasons: { findScheduleStates, findSlotStartTargets },
@@ -193,7 +193,7 @@ function setup() {
     eventFacts: { writeFacts: writeEventFacts },
     leagueEventsSync: { seasonSyncOf },
     jobs: { enqueueAll },
-    boxScores: { findGameStats },
+    boxScores: { findStats },
     boxScoreStats: { writeStat, boxScoreProviderOf },
     // league-1 reads BALLDONTLIE for its roster sync and nothing for its field or events syncs; any other league reads nothing.
     sportLeagues: { findById: jest.fn(async (id: string) => buildSportLeague({ id, syncProviders: id === 'league-1' ? [{ syncKind: ProviderSyncKind.ROSTER, mapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }] : [] })) },
@@ -278,7 +278,7 @@ function setup() {
     ...base, subjectId: 'valuation-1', fact,
     where: { subject: AdminOverrideSubject.SLOT_VALUATION, sportEventId: EVENT_ID, sportEventParticipantId: FIELD_ROW.id, seasonSlotId: 'slot-1', valuationId: 'valuation-1' },
   });
-  return { accesses, atPoll, findWeekPolls, writeWeekPoll, atStat, findGameStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStartTargets, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, findRoundGames, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
+  return { accesses, atPoll, findWeekPolls, writeWeekPoll, atStat, findStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStartTargets, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, findRoundGamesInSlots, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findSideResults, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -489,8 +489,8 @@ describe('a Game\'s status, for the override actions (#3284)', () => {
     await expect(status.read(atGameStatus('no-such-game'))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });
 
-  it('reads a field round\'s FIELD Game status beside the bracket\'s, from the event\'s round Games in the same read, and settles by the round\'s slot (#3700)', async () => {
-    const { accesses, atGameStatus, findBySportEvents, findRoundGames } = setup();
+  it('reads a field round\'s FIELD Game status beside the bracket\'s, asked for by its Game id, and settles by the round\'s slot (#3700)', async () => {
+    const { accesses, atGameStatus, findBySportEvents, findRoundGamesInSlots } = setup();
     const status = accesses[AdminOverrideFact.GAME_STATUS];
     const round = atGameStatus('field-game-4', { id: 'override-round' });
 
@@ -502,7 +502,7 @@ describe('a Game\'s status, for the override actions (#3284)', () => {
     expect(await (await status.read(round)).settledSlot()).toBeNull();
     expect([...settled]).toEqual([['override-round', null]]);
     expect(findBySportEvents.mock.calls[0]).toEqual([[EVENT_ID]]);
-    expect(findRoundGames.mock.calls[0]).toEqual([[EVENT_ID]]);
+    expect(findRoundGamesInSlots.mock.calls[0]).toEqual([[atGameStatus().subjectId, 'field-game-4']]);
     expect(await status.readValues([])).toEqual(new Map());
   });
 
@@ -629,16 +629,16 @@ describe('a player\'s box score stat, for the override actions (#3284)', () => {
     expect((await stats.read(atStat(SportStat.REBOUNDS))).value).toBeNull();
   });
 
-  it('reads many stats by override id with one read of their Games\' stat rows, and reads nothing for none', async () => {
-    const { accesses, atStat, findGameStats } = setup();
+  it('reads many stats by override id with one read of the stats named, and reads nothing for none', async () => {
+    const { accesses, atStat, findStats } = setup();
     const stats = accesses[AdminOverrideFact.GAME_PLAYER_STAT];
 
     const values = await stats.readValues([atStat(), atStat(SportStat.ASSISTS, { id: 'override-2' })]);
 
     expect([...values]).toEqual([['override-1', 12], ['override-2', null]]);
-    expect(findGameStats).toHaveBeenCalledTimes(1);
+    expect(findStats).toHaveBeenCalledTimes(1);
     await expect(stats.readValues([])).resolves.toEqual(new Map());
-    expect(findGameStats).toHaveBeenCalledTimes(1);
+    expect(findStats).toHaveBeenCalledTimes(1);
   });
 
   it('answers the Game\'s own Season slot as the one a stat\'s write leaves settled, for one override and for many', async () => {
@@ -685,17 +685,17 @@ describe('a golfer\'s round, for the override actions (#3284)', () => {
   });
 
   it('reads many rounds by override id in one read of their Games\' side results, and fails naming an override whose side has no result', async () => {
-    const { accesses, atRound, findResultsOfGames } = setup();
+    const { accesses, atRound, findSideResults } = setup();
     const rounds = accesses[AdminOverrideFact.STROKE_PLAY_ROUND];
 
     const values = await rounds.readValues([atRound(1), atRound(2, { id: 'override-2' })]);
 
     expect([...values]).toEqual([['override-1', { strokes: 70, scoreToPar: -2, thru: 18, status: GameSideStatus.FINISHED }], ['override-2', null]]);
-    expect(findResultsOfGames.mock.calls).toEqual([[[FIELD_GAME_ID]]]);
+    expect(findSideResults.mock.calls).toEqual([[[{ gameId: FIELD_GAME_ID, sideNumber: 1 }, { gameId: FIELD_GAME_ID, sideNumber: 2 }]]]);
     await expect(rounds.readValues([atRound(9)])).rejects.toThrow('Override override-1 names side 9');
     // No overrides, no read: the two calls are the two reads above.
     await expect(rounds.readValues([])).resolves.toEqual(new Map());
-    expect(findResultsOfGames.mock.calls).toHaveLength(2);
+    expect(findSideResults.mock.calls).toHaveLength(2);
   });
 
   it('writes a round back through the stroke-play results\' one round correction, clears a removed fill\'s round there with a null, and writes the feed\'s held round there as the feed\'s, or waits on the scores sync', async () => {

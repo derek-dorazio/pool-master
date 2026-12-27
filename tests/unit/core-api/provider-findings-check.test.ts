@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, type BackgroundJob, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, MatchStatus, OVERDUE_AFTER_MS, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
@@ -90,7 +90,8 @@ function checkOf(options: {
   /** The covered slots whose play is over and which have not settled: by default none. */
   awaitingSettle?: CoveredSlotAwaitingSettleView[];
   /** The open failed jobs the Findings read gives for the settle job type: by default none. */
-  openFailures?: BackgroundJob[];
+  /** The slots whose settle job failed for good and is still open. */
+  openSettleFailures?: string[];
   /** The leagues' Seasons not ended: by default one per league running a year past NOW. */
   seasons?: SeasonSpanView[];
   /** How many findings each raise opens: by default as many as it raises. */
@@ -133,7 +134,7 @@ function checkOf(options: {
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
     findCompletedFieldEvents: jest.fn(async () => options.completedFieldEvents ?? []),
   };
-  const failedJobs = { findOpenFailedOfTypes: jest.fn(async (_types: readonly BackgroundJobType[]) => options.openFailures ?? []) };
+  const failedJobs = { findSubjectsWithOpenFailure: jest.fn(async (_type: BackgroundJobType, subjects: { kind: BackgroundJobSubjectKind; ids: readonly string[] }) => new Set(subjects.ids.filter((id) => (options.openSettleFailures ?? []).includes(id)))) };
   const check = new ProviderFindingsCheck({
     failedJobs,
     sportLeagues: { findEventSynced: jest.fn(async () => options.leagues) },
@@ -756,22 +757,14 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', providerRowOf(nfl.eventsMapping), []);
     });
 
-    /** The slot's settle job, failed for good and still open on Findings. */
-    function failedSettle(seasonSlotId: string): BackgroundJob {
-      return {
-        id: randomUUID(), type: BackgroundJobType.SETTLE_SLOT_CONTESTS, payload: { seasonSlotId }, status: BackgroundJobStatus.FAILED, runAt: NOW, attempts: 3,
-        trigger: JobTrigger.SYSTEM, createdAt: NOW, completedAt: NOW, subject: { kind: BackgroundJobSubjectKind.SEASON_SLOT, id: seasonSlotId },
-      };
-    }
-
     it('stands down for a slot whose settle job failed for good and is still open, resolving the finding it raised before, so Findings shows the slot once as the failed job; other slots are judged as before (#3546)', async () => {
       const nfl = league();
       const [failed, other] = [finishedWeek(nfl.id, SETTLE_DUE + minutes(1)), finishedWeek(nfl.id, SETTLE_DUE + minutes(1))];
-      const { run, findings, failedJobs } = checkOf({ leagues: [nfl], awaitingSettle: [failed, other], openFailures: [failedSettle(failed.seasonSlotId)] });
+      const { run, findings, failedJobs } = checkOf({ leagues: [nfl], awaitingSettle: [failed, other], openSettleFailures: [failed.seasonSlotId] });
 
       await run();
 
-      expect(failedJobs.findOpenFailedOfTypes).toHaveBeenCalledWith([BackgroundJobType.SETTLE_SLOT_CONTESTS]);
+      expect(failedJobs.findSubjectsWithOpenFailure).toHaveBeenCalledWith(BackgroundJobType.SETTLE_SLOT_CONTESTS, { kind: BackgroundJobSubjectKind.SEASON_SLOT, ids: [failed.seasonSlotId, other.seasonSlotId] });
       expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED').map((raise) => raise.seasonSlotId)).toEqual([other.seasonSlotId]);
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', providerRowOf(nfl.eventsMapping), [other.seasonSlotId]);
     });
@@ -781,7 +774,7 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(failedJobs.findOpenFailedOfTypes).not.toHaveBeenCalled();
+      expect(failedJobs.findSubjectsWithOpenFailure).not.toHaveBeenCalled();
     });
 
     it('judges a stroke-play slot by the feed\'s final, not by its rounds, so a tournament the feed called final a wait ago is raised and one it has not called final is not', async () => {
