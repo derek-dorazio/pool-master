@@ -647,7 +647,7 @@ export class ContestSettlementService {
           tiebreaker: configuration?.tiebreaker ?? null,
         });
         const asOf = resolveContestStandingAsOf(participants, settleAt);
-        const heldBy = new Map(submitted.map((entry) => [entry.id, entry.picks]));
+        const inField = picks.inField.get(sportEventId);
         const outsideField = picks.outsideField.get(sportEventId);
         frozen.push(...rankedEntries.map((entry) => ({
           contestId: contest.id,
@@ -664,7 +664,7 @@ export class ContestSettlementService {
           survivor: null,
           rosterPicks: {
             pool: scoring.rosterPickPool,
-            picks: settledRosterPicksOf([...(heldBy.get(entry.entryId) ?? []), ...(outsideField?.get(entry.entryId) ?? [])], entry),
+            picks: settledRosterPicksOf([...picksHeldBy(entry.entryId, inField), ...picksHeldBy(entry.entryId, outsideField)], entry),
           },
         })));
         // A field contest scores no games, so it counts none.
@@ -1017,6 +1017,11 @@ function settledRosterPicksOf(held: readonly { id: string }[], standing: Pick<Co
     if (scored === undefined || scoredValue === null) return { pickId, result: RosterPickResult.NOT_SCORED, scoredValue: null };
     return { pickId, result: scored.isCounting ? RosterPickResult.COUNTED : RosterPickResult.DROPPED, scoredValue };
   });
+}
+
+/** The picks an entry holds among an event's, by entry; none when it holds none there. */
+function picksHeldBy(entryId: string, byEntry: ReadonlyMap<string, readonly { id: string }[]> | undefined): readonly { id: string }[] {
+  return byEntry?.get(entryId) ?? [];
 }
 
 /** The event a covered slot of the run's contest is played in, read once for the run. */

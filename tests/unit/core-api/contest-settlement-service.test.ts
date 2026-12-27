@@ -85,7 +85,7 @@ function golfer(sportEventParticipantId: string, eventScoreToPar: number) {
   };
 }
 
-function pick(id: string, entryId: string, sportEventId: string, sportEventParticipantId: string) {
+function pick(id: string, entryId: string, sportEventId: string, sportEventParticipantId: string | null) {
   return { id, entryId, sportEventId, sportEventParticipantId, pickedAt: new Date('2026-04-01T12:00:00.000Z'), slot: undefined };
 }
 
@@ -442,6 +442,20 @@ describe('ContestSettlementService.settleContest — a field contest on one even
       picks: Object.entries(values).map(([pickId, scoredValue]) => ({ pickId, result: pickId === counted ? RosterPickResult.COUNTED : RosterPickResult.DROPPED, scoredValue })),
     });
     expect(written.totalScore).toBe(values[counted]);
+  });
+
+  it('saves NOT_SCORED with no value for a held Season team with no row in the event\'s field, beside the golfer that counted (#3970)', async () => {
+    const w = world();
+    w.picks.push(pick('pick-a-out', 'entry-a', MASTERS, null));
+    w.finish(SLOT);
+
+    await settle(w);
+
+    const written = expectDefined(expectDefined(w.eventStandingWrites.mock.calls[0])[2].find((row) => row.contestEntryId === 'entry-a'));
+    expect(written.rosterPicks?.picks).toEqual([
+      { pickId: 'pick-a-m', result: RosterPickResult.COUNTED, scoredValue: -6 },
+      { pickId: 'pick-a-out', result: RosterPickResult.NOT_SCORED, scoredValue: null },
+    ]);
   });
 
   it('leaves a Clutch Card live, freezing nothing, while a Game of its finished slot waits on its final box score, and says when to look again', async () => {
