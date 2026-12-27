@@ -60,7 +60,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
   const service = calledVia(new SlotResettleService({
     years,
-    slots: { findBySportEvents: async () => [slot] },
+    slots: { findSlots: async (asked) => [slot].filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId)), findSlotWithMatchStatuses: async (key) => (key.sportEventId === slot.sportEventId && key.seasonSlotId === slot.seasonSlotId ? slot : null) },
     sportEvents: { findById: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
     notices,
     resettles,

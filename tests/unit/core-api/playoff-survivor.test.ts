@@ -16,7 +16,7 @@
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -137,7 +137,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,

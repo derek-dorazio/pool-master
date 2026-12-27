@@ -34,9 +34,10 @@ import { disconnectPlanPrisma } from './index-plan-database';
 import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 // #218 — the squad-owner invitation ACCEPT route lives here. It was missing from this harness,
 // so no integration test could exercise the only flow that produces a squad co-owner.
-import { buildAdapters, type Adapters } from '../../packages/core-api/src/composition/adapters';
+import { buildAdapters } from '../../packages/core-api/src/composition/adapters';
 import type { ContestEntryPickService } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { composeApp } from '../../packages/core-api/src/composition/app';
+import { buildOwners, type Owners } from '../../packages/core-api/src/composition/owners';
 import { buildAdminOverrideOffers,
   buildAccountServices,
   buildBackgroundJobQueue,
@@ -62,6 +63,7 @@ import { buildAdminOverrideOffers,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildSquaresService,
+  modulePorts,
 } from '../../packages/core-api/src/composition/services';
 import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
@@ -225,11 +227,20 @@ export const integrationEventFieldCache = createEventFieldCache();
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {
-  return buildAdminOverrideOffers(integrationAdapters(prisma), () => new Date());
+  return buildAdminOverrideOffers(integrationAdapters(prisma), integrationOwners(prisma), () => new Date());
 }
 
-export function integrationAdapters(prisma: AppDatabase = getAppPrisma()): Adapters {
-  return buildAdapters(prisma, { leagueMembershipCache });
+/** Each kind of data that has its one owner (#3975), over the test database, as index.ts builds them. */
+export function integrationOwners(prisma: AppDatabase = getAppPrisma()): Owners {
+  return buildOwners(prisma);
+}
+
+/**
+ * What a module factory is handed over the test database, as the composition root hands it
+ * (`modulePorts`): the ports with no owner builder yet, and the owners' named readers and writers.
+ */
+export function integrationAdapters(prisma: AppDatabase = getAppPrisma()) {
+  return modulePorts(buildAdapters(prisma, { leagueMembershipCache }), integrationOwners(prisma));
 }
 
 /**
@@ -393,7 +404,7 @@ export function integrationPredictionService(prisma: AppDatabase, wiring: Integr
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
   // As its entry points call it (#3414): a member's pick requests, and the void jobs in their unit of work, where a void takes its event's lock (#3113).
-  return calledVia(buildPredictionService(adapters, {
+  return calledVia(buildPredictionService(adapters, integrationOwners(prisma), {
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,
@@ -477,13 +488,13 @@ export function integrationChampionship(prisma: AppDatabase = getAppPrisma()): C
 }
 
 /** The event page service, as index.ts wires it. */
-export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adapters: Adapters = integrationAdapters(prisma)): EventPageService {
+export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adapters: ReturnType<typeof integrationAdapters> = integrationAdapters(prisma)): EventPageService {
   return createEventPageService({
     now: () => new Date(),
     pages: adapters.eventPages,
     openingReader: () => createContestOpeningReader(integrationAdapters(prisma)),
     clutchCardOffering: adapters.clutchCardOfferings,
-    polls: adapters.pollRanks,
+    pollSizes: adapters.leaguePollSizes,
     scoringProfiles: adapters.platformScoringProfiles,
   });
 }
@@ -761,7 +772,7 @@ export function integrationSyncFindings(
   const adapters = integrationAdapters(prisma);
   const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: testCurrentJobStart });
   return buildProviderSyncFindingService(adapters, {
-    offers: buildAdminOverrideOffers(adapters, now ?? (() => new Date())),
+    offers: buildAdminOverrideOffers(adapters, integrationOwners(prisma), now ?? (() => new Date())),
     now: now ?? (() => new Date()),
     providers,
     participants: buildParticipantService(adapters, { domainEvents: testDomainEvents(), now: () => new Date() }),
@@ -875,7 +886,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   const testApp = bareTestFastify();
   const now = (): Date => new Date();
   const adapters = integrationAdapters(prisma);
-  const parts = composeApp(testApp, adapters, {
+  const parts = composeApp(testApp, adapters, integrationOwners(prisma), {
     prisma,
     now,
     env: process.env,

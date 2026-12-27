@@ -70,7 +70,7 @@ function entry({ isTest = false, fed = !isTest, stored = true, consequence = NOT
     fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
     overrides,
     entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
-    eventRounds: { findBySportEvent: async () => [ROUND_ONE] },
+    eventRounds: { findByNumber: async (_sportEventId, roundNumber) => (roundNumber === ROUND_ONE.roundNumber ? ROUND_ONE : null) },
     consequences: settled.consequences,
     now: () => NOW,
   });

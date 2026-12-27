@@ -5,7 +5,7 @@
  * `@ts-expect-error` line makes that check fail.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { RepositoryClient, RepositoryTransactionClient } from '../../../packages/core-api/src/core/repository-client';
+import type { OwnedClient, RepositoryClient, RepositoryTransactionClient } from '../../../packages/core-api/src/core/repository-client';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 
 describe('RepositoryClient', () => {
@@ -53,6 +53,13 @@ describe('RepositoryClient', () => {
     // @ts-expect-error Only the client `unitOfWorkClient` makes is the app's client.
     const unguarded = (plain: PrismaClient): RepositoryClient => plain;
     expect(unguarded).toBeInstanceOf(Function);
+  });
+
+  it('refuses at compile time a plain Prisma client as an owner\'s narrowed client too, and takes the app\'s full client with no cast', () => {
+    // @ts-expect-error The narrowed client keeps the mark only `unitOfWorkClient` gives.
+    const unguarded = (plain: PrismaClient): OwnedClient<'SportEvent'> => plain;
+    const whole = (client: AppDatabase): OwnedClient<'SportEvent'> => client;
+    expect([unguarded, whole]).toHaveLength(2);
   });
 
   it('takes the app\'s full client and a full transaction client with no cast, and keeps each query\'s result type in both $transaction forms', () => {

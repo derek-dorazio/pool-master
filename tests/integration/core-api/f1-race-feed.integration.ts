@@ -41,7 +41,7 @@ import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/co
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
-import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { expectDefined } from '../../support/expect-defined';
 import { beginClosingYearOf } from '../../support/championship-years';
 

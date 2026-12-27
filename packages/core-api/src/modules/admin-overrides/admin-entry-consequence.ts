@@ -8,7 +8,7 @@
  * Which slot a change leaves settled behind is the writer's own rule (`settledSlotsOf`, 18.B); the
  * entry asks it under its lock, before it writes, and reads the queued Re-settle after.
  */
-import type { SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
 import { AdminEntryReach, ProviderSyncFindingKind, SportEventStatus, type AutomaticResettle, type ContestReach, type QueuedResettle } from '@poolmaster/shared/domain';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -141,6 +141,6 @@ export class AdminEntryConsequences {
 }
 
 /** Each slot once, in the order found. */
-function uniqueSlots(slots: readonly SlotStatusState[]): SlotStatusState[] {
+function uniqueSlots(slots: readonly EventSlotState[]): EventSlotState[] {
   return slots.filter((slot, index) => slots.findIndex((each) => each.seasonSlotId === slot.seasonSlotId) === index);
 }

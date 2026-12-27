@@ -27,7 +27,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ScopeLocks, SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { ScopeLocks, SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import {
   MatchStatus,
   ProviderSyncFindingKind,
@@ -65,7 +65,7 @@ export interface SlotTiebreakerServiceDeps {
 }
 
 /** One of a slot's Games as the slot dialog offers it. */
-export interface SlotTiebreakerOption extends SlotTiebreakerGame {
+export interface SlotTiebreakerOption extends SlotTiebreakerChoiceGame {
   /** Whether a root admin can choose it now: the rule could, and it has not started. */
   choosable: boolean;
 }
@@ -75,7 +75,7 @@ export interface SlotTiebreakerView {
   seasonSlotId: string;
   tiebreakerGameId: string | null;
   /** Set while a root admin's choice stands. */
-  chosen: SlotTiebreakerState['chosen'];
+  chosen: SlotTiebreakerChoice['chosen'];
   /** Whether it can be changed: the slot's lock has not passed, and no game is chosen yet or the chosen one has not started. */
   editable: boolean;
   games: SlotTiebreakerOption[];
@@ -173,9 +173,8 @@ export class SlotTiebreakerService {
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     await requireYearOpen(this.deps.years, { sportEventId });
     const now = this.now();
-    const slots = await this.deps.slots.findBySportEvents([sportEventId]);
-    const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
-    if (slot === undefined) {
+    const slot = await this.deps.slots.findChoice(sportEventId, seasonSlotId);
+    if (slot === null) {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }
     const game = slot.games.find((each) => each.id === gameId);
@@ -246,11 +245,11 @@ type RuleWrite = SlotTiebreakerRuleWrite & Followed & {
 };
 
 /** The slot's game replaced by `game`. */
-function gameChange(slot: SlotTiebreakerState, game: SlotTiebreakerGame): SlotTiebreakerGameChange {
+function gameChange(slot: SlotTiebreakerChoice, game: SlotTiebreakerChoiceGame): SlotTiebreakerGameChange {
   return { seasonSlotId: slot.seasonSlotId, tiebreakerGameId: game.id };
 }
 
-function viewOf(slot: SlotTiebreakerState, now: Date, yearClosed: boolean): SlotTiebreakerView {
+function viewOf(slot: SlotTiebreakerChoice, now: Date, yearClosed: boolean): SlotTiebreakerView {
   const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
   const editable = !yearClosed && !isLocked(slot, now) && (current === null || !hasTiebreakerGameStarted(current, now));
   return {

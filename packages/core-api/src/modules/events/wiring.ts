@@ -36,6 +36,7 @@ import { RaceResultService } from '../scoring-families/finish-position/race-resu
 import { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
 import { eventStoresRaceResults } from '../scoring-families/race-results';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { SportLeagueService, type SportDataProviderLookup } from '../sport-catalog/sport-league-service';
 import { NO_PROVIDERS } from '../ingestion/provider-lookup';
 import { EventLifecycleService, type EventLifecycleContestDeps, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
@@ -75,9 +76,10 @@ import type {
   PlatformTierProfileRepository,
   PlayerRatingRepository,
   PlayerTierSetRepository,
-  PollRankReader,
-  PollRankWriter,
+  WeekPollReader,
+  WeekPollWriter,
   ProviderRemapRepository,
+  ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
@@ -123,8 +125,13 @@ export interface EventPorts {
   readonly platformTierProfiles: PlatformTierProfileRepository;
   readonly playerRatings: PlayerRatingRepository;
   readonly playerTierSets: PlayerTierSetRepository;
-  readonly pollRanks: PollRankReader;
-  readonly pollRankWriter: PollRankWriter;
+  /** How many teams a league's weekly poll ranks (#3975), joined from the sport catalog's and the providers' answers. */
+  readonly leaguePollSizes: LeaguePollSizes;
+  /** The events owner's stored week polls and their one writer (#3975). */
+  readonly weekPolls: WeekPollReader;
+  readonly weekPollWriter: WeekPollWriter;
+  /** The providers' owner's answer of how many teams a provider league's poll ranks, for the provider switch gate. */
+  readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
   readonly providerRemap: ProviderRemapRepository;
   readonly providerSyncFindings: ProviderSyncFindingRepository;
   readonly slotStatuses: SlotStatusRepository;
@@ -410,7 +417,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRankWriter' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -650,8 +657,10 @@ export function createSportEventServices(
     weekPollFills: new WeekPollFillService({
       years: ports.championshipYears,
       seasons: ports.sportLeagueSeasons,
-      polls: ports.pollRanks,
-      writer: ports.pollRankWriter,
+      pollSizes: ports.leaguePollSizes,
+      polls: ports.weekPolls,
+      writer: ports.weekPollWriter,
+      rankedContests: ports.contests,
       participants: ports.participants,
       sportEvents: events,
       overrides: ports.adminOverrides,
@@ -668,7 +677,7 @@ export function createSportEventServices(
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */
 function buildSportLeagueService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'contests' | 'platformTierProfiles' | 'providerRemap' | 'providerSettings' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
@@ -695,7 +704,8 @@ function buildSportLeagueService(
     platformLockProfiles: ports.platformLockProfiles,
     findings: ports.providerSyncFindings,
     remapRuns: ports.providerRemap,
-    polls: ports.pollRanks,
+    rankedContests: ports.contests,
+    providerPollSizes: ports.providerSettings,
     overrides: ports.adminOverrides,
     clutchCards: ports.clutchCardOfferings,
     logger,

@@ -7,7 +7,7 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ChampionshipYearRepository, SlotStatusState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ChampionshipYearRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -46,7 +46,7 @@ export interface OverrideOfferInput {
    * answer it by (the override's own read, `AdminOverrideFactState.settledSlot`, by the same rule);
    * otherwise the fact's `settledSlotsOf` answers it, with the other rows of its fact.
    */
-  settledSlot?: () => Promise<SlotStatusState | null>;
+  settledSlot?: () => Promise<EventSlotState | null>;
 }
 
 /** What one override offers now. */
@@ -59,7 +59,7 @@ export interface OverrideOffer {
    */
   yearClosed: boolean;
   /** The settled slot a change to its value leaves behind; null where none is, or no offered action changes the value. */
-  settledSlot: SlotStatusState | null;
+  settledSlot: EventSlotState | null;
 }
 
 export interface AdminOverrideOffersDeps {
@@ -154,7 +154,7 @@ export class AdminOverrideOffers {
     const offered = rows.map(({ override, value, fillReplacedOpen, settledSlot }) => ({ override, settledSlot, actions: this.actionsOf(override, value, fillReplacedOpen, isStanding) }));
     // The settled slot of each override offering a change of its value, one fact at a time.
     const changing = offered.filter(({ actions }) => actions.some((action) => VALUE_CHANGING_ACTIONS.has(action)));
-    const settled = new Map<string, SlotStatusState | null>();
+    const settled = new Map<string, EventSlotState | null>();
     for (const { override, settledSlot } of changing) if (settledSlot !== undefined) settled.set(override.id, await settledSlot());
     const asked = changing.flatMap(({ override, settledSlot }) => (settledSlot === undefined ? [override] : []));
     for (const [id, slot] of await eachFactRead(asked, (fact, ofFact) => this.deps.facts[fact].settledSlotsOf(ofFact))) settled.set(id, slot);

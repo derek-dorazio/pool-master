@@ -47,6 +47,8 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes' }]])),
     findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),
     findGameStats: () => Promise.resolve(rows),
+    findPlayerLine: () => Promise.reject(new Error('The feed sync reads whole Games')),
+    findStats: () => Promise.reject(new Error('The feed sync reads whole Games')),
     replaceGameStats: (input) => { rows = input.rows.map((row, index) => ({ ...row, id: `stat-row-${String(index)}` })); return Promise.resolve(); },
     emptyStatValue: () => Promise.reject(new Error('The feed sync empties no stat')),
     findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),

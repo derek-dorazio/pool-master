@@ -29,7 +29,7 @@ export interface GolfRoundEntryDeps {
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** The event's rounds: the Season slot the golfer's round is played in. */
-  eventRounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+  eventRounds: Pick<SportEventRoundRepository, 'findByNumber'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
   consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'>;
   now: Clock;
@@ -62,6 +62,7 @@ export class GolfRoundEntry {
 
     // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.STROKE_PLAY_ROUND], { sportEventId });
+    // The event's results, not this round alone: the round's write totals the event from the same remembered read.
     const before = (await this.deps.fieldGames.findResults(sportEventId))
       .find((result) => result.sportEventParticipantId === sportEventParticipantId && result.roundNumber === roundNumber);
     const stored: StrokePlayRound | null = before === undefined || before.score === null || before.scoreToPar === null
@@ -92,11 +93,11 @@ export class GolfRoundEntry {
     }
     // The round's slot, as the round's write raises a settled change by: none for a round the
     // event does not have, which the write refuses (ROUND_BEYOND_SCHEDULE).
-    const eventRound = (await this.deps.eventRounds.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber);
-    const prepared = await this.deps.consequences.beforeWrite(eventRound === undefined ? [] : [{ sportEventId, seasonSlotIds: [eventRound.slot.seasonSlotId], changedGames: [] }]);
+    const eventRound = await this.deps.eventRounds.findByNumber(sportEventId, roundNumber);
+    const prepared = await this.deps.consequences.beforeWrite(eventRound === null ? [] : [{ sportEventId, seasonSlotIds: [eventRound.slot.seasonSlotId], changedGames: [] }]);
 
     // The round and its settled slots, read above under the event's lock, go down to the write, which reads neither again (#3731).
-    const { sideResultId } = await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source, eventRound === undefined ? undefined : { round: eventRound, settled: prepared.settled });
+    const { sideResultId } = await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source, eventRound === null ? undefined : { round: eventRound, settled: prepared.settled });
     // The round's side result as the write left it, which the write answers: a free row is deleted and
     // inserted again (only a row an override holds keeps its id), and the write makes one where the golfer had none.
     if (sideResultId === null) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);

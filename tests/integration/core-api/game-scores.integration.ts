@@ -2833,14 +2833,13 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(overrides().find(randomUUID())).resolves.toBeNull();
   });
 
-  it('names a Game\'s side results by side number (findSideResultIds), and none for a Game with no side result', async () => {
-    const { first } = await gamesWithSides();
+  it('answers the id of one side\'s result in the Game (findSideResultId), and null for a side number it has no result for and for no such Game', async () => {
+    const { first, second } = await gamesWithSides();
     const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
-    const found = await games.findSideResultIds(first.id);
-
-    expect([...found].sort((a, b) => a.sideNumber - b.sideNumber)).toEqual(first.sideResultIds.map((id, index) => ({ sideNumber: index + 1, id })));
-    await expect(games.findSideResultIds(randomUUID())).resolves.toEqual([]);
+    expect(await Promise.all([games.findSideResultId(first.id, 1), games.findSideResultId(first.id, 2), games.findSideResultId(second.id, 1)])).toEqual([first.sideResultIds[0], first.sideResultIds[1], second.sideResultIds[0]]);
+    await expect(games.findSideResultId(first.id, 9)).resolves.toBeNull();
+    await expect(games.findSideResultId(randomUUID(), 1)).resolves.toBeNull();
   });
 
   it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), [by-sync] with no one named and [by-admin] in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {

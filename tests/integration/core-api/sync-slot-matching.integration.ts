@@ -52,7 +52,7 @@ import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/event
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
-import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -931,10 +931,11 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
     const now = () => at;
     const weekPolls = new WeekPollSync({
       seasons: adapters.sportLeagueSeasons,
-      polls: adapters.pollRanks,
+      pollSizes: adapters.leaguePollSizes,
+      polls: adapters.weekPolls,
       schedule: { listWeekPolls: async (_league, _provider, _season, places) => places.map((place) => (ranks === null ? { place, published: false as const } : { place, published: true as const, ranks: ranks.map((externalId, index) => ({ externalId, rank: index + 1 })) })) },
       mappings: adapters.participantProviderMappings,
-      writer: adapters.pollRankWriter,
+      writer: adapters.weekPollWriter,
       overrides: adapters.adminOverrides,
       findings: integrationSyncFindings(prisma, undefined, now),
       derivations: integrationEventDerivations(prisma),

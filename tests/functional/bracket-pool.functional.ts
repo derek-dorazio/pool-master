@@ -332,6 +332,43 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [entries.bob, 31, '2'],
       [entries.cara, 15, '3'],
     ]);
+    // What settlement saved (#3969): each pick's result and round points, adding up to the entry's
+    // points; each entry's correct picks; its champion pick, the pick on the final; the final's
+    // total the tiebreakers ranked against and the 15 games counted.
+    const db = getFunctionalPrisma();
+    const savedFacts = async () => {
+      const [picks, standingsRows, slots] = await Promise.all([
+        db.contestEntryRoundMatchPrediction.findMany({ where: { contestEntry: { contestId } }, select: { id: true, contestEntryId: true, sportEventParticipantId: true, settledResult: true, settledPoints: true, settledSportEventParticipantId: true } }),
+        db.contestEntryStanding.findMany({ where: { contestId }, select: { contestEntryId: true, correctPickCount: true, bracket: { select: { championPredictionId: true } } } }),
+        db.contestSeasonSlot.findMany({ where: { contestId }, select: { tiebreakerActual: true, countedGameCount: true } }),
+      ]);
+      return {
+        entries: Object.fromEntries([entries.alice, entries.bob, entries.cara].map((entryId) => {
+          const own = picks.filter((pick) => pick.contestEntryId === entryId);
+          const standing = expectDefined(standingsRows.find((row) => row.contestEntryId === entryId));
+          return [entryId, {
+            points: own.reduce((sum, pick) => sum + (pick.settledPoints ?? 0), 0),
+            correct: own.filter((pick) => pick.settledResult === PickOutcome.CORRECT).length,
+            busted: own.filter((pick) => pick.settledResult === PickOutcome.BUSTED).length,
+            correctPickCount: standing.correctPickCount,
+            // A seat pick saves the team that filled the seat; here every pick names its team.
+            teamsSaved: own.every((pick) => pick.settledSportEventParticipantId === pick.sportEventParticipantId),
+            champion: own.find((pick) => pick.id === standing.bracket?.championPredictionId)?.sportEventParticipantId,
+          }];
+        })),
+        // The bracket's one entry slot holds them; its other rounds' slots hold none.
+        slots: slots.map((slot) => [slot.tiebreakerActual, slot.countedGameCount]).sort((left, right) => (right[0] ?? -1) - (left[0] ?? -1)),
+      };
+    };
+    const settledFacts = {
+      entries: {
+        [entries.alice]: { points: 31, correct: 14, busted: 1, correctPickCount: 14, teamsSaved: true, champion: row(1) },
+        [entries.bob]: { points: 31, correct: 14, busted: 1, correctPickCount: 14, teamsSaved: true, champion: row(1) },
+        [entries.cara]: { points: 15, correct: 9, busted: 6, correctPickCount: 9, teamsSaved: true, champion: row(2) },
+      },
+      slots: [[136, 15], [null, null], [null, null], [null, null]],
+    };
+    expect(await savedFacts()).toEqual(settledFacts);
     // A score correction after settlement moves the final's total to 130, which would level Alice
     // and Bob (both 10 away); the settled places stand.
     await win([at(4, 1), 1, 70, 60]);
@@ -352,6 +389,8 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]);
     const tied = [...[entries.alice, entries.bob].sort().map((entryId) => [entryId, 31, 'T1']), [entries.cara, 15, '3']];
     expect(await places()).toEqual(tied);
+    // The Re-settle saved the corrected final total; the picks' results stand as they were.
+    expect(await savedFacts()).toEqual({ ...settledFacts, slots: [[130, 15], [null, null], [null, null], [null, null]] });
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     // Two knockouts load and the feed sends five rounds of scores, each a load and its sync.
   }, 90_000);

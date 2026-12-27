@@ -237,6 +237,12 @@ describe('a root admin\'s call-off of a test event\'s round, and its refusals (#
     expect(errorOf(await callOff(event.id, 9, rootAdmin.headers))).toEqual([404, 'ROUND_NOT_FOUND']);
   });
 
+  it('refuses a round number past what a round can hold with a 400, never a 500 from the database', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 1 });
+
+    expect((await callOff(event.id, 3_000_000_000, rootAdmin.headers)).statusCode).toBe(400);
+  });
+
   it('refuses a race\'s round with 422 ROUND_CALL_OFF_NOT_SUPPORTED, and offers it with that refusal: a race\'s feed has no called-off round', async () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });

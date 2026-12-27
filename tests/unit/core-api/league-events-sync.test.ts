@@ -53,7 +53,7 @@ import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
-import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { NO_WEEK_POLLS } from '../../support/week-polls';
 
 /** A Season import that met no root admin's start fill (#3498). */
 const NO_START_FILLS = { flags: [], closedOverrideIds: [], met: [] };
@@ -187,6 +187,7 @@ function build(options: {
   };
   const seasons = {
     findForSync: jest.fn(async (sportLeagueId: string) => options.seasons?.get(sportLeagueId) ?? []),
+    findSeasonForSync: jest.fn(async (at: { sportLeagueId: string; sportLeagueSeasonId: string }) => (options.seasons?.get(at.sportLeagueId) ?? []).find((each) => each.id === at.sportLeagueSeasonId) ?? null),
   };
   const findings = {
     raise: mockFn<ProviderSyncFindingService['raise']>(async () => undefined),

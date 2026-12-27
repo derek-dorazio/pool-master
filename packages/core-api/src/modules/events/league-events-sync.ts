@@ -84,7 +84,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 
 export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findForSync' | 'findSeasonForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>;
   /** Whether each read Season's schedule is complete, as its feed states it (#2644), against a root admin's fill. */
   seasonScheduleStates: Pick<SeasonScheduleStateService, 'fromFeed'>;
@@ -152,8 +152,8 @@ export class LeagueEventsSync {
     const sportLeague = await this.options.sportLeagues.findById(sportLeagueId);
     const eventsMapping = sportLeague === null ? null : syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
     if (sportLeague === null || eventsMapping === null) return null;
-    const season = (await this.options.seasons.findForSync(sportLeague.id, eventsMapping.id)).find((each) => each.id === sportLeagueSeasonId);
-    if (season === undefined) return null;
+    const season = await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId }, eventsMapping.id);
+    if (season === null) return null;
     const job = season.providerSeasonId === null ? null : syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId }, {});
     return { providerCode: eventsMapping.providerCode, job };
   }
@@ -174,9 +174,8 @@ export class LeagueEventsSync {
       throw new SportEventError(`No provider syncs ${sportLeague.name}'s events.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
     }
     if (input.sportLeagueSeasonId !== undefined) {
-      const seasons = await this.options.seasons.findForSync(sportLeague.id, eventsMapping.id);
-      const season = seasons.find((each) => each.id === input.sportLeagueSeasonId);
-      if (season === undefined) {
+      const season = await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }, eventsMapping.id);
+      if (season === null) {
         throw new SportEventError(`Season ${input.sportLeagueSeasonId} is not one of ${sportLeague.name}'s.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
       }
       if (season.providerSeasonId === null) {

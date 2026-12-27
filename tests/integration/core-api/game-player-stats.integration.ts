@@ -276,6 +276,66 @@ describe('a Game\'s box score', () => {
     }
   });
 
+  /** Rushing yards and receptions of every player of the week in both Games, worth telling apart; answers the repository. */
+  async function statedInBothGames({ league, games, roster }: Awaited<ReturnType<typeof footballWeek>>) {
+    const prisma = getPrisma();
+    const stats = new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const sides = await prisma.sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: { in: games.map((game) => game.sportEventRoundMatchId) } }, select: { id: true, sportEventRoundMatchId: true } });
+    await stats.replaceGameStats({
+      sportLeagueId: league.id,
+      sportEventRoundMatchGameIds: games.map((game) => game.id),
+      rows: games.flatMap((game, gameIndex) => roster.flatMap((player, playerIndex) => [SportStat.RUSHING_YARDS, SportStat.RECEPTIONS].map((stat, statIndex) => ({
+        sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id,
+        sportEventRoundMatchSideId: expectDefined(sides.find((side) => side.sportEventRoundMatchId === game.sportEventRoundMatchId), 'side').id,
+        participantId: player.id, stat, value: gameIndex * 100 + playerIndex * 10 + statIndex,
+      })))),
+    });
+    return stats;
+  }
+
+  it('PrismaGamePlayerStatRepository.findPlayerLine answers one player\'s stats in one Game, leaving out another player\'s and the same player\'s in another Game, and none for a player with none', async () => {
+    const week = await footballWeek(2);
+    const stats = await statedInBothGames(week);
+
+    const line = await stats.findPlayerLine(week.games[1].id, week.roster[1].id);
+
+    expect(line).toHaveLength(2);
+    expect(line).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sportEventRoundMatchGameId: week.games[1].id, participantId: week.roster[1].id, stat: SportStat.RUSHING_YARDS, value: 110 }),
+      expect.objectContaining({ sportEventRoundMatchGameId: week.games[1].id, participantId: week.roster[1].id, stat: SportStat.RECEPTIONS, value: 111 }),
+    ]));
+    await expect(stats.findPlayerLine(week.games[1].id, week.chiefs.id)).resolves.toEqual([]);
+  });
+
+  it('PrismaGamePlayerStatRepository.findStats answers the stats named, each of its player in its Game, leaving out the player\'s other stats and one not stated, and none for none named', async () => {
+    const week = await footballWeek(2);
+    const stats = await statedInBothGames(week);
+    const [first, second] = week.games.map((game) => game.id);
+    const [one, two] = week.roster.map((player) => player.id);
+
+    const found = await stats.findStats([
+      { sportEventRoundMatchGameId: first, participantId: one, stat: SportStat.RECEPTIONS },
+      { sportEventRoundMatchGameId: second, participantId: two, stat: SportStat.RUSHING_YARDS },
+      { sportEventRoundMatchGameId: first, participantId: one, stat: SportStat.PASSING_YARDS },
+    ]);
+
+    expect(found.map((row) => [row.sportEventRoundMatchGameId, row.participantId, row.stat, row.value]).sort((left, right) => Number(left[3]) - Number(right[3])))
+      .toEqual([[first, one, SportStat.RECEPTIONS, 1], [second, two, SportStat.RUSHING_YARDS, 110]]);
+    await expect(stats.findStats([])).resolves.toEqual([]);
+  });
+
+  it('PrismaGamePlayerStatRepository.findStats sends the same statements for 2 stats as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (players) => {
+        const week = await footballWeek(players, [randomUUID().slice(0, 8), randomUUID().slice(0, 8)]);
+        const stats = await statedInBothGames(week);
+        return { stats, named: week.roster.map((player) => ({ sportEventRoundMatchGameId: week.games[0].id, participantId: player.id, stat: SportStat.RECEPTIONS })) };
+      },
+      call: ({ stats, named }) => stats.findStats(named),
+      rowsShown: (found) => found.length,
+    });
+  });
+
   it('writes two Games\' stat rows while a score sync updates the same Games in the other order, both finishing without a deadlock', async () => {
     const { league, games, roster } = await footballWeek(2);
     const prisma = getPrisma();

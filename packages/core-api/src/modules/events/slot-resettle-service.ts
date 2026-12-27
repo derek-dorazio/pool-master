@@ -30,7 +30,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -56,7 +56,7 @@ import {
 } from './slot-resettle-job-requests';
 
 export interface SlotResettleServiceDeps {
-  slots: Pick<SlotStatusRepository, 'findBySportEvents'>;
+  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSlotWithMatchStatuses'>;
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
   sportEvents: Pick<SportEventRepository, 'findById'>;
   resettles: ContestResettleRepository;
@@ -176,7 +176,7 @@ export class SlotResettleService {
    * slot reaches, worked out by the one function its preview and request answer with. The action
    * itself is refused in a championship year that takes no change any more, before it asks this.
    */
-  async automaticResettleOf(slot: SlotStatusState): Promise<AutomaticResettle> {
+  async automaticResettleOf(slot: EventSlotState): Promise<AutomaticResettle> {
     const { resettles } = await this.consequenceOf(slot);
     return { seasonSlotId: slot.seasonSlotId, resettles };
   }
@@ -204,7 +204,7 @@ export class SlotResettleService {
     const { of, seasonSlotId, sportEventId, requestedAt, askedAt } = payload;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
     if (await this.deps.years.isFrozen({ seasonSlotId })) return this.endUnchanged(payload, []);
-    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(sportEventId, slot)) {
+    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(slot)) {
       const now = this.now();
       if (now.getTime() < new Date(askedAt).getTime() + RESETTLE_GIVE_UP_AFTER_MS) {
         // Its next look is the slot's own job again, under the slot's key, so every correction
@@ -357,7 +357,7 @@ export class SlotResettleService {
    * same filter. The one function behind the preview and the request's answer. A Re-settle settles again what already settled, and that
    * cannot be taken back.
    */
-  private async consequenceOf(slot: SlotStatusState): Promise<SlotResettleConsequence> {
+  private async consequenceOf(slot: EventSlotState): Promise<SlotResettleConsequence> {
     return { resettles: await this.deps.resettles.countCandidates(slot, candidateFilterOf(slot)), undoable: false };
   }
 
@@ -365,15 +365,17 @@ export class SlotResettleService {
    * Whether a COMPLETED slot's games no longer complete it (#3060), by its event's scoring family:
    * the slot is being played again, and a Re-settle now would settle half its results.
    */
-  private async slotPlayedAgain(sportEventId: string, slot: { status: SeasonSlotStatus; matchStatuses: SlotStatusState['matchStatuses']; feedFinal: boolean }): Promise<boolean> {
-    if (slot.status !== SeasonSlotStatus.COMPLETED) return false;
+  private async slotPlayedAgain({ sportEventId, seasonSlotId, status }: EventSlotState): Promise<boolean> {
+    if (status !== SeasonSlotStatus.COMPLETED) return false;
+    const slot = await this.deps.slots.findSlotWithMatchStatuses({ sportEventId, seasonSlotId });
+    if (slot?.status !== SeasonSlotStatus.COMPLETED) return false;
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'SPORT_EVENT_NOT_FOUND', 404);
     return isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
   }
 
   private async requireSlot(sportEventId: string, seasonSlotId: string) {
-    const slot = (await this.deps.slots.findBySportEvents([sportEventId])).find((each) => each.seasonSlotId === seasonSlotId);
+    const [slot] = await this.deps.slots.findSlots([{ sportEventId, seasonSlotId }]);
     if (slot === undefined) {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }
