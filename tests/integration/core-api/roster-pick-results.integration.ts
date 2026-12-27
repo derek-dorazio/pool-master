@@ -218,7 +218,7 @@ describe('ContestEntrySlotStandingRepository\'s roster pick results (#3970)', ()
     await roster.score(roster.first.field, FIRST_SCORES);
     await roster.finish(roster.first.event.id);
     await roster.settle();
-    const { id: standingId, createdAt: _created, updatedAt: _updated, ...standing } = await prisma.contestEntrySlotStanding.findFirstOrThrow({ where: { contestId: roster.contest.id } });
+    const { id: standingId, ...standing } = await prisma.contestEntrySlotStanding.findFirstOrThrow({ where: { contestId: roster.contest.id }, omit: { createdAt: true, updatedAt: true } });
     const pickIds = wholeSeason
       ? (await prisma.contestEntrySeasonTeamPick.findMany({ where: { entryId: standing.contestEntryId }, select: { id: true } })).map((pick) => pick.id)
       : (await prisma.contestEntryPick.findMany({ where: { entryId: standing.contestEntryId, result: { isNot: null } }, select: { id: true } })).map((pick) => pick.id);
