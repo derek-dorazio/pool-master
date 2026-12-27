@@ -475,7 +475,7 @@ describe('SquadService', () => {
       }));
     }
 
-    function primeRepos(options: { targetRole?: 'MEMBER' | 'COMMISSIONER'; leagueMemberships?: unknown[] } = {}) {
+    function primeRepos(options: { targetRole?: 'MEMBER' | 'COMMISSIONER'; commissioners?: unknown[] } = {}) {
       const owners = squadMemberships(['commissioner-1', 'co-owner-1']);
       const target = owners[1];
 
@@ -517,9 +517,7 @@ describe('SquadService', () => {
       const leagueMembershipRepo = createLeagueMembershipRepo({
         findByLeagueAndUser: jest.fn().mockImplementation(async (_leagueId, userId) =>
           userId === 'co-owner-1' ? targetLeagueMembership : commissionerMembership),
-        findByLeague: jest.fn().mockResolvedValue(
-          options.leagueMemberships ?? [commissionerMembership, targetLeagueMembership],
-        ),
+        findCommissioners: jest.fn().mockResolvedValue(options.commissioners ?? [commissionerMembership]),
         inactivate: jest.fn().mockResolvedValue(targetLeagueMembership),
       });
 
@@ -571,7 +569,7 @@ describe('SquadService', () => {
       };
       const { service, squadMembershipRepo, leagueMembershipRepo } = primeRepos({
         targetRole: 'COMMISSIONER',
-        leagueMemberships: [commissionerOnly],
+        commissioners: [commissionerOnly],
       });
 
       // A co-owner can be the league's last commissioner while sitting on somebody else's squad.

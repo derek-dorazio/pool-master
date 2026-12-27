@@ -3,11 +3,10 @@
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
 import { randomUUID } from 'node:crypto';
-import { LeagueMembershipStatus, LeagueRole, UserStatus } from '@poolmaster/shared/domain';
+import { UserStatus } from '@poolmaster/shared/domain';
 import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { updateUser, updateUsersWhere } from '../../../packages/core-api/src/adapters/prisma-user-repository';
 import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { addMember, createLeague } from '../league-fixture';
 import { rowLocksOver } from '../../support/lock-code';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 
@@ -18,32 +17,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await cleanupTestData();
-});
-
-describe('PrismaUserRepository.findActiveByLeagues', () => {
-  it('[every-role] reads the leagues\' active members whatever their role, leaving out a removed member and another league\'s member', async () => {
-    const { league, commissioner } = await createLeague('Users');
-    const other = await createLeague('Other Users');
-    const member = await createTestUser();
-    const removed = await createTestUser();
-    await addMember(league.id, member.user.id, LeagueRole.MEMBER);
-    await addMember(league.id, removed.user.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE);
-
-    const users = await eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).findActiveByLeagues([league.id]);
-
-    expect(users.map((user) => user.id).sort()).toEqual([commissioner.id, member.user.id].sort());
-    expect(users.some((user) => user.id === other.commissioner.id)).toBe(false);
-  });
-
-  it('[named-roles] reads only the members holding a named role, leaving out a plain member', async () => {
-    const { league, commissioner } = await createLeague('Named Users');
-    const member = await createTestUser();
-    await addMember(league.id, member.user.id, LeagueRole.MEMBER);
-
-    const users = await eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).findActiveByLeagues([league.id], [LeagueRole.COMMISSIONER]);
-
-    expect(users.map((user) => user.id)).toEqual([commissioner.id]);
-  });
 });
 
 describe('PrismaUserRepository create and findByEmail', () => {

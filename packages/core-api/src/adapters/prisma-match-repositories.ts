@@ -27,6 +27,7 @@ import type {
   SportEventRoundMatchWrite,
   EventMatchCount,
   EventMatchStructures,
+  EventGames,
   GameProviderId,
   GameLock,
   FeedBracketWrite,
@@ -174,6 +175,17 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.map(toSportEventRoundMatchStructure);
   }
 
+  async findShapesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatch.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] }, NOT: FIELD_MATCH_WHERE },
+      include: MATCH_SHAPE_INCLUDE,
+      orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    return rows.map(toSportEventRoundMatchStructure);
+  }
+
   async findSchedulesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventRoundMatch.findMany({
@@ -229,6 +241,47 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       if (row.sportEventRound.eventSlot.seasonSlot.definition.matchFormat !== MatchFormat.FIELD) structures.matches.push(toSportEventRoundMatchStructure(row));
     }
     return structures;
+  }
+
+  async countWeekGamesBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, EventGames>> {
+    const ids = [...new Set(sportEventIds)];
+    const counted = new Map<string, EventGames>(ids.map((sportEventId) => [sportEventId, { bySlotDefinition: new Map(), undecidedOpeningRound: 0 }]));
+    if (ids.length === 0) return counted;
+    // Head-to-head games not cancelled, counted by round: a FIELD match is no game of a check (#2008).
+    const played: Prisma.SportEventRoundMatchWhereInput = { sportEventId: { in: ids }, status: { not: MatchStatus.CANCELLED }, NOT: FIELD_MATCH_WHERE };
+    const byRound = (where: Prisma.SportEventRoundMatchWhereInput) => this.prisma.sportEventRoundMatch.groupBy({ by: ['sportEventRoundId'], where: { ...played, ...where }, _count: { _all: true } });
+    const [games, withoutSpread, undecided] = await Promise.all([
+      byRound({}),
+      // A game's spread is on a side; one with none on either side has none yet (`matchSpread`).
+      byRound({ sides: { none: { spread: { not: null } } } }),
+      byRound({ sides: { some: { sportEventParticipantId: null } } }),
+    ]);
+    if (games.length === 0) return counted;
+    const rounds = await this.prisma.sportEventRound.findMany({
+      where: { id: { in: games.map((group) => group.sportEventRoundId) } },
+      select: { id: true, sportEventId: true, roundNumber: true, eventSlot: { select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } } },
+      relationLoadStrategy: 'join',
+    });
+    const roundsById = new Map(rounds.map((round) => [round.id, round]));
+    const countOf = (groups: readonly { sportEventRoundId: string; _count: { _all: number } }[]) => new Map(groups.map((group) => [group.sportEventRoundId, group._count._all]));
+    const spreadless = countOf(withoutSpread);
+    const undecidedOf = countOf(undecided);
+    const openingRound = new Map<string, number>();
+    for (const { sportEventRoundId } of games) {
+      const round = roundsById.get(sportEventRoundId);
+      if (round !== undefined) openingRound.set(round.sportEventId, Math.min(openingRound.get(round.sportEventId) ?? round.roundNumber, round.roundNumber));
+    }
+    for (const { sportEventRoundId, _count } of games) {
+      const round = roundsById.get(sportEventRoundId);
+      const event = round === undefined ? undefined : counted.get(round.sportEventId);
+      if (round === undefined || event === undefined) continue;
+      const slotDefinitionId = round.eventSlot.seasonSlot.sportLeagueCompetitionSlotId;
+      const sums = event.bySlotDefinition.get(slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
+      const bySlotDefinition = new Map(event.bySlotDefinition).set(slotDefinitionId, { games: sums.games + _count._all, withoutSpread: sums.withoutSpread + (spreadless.get(sportEventRoundId) ?? 0) });
+      const opening = round.roundNumber === openingRound.get(round.sportEventId) ? undecidedOf.get(sportEventRoundId) ?? 0 : 0;
+      counted.set(round.sportEventId, { bySlotDefinition, undecidedOpeningRound: event.undecidedOpeningRound + opening });
+    }
+    return counted;
   }
 
   async findMovedToSlots(sportEventRoundMatchIds: readonly string[]): Promise<Map<string, SportEventRoundSlot>> {

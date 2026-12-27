@@ -424,6 +424,12 @@ export interface PointsProfileRepository {
    * Don't use for: scoring a year or cup from the profiles it names (`findByIds`).
    */
   findForLeague(leagueId: string): Promise<PointsProfile[]>;
+  /**
+   * Whether the league can pick this one profile: a platform profile, or the league's own one it
+   * names. The check a cup settings save makes on the profile it was sent. False for an unknown id.
+   * Don't use for: the list a league picks from (`findForLeague`).
+   */
+  isPickableByLeague(leagueId: string, platformPointsProfileId: string): Promise<boolean>;
   /** Every platform profile, by code, with its places: what the root admin's Profiles page lists (#2483). */
   findPlatform(): Promise<PlatformPointsProfile[]>;
   /**

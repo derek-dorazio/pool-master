@@ -96,7 +96,7 @@ export interface LeagueServiceDeps {
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   users: UserRepository;
-  pointsProfiles: Pick<PointsProfileRepository, 'findForLeague' | 'deleteUnlessUsed' | 'findOrCreateForLeague'>;
+  pointsProfiles: Pick<PointsProfileRepository, 'isPickableByLeague' | 'deleteUnlessUsed' | 'findOrCreateForLeague'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
   contests: Pick<ContestRepository, 'countActiveByLeagues'>;
   logger?: FastifyBaseLogger;
@@ -489,8 +489,7 @@ export class LeagueService {
       return { customPoints };
     }
     if (platformPointsProfileId !== null && customPoints === null) {
-      const pickable = await this.deps.pointsProfiles.findForLeague(leagueId);
-      if (!pickable.some((profile) => profile.id === platformPointsProfileId)) {
+      if (!await this.deps.pointsProfiles.isPickableByLeague(leagueId, platformPointsProfileId)) {
         this.logger?.warn({ action: 'league.updateCupSettings.pointsProfileNotAllowed', data: { leagueId, platformPointsProfileId } }, 'Rejected a points profile the league cannot pick');
         throw new LeagueOperationError('That points profile is not one this league can pick.', 'POINTS_PROFILE_NOT_ALLOWED', 422);
       }

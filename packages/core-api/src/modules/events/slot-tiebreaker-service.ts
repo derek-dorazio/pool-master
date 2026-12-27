@@ -103,7 +103,7 @@ export class SlotTiebreakerService {
   /** Each slot of the event with its tiebreaker game and the Games it could be; none can be chosen once the event's championship year is closing or settled (#4017). */
   async listSlotTiebreakers(sportEventId: string): Promise<SlotTiebreakerView[]> {
     const now = this.now();
-    const [slots, yearClosed] = await Promise.all([this.deps.slots.findBySportEvents([sportEventId]), this.deps.years.isFrozen({ sportEventId })]);
+    const [slots, yearClosed] = await Promise.all([this.deps.slots.findChoicesByEvent(sportEventId), this.deps.years.isFrozen({ sportEventId })]);
     return slots.map((slot) => viewOf(slot, now, yearClosed));
   }
 

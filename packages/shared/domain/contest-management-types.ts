@@ -236,6 +236,12 @@ export interface ContestConfigTemplate extends DomainEntity {
   tiebreaker: ContestTiebreaker | null;
 }
 
+/**
+ * A template as its offerings read it (#3955): everything but the rules a contest made from it
+ * copies, which no offering reads. What a read answers when it is for offerings and nothing else.
+ */
+export type OfferedTemplate = Omit<ContestConfigTemplate, 'rules'>;
+
 /** A slot definition one of an event's Season slots plays (#2010): its id and kind. */
 export interface SportEventSlotDefinition {
   id: string;

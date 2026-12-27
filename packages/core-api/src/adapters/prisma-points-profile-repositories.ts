@@ -36,16 +36,26 @@ function samePlaces(left: readonly PointsProfilePlace[], right: readonly PointsP
   return left.length === right.length && left.every((row) => byPlace.get(row.place) === row.points);
 }
 
+/** The profiles a league can pick: every platform one, and the league's own one it names. */
+function pickableBy(leagueId: string) {
+  return { OR: [{ ownerLeagueId: null }, { ownerLeagueId: leagueId, leagues: { some: { id: leagueId } } }] } satisfies Prisma.PlatformPointsProfileWhereInput;
+}
+
 export class PrismaPointsProfileRepository implements PointsProfileRepository {
   constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient) {}
 
   async findForLeague(leagueId: string): Promise<PointsProfile[]> {
     const rows = await this.prisma.platformPointsProfile.findMany({
-      where: { OR: [{ ownerLeagueId: null }, { ownerLeagueId: leagueId, leagues: { some: { id: leagueId } } }] },
+      where: pickableBy(leagueId),
       orderBy: [...POINTS_PROFILE_ORDER],
       include: POINTS_PROFILE_INCLUDE,
     });
     return rows.map(toPointsProfile);
+  }
+
+  async isPickableByLeague(leagueId: string, platformPointsProfileId: string): Promise<boolean> {
+    const row = await this.prisma.platformPointsProfile.findUnique({ where: { id: platformPointsProfileId, ...pickableBy(leagueId) }, select: { id: true } });
+    return row !== null;
   }
 
   async findPlatform(): Promise<PlatformPointsProfile[]> {

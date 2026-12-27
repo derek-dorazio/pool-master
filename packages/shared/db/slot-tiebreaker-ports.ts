@@ -81,26 +81,47 @@ interface SlotTiebreakerAdminWrite {
 /** One slot's new tiebreaker game, and whether a root admin chose it. */
 export type SlotTiebreakerWrite = SlotTiebreakerRuleWrite | SlotTiebreakerAdminWrite;
 
+/** A slot and the Game its tiebreaker is guessed on. */
+export interface SlotTiebreakerGameId {
+  sportEventSlotId: string;
+  gameId: string;
+}
+
 export interface SlotTiebreakerRepository {
   /**
    * Every slot of the events with its Games, by event slot id; none for an event that covers no
    * slot. A fixed number of statements however many events (#3117). For the rule, which weighs each
    * Game's round and the slot's poll.
-   * Don't use for: a root admin's choice in one slot (`findChoice`).
+   * Don't use for: a root admin's choice in one slot (`findChoice`) or every slot's Games as
+   * they stand (`findChoicesByEvent`), or which Game each slot names now (`findTiebreakerGameIds`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
   /**
    * One slot of the event with its Games: what a root admin's choice of its tiebreaker game is
    * decided on and answers with. Null when the event does not cover it.
-   * Don't use for: the rule (`findBySportEvents`), or the game the slot holds now (`findTiebreakerGame`).
+   * Don't use for: the rule (`findBySportEvents`), every slot of the event (`findChoicesByEvent`), or
+   * the game the slot holds now (`findTiebreakerGame`).
    */
   findChoice(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerChoice | null>;
+  /**
+   * Every slot of the event with its tiebreaker game and the Games it could be, by event slot id:
+   * what the root admin's page lists.
+   * Don't use for: the rule, which also weighs rounds and the poll (`findBySportEvents`), or one slot
+   * (`findChoice`).
+   */
+  findChoicesByEvent(sportEventId: string): Promise<SlotTiebreakerChoice[]>;
   /**
    * The tiebreaker game one slot of the event holds now, and when it starts: what an email that the
    * game changed tells. Null when the slot holds none, or the event does not cover it.
    * Don't use for: the Games it could be (`findChoice`).
    */
   findTiebreakerGame(sportEventId: string, seasonSlotId: string): Promise<TiebreakerGameStart | null>;
+  /**
+   * The tiebreaker Game of each slot of the event that has one, by event slot id: which of its
+   * Games a bracket reload must keep, or clear from its slot.
+   * Don't use for: choosing a slot's tiebreaker game (`findBySportEvents`, `findChoice`).
+   */
+  findTiebreakerGameIds(sportEventId: string): Promise<SlotTiebreakerGameId[]>;
   /**
    * Writes each slot's tiebreaker game, a rule's write only while its slot still holds what the
    * rule read, and answers the writes made. `followUps` is given those writes and answers their
