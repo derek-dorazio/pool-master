@@ -5,6 +5,7 @@ import type { ContestCreateSportEventState } from '../../../packages/core-api/sr
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestCutoffKind, type ContestCutoff } from '../../../packages/core-api/src/modules/contests/entry-window';
 import type { EventGames } from '../../../packages/core-api/src/modules/contest-management/event-games';
+import { bracketMatches } from '../../support/bracket-fixtures';
 
 // What the batched coverage reads promise (#3960): the checks of every start Change event lists,
 // run side by side, are answered from one read of each kind, each check given only what it asked
@@ -38,8 +39,10 @@ function direct() {
   const polls = recordingMap((id) => id.length);
   const pools: SeasonPoolRequest[][] = [];
   const shapeReads: string[][] = [];
-  // No event here has matches: what is checked is which events are read, and when.
-  const shapesOf = new Map<string, SportEventRoundMatchStructure[]>();
+  // One match for event-a and one for event-c, as their shape: what each read answers.
+  const shapeOf = (sportEventId: string): SportEventRoundMatchStructure[] => bracketMatches(sportEventId, [{ matchNumber: 1, round: 1, home: 'home', away: 'away' }])
+    .map(({ games: _games, ...shape }) => shape);
+  const shapesOf = new Map<string, SportEventRoundMatchStructure[]>([['event-a', shapeOf('event-a')], ['event-c', shapeOf('event-c')]]);
   const cutoffs: Array<[readonly ContestCreateSportEventState[], ContestCutoff]> = [];
   const reads: CoverageCheckReads = {
     events: {
@@ -111,7 +114,8 @@ describe('batchedCoverageReads', () => {
     const both = await batched.events.findEventShapes(['event-a', 'event-c']);
 
     expect(recorded.shapeReads).toEqual([['event-a', 'event-b'], ['event-c']]);
-    expect(both).toEqual([]);
+    // The two reads' answers joined: event-a's match from the first read, event-c's from the second.
+    expect(both.map((match) => match.sportEventId)).toEqual(['event-a', 'event-c']);
     for (const read of [recorded.bracket, recorded.knockout]) {
       expect(read.calls.every((call) => call.options !== undefined)).toBe(true);
     }
