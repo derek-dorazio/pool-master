@@ -6,6 +6,7 @@ import {
   PrismaPlayerTierSetRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
+  PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
   PrismaSportEventSlotParticipantValuationRepository,
@@ -13,6 +14,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaRootAdminWriteRoute, asWriteRoute } from '../helpers';
@@ -226,6 +228,7 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
       valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
       playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
+      eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
       rounds: new PrismaSportEventRoundRepository(prisma),
       seats: new PrismaBracketSeatRepository(prisma),
     });

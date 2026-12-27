@@ -5,13 +5,14 @@
  * before its picks close.
  *
  * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
- * (`ContestOfferingsReader`, the read Create contest offers from), so the Super Bowl is told of on
+ * (`NoticeOfferingsReader`, built and checked by the steps Create contest's offerings are, #3955),
+ * so the Super Bowl is told of on
  * its own, apart from the rest of the playoffs. One email per league per slot set lists every
  * default setup covering exactly that set; C2 lists those that can open now. They go to every
  * active commissioner of every active league, for the slot sets of every sport league the league
  * favors, or every one while it favors none (#851, #2709); each league sends its own, so a commissioner of two leagues gets one from
  * each. C2 skips a league that already has a contest on that slot set. A set of week slots is told
- * of only when it holds its competition's first week (`firstWeekSlotIds`), not every week. C4 goes
+ * of only when it holds its competition's first week (`NoticeSetupsRead.firstWeekSlotIds`), not every week. C4 goes
  * to the contest's league's commissioners.
  *
  * A league whose commissioners chose the weekly digest (#851) gets neither C1 nor C2. Instead its
@@ -38,9 +39,8 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   formatPersonName,
-  type ContestConfigTemplate,
+  type OfferedTemplate,
   ContestOpeningReason,
-  ContestStatus,
   DigestEventState,
   formatParticipantCount,
   type EventPage,
@@ -167,7 +167,10 @@ export class CommissionerNotices {
    * fails this job alone.
    */
   async sendNotice(notice: CommissionerNoticeJobPayload, now: Date): Promise<BackgroundJobAnswer> {
-    const run = this.runFor(now, notice.leagueId);
+    // A C1 or C2 job reads only its own slot set's setups (#3955).
+    const run = notice.of === CommissionerNoticeOf.SLOT_SET
+      ? this.runFor(now, notice.leagueId, notice.seasonSlotIds)
+      : this.runFor(now, notice.leagueId);
     const emails = await this.sendOne(run, notice);
     return emails === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: emails, result: { emails } };
   }
@@ -186,9 +189,10 @@ export class CommissionerNotices {
     }
   }
 
-  private runFor(now: Date, leagueId: string): NoticeRun {
+  /** A league's run, about every slot set coming up, or with `seasonSlotIds` about that one set only. */
+  private runFor(now: Date, leagueId: string, seasonSlotIds?: readonly string[]): NoticeRun {
     return {
-      ...this.due.runFor(now, leagueId),
+      ...(seasonSlotIds === undefined ? this.due.runFor(now, leagueId) : this.due.runForSlotSet(now, leagueId, seasonSlotIds)),
       leagueId,
     };
   }
@@ -247,8 +251,8 @@ export class CommissionerNotices {
     const { monday, due, favorites } = found;
     const league = due.find((dueLeague) => dueLeague.id === run.leagueId);
     if (league === undefined) return 0;
-    // Only the sets this league hears about, so nothing is read for the others.
-    const upcoming = found.upcoming.filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId));
+    // The sets the league hears about, checked against their events only now that it is to be told (#3955): nothing is read for the others.
+    const upcoming = await run.checked(found.upcoming.filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId)));
     const upcomingEventIds = [...new Set(upcoming.map((set) => set.sportEventId))];
     // Every upcoming set's contests in one read, not one per set (#1255).
     const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, upcomingEventIds));
@@ -361,7 +365,7 @@ export class CommissionerNotices {
     return page ? buildEventPageUrl(this.deps.appBaseUrl, page) : null;
   }
 
-  private setupTile(template: ContestConfigTemplate, url: string): ContestSetupTile {
+  private setupTile(template: OfferedTemplate, url: string): ContestSetupTile {
     return {
       formatName: formatContestTypeName(template.contestType),
       name: template.name,
@@ -377,10 +381,9 @@ export class CommissionerNotices {
     // the last World Cup's, never the latest that started before it. None without one.
     const previous = await this.deps.sportEvents.findPreviousEditionIds(sportEvent.id);
     if (previous.length === 0) return [];
-    // Only the job's league's (#2850): a job never reads another league's contests.
-    const contests = (await this.deps.contests.findLeagueContestsOnSportEvents(leagueId, previous))
-      // A season contest that included the edition didn't make anyone its winner.
-      .filter((contest) => contest.status === ContestStatus.COMPLETED && contest.sportEventIds.length === 1);
+    // Only the job's league's (#2850), and only its completed contests on one of those events alone:
+    // a season contest that included the edition didn't make anyone its winner.
+    const contests = await this.deps.contests.findLeagueCompletedOneEventContests(leagueId, previous);
     if (contests.length === 0) return [];
     // Every contest's winners in one read, not one per contest (#1336).
     const winnersByContest = new Map<string, string[]>();

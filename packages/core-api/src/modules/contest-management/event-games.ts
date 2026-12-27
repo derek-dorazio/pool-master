@@ -14,24 +14,9 @@ import {
   type ContestScoring,
 } from '@poolmaster/shared/domain';
 
-/** An event's games of one slot definition, cancelled ones left out. */
-export interface SlotGameCounts {
-  games: number;
-  /** Those with no spread yet (#720). */
-  withoutSpread: number;
-}
-
-/** An event's games as the week-by-week checks read them: one read of every event's games answers them all, whatever each contest covers. */
-export interface EventGames {
-  /** The event's games of each slot definition it plays (`coversMatchRound` reads a game's slot definition), cancelled ones left out. */
-  bySlotDefinition: ReadonlyMap<string, SlotGameCounts>;
-  /**
-   * The games of the event's opening round, whatever a contest covers, with a team still to be
-   * decided: a pool picked round by round needs only its first round's teams known, the later
-   * rounds' come from the results (#785, #2971).
-   */
-  undecidedOpeningRound: number;
-}
+/** The counts the week-by-week checks read, as the database counts them (`countWeekGamesBySportEvents`, #3956). */
+export type { EventGames, SlotGameCounts } from '@poolmaster/shared/db';
+import type { EventGames, SlotGameCounts } from '@poolmaster/shared/db';
 
 /** What a contest covering `coverage` counts of the event's games. */
 interface EventGameCounts extends SlotGameCounts {

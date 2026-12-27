@@ -744,8 +744,14 @@ Commissioner updates category, with no plan feature, so every league's commissio
 
 Commissioner event emails (#845 C1, C2 and C4) are the third kind of clock-driven email,
 in the Commissioner updates category. C1 and C2 are about a **slot set** (#2020): the Season
-slots a default setup's offering covers, read by `ContestOfferingsReader`, the same read Create
-contest offers from. So the Super Bowl is told of on its own, apart from the rest of the playoffs,
+slots a default setup's offering covers, read by `NoticeOfferingsReader`, which builds and checks
+each offering by the same steps Create contest's `ContestOfferingsReader` uses. The sweep reads only
+the default setups starting within the next two weeks (the farthest ahead C1, C2 and the digest
+look), with their starting slots' events; a league's job reads the same of only the sport leagues
+it hears about; one notice's job reads only its own slot set (#3955). Which sets anyone is still to
+be told of (first week, start window, told already, favorites, a contest already on the set) is
+asked before any game is read: only the sets left are checked against their events' games, as
+Create contest would take them, and only those checks decide whether a C2 can go. So the Super Bowl is told of on its own, apart from the rest of the playoffs,
 in one email listing every default setup covering exactly it, named as the offerings name it
 ("Ready for contests: Super Bowl"). A slot set starts when its first slot does.
 
@@ -773,7 +779,7 @@ sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
 `PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League settings ›
 Favorite sports) hears only about its favorites; a league with none, the default, hears about
 every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
-holds its competition's first week (`firstWeekSlotIds`, on the slot's kind), so a weekly league
+holds its competition's first week (`findFirstSetUpWeekSlotIds`, on the slot's kind), so a weekly league
 hears of its season's first week only. Its subject (the slot set and league, per person; for C4,
 the contest, per person) sends each once, and a league or contest already told is skipped before its
 email is built. The slot set is its Season slot ids, sorted and without repeats (`emailSlotSet`),
