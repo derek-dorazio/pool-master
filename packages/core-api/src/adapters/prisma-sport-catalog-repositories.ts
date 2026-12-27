@@ -43,6 +43,7 @@ import type {
   SportEventParticipantView,
   FieldReadEvent,
   FieldGameResultView,
+  SportEventAtProviderId,
   SportEventLink,
   CoveredProviderEvent,
   SportEventProviderSummary,
@@ -318,6 +319,16 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return { namesPositions: positionCode !== null, offersPlayerPicks: playerPickTemplate !== null };
   }
 
+  async findEventsProviderLeagueIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>> {
+    if (sportLeagueIds.length === 0) return new Map();
+    // By the sync rows' own key (league, kind): a league whose events are not synced has no row.
+    const rows = await this.prisma.sportLeagueSyncProvider.findMany({
+      where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, syncKind: ProviderSyncKind.EVENTS },
+      select: { sportLeagueId: true, sportLeagueProviderMapping: { select: { providerLeagueId: true } } },
+    });
+    return new Map(rows.map((row) => [row.sportLeagueId, row.sportLeagueProviderMapping.providerLeagueId]));
+  }
+
   async deleteUnlessUsed(id: string): Promise<SportLeagueUses | null> {
     return forgettingReads(ReadMemoKey.sportLeague, () => this.prisma.$transaction(async (tx) => {
       // FOR UPDATE conflicts with the FOR KEY SHARE a child insert takes on the row it references:
@@ -568,6 +579,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map(toSportEvent);
   }
 
+  async findIdsAtProviderId(providerCode: ProviderCode, sportLeagueId: string, externalId: string): Promise<SportEventAtProviderId[]> {
+    const code = providerCode;
+    return this.prisma.sportEvent.findMany({
+      where: { sportLeagueSeason: { sportLeagueId }, providerMappings: { some: { provider: { code }, externalId } } },
+      select: { id: true, status: true },
+      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+    });
+  }
+
   async deleteProviderRefs(providerCode: ProviderCode, sportEventIds: readonly string[]): Promise<void> {
     const code = providerCode;
     await this.prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: { in: [...sportEventIds] }, provider: { code } } });
@@ -710,10 +730,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
       AND: [{ status: { in: [...OFFERABLE_SPORT_EVENT_STATUSES] } }, RELEASED_ONLY],
       sportLeagueSeason: { sportLeague: { sport: { sport }, isActive: true } },
     });
-  }
-
-  async findBySportLeague(sportLeagueId: string): Promise<SportEvent[]> {
-    return this.findEventsWhere({ sportLeagueSeason: { sportLeagueId } });
   }
 
   async findPlayerSetDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, now: Date): Promise<PlayerSetDueSlot[]> {
@@ -1012,45 +1028,27 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return countMap(sportEventIds, groups.map((group) => [group.sportEventId, group._count._all]));
   }
 
-  async countUntieredActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>> {
+  async countUntieredActiveParticipants(slot: ValuedSlot): Promise<number> {
     // A tierless row auto-tiering left beyond a capped last tier has a source (#1844): it is out of
     // the tiers by the league's layout, not waiting for one.
-    return this.countActiveFieldRowsWithout(slots, (slotId) => ({
-      sportEventSlotId: slotId,
+    return this.countActiveFieldRowsWithout(slot, {
+      sportEventSlotId: slot.id,
       OR: [{ sportEventSlotTierId: { not: null } }, { tierAssignedSource: { not: null } }],
-    }));
-  }
-
-  async countUnpricedActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>> {
-    return this.countActiveFieldRowsWithout(slots, (slotId) => ({ sportEventSlotId: slotId, price: { not: null } }));
-  }
-
-  /**
-   * Active field rows of each slot's event with no valuation in the slot's set matching `valued`,
-   * per slot id: one grouped read by event, so at most one slot of an event.
-   */
-  private async countActiveFieldRowsWithout(
-    slots: readonly ValuedSlot[],
-    valued: (slotId: string) => Prisma.SportEventSlotParticipantValuationWhereInput,
-  ): Promise<Map<string, number>> {
-    const slotIdByEvent = new Map(slots.map((slot) => [slot.sportEventId, slot.id]));
-    if (slotIdByEvent.size !== slots.length) {
-      throw new Error('Field rows are counted for at most one slot of an event.');
-    }
-    if (slots.length === 0) return new Map();
-    const groups = await this.prisma.sportEventParticipant.groupBy({
-      by: ['sportEventId'],
-      where: {
-        status: IN_FIELD_STATUS,
-        ...FIELD_ROWS,
-        OR: slots.map((slot) => ({ sportEventId: slot.sportEventId, valuations: { none: valued(slot.id) } })),
-      },
-      _count: { _all: true },
     });
-    return countMap(slots.map((slot) => slot.id), groups.flatMap((group): Array<[string, number]> => {
-      const slotId = slotIdByEvent.get(group.sportEventId);
-      return slotId === undefined ? [] : [[slotId, group._count._all]];
-    }));
+  }
+
+  async countUnpricedActiveParticipants(slot: ValuedSlot): Promise<number> {
+    return this.countActiveFieldRowsWithout(slot, { sportEventSlotId: slot.id, price: { not: null } });
+  }
+
+  /** Active field rows of the slot's event with no valuation in the slot's set matching `valued`: one count. */
+  private async countActiveFieldRowsWithout(
+    slot: ValuedSlot,
+    valued: Prisma.SportEventSlotParticipantValuationWhereInput,
+  ): Promise<number> {
+    return this.prisma.sportEventParticipant.count({
+      where: { sportEventId: slot.sportEventId, status: IN_FIELD_STATUS, ...FIELD_ROWS, valuations: { none: valued } },
+    });
   }
 
   async countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>> {
@@ -1154,22 +1152,17 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return { timeZone: row.sportLeagueSeason.sportLeague.timeZone, slots: row.slots.map(({ seasonSlot }) => seasonSlot) };
   }
 
-  async findEmptyTierNumbers(sportEventSlotIds: readonly string[]): Promise<Map<string, number[]>> {
-    const numbers = new Map<string, number[]>(sportEventSlotIds.map((id) => [id, []]));
-    if (sportEventSlotIds.length === 0) return numbers;
+  async findEmptyTierNumbers(sportEventSlotId: string): Promise<number[]> {
     const rows = await this.prisma.sportEventSlotTier.findMany({
       where: {
-        sportEventSlotId: { in: [...sportEventSlotIds] },
+        sportEventSlotId,
         ...FIELD_SET,
         valuations: { none: { sportEventParticipant: { status: IN_FIELD_STATUS } } },
       },
-      select: { sportEventSlotId: true, tierNumber: true },
+      select: { tierNumber: true },
       orderBy: { tierNumber: 'asc' },
     });
-    for (const row of rows) {
-      numbers.get(row.sportEventSlotId)?.push(row.tierNumber);
-    }
-    return numbers;
+    return rows.map((row) => row.tierNumber);
   }
 
   async findReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts> {

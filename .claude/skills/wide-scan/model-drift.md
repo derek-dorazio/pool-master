@@ -20,6 +20,11 @@ A fact that has a definitive home in the model, or should, but that code gets so
    table holds it, or that writes a definitive table from a reader that is not its one writer.
 5. **Re-derived on screen.** The web app working out what the API already decides
    (`rules/domain-model-conventions-rules.md` §17 *One computation per fact*).
+   That includes the web app narrowing, joining or re-sorting an API answer, and picking a row
+   by its position.
+
+A value of a finished thing (a settled contest, a crowned cup, a closed year) that a reader
+works out is the final facts scan's (`final-facts.md`); list it there.
 
 ## Step 1 — searches
 
@@ -43,6 +48,9 @@ rg -n "${EXCL[@]}" "\?\? existing|existing\?\.\w+ \?\?" $BACKEND
 
 # Web app deciding what the API decides
 rg -n "${EXCL[@]}" "Status\.[A-Z_]+ (===|!==)|\.(isOver|isStarted|isFinal|canEdit|isLocked)\b *=" clients/poolmaster/src
+
+# Web app reworking an answer: filter, sort, find or position on query data
+rg -n "${EXCL[@]}" "data\??\.\w*\.?(filter|sort|toSorted|find|reduce)\(|\.data\??\.\w+\[0\]" clients/poolmaster/src
 ```
 
 Then, for each model whose comment says `Definitive for: <concept>`, find every writer of its

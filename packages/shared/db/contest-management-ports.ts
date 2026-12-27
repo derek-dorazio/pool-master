@@ -9,6 +9,8 @@ import type {
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
+  SettledSurvivorWeekOutcome,
+  SurvivorWeekCause,
 } from '../domain';
 import { TemplateCoverageMode } from '../domain';
 
@@ -327,21 +329,56 @@ export interface ContestEntryPickWriter {
   moveDealtEntries(contestEntryIds: readonly string[], move: ContestEntryStatusMove, at: Date, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
-/** A settled entry standing, with the total its position was ranked from. */
-export interface ContestEntryStandingResult {
+/** What a settled standing holds, of the contest or of one covered slot. */
+export interface SettledStandingFacts {
   id: string;
   contestId: string;
   contestEntryId: string;
   position: number | null;
   displayPosition: string | null;
+  /** The entry's picks decided, right or wrong. */
   scoredPickCount: number;
+  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks have no result (roster contests, squares). */
+  correctPickCount: number | null;
   asOf: Date | null;
   settledAt: Date;
   /** The entry's settled total in the contest's scoring-definition unit (golf's to-par, a race's points); null while unscored. */
   totalScore: number | null;
 }
 
-export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'>;
+/** A survivor entry's settled season (#3969): the outputs only survivor's contest standing has. */
+export interface SurvivorSettledSeason {
+  weeksSurvived: number;
+  /** The covered slot of the week that put the entry out; null for an entry still in at the end. */
+  outContestSeasonSlotId: string | null;
+}
+
+/** A survivor entry's settled week (#3969): the outputs only survivor's slot standing has. */
+export interface SurvivorSettledWeek {
+  outcome: SettledSurvivorWeekOutcome;
+  cause: SurvivorWeekCause;
+  /** The lives the entry had lost by the end of the week, this week's included. */
+  livesLost: number;
+}
+
+/** A settled entry standing, with the total its position was ranked from. */
+export type ContestEntryStandingResult = SettledStandingFacts;
+
+/**
+ * A settled entry standing as settlement writes it, with survivor's own season outputs (null in
+ * every other format), saved in their own row beside it. No standings read returns them: a read
+ * that needs them is its own named call (#3964 slice 3).
+ */
+export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'> & {
+  survivor: SurvivorSettledSeason | null;
+  /** A bracket entry's champion pick; null in every other format, and for an entry with no pick on the final. */
+  bracket: BracketSettledSeason | null;
+};
+
+/** A bracket entry's settled champion pick (#3969): which of its picks is on the bracket's final. */
+export interface BracketSettledSeason {
+  championPredictionId: string;
+}
 
 /** An entry that finished first in its contest, named as the contest's standings name it. */
 export interface ContestWinner {
@@ -370,7 +407,11 @@ export interface ContestEntryStandingRepository {
   /**
    * The contest's standings, one per entry, written all or none (#1172): an entry's standing is
    * created, or updated in place when it differs from the stored one, and an unchanged one is
-   * not written. Every write is of `contestId`.
+   * not written. Every write is of `contestId`. Survivor's season rows and a bracket's champion
+   * rows (#3969) are written in the same transaction and replaced whole with the standings they
+   * belong to: every write of the contest's standings replaces its champion rows, with none when
+   * no write names one. Settlement is the one writer.
+   * Don't use for: a live board's standings, which are worked out while the contest plays.
    */
   upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void>;
 }
@@ -379,11 +420,16 @@ export interface ContestEntryStandingRepository {
  * An entry's settled result in one covered slot of its contest (#713, #2016): the contest standing,
  * narrowed to the slot.
  */
-export interface ContestEntrySlotStandingResult extends ContestEntryStandingResult {
+export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
   contestSeasonSlotId: string;
 }
 
-export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'>;
+/**
+ * A settled slot standing as settlement writes it, with survivor's own week outputs (null in every
+ * other format), saved in their own row beside it. No slot standings read returns them: a read that
+ * needs them is its own named call (#3964 slice 3).
+ */
+export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & { survivor: SurvivorSettledWeek | null };
 
 /** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
 export interface ContestEntrySlotStandingRepository {
@@ -395,11 +441,33 @@ export interface ContestEntrySlotStandingRepository {
   findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>>;
   /**
    * The contest's slot standings, one per entry and slot, written all or none (#1172), as
-   * `ContestEntryStandingRepository.upsertMany` writes. Each slot written is replaced: a row of
-   * an entry the write leaves out of it is removed. Settlement is their one writer, and `jobs`
-   * (#1973) are written in the same transaction, rows changed or not.
+   * `ContestEntryStandingRepository.upsertMany` writes. Each slot named in `contestSeasonSlotIds`
+   * is replaced: a row of an entry the write leaves out of it is removed, so a slot named with no
+   * row written is left with none (a survivor week that nobody is left in). Every write must be
+   * in a named slot. Settlement is their one writer, and `jobs`
+   * (#1973) are written in the same transaction, rows changed or not. Survivor's week rows
+   * (#3969) are written in that transaction too, and replaced whole with their slot's standings.
+   * Don't use for: a live board's week standings, which are worked out while the slot plays.
    */
-  upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * What each covered slot's settle saved on the contest's slot (#3969): the value its tiebreaker
+   * guesses were ranked against and the games it counted (`ContestSeasonSlot.tiebreakerActual`,
+   * `countedGameCount`); null clears either. Settlement is its one writer, and a Re-settle writes
+   * it again. One statement per distinct pair of values.
+   * Don't use for: an entry's own guess (`ContestEntrySlot.tiebreakerValue`), or a live board's
+   * tiebreaker or game count while the slot plays.
+   */
+  saveSettledSlots(contestId: string, slots: readonly SettledSlot[]): Promise<void>;
+}
+
+/** What a covered slot's settle saved for every entry alike (#3969). */
+export interface SettledSlot {
+  contestSeasonSlotId: string;
+  /** What the entries' tiebreaker guesses were ranked against; null with no tiebreaker. */
+  tiebreakerActual: number | null;
+  /** The games the slot's picks were scored against, cancelled ones out; null for a format that scores no games. */
+  countedGameCount: number | null;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

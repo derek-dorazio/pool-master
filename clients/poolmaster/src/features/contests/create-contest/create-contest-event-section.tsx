@@ -1,7 +1,7 @@
 import { formatContestTypeName, formatParticipantCount, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
 import { eventNameLabel, displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { Link } from 'react-router';
-import type { SportEventDto } from '@/lib/api';
+import type { SportEventListItemDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { describeCountsToward } from '@/features/championships/championship-year';
 import {
@@ -87,7 +87,7 @@ function EventChoices({
 }: {
   /** Each event's formats that can open on it now, from the league's offerings. */
   eventFormats: ReadonlyMap<string, readonly ContestType[]>;
-  events: readonly SportEventDto[];
+  events: readonly SportEventListItemDto[];
   /** Events the league's plan does not let it start a contest on (#947), shown but not chosen. */
   lockedEventIds: readonly string[];
   /** Each event's next slot still to start, as the API names it. */
@@ -156,7 +156,7 @@ export function CreateContestEventSection({
   sportLeaguesUsedThisYear,
   squaresGames,
 }: {
-  contestEvents: readonly SportEventDto[];
+  contestEvents: readonly SportEventListItemDto[];
   /** Each event's formats that can open on it now, from the league's offerings (#2020). */
   eventFormats: ReadonlyMap<string, readonly ContestType[]>;
   eventsQuery: { isError: boolean; isLoading: boolean; refetch: () => unknown };
@@ -169,7 +169,7 @@ export function CreateContestEventSection({
   onSquaresGameChange: (sportEventRoundMatchGameId: string) => void;
   /** The sports a contest can be made in: each with a sport league still on. */
   offeredSports: readonly Sport[];
-  selectedEvent: SportEventDto | null;
+  selectedEvent: SportEventListItemDto | null;
   contestType: ContestType;
   /** The contest's sport, or null while none is on offer. */
   sport: Sport | null;

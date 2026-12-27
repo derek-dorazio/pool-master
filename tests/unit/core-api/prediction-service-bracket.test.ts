@@ -7,7 +7,7 @@
  */
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {

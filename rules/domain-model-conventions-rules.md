@@ -802,8 +802,8 @@ deliberate, recorded trade in exchange for a single coherent model. Do not build
 redaction scheme, and do not create a variant DTO to avoid one.
 
 **One recorded exception: counts that cost queries on every read.** `SportEventDto.adminCounts`
-(release readiness and the contest count across every league) is filled for a root admin and
-`null` for everyone else. It is still one object with one shape; the field is nullable and its
+(release readiness and the contest count across every league) is filled on a root admin's read
+of one event and `null` for everyone else; the event list's items have no such field (#3974). It is still one object with one shape; the field is nullable and its
 description says who gets it. The reason is cost, not secrecy alone: those counts were five extra
 queries on every member's event read, and the contest count crossed leagues, which are tenants.
 A new exception needs the same two things — a measured per-read cost and a nullable field on the
@@ -918,9 +918,9 @@ future log-like read.
 
 **A platform-wide list requires its filter.** The lists that cross leagues — every sport
 event, every participant — grow with the platform, not with a league, so none of them may be
-read whole (#1180). An event list names exactly one Season, one sport league, or a sport with
-the statuses wanted, each its own named repository read (#2983; `SPORT_EVENT_FILTER_REQUIRED`
-otherwise); participants are listed one sport league at a time, which the list's query schema
+read whole (#1180). The event list a contest is set up from names its sport, which its query
+schema requires (#3974); one sport league's events are its page's own list, a route of their
+own, never a second filter on the same route; participants are listed one sport league at a time, which the list's query schema
 requires. A background job that must
 reach every row has its own named read, a page at a time, such as `LeagueRepository.findPage` for
 the commissioner notices (#1313, #2825; `architecture-rules.md` §4 *A sweep finds and queues*). A Manage page over one of these lists asks for the filter
@@ -1393,7 +1393,8 @@ shared function, and every consumer reads that.
     Re-settle of the slot rewrites everything that slot saved, together). Never by a reader.
   - **What a final thing does not own is not copied into it.** An entry owns its pick's result
     and points, never the game's score, odds or spread: those are read from the event by the
-    one who needs to show them (`domain-model-concepts.md` §4 *settle*).
+    one who needs to show them (`domain-model-concepts.md` §4 *settle*, and *Not in the model*:
+    "History reads only what settlement saved").
   - **A value built from saved rows is not a break.** League records and perpetual trophies are
     worked out on read from closed years' saved rows (Derek, 2026-12-26); they read nothing
     in-season.

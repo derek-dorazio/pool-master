@@ -24,6 +24,7 @@ import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
 import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildAdapters } from './composition/adapters';
+import { buildOwners } from './composition/owners';
 
 import { ProviderRegistry } from './modules/ingestion/core';
 import { createEventFieldCache } from './modules/events/event-field-cache';
@@ -67,6 +68,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once and handed out as its port (#3004).
   const adapters = buildAdapters(prisma, { leagueMembershipCache });
+  // Each kind of data that has its one owner (#3975): the owner's named readers and writers, and nothing of its adapters.
+  const owners = buildOwners(prisma);
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
@@ -81,7 +84,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const {
     appSettings, authService, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
     backgroundJobs, jobHandlers, providerSyncRunLedger, emailSender, schedulers,
-  } = composeApp(app, adapters, {
+  } = composeApp(app, adapters, owners, {
     prisma,
     now: systemClock,
     env: process.env,

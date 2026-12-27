@@ -27,13 +27,13 @@ function pick(id: string, entryId: string, sportEventId: string): ContestEntryEv
 function prediction(id: string, contestEntryId: string, sportEventId: string): ContestEntrySeasonPrediction {
   return {
     id, contestEntryId, sportEventId, sportEventRoundMatchId: `match-${id}`, sportEventParticipantId: `sep-${id}`, participantId: null,
-    fedSeasonSeatId: null, confidence: null, pickedAt: T, void: null, createdAt: T, updatedAt: T,
+    fedSeasonSeatId: null, confidence: null, pickedAt: T, void: null, settled: null, createdAt: T, updatedAt: T,
   };
 }
 
 const STANDING: ContestEntrySlotStandingResult = {
   id: 'standing-1', contestId: 'c2', contestEntryId: 'e3', contestSeasonSlotId: 'week-2', position: 1, displayPosition: '1',
-  scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T,
+  scoredPickCount: 1, totalScore: 3, asOf: T, settledAt: T, correctPickCount: null,
 };
 
 function ports() {

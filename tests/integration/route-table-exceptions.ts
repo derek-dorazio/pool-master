@@ -52,12 +52,6 @@ function bothCallers(operationId: string, reason: string, expect?: RouteTableExc
 }
 
 export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
-  {
-    operationId: 'listEvents',
-    check: 'holder',
-    reason: 'Any signed-in user may list one Season\'s events or a sport\'s open ones, for contest setup; the other filters are a root admin\'s (#1348), a rule on the query the route documents. The table\'s request names a sport league, which only a root admin may list by.',
-    expect: { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' },
-  },
   ...bothCallers('deleteLeague', LIFECYCLE),
   ...bothCallers('activateLeague', LIFECYCLE),
   ...bothCallers('inactivateLeague', ALREADY_INACTIVE, { status: 400, code: 'LEAGUE_ALREADY_INACTIVE' }),
