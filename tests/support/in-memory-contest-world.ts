@@ -72,8 +72,9 @@ import {
   fakeLeagueRepo,
   fakeSportEventRepo,
   fakeUserRepo,
-  
-  rowOf, withCoverageOf, withDrawOf,
+  rowOf,
+  withCoverageOf,
+  withDrawOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -557,6 +558,9 @@ export class InMemoryContestWorld {
       findBySportEvent: async (sportEventId, statuses) =>
         [...this.contests.values()].filter((contest) =>
           contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status)).sort(oldestFirst),
+      findCoveringEvent: async (sportEventId, statuses) =>
+        [...this.contests.values()].filter((contest) =>
+          contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status)).sort(oldestFirst).flatMap((contest) => withCoverageOf(contest) ?? []),
       findLiveIdsOnEvent: async (sportEventId, contestTypes) =>
         [...this.contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId)
           && contest.status === ContestStatus.ACTIVE && contestTypes.includes(contest.contestType)).sort(oldestFirst).map((contest) => contest.id),

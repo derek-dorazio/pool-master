@@ -342,6 +342,25 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.findCoveringEvent', () => {
+      it('answers the contests covering the event in the statuses named, oldest first, each with its coverage and no league status, draw or squares Game', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const other = await w.event({ startDate: at(72) });
+        const open = await w.contest(league, [event.id]);
+        const live = await w.contest(await w.league(), [event.id, other.id], { status: ContestStatus.ACTIVE });
+        await w.contest(league, [event.id], { status: ContestStatus.COMPLETED });
+        await w.contest(league, [other.id]);
+
+        const told = await w.contests.findCoveringEvent(event.id, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
+
+        expect(ids(told)).toEqual([open, live]);
+        expect(told.map((contest) => Object.keys(contest).sort())).toEqual([COVERAGE_KEYS, COVERAGE_KEYS]);
+        expect(told[1]).toEqual(await w.contests.findWithCoverageById(live));
+      });
+    });
+
     describe('ContestRepository.findBySportEvents', () => {
       it('answers each contest covering any of the events once, oldest first', async () => {
         const w = world();

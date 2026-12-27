@@ -78,7 +78,7 @@ export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps 
   eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
-  contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent'>;
+  contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent' | 'findCoveringEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   entries: Pick<ContestEntryRepository, 'findByContest'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -342,7 +342,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    */
   async sportEventChangedJobs(sportEventId: string, change: SportEventChange): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
-    const onEvent = await this.deps.contests.findBySportEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
+    const onEvent = await this.deps.contests.findCoveringEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
     const contests = change.kind === ContestEventChangeKind.CANCELLED
       ? await this.stillToPlay(onEvent, sportEventId)
       : onEvent;
@@ -355,7 +355,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    */
   async tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
-    const contests = await this.deps.contests.findBySportEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
+    const contests = await this.deps.contests.findCoveringEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
     return contests.flatMap((contest) => slots
       .filter((slot) => contest.coveredSlots.some((covered) => covered.seasonSlotId === slot.seasonSlotId))
       .map((slot) => tiebreakerGameChangedEmailsJob(jobs, contest.id, sportEventId, slot)));

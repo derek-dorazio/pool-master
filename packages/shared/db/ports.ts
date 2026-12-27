@@ -1139,10 +1139,18 @@ export interface ContestRepository {
   findSportLeagueIdsOfEveryYear(leagueId: string): Promise<ReadonlyMap<number, string[]>>;
   /**
    * The event's contests in any of these statuses, with their draws, oldest first: for which of
-   * them close now or at a moved lock, and whom a change of the event is told.
-   * Don't use for: the live contests a standings email may go to (`findLiveIdsOnEvent`).
+   * them close now or at a moved lock.
+   * Don't use for: whom a change of the event is told (`findCoveringEvent`), or the live contests a
+   * standings email may go to (`findLiveIdsOnEvent`).
    */
   findBySportEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
+  /**
+   * The event's contests in any of these statuses, with the slots each covers, oldest first: whom a
+   * change of the event, or of one of its slots' tiebreaker games, is told.
+   * Don't use for: when a contest's picks close, which its draw and squares Game decide
+   * (`findBySportEvent`), or one email's live contests (`findLiveIdsOnEvent`).
+   */
+  findCoveringEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestWithCoverage[]>;
   /**
    * The ids of the event's ACTIVE contests of any of these contest types, oldest first (#3986,
    * #4003): which contests' standings emails a results write may owe, each then checked in a job of

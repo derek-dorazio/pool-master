@@ -293,6 +293,8 @@ describe('ContestRepository', () => {
     const pending = await repos().contests.findBySportEvent(event.id, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
 
     expect(pending.map((contest) => contest.id)).toEqual([open.id, live.id]);
+    const covering = await repos().contests.findCoveringEvent(event.id, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
+    expect(covering.map((contest) => [contest.id, contest.sportEventIds])).toEqual([[open.id, [event.id]], [live.id, [event.id]]]);
   });
 
   describe('entry reminder checks (#1170)', () => {

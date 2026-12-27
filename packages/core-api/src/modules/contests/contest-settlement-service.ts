@@ -425,7 +425,7 @@ export class ContestSettlementService {
     const [sportEvent, played, contest] = await Promise.all([
       this.deps.sportEvents.findById(input.sportEventId),
       this.squaresGameOf(input.sportEventRoundMatchGameId),
-      this.deps.contests.findWithDrawById(input.contestId),
+      this.deps.contests.findWithCoverageById(input.contestId),
     ]);
     if (sportEvent === null || played === null || !isMatchDecided(played.game.status)) return false;
     if (contest === null || contest.contestType !== ContestType.SQUARES || isNotSettled(contest.status)) return false;

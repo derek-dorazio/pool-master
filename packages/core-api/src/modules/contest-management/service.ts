@@ -10,6 +10,7 @@ import type {
   EventMatchStructures,
   ContestYearLimits,
   LeagueChampionshipYearRepository,
+  LeagueRepository,
   SportLeagueSeasonRepository,
   ClutchCardOfferingReader,
 } from '@poolmaster/shared/db';
@@ -83,6 +84,7 @@ import type {
   ContestTiebreaker,
   ContestRulesInput,
   RunningContestShape,
+  League,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -277,6 +279,8 @@ export interface SportLeaguesUsed {
 
 export interface ContestManagementServiceDeps {
   contests: ContestRepository;
+  /** A contest's league, for whether it still takes changes where the contest is read by its row alone. */
+  leagues: Pick<LeagueRepository, 'findById'>;
   configTemplates: ContestConfigTemplateRepository;
   configurations: ContestConfigurationRepository;
   tiers: SportEventTierService;
@@ -421,6 +425,7 @@ function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlot
 
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
+  private readonly leagues: ContestManagementServiceDeps['leagues'];
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
@@ -443,6 +448,7 @@ export class ContestManagementService {
 
   constructor(deps: ContestManagementServiceDeps) {
     this.contestRepo = deps.contests;
+    this.leagues = deps.leagues;
     this.contestConfigTemplateRepo = deps.configTemplates;
     this.contestConfigurationRepo = deps.configurations;
     this.sportEventTierService = deps.tiers;
@@ -824,7 +830,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management update configuration missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    this.assertLeagueWritable(contest);
+    this.assertLeagueWritable(contest, { status: contest.leagueStatus });
     const configuration = await this.configurationOf(contestId);
     // Only a draft's configuration can change (#117). Once the contest is open to the league,
     // members enter against these rules, so they are locked for good: nothing returns a contest
@@ -884,8 +890,8 @@ export class ContestManagementService {
    * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
    * contest as loaded (`leagueStatus`), so the check costs no query.
    */
-  private assertLeagueWritable(contest: Pick<Contest, 'id' | 'leagueId' | 'leagueStatus'>): void {
-    if (!isLeagueReadOnly({ status: contest.leagueStatus })) return;
+  private assertLeagueWritable(contest: ContestRow, league: Pick<League, 'status'>): void {
+    if (!isLeagueReadOnly(league)) return;
     this.logger.warn({ leagueId: contest.leagueId, contestId: contest.id }, 'contest management refused a change in an inactive league');
     throw new ContestManagementError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
   }
@@ -906,7 +912,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management open contest missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    this.assertLeagueWritable(contest);
+    this.assertLeagueWritable(contest, { status: contest.leagueStatus });
     if (contest.status !== ContestStatus.DRAFT) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
@@ -976,12 +982,13 @@ export class ContestManagementService {
     input: SetContestCoverageRequest,
   ): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId, sportEventIds: input.sportEventIds, startingSlotId: input.startingSlotId }, 'contest management set coverage start');
-    const contest = await this.contestRepo.findWithDrawById(contestId);
-    if (!contest || contest.leagueId !== leagueId) {
+    // The contest's own row and its league's: the slots it covers now are replaced, never read.
+    const [contest, league] = await Promise.all([this.contestRepo.findRowById(contestId), this.leagues.findById(leagueId)]);
+    if (!contest || !league || contest.leagueId !== leagueId) {
       this.logger.warn({ leagueId, contestId }, 'contest management set coverage missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    this.assertLeagueWritable(contest);
+    this.assertLeagueWritable(contest, league);
     const refusal = coverageChangeRefusal(contest);
     if (refusal === CoverageChangeRefusal.NOT_SET_UP) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management set coverage refused outside Set up');

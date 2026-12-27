@@ -488,6 +488,15 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(toContestWithDraw);
   }
 
+  async findCoveringEvent(sportEventId: string, statuses: readonly ContestStatus[]): Promise<ContestWithCoverage[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: { ...coversEventWhere(sportEventId), status: { in: [...statuses] } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: CONTEST_WITH_COVERAGE_SELECT,
+    });
+    return rows.map(toContestWithCoverage);
+  }
+
   async findLiveIdsOnEvent(sportEventId: string, contestTypes: readonly ContestType[]): Promise<string[]> {
     const rows = await this.prisma.contest.findMany({
       where: { ...coversEventWhere(sportEventId), status: ContestStatus.ACTIVE, contestType: { in: [...contestTypes] } },

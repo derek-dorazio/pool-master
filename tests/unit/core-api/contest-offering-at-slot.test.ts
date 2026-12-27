@@ -275,6 +275,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findSlots: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, slots.filter((row) => row.sportEventId === id).map((row) => row.slot)]))),
       findActiveFieldPrices: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, options.prices ?? []]))),
     },
+    leagues: { findById: async () => null },
     cups: { ensureCups: async () => undefined },
     planEntitlements: platinumEntitlements(),
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },

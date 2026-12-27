@@ -716,17 +716,13 @@ const cancel: EventChangeRequest = ({ admin, eventId }) => slotStatusRequest(adm
 const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The slot's follow-ups, written with it, then the event's, written with its status.
   ['INSERT background_jobs', 2],
-  ['SELECT contest_draws', 1],
   // The contests' own read of the Season slots they cover (#2014).
   ['SELECT contest_season_slots', 1],
-  ['SELECT contest_squares_draws', 1],
-  ['SELECT contest_squares_games', 1],
   // The contests told, and the answer's consequence (#3300): the contests the slot settles and
   // those that finish with it, two bounded counts.
   ['SELECT contests', 3],
-  // The contests' league, read with them: an inactive league's contests take no changes (#2692);
-  // and the consequence's leagues, two bounded counts (#3300).
-  ['SELECT leagues', 3],
+  // The consequence's leagues, two bounded counts (#3300).
+  ['SELECT leagues', 2],
   // Each read of an event (the event, and the contests' other events, to tell which contests the
   // cancellation leaves a week to play) joins its provider ids, Round rows, slots, their
   // definitions and places in play, Season, league and sport into its own statement (#3290). The

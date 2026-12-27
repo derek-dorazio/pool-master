@@ -21,6 +21,7 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   LeagueChampionshipYearRepository,
+  LeagueRepository,
   PlayerTierSetRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -41,6 +42,7 @@ export interface ContestManagementPorts {
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contests: ContestRepository;
   readonly leagueChampionshipYears: LeagueChampionshipYearRepository;
+  readonly leagues: LeagueRepository;
   readonly playerTierSets: PlayerTierSetRepository;
   /** How many teams a league's weekly poll ranks (#3975): a ranked pick'em's top N bound. */
   readonly leaguePollSizes: LeaguePollSizes;
@@ -56,7 +58,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'leagues' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -73,6 +75,7 @@ export function createContestManagementService(
   return new ContestManagementService({
     now: systemClock,
     contests: ports.contests,
+    leagues: ports.leagues,
     configTemplates: ports.contestConfigTemplates,
     configurations: ports.contestConfigurations,
     tiers: options.tiers,
