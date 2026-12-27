@@ -14,6 +14,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
+import type { EventGames, SlotGameCounts } from '@poolmaster/shared/db';
 import type {
   CoveredProviderEvent,
   SportLeagueParticipantProviderMappingRepository,
@@ -59,6 +60,7 @@ import { EventGamesReader } from '../../packages/core-api/src/modules/events/eve
 import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
+import { matchSpread, openingRoundNumber } from '@poolmaster/shared/domain';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
 import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
@@ -1659,6 +1661,8 @@ export class InMemorySportEvents {
       findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
         .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
         .map(({ games: _games, ...match }) => match),
+      findShapesBySportEvents: async (sportEventIds) => (await findBySportEvents([...new Set(sportEventIds)]))
+        .map(({ games: _games, ...match }) => match),
       // As the Prisma adapter answers them (#3964): the events' matches less their Games, and with their Games less every score.
       findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents(sportEventIds))
         .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
@@ -1666,6 +1670,7 @@ export class InMemorySportEvents {
         .filter((game) => game.id === gameId)
         .map((game) => ({ id: game.id, locksAt: game.locksAt }))),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
+      countWeekGamesBySportEvents: async (sportEventIds) => countWeekGames(await findBySportEvents(sportEventIds), sportEventIds),
       findStructuresBySportEvents: async (sportEventIds) => {
         const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);
         // Every match's sides seat their slot's teams, a FIELD round's too (the store keeps those as
@@ -1867,4 +1872,25 @@ export function slotDatesOver(seasons: Pick<SportLeagueSeasonRepository, 'record
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
     now: () => new Date(),
   });
+}
+
+/**
+ * Each event's games as the adapter's `countWeekGamesBySportEvents` counts them in the database
+ * (#3956), counted here over matches in memory: head-to-head games not cancelled, by slot
+ * definition, those with no spread on either side, and the opening round's with a side still to be
+ * decided. The match-structures integration test holds the adapter to the same answer.
+ */
+export function countWeekGames(matches: readonly SportEventRoundMatchResults[], sportEventIds: readonly string[]): Map<string, EventGames> {
+  const played = matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+  return new Map(sportEventIds.map((sportEventId) => {
+    const games = played.filter((match) => match.sportEventId === sportEventId);
+    const openingRound = openingRoundNumber(games);
+    const bySlotDefinition = new Map<string, SlotGameCounts>();
+    for (const match of games) {
+      const counts = bySlotDefinition.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
+      bySlotDefinition.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
+    }
+    const undecidedOpeningRound = games.filter((match) => match.roundNumber === openingRound && match.sides.some((side) => side.sportEventParticipantId === null)).length;
+    return [sportEventId, { bySlotDefinition, undecidedOpeningRound }] as const;
+  }));
 }

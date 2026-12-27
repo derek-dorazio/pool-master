@@ -180,7 +180,7 @@ import { UpcomingStartsService } from '../modules/ingestion/upcoming-starts-serv
 import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion/findings/mapped-participant-findings-job';
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
-import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../modules/contest-management/wiring';
+import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
 import { LeaguePickerOrderReader } from '../modules/contest-management/picker-order';
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
@@ -616,7 +616,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
   const planPreviewNotices = createPlanPreviewNotices(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
-  const offeringsReader = createContestOfferingsReader(adapters);
+  const offeringsReader = createNoticeOfferingsReader(adapters);
   const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });

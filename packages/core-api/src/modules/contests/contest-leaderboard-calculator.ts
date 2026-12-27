@@ -27,12 +27,11 @@ import {
   type SportStat,
   itemAt,
 } from '@poolmaster/shared/domain';
-import type { RosterPickPool } from '@poolmaster/shared/db';
+import type { RosterPickPool, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
 } from '../../mappers/contests.mapper';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import type { KnockoutTeamRecord } from '../scoring-families/head-to-head/score-team';
 
 export interface ContestCountingRule {

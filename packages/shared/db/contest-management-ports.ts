@@ -1,6 +1,7 @@
 import type {
   BackgroundJobRequest,
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestEntryPick,
@@ -81,17 +82,27 @@ export interface ContestConfigTemplateRepository {
    */
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
   /**
-   * Every active template of every sport league: How to Play and the offerings of all leagues.
-   * Don't use for: one sport's or league's offerings (`findActiveOfLeagues`), or Create contest's
-   * choices for one event (`findActiveCoveringSlotDefinitions`).
+   * Every active template of every sport league: the How to Play and Contest types catalog.
+   * Don't use for: one sport's or league's offerings (`findActiveOfLeagues`), the commissioner
+   * notices (`findActiveDefaultsListing`), or Create contest's choices for one event
+   * (`findActiveCoveringSlotDefinitions`).
    */
   findActive(): Promise<ContestConfigTemplate[]>;
   /**
    * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues.
    * Don't use for: every sport league (`findActive`), the root admin's list with switched-off
-   * templates (`findOfLeague`), or one event's choices (`findActiveCoveringSlotDefinitions`).
+   * templates (`findOfLeague`), one event's choices (`findActiveCoveringSlotDefinitions`), or the
+   * commissioner notices' setups (`findActiveDefaultsListing`).
    */
   findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
+  /**
+   * The active default templates listing any of these slot definitions (#3955): the setups the
+   * commissioner notices tell of, on the slots coming up or on one notice's slot set. None for no
+   * definitions. Don't use for: Create contest's choices on an event
+   * (`findActiveCoveringSlotDefinitions`, every active template), or How to Play's catalog
+   * (`findActive`). Answers each without its rules, which no offering reads.
+   */
+  findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.

@@ -216,6 +216,28 @@ export interface EventMatchStructures {
   slotTeams: Map<string, SeasonSlotTeam[]>;
 }
 
+/** An event's games of one slot definition, cancelled ones left out. */
+export interface SlotGameCounts {
+  games: number;
+  /** Those with no spread yet (#720). */
+  withoutSpread: number;
+}
+
+/**
+ * An event's head-to-head games as the week-by-week checks read them (#3851): by slot definition,
+ * and its opening round's games with a team still to be decided. Counted by the database (#3956).
+ */
+export interface EventGames {
+  /** The event's games of each slot definition it plays, cancelled ones left out. */
+  bySlotDefinition: ReadonlyMap<string, SlotGameCounts>;
+  /**
+   * The games of the event's opening round (its lowest round with a game not cancelled), whatever
+   * a contest covers, with a team still to be decided: a pool picked round by round needs only its
+   * first round's teams known (#785, #2971).
+   */
+  undecidedOpeningRound: number;
+}
+
 /** How many head-to-head matches an event has (#3964). */
 export interface EventMatchCount {
   sportEventId: string;
@@ -255,10 +277,25 @@ export interface SportEventRoundMatchRepository {
    * the event games reader. A slot with no match leaves nothing. One statement however many
    * events and slots.
    *
-   * Don't use for: a Game's lock (use `findGameLocks`); a whole event's game times (use
-   * `findSchedulesBySportEvents`); a score (use `findResultsBySportEvent`).
+   * Don't use for: a whole event's matchups (use `findShapesBySportEvents`); a Game's lock (use
+   * `findGameLocks`); a whole event's game times (use `findSchedulesBySportEvents`); a score (use
+   * `findResultsBySportEvent`).
    */
   findShapesInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
+  /**
+   * Each of these events' head-to-head matches as their shape (#3955, #3964): rounds, sides and
+   * advancement, each event's in round and match-number order, with no Game, no score and no
+   * slot team. For a check over an event's whole bracket (the bracket and knockout checks, adding
+   * rounds), asked through the event games reader's `eventShapes`. An event with no match leaves
+   * nothing; a FIELD match is no head-to-head match. One statement however many events.
+   *
+   * Don't use for: named slots' matchups (use `findShapesInSeasonSlots`); the slots' teams too
+   * (use `findStructuresBySportEvents`); the Games' times too (use `findSchedulesBySportEvents`); a
+   * count (use `countBySportEvents` or `countWeekGamesBySportEvents`); a Game's lock (use
+   * `findGameLocks`); a score (use
+   * `findResultsBySportEvent`).
+   */
+  findShapesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /**
    * Every head-to-head match of these events as its schedule (#3964), each event's in round and
    * match-number order: its shape, and each Game's kickoff, lock, status, moved-to and where each
@@ -266,8 +303,8 @@ export interface SportEventRoundMatchRepository {
    * and game times together (the feed's placement of games), asked through the event games reader's
    * `gameSchedules`. An event with no match leaves nothing. One statement however many events.
    *
-   * Don't use for: a rule that reads no Game (use `findShapesInSeasonSlots` for named
-   * slots); the lock of Games a row names (use `findGameLocks`); a score (use `findResultsBySportEvent` for one event,
+   * Don't use for: a rule that reads no Game (use `findShapesBySportEvents` for whole events,
+   * `findShapesInSeasonSlots` for named slots); the lock of Games a row names (use `findGameLocks`); a score (use `findResultsBySportEvent` for one event,
    * `findResultsByGameIds` for named Games).
    */
   findSchedulesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
@@ -345,11 +382,22 @@ export interface SportEventRoundMatchRepository {
    * events, an event with no match leaving nothing.
    *
    * Don't use for: the matches without the slots' teams, since `slotTeams` joins every side to its
-   * team's name (use `findShapesInSeasonSlots`); a count (use `countBySportEvents`); a Game's
-   * lock (use `findGameLocks`); a Game's time or status (use `findSchedulesBySportEvents`); a score
-   * (use `findResultsBySportEvent` or `findResultsByGameIds`).
+   * team's name (use `findShapesBySportEvents`, or `findShapesInSeasonSlots` for named slots); a
+   * count (use `countBySportEvents`); a Game's lock (use `findGameLocks`); a Game's time or status
+   * (use `findSchedulesBySportEvents`); a score (use `findResultsBySportEvent` or `findResultsByGameIds`).
    */
   findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
+  /**
+   * Each of these events' head-to-head games as the week-by-week checks count them (#3851, #3956),
+   * counted by the database: by slot definition, those of them without a spread, and the opening
+   * round's undecided ones; a cancelled game or a FIELD match is not counted. Every event asked
+   * about is in the answer, one with no game with nothing counted. Four statements however many
+   * events. Use for: whether Create contest takes a survivor or pick'em setup on an event
+   * (`countEventGames`). Don't use for: the shape of an event's matches, which the bracket and
+   * knockout checks read (`findShapesBySportEvents`); a number of matches to show
+   * (`countBySportEvents`).
+   */
+  countWeekGamesBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**
    * The slot each of these matches was moved to (#2016): the slot of the Game its Game was moved
    * to, by the moved match's id, in one read. A match not moved is left out.
