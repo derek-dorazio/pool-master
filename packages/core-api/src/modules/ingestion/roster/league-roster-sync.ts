@@ -38,7 +38,7 @@ import { participantNamesChangedOf } from '../../participants/participant-names-
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -50,7 +50,6 @@ import {
   SyncWriteDisposition,
   SyncWriteSubject,
   type ProviderCode,
-  type ProviderSyncRun,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../../core/error-message';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../../background-jobs/background-job-runner';
@@ -68,7 +67,7 @@ const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT
 
 export interface LeagueRosterSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
@@ -123,8 +122,9 @@ export class LeagueRosterSync {
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.ROSTER);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
-    const seasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
-    const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);
+    const current = sportLeague.currentSeasonId === null
+      ? null
+      : await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId }, selected.id);
 
     const marked = await this.options.runMarks.start({
       providerCode: selected.providerCode,
@@ -143,7 +143,7 @@ export class LeagueRosterSync {
     };
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
-    if (current === undefined || current.providerSeasonId === null) {
+    if (current === null || current.providerSeasonId === null) {
       return async () => {
         await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, { counts: emptyCounts(), writeDiagnostics: emptySyncWriteDiagnostics() });
         return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };
@@ -424,7 +424,7 @@ export class LeagueRosterSync {
     };
   }
 
-  private async complete(run: ProviderSyncRun, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<void> {
+  private async complete(run: ProviderSyncRunOfJob, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<void> {
     await this.options.runLedger.completeRun(run, startedAt, { outcomeCode, stats: { ...written.counts }, writeDiagnostics: written.writeDiagnostics });
   }
 }

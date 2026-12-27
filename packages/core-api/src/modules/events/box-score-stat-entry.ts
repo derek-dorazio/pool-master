@@ -46,7 +46,7 @@ function lineOf(rows: ReadonlyArray<{ stat: SportStat; value: number }>): Player
 
 export interface BoxScoreStatEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findById'>;
-  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findGameStats' | 'findLeagueParticipantIds'>;
+  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats' | 'findLeagueParticipantIds'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
@@ -85,9 +85,9 @@ export class BoxScoreStatEntry {
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PLAYER_STAT], { sportEventId });
     const [standing, kept] = await Promise.all([
       standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.GAME_PLAYER_STAT], { sportEventId }),
-      this.deps.stats.findGameStats([gameId]),
+      this.deps.stats.findStats(stats.map(({ stat }) => ({ sportEventRoundMatchGameId: gameId, participantId, stat }))),
     ]);
-    const rowOf = (stat: SportStat) => kept.find((row) => row.participantId === participantId && row.stat === stat);
+    const rowOf = (stat: SportStat) => kept.find((row) => row.stat === stat);
     const decisions = new Map<SportStat, Extract<AdminEntryDecision, { refused: null }>>();
     for (const { stat, value } of stats) {
       const row = rowOf(stat);
@@ -128,7 +128,7 @@ export class BoxScoreStatEntry {
       await this.write(game, place.participantId, [{ stat: place.stat, value }], source);
       return;
     }
-    const row = (await this.deps.stats.findGameStats([place.gameId])).find((each) => each.participantId === place.participantId && each.stat === place.stat);
+    const [row] = await this.deps.stats.findStats([{ sportEventRoundMatchGameId: place.gameId, participantId: place.participantId, stat: place.stat }]);
     if (row !== undefined) await this.deps.writer.emptyAdminStat({ sportLeagueId: game.sportLeagueId, game, statRowId: row.id });
   }
 

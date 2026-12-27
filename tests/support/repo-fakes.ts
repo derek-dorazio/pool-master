@@ -485,6 +485,8 @@ export function fakeSportEventParticipantRepo(
   return {
     findById: one(),
     findSportEventIdOf: one(),
+    findOnField: one(),
+    findFieldRowStatus: one(),
     findByIds: many(),
     findBySportEvent: many(),
     findPlayersBySportEvent: many(),
