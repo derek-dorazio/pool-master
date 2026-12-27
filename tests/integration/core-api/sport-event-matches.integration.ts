@@ -308,32 +308,11 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.edit(first.id, { kickoff: { scheduled: null, source: FEED_SOURCE }, isNeutralSite: false }, new Date());
+    await repos().matches.edit(first.id, { kickoff: { scheduled: null, source: FEED_SOURCE } });
 
     const [edited] = await repos().matches.findBySportEvent(event.id);
-    expect([edited.scheduledDate, matchIsNeutralSite(edited)]).toEqual([null, false]);
+    expect([edited.scheduledDate, matchIsNeutralSite(edited)]).toEqual([null, matchIsNeutralSite(first)]);
     expect(sideParticipantId(edited, 2)).toBe(entryOf('Duke').id);
-  });
-
-  it('sets a series to a neutral site on every one of its Games, so the match reads neutral once its Game 2 exists', async () => {
-    const { event, entryOf } = await createBracketEvent();
-    await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
-    const gameOne = gameOneOf(first);
-    await repos().games.applySync({ enterableFacts: FED_FACTS,
-      providerCode: 'BALLDONTLIE',
-      sportEventId: event.id,
-      created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null, scheduledDatePrecision: null}],
-      mapped: [], moved: [], rescheduled: [], scores: [],
-      periods: [],
-    });
-    await repos().matches.edit(first.id, { isNeutralSite: false }, new Date());
-
-    await repos().matches.edit(first.id, { isNeutralSite: true }, new Date());
-
-    const edited = expectDefined(await matchById(first.id));
-    expect(edited.games.map((game) => [game.gameNumber, game.isNeutralSite])).toEqual([[1, true], [2, true]]);
-    expect(matchIsNeutralSite(edited)).toBe(true);
   });
 
   it('moves a series\' later Game to the kickoff a sync gives it, leaving Game 1 and the match alone', async () => {
@@ -366,7 +345,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
     const [first] = await repos().matches.findBySportEvent(event.id);
 
-    await repos().matches.edit(first.id, { isNeutralSite: false, gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.HOME }, { sideNumber: 2, homeAway: HomeAway.AWAY }] }, new Date());
+    await repos().matches.edit(first.id, { gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.HOME }, { sideNumber: 2, homeAway: HomeAway.AWAY }] });
 
     const [edited] = await repos().matches.findBySportEvent(event.id);
     expect(gameOneOf(edited).sides.map((side) => [side.sideNumber, side.homeAway])).toEqual([[1, HomeAway.HOME], [2, HomeAway.AWAY]]);
@@ -379,13 +358,13 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const [first, second] = await repos().matches.findBySportEvent(event.id);
     expect([matchSpread(first), matchSpread(second)]).toEqual([null, null]);
 
-    await repos().matches.edit(first.id, { spread: -3.5 }, new Date());
-    await repos().matches.edit(second.id, { spread: 14 }, new Date());
+    await repos().matches.edit(first.id, { spread: -3.5 });
+    await repos().matches.edit(second.id, { spread: 14 });
     const spread = await repos().matches.findBySportEvent(event.id);
     expect(spread.slice(0, 2).map(matchSpread)).toEqual([-3.5, 14]);
     expect(spread[0].sides.map((side) => side.spread)).toEqual([-3.5, null]);
 
-    await repos().matches.edit(first.id, { spread: null }, new Date());
+    await repos().matches.edit(first.id, { spread: null });
     expect(matchSpread(expectDefined((await repos().matches.findBySportEvent(event.id))[0]))).toBeNull();
   });
 
@@ -482,7 +461,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     expect([sideParticipantId(swapped, 1), sideParticipantId(swapped, 2)]).toEqual([entryOf('Duke').id, entryOf('Vermont').id]);
   });
 
-  it('keeps the time a side\'s team was set when a placement or an edit names the same team, sets a new team at the time of the write, and clears it with the team', async () => {
+  it('keeps the time a side\'s team was set when a placement names the same team, sets a new team at the time of the write, and clears it with the team', async () => {
     const { event, entryOf } = await createBracketEvent();
     const announced = new Date('2027-03-16T00:00:00.000Z');
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf).map((match) => ({ ...match, sides: bothSides(match.sides, (side) => ({ ...side, teamSetAt: side.sportEventParticipantId === null ? null : announced })) }))));
@@ -490,7 +469,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const before = new Date();
 
     await repos().matches.placeSides([{ id: first.id, sides: first.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId })) }], new Date());
-    await repos().matches.edit(second.id, { sides: [{ sideNumber: 1, sportEventParticipantId: second.sides[0].sportEventParticipantId }, { sideNumber: 2, sportEventParticipantId: null }] }, new Date());
+    await repos().matches.placeSides([{ id: second.id, sides: [{ sideNumber: 1, sportEventParticipantId: second.sides[0].sportEventParticipantId }, { sideNumber: 2, sportEventParticipantId: null }] }], new Date());
     await repos().matches.placeSides([{ id: first.id, sides: [{ sideNumber: 1, sportEventParticipantId: entryOf('Texas').id }] }], new Date());
 
     const [placed, edited] = await repos().matches.findBySportEvent(event.id);
@@ -792,7 +771,7 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
   })],
   ['a match edit', async (context) => {
     const [first] = await loadedBracket(context);
-    return { write: (jobs) => repos().matches.edit(expectDefined(first).id, { isNeutralSite: false }, new Date(), jobs), state: () => matchRows(context.event.id) };
+    return { write: (jobs) => repos().matches.edit(expectDefined(first).id, { spread: -3.5 }, jobs), state: () => matchRows(context.event.id) };
   }],
   ['a round\'s matchups placed', async (context) => {
     const [, , final] = await loadedBracket(context);

@@ -1,4 +1,4 @@
-import { feedLoad, feedWrite } from '../../support/feed-bracket-load';
+import { feedLoad, feedWrite, loadBracketOver } from '../../support/feed-bracket-load';
 import { expect } from '@jest/globals';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +15,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationEventResults } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationEventGames, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationEventResults } from '../helpers';
 import { recordStatements, statementCounts, expectCountsWithin } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
@@ -183,7 +183,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SATURDAY).refresh([event.id]);
 
-    await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date()));
+    await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
     await service(SATURDAY).refresh([event.id]);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
@@ -193,7 +193,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SATURDAY).refresh([event.id]);
 
-    await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date()));
+    await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
     expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
@@ -203,7 +203,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
     await service(SUNDAY_EARLY).refresh([event.id]);
 
-    await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date()));
+    await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
     expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
@@ -278,7 +278,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const admin = await rootAdmin();
     await asAdmin(admin.id)(() => tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id));
 
-    await asWriteRoute(() => matches.edit(expectDefined(matchIds[0]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date()));
+    await asWriteRoute(() => matches.edit(expectDefined(matchIds[0]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
     expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
@@ -433,7 +433,7 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
 
     // The real load, paused after its writes and before its commit, still holding what it took.
     const loaded = asRootAdminRequest(() => asWriteRoute(async () => {
-      await integrationSportEventServices().bracket.loadBracket(event.id, feedLoad(stored.map((match) => ({
+      await loadBracketOver(integrationSportEventServices().bracket, integrationEventGames(), event.id, feedLoad(stored.map((match) => ({
         roundNumber: 1, matchNumber: match.matchNumber,
         sides: [sideOf(match.sides, 1), sideOf(match.sides, 2)],
         isNeutralSite: false, scheduledDate: SUNDAY_LATE, advancesTo: null,
@@ -466,7 +466,7 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     const pid = await write.ready;
 
     const stored = await getPrisma().sportEventRoundMatch.findMany({ where: { id: { in: matchIds } }, include: { sides: true } });
-    const reloaded = asRootAdminRequest(() => asWriteRoute(() => integrationSportEventServices().bracket.loadBracket(event.id, feedLoad(stored.map((match) => ({
+    const reloaded = asRootAdminRequest(() => asWriteRoute(() => loadBracketOver(integrationSportEventServices().bracket, integrationEventGames(), event.id, feedLoad(stored.map((match) => ({
       roundNumber: 1, matchNumber: match.matchNumber,
       sides: [sideOf(match.sides, 1), sideOf(match.sides, 2)],
       isNeutralSite: false, scheduledDate: SUNDAY_LATE, advancesTo: null,

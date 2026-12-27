@@ -12,7 +12,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
-import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, CLOSED_ON_DEFAULTS, CUP_CONTESTS_PROFILE, emptyYearRecord, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -85,7 +85,7 @@ describe('points profiles (#2035)', () => {
     const unused = await repo.findOrCreateForLeague(league.id, placesOf([5]));
     const frozen = await repo.findOrCreateForLeague(league.id, placesOf([9, 4]));
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: frozen.id } });
-    await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), [], []);
+    await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), emptyYearRecord({ ...CLOSED_ON_DEFAULTS, platformPointsProfileId: frozen.id }), []);
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: STANDARD_PROFILE.id } });
 
     await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe(0);
@@ -99,7 +99,7 @@ describe('points profiles (#2035)', () => {
     const league = await seedLeague();
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id } });
 
-    await years.close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), [], []);
+    await years.close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), emptyYearRecord({ platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id }), []);
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: STANDARD_PROFILE.id } });
 
     expect(await years.findClosedYears(league.id)).toEqual([expect.objectContaining({

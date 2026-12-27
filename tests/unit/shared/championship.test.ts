@@ -3,9 +3,12 @@
  */
 import {
   ChampionshipTile,
+  championshipYearSquads,
   championshipTiles,
   medalsOf,
   rankChampionshipTallies,
+  rankChampionshipYear,
+  SquadStatus,
   tallyChampionship,
 } from '@poolmaster/shared/domain';
 
@@ -78,5 +81,27 @@ describe('medalsOf (#2022)', () => {
       expect([tally.medals.firsts, tally.medals.seconds, tally.medals.thirds]).toEqual(tally.finishes.slice(0, 3));
       expect(tally.medals.topTens).toBe(tally.finishes.reduce((total, count) => total + count, 0));
     }
+  });
+});
+
+describe('championshipYearSquads and rankChampionshipYear (#3971)', () => {
+  const squads = [
+    { id: 'cy', name: 'Cy', status: SquadStatus.ACTIVE },
+    { id: 'gone', name: 'Gone', status: SquadStatus.INACTIVE },
+    { id: 'ann', name: 'Ann', status: SquadStatus.INACTIVE },
+    { id: 'bo', name: 'Bo', status: SquadStatus.ACTIVE },
+  ];
+  const counted = [{ squadId: 'ann', place: 1, points: 1000 }];
+
+  it('names every active squad and an inactive one that placed, in name order, and no inactive squad that never placed', () => {
+    expect(championshipYearSquads(squads, counted).map((squad) => squad.id)).toEqual(['ann', 'bo', 'cy']);
+  });
+
+  it('ranks those squads on their counted finishes, the ones on 0 sharing the place after and listed by name', () => {
+    expect(rankChampionshipYear(squads, counted).map((row) => [row.squadId, row.displayPosition, row.points, row.played])).toEqual([
+      ['ann', '1', 1000, 1],
+      ['bo', 'T2', 0, 0],
+      ['cy', 'T2', 0, 0],
+    ]);
   });
 });

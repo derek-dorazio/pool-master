@@ -182,7 +182,10 @@ function yearReviews() {
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
 const yearCloser = () => calledVia(new ChampionshipYearCloseService({
   years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
-  standings: integrationChampionship(),
+  leagues: integrationAdapters().leagues,
+  pointsProfiles: integrationAdapters().pointsProfiles,
+  championshipProfiles: integrationAdapters().championshipProfiles,
+  cupContests: integrationAdapters().championships,
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => new Date(),
 }), viaJobHandler);

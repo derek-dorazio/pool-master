@@ -24,7 +24,6 @@ function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetail
     sportEvents: { findById: jest.fn(() => Promise.resolve(event)), findFeedScope: jest.fn(() => Promise.resolve(SCOPE)), findFieldSyncTarget: jest.fn(() => Promise.resolve(TARGET)) },
     registry: { forEvent: () => provider },
     providerGames: { unplacedGames: jest.fn(() => Promise.resolve(unplaced)) },
-    matches: { findBySportEvent: () => Promise.resolve([]) },
     mappings: { findByProviderExternalIds: jest.fn(() => Promise.resolve([mapping('home', 'p-home'), mapping('away', 'p-away')])) },
     field: { findBySportEvent: () => Promise.resolve([buildSportEventParticipant({ sportEventId: EVENT_ID, participantId: 'p-home' })]) },
     participants: { findByIds: () => Promise.resolve([buildParticipant({ id: 'p-home', name: 'Home Team' })]) },

@@ -320,12 +320,31 @@ function bySeed(left: EnteringTeam, right: EnteringTeam): number {
   return (left.seedNumber ?? Number.MAX_SAFE_INTEGER) - (right.seedNumber ?? Number.MAX_SAFE_INTEGER);
 }
 
+/** The matches of the round before that have no result yet, which a reseeded round waits for. */
+function unfinishedBefore(bracket: readonly SportEventRoundMatchStructure[], roundNumber: number): SportEventRoundMatchStructure[] {
+  return bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.status !== MatchStatus.COMPLETED);
+}
+
+/**
+ * Whether the matches' statuses let a reseeded round be placed: every match of the round before is
+ * final and none of the round's own is under way. Called by the feed's placement, to ask for a
+ * round's pairing (`SportEventBracketService.proposeOpenRound`) only when there may be one.
+ *
+ * Don't use for: whether the round may be placed (use `roundPlacementBlocker`, which also sees a
+ * quarter score on a game whose status still reads SCHEDULED).
+ */
+export function roundLooksPlaceable(bracket: readonly SportEventRoundMatchStructure[], roundNumber: number): boolean {
+  return unfinishedBefore(bracket, roundNumber).length === 0
+    && bracket.every((match) => match.roundNumber !== roundNumber || isMatchUnplayed(match.status));
+}
+
 /**
  * Why a reseeded round cannot be placed yet, or null: the round before has a match without a
- * result, or the round has started.
+ * result, or the round has started. The one rule for it, called by the bracket service before it
+ * proposes or sets a round.
  */
 export function roundPlacementBlocker(bracket: readonly SportEventRoundMatchResults[], roundNumber: number): { code: 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_ROUND_ALREADY_PLAYED'; reason: string } | null {
-  const unfinished = bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.status !== MatchStatus.COMPLETED);
+  const unfinished = unfinishedBefore(bracket, roundNumber);
   if (unfinished.length > 0) {
     return {
       code: 'BRACKET_ROUND_NOT_FINISHED',
