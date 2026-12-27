@@ -102,7 +102,7 @@ describe('Start from an event page', () => {
     renderStart(SQUARES);
 
     expect(await screen.findByText(/admin\/contests\/new/)).toHaveTextContent(
-      '/league/OFFICE/admin/contests/new?template=template-nfl-squares&event=event-nfl-squares&slot=season-slot-nfl-squares',
+      '/league/OFFICE/admin/contests/new/event-nfl-squares?template=template-nfl-squares&slot=season-slot-nfl-squares',
     );
   });
 
@@ -153,7 +153,7 @@ describe('Start from an event page', () => {
 
     renderStart(SQUARES);
 
-    expect(await screen.findByTestId('start-league-OFFICE-set-up')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=template-nfl-squares&event=event-nfl-squares&slot=season-slot-nfl-squares');
+    expect(await screen.findByTestId('start-league-OFFICE-set-up')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new/event-nfl-squares?template=template-nfl-squares&slot=season-slot-nfl-squares');
     expect(await screen.findByTestId('start-league-FAMILY-view')).toHaveAttribute('href', '/league/FAMILY/admin/contests/contest-sq');
     expect(await screen.findByTestId('start-league-GOLF-plans')).toHaveAttribute('href', '/league/GOLF/admin/plan');
     expect(screen.getByTestId('start-league-GOLF')).toHaveTextContent('sports leagues for 2027 are used');

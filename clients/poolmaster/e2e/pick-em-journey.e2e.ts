@@ -157,14 +157,10 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose soccer, week 1 and the Pick\'em format, straight up', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open week 1\'s Set up page and choose the Pick\'em format, straight up', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${week1Id}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-SOCCER').click();
-    const week1 = page.getByTestId(`contest-event-${week1Id}`);
-    await expect(week1).toContainText(`Week ${state.week1Number}`);
-    await week1.click();
-    await expect(week1).toBeChecked();
+    await expect(page.getByRole('heading', { name: new RegExp(`Week ${state.week1Number}`) })).toBeVisible();
     await page.getByTestId('contest-format-PICK_EM').click();
     await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
     await page.getByTestId('contest-name').fill(run.contestName);

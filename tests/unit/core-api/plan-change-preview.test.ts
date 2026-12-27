@@ -1,5 +1,5 @@
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
-import { capUsage, fullestOpenContest, mayPickPlan, planChangePreviews } from '../../../packages/core-api/src/modules/plans/plan-change-preview';
+import { capUsage, fullestOpenContest, mayPickPlan, planChangePreviews, upgradeTo } from '../../../packages/core-api/src/modules/plans/plan-change-preview';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 
 // What moving a league to another plan would do (#972, #3134): the API works it out so the Plan
@@ -89,6 +89,23 @@ describe('planChangePreviews', () => {
     const switchedOff = { ...PRO, features: new Set([PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.PAST_YEARS]), switchedOff: new Set([PlanFeature.CHAMPIONSHIP]) };
 
     expect(planChangePreviews(switchedOff, [FREE], USAGE, commissioner)[0]?.hiddenFeatures).toEqual([PlanFeature.PAST_YEARS]);
+  });
+});
+
+describe('upgradeTo', () => {
+  const PREMIUM = plan(LeaguePlan.PREMIUM, { ENTRIES_PER_CONTEST: 100, SPORTS_LEAGUES_PER_YEAR: 6 }, [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]);
+
+  it('sells the lowest plan above the league\'s that the viewer may pick, never a lower plan', () => {
+    expect(upgradeTo(planChangePreviews(PRO, [FREE, PRO, PREMIUM, PLATINUM], USAGE, commissioner))).toBe(LeaguePlan.PREMIUM);
+  });
+
+  it('skips a higher plan the viewer may not pick, and names none when no higher plan can be picked', () => {
+    expect(upgradeTo(planChangePreviews(PRO, [FREE, PRO, PLATINUM], USAGE, commissioner))).toBeNull();
+    expect(upgradeTo(planChangePreviews(PRO, [FREE, PRO, PLATINUM], USAGE, { isRootAdmin: true }))).toBe(LeaguePlan.PLATINUM);
+  });
+
+  it('names none on the top plan', () => {
+    expect(upgradeTo(planChangePreviews(PLATINUM, [FREE, PRO, PLATINUM], USAGE, commissioner))).toBeNull();
   });
 });
 

@@ -17,7 +17,8 @@ export interface FilterableSport {
   urlSegment: string;
   name: string;
   leagues: readonly FilterableLeague[];
-  count: number;
+  /** Left out where the page has no count to give before a league is chosen (Create contest's event list). */
+  count?: number;
 }
 
 /** What a page's link has chosen: a whole sport, or one of its leagues. */
@@ -62,4 +63,15 @@ export function sportLeagueChoiceLabel(choice: Pick<SportLeagueChoice<Filterable
 /** What a heading plays: "hockey", "NHL". Null with every sport shown. */
 export function sportLeagueChoiceObject(choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>) {
   return choice.league?.name ?? choice.sport?.name.toLowerCase() ?? null;
+}
+
+/** What the sport and league pickers take, the phone's chip row and the computer's side column alike. */
+export interface SportLeaguePickerProps {
+  choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
+  className?: string;
+  onPick?: () => void;
+  /** Whether the picker offers "All sports" first: not where a page always shows one league (Create contest's event list). */
+  withAllSports?: boolean;
+  sports: readonly FilterableSport[];
+  testId: string;
 }

@@ -1064,7 +1064,7 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
     expect((await repos().contests.findWithCoverageById(moving.contest.id))?.sportEventIds).toEqual([later.event.id]);
   });
 
-  it('reads each current contest of the league with the preset it was made from', async () => {
+  it('reads each current contest of the league with the preset it was made from, as the one-contest-per-format rule reads it', async () => {
     const { league, event } = await createLeagueAndEvent();
     const draft = await draftOn(league.id, event.id, 'Preset Read');
     const made = await repos().contests.create(draft, noLimit, beforeEvents, []);
