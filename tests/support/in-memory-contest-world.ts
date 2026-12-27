@@ -13,7 +13,7 @@
  */
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
-import { NO_POLLS } from './poll-ranks';
+import { NO_POLLS } from './week-polls';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   ContestConfigurationRepository,
@@ -603,6 +603,10 @@ export class InMemoryContestWorld {
       delete: async (id) => {
         this.contests.delete(id);
       },
+      // The world holds no ranked pick'em: none waits on a poll, and no week has one to lock.
+      findUnfinishedRankedContests: unexercised('ContestRepository.findUnfinishedRankedContests'),
+      findRankedWeeksPastRemoval: unexercised('ContestRepository.findRankedWeeksPastRemoval'),
+      lockRankedContestsOfWeek: unexercised('ContestRepository.lockRankedContestsOfWeek'),
       // A draft ages by its covered slots' own starts, never its events' (#2976); this world's slots are synced.
       deleteAbandonedDraftsBatch: async (lastSlotStartedBefore, limit) => {
         const abandoned = [...this.contests.values()]
@@ -995,7 +999,6 @@ export class InMemoryContestWorld {
       findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
       findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
         && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
-      findBySportLeague: async (sportLeagueId) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
         && this.hasSlotStillToStartWithin(event.id, { after, by })),
@@ -1119,6 +1122,7 @@ export class InMemoryContestWorld {
       participants: { findByIds: async () => [] },
       fieldRows: { findByIds: async () => [] },
       matches: { findBySportEvent: async () => [], findBySportEvents: async () => [] },
+      eventGames: { slotShapes: async () => [], gameLocks: async () => [] },
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,

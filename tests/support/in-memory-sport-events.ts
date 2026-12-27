@@ -58,7 +58,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -67,7 +67,7 @@ import type {
   SportLeagueParticipantProviderMapping,
   SportConfig,
   SportEvent,
-  SportEventRoundMatch,
+  SportEventRoundMatchResults,
   SportEventRoundMatchGame,
   SportEventParticipant,
   SportEventParticipantStanding,
@@ -101,6 +101,7 @@ function roundSlotOf({ id, slotDefinitionId, name, slotKind, weekNumber, seriesG
 function copyGame(game: SportEventRoundMatchGame): SportEventRoundMatchGame {
   return {
     ...game,
+    sides: [...game.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({ ...side })),
     sideResults: [...game.sideResults]
       .sort((left, right) => left.sideNumber - right.sideNumber)
       .map((result) => ({
@@ -113,7 +114,7 @@ function copyGame(game: SportEventRoundMatchGame): SportEventRoundMatchGame {
 }
 
 /** A match read back: a copy, with its sides and its Games in order. */
-function copyMatch(match: SportEventRoundMatch): SportEventRoundMatch {
+function copyMatch(match: SportEventRoundMatchResults): SportEventRoundMatchResults {
   return {
     ...match,
     sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({ ...side })),
@@ -122,17 +123,20 @@ function copyMatch(match: SportEventRoundMatch): SportEventRoundMatch {
 }
 
 /** A Game with each side's score written, where it played when given, and its shoot-out or none (as the Prisma adapter's writeSideScores). */
-function withSideScores(match: SportEventRoundMatch, game: SportEventRoundMatchGame, scores: readonly (GameSideScoreWrite & { homeAway?: HomeAway })[]): SportEventRoundMatchGame {
+function withSideScores(match: SportEventRoundMatchResults, game: SportEventRoundMatchGame, scores: readonly (GameSideScoreWrite & { homeAway?: HomeAway })[]): SportEventRoundMatchGame {
   const results = [...game.sideResults];
+  let sides = game.sides;
   for (const { sideNumber, score, shootoutScore, homeAway } of scores) {
+    // Where the side plays is the Game's side row's: kept when the write leaves it out, NONE for a side first written here.
+    sides = [...sides.filter((each) => each.sideNumber !== sideNumber), { sideNumber, homeAway: homeAway ?? sides.find((each) => each.sideNumber === sideNumber)?.homeAway ?? HomeAway.NONE }]
+      .sort((left, right) => left.sideNumber - right.sideNumber);
     const side = match.sides.find((each) => each.sideNumber === sideNumber);
     if (!side) throw new Error('unknown side');
     const index = results.findIndex((result) => result.sideNumber === sideNumber);
-    const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, homeAway: HomeAway.NONE, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
+    const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
     const written = {
       ...stored,
       score,
-      homeAway: homeAway ?? stored.homeAway,
       periodScores: [
         ...stored.periodScores.filter((period) => period.kind !== PeriodKind.SHOOTOUT),
         ...(shootoutScore === null ? [] : [{ kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: shootoutScore }]),
@@ -141,7 +145,7 @@ function withSideScores(match: SportEventRoundMatch, game: SportEventRoundMatchG
     if (index === -1) results.push(written);
     else results[index] = written;
   }
-  return { ...game, sideResults: results };
+  return { ...game, sides, sideResults: results };
 }
 
 /** The profiles every in-memory sport league names (#1844); `platformTierProfileRepo` and `platformPricingProfileRepo` serve them. */
@@ -537,7 +541,7 @@ export class InMemorySportEvents {
    */
   fieldSideRows: Array<FieldSideResult & { sportEventId: string; sportEventRoundId: string; gameCompletedAt: Date | null }> = [];
   /** Each match with its sides and its Games (#2007, #2046). */
-  matchRows: SportEventRoundMatch[] = [];
+  matchRows: SportEventRoundMatchResults[] = [];
   /** Every match's Games (#2007): read from `matchRows`, where they are kept. */
   get gameRows(): SportEventRoundMatchGame[] {
     return this.matchRows.flatMap((match) => match.games);
@@ -815,6 +819,7 @@ export class InMemorySportEvents {
       setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
       ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
       findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
+      findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
     };
   }
 
@@ -878,6 +883,10 @@ export class InMemorySportEvents {
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
+      findIdsAtProviderId: async (providerCode, sportLeagueId, externalId) => this.events
+        .filter((row) => row.sportLeagueId === sportLeagueId && this.externalIdAt(row.id, providerCode) === externalId)
+        .sort((left, right) => left.startDate.getTime() - right.startDate.getTime() || left.id.localeCompare(right.id))
+        .map((row) => ({ id: row.id, status: row.status })),
       findByProviderRefs: async (providerCode, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerCode) ?? '')),
       deleteProviderRefs: async (providerCode, sportEventIds) => {
         this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row
@@ -905,7 +914,6 @@ export class InMemorySportEvents {
       findReleasedOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)
         && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
         .sort(byStartThenName),
-      findBySportLeague: async (sportLeagueId) => this.events.filter((row) => row.sportLeagueId === sportLeagueId).sort(byStartThenName),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
@@ -971,25 +979,25 @@ export class InMemorySportEvents {
         this.events = this.events.filter((row) => row.id !== id);
       },
       countParticipants: async (ids) => count(ids, (id) => this.field.filter((row) => row.sportEventId === id).length),
-      countUntieredActiveParticipants: async (slots: readonly ValuedSlot[]) => new Map(slots.map((slot) => [slot.id, this.field.filter((row) => (
+      countUntieredActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && (valuation.sportEventSlotTierId || valuation.tierAssignedSource))
-      )).length])),
-      countUnpricedActiveParticipants: async (slots: readonly ValuedSlot[]) => new Map(slots.map((slot) => [slot.id, this.field.filter((row) => (
+      )).length,
+      countUnpricedActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && valuation.price !== null)
-      )).length])),
+      )).length,
       // The fake keeps team (FIELD) sets only, as its tier reads do.
       countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
-      findEmptyTierNumbers: async (ids) => new Map(ids.map((id) => [id, this.tierRows
+      findEmptyTierNumbers: async (id) => this.tierRows
         .filter((tier) => tier.sportEventSlotId === id && !this.valuationRows.some((valuation) => (
           valuation.sportEventSlotTierId === tier.id
           && this.field.some((row) => row.id === valuation.sportEventParticipantId && row.status === SportEventParticipantStatus.ACTIVE)
         )))
         .sort((left, right) => left.tierNumber - right.tierNumber)
-        .map((tier) => tier.tierNumber)])),
+        .map((tier) => tier.tierNumber),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       // As the adapter: in the one play order, each slot placed in its phase's one competition.
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])].sort((left, right) => compareInPlayOrder(this.playPlaceOf(left), this.playPlaceOf(right)))])),
@@ -1403,7 +1411,7 @@ export class InMemorySportEvents {
           gameStatus: row.gameStatus,
           gameCompletedAt: row.gameCompletedAt,
           result: {
-            sportEventRoundMatchSideId: `field-side-${entry.id}-${row.roundNumber}`, sideNumber: 1, score: row.score, homeAway: HomeAway.NONE,
+            sportEventRoundMatchSideId: `field-side-${entry.id}-${row.roundNumber}`, sideNumber: 1, score: row.score,
             position: row.position, startPosition: row.startPosition, scoreToPar: row.scoreToPar, periodsCompleted: row.periodsCompleted, status: row.status, periodScores: [],
           },
           updatedAt: row.updatedAt,
@@ -1418,7 +1426,7 @@ export class InMemorySportEvents {
   }
 
   /** The match a Game is on, and the Game. */
-  private requireGame(id: string): { match: SportEventRoundMatch; game: SportEventRoundMatchGame } {
+  private requireGame(id: string): { match: SportEventRoundMatchResults; game: SportEventRoundMatchGame } {
     for (const match of this.matchRows) {
       const game = match.games.find((each) => each.id === id);
       if (game) return { match, game };
@@ -1427,7 +1435,7 @@ export class InMemorySportEvents {
   }
 
   /** Replaces one Game of its match. */
-  private putGame(match: SportEventRoundMatch, game: SportEventRoundMatchGame): void {
+  private putGame(match: SportEventRoundMatchResults, game: SportEventRoundMatchGame): void {
     match.games = [...match.games.filter((each) => each.id !== game.id), game].sort((left, right) => left.gameNumber - right.gameNumber);
   }
 
@@ -1462,7 +1470,7 @@ export class InMemorySportEvents {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
-          this.putGame(match, stamp({ ...game, locksAt: game.scheduledDate ?? (game.gameNumber === 1 ? match.scheduledDate : null), status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sideResults: [] }));
+          this.putGame(match, stamp({ ...game, locksAt: game.scheduledDate ?? (game.gameNumber === 1 ? match.scheduledDate : null), status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sides: [], sideResults: [] }));
         }
         const ids = new Set(maps.map((each) => each.externalId));
         const games = new Set(maps.map((each) => each.sportEventRoundMatchGameId));
@@ -1502,7 +1510,7 @@ export class InMemorySportEvents {
       },
       recordEventNotification: async (sportEventIds, receivedAt) => {
         // The Games in play, as `gameInPlayWhere` picks them.
-        const inPlay = (game: SportEventRoundMatchGame, match: SportEventRoundMatch) => {
+        const inPlay = (game: SportEventRoundMatchGame, match: SportEventRoundMatchResults) => {
           if (game.status === MatchStatus.IN_PROGRESS) return true;
           const kickoff = gameKickoffWithPrecisionOf(game, match);
           const event = this.events.find((row) => row.id === game.sportEventId);
@@ -1527,7 +1535,7 @@ export class InMemorySportEvents {
       return row;
     };
     // As the Prisma adapter does: a side given a new team takes its time (or the time of the write); the same team keeps it.
-    const setTeams = (row: SportEventRoundMatch, teams: ReadonlyArray<MatchSideTeam & { teamSetAt?: Date | null }>) => {
+    const setTeams = (row: SportEventRoundMatchResults, teams: ReadonlyArray<MatchSideTeam & { teamSetAt?: Date | null }>) => {
       row.sides = row.sides.map((side) => {
         const team = teams.find((each) => each.sideNumber === side.sideNumber);
         if (team === undefined || team.sportEventParticipantId === side.sportEventParticipantId) return side;
@@ -1563,7 +1571,8 @@ export class InMemorySportEvents {
               games: [stamp({
                 id: `${match.id}-g1`, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: `event-slot-${String(match.roundNumber)}`, gameNumber: 1,
                 scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, locksAt: match.scheduledDate, isNeutralSite, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null,
-                sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, homeAway: side.homeAway, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
+                sides: sides.map((side) => ({ sideNumber: side.sideNumber, homeAway: side.homeAway })),
+                sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
               })],
             });
           });
@@ -1573,6 +1582,30 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
+      // As the Prisma adapter answers them (#3964): one event's matches with their results; and the Games a row names, each with its match's shape.
+      findResultsBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
+      findResultsByGameIds: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => {
+        const row = this.matchRows.find((each) => each.games.some((game) => game.id === gameId));
+        if (row === undefined) return [];
+        const { games, ...match } = copyMatch(row);
+        return games.filter((game) => game.id === gameId).map((game) => ({ match, game }));
+      }),
+      // As the Prisma adapter answers them (#3964): a count per event that has a head-to-head match; the asked field rows on a side of one; the named slots' matches less their Games; and the named Games' locks in id order.
+      countBySportEvents: async (sportEventIds) => {
+        const matches = await findBySportEvents([...new Set(sportEventIds)]);
+        return [...new Set(matches.map((match) => match.sportEventId))].sort()
+          .map((sportEventId) => ({ sportEventId, matches: matches.filter((match) => match.sportEventId === sportEventId).length }));
+      },
+      findSeatedFieldRowIds: async (sportEventId, sportEventParticipantIds) => {
+        const seated = new Set((await findBySportEvents([sportEventId])).flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))));
+        return [...new Set(sportEventParticipantIds)].filter((id) => seated.has(id)).sort();
+      },
+      findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
+        .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
+        .map(({ games: _games, ...match }) => match),
+      findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)
+        .filter((game) => game.id === gameId)
+        .map((game) => ({ id: game.id, locksAt: game.locksAt }))),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
       findStructuresBySportEvents: async (sportEventIds) => {
         const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);
@@ -1621,7 +1654,7 @@ export class InMemorySportEvents {
         row.games = row.games.map((game) => ({ ...game, isNeutralSite: isNeutralSite ?? game.isNeutralSite }));
         row.games = row.games.map((game) => (game.gameNumber !== 1 ? game : {
           ...game,
-          sideResults: game.sideResults.map((result) => ({ ...result, homeAway: gameOneHomeAway.find((each) => each.sideNumber === result.sideNumber)?.homeAway ?? result.homeAway })),
+          sides: game.sides.map((side) => ({ ...side, homeAway: gameOneHomeAway.find((each) => each.sideNumber === side.sideNumber)?.homeAway ?? side.homeAway })),
         }));
       },
       applyResults: async ({ results, sideFills, standings, jobs }) => {
@@ -1659,12 +1692,13 @@ export class InMemorySportEvents {
           const side = row.sides.find((each) => each.sideNumber === sideNumber);
           if (!side) throw new Error('unknown side');
           const index = results.findIndex((each) => each.sideNumber === sideNumber);
-          const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, homeAway: HomeAway.NONE, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
+          const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
           const written = { ...stored, periodScores: [...stored.periodScores.filter((period) => period.kind === PeriodKind.SHOOTOUT), ...periodScores.map((period) => ({ ...period }))] };
           if (index === -1) results.push(written);
           else results[index] = written;
         }
-        this.putGame(row, { ...game, sideResults: results });
+        // A side first written here plays NONE, as the side result row's column defaults.
+        this.putGame(row, { ...game, sides: results.map(({ sideNumber }) => ({ sideNumber, homeAway: homeAwayOf(game, sideNumber) })), sideResults: results });
       },
     };
   }

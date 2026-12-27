@@ -29,7 +29,7 @@ import {
   type Contest,
   type SportEvent,
   type SportEventRound,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
@@ -158,7 +158,7 @@ describe('lastFinishedRound', () => {
 /** The names of the slots a bracket's rounds are played in, first to final, as the test sets them (#2006). */
 let slotNames: readonly string[] = [];
 
-function game(roundNumber: number, status: MatchStatus, updatedAt: Date, extra: Partial<SportEventRoundMatch> & { completedAt?: Date | null } = {}): SportEventRoundMatch {
+function game(roundNumber: number, status: MatchStatus, updatedAt: Date, extra: Partial<SportEventRoundMatchResults> & { completedAt?: Date | null } = {}): SportEventRoundMatchResults {
   // Each round in a slot of its own, named by the slot; the last the FINAL.
   const slot = roundSlot(roundNumber === slotNames.length ? SlotKind.FINAL : SlotKind.QUARTERFINAL, {
     seasonSlotId: `slot-${String(roundNumber)}`, name: slotNames[roundNumber - 1] ?? null,
@@ -202,7 +202,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   let pickEmBoards: Map<string, PickEmLeaderboardModel>;
   let survivorBoards: Map<string, SurvivorLeaderboardModel>;
   let bracketBoards: Map<string, { entries: BracketLeaderboardEntryRow[] }>;
-  let matches: Map<string, SportEventRoundMatch[]>;
+  let matches: Map<string, SportEventRoundMatchResults[]>;
   let positions: Map<string, number | null>;
   let failingContestId: string | null;
   /** Events whose Round rows the rounds read leaves out. */

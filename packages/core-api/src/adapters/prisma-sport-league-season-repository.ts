@@ -108,6 +108,14 @@ function toSyncableSeason({ providerMappings, ...season }: SportLeagueSeason & {
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
+  async findEventsProviderLeagueIdOfSeason(sportLeagueSeasonId: string): Promise<string | null> {
+    const season = await this.prisma.sportLeagueSeason.findUnique({
+      where: { id: sportLeagueSeasonId },
+      select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeagueId: true }) } } },
+    });
+    return season === null ? null : kindMappingOf(season.sportLeague.syncProviders)?.providerLeagueId ?? null;
+  }
+
   /**
    * Cases:
    * - a Season of the league: its name, state and unfinished real slots (test slots left out)

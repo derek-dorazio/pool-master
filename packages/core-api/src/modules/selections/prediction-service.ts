@@ -56,7 +56,7 @@ import { LeagueStatus,
   type PredictionContestType,
   type SportEvent,
   type SquadMembership,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventParticipant,
   survivorLivesOf,
   type SurvivorContestRules,
@@ -91,7 +91,7 @@ import type {
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
   SportLeagueParticipantRepository,
-  PollRankReader,
+  WeekPollReader,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -137,7 +137,7 @@ export interface PredictionServiceDeps {
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
-  polls: Pick<PollRankReader, 'findForEvents'>;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
   /** Sends the entry's owners a receipt of a submitted week (#867); none sends nothing. */
   receipts?: GamePicksReceiptNotice;
   /**
@@ -207,7 +207,7 @@ export function pickedSideOf<Side extends Pick<GamePickSide, 'predictedTeam' | '
 }
 
 export interface GamePickGame {
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchResults;
   /** The game's scheduled time, else its event's start. */
   kickoff: Date;
   /** Whether `kickoff` is the game's own scheduled time (#3140). */
@@ -477,19 +477,19 @@ interface WeekSetup {
   /** A bracket's teams seated to enter a reseeded round on no match of it (#2749); empty for any other contest type. */
   reseedByes: ReseedBye[];
   /** The week's games, in game-number order: cancelled games are not picked. A ranked pick'em shows them all, and picks its slate. */
-  weekGames: SportEventRoundMatch[];
+  weekGames: SportEventRoundMatchResults[];
   /** The games the entry picks, scores and gives confidence values to: the week's slate (#2165), every week game in an unranked pool. */
-  games: SportEventRoundMatch[];
+  games: SportEventRoundMatchResults[];
   /**
    * The games a confidence week's values range over (#2674): `games` and the week's covered games
    * in its slate that were postponed or moved away, whose voided picks keep their values. An
    * entry's week also counts a game cancelled after the entry gave it a value.
    */
-  confidenceGames: SportEventRoundMatch[];
+  confidenceGames: SportEventRoundMatchResults[];
   /** A ranked pick'em's slate and the polls it was set from (#2165); null in an unranked pool. */
   slate: (GamePicksSlate & { waiting: boolean; polls: ReadonlyMap<string, SeasonSlotPoll> }) | null;
   /** The game whose total points the tiebreaker guesses, among the week's games: the slot's, in or out of the slate. */
-  tiebreakerGame: SportEventRoundMatch | null;
+  tiebreakerGame: SportEventRoundMatchResults | null;
 }
 
 interface WeekContext extends WeekSetup {
@@ -534,7 +534,7 @@ function gameRow(
   setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
   contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   teams: TeamLookup,
-  match: SportEventRoundMatch,
+  match: SportEventRoundMatchResults,
   sides: PredictedSides | undefined,
   now: Date,
 ): Omit<GamePreview, 'pick'> {
@@ -790,7 +790,7 @@ export class PredictionService {
   }
 
   /** The event's games that will not be played in their slot, each with the reason its picks are voided. */
-  private unplayedGameVoids(matches: readonly SportEventRoundMatch[]): GamePickVoid[] {
+  private unplayedGameVoids(matches: readonly SportEventRoundMatchResults[]): GamePickVoid[] {
     return matches.flatMap((match) => {
       const reason = gamePickVoidReasonOf(match);
       return reason === null ? [] : [{ sportEventRoundMatchId: match.id, reason }];
@@ -1062,7 +1062,7 @@ export class PredictionService {
     return season.eliminatedInWeek < weekNumber ? selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season)) : null;
   }
 
-  private assertGameOpen(context: WeekContext, game: SportEventRoundMatch): void {
+  private assertGameOpen(context: WeekContext, game: SportEventRoundMatchResults): void {
     if (!areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now)) {
       this.deps.logger?.warn(
         { action: 'prediction.gameStarted', data: { entryId: context.entry.id, sportEventRoundMatchId: game.id } },
@@ -1166,7 +1166,7 @@ export class PredictionService {
     pickBasis: GamePickBasis,
     { coverage, coveredSlots }: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
     sportEvent: SportEvent,
-    matches: SportEventRoundMatch[],
+    matches: SportEventRoundMatchResults[],
     field: SportEventParticipant[],
     fedPlaces: EventBracketSeats | null,
     polls: ReadonlyMap<string, SeasonSlotPoll>,
@@ -1217,7 +1217,7 @@ export class PredictionService {
     contest: Contest,
     entry: ContestEntry,
     contestSeasonSlotId: string,
-    week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatch[] },
+    week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatchResults[] },
     field: readonly SportEventParticipant[],
     { reuseTeamsOnceAllUsed, lives }: { reuseTeamsOnceAllUsed: boolean; lives: number },
     now: Date,

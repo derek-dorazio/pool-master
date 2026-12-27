@@ -16,7 +16,7 @@
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -29,7 +29,7 @@ import {
   SurvivorWeekOutcome,
   entrySlotIdsOf,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   storedContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -82,7 +82,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     return { seasonSlotId, slotDefinitionId: expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId };
   };
   /** A later-round game, its teams not yet known, in its round's Season slot. */
-  const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatch => withHomeAway({
+  const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatchResults => withHomeAway({
     ...round1[0],
     id: `game-${matchNumber}`,
     matchNumber,

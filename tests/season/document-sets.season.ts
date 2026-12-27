@@ -12,7 +12,7 @@
  * `README.md` for how a run is built.
  */
 import { join } from 'node:path';
-import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listEvents, listProviders, releaseEvent, runContestDraw, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listProviders, releaseEvent, runContestDraw, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
 import { playedThrough } from '@poolmaster/test-data-documents/play';
@@ -20,6 +20,7 @@ import { loadedOffsetOf } from '@poolmaster/test-data-documents/sender';
 import { must, sleep } from './harness';
 import { addSeasonSyncedFrom, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, type CastLeague, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
+import { leagueEventAtProviderId, leagueEventsListed } from '../support/league-event-reads';
 
 const SETS = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'golf-2026');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -115,18 +116,21 @@ test('the PGA TOUR\'s committed test data set loads through the sender with its 
     // The first run loads the Season's events and every field; no round is due yet.
     const first = await sendAt(set, startedAt);
     expect(outcomes(first)).toEqual(set.documents.map(({ document }) => [document.kind, document.kind === 'SCORES' ? SendOutcome.NOT_DUE : SendOutcome.LOADED]));
-    const { events } = await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
-    const loadedOf = (externalId: string) => events.find((event) => event.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === externalId));
+    const events = await leagueEventsListed(run.admin, league.id);
+    // Each of the set's events as the league lists it, found by the feed's id for it.
+    const loaded: Array<{ externalId: string; event: (typeof events)[number] }> = [];
+    for (const { externalId } of committed) {
+      const found = await leagueEventAtProviderId(run.admin, league.id, 'TEST_DATA', externalId);
+      const event = events.find((each) => each.id === found?.id);
+      if (event === undefined) throw new Error(`${externalId} was not loaded into ${league.name}`);
+      loaded.push({ externalId, event });
+    }
     // Every event of the set is there, each moved by the same whole number of weeks, its first starting ahead.
-    const moves = committed.map((event) => {
-      const loaded = loadedOf(event.externalId);
-      if (loaded === undefined) throw new Error(`${event.externalId} was not loaded into ${league.name}`);
-      return Date.parse(loaded.startDate) - Date.parse(event.startDate);
-    });
+    const moves = committed.map((event, index) => Date.parse(loaded[index].event.startDate) - Date.parse(event.startDate));
     expect(new Set(moves).size).toBe(1);
     expect(moves[0] % WEEK_MS).toBe(0);
     expect(Date.parse(committed[0].startDate) + moves[0]).toBeGreaterThanOrEqual(startedAt + SCHEDULE_AHEAD_MS);
-    expect(events.map((event) => event.participantCount)).toEqual(events.map((event) => fields.get(event.providerMappings.find((mapping) => mapping.providerCode === 'TEST_DATA')?.externalId ?? '')));
+    expect(loaded.map(({ event }) => event.fieldSize)).toEqual(loaded.map(({ externalId }) => fields.get(externalId) ?? null));
     expect(await openFindings(run.admin)).toEqual([]);
 
     // A second run with nothing due sends nothing: each document equals the one last loaded.
@@ -134,8 +138,7 @@ test('the PGA TOUR\'s committed test data set loads through the sender with its 
 
     // The first tournament is released by the root admin, as every test event is (a test slot's
     // event never releases itself, #3290), and a run once its last round is due loads its final scores.
-    const opening = loadedOf(committed[0].externalId);
-    if (opening === undefined) throw new Error(`${league.name}'s first tournament is gone`);
+    const opening = loaded[0].event;
     await must(releaseEvent({ client: run.admin, path: { eventId: opening.id } }), `Release ${committed[0].externalId}`);
 
     // Each cast league enters a contest on the first tournament while it is still ahead (#3664).

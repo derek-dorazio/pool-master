@@ -11,7 +11,7 @@ import {
   SportEventStatus,
   type ContestRoundCoverage,
   type ContestScoringSettings,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
 import { participantScoreDetailFor } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
@@ -67,7 +67,7 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEvent
     return { name, entry, participant };
   });
   const idOf = (name: string | null) => (name === null ? null : rows.find((row) => row.name === name)?.entry.id ?? null);
-  const matches: SportEventRoundMatch[] = matchInputs.map((input) => (legacyMatch({
+  const matches: SportEventRoundMatchResults[] = matchInputs.map((input) => (legacyMatch({
     id: `match-${input.matchNumber}`,
     sportEventId: event.id,
     roundNumber: input.round,

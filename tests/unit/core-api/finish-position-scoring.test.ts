@@ -5,7 +5,6 @@ import {
   Sport,
   SportEventStatus,
   SportEventParticipantStatus,
-  HomeAway,
   MatchStatus,
   type ContestScoringSettings,
 } from '@poolmaster/shared/domain';
@@ -49,7 +48,7 @@ function field(runners: RunnerInput[]): SportEventParticipantView[] {
       gameStatus: result.isOfficial === false ? MatchStatus.IN_PROGRESS : MatchStatus.COMPLETED,
       gameCompletedAt: null,
       result: {
-        sportEventRoundMatchSideId: `side-${entry.id}`, sideNumber: 1, score: null, homeAway: HomeAway.NONE, periodScores: [],
+        sportEventRoundMatchSideId: `side-${entry.id}`, sideNumber: 1, score: null, periodScores: [],
         position: result.finishPosition ?? null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: result.resultStatus === undefined ? GameSideStatus.FINISHED : result.resultStatus,
       },
       updatedAt: new Date('2026-05-02T22:00:00.000Z'),

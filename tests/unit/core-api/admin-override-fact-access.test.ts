@@ -31,7 +31,7 @@ import {
   type Contest,
   type GamePeriodScore,
   type SportEventParticipant,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import type { FieldRoundGameInSlot, FieldSideResult, FieldStanding, SeasonSlotStartTarget, SlotStatusState, SportEventRoundMatchGameSync, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
@@ -90,7 +90,7 @@ function eventSyncReturn<Fact extends AdminOverrideFact>(returns: AdminOverrideF
 }
 
 /** The bracket with match 1 decided, kicking off at `KICKOFF`, its Game 1's side 1 holding a final of 17, two quarters and a shoot-out, and a Game 2 with no kickoff. */
-function bracket(): SportEventRoundMatch[] {
+function bracket(): SportEventRoundMatchResults[] {
   return eightTeamBracket(EVENT_ID).map((match) => {
     if (match.matchNumber !== 1 || match.roundNumber !== 1) return match;
     const first = expectDefined(gameNumbered(match, 1), 'game 1');
@@ -180,7 +180,8 @@ function setup() {
     seasons: { findScheduleStates, findSlotStartTargets },
     seasonSlotStarts: { writeByAdmin: writeSlotStart },
     // slot-1 holds a two-team poll, and a ranked contest on slot-entered has been entered.
-    polls: { findWeekPolls: findWeekPolls, findRankedWeeksPastRemoval: jest.fn(async (weeks: ReadonlyArray<{ seasonSlotId: string }>) => new Set(weeks.map((week) => week.seasonSlotId).filter((id) => id === 'slot-entered'))) },
+    polls: { findWeekPolls: findWeekPolls },
+    rankedContests: { findRankedWeeksPastRemoval: jest.fn(async (weeks: ReadonlyArray<{ seasonSlotId: string }>) => new Set(weeks.map((week) => week.seasonSlotId).filter((id) => id === 'slot-entered'))) },
     weekPollFills: { writeByAdmin: writeWeekPoll, contestCountOf: jest.fn(async () => 2) },
     now: () => new Date('2027-01-01T00:00:00Z'),
     seasonSchedule: { writeByAdmin },

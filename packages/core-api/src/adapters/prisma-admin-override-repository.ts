@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks, StandingTierPlacement, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks, StandingTierPlacement, SubjectAdminOverride } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -676,6 +676,22 @@ export async function applyAdminOverrideSyncEffects(tx: RepositoryClient | Repos
   // The overrides one sync reached, each row its own value (waits on #2834). A standing override
   // is rare, and a held value is written only when it changes, so a run has few of these or none.
   for (const effect of effects) await applySyncEffect(tx, effect, at);
+}
+
+/**
+ * The admin overrides owner's write of a sync's effects, as a port (#3975): what the composition
+ * root hands a fact writer built for another owner, whose client has no override table. It writes
+ * through the app's client, so it joins the unit of work the fact's write is in.
+ *
+ * Don't use for: a fact writer that writes inside its own `$transaction` callback, which must pass
+ * that transaction's client; those still call `applyAdminOverrideSyncEffects` until their owner moves.
+ */
+export class PrismaAdminOverrideSyncEffectWriter implements AdminOverrideSyncEffectWriter {
+  constructor(private readonly prisma: RepositoryClient) {}
+
+  applySyncEffects(effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void> {
+    return applyAdminOverrideSyncEffects(this.prisma, effects, at);
+  }
 }
 
 function applySyncEffect(tx: RepositoryClient | RepositoryTransactionClient, effect: AdminOverrideSyncEffect, at: Date): Promise<boolean> {

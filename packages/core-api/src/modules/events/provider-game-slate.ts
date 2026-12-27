@@ -33,7 +33,7 @@ import {
   SportEventStatus,
   type SportEvent,
   type SportEventRound,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   isSportEventStatusFinished,
   matchIsNeutralSite,
   isRoundlessPostseason,
@@ -475,7 +475,7 @@ export class ProviderGameSlateService {
    * A game of a round still waiting on the round before, a draft's (its bracket loads whole), a
    * game two matches could be, and an event the slate skips are not answered. Reads only.
    */
-  async unplacedGames(event: SportEvent, input: Pick<ProviderGameSlateInput, 'providerCode' | 'games'>, stored: readonly SportEventRoundMatch[]): Promise<UnplacedProviderGame[]> {
+  async unplacedGames(event: SportEvent, input: Pick<ProviderGameSlateInput, 'providerCode' | 'games'>, stored: readonly SportEventRoundMatchResults[]): Promise<UnplacedProviderGame[]> {
     if (skipReason(event) !== null) return [];
     const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
@@ -548,10 +548,10 @@ export class ProviderGameSlateService {
     const providerCode = input.providerCode;
     const stored = await this.deps.matches.findBySportEvent(event.id);
     // A seats-fed event's games are those its seated matches' teams play after their seats were set.
-    const gamesOf = (matches: readonly SportEventRoundMatch[]) => (eventRounds.seatsFed ? seatedGamesOf(input.games, matches, fieldRowOf) : input.games);
+    const gamesOf = (matches: readonly SportEventRoundMatchResults[]) => (eventRounds.seatsFed ? seatedGamesOf(input.games, matches, fieldRowOf) : input.games);
     const { matches: slate, feedPlacedRounds } = slateOf(gamesOf(stored), fieldRowOf, eventRounds, stored);
     // The kickoffs the matches take: the paired games', and those teamless games give their round's one match (#3252).
-    const kickoffsOf = (matches: readonly SportEventRoundMatch[], paired: readonly SlateMatch[]) => [...paired, ...teamlessKickoffsOf(teamless, eventRounds, matches)];
+    const kickoffsOf = (matches: readonly SportEventRoundMatchResults[], paired: readonly SlateMatch[]) => [...paired, ...teamlessKickoffsOf(teamless, eventRounds, matches)];
     if (seededDraft !== null) {
       // A seated postseason's bracket is its seats' (#2182), never the provider's. Otherwise games
       // load only into a one-round event (a game week): on a longer event they are one round's
@@ -634,7 +634,7 @@ export class ProviderGameSlateService {
    */
   private async openFeedRounds(
     event: SportEvent,
-    stored: readonly SportEventRoundMatch[],
+    stored: readonly SportEventRoundMatchResults[],
     slate: readonly SlateMatch[],
     joinable: ReadonlySet<number>,
     rounds: EventRounds['rounds'],
@@ -730,7 +730,7 @@ export class ProviderGameSlateService {
    * provider lists with both teams, once the round before is played: the server's reseed proposes
    * the pairing, and it is set when the provider pairs the same teams. Returns the matches placed.
    */
-  private async placeReseededRounds(event: SportEvent, stored: readonly SportEventRoundMatch[], slate: readonly BracketMatchInput[]): Promise<MatchPlace[]> {
+  private async placeReseededRounds(event: SportEvent, stored: readonly SportEventRoundMatchResults[], slate: readonly BracketMatchInput[]): Promise<MatchPlace[]> {
     const placed: MatchPlace[] = [];
     for (const roundNumber of [...reseededRounds(stored)].sort((left, right) => left - right)) {
       const round = stored.filter((match) => match.roundNumber === roundNumber);
@@ -754,7 +754,7 @@ export class ProviderGameSlateService {
    * around when the two teams swap sides, so it still favours the same team. A pairing the rebuild
    * made new has no spread. A draft has no picks, so the spread is only carried, never judged.
    */
-  private async carrySpreads(event: SportEvent, before: readonly SportEventRoundMatch[]): Promise<void> {
+  private async carrySpreads(event: SportEvent, before: readonly SportEventRoundMatchResults[]): Promise<void> {
     const spreads = new Map<number, Map<string, { sideOne: string | null; spread: number }>>();
     // A pair its round held more than once carries no spread: which meeting it was on is not known by the pair (#3265).
     const meetings = new Map<string, number>();
@@ -789,7 +789,7 @@ export class ProviderGameSlateService {
    */
   private async updateMatches(
     event: SportEvent,
-    stored: readonly SportEventRoundMatch[],
+    stored: readonly SportEventRoundMatchResults[],
     slate: readonly SlateMatch[],
     placed: readonly MatchPlace[],
     kickoffs: KickoffOverrides,
@@ -848,14 +848,14 @@ function gameSnapshot({ game, externalId }: ProviderMappedGame, matchById: HeldG
     externalId,
     scheduledDate: kickoff?.at.toISOString() ?? null,
     scheduledDatePrecision: kickoff?.precision ?? null,
-    homeAway: game.sideResults.map((side) => ({ sideNumber: side.sideNumber, homeAway: side.homeAway })),
+    homeAway: game.sides.map((side) => ({ sideNumber: side.sideNumber, homeAway: side.homeAway })),
   };
 }
 
 /** The event's Games at a provider and their matches, read before the slate's writes and after. */
 interface HeldGames {
   games: readonly ProviderMappedGame[];
-  matchById: ReadonlyMap<string, Pick<SportEventRoundMatch, 'scheduledDate' | 'scheduledDatePrecision'>>;
+  matchById: ReadonlyMap<string, Pick<SportEventRoundMatchResults, 'scheduledDate' | 'scheduledDatePrecision'>>;
 }
 
 /**
@@ -887,7 +887,7 @@ function gameChangeRows(providerCode: ProviderCode, before: HeldGames, after: He
 }
 
 /** Whether any of a match's Games has been played or settled: a score, a result or a box score may hang on it (#3265). */
-function hasPlay(match: SportEventRoundMatch): boolean {
+function hasPlay(match: SportEventRoundMatchResults): boolean {
   return match.games.some((game) => !isMatchUnplayed(game.status));
 }
 
@@ -978,7 +978,7 @@ function roundInSlotsOf(game: ProviderScheduledGame, slots: readonly string[], s
  */
 function seatedGamesOf(
   games: readonly PairedScheduledGame[],
-  matches: readonly SportEventRoundMatch[],
+  matches: readonly SportEventRoundMatchResults[],
   fieldRowOf: (teamExternalId: string) => string,
 ): PairedScheduledGame[] {
   const setAtByPair = new Map(matches.map((match) => [pairKey(match), sidesSetAt(match)]));
@@ -1077,7 +1077,7 @@ function slateOf(
   games: readonly PairedScheduledGame[],
   fieldRowOf: (teamExternalId: string) => string,
   eventRounds: EventRounds,
-  stored: readonly SportEventRoundMatch[],
+  stored: readonly SportEventRoundMatchResults[],
 ): Slate {
   const { neutralRounds } = eventRounds;
   const storedRoundOf = new Map(stored.map((match) => [pairKey(match), match.roundNumber]));
@@ -1144,7 +1144,7 @@ function pairKey(match: { sides: readonly { sportEventParticipantId: string | nu
 }
 
 /** Whether the stored bracket has the provider's shape and teams, match by match, kickoffs aside. */
-function sameBracket(stored: readonly SportEventRoundMatch[], bracket: readonly BracketMatchInput[]): boolean {
+function sameBracket(stored: readonly SportEventRoundMatchResults[], bracket: readonly BracketMatchInput[]): boolean {
   if (stored.length !== bracket.length) return false;
   const storedById = new Map(stored.map((match) => [match.id, match]));
   const storedByPlace = new MatchPlaceMap(stored.map((match) => [match, match] as const));
@@ -1167,7 +1167,7 @@ function sameBracket(stored: readonly SportEventRoundMatch[], bracket: readonly 
  * and sides aside. Pairs are counted with repeats (#3265): a week in which two teams meet twice
  * holds two matches of the pair.
  */
-function samePairings(stored: readonly SportEventRoundMatch[], slate: readonly BracketMatchInput[]): boolean {
+function samePairings(stored: readonly SportEventRoundMatchResults[], slate: readonly BracketMatchInput[]): boolean {
   if (stored.length !== slate.length) return false;
   const counts = new Map<string, number>();
   for (const match of stored) counts.set(roundPairKey(match), (counts.get(roundPairKey(match)) ?? 0) + 1);
@@ -1185,9 +1185,9 @@ function samePairings(stored: readonly SportEventRoundMatch[], slate: readonly B
  */
 function storedMatchesOf(
   entries: readonly SlateMatch[],
-  stored: readonly SportEventRoundMatch[],
+  stored: readonly SportEventRoundMatchResults[],
   storedGames: readonly ProviderMappedGame[],
-): { matchOf: (entry: SlateMatch) => SportEventRoundMatch | undefined; ambiguous: ReadonlySet<SlateMatch> } {
+): { matchOf: (entry: SlateMatch) => SportEventRoundMatchResults | undefined; ambiguous: ReadonlySet<SlateMatch> } {
   const matchById = new Map(stored.map((match) => [match.id, match]));
   const listed = new Set(entries.flatMap((entry) => entry.feedGames.map((each) => each.providerGameId)));
   const matchOfId = new Map(storedGames.flatMap((each) => {
@@ -1195,7 +1195,7 @@ function storedMatchesOf(
     return match === undefined || each.externalId === null ? [] : [[each.externalId, match] as const];
   }));
   const holdingListedId = new Set(storedGames.flatMap((each) => (each.externalId !== null && listed.has(each.externalId) ? [each.game.sportEventRoundMatchId] : [])));
-  const found = new Map<SlateMatch, SportEventRoundMatch>();
+  const found = new Map<SlateMatch, SportEventRoundMatchResults>();
   const byTeams = new Map<string, SlateMatch[]>();
   for (const entry of entries) {
     const match = entry.feedGames.map((each) => matchOfId.get(each.providerGameId)).find((each) => each !== undefined);

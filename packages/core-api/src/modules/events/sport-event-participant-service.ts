@@ -28,7 +28,6 @@ import type {
   ContestRepository,
   SportLeagueParticipantRepository,
   SportEventParticipantPatch,
-  SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventParticipantView,
   SportEventSlotParticipantValuationRepository,
@@ -36,6 +35,7 @@ import type {
   SportEventSlotTierRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
+import type { EventGamesReads } from './event-games-reader';
 import {
   AdminOverrideFact,
   AdminOverrideSubject,
@@ -53,7 +53,6 @@ import {
   type SportEvent,
   type SportEventTierSlot,
   type SportEventParticipant,
-  sideOfParticipant,
   TierSetKind,
   onlyOne,
   unheldFactsWriteOf,
@@ -150,7 +149,8 @@ export interface SportEventParticipantServiceDeps {
   entries: Pick<AdminOverrideEntries, 'record' | 'recordMany' | 'lockFor'>;
   field: SportEventParticipantRepository;
   participants: SportLeagueParticipantRepository;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The event's games, which say which field rows are seated in its bracket. */
+  eventGames: Pick<EventGamesReads, 'seatedFieldRows'>;
   /**
    * The event's tier-set slot, whose set a price or tier in a save goes into (#2044), and that set's
    * tiers and valuations, read when a save moves a participant into another tier.
@@ -631,9 +631,7 @@ export class SportEventParticipantService implements EventFieldReads {
         409,
       );
     }
-    const inBracket = (await this.deps.matches.findBySportEvent(sportEventId)).some((match) => (
-      sideOfParticipant(match, sportEventParticipantId) !== null
-    ));
+    const inBracket = (await this.deps.eventGames.seatedFieldRows(sportEventId, [sportEventParticipantId])).has(sportEventParticipantId);
     if (inBracket) {
       throw new SportEventError(
         `Field row ${sportEventParticipantId} is in the event's bracket and cannot be removed — take it out of its match first.`,
@@ -700,9 +698,8 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /** Which of these field rows something holds: a contest entry's pick, or a side of one of the event's matches. */
   private async heldRows(sportEventId: string, ids: readonly string[]): Promise<Set<string>> {
-    const [picked, matches] = await Promise.all([this.deps.field.findPicked(ids), this.deps.matches.findBySportEvent(sportEventId)]);
-    const sided = ids.filter((id) => matches.some((match) => sideOfParticipant(match, id) !== null));
-    return new Set([...picked, ...sided]);
+    const [picked, seated] = await Promise.all([this.deps.field.findPicked(ids), this.deps.eventGames.seatedFieldRows(sportEventId, ids)]);
+    return new Set([...picked, ...seated]);
   }
 
   /**

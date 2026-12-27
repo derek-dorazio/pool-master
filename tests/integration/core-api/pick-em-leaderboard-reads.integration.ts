@@ -16,7 +16,7 @@ import {
   StartPrecision,
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
-import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
@@ -133,7 +133,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
 }
 
 /** Every game of the week played, home winning each 20-17, so the last game totals 37 points. */
-async function playWeek(games: readonly SportEventRoundMatch[]) {
+async function playWeek(games: readonly SportEventRoundMatchResults[]) {
   const matches = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
   for (const game of games) {
     await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] })], sideFills: [], standings: [] });
@@ -171,7 +171,7 @@ async function createPickEmContest(sportEventIds: string[]) {
 }
 
 /** The entry's week submitted, picking the home team in every game. */
-async function submitHomePicks(entryId: string, sportEventId: string, games: readonly SportEventRoundMatch[], at: Date) {
+async function submitHomePicks(entryId: string, sportEventId: string, games: readonly SportEventRoundMatchResults[], at: Date) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { contestId: true } });
   await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
     contestEntryId: entryId,

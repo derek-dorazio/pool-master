@@ -7,7 +7,7 @@
  */
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -22,7 +22,7 @@ import {
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -59,9 +59,9 @@ const CHALK = [
 ].map((each) => ({ ...each, confidence: null }));
 
 function setup(options: {
-  bracket?: SportEventRoundMatch[];
+  bracket?: SportEventRoundMatchResults[];
   seeds?: ReadonlyMap<string, number | null>;
-  seats?: (bracket: readonly SportEventRoundMatch[]) => EventBracketSeats;
+  seats?: (bracket: readonly SportEventRoundMatchResults[]) => EventBracketSeats;
   /** Another event's seats, answered for any event but this one: the other tournament of the same league. */
   otherEventSeats?: EventBracketSeats;
   /** The contest covers this round on, as a second-chance bracket starting after the first round does. */
@@ -144,7 +144,7 @@ function setup(options: {
 }
 
 /** The event's Season slots whose rounds are `fromRound` or later. */
-function seasonSlotsFromRound(world: InMemoryContestWorld, sportEventId: string, bracket: readonly SportEventRoundMatch[], fromRound: number): string[] {
+function seasonSlotsFromRound(world: InMemoryContestWorld, sportEventId: string, bracket: readonly SportEventRoundMatchResults[], fromRound: number): string[] {
   const laterDefinitions = new Set(bracket.filter((match) => match.roundNumber >= fromRound).map((match) => match.slot.slotDefinitionId));
   return world.coverageOfEvents([sportEventId]).coveredSeasonSlotIds
     .filter((seasonSlotId) => laterDefinitions.has(expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId));
@@ -551,7 +551,7 @@ describe('PredictionService on a bracket with a side a play-in feeds (10h.2f.2)'
    * Game 1's away side is the 8 seat, fed by a play-in between two Season teams; T8 came through
    * it, so it is on that side now.
    */
-  const fedEightSeat = (bracket: readonly SportEventRoundMatch[]): EventBracketSeats => {
+  const fedEightSeat = (bracket: readonly SportEventRoundMatchResults[]): EventBracketSeats => {
     const first = expectDefined(bracket.find((match) => match.roundNumber === 1 && match.matchNumber === 1));
     const seat = (seatId: string, slotId: string, matchNumber: number, startingSideNumber: number, seed: number | null, participantId: string | null) => ({
       seatId, slotId, seedGroupId: null, seed, matchNumber, startingSideNumber, participantId, teamSetAt: null,

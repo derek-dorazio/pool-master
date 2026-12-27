@@ -424,6 +424,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     setSyncProviders: one(),
     ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
+    findEventsProviderLeagueIds: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
 }
@@ -437,6 +438,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findByIds: many(),
     findLinks: many(),
     findByProviderRefs: many(),
+    findIdsAtProviderId: many(),
     deleteProviderRefs: async () => undefined,
     findCoveredAtProvider: many(),
     findFieldFeedIds: async () => new Map(),
@@ -444,7 +446,6 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findPlacedGames: async () => [],
     findOfferableBySport: many(),
     findReleasedOfferableBySport: many(),
-    findBySportLeague: many(),
     findPlayerSetDue: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
@@ -454,8 +455,8 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     delete: nothing(),
     deleteTestSlot: jest.fn().mockResolvedValue(0),
     countParticipants: noCounts(),
-    countUntieredActiveParticipants: noCounts(),
-    countUnpricedActiveParticipants: noCounts(),
+    countUntieredActiveParticipants: jest.fn().mockResolvedValue(0),
+    countUnpricedActiveParticipants: jest.fn().mockResolvedValue(0),
     countTiers: noCounts(),
     findSlots: noCounts(),
     findSlotStartTiming: jest.fn().mockResolvedValue(null),
@@ -468,7 +469,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findIdsPlayingIn: jest.fn().mockResolvedValue([]),
     findNameShape: jest.fn().mockResolvedValue(null),
     writeFacts: one(),
-    findEmptyTierNumbers: noCounts(),
+    findEmptyTierNumbers: jest.fn().mockResolvedValue([]),
     countContests: noCounts(),
     countBySportLeagues: noCounts(),
     summarizeByProviders: noCounts(),
@@ -597,6 +598,9 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     moveStatus: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),
+    findUnfinishedRankedContests: many(),
+    findRankedWeeksPastRemoval: jest.fn().mockResolvedValue(new Set()),
+    lockRankedContestsOfWeek: nothing(),
     ...overrides,
   };
   // The head is the stubbed contest's own fields unless a test stubs it.

@@ -12,7 +12,7 @@ import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-mem
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect, jest } from '@jest/globals';
-import type { PollRankReader } from '@poolmaster/shared/db';
+import type { WeekPollReader } from '@poolmaster/shared/db';
 import {
   ContestEntryStatus,
   PredictionVoidReason,
@@ -23,7 +23,7 @@ import {
   ContestType,
   SportEventStatus,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   firstCoveredSlotOfEvent,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
@@ -36,7 +36,7 @@ import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
-import { pollRanksOf } from '../../support/poll-ranks';
+import { weekPollsOf } from '../../support/week-polls';
 import { flatMyEntries } from '../../support/my-entries';
 
 const T0 = new Date('2026-09-01T00:00:00.000Z');
@@ -79,7 +79,7 @@ function setup() {
   const slotOf = (sportEventId: string) => expectDefined(entrySlotOfEventInFixture(contest, sportEventId) ?? undefined);
   /** Week 1's covered slot: the week the standings are read for (18.A0). */
   const week1Slot = () => expectDefined(contest.coveredSlots.find((slot) => slot.sportEventId === week1.id));
-  const enter = (name: string, weeks: Array<{ sportEventId: string; picks: Array<[SportEventRoundMatch, Side]>; tiebreakerValue?: number; submitted: boolean }>) => {
+  const enter = (name: string, weeks: Array<{ sportEventId: string; picks: Array<[SportEventRoundMatchResults, Side]>; tiebreakerValue?: number; submitted: boolean }>) => {
     const squad = world.addSquad(league.id, `${name}'s Pickers`);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
@@ -130,12 +130,12 @@ function setup() {
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
   const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
-  const play = (game: SportEventRoundMatch, winner: MatchSide | null, homeScore: number, awayScore: number) => {
+  const play = (game: SportEventRoundMatchResults, winner: MatchSide | null, homeScore: number, awayScore: number) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore, awayScore })]);
   };
   // A weekly league's event moves its one slot with it.
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => world.setEventStatus(sportEventId, status);
-  const cancel = (game: SportEventRoundMatch) => {
+  const cancel = (game: SportEventRoundMatchResults) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
   return {
@@ -207,7 +207,7 @@ describe('loadPickEmWeekStandings — a ranked pick\'em (#2165)', () => {
     const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
       predictions: context.games.predictionRepo(),
       matches: context.games.matchRepo(),
-      polls: pollRanksOf([poll]),
+      polls: weekPollsOf([poll]),
     }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: 25 });
 
     // Monday's game 3 has no ranked team: Alice's and Bob's picks on it count for nothing.
@@ -358,8 +358,8 @@ describe('a pick\'em contest\'s scoring and polls', () => {
   });
 
   it('reads no polls for a pick\'em with no top N, and the events\' polls for a ranked one', async () => {
-    const findForEvents = jest.fn<PollRankReader['findForEvents']>(async () => []);
-    const polls = { ...pollRanksOf(), findForEvents };
+    const findForEvents = jest.fn<WeekPollReader['findForEvents']>(async () => []);
+    const polls = { ...weekPollsOf(), findForEvents };
 
     await expect(loadPickEmPolls({ polls }, { rankedTopN: null }, ['week-1'])).resolves.toEqual(new Map());
     expect(findForEvents).not.toHaveBeenCalled();

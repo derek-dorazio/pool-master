@@ -18,7 +18,7 @@ import {
   Sport,
   SportEventStatus,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   UserStatus,
   ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
@@ -44,7 +44,7 @@ const NOW = new Date('2026-04-02T11:40:00.000Z');
 describe('ContestNotices', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
-  let matches: SportEventRoundMatch[];
+  let matches: SportEventRoundMatchResults[];
   let tierCount: number;
   /** The cap of every event's covered slot, as the tier service reads it from the slot's pricing. */
   let salaryCap: number | null;
@@ -112,6 +112,13 @@ describe('ContestNotices', () => {
         findBySportEvents: async (sportEventIds) => {
           eventReads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.filter((match) => sportEventIds.includes(match.sportEventId));
+        },
+      },
+      // How many games an event has, asked of the event games reader over the same matches (#3964).
+      eventGames: {
+        gameCounts: async (sportEventIds) => {
+          eventReads.push(...sportEventIds.map((sportEventId) => `gameCounts:${sportEventId}`));
+          return new Map(sportEventIds.map((sportEventId) => [sportEventId, { games: matches.filter((match) => match.sportEventId === sportEventId).length }]));
         },
       },
       tiers: {
@@ -360,7 +367,7 @@ describe('ContestNotices', () => {
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.textBody).toContain('Event: 2 games');
-      expect(eventReads.sort()).toEqual([`matches:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
+      expect(eventReads.sort()).toEqual([`gameCounts:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
     });
 
     it('throws when the good luck email cannot be queued, so the job that asked retries it', async () => {

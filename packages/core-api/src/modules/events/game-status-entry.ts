@@ -11,7 +11,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, ContestStatus, gameNumbered, MATCH_INITIAL_STATUS, type MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, ContestStatus, gameNumbered, MATCH_INITIAL_STATUS, type MatchStatus, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
@@ -52,7 +52,7 @@ export class GameStatusEntry {
    * ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the status a standing correction's removal writes. Returns
    * the bracket, and what the cancellation reached, counted before the write.
    */
-  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: GameCancelledEntryConsequence }> {
+  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatchResults[]; entry: GameCancelledEntryConsequence }> {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
       throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
     }
@@ -83,7 +83,7 @@ export class GameStatusEntry {
   }
 
   /** The event's matches, read under its lock, and the one holding the Game (404 BRACKET_MATCH_NOT_FOUND otherwise). */
-  private async requireMatch(sportEventId: string, gameId: string): Promise<{ bracket: SportEventRoundMatch[]; match: SportEventRoundMatch }> {
+  private async requireMatch(sportEventId: string, gameId: string): Promise<{ bracket: SportEventRoundMatchResults[]; match: SportEventRoundMatchResults }> {
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const match = bracket.find((each) => each.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
@@ -91,7 +91,7 @@ export class GameStatusEntry {
   }
 
   /** What cancelling the match reaches: its standing picks and the contests they are in, and the squares contests on its Game 1 not yet ended. Three counts, one read. */
-  private async reachOf(match: SportEventRoundMatch): Promise<GameCancelledEntryConsequence> {
+  private async reachOf(match: SportEventRoundMatchResults): Promise<GameCancelledEntryConsequence> {
     const reach = await this.deps.contests.countCancellationReach({ sportEventRoundMatchId: match.id, gameOneId: gameNumbered(match, 1)?.id ?? null, squaresStatuses: UNENDED_CONTEST_STATUSES });
     return { reach: AdminEntryReach.GAME_CANCELLED, ...reach };
   }

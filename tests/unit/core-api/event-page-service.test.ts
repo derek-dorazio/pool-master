@@ -21,6 +21,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { EventPageNotFoundError, EventPageService, eventPagesChangeAt } from '../../../packages/core-api/src/modules/event-pages/service';
+import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
@@ -121,7 +122,7 @@ function build(options: {
         return Promise.resolve(new Set(ids.filter((id) => options.offeringLeagueIds === undefined || options.offeringLeagueIds.includes(id))));
       },
     },
-    polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
+    pollSizes: NO_POLL_SIZES,
     scoringProfiles: {
       findBySportLeague: (ids) => {
         reads.profiles += 1;

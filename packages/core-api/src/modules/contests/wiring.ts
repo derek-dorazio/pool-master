@@ -7,7 +7,7 @@ import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stat
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { createEventFieldReader } from '../events/wiring';
+import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
 import type { EventFieldCache } from '../events/event-field-cache';
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
@@ -33,7 +33,7 @@ import type {
   LeagueMembershipRepository,
   LeagueRepository,
   SportLeagueParticipantRepository,
-  PollRankReader,
+  WeekPollReader,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchRepository,
@@ -61,7 +61,8 @@ export interface ContestPorts {
   readonly leagueMemberships: LeagueMembershipRepository;
   readonly leagues: LeagueRepository;
   readonly participants: SportLeagueParticipantRepository;
-  readonly pollRanks: PollRankReader;
+  /** The events owner's stored week polls (#3975), as a ranked pick'em reads them. */
+  readonly weekPolls: Pick<WeekPollReader, 'findForEvents'>;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
   readonly sportEvents: SportEventRepository;
@@ -74,13 +75,13 @@ export interface ContestPorts {
 
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, plus the batched match read the season leaderboards take (#762). */
 function createContestLeaderboardReadDeps(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'fieldGames' | 'gamePlayerScores' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'fieldGames' | 'gamePlayerScores' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents'>,
   fieldCache: EventFieldCache,
 ): BracketStandingsReadDeps & {
   eventParticipants: EventFieldReads;
   matches: SportEventRoundMatchRepository;
   predictions: ContestEntryRoundMatchPredictionRepository;
-  polls: PollRankReader;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
 } {
   return {
     eventParticipants: createEventFieldReader(ports, fieldCache),
@@ -92,7 +93,7 @@ function createContestLeaderboardReadDeps(
     predictions: ports.contestEntryRoundMatchPredictions,
     matches: ports.sportEventRoundMatches,
     seats: ports.bracketSeats,
-    polls: ports.pollRanks,
+    polls: ports.weekPolls,
   };
 }
 
@@ -101,7 +102,7 @@ const leaderboardCacheMaxStaleMs = readLeaderboardCacheMaxStaleMs(process.env);
 const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -117,6 +118,7 @@ export function createContestService(
     now: systemClock,
     ...createContestLeaderboardReadDeps(ports, options.fieldCache),
     contests: ports.contests,
+    eventGames: createEventGamesReader(ports),
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
     memberships: ports.leagueMemberships,
@@ -141,7 +143,7 @@ export function createContestService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
