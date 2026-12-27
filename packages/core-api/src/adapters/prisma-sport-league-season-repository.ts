@@ -4,7 +4,7 @@
  * Seasons are added by migration, so nothing here creates one; a labelled test slot is added here
  * (#2004).
  */
-import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType } from '@prisma/client';
+import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType, PrismaStartPrecision } from '@prisma/client';
 import { lockOf, notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
@@ -38,7 +38,7 @@ import type {
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
-import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, type SportLeagueSeason, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
+import { EventGrouping, SlotKind, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, type SportLeagueSeason, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -427,6 +427,54 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: { sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] }, season: { currentOf: { isNot: null } } },
+      select: { ...SLOT_WITH_EVENT_SELECT, sportLeagueSeasonCompetitionId: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ sportLeagueSeasonCompetitionId, ...row }) => ({ ...toSlotWithEvent(row), seasonCompetitionId: sportLeagueSeasonCompetitionId }));
+  }
+
+  async findFirstSetUpWeekSlotIds(seasonCompetitionIds: readonly string[]): Promise<string[]> {
+    if (seasonCompetitionIds.length === 0) return [];
+    const rows = await this.prisma.sportLeagueSeasonCompetition.findMany({
+      where: { id: { in: [...new Set(seasonCompetitionIds)] } },
+      select: {
+        slots: {
+          where: { status: { not: SeasonSlotStatus.CANCELLED }, definition: { slotKind: SlotKind.WEEK, templateSlots: { some: { template: { active: true } } } } },
+          // The first week: lowest week number, then key.
+          orderBy: [{ definition: { weekNumber: 'asc' } }, { definition: { key: 'asc' } }],
+          take: 1,
+          select: { id: true },
+        },
+      },
+      relationLoadStrategy: 'join',
+    });
+    return rows.flatMap(({ slots }) => slots.map((slot) => slot.id));
+  }
+
+  async findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
+    return this.findDefaultListedSlotsStarting({}, after, by);
+  }
+
+  async findDefaultListedSlotsOfSportLeaguesStartingBetween(sportLeagueIds: readonly string[], after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
+    if (sportLeagueIds.length === 0) return [];
+    return this.findDefaultListedSlotsStarting({ sportLeagueId: { in: [...new Set(sportLeagueIds)] } }, after, by);
+  }
+
+  /**
+   * The current Season slots `where` picks that an active default setup lists, starting after `after` and by `by`.
+   *
+   * Due: the commissioner notices, coming up and ready for contests, for setups starting in the window.
+   */
+  private async findDefaultListedSlotsStarting(where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput, after: Date, by: Date): Promise<CurrentSeasonSlot[]> {
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        ...where,
+        // Every dated slot has a precision (database check): naming them lets the precision-and-start index serve the window.
+        startsAtPrecision: { in: Object.values(PrismaStartPrecision) },
+        startsAt: { gt: after, lte: by },
+        season: { currentOf: { isNot: null } },
+        definition: { templateSlots: { some: { template: { active: true, isDefault: true } } } },
+      },
       select: { ...SLOT_WITH_EVENT_SELECT, sportLeagueSeasonCompetitionId: true },
       orderBy: { id: 'asc' },
     });

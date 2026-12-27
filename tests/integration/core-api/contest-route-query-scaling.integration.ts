@@ -1079,7 +1079,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     for (const read of presetReads) expect(statementParams(read)).toContain(own.templateId);
   });
 
-  it("GET the starts a pick'em contest in Set up can move to reads its weeks' games once for every start and every game check", async () => {
+  it("GET the starts a pick'em contest in Set up can move to counts its weeks' games in the database once for every start and every game check, reading no match row", async () => {
     const prisma = getPrisma();
     const weeks: Awaited<ReturnType<typeof seedFootballWeek>>[] = [];
     for (let index = 0; index < 3; index += 1) {
@@ -1120,7 +1120,10 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     const { result, statements } = await recordStatements(() => get(url, commissioner));
 
     expect(okBody(result, ContestStartListResponseSchema).starts.map((start) => start.sportEventId)).toEqual(weeks.map(({ event }) => event.id));
-    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(1);
+    // The week-by-week games are counted by the database (#3956): three grouped counts of every start's matches, and no match row is read.
+    const matchReads = statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches');
+    expect(matchReads).toHaveLength(3);
+    expect(matchReads.every((statement) => statement.sql.startsWith('SELECT COUNT(*)'))).toBe(true);
   });
 
   it("GET a pick'em leaderboard: the same statements for 2 entries as for 20 (#1162)", async () => {
@@ -1342,7 +1345,7 @@ describe('A league\'s offerings are one sport\'s, and its favorites read lists t
  * same matches, and none of them reads a score.
  */
 describe("A league's offerings read their events' games once, without results (#3953)", () => {
-  it('answers an open bracket, a knockout-scored and an open pick\'em offering on one event with one read of its matches and no read of game results or period scores', async () => {
+  it('answers an open bracket, a knockout-scored and an open pick\'em offering on one event with one read of its match rows, three database counts of its games and no read of game results or period scores', async () => {
     const prisma = getPrisma();
     // Two semifinals advancing into a final, a month ahead: every setup on it opens.
     const { event } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true });
@@ -1378,12 +1381,15 @@ describe("A league's offerings read their events' games once, without results (#
     // Each check is asked: the bracket and the pick'em are open, and the knockout-scored setup is offered.
     expect([...new Set(offered.filter((offering) => offering.opening === 'OPEN').map((offering) => offering.contestType))].sort()).toEqual([ContestType.BRACKET, ContestType.PICK_EM, ContestType.TIERED]);
     const counts = new Map(statementCounts(statements));
+    // One read of the match rows, for the slots' teams and the bracket and knockout checks; the pick'em's games are counted by the database (#3956), three grouped counts.
+    const matchReads = statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches');
     expect({
-      matches: counts.get('SELECT sport_event_round_matches'),
+      rows: matchReads.filter((statement) => !statement.sql.startsWith('SELECT COUNT(*)')).length,
+      counts: matchReads.filter((statement) => statement.sql.startsWith('SELECT COUNT(*)')).length,
       games: counts.get('SELECT sport_event_round_match_games'),
       sideResults: counts.get('SELECT sport_event_round_match_game_side_results'),
       periodScores: counts.get('SELECT sport_event_round_match_game_side_result_period_scores'),
-    }).toEqual({ matches: 1, games: undefined, sideResults: undefined, periodScores: undefined });
+    }).toEqual({ rows: 1, counts: 3, games: undefined, sideResults: undefined, periodScores: undefined });
   });
 });
 

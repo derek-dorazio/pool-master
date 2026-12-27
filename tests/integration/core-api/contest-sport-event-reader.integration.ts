@@ -3,6 +3,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import {
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
+  PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
   PrismaSportEventSlotParticipantValuationRepository,
@@ -10,6 +11,7 @@ import {
   PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { fixtureSeasonId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
@@ -36,6 +38,7 @@ function reader() {
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
     playerSets: new PrismaPlayerTierSetRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
+    eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
     rounds: new PrismaSportEventRoundRepository(prisma),
     seats: new PrismaBracketSeatRepository(prisma),
   });

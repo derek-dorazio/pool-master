@@ -2090,6 +2090,31 @@ export interface SportLeagueSeasonRepository {
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /**
+   * Each of these Season competitions' first week slot that an active setup lists and that is not
+   * cancelled (#2020, #3955), the lowest by week number then key: the week a
+   * set of weeks must hold for the commissioner notices to tell of it. One read; a competition with
+   * no such week answers none. Don't use for: the slots an offering is built on
+   * (`findCurrentSeasonSlots`).
+   */
+  findFirstSetUpWeekSlotIds(seasonCompetitionIds: readonly string[]): Promise<string[]>;
+  /**
+   * The current Season slots an active default setup lists that start after `after` and by `by`
+   * (#3955), every sport league's: where the commissioner notices sweep finds which default setups
+   * have something coming up. One read. Don't use for: a league that hears about only its favorite
+   * sport leagues (`findDefaultListedSlotsOfSportLeaguesStartingBetween`), the slots an offering is
+   * built on (`findCurrentSeasonSlots`).
+   * Due: the commissioner notices tell of a set once it starts within their two weeks.
+   */
+  findDefaultListedSlotsStartingBetween(after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
+  /**
+   * The same slots as `findDefaultListedSlotsStartingBetween`, of these sport leagues only (#3955):
+   * a league's notices job, for a league that hears about only its favorites. None for no sport
+   * leagues. Don't use for: the sweep or a league with no favorites, which hear about every sport
+   * league (`findDefaultListedSlotsStartingBetween`).
+   * Due: the commissioner notices tell of a set once it starts within their two weeks.
+   */
+  findDefaultListedSlotsOfSportLeaguesStartingBetween(sportLeagueIds: readonly string[], after: Date, by: Date): Promise<CurrentSeasonSlot[]>;
+  /**
    * Season slots by id, each with its Season and the event on it, in one read; an unknown id is left out (#2006).
    * Don't use for: one slot (`findSlot`).
    */
