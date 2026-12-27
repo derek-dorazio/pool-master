@@ -103,6 +103,11 @@ export class PrismaContestConfigTemplateRepository
     return row ? mapContestConfigTemplate(row) : null;
   }
 
+  async findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
+    if (ids.length === 0) return [];
+    return this.findTemplates({ id: { in: [...new Set(ids)] } });
+  }
+
   async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
     if (sportLeagueIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfigTemplate.findMany({
@@ -303,8 +308,8 @@ const OFFERED_TEMPLATE_INCLUDE = {
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
 } as const;
 
-/** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
-export const TEMPLATE_INCLUDE = {
+/** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). */
+const TEMPLATE_INCLUDE = {
   ...OFFERED_TEMPLATE_INCLUDE,
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
@@ -360,6 +365,6 @@ function mapOfferedTemplate(row: {
 }
 
 /** A template row as the domain reads it: the offered template's columns and its rules. */
-export function mapContestConfigTemplate(row: Parameters<typeof mapOfferedTemplate>[0] & { rulesConfiguration: RulesConfigurationRow }): ContestConfigTemplate {
+function mapContestConfigTemplate(row: Parameters<typeof mapOfferedTemplate>[0] & { rulesConfiguration: RulesConfigurationRow }): ContestConfigTemplate {
   return { ...mapOfferedTemplate(row), rules: toContestRules(row.rulesConfiguration) };
 }

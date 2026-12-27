@@ -11,23 +11,20 @@ import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import type { LeagueResponse } from '@poolmaster/shared/dto';
 import {
-  PrismaEmailMessageRepository,
-  PrismaEmailOptOutRepository,
-  PrismaEmailSuppressionRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRoute,
+import {
+  asWriteRoute,
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
   getApp,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 type QueuedRecord = Extract<EmailMessageRecord, { status: 'QUEUED' }>;
 
@@ -63,7 +60,7 @@ function firstClaimOf(id: string) {
 }
 
 function repository() {
-  return new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+  return integrationOwners().email.emailMessages;
 }
 
 beforeAll(async () => {
@@ -186,7 +183,7 @@ describe('email outbox: recording many at once (#1173)', () => {
 
 describe('email outbox: who may be emailed, for many at once (#1173)', () => {
   it('names the suppressed addresses among those asked about, lower-cased, in one read', async () => {
-    const suppressions = new PrismaEmailSuppressionRepository(getAppPrisma());
+    const suppressions = integrationOwners().email.emailSuppressions;
     const gone = `gone-${RUN}@integration.test`;
     await asWriteRoute(() => suppressions.suppress({ email: gone.toUpperCase(), suppressionReason: 'BOUNCE' }));
 
@@ -200,7 +197,7 @@ describe('email outbox: who may be emailed, for many at once (#1173)', () => {
   });
 
   it('names the users who turned the category off, leaving out those who turned off another and those not asked about', async () => {
-    const optOuts = new PrismaEmailOptOutRepository(getAppPrisma());
+    const optOuts = integrationOwners().email.emailOptOuts;
     const [quiet, other, notAsked, keen] = (await Promise.all(['quiet', 'other', 'not-asked', 'keen'].map((name) =>
       createTestUser({ displayName: `Opt out ${name} ${RUN}` })))).map(({ user }) => user);
     await asWriteRoute(() => optOuts.setOptedOut(quiet.id, 'RECEIPTS', true));
@@ -538,7 +535,7 @@ describe('email outbox: what was sent, for the root admin\'s email list', () => 
 describe('email opt-outs', () => {
   it('turns one category back on by deleting its opt-out, leaving the user\'s other opt-out in place', async () => {
     const { user } = await createTestUser();
-    const optOuts = new PrismaEmailOptOutRepository(getAppPrisma());
+    const optOuts = integrationOwners().email.emailOptOuts;
     await asWriteRoute(() => optOuts.setOptedOut(user.id, OptionalEmailCategory.CONTEST_UPDATES, true));
     await asWriteRoute(() => optOuts.setOptedOut(user.id, OptionalEmailCategory.RESULTS, true));
 

@@ -65,6 +65,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
+    findByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
     hasContests: async (id) => templatesWithContests.has(id),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),

@@ -484,14 +484,15 @@ export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma())
 
 /** A league's championship standings (#863), as index.ts builds them. */
 export function integrationChampionship(prisma: AppDatabase = getAppPrisma()): ChampionshipService {
-  return buildChampionshipService(integrationAdapters(prisma), integrationOwners(prisma), {});
+  return buildChampionshipService(integrationAdapters(prisma), {});
 }
 
 /** The event page service, as index.ts wires it. */
 export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adapters: ReturnType<typeof integrationAdapters> = integrationAdapters(prisma)): EventPageService {
   return createEventPageService({
     now: () => new Date(),
-    pages: adapters.eventPages,
+    pages: adapters.eventPageReader,
+    sportEvents: adapters.sportEvents,
     openingReader: () => createContestOpeningReader(integrationAdapters(prisma)),
     clutchCardOffering: adapters.clutchCardOfferings,
     pollSizes: adapters.leaguePollSizes,

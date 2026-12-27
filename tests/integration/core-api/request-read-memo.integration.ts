@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
 import {
-  PrismaChampionshipProfileRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaPointsProfileRepository,
   PrismaSquadMembershipRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
@@ -24,6 +22,7 @@ import {
   teardownIntegrationTests,
   integrationAdapters,
   asWriteRoute,
+  integrationOwners,
 } from '../helpers';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
@@ -118,7 +117,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const { league, user } = await seedLeague(false);
     const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()), championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()), contests: integrationAdapters().contests });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), pointsProfiles: integrationOwners().profiles.pointsProfiles, championshipProfiles: integrationOwners().profiles.championshipProfiles, contests: integrationAdapters().contests });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);

@@ -23,6 +23,7 @@ import type { DomainEvents } from '../modules/domain-events';
 import { EventResults } from '../modules/events/event-derivations';
 import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/lock-time-service';
 import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
+import { EventPageReader } from '../modules/event-pages/event-page-reader';
 import { LeaguePollSizes } from '../modules/sport-catalog/league-poll-sizes';
 import { SportLeaguePageService, type SportLeaguePageServiceDeps } from '../modules/sport-catalog/sport-league-page';
 import { SeasonSlotGamesService, type SeasonSlotGamesServiceDeps } from '../modules/events/season-slot-games-service';
@@ -53,7 +54,7 @@ import { createAdminOverrideFactReads } from '../modules/events/admin-override-f
 import { createEventGamesReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
+export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     years: adapters.championshipYears,
@@ -140,13 +141,13 @@ export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<Entry
   });
 }
 
-export function buildChampionshipService(adapters: Adapters, owners: Owners, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
+export function buildChampionshipService(adapters: ModulePorts, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
   return new ChampionshipService({
     ...deps,
     finishes: adapters.championships,
     leagues: adapters.leagues,
     squads: adapters.squads,
-    closedYears: owners.championship.closedYears,
+    closedYears: adapters.closedYears,
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
   });
@@ -345,6 +346,11 @@ function buildLeaguePollSizes(adapters: Adapters): LeaguePollSizes {
   return new LeaguePollSizes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, providers: adapters.providerSettings });
 }
 
+/** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
+function buildEventPageReader(adapters: Adapters, owners: Owners): EventPageReader {
+  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: adapters.sportLeagues, templates: adapters.contestConfigTemplates });
+}
+
 /**
  * What a module factory that reads its ports by name is handed (`createContestService(ports, ...)`):
  * the ports with no owner builder yet, and beside them the named readers and writers of the data
@@ -354,11 +360,17 @@ function buildLeaguePollSizes(adapters: Adapters): LeaguePollSizes {
 export function modulePorts(adapters: Adapters, owners: Owners) {
   return {
     ...adapters,
+    ...owners.events,
+    ...owners.championship,
+    ...owners.cups,
+    ...owners.profiles,
+    ...owners.email,
+    ...owners.platform,
     leaguePollSizes: buildLeaguePollSizes(adapters),
-    weekPolls: owners.events.weekPolls,
-    weekPollWriter: owners.events.weekPollWriter,
-    closedYears: owners.championship.closedYears,
-    crownedCups: owners.cups.crownedCups,
+    eventPageReader: buildEventPageReader(adapters, owners),
   };
 }
+
+/** `modulePorts`' answer: what an assembly function above that reads both kinds of port is handed. */
+export type ModulePorts = Readonly<ReturnType<typeof modulePorts>>;
 

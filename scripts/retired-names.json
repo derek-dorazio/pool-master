@@ -607,7 +607,11 @@
     "findChampionshipYears": "epic #3971: #4015: open cups' years (CupRepository.findOpenCupYears) and crowned cups' (CrownedCupReader.findYears)",
     "CupContestCount.AFTER_CROWNING": "epic #3971: #4015: a crowned cup lists the contests it was crowned with (CupContest rows)",
     "cupAfterCrowning": "epic #3971: #4015: a crowned cup lists the contests it was crowned with (CupContest rows)",
-    "cupCrownedBefore": "epic #3971: #4015: a crowned cup lists the contests it was crowned with (CupContest rows)"
+    "cupCrownedBefore": "epic #3971: #4015: a crowned cup lists the contests it was crowned with (CupContest rows)",
+    "PlatformLockProfileSummary": "epic #3975: #3999: PlatformLockProfile; the league count is SportLeagueRepository.countNamingLockProfiles, joined by withSportLeagueCounts",
+    "PlatformRatingProfileSummary": "epic #3975: #3999: PlatformRatingProfile; the league count is SportLeagueRepository.countNamingRatingProfiles, joined by withSportLeagueCounts",
+    "PlatformScoringProfileSummary": "epic #3975: #3999: PlatformScoringProfile; the league count is SportLeagueRepository.countNamingScoringProfiles, joined by withSportLeagueCounts",
+    "countSportLeaguesNaming": "epic #3975: #3999: SportLeagueRepository.countNaming<kind>Profiles, asked of the sport catalog"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1215,5 +1219,9 @@
   "findChampionshipYears": 0,
   "CupContestCount.AFTER_CROWNING": 0,
   "cupAfterCrowning": 0,
-  "cupCrownedBefore": 0
+  "cupCrownedBefore": 0,
+  "PlatformLockProfileSummary": 0,
+  "PlatformRatingProfileSummary": 0,
+  "PlatformScoringProfileSummary": 0,
+  "countSportLeaguesNaming": 0
 }

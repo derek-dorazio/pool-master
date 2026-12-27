@@ -91,6 +91,13 @@ type OwnedDelegates<Client, Models extends Prisma.ModelName> = {
 type NotDelegates<Client> = Omit<Client, DelegateOf<Prisma.ModelName> | '$transaction'>;
 
 /**
+ * The client `OwnedClient`'s `$transaction` hands its callback: the same models, writes narrowed
+ * alike. An adapter's helper that runs inside its transaction takes it, named by its owner
+ * (`TransactionClientFor`, `composition/model-owners.ts`).
+ */
+export type OwnedTransactionClient<Models extends Prisma.ModelName> = NotDelegates<RepositoryTransactionClient> & OwnedDelegates<RepositoryTransactionClient, Models>;
+
+/**
  * The repository client with the delegates of `Models` and of no other model (#3975), on the
  * client and on the transaction client `$transaction` hands its callback: a query on a model left
  * out does not compile, and neither does a write whose data creates, connects, updates or deletes a
@@ -103,6 +110,6 @@ type NotDelegates<Client> = Omit<Client, DelegateOf<Prisma.ModelName> | '$transa
  * a list of its own.
  */
 export type OwnedClient<Models extends Prisma.ModelName> = Guarded & NotDelegates<RepositoryClient> & OwnedDelegates<RepositoryClient, Models> & {
-  $transaction<R>(work: (tx: NotDelegates<RepositoryTransactionClient> & OwnedDelegates<RepositoryTransactionClient, Models>) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
+  $transaction<R>(work: (tx: OwnedTransactionClient<Models>) => Promise<R>, options?: { maxWait?: number; timeout?: number }): Promise<R>;
   $transaction<const Operations extends readonly Prisma.PrismaPromise<unknown>[]>(operations: Operations): Promise<{ -readonly [Index in keyof Operations]: Awaited<Operations[Index]> }>;
 };

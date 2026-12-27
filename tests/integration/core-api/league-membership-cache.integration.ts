@@ -10,8 +10,6 @@ import {
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaUserRepository,
-  PrismaChampionshipProfileRepository,
-  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
@@ -24,9 +22,12 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache, eachCallAsWriteRoute,
+  teardownIntegrationTests,
+  leagueMembershipCache,
+  eachCallAsWriteRoute,
   integrationAdapters,
   asWriteRoute,
+  integrationOwners,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
@@ -275,8 +276,8 @@ describe('league membership cache: deleting a league', () => {
       memberships,
       squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
-      championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
+      pointsProfiles: integrationOwners().profiles.pointsProfiles,
+      championshipProfiles: integrationOwners().profiles.championshipProfiles,
       contests: integrationAdapters().contests,
     });
 

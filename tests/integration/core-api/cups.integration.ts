@@ -4,10 +4,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ContestType, CupCoverage, CupName, ScoringDefinition, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotWindowStatus, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import { PrismaCupRepository, PrismaPointsProfileRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
-import { asWriteRouteCalls, asWriteRoute,
+import {
+  asWriteRouteCalls,
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   ensureSeasonCupDefinition,
@@ -15,6 +17,7 @@ import { asWriteRouteCalls, asWriteRoute,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -221,7 +224,7 @@ describe('PrismaCupRepository (#841)', () => {
       cupId: cup.id, squadId, position, displayPosition: String(position), points, wins: position === 1 ? 1 : 0, podiums: 1, contestsCounted: 1, trophy,
     });
     const standings = [standing(squads.eagles.id, 1, 1000, CupTrophy.CHAMPION), standing(squads.birdies.id, 2, 800, CupTrophy.RUNNER_UP)];
-    const profile = await asWriteRouteCalls(new PrismaPointsProfileRepository(getAppPrisma())).findOrCreateForLeague(league.id, placesOf([10, 5]));
+    const profile = await asWriteRouteCalls(integrationOwners().profiles.pointsProfiles).findOrCreateForLeague(league.id, placesOf([10, 5]));
 
     expect(cup).toMatchObject({ status: CupStatus.OPEN, crownedAt: null });
     await expect(prisma.cup.update({ where: { id: cup.id }, data: { status: 'CROWNED' } })).rejects.toThrow();
