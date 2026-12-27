@@ -8,6 +8,7 @@ import type {
   PlatformRuntimeConfig,
   PlatformRuntimeConfigChange,
   ProviderCode,
+  ProviderSyncKind,
   ProviderSyncRun,
   ProviderSyncRunCounts,
   ProviderSyncRunOutcome,
@@ -38,6 +39,9 @@ export interface ProviderSyncRunMoveWrite extends ProviderSyncRunOutcome {
   backgroundJobId?: string;
 }
 
+/** A run as its own job reads it to carry on or to fail it: without the event's id at the provider, which a run list shows. */
+export type ProviderSyncRunOfJob = Omit<ProviderSyncRun, 'eventId'>;
+
 export interface ProviderSyncRunRepository {
   /**
    * Writes one sync run for the run ledger, the one place that starts runs. Don't use for: a sync
@@ -65,7 +69,22 @@ export interface ProviderSyncRunRepository {
   findById(id: string): Promise<ProviderSyncRunWithDetails | null>;
   /** The runs with these ids that exist, in one read, without the detailed diagnostics. */
   findManyByIds(ids: readonly string[]): Promise<ProviderSyncRun[]>;
-  /** The runs these background jobs ran, in one read, without the detailed diagnostics (#1819). */
+  /**
+   * The job's SUBMITTED run of the kind, without the detailed diagnostics (#2617): the one a
+   * deferred try left for the next. Null when it left none.
+   * Don't use for: every run of a job (`findByBackgroundJobIds`).
+   */
+  findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRunOfJob | null>;
+  /**
+   * The runs an earlier try of the job left IN_PROGRESS, earliest first, without the detailed
+   * diagnostics (#1828): what its retry fails before it runs again.
+   * Don't use for: every run of a job (`findByBackgroundJobIds`).
+   */
+  findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRunOfJob[]>;
+  /**
+   * The runs these background jobs ran, in one read, without the detailed diagnostics (#1819).
+   * Don't use for: a job's runs of one status (`findSubmittedOfJob`, `findInProgressOfJob`).
+   */
   findByBackgroundJobIds(backgroundJobIds: readonly string[]): Promise<ProviderSyncRun[]>;
   /**
    * Clears the detailed diagnostics of up to `limit` runs submitted before `before` that still

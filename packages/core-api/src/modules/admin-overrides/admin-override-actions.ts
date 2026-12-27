@@ -9,7 +9,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, SlotStatusState, SportEventRepository, SportEventSyncState, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, EventSlotState, SportEventRepository, SportEventSyncState, SubjectAdminOverride } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   AdminOverrideCloseReason,
@@ -66,7 +66,7 @@ export interface AdminOverrideFactState<Value> {
    * (#3060); null where no contest has settled on it. Asked only for an action that changes the
    * value, by the same rule as `settledSlotsOf`, from the bracket the read already holds.
    */
-  settledSlot: () => Promise<SlotStatusState | null>;
+  settledSlot: () => Promise<EventSlotState | null>;
 }
 
 /** Where an override of some facts has its value: its id, its fact and its location (#3492). */
@@ -88,13 +88,13 @@ export interface AdminOverrideFactReads<Value, Fact extends AdminOverrideFact> {
    * The settled slot a change to each override's value now leaves behind, which then settles again
    * by itself (#3060), by override id: null where no contest has settled on it.
    */
-  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, EventSlotState | null>>;
   /**
    * The overrides whose removal could no longer undo what the entry did, given the settled slot each
    * leaves behind (#3284): Remove is then not offered, so it never claims to put back what stays
    * ended. None for a fact whose removal a re-settle counts like any change.
    */
-  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, EventSlotState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /**
@@ -208,8 +208,8 @@ export interface StoredFactReads<Fact extends AdminOverrideFact> {
   /** Whether two stored values of the override are the same value, by the fact's one equality. */
   equal: (override: Pick<AdminOverrideRecord, 'id'>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
   readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
-  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
-  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
+  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, EventSlotState | null>>;
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, EventSlotState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /** Every fact's stored-form reads, by fact. */
