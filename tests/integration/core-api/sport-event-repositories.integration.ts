@@ -296,7 +296,8 @@ describe('SportEventRepository — writes', () => {
     })));
 
     const [slot, bareSlot] = [await slotOf(event), await slotOf(bare)];
-    expect(await events.findEmptyTierNumbers([slot.id, bareSlot.id])).toEqual(new Map([[slot.id, [2, 3]], [bareSlot.id, []]]));
+    expect(await events.findEmptyTierNumbers(slot.id)).toEqual([2, 3]);
+    expect(await events.findEmptyTierNumbers(bareSlot.id)).toEqual([]);
   });
 
   it('finds the events the lifecycle sweep queues a go-live job for: under way, or scheduled with its start passed, held or not, that an open or draft contest covers, and completed ones an open contest still covers, in one statement with no unindexed scan', async () => {
@@ -643,7 +644,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await tiers.replace((await slotOf(event)).id, [TIERS[0]]);
 
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: null, tierAssignedSource: null })]);
-    await expect(repos().events.countUntieredActiveParticipants([await slotOf(event)])).resolves.toEqual(new Map([[(await slotOf(event)).id, 1]]));
+    await expect(repos().events.countUntieredActiveParticipants(await slotOf(event))).resolves.toBe(1);
   });
 
   it('counts the valuations in each tier of the slots asked for in one grouped read of only those slots\' valuations, not every valuation of every event', async () => {
@@ -795,7 +796,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
       { sportEventParticipantId: entryOf(ben.id), sportEventSlotTierId: null, tierOrderIndex: 2, source: 'AUTO_ODDS' },
     ] });
 
-    await expect(events.countUntieredActiveParticipants([await slotOf(event)])).resolves.toEqual(new Map([[(await slotOf(event)).id, 1]]));
+    await expect(events.countUntieredActiveParticipants(await slotOf(event))).resolves.toBe(1);
   });
 });
 
@@ -860,7 +861,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
       assignments: [{ sportEventParticipantId: priced.id, price: 9000, source: 'AUTO_ODDS' }],
     });
 
-    await expect(events.countUnpricedActiveParticipants([await slotOf(event)])).resolves.toEqual(new Map([[(await slotOf(event)).id, 2]]));
+    await expect(events.countUnpricedActiveParticipants(await slotOf(event))).resolves.toBe(2);
   });
 });
 
