@@ -30,7 +30,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchDto, SportEventRoundMatchSideDto } from '@poolmaster/shared/dto/bracket.dto';
 import type { MatchResultInput } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
-import type { BracketMatchEdit, BracketMatchInput } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import type { BracketMatchInput } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { roundSlot } from './round-slots';
 
 /** Home or away, as the tests name a match's sides: the sync puts the home team on side 2 and the away team on side 1. */
@@ -309,21 +309,6 @@ export function bracketInput({ homeSportEventParticipantId, awaySportEventPartic
     ],
     advancesTo: advancesTo === null ? null : { roundNumber: advancesTo.roundNumber, matchNumber: advancesTo.matchNumber, sideNumber: sideNumberOfMatchSide(advancesTo.side) },
   };
-}
-
-/** A match edit in the home-and-away shape. */
-export interface HomeAwayEditInput extends Omit<BracketMatchEdit, 'sides'> {
-  homeSportEventParticipantId?: string | null;
-  awaySportEventParticipantId?: string | null;
-}
-
-/** A match edit as the bracket service takes it, by side number. */
-export function editInput({ homeSportEventParticipantId, awaySportEventParticipantId, ...edit }: HomeAwayEditInput): BracketMatchEdit {
-  const sides = [
-    ...(awaySportEventParticipantId === undefined ? [] : [{ sideNumber: AWAY_SIDE, sportEventParticipantId: awaySportEventParticipantId }]),
-    ...(homeSportEventParticipantId === undefined ? [] : [{ sideNumber: HOME_SIDE, sportEventParticipantId: homeSportEventParticipantId }]),
-  ];
-  return { ...edit, ...(sides.length > 0 && { sides }) };
 }
 
 /** The spread side 1 holds for a spread stated from the home side: side 1, the away side, holds its opposite. */

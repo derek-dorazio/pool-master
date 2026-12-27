@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
@@ -211,7 +211,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     },
   });
   if (sport === Sport.BASKETBALL || sport === Sport.FOOTBALL || sport === Sport.SOCCER) {
-    await brackets.loadBracket(event.id, feedLoad([
+    await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad([
       bracketInput({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: duke.id, awaySportEventParticipantId: vermont.id, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } }),
       bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: houston.id, awaySportEventParticipantId: texas.id, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } }),
       // Each round numbers its matches from 1 (#2161): the final is round 2's match 1.
@@ -237,7 +237,7 @@ async function week() {
   const [bills, jets, chiefs, raiders] = ['Bills', 'Jets', 'Chiefs', 'Raiders'].map((name) =>
     store.addToField(event.id, store.addParticipant(sportRow.id, name, { participantType: 'TEAM' }).id));
   let sequence = 0;
-  await bracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -248,7 +248,8 @@ async function week() {
       sequence += 1;
       return `game-${sequence}`;
     },
-  }).loadBracket(event.id, feedLoad([
+  });
+  await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad([
     bracketInput({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: bills.id, awaySportEventParticipantId: jets.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
     bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: chiefs.id, awaySportEventParticipantId: raiders.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
   ]));

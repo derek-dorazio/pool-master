@@ -8,16 +8,15 @@
  * Each method is one question and answers it from a read of no more than the question names: a
  * count is counted by the database, a check of known field rows reads those rows' sides, a rule
  * over named slots reads those slots' matches. It hands out typed match rows only where the caller
- * is itself a rule over them (`slotShapes` for a rule over named slots' matchups), and then at the
- * depth the rule reads. A whole event's schedule (matchups with every Game's times) is added with
- * its first caller, the feed's placement of games.
+ * is itself a rule over them (`slotShapes` for a rule over named slots' matchups, `gameSchedules` over
+ * a whole event's matchups and game times together), and then at the depth the rule reads.
  * Nothing here reads a score: a Game's result is asked of the results reads, one event at a time
  * (`rules/architecture-rules.md` §5 *One function per question* and *Every data call says what
  * it is for*).
  */
 
-import type { GameLock, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { knockedOutBefore, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { GameLock, GameProviderId, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { knockedOutBefore, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 
 /** How many games an event has. */
 export interface EventGameCount {
@@ -63,23 +62,53 @@ export interface EventGamesReads {
    * contests module's slot pick windows, with the covered slots whose windows it works out.
    *
    * Don't use for: a question this reader already answers (`seatedFieldRows`, `knockedOutBefore`,
-   * `gameCounts`); a Game's lock (use `gameLocks`); any other Game time or status (no read here
-   * yet: a whole event's schedule is added with its first caller); a score (the game results reads).
+   * `gameCounts`); a Game's lock (use `gameLocks`); a whole event's Game times or statuses (use
+   * `gameSchedules`); a score (the game results reads).
    */
   slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
+  /**
+   * Every match of these events with its Games as they are scheduled (kickoff, lock, status,
+   * moved-to, and where each side plays), each event's in round and match-number order. One
+   * statement however many events. Called by the feed's placement of an event's games, which reads
+   * every matchup and every Game's kickoff.
+   *
+   * Don't use for: a rule that reads no Game (`slotShapes` for named slots); one Game's lock (use
+   * `gameLocks`); a pick window (`slotShapes` with `gameLocks`); a score (the game results reads).
+   */
+  gameSchedules(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
+  /**
+   * The provider's id of each of the event's Games that holds one: which feed game each Game is.
+   * Called by the feed's placement of an event's games, which matches the feed's games to the stored
+   * ones by it.
+   *
+   * Don't use for: an id some other event's Game holds (use `providerIdsHeldElsewhere`); the Game a
+   * webhook or a score names (the score writer's own read); the Games themselves (`gameSchedules`).
+   */
+  gameProviderIds(sportEventId: string, providerCode: ProviderCode): Promise<GameProviderId[]>;
+  /**
+   * Which of these provider game ids another event of the league holds: a game the feed moved here,
+   * which the score sync settles, so its id is not written on this event's Game. Called by the feed's
+   * placement of an event's games, with the ids it lists that no Game of the event holds. No ids,
+   * no read.
+   *
+   * Don't use for: this event's own Games' ids (use `gameProviderIds`); which Game holds an id (the
+   * score writer's own read).
+   */
+  providerIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ReadonlySet<string>>;
   /**
    * When each of the named Games locks; a Game that is not found is left out. The ids come from
    * the caller's own rows. Called by the event lifecycle's go-live and the contests module's slot
    * pick windows, with the Game a squares contest closes at.
    *
-   * Don't use for: every Game time of an event (no read here yet: a whole event's schedule is
-   * added with its first caller); a Game's result (the game results reads).
+   * Don't use for: every Game time of an event (use `gameSchedules`); a Game's result (the game
+   * results reads).
    */
   gameLocks(gameIds: readonly string[]): Promise<GameLock[]>;
 }
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findGameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findSchedulesBySportEvents' | 'findGameLocks'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
 export class EventGamesReader implements EventGamesReads {
@@ -100,6 +129,18 @@ export class EventGamesReader implements EventGamesReads {
 
   async slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
     return this.deps.matches.findShapesInSeasonSlots(sportEventIds, seasonSlotIds);
+  }
+
+  async gameSchedules(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
+    return this.deps.matches.findSchedulesBySportEvents(sportEventIds);
+  }
+
+  async gameProviderIds(sportEventId: string, providerCode: ProviderCode): Promise<GameProviderId[]> {
+    return this.deps.games.findProviderIdsBySportEvent(sportEventId, providerCode);
+  }
+
+  async providerIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ReadonlySet<string>> {
+    return new Set(externalIds.length === 0 ? [] : await this.deps.games.findProviderIdsHeldElsewhere(sportEventId, providerCode, externalIds));
   }
 
   async gameLocks(gameIds: readonly string[]): Promise<GameLock[]> {

@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
 import type { SeasonSlotTeam } from './sport-catalog-ports';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
@@ -93,12 +93,12 @@ export interface MatchSideTeam {
   sportEventParticipantId: string | null;
 }
 
-/** What one match edit changes; a value left out keeps what is stored. */
+/**
+ * What one match edit changes; a value left out keeps what is stored. A match's teams and its
+ * neutral site are no edit: a bracket load writes them, and later a result (`applyResults`) or a
+ * reseeded round (`placeSides`) fills a side.
+ */
 export interface SportEventRoundMatchEdit {
-  /** The sides whose team changes. */
-  sides?: readonly MatchSideTeam[];
-  /** Every one of the match's Games' neutral-site flag (#2047), so the match reads what was set. */
-  isNeutralSite?: boolean;
   /**
    * Its kickoff and how precise it is (#3068), changed together, null clearing both, and who
    * writes it (#3281): a kickoff is a fact a root admin may also enter, so its write names its source.
@@ -255,19 +255,29 @@ export interface SportEventRoundMatchRepository {
    * the event games reader. A slot with no match leaves nothing. One statement however many
    * events and slots.
    *
-   * Don't use for: a whole event's matchups (no read answers them alone yet: a matches-only read
-   * is added with its first caller, and `findStructuresBySportEvents` is for a caller that also
-   * reads the slots' teams); a Game's lock (use `findGameLocks`); a score (use
-   * `findResultsBySportEvent`).
+   * Don't use for: a Game's lock (use `findGameLocks`); a whole event's game times (use
+   * `findSchedulesBySportEvents`); a score (use `findResultsBySportEvent`).
    */
   findShapesInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
+  /**
+   * Every head-to-head match of these events as its schedule (#3964), each event's in round and
+   * match-number order: its shape, and each Game's kickoff, lock, status, moved-to and where each
+   * side plays. No score and no period score is read. For a rule that reads whole events' matchups
+   * and game times together (the feed's placement of games), asked through the event games reader's
+   * `gameSchedules`. An event with no match leaves nothing. One statement however many events.
+   *
+   * Don't use for: a rule that reads no Game (use `findShapesInSeasonSlots` for named
+   * slots); the lock of Games a row names (use `findGameLocks`); a score (use `findResultsBySportEvent` for one event,
+   * `findResultsByGameIds` for named Games).
+   */
+  findSchedulesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
   /**
    * When each of the named Games locks (#3964), in id order; an id with no Game leaves nothing.
    * The ids are read from the caller's own rows (a squares contest's rules name its Game). For
    * the event games reader's `gameLocks` (go-live at a Game's lock). One statement however many ids.
    *
-   * Don't use for: a Game's result (use `findResultsByGameIds`); every Game time of an event (no
-   * read answers that yet: a schedule read is added with its first caller).
+   * Don't use for: a Game's result (use `findResultsByGameIds`); every Game time of an event (use
+   * `findSchedulesBySportEvents`).
    */
   findGameLocks(gameIds: readonly string[]): Promise<GameLock[]>;
   /**
@@ -294,10 +304,10 @@ export interface SportEventRoundMatchRepository {
    *
    * Don't use for: a Game's lock (use `findGameLocks`), or any question that reads no score: who
    * is seated (`findSeatedFieldRowIds`), how many games (`countBySportEvents`), named slots'
-   * matchups (`findShapesInSeasonSlots`); a whole event's matchups or game times have no read of
-   * their own yet and get one with their first caller, never this one. The Games a row already
-   * names (use `findResultsByGameIds`); several events (there is no such read: ask one event at a
-   * time, live or being settled).
+   * matchups (`findShapesInSeasonSlots`) or a whole event's game times
+   * (`findSchedulesBySportEvents`). The Games a row already names (use
+   * `findResultsByGameIds`); several events (there is no such read: ask one event at a time, live or
+   * being settled).
    */
   findResultsBySportEvent(sportEventId: string): Promise<SportEventRoundMatchResults[]>;
   /**
@@ -307,9 +317,8 @@ export interface SportEventRoundMatchRepository {
    * Don't use for anything. Use instead, by what the caller reads:
    * - who is seated, who is out, how many games, a slot's matchups: the event games reader
    *   (`seatedFieldRows`, `knockedOutBefore`, `gameCounts`, `slotShapes`);
+   * - its Games' kickoffs, statuses and home or away: the event games reader (`gameSchedules`);
    * - one Game's lock: the event games reader (`gameLocks`);
-   * - a whole event's matchups, or its Games' kickoffs, statuses and home or away: a named read
-   *   added to the event games reader with its first caller (the feed's placement of games);
    * - one event's scores: `findResultsBySportEvent`;
    * - the scores of Games a row names: `findResultsByGameIds`.
    */
@@ -336,9 +345,9 @@ export interface SportEventRoundMatchRepository {
    * events, an event with no match leaving nothing.
    *
    * Don't use for: the matches without the slots' teams, since `slotTeams` joins every side to its
-   * team's name (use `findShapesInSeasonSlots` for named slots; a whole-event matches-only read is
-   * added with its first caller); a count (use `countBySportEvents`); a Game's lock (use
-   * `findGameLocks`); a score (use `findResultsBySportEvent` or `findResultsByGameIds`).
+   * team's name (use `findShapesInSeasonSlots`); a count (use `countBySportEvents`); a Game's
+   * lock (use `findGameLocks`); a Game's time or status (use `findSchedulesBySportEvents`); a score
+   * (use `findResultsBySportEvent` or `findResultsByGameIds`).
    */
   findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
   /**
@@ -364,8 +373,8 @@ export interface SportEventRoundMatchRepository {
    * (#2241). Every round named must exist.
    */
   addMatches(sportEventId: string, matches: FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
-  /** The edit, at `at` (#3082): a side whose team changes takes it as the time its team was set. */
-  edit(id: string, edit: SportEventRoundMatchEdit, at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  /** Writes one match's edit, with the jobs that follow it. */
+  edit(id: string, edit: SportEventRoundMatchEdit, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * Writes each match's status while it is played, all or none. A match that has since been given
    * a result or cancelled keeps it: only a scheduled, postponed or in-progress match takes one.
@@ -384,6 +393,13 @@ export interface SportEventRoundMatchRepository {
    * may also enter always names (#3281), with any background jobs it causes in the same transaction.
    */
   saveGamePeriodScores(write: GamePeriodScoresWrite & { source: FactSource }, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+}
+
+/** A Game's id at one provider (#4035): which feed game the Game is. */
+export interface GameProviderId {
+  gameId: string;
+  /** The provider's game id. */
+  externalId: string;
 }
 
 /** A Game with the one provider's id for it, when it has one (#2007). */
@@ -482,14 +498,40 @@ export interface SportEventRoundMatchGameRepository {
    */
   findSideResultId(gameId: string, sideNumber: number): Promise<string | null>;
   /**
-   * Every Game of the event's matches, with the provider's id for each, by match and game number.
-   * Don't use for: matching a feed's game ids, which reads only those
-   * (`findByProviderExternalIds`).
+   * The provider's id of each Game of the event that holds one, by the Game's id (#4035): the ids at
+   * the mapping of the event's league its syncs read, and no other column of a Game. What the feed's
+   * placement of games matches feed games by, asked through the event games reader's
+   * `gameProviderIds`. One statement however many Games.
+   *
+   * Don't use for: a Game with its scores (use `findBySportEvent`); an id another event's Game holds
+   * (use `findProviderIdsHeldElsewhere`).
+   */
+  findProviderIdsBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<GameProviderId[]>;
+  /**
+   * Which of these provider game ids a Game of another event in the same league holds (#4035), at the
+   * mapping of the event's league its syncs read, each once in id order: a game the feed moved here
+   * from another event. The ids are ones no Game of this event holds. For the feed's placement,
+   * asked through the event games reader's `providerIdsHeldElsewhere`. One statement however many ids.
+   *
+   * Don't use for: the Game that holds an id (use `findByProviderExternalIds`); this event's own
+   * Games' ids (use `findProviderIdsBySportEvent`).
+   */
+  findProviderIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<string[]>;
+  /**
+   * Every Game of the event's matches with its side results and period scores, and the provider's id
+   * for each, by match and game number. Called by the score sync's writer, which compares each score.
+   *
+   * Don't use for: matching a feed's game ids, which reads only those (use
+   * `findByProviderExternalIds`); the Games' provider ids alone (use `findProviderIdsBySportEvent`);
+   * their times and statuses (use the match port's `findSchedulesBySportEvents`).
    */
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
   /**
    * The Games the provider's game ids are mapped to within `scope` (#2678): a game id is one
    * league mapping's, never assumed across leagues. One per id and league mapping at most.
+   *
+   * Don't use for: whether another event holds an id (use `findProviderIdsHeldElsewhere`).
+   *
    * Cases:
    * - of-event: the ids at the selected mapping of the event's league, as a sync reads them
    * - of-provider-league: the ids at every league's selected mapping of one provider league, as a webhook names it
