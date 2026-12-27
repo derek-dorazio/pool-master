@@ -78,12 +78,13 @@ describe('PUT /selections/:contestId/entries/:entryId/picks/:sportEventParticipa
       // The route's league scope, the one entry by id, and the pick write's lock on it: never the contest's entries.
       ['SELECT contest_entries', 3],
       ['SELECT contest_entry_picks', 2],
-      ['SELECT contest_entry_season_team_picks', 2],
+      ['SELECT contest_entry_season_team_picks', 1],
       ['SELECT contest_entry_slots', 2],
       ['SELECT contest_season_slots', 1],
       ['SELECT contest_squares_draws', 1],
       ['SELECT contest_squares_games', 1],
-      ['SELECT contests', 1],
+      // The route's league scope reads the contest's own row; the pick reads it with its draw (#3986).
+      ['SELECT contests', 2],
       ['SELECT league_memberships', 1],
       ['SELECT leagues', 2],
       // The picked row's event, the picked row by id, the picked and held rows by id under the
