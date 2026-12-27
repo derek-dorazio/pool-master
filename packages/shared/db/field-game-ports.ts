@@ -158,11 +158,15 @@ export interface FieldGameRepository {
    * Don't use for: an event's whole results (`findResults`).
    */
   findSideResults(sides: readonly FieldGameSideKey[]): Promise<FieldSideResult[]>;
-  /** Every standing in the event, by field row. */
+  /**
+   * Every standing in the event, by field row.
+   * Don't use for: named field rows, such as an override of a place (`findStandingsOfRows`).
+   */
   findStandings(sportEventId: string): Promise<FieldStanding[]>;
   /**
    * The standings of these field rows, of any events, in one read (#3284): what overrides of a
    * field row's place read. A row with no standing yet has none in the answer; none for no rows.
+   * Don't use for: an event's whole standings (`findStandings`).
    */
   findStandingsOfRows(sportEventParticipantIds: readonly string[]): Promise<FieldStanding[]>;
   /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */
