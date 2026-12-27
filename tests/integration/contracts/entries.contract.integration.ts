@@ -178,7 +178,7 @@ function standing(contestId: string, contestEntryId: string, position: number | 
 
 /** The same standing in one covered slot: a slot standing has no bracket row. */
 function slotStanding(contestId: string, contestEntryId: string, position: number | null, contestSeasonSlotId: string): ContestEntrySlotStandingWrite {
-  return { contestId, contestEntryId, contestSeasonSlotId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, correctPickCount: null, asOf: null, settledAt: JOINED, totalScore: null, survivor: null };
+  return { contestId, contestEntryId, contestSeasonSlotId, position, displayPosition: position === null ? null : String(position), scoredPickCount: 0, correctPickCount: null, asOf: null, settledAt: JOINED, totalScore: null, survivor: null, rosterPicks: null };
 }
 
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);

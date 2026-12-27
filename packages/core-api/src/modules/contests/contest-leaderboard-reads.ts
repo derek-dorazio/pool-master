@@ -13,6 +13,7 @@ import type {
   GamePlayerScoreRepository,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
+import { rosterPickPoolOf } from '@poolmaster/shared/db';
 import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
@@ -177,6 +178,7 @@ export async function loadContestScoringConfiguration(
     coverage: contestRoundCoverage(contest),
     tiebreaker: configuration.tiebreaker,
     scoring: configuration.scoring,
+    rosterPickPool: rosterPickPoolOf(configuration.coverageMode),
   };
 }
 

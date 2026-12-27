@@ -12,6 +12,7 @@ import type {
   WeekPollReader,
   SettledPicksWrite,
   SettledSlot,
+  SettledRosterPicks,
   ContestEntryStandingWrite,
 } from '@poolmaster/shared/db';
 import {
@@ -21,6 +22,7 @@ import {
   ContestType,
   SurvivorWeekOutcome,
   PickOutcome,
+  RosterPickResult,
   settledPickResultOf,
   type SettledSurvivorWeekOutcome,
   type ContestEntryRoundMatchPrediction,
@@ -46,6 +48,7 @@ import {
   type GameResult,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
+import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
@@ -518,7 +521,7 @@ export class ContestSettlementService {
       });
       // No follow-up job rides this write (#1973): a squares contest's grid is its board, and
       // boards are computed on read (#3089).
-      await this.deps.slotStandings.upsertMany(contest.id, [onlyEntrySlotOf(contest)], frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
+      await this.deps.slotStandings.upsertMany(contest.id, [onlyEntrySlotOf(contest)], frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest), rosterPicks: null })), []);
       await this.deps.standings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, bracket: null })));
       standingsUpserted = holders.length;
     }
@@ -655,6 +658,8 @@ export class ContestSettlementService {
           tiebreaker: configuration?.tiebreaker ?? null,
         });
         const asOf = resolveContestStandingAsOf(participants, settleAt);
+        const inField = picks.inField.get(sportEventId);
+        const outsideField = picks.outsideField.get(sportEventId);
         frozen.push(...rankedEntries.map((entry) => ({
           contestId: contest.id,
           contestEntryId: entry.entryId,
@@ -662,12 +667,16 @@ export class ContestSettlementService {
           position: entry.position,
           displayPosition: entry.displayPosition,
           scoredPickCount: entry.scoredPickCount,
-          // A roster pick's own settled facts are #3970's.
+          // A roster pick is counted or dropped, never right or wrong: its result is its own row (#3970).
           correctPickCount: null,
           asOf,
           settledAt,
           totalScore: entry.score,
           survivor: null,
+          rosterPicks: {
+            pool: scoring.rosterPickPool,
+            picks: settledRosterPicksOf([...picksHeldBy(entry.entryId, inField), ...picksHeldBy(entry.entryId, outsideField)], entry),
+          },
         })));
         // A field contest scores no games, so it counts none.
         settledSlots.push({ contestSeasonSlotId, tiebreakerActual, countedGameCount: null });
@@ -686,16 +695,17 @@ export class ContestSettlementService {
   /**
    * Freezes a contest picked once on its one entry slot, unless its standings there are already
    * frozen (a retry after a failure part way keeps them). The single writer of
-   * ContestEntrySlotStanding for it: one all-or-none write. Answers how many slots it froze.
+   * ContestEntrySlotStanding for it: one all-or-none write. Such a contest picks games, so its
+   * rows hold no roster picks. Answers how many slots it froze.
    */
   private async freezeOnlyEntrySlot(
     run: ContestSettlementRun,
     sportEvent: SportEvent,
-    frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number], 'contestSeasonSlotId'>[],
+    frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number], 'contestSeasonSlotId' | 'rosterPicks'>[],
   ): Promise<number> {
     if (run.toSettle.length === 0) return 0;
     const contestSeasonSlotId = onlyEntrySlotOf(run.contest);
-    await this.deps.slotStandings.upsertMany(run.contest.id, [contestSeasonSlotId], frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.frozenFollowUpsOf(sportEvent.id));
+    await this.deps.slotStandings.upsertMany(run.contest.id, [contestSeasonSlotId], frozen.map((standing) => ({ ...standing, contestSeasonSlotId, rosterPicks: null })), run.frozenFollowUpsOf(sportEvent.id));
     return 1;
   }
 
@@ -736,6 +746,7 @@ export class ContestSettlementService {
         settledAt,
         totalScore: standing.score.points,
         survivor: null,
+        rosterPicks: null,
       })), run.frozenFollowUpsOf(slot.sportEventId));
       weekMatchIds.push(...week.weekMatchIds);
       // A pick'em pick names its team.
@@ -813,6 +824,7 @@ export class ContestSettlementService {
         settledAt,
         totalScore: survived,
         survivor: settledWeek,
+        rosterPicks: null,
       })), run.frozenFollowUpsOf(week.event.id));
       weekMatchIds.push(...week.games.map((game) => game.id));
       // Survivor gives a pick no points: its result alone is saved.
@@ -1001,6 +1013,27 @@ function settledPicksOf<P extends Pick<ContestEntryRoundMatchPrediction, 'id' | 
     const team = teamOf(prediction);
     return scored === undefined || result === null || team === null ? [] : [{ predictionId: prediction.id, settled: { result, points: scored.points, sportEventParticipantId: team } }];
   });
+}
+
+/**
+ * The settled result of each roster pick an entry holds in an event (#3970), from the standing the
+ * event was ranked with: COUNTED or DROPPED at the value it was scored at, and NOT_SCORED for a
+ * pick with no score there, a Season team with no row in the event's field among them. Every pick
+ * held gets one, so a settled event leaves none without a result.
+ */
+function settledRosterPicksOf(held: readonly { id: string }[], standing: Pick<ContestEntryStandingRow, 'picks'>): SettledRosterPicks['picks'] {
+  const scoredById = new Map(standing.picks.map((pick) => [pick.pickId, pick]));
+  return held.map(({ id: pickId }) => {
+    const scored = scoredById.get(pickId);
+    const scoredValue = scored?.participant.score ?? null;
+    if (scored === undefined || scoredValue === null) return { pickId, result: RosterPickResult.NOT_SCORED, scoredValue: null };
+    return { pickId, result: scored.isCounting ? RosterPickResult.COUNTED : RosterPickResult.DROPPED, scoredValue };
+  });
+}
+
+/** The picks an entry holds among an event's, by entry; none when it holds none there. */
+function picksHeldBy(entryId: string, byEntry: ReadonlyMap<string, readonly { id: string }[]> | undefined): readonly { id: string }[] {
+  return byEntry?.get(entryId) ?? [];
 }
 
 /** The event a covered slot of the run's contest is played in, read once for the run. */
