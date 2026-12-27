@@ -124,6 +124,7 @@ import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
 import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /**
  * What only a root admin reads of an event: its release readiness and whether it can be deleted.
@@ -192,6 +193,11 @@ export interface SportEventSummary {
    * `eventFactEntryOffersOf`), beside `nameSetBy` on the same read, null where it is.
    */
   factEntries?: EventFactEntryOffers | null;
+  /**
+   * Whether the event's championship year takes no change any more (#4017), on a root admin's read
+   * of the one event only: nothing that would change the event is offered then.
+   */
+  yearClosed?: boolean;
 }
 
 /** What a root admin's release did: the event released and its consequence, as the event read offered it. */
@@ -452,6 +458,8 @@ function eventFactColumnOf(fact: EventOwnFact): EventFactColumn {
 }
 
 export interface SportEventServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   sportEvents: SportEventRepository;
   /**
    * The events sync's linked events, locked together in id order before any is written (#3005,
@@ -1231,9 +1239,10 @@ export class SportEventService {
   /**
    * A root admin's edit of an event: its details and its automatic lifecycle hold. Its dates are
    * not among them: every event plays Season slots, and its dates are its slots' (#2004), which
-   * only the sync writes (#2625).
+   * only the sync writes (#2625). 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async updateEvent(sportEventId: string, updates: SportEventAdminUpdate, admin: EventFactAdmin): Promise<SportEventAdminSummary> {
+    await requireYearOpen(this.deps.years, { sportEventId });
     // The event's own name, venue and location go through their one entry (#3285, #3710): on an
     // event its league's sync keeps, a correction held over the feed, with the admin's note.
     const { name, venue, location, ...rest } = updates;
@@ -1343,8 +1352,10 @@ export class SportEventService {
    * or miss an active participant (#93), for a sport that plays a bracket its bracket is
    * incomplete (#698), or inside its league's automatic release window a slot that pairs by seed
    * lacks seeds. A late release is allowed: it loses only the slots already under way.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async releaseEvent(sportEventId: string): Promise<SportEventReleaseResult> {
+    await requireYearOpen(this.deps.years, { sportEventId });
     const summary = await this.requireAdminSummary(sportEventId);
     const { event } = summary;
     if (event.status !== SportEventStatus.DRAFT) {
@@ -1479,9 +1490,10 @@ export class SportEventService {
 
   /**
    * Deletes an event with its rounds, tiers and field. 409 EVENT_HAS_CONTESTS while any contest runs
-   * on it.
+   * on it, and 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async deleteEvent(sportEventId: string): Promise<void> {
+    await requireYearOpen(this.deps.years, { sportEventId });
     await this.requireEvent(sportEventId);
     const contests = (await this.deps.sportEvents.countContests([sportEventId])).get(sportEventId) ?? 0;
     if (contests > 0) {
@@ -1556,13 +1568,25 @@ export class SportEventService {
     return onlyOne(await this.summarize([await this.requireReleasedEvent(sportEventId)]), 'event summary');
   }
 
-  /** Any event, a draft too, with a root admin's counts and its release checks: what a root admin reads (#431). */
+  /**
+   * Any event, a draft too, with a root admin's counts and its release checks: what a root admin
+   * reads (#431). Its release and its facts' entries are not offered once its championship year is
+   * closing or settled (#4017).
+   */
   async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
-    const [summary, nameSource] = await Promise.all([
+    const [summary, nameSource, yearClosed] = await Promise.all([
       this.requireEvent(sportEventId).then((event) => this.adminSummaryOf(event)),
       this.deps.eventFacts.nameSourceOf(sportEventId),
+      this.deps.years.isFrozen({ sportEventId }),
     ]);
-    return { ...await this.withReleaseChecks(summary), nameSetBy: nameSource?.setBy ?? null, factEntries: nameSource === null ? null : eventFactEntryOffersOf(nameSource) };
+    const checked = await this.withReleaseChecks(summary);
+    return {
+      ...checked,
+      ...(yearClosed && { releaseConsequence: null }),
+      yearClosed,
+      nameSetBy: nameSource?.setBy ?? null,
+      factEntries: nameSource === null ? null : eventFactEntryOffersOf(nameSource, { yearClosed }),
+    };
   }
 
   /** The event with a root admin's counts: what every admin action answers with. */

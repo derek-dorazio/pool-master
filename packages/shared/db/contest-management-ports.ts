@@ -428,6 +428,8 @@ export interface ContestEntryStandingRepository {
   /**
    * How many places the squad's entries hold in COMPLETED contests (#841): a place a cup and a
    * championship year read, so a squad with one is kept, inactive, rather than deleted.
+   * Don't use for: its saved history, which outlives the contests
+   * (`LeagueChampionshipYearRepository.countSavedHistoryOfSquad`); the delete asks both.
    */
   countFinishedPlacesOfSquad(squadId: string): Promise<number>;
   /**

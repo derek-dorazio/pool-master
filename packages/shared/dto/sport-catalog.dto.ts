@@ -669,7 +669,7 @@ export const SportLeagueSeasonSlotDtoSchema = z.object({
   endsAt: DateTimeSchema.nullable().describe('The latest end of its Games; null until the sync has matched one.'),
   status: z.enum(SeasonSlotStatus),
   statusSetAt: DateTimeSchema.nullable().describe('When a root admin last set the status by hand (#2013); null while its Matches set it.'),
-  allowedStatusMoves: z.array(z.enum(ADMIN_SLOT_STATUS_TARGETS)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.'),
+  allowedStatusMoves: z.array(z.enum(ADMIN_SLOT_STATUS_TARGETS)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED, and on a root admin\'s read of the slot\'s event (getEvent) once its championship year is closing or settled. Root admin only.'),
   seriesFormat: z.enum(SeriesFormat).describe('Copied from the definition when the Season was added, so a later format change never rewrites a past Season.'),
   seriesGames: z.number().int().min(1),
   pairing: z.enum(SlotPairing),
@@ -924,7 +924,7 @@ export type AddedSportLeagueSeasonProviderIdResponse = z.infer<typeof AddedSport
 const SeasonScheduleStateResponseSchema = z.object({
   scheduleState: z.enum(SeasonScheduleState).nullable().describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.'),
   adminOverrideId: z.uuid().nullable().describe('The standing override that holds it (getAdminOverride): a root admin\'s entry. Null where the value, if any, is the feed\'s. Removing the override clears it.'),
-  completeConsequence: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, or the feed states INCOMPLETE.'),
+  completeConsequence: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, the feed states INCOMPLETE, or the Season\'s championship year is closing or settled.'),
 }).describe('Whether a Season\'s schedule is complete, who stated it, and what stating it complete would do.');
 export type SeasonScheduleStateResponse = z.infer<typeof SeasonScheduleStateResponseSchema>;
 

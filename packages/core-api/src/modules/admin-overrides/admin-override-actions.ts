@@ -45,6 +45,7 @@ import type { SlotResettleService } from '../events/slot-resettle-service';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
 import { eachFactRead } from './each-fact-read';
+import { ChampionshipYearClosedError } from '../championship/year-open';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
 
@@ -337,8 +338,8 @@ export interface AdminOverrideView {
   value: AdminOverrideStoredValue | null;
   consequences: AdminOverrideConsequence[];
   /**
-   * Whether a change to its value is refused because every contest its settled slot reaches is in a
-   * championship year its league closed (#3346): it then offers no action that changes the value.
+   * Whether a change to its value is refused because the championship year of its event or Season
+   * takes no change any more (#4017): it then offers no action that changes the value.
    */
   yearClosed: boolean;
 }
@@ -443,7 +444,7 @@ export class AdminOverrideActions {
    * removal of each is the one a single Remove does (`applyRemovals`), in one unit of work, with
    * one Sync now and one Re-settle for the row. The row's scope is locked first and the set worked
    * out again under it: when it is not exactly the set named, 409 ADMIN_OVERRIDE_ROW_CHANGED and
-   * nothing changes. 404 ADMIN_OVERRIDE_ROW_NOT_FOUND; 409 ADMIN_OVERRIDE_YEAR_CLOSED by its own rule.
+   * nothing changes. 404 ADMIN_OVERRIDE_ROW_NOT_FOUND; 409 CHAMPIONSHIP_YEAR_CLOSED in a year that takes no change any more (#4017).
    */
   async removeTogether(row: AdminOverrideSubjectRef, adminOverrideIds: readonly string[], admin: { userId: string; email: string }): Promise<AdminOverrideTogetherResult> {
     const decided = await this.offeredTogether(row, adminOverrideIds, ProviderSyncFindingAction.REMOVE_OVERRIDE);
@@ -487,7 +488,7 @@ export class AdminOverrideActions {
    * closes as released, carrying what it held, and its open disagreement finding resolves. 404
    * ADMIN_OVERRIDE_NOT_FOUND; 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED for an override that no
    * longer stands, or a correction whose event's sync would not run and that holds no feed
-   * value; 409 ADMIN_OVERRIDE_YEAR_CLOSED by its own rule.
+   * value; 409 CHAMPIONSHIP_YEAR_CLOSED in a year that takes no change any more (#4017).
    */
   async remove(overrideId: string, admin: { userId: string; email: string }): Promise<AdminOverrideActionResult> {
     return onlyOne(await this.applyRemovals([await this.offered(overrideId, ProviderSyncFindingAction.REMOVE_OVERRIDE)], admin), 'removal');
@@ -653,6 +654,10 @@ export class AdminOverrideActions {
     await lockScopeOfFacts(this.deps.scopeLocks, adminOverrideFactsOfSubject(row.subject), located[0].override.where);
     const listed = await this.requireRow(row);
     const views = await this.viewsOf(listed.map(({ override, openFindingId }) => ({ override, fillReplacedOpen: isReplacedFill(override) && openFindingId !== null })));
+    // A closed year offers none of the row's changes, so it is the reason, not a row changed since the read.
+    if (VALUE_CHANGING_ACTIONS.has(action) && views.some((view) => view.yearClosed)) {
+      throw new ChampionshipYearClosedError(`${row.subject} ${row.subjectId}`);
+    }
     const named = new Set(adminOverrideIds);
     const offering = views.filter((view) => view.consequences.some((each) => each.action === action));
     if (offering.length !== named.size || offering.some((view) => !named.has(view.override.id))) {
@@ -791,7 +796,7 @@ export class AdminOverrideActions {
       // What a change of the value is followed by, read once for each settled slot a changing action is offered on.
       const { settledSlot } = offer;
       const changes = settledSlot !== null && offer.actions.some((action) => VALUE_CHANGING_ACTIONS.has(action));
-      if (changes && !resettles.has(settledSlot.seasonSlotId)) resettles.set(settledSlot.seasonSlotId, (await this.deps.resettles.automaticResettleOf(settledSlot)).automaticResettle);
+      if (changes && !resettles.has(settledSlot.seasonSlotId)) resettles.set(settledSlot.seasonSlotId, await this.deps.resettles.automaticResettleOf(settledSlot));
       const automaticResettle = changes ? resettles.get(settledSlot.seasonSlotId) ?? null : null;
       const removal = offer.actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? await this.removalOf(override, automaticResettle, syncChecks) : null;
       const fact = storedFactAccessOf(this.deps.facts, override);
@@ -857,7 +862,7 @@ function offeredIn<Action extends AdminOverrideAction>(view: AdminOverrideView, 
   const { override, value, consequences, yearClosed } = view;
   const consequence = consequences.find((each): each is Extract<AdminOverrideConsequence, { action: Action }> => each.action === action);
   if (consequence === undefined && yearClosed && VALUE_CHANGING_ACTIONS.has(action)) {
-    throw new AdminOverrideError(`Admin override ${override.id} is on a result every contest of its settled slot keeps for a championship year its league closed: its value is no longer changed.`, 'ADMIN_OVERRIDE_YEAR_CLOSED', 409);
+    throw new ChampionshipYearClosedError(`admin override ${override.id}`);
   }
   if (consequence === undefined) throw notOffered(override, action);
   return { override, value, consequence };

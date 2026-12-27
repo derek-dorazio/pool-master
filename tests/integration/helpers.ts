@@ -147,7 +147,7 @@ import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { releaseSeasonChampions } from '../support/teardown-writes';
+import { releaseSeasonChampions, reopenEveryChampionshipYear } from '../support/teardown-writes';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 
@@ -608,7 +608,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -699,7 +699,7 @@ export function integrationEventGames(prisma: AppDatabase = getAppPrisma()): Eve
 export function integrationEventDetailWrite(prisma: AppDatabase = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
   const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, undefined, integrationSyncFindings(prisma));
   const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
-  return calledVia(new EventDetailWrite({ unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
+  return calledVia(new EventDetailWrite({ years: integrationAdapters(prisma).championshipYears, scopeLocks: integrationAdapters(prisma).scopeLocks, unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
 }
 
 /**
@@ -1418,6 +1418,7 @@ async function cleanupSportEventParticipantArtifacts(
  * Deletes in reverse dependency order using explicit relation-aware Prisma filters.
  */
 export async function cleanupTestData(): Promise<void> {
+  await reopenEveryChampionshipYear(prisma);
   const users = await prisma.user.findMany({
     where: {
       email: {
@@ -1497,6 +1498,9 @@ export async function cleanupTestData(): Promise<void> {
     await prisma.squadOwnerInvitation.deleteMany({
       where: { leagueId: { in: leagueIds } },
     });
+    // A closed year's standings and finishes, and a cup's, restrict their teams' delete (#4017): they go first.
+    await prisma.leagueChampionshipYear.deleteMany({ where: { leagueId: { in: leagueIds } } });
+    await prisma.cup.deleteMany({ where: { leagueId: { in: leagueIds } } });
     await prisma.squad.deleteMany({
       where: { leagueId: { in: leagueIds } },
     });

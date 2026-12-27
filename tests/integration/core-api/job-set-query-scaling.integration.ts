@@ -42,7 +42,7 @@ import { HistoryService } from '../../../packages/core-api/src/modules/history/s
 import { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
 import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
-import { integrationChampionship } from '../helpers';
+import { integrationChampionship, viaJobUnit } from '../helpers';
 import { testDomainEvents } from '../../support/domain-events';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
@@ -188,7 +188,7 @@ const yearCloser = () => calledVia(new ChampionshipYearCloseService({
   cupContests: integrationAdapters().championships,
   domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
   now: () => new Date(),
-}), viaJobHandler);
+}), viaJobUnit);
 
 describe('a league\'s championship year', () => {
   it('CLOSE_LEAGUE_CHAMPIONSHIP_YEAR closes a year of 2 teams and of 20 in the same statements, every team\'s final place written with the close', async () => {

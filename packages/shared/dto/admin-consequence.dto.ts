@@ -67,7 +67,7 @@ export type SlotStatusMoveConsequenceDto = z.infer<typeof SlotStatusMoveConseque
 
 const SlotStatusMovesResponseSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
-  moves: z.array(SlotStatusMoveConsequenceDtoSchema).describe('One per status a root admin may set the slot to now; for an event\'s slot in the order of its allowedStatusMoves and naming the same statuses, for a slot no event plays COMPLETED and CANCELLED only. Empty once the slot is COMPLETED or CANCELLED.'),
+  moves: z.array(SlotStatusMoveConsequenceDtoSchema).describe('One per status a root admin may set the slot to now, none once its championship year is closing or settled; for an event\'s slot in the order of its allowedStatusMoves and naming the same statuses, for a slot no event plays COMPLETED and CANCELLED only. Empty once the slot is COMPLETED or CANCELLED.'),
 }).describe('The moves a root admin may make of a Season slot, each with what it will do.');
 export type SlotStatusMovesResponse = z.infer<typeof SlotStatusMovesResponseSchema>;
 
@@ -79,15 +79,14 @@ export type SetSlotStatusResponse = z.infer<typeof SetSlotStatusResponseSchema>;
 
 
 const SlotResettleConsequenceDtoSchema = z.object({
-  resettles: ConsequenceContestReachDtoSchema.describe('The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league\'s commissioners are told "Results corrected".'),
-  standsYearClosed: ConsequenceContestReachDtoSchema.describe('The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.'),
+  resettles: ConsequenceContestReachDtoSchema.describe('The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play). Each one whose results change has its standings, totals and finishes rewritten, and its league\'s commissioners are told "Results corrected".'),
   undoable,
 }).describe('What a Re-settle of a Season slot does (resettleEventSlot), counted by the filter its job lists the contests by.');
 export type SlotResettleConsequenceDto = z.infer<typeof SlotResettleConsequenceDtoSchema>;
 
 const SlotResettlePreviewResponseSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
-  canResettle: z.boolean().describe('Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings.'),
+  canResettle: z.boolean().describe('Whether the slot can be re-settled, decided by the function a Re-settle refuses by: false for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED), and for one whose championship year is closing or settled (409 CHAMPIONSHIP_YEAR_CLOSED). A COMPLETED slot no contest covers can be re-settled, which resolves its findings.'),
   consequence: SlotResettleConsequenceDtoSchema,
 }).describe('What a Re-settle of one of an event\'s slots will do, for the root admin\'s confirm.');
 export type SlotResettlePreviewResponse = z.infer<typeof SlotResettlePreviewResponseSchema>;
@@ -102,7 +101,6 @@ export type SlotResettleResponse = z.infer<typeof SlotResettleResponseSchema>;
 export const AutomaticResettleDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).'),
   resettles: SlotResettleConsequenceDtoSchema.shape.resettles,
-  standsYearClosed: SlotResettleConsequenceDtoSchema.shape.standsYearClosed,
 }).describe('The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself once the correction\'s quiet window after the change has passed (the action\'s answer names when: resettleQueued.dueAt), reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest\'s commissioners "Results corrected" where its results change.');
 export type AutomaticResettleDto = z.infer<typeof AutomaticResettleDtoSchema>;
 
@@ -122,7 +120,7 @@ export const SettledResultEntryConsequenceDtoSchema = z.object({
     seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
     dueAt: z.iso.datetime().describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
   }).nullable().describe('The automatic Re-settle the change left waiting; null where it reached no settled contest.'),
-}).describe('What a root admin\'s entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.');
+}).describe('What a root admin\'s entry of a result on a synced event did to a settled slot. An entry on an event whose championship year is closing or settled is refused with 409 CHAMPIONSHIP_YEAR_CLOSED, as removing an override is.');
 export type SettledResultEntryConsequenceDto = z.infer<typeof SettledResultEntryConsequenceDtoSchema>;
 
 /** A Season's stated schedule (#2644): the cups it lets go. */
@@ -186,7 +184,7 @@ const FieldRowStatusConsequenceDtoSchema = z.object({
 export type FieldRowStatusConsequenceDto = z.infer<typeof FieldRowStatusConsequenceDtoSchema>;
 
 const AdminFactEntryOfferDtoSchema = z.object({
-  refusal: z.enum(ADMIN_FACT_ENTRY_REFUSALS).nullable().describe('Why no entry of the fact can be made now, whatever value is typed: the code the entry\'s write refuses with. FIELD_ROW_VALUE_FROM_FEED where the field row\'s feed states the value and no root admin\'s entry stands on it; SPORT_EVENT_SEEDS_FROM_SEATS for a seed on a seated event, whose seeds come only from its Season seats; SPORT_EVENT_SEEDS_LOCKED for a seed on a bracket event released for contests; EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets. Null when the entry can be made: only then is it offered. '
+  refusal: z.enum(ADMIN_FACT_ENTRY_REFUSALS).nullable().describe('Why no entry of the fact can be made now, whatever value is typed: the code the entry\'s write refuses with. CHAMPIONSHIP_YEAR_CLOSED once the event\'s championship year is closing or settled; FIELD_ROW_VALUE_FROM_FEED where the field row\'s feed states the value and no root admin\'s entry stands on it; SPORT_EVENT_SEEDS_FROM_SEATS for a seed on a seated event, whose seeds come only from its Season seats; SPORT_EVENT_SEEDS_LOCKED for a seed on a bracket event released for contests; EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets. Null when the entry can be made: only then is it offered. '
     + 'The refusals one value decides (the value the fact already holds, 409 ADMIN_OVERRIDE_SAME_AS_FEED; the one removing its override restores, 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE) are the write\'s alone and are never named here.'),
   noteRequired: z.boolean().describe('Whether the entry must carry a note saying why, by the rule the write refuses one without a note by (422 ADMIN_OVERRIDE_NOTE_REQUIRED).'),
   clearable: z.boolean().describe('Whether an entry may clear the value. Where false, an entry that clears it is refused with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: a value the feed sends or an admin entered is cleared by removing its override.'),
@@ -209,7 +207,7 @@ export const EventFactEntryOffersDtoSchema = z.object({
 const FieldRowAdminActionsResponseSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto.id).'),
   noteRequired: z.boolean().describe('The one answer to whether a root admin\'s write of the row must carry a note saying why, for a status move (setEventParticipantStatus) and a save of its values by hand (updateEventParticipants, one note for every value it writes) alike: true on every event, test events included, where each is a root admin\'s override (#3870). Either refuses one without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED. The moves and entries carry no note answer of their own.'),
-  moves: z.array(FieldRowStatusConsequenceDtoSchema).describe('One per status the row\'s status may move to, each with what the move does.'),
+  moves: z.array(FieldRowStatusConsequenceDtoSchema).describe('One per status the row\'s status may move to, each with what the move does; none once the event\'s championship year is closing or settled.'),
   entries: FieldRowEntryOffersDtoSchema.describe('What an entry of each of the row\'s ranking, seed and odds may do (#3894): the row\'s dialog offers each value exactly as this says.'),
 }).describe('What a root admin may do with a field row: the status moves for its confirm, and its values\' entries by hand.');
 export type FieldRowAdminActionsResponse = z.infer<typeof FieldRowAdminActionsResponseSchema>;
@@ -254,10 +252,10 @@ export type SetLockRequest = z.infer<typeof SetLockRequestSchema>;
 
 const AdminLockOptionsResponseSchema = z.object({
   lock: LockDtoSchema,
-  adjustRefusal: z.enum(LOCK_ADJUST_REFUSALS).nullable().describe('Why its lock cannot be set by hand now (LOCK_NOT_TAKEN: a cancelled slot, or a Game cancelled or moved; LOCK_PASSED), or null when it can.'),
+  adjustRefusal: z.enum(LOCK_ADJUST_REFUSALS).nullable().describe('Why its lock cannot be set by hand now (LOCK_NOT_TAKEN: a cancelled slot, or a Game cancelled or moved; LOCK_PASSED; CHAMPIONSHIP_YEAR_CLOSED once the event\'s championship year is closing or settled), or null when it can.'),
   latestLocksAt: z.iso.datetime().nullable().describe('The latest time it may be set to by hand: the lock its fed start gives (a later one is 422 LOCK_AFTER_START, since that earlier lock would win). Null when no start is fed (its window, or nothing yet, dates it), or when `adjustRefusal` is set. The set answers its consequence (`LockMoveResponse`).'),
   clear: z.object({
-    refusal: z.enum(LOCK_CLEAR_REFUSALS).nullable().describe('Why its hand-set lock cannot be cleared, the code the clear would refuse with (LOCK_NOT_SET_BY_ADMIN when it was not set by hand; LOCK_NOT_COMPUTED when nothing gives a lock to return to); null when it can.'),
+    refusal: z.enum(LOCK_CLEAR_REFUSALS).nullable().describe('Why its hand-set lock cannot be cleared, the code the clear would refuse with (LOCK_NOT_SET_BY_ADMIN when it was not set by hand; LOCK_NOT_COMPUTED when nothing gives a lock to return to; CHAMPIONSHIP_YEAR_CLOSED once the event\'s championship year is closing or settled); null when it can.'),
     consequence: AdminLockConsequenceDtoSchema.nullable().describe('What clearing it does; null exactly when `refusal` is set.'),
   }).describe('Clearing the hand-set lock, back to the one its start, its Games or its window give.'),
 }).describe('What a root admin may do with a Season slot\'s or Game\'s lock now (#3080), and what each would do, by the same rules the set and the clear take. The set\'s time is any still ahead up to `latestLocksAt`.');

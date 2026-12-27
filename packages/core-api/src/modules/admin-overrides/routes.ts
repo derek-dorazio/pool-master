@@ -16,6 +16,7 @@ import { requireAuthUser } from '../../plugins/auth-guard';
 import { AccessRole } from '../../plugins/route-access';
 import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { AdminOverrideActions } from './admin-override-actions';
+import { YEAR_CLOSED_REFUSAL } from '../championship/year-open';
 
 export interface AdminOverridesModuleOptions {
   adminOverrideActions: AdminOverrideActions;
@@ -79,7 +80,7 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
     schema: {
       tags: ['Admin overrides'],
       summary: 'Remove a row\'s overrides together',
-      description: 'Removes the row\'s overrides its read named for REMOVE_OVERRIDE (together[].adminOverrideIds), each as removeAdminOverride removes one, all or none: one Sync now of the event for every value whose feed value comes back by its sync, and one automatic Re-settle per settled slot however many values changed. Answers what it did to each and the Re-settles queued. ' + ROW_NOT_FOUND + ' ' + ROW_CHANGED + ' 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest its settled slot reaches is in a closed championship year.',
+      description: 'Removes the row\'s overrides its read named for REMOVE_OVERRIDE (together[].adminOverrideIds), each as removeAdminOverride removes one, all or none: one Sync now of the event for every value whose feed value comes back by its sync, and one automatic Re-settle per settled slot however many values changed. Answers what it did to each and the Re-settles queued. ' + ROW_NOT_FOUND + ' ' + ROW_CHANGED + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'removeAdminOverrideSubjectRow',
       params: SUBJECT_ROW_PARAMS,
       body: schemaRef('AdminOverrideTogetherRequest'),
@@ -120,7 +121,7 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
     schema: {
       tags: ['Admin overrides'],
       summary: 'Remove a root admin override',
-      description: 'Removes a standing override, as its REMOVE_OVERRIDE consequence says (removal): CLEARS_VALUE, a fill\'s value is cleared and the feed\'s next run writes whatever it states; SYNCS_FEED, a correction\'s value stays until the feed\'s sync writes the feed\'s, and that sync is queued here as Sync now queues it, offered only while Sync now would run it; WRITES_HELD_FEED_VALUE, where the event\'s sync would not run, the feed\'s value the correction held out is written now as that feed\'s value and its automatic Re-settle queued; WRITES_UNSTATED_VALUE, a correction holding out no feed value of a fact a row always holds (a field row\'s status), the fact\'s unstated value is written now and the feed\'s sync queued too while it would run (#3510). Any other correction whose event\'s sync would not run and that holds no feed value is not offered removal. The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. ' + NOT_OFFERED + ' 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest its settled slot reaches is in a closed championship year.',
+      description: 'Removes a standing override, as its REMOVE_OVERRIDE consequence says (removal): CLEARS_VALUE, a fill\'s value is cleared and the feed\'s next run writes whatever it states; SYNCS_FEED, a correction\'s value stays until the feed\'s sync writes the feed\'s, and that sync is queued here as Sync now queues it, offered only while Sync now would run it; WRITES_HELD_FEED_VALUE, where the event\'s sync would not run, the feed\'s value the correction held out is written now as that feed\'s value and its automatic Re-settle queued; WRITES_UNSTATED_VALUE, a correction holding out no feed value of a fact a row always holds (a field row\'s status), the fact\'s unstated value is written now and the feed\'s sync queued too while it would run (#3510). Any other correction whose event\'s sync would not run and that holds no feed value is not offered removal. The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. ' + NOT_OFFERED + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'removeAdminOverride',
       params: OVERRIDE_PARAMS,
       response: { 200: schemaRef('AdminOverrideActionResponse'), ...errors(404, 409, 422) },
@@ -148,7 +149,7 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
     schema: {
       tags: ['Admin overrides'],
       summary: 'Put a replaced fill\'s value back',
-      description: 'Writes the value of a fill the feed replaced back over the feed\'s, as a new correction with the note, and resolves the fill\'s ADMIN_FILL_REPLACED finding. Offered only for a fact a root admin may correct, while that finding is open, nothing stands on the value and it differs from what the fact holds. ' + NOT_OFFERED,
+      description: 'Writes the value of a fill the feed replaced back over the feed\'s, as a new correction with the note, and resolves the fill\'s ADMIN_FILL_REPLACED finding. Offered only for a fact a root admin may correct, while that finding is open, nothing stands on the value and it differs from what the fact holds. ' + NOT_OFFERED + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'putBackAdminOverrideValue',
       params: OVERRIDE_PARAMS,
       body: schemaRef('AdminOverrideNoteRequest'),

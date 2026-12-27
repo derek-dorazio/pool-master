@@ -592,6 +592,9 @@ export async function cleanupFunctionalData(): Promise<void> {
         },
       },
     });
+    // A closed year's standings and finishes, and a cup's, restrict their teams' delete (#4017): they go first.
+    await database.leagueChampionshipYear.deleteMany({ where: { leagueId: { in: leagueIds } } });
+    await database.cup.deleteMany({ where: { leagueId: { in: leagueIds } } });
     await database.squad.deleteMany({
       where: {
         leagueId: {

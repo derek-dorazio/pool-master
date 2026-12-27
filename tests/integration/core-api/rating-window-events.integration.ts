@@ -90,6 +90,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
+    years: integrationAdapters().championshipYears,
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule: {
@@ -166,6 +167,7 @@ async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game:
     },
     { sportEventId },
     {
+      years: integrationAdapters().championshipYears,
       now: () => NOW,
       ports: integrationAdapters(),
       providerCode: ProviderCode.BALLDONTLIE,

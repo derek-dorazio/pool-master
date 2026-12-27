@@ -317,6 +317,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const backgroundJobs = integrationBackgroundJobs();
   const providerRows = integrationProviderSettings(getAppPrisma(), registry);
   const ingestionService = new IngestionService({
+    years: integrationAdapters().championshipYears,
     now: () => new Date(),
     registry,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
@@ -330,6 +331,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
+    years: integrationAdapters().championshipYears,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
@@ -402,7 +404,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ingestionService,
     eventFieldCache: integrationEventFieldCache,
     ...integrationEventsModuleServices(getAppPrisma(), { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
-    slotTiebreakers: new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(getAppPrisma()),
     slotResettles: integrationSlotResettles(getAppPrisma()),
     jobs: backgroundJobs.queue,

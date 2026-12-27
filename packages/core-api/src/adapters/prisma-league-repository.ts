@@ -57,9 +57,17 @@ export class PrismaLeagueRepository implements LeagueRepository {
     await this.prisma.squadOwnerInvitation.deleteMany({ where: { leagueId: id } });
     await this.prisma.squadMembership.deleteMany({ where: { leagueId: id } });
     await this.prisma.leagueMembership.deleteMany({ where: { leagueId: id } });
+    // The league's saved history, its closed years and its cups, before its teams: a saved standing
+    // or finish keeps its team (#4017), and only the whole league's delete takes both.
+    await this.prisma.leagueChampionshipYear.deleteMany({ where: { leagueId: id } });
+    await this.prisma.cup.deleteMany({ where: { leagueId: id } });
     await this.prisma.squad.deleteMany({ where: { leagueId: id } });
     await forgettingReads(ReadMemoKey.league, () => this.prisma.league.delete({ where: { id }, select: { id: true } }));
     return true;
+  }
+
+  async lockForYearClose(id: string): Promise<boolean> {
+    return await this.locks.league(id) !== null;
   }
 
   async findByCode(code: string): Promise<League | null> {

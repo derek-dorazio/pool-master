@@ -90,15 +90,13 @@ export interface SlotCancelConsequence extends ConsequenceBase, EventFollowsCons
 export type SlotStatusMoveConsequence = SlotStartConsequence | SlotCompleteConsequence | SlotCancelConsequence;
 
 /**
- * Re-settle of a slot (18.B), a family of one action: the contests it settles again, and those
- * it leaves standing because their league closed the championship year. Counted by the filter the
+ * Re-settle of a slot (18.B), a family of one action: the contests it settles again. Never one of a
+ * championship year that takes no change any more, which is refused whole (#4017). Counted by the filter the
  * Re-settle's job lists its contests by, so what the admin is told is what the job then reaches.
  */
 export interface SlotResettleConsequence extends ConsequenceBase {
   /** The contests settled again, whose leagues' commissioners are told "Results corrected" when a result changes. */
   resettles: ContestReach;
-  /** Those covering the slot whose league closed the championship year: their results stand. */
-  standsYearClosed: ContestReach;
 }
 
 /**
@@ -140,7 +138,7 @@ export interface FieldRowStatusConsequence extends ConsequenceBase {
  * root admins how it ended, and a contest's commissioners "Results corrected" where its results
  * change.
  */
-export interface AutomaticResettle extends Pick<SlotResettleConsequence, 'resettles' | 'standsYearClosed'> {
+export interface AutomaticResettle extends Pick<SlotResettleConsequence, 'resettles'> {
   /** The settled Season slot the change is in. */
   seasonSlotId: string;
 }

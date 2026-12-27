@@ -34,6 +34,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const WEEK_POLL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL];
 
@@ -56,6 +57,8 @@ export interface WeekPollFillEntry {
 }
 
 export interface WeekPollFillServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
   /** How many teams the week's league's poll ranks: what a fill must rank. */
   pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
@@ -104,9 +107,11 @@ export class WeekPollFillService {
    * What entering a poll for the week would do, for the form and its confirm: how many teams the
    * poll ranks, and how many contests run on the week's event. Refused as an entry would be, for
    * every reason but the poll's own ranks. Saves nothing. 404 SEASON_SLOT_NOT_FOUND; 422
-   * WEEK_POLL_NOT_SENT; 409 WEEK_POLL_NOT_SCHEDULED, WEEK_POLL_STORED.
+   * WEEK_POLL_NOT_SENT; 409 WEEK_POLL_NOT_SCHEDULED, WEEK_POLL_STORED, and CHAMPIONSHIP_YEAR_CLOSED
+   * once the week's championship year is closing or settled (#4017).
    */
   async preview(seasonSlotId: string): Promise<WeekPollFillConsequence> {
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     const { target, pollRankCount } = await this.weekOf(seasonSlotId);
     return this.consequenceOf(target, pollRankCount);
   }

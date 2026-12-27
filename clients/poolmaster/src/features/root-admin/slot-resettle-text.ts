@@ -21,7 +21,7 @@ export const SLOT_RESETTLE_WORDS = {
   /** The finding's fact naming its slot's waiting Re-settle. */
   queuedFact: 'Re-settle',
   /** Why the confirm cannot be taken: the answer says the slot cannot be re-settled. */
-  cannot: 'This slot has nothing to re-settle: it is still in play with nothing settled on it, or every contest on it is in a year its league has closed.',
+  cannot: 'This slot has nothing to re-settle: it is still in play with nothing settled on it, or its championship year is over and takes no more changes.',
 } as const;
 
 function reach(value: ConsequenceContestReachDto): string {
@@ -34,7 +34,6 @@ export function slotResettleText(consequence: SlotResettleConsequenceDto): strin
     consequence.resettles.contests === 0
       ? 'Re-settling settles no contest again.'
       : `Re-settling settles ${reach(consequence.resettles)} again from the results stored now: where a result changed, standings, totals and finishes are rewritten and each league's commissioners are told.`,
-    ...(consequence.standsYearClosed.contests === 0 ? [] : [`${reach(consequence.standsYearClosed)} stand as they are: their leagues have closed the year.`]),
     consequence.undoable ? 'This can be undone.' : 'This cannot be undone.',
   ].join(' ');
 }

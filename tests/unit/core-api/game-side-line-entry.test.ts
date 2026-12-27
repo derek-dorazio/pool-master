@@ -11,6 +11,7 @@ import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's line for one side of one Game (#3284): on every event, a test event included
 // (#3870), the one write, after which each value sent (the side's whole set of
@@ -88,7 +89,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     matches: { findBySportEvent: async () => bracketBefore },
     games: { findSideResultId },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });
@@ -109,7 +110,7 @@ function completeMatchOne(bracket: SportEventRoundMatchResults[]): SportEventRou
 /** An automatic Re-settle of the slot, as the settled-slot step answers it. */
 const RESETTLE: SettledResultEntryConsequence = {
   reach: AdminEntryReach.SETTLED_RESULT,
-  automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+  automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 } },
   resettleQueued: { seasonSlotId: 'season-slot-1', dueAt: NOW },
 };
 

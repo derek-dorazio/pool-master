@@ -22,7 +22,7 @@ const SportEventSlotTiebreakerDtoSchema = z.object({
   tiebreakerGameId: z.uuid().nullable().describe('The slot\'s tiebreaker game, one of `games`; null while the slot has no Game that can be one. The rule chooses it, the latest scheduled start with ties to the lower Game id and an unscheduled Game after every scheduled one (the later round first), and chooses again on each schedule change until it starts.'),
   chosenAt: DateTimeSchema.nullable().describe('When a root admin chose it by hand; null while the rule chose it. A chosen game stays until it starts, unless it is cancelled or moved.'),
   chosenByUserId: z.uuid().nullable().describe('The root admin who chose it; null while the rule chose it, or once that account is gone.'),
-  editable: z.boolean().describe('Whether it can be changed: no game is chosen yet, or the chosen one has not started.'),
+  editable: z.boolean().describe('Whether it can be changed: no game is chosen yet, or the chosen one has not started; never once the event\'s championship year is closing or settled.'),
   games: z.array(SlotTiebreakerGameDtoSchema).describe('Every Game played in the slot, by match and game number.'),
 }).describe('One slot\'s tiebreaker game and the Games it could be.');
 export type SportEventSlotTiebreakerDto = z.infer<typeof SportEventSlotTiebreakerDtoSchema>;

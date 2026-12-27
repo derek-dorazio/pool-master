@@ -18,6 +18,7 @@ import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -41,6 +42,7 @@ function service(
   const runs = deps.syncRuns ?? syncRuns();
   const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   return new IngestionService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     sportEvents: fakeSportEventRepo(),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },

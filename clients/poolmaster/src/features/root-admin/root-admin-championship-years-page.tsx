@@ -20,9 +20,10 @@ import { SportsPageTabs } from './sports-page-tabs';
 import { usePlatformChampionshipYearsQuery } from './use-championship-years';
 import { ManagePageHeader } from './manage-page-header';
 
-/** The badge colour for each year status: in progress, then final. */
+/** The badge colour for each year status: in progress, closing, then final. */
 const YEAR_STATUS_TONES: Record<ChampionshipYearStatus, NonNullable<StatusBadgeProps['tone']>> = {
   OPEN: 'active',
+  CLOSING: 'warning',
   SETTLED: 'final',
 };
 
@@ -37,7 +38,7 @@ const columns = [
   columnHelper.accessor('status', {
     header: 'Status',
     meta: {
-      info: 'In progress until the hourly year check settles it; Final once every league with a final contest in it has closed it.',
+      info: 'In progress until its contests are final. Closing while each league\'s year end runs: from then on nothing changes its events or results. Final once every league with a final contest in it has closed it.',
       type: { kind: 'enum', order: ChampionshipYearStatusOrder, label: (status) => enumLabel('ChampionshipYearStatus', status as ChampionshipYearStatus) },
     },
     cell: ({ getValue }) => <StatusBadge tone={YEAR_STATUS_TONES[getValue()]}>{enumLabel('ChampionshipYearStatus', getValue())}</StatusBadge>,

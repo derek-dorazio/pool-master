@@ -73,6 +73,7 @@ import { VALUATION_FACTS } from './valuation-overrides';
 import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** The statuses in which a contest's board shows its event's field (#3114). */
 const BOARDS_SHOWN_IN = [ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
@@ -132,6 +133,8 @@ function patchOf(entries: readonly Pick<FieldValueEntry, 'column' | 'entered'>[]
 const STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS];
 
 export interface SportEventParticipantServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   sportEvents: SportEventRepository;
   /** The standing overrides of the field rows an edit changes, read once per edit (#3286). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf'>;
@@ -448,10 +451,15 @@ export class SportEventParticipantService {
    * the one function `setStatus` answers with; and what an entry of each of its ranking, seed and
    * odds may do (#3894), decided as the save decides it. 404 EVENT_PARTICIPANT_NOT_FOUND for a row
    * not on the event's field, an unknown event included: the row is checked against the event id
-   * before the event is read.
+   * before the event is read. Neither is offered once the event's championship year is closing or
+   * settled (#4017): no moves, and each entry refused CHAMPIONSHIP_YEAR_CLOSED.
    */
   async adminActions(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[]; entries: FieldRowEntryOffers }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
+    if (await this.deps.years.isFrozen({ sportEventId })) {
+      const closed: FieldRowEntryOffer = { refusal: 'CHAMPIONSHIP_YEAR_CLOSED', clearable: false };
+      return { noteRequired: HAND_ENTRY_NOTE_REQUIRED, moves: [], entries: { ranking: closed, seedNumber: closed, oddsToWin: closed } };
+    }
     // The row's standing overrides of every fact, in one read: its status's and its number columns'.
     const standing = await this.deps.overrides.standingOverridesForFieldRows([row.id], FIELD_ROW_FACTS);
     const standingOf = (fact: AdminOverrideFact) => standing.find((override) => override.fact === fact) ?? null;
@@ -624,11 +632,12 @@ export class SportEventParticipantService {
 
   /**
    * Removes a field row. Refused (409) once any contest entry has picked it — withdraw instead —
-   * and while a bracket match names it (#698).
+   * and while a bracket match names it (#698). 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async removeParticipant(sportEventId: string, sportEventParticipantId: string): Promise<void> {
     // The event's lock before the row, its picks and the bracket the removal is decided on are read (#3113).
     await this.lockEvent(sportEventId);
+    await requireYearOpen(this.deps.years, { sportEventId });
     const entry = await this.deps.field.findById(sportEventParticipantId);
     if (!entry || entry.sportEventId !== sportEventId) {
       throw new SportEventError(

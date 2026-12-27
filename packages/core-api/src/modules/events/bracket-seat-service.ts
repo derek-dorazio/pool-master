@@ -40,11 +40,14 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 import type { SportEventParticipantService } from './sport-event-participant-service';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** The teams a FEED competition's field may lose to its seats: none, since its feed's teams are its own. */
 const FEED_KEEPS_ITS_TEAMS: ReadonlySet<string> = new Set();
 
 export interface BracketSeatServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The event's stored bracket, which a play-in link correction re-applies to (10h.2f.2). */
@@ -82,6 +85,8 @@ export interface SeasonSlotSeats {
   seasonSlotId: string;
   /** Whether a root admin can set them now: until the event playing the slot is released. */
   editable: boolean;
+  /** Whether a root admin can name its seed groups now: even after release, until the Season's championship year begins to close (#4017). */
+  namesEditable: boolean;
   /** The event playing the slot, whose field a write changes; null while none does. */
   sportEventId: string | null;
   /**
@@ -171,10 +176,13 @@ export class BracketSeatService {
   /**
    * A Season slot's seats with the Season's teams each seed group's seats can take (#2053): set
    * before the postseason's event exists, so a league whose feed sends no seeds can start, and a
-   * bye seat can take a team before it plays. 404 SEASON_SLOT_NOT_FOUND.
+   * bye seat can take a team before it plays. Neither its seats nor its groups' names are editable
+   * once the Season's championship year is closing or settled (#4017). 404 SEASON_SLOT_NOT_FOUND.
    */
   async seasonSlotSeats(seasonSlotId: string): Promise<SeasonSlotSeats> {
-    return seasonViewOf(await this.readSeasonSlot(seasonSlotId));
+    const [data, yearClosed] = await Promise.all([this.readSeasonSlot(seasonSlotId), this.deps.years.isFrozen({ seasonSlotId })]);
+    const view = seasonViewOf(data);
+    return yearClosed ? { ...view, editable: false, namesEditable: false } : view;
   }
 
   /**
@@ -188,6 +196,7 @@ export class BracketSeatService {
    * team, BRACKET_SEED_GROUP_UNKNOWN for a group of another competition, BRACKET_SEAT_GROUP_SEED_TAKEN
    * for a (group, seed) another of the slot's seats holds; BRACKET_SEAT_GROUP_FIXED for a group on
    * any other seat. Where an event plays the slot, its empty-seat finding follows.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async setSeasonSlotSeats(seasonSlotId: string, changes: readonly SeasonSeatChange[], userId: string, teamsSetAt?: Date): Promise<SeasonSlotSeats> {
     // A stated announcement is a past bracket's (10h.2d): one in the future would hold back every game until then.
@@ -213,9 +222,11 @@ export class BracketSeatService {
    * name clears it. Answers every seed group of the slot's competition. 404 as `seasonSlotSeats`;
    * 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION for a group of another competition,
    * SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season (the AFC).
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once the Season's championship year is closing or settled (#4017).
    */
   async setSeasonSeedGroupNames(seasonSlotId: string, names: readonly SeasonSeedGroupName[], userId: string): Promise<SeasonSeedGroup[]> {
     const data = await this.readSeasonSlot(seasonSlotId);
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     const problem = seedGroupNameProblem(data.seedGroups, names);
     if (problem !== null) {
       this.deps.logger?.warn({ seasonSlotId, problem }, 'Refused a root admin\'s Season seed group names');
@@ -313,10 +324,11 @@ export class BracketSeatService {
    * PLAY_IN_LINK_CHANGED in the same transaction, and the event's results version moved (#3113), so its boards show it. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
    * bracket lacks a target match; 422 PLAY_IN_DECIDED for a change to a decided match, and each
    * `playInLinkProblem` code. Where an event plays the slot, its empty-seat finding follows: a seat a
-   * ready play-in fills no longer holds release.
+   * ready play-in fills no longer holds release. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async setPlayInLinks(seasonSlotId: string, inputs: readonly PlayInLinkInput[], userId: string): Promise<SeasonSlotSeats> {
     const data = await this.readSeasonSlot(seasonSlotId);
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     const links: PlayInLink[] = [];
     for (const input of inputs) {
       const link = playInLinkOf(seasonSlotId, input);
@@ -371,6 +383,7 @@ export class BracketSeatService {
    */
   private async readEditableSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats> {
     const data = await this.readSeasonSlot(seasonSlotId);
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     if (data.event !== null && !data.event.isDraft) {
       throw new SportEventError(`Sport event ${data.event.id} has been released, so its bracket seats are locked.`, 'SPORT_EVENT_BRACKET_LOCKED', 409);
     }
@@ -462,6 +475,7 @@ function seedGroupNameProblem(groups: readonly SeasonSeedGroup[], names: readonl
 /** A team as a seat's choices name it. */
 const seatTeamOf = (team: { participantId: string; name: string }) => ({ participantId: team.participantId, name: team.name });
 
+/** The slot's seats while its championship year is open, as a write that was taken finds it; the read closes both once it is not. */
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const groupOrder = new Map(data.seedGroups.map((group, index) => [group.id, index]));
   // A seat with no seed line (a First Four seat) sorts by its match and side.
@@ -476,6 +490,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   return {
     seasonSlotId: data.seasonSlotId,
     editable: data.event === null || data.event.isDraft,
+    namesEditable: true,
     sportEventId: data.event?.id ?? null,
     groups: anyGroup ? data.seedGroups : data.seedGroups.filter((group) => groupIds.has(group.id)),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
