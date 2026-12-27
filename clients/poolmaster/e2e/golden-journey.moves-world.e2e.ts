@@ -297,15 +297,17 @@ test.describe('the member journey, acts 1-3', () => {
       await page.getByTestId('commissioner-tools-menu-contests').click();
       await expect(page.getByTestId('manage-contests-page')).toBeVisible();
       await page.getByTestId('manage-contests-create-link').click();
-      await expect(page.getByTestId('create-contest-page')).toBeVisible();
-      // The page starts on the first sport the API offers, so the run's golf tournament is chosen by sport.
-      await page.getByTestId('contest-sport-GOLF').click();
-      // The event list holds every contest-eligible golf event on the platform, QA's whole
-      // catalog included, so the run's own tournament is chosen by its id and checked by its name.
-      const eventChoice = page.getByTestId(`contest-event-${state.eventId}`);
+      await expect(page.getByTestId('create-contest-list-page')).toBeVisible();
+      // The list opens on the first sport league in the menu; the run's tour is chosen as a
+      // contest types link names it. The list holds every event of the tour ready for contests,
+      // QA's whole catalog included, so the run's own tournament is chosen by its id and name.
+      await page.goto(`/league/${run.leagueCode}/admin/contests/new?sportLeague=${state.tourId}`);
+      const eventChoice = page.getByTestId(`create-contest-event-${state.eventId}`);
       await expect(eventChoice).toContainText(state.eventName);
-      await eventChoice.click();
-      await expect(eventChoice).toBeChecked();
+      // The tournament's Tiered picture opens its Set up page on that format.
+      await page.getByTestId(`create-contest-event-${state.eventId}-TIERED`).click();
+      await expect(page.getByTestId('create-contest-page')).toBeVisible();
+      await expect(page.getByTestId('contest-format-TIERED')).toBeChecked();
       // The page names the contest for the event once it is chosen; the run's name replaces that.
       await expect(page.getByTestId('contest-name')).not.toHaveValue('');
       await page.getByTestId('contest-name').fill(run.contestName);
@@ -374,12 +376,8 @@ test.describe('the member journey, acts 1-3', () => {
     });
 
     await test.step('create a budget contest on the same tournament, its roster under the tournament\'s salary cap, and open it', async () => {
-      await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+      await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
-      await page.getByTestId('contest-sport-GOLF').click();
-      const eventChoice = page.getByTestId(`contest-event-${state.eventId}`);
-      await eventChoice.click();
-      await expect(eventChoice).toBeChecked();
       await page.getByTestId('contest-format-BUDGET_PICK').click();
       await expect(page.getByTestId('contest-budget-salary-cap')).toContainText(`${dollars(state.salaryCap)} salary cap`);
       await page.getByTestId('contest-name').fill(e2eName('Budget', run.runId));

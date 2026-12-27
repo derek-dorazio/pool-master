@@ -170,7 +170,7 @@ export function eventTakesScores(event: {
  * answers for the feed, asked for a root admin's correction. The feed's correction window bounds
  * how long the feed's late values are taken, not a root admin's deliberate correction (§17 *A fed
  * value and an admin's override*), so a completed event takes one at any time; a closed
- * championship year is what refuses it (`ADMIN_OVERRIDE_YEAR_CLOSED`). A draft takes one only as
+ * championship year is what refuses it (`CHAMPIONSHIP_YEAR_CLOSED`). A draft takes one only as
  * it takes the feed's (a draft that plays only rounds of games, #3278), and a cancelled event none.
  */
 export function eventTakesAdminResults(event: {

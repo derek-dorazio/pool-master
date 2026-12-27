@@ -114,7 +114,7 @@ with a ten-minute floor:
 
 | Job | Usual | Limit |
 |---|---|---|
-| `service-lint (<pass>)` ×5, `service-typecheck` | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); typecheck 2.4 to 4.2 min, each plus ~2 to 3 min of setup (#3674) | 15 |
+| `service-lint (<pass>)` ×5, `service-typecheck`, `service-typecheck-tests (<part>)` ×3 | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); each part of the tests typecheck 0.9 to 1.5 min, each plus ~2 to 3 min of setup (#3674) | 15 |
 | `changes`, `contract-output`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the jobs above, #3674), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |
@@ -320,7 +320,9 @@ flowchart TD
   CH --> SD
   CG --> SL[service-lint ×5]
   CG --> ST[service-typecheck]
+  CG --> STT[service-typecheck-tests ×3]
   SL --> LT[service-lint-typecheck]
+  STT --> LT
   ST --> LT
   CG --> SU[service-unit-tests]
   CG --> SI[service-integration-tests]
@@ -376,11 +378,14 @@ runner the five ESLint passes and then the three typechecks took 7.7 to 13.1 min
 15-minute limit mid-typecheck with nothing wrong. Now `service-lint` runs each pass of
 `npm run lint:service` (`lint:service:core-api`, `:packages`, `:tests-unit`,
 `:tests-integration`, `:tests-rest`) as a matrix job of its own, `service-typecheck` runs
-`typecheck:service`, `typecheck:tests` and `typecheck:e2e`, all in parallel, and
+`typecheck:service` and `typecheck:e2e`, `service-typecheck-tests` runs each part of
+`npm run typecheck:tests` (`typecheck:tests:integration`, `:unit`, `:rest`) as a matrix job of its
+own, all in parallel, and
 `service-lint-typecheck` is the job that needs them and is green only when every one succeeded:
 a failed, cancelled or skipped pass fails it (`scripts/service-lint-typecheck.test.mjs`). It
 keeps its name, so it is still the required check in `protect-main` and what the gated jobs
-need. Locally, `npm run lint:service` still runs the five passes in turn.
+need. Locally, `npm run lint:service` still runs the five passes in turn, and
+`npm run typecheck:tests` the three parts.
 
 The three service test suites run as separate jobs in parallel, each with its own
 Postgres where it needs one, and start as soon as `contract-output` passes —
@@ -521,7 +526,8 @@ flowchart LR
 | 2 | `npm run rules:check` | ~1-2s (regex scan) | Two sub-checks are blocking; four are warn-only |
 | 3 | review triggers marker | <1s (single API call to GitHub) | No — warns only (PRs only) |
 | 4 | `NODE_OPTIONS=--max-old-space-size=6144 npm run lint:service` | ~17s before `tests/` entered its glob; the webapp's own `lint:webapp` is ~33s in `poolmaster-build` | Yes |
-| 5 | `npm run typecheck` | ~9s (`typecheck:service`) + ~8s (`typecheck:tests`) + ~1s (`typecheck:e2e`) in CI | Yes |
+| 5 | `npm run typecheck` | ~9s (`typecheck:service`) + ~1s (`typecheck:e2e`) in CI | Yes |
+| 6 | `NODE_OPTIONS=--max-old-space-size=6144 npm run typecheck:tests` | three parts of 75 to 100s each on a container, side by side in CI | Yes |
 
 Costs re-measured 2026-10-05 from CI run 1228 rather than estimated. Lint is
 type-aware, so it is dominated by building the TypeScript program, not by the
@@ -555,6 +561,22 @@ again). `packages/core-api/` (about 5.5 GB) runs apart from the other packages a
 (about 2.6 GB) too. When one of them nears 6 GB, split it the same way rather than raise the heap.
 A local run with a larger default heap does not show this;
 reproduce a CI failure with `NODE_OPTIONS=--max-old-space-size=6144 npm run lint:service`.
+
+The type check of `tests/` went the same way. As one program over `tests/tsconfig.json` it used
+6.3 GB (main 3dc92a6) and ran out in CI on PR 4051, so `npm run typecheck:tests` now runs three
+programs in turn, and CI runs them side by side:
+
+| Part | Config | Checks | Files | Memory | Time |
+|---|---|---|---|---|---|
+| `integration` | `tests/tsconfig.integration.json` | `tests/integration/` | 3,224 | 5.2 GB | 102s |
+| `unit` | `tests/tsconfig.unit.json` | `tests/unit/` | 3,406 | 5.1 GB | 81s |
+| `rest` | `tests/tsconfig.rest.json` | every other `tests/` folder, a new one included | 3,064 | 4.9 GB | 76s |
+
+Each part also reads `tests/types/` and all of `packages/`: they add to the types of Fastify, and
+without them the check reports errors that are not there. That shared code is most of each
+program, so the split wins about 1 GB a part, no more. `tests/tsconfig.json` stays the whole
+program for ts-jest, ESLint and the scan scripts. To see that the parts still cover it, compare
+`npx tsc --listFilesOnly -p` on it with the union of the three.
 
 Note that `npm run lint` and `npm run typecheck` each build that program, in
 separate processes. This is not deduplicable: ESLint's `projectService` builds

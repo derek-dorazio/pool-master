@@ -8,16 +8,11 @@ import {
   defaultPresetOf,
   formatChoicesFor,
   isCreatableContestType,
-  leagueStartingFormatOf,
   pickSetOf,
 } from './create-contest-helpers';
 import { sportEventFixture, tierSetFixture } from '@/features/root-admin/sport-test-fixtures';
 
 type Preset = Pick<ContestConfigTemplateDto, 'id' | 'isDefault'>;
-
-function template(fields: Pick<ContestConfigTemplateDto, 'isDefault' | 'contestType' | 'sortOrder' | 'sportLeagueId'>): ContestConfigTemplateDto {
-  return fields as ContestConfigTemplateDto;
-}
 
 describe('formatChoicesFor', () => {
   it('offers the sport\'s formats in the API\'s order, each with its card\'s icon and description', () => {
@@ -96,29 +91,6 @@ describe('defaultPresetOf', () => {
   });
 });
 
-describe('leagueStartingFormatOf', () => {
-  it('starts on the format of the first default the API lists, never a non-default and never re-sorting by sort order', () => {
-    // The API lists defaults first, by sort order (#3140); a sort here would move BUDGET_PICK first.
-    const templates = [
-      template({ isDefault: true, contestType: ContestType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
-      template({ isDefault: true, contestType: ContestType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
-      template({ isDefault: false, contestType: ContestType.PICK_EM, sortOrder: 0, sportLeagueId: 'f1' }),
-    ];
-
-    expect(leagueStartingFormatOf(templates, () => true)).toBe(ContestType.TIERED);
-  });
-
-  it('skips a format the event cannot take, and keeps the chosen format when the league has no default left', () => {
-    const templates = [
-      template({ isDefault: true, contestType: ContestType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
-      template({ isDefault: true, contestType: ContestType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
-    ];
-
-    expect(leagueStartingFormatOf(templates, (format) => format !== ContestType.BUDGET_PICK)).toBe(ContestType.TIERED);
-    expect(leagueStartingFormatOf(templates, () => false)).toBeNull();
-    expect(leagueStartingFormatOf([], () => true)).toBeNull();
-  });
-});
 
 describe('createContestFormSchema', () => {
   it('asks for an event and a name before a contest can be created', () => {

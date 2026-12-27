@@ -201,6 +201,7 @@ async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, St
   const appPrisma = getAppPrisma();
   const lines: ProviderPlayerGameStats[] = boxScores.flatMap(([game, gameLines]) => gameLines.map((line) => ({ ...line, providerGameId: game.providerGameId })));
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+    years: integrationAdapters().championshipYears,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
     sportEvents: eventsReadBy(playoff.feedTag),

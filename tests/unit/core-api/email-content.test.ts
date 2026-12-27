@@ -10,11 +10,12 @@ import {
 // a sentence reads it. A reader's name is formatPersonName's (shared domain).
 
 describe('buildCreateContestUrl', () => {
-  it('starts Create contest on a template and an event when given, and plain when not', () => {
+  it('starts Create contest on an event\'s Set up page with its template and slot when given, and on the event list when no event is', () => {
     const base = 'https://app.example.test/league/OFFICE24/admin/contests/new';
     expect(buildCreateContestUrl('https://app.example.test', 'OFFICE24')).toBe(base);
-    expect(buildCreateContestUrl('https://app.example.test', 'OFFICE24', { templateId: 't1', sportEventId: 'e1' })).toBe(`${base}?template=t1&event=e1`);
-    expect(buildCreateContestUrl('https://app.example.test', 'OFFICE24', { sportEventId: 'e1' })).toBe(`${base}?event=e1`);
+    expect(buildCreateContestUrl('https://app.example.test', 'OFFICE24', { templateId: 't1' })).toBe(`${base}?template=t1`);
+    expect(buildCreateContestUrl('https://app.example.test', 'OFFICE24', { templateId: 't1', sportEventId: 'e1', startingSlotId: 's1' })).toBe(`${base}/e1?template=t1&slot=s1`);
+    expect(buildCreateContestUrl('https://app.example.test', 'OFFICE24', { sportEventId: 'e1' })).toBe(`${base}/e1`);
   });
 });
 

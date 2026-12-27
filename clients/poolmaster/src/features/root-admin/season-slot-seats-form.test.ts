@@ -5,6 +5,7 @@ import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatGr
 const seats: SeasonSlotBracketSeatsDto = {
   seasonSlotId: 'sf',
   editable: true,
+  namesEditable: true,
   groups: [
     { id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null, shownName: 'West' },
     { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: 'South', shownName: 'South' },

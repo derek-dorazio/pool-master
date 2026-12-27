@@ -1,12 +1,12 @@
 /**
- * The hourly championship year check (#2666, #2922): finds each OPEN championship year past its
+ * The hourly championship year check (#2666, #2922): finds each championship year not SETTLED past its
  * settle date (`championshipYearSettlesAt`: its latest real slot end plus that slot's provider
  * league's stat correction window, never stored) and queues one CHECK_CHAMPIONSHIP_YEAR job per
  * year, in one insert; the job (`year-check-service.ts`) waits on the year's contests, queues its
  * leagues' year ends, or settles it. The dedupe key keeps one job waiting per year.
  *
  * Hourly, not daily: a restart starts the timer over, and a run past nothing due costs a read of
- * the OPEN years and their Seasons. Every server task runs it; the run is on the task holding its
+ * the unsettled years and their Seasons. Every server task runs it; the run is on the task holding its
  * job lock (#1159). The check only reads and queues: it writes no finding and settles no year.
  */
 
@@ -25,7 +25,7 @@ const FIRST_CHECK_AFTER_MS = 71 * 1000;
 const CHECK_LOCK_KEY = 'championship-year-settle';
 
 export interface ChampionshipYearSettleSchedulerOptions {
-  years: Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons'>;
+  years: Pick<ChampionshipYearRepository, 'findUnsettledYears' | 'readSettleSeasons'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the check to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
@@ -71,19 +71,19 @@ export class ChampionshipYearSettleScheduler {
   }
 
 
-  /** Queues a check of every OPEN year past its settle date, and answers those years, oldest first. */
+  /** Queues a check of every year, OPEN or CLOSING, past its settle date, and answers those years, oldest first. */
   async checkYears(): Promise<number[]> {
     const now = this.now();
-    const open = await this.options.years.findOpenYears();
-    // The Seasons of every open year in one read.
-    const seasonsByYear = await this.options.years.readSettleSeasons(open);
-    const due = open.filter((year) => {
+    const unsettled = await this.options.years.findUnsettledYears();
+    // The Seasons of every such year in one read.
+    const seasonsByYear = await this.options.years.readSettleSeasons(unsettled);
+    const due = unsettled.filter((year) => {
       const settlesAt = championshipYearSettlesAt(seasonsByYear.get(year) ?? []);
       return settlesAt !== null && now.getTime() >= settlesAt.getTime();
     });
     // The championship year check's timer queues the check of each year past its settle date (a sweep holds the job starter, #3152).
     const queued = await this.options.jobs.enqueueAll(due.map((year) => checkChampionshipYearJob(this.options.jobs, year)));
-    this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { openYears: open, dueYears: due, queuedCount: queued } }, 'Championship year check finished');
+    this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { unsettledYears: unsettled, dueYears: due, queuedCount: queued } }, 'Championship year check finished');
     return due;
   }
 }

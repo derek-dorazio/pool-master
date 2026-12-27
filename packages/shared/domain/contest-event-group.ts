@@ -1,0 +1,25 @@
+/**
+ * Which group of Create contest's event list an event is in (#3960): the one rule, so nothing
+ * else compares an event's dates for the list.
+ */
+import { ContestEventGroup, ContestOpening } from '@poolmaster/contract';
+import { DAY_MS } from './lock-time';
+
+/**
+ * How soon an event that cannot take a contest yet must start to be listed as Coming soon (owner,
+ * 2026-12-26: "coming soon means 4 weeks or less"). One value for every league.
+ */
+const COMING_SOON_WITHIN_DAYS = 28;
+
+/**
+ * An event's group from the openings of the league's setups on it (`eventOpening`, the event-level
+ * rule) and the clock: READY when one of them opens now; COMING_SOON when none does yet, one still
+ * waits (NOT_YET), and the event starts within `COMING_SOON_WITHIN_DAYS`; otherwise null, not
+ * listed: an event every setup of which is closed, one no setup of the league is offered on, or
+ * one further off.
+ */
+export function contestEventGroup(openings: readonly ContestOpening[], startDate: Date, now: Date): ContestEventGroup | null {
+  if (openings.includes(ContestOpening.OPEN)) return ContestEventGroup.READY;
+  const startsWithin = startDate.getTime() - now.getTime() <= COMING_SOON_WITHIN_DAYS * DAY_MS;
+  return openings.includes(ContestOpening.NOT_YET) && startsWithin ? ContestEventGroup.COMING_SOON : null;
+}

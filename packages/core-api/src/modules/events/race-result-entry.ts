@@ -45,8 +45,8 @@ export class RaceResultEntry {
    * event the result is then the admin's (see the file comment), which needs the admin's
    * note: 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one, 409 ADMIN_OVERRIDE_SAME_AS_FEED when the
    * result sent is the one the runner holds, 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed's
-   * result a standing correction holds out; 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches
-   * only contests of a closed championship year (`AdminEntryConsequences`). 422
+   * result a standing correction holds out; 409 CHAMPIONSHIP_YEAR_CLOSED once the event's
+   * championship year is closing or settled (`AdminOverrideEntries.lockFor`). 422
    * EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no race results, before any
    * other refusal; 422 RACE_RESULT_ROWS_INVALID for a place on a runner that did not finish; 404
    * EVENT_PARTICIPANT_NOT_FOUND for a runner with no side in that session. 404 EVENT_NOT_FOUND for

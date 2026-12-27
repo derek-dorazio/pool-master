@@ -166,18 +166,12 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose basketball, the tournament and the Bracket format, and give a correct pick 1 then 2 points', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open the tournament\'s Set up page, choose the Bracket format, and give a correct pick 1 then 2 points', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-BASKETBALL').click();
-    const tournament = page.getByTestId(`contest-event-${state.eventId}`);
-    await expect(tournament).toContainText(state.eventName);
-    await tournament.click();
-    await expect(tournament).toBeChecked();
-    // The league's default setup fills the form once its setups arrive; the commissioner waits for
-    // it, then picks Bracket, which starts from the league's default bracket setup (#2014).
+    await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
+    // Bracket starts from the league's default bracket setup (#2014).
     const startFrom = page.getByRole('radiogroup', { name: 'Start from' });
-    await expect(startFrom.locator('[aria-checked="true"]')).toHaveCount(1);
     await page.getByTestId('contest-format-BRACKET').click();
     await expect(page.getByTestId('contest-format-BRACKET')).toBeChecked();
     await expect(page.getByTestId('contest-bracket-rules')).toBeVisible();

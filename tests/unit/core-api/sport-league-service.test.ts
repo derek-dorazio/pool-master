@@ -16,6 +16,7 @@ import { syncedBy } from '../../support/selected-mapping';
 import { testDomainEvents } from '../../support/domain-events';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { toStrandedClutchCards } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
 
@@ -116,6 +117,7 @@ function buildService(overrides: {
   clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
 } = {}) {
   const deps = {
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     allowsTestData: overrides.allowsTestData ?? true,
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),

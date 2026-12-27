@@ -24,7 +24,7 @@ export function championshipYearsAdminModule(fastify: FastifyInstance, opts: Cha
     schema: {
       tags: ['Championship years'],
       summary: 'List the championship years',
-      description: 'Every global championship year, newest first: OPEN or SETTLED with when, its settle date (its latest real slot end plus that league\'s stat correction window; null while a real slot of it has no end date), and an open year\'s counted contests not yet final, which hold it open past that date. Read only: the hourly year check settles a year on its own. A constant number of queries however many years and contests. Root admin only.',
+      description: 'Every global championship year, newest first: OPEN, CLOSING once its leagues\' year ends are queued (nothing changes its events or results from then), or SETTLED with when; its settle date (its latest real slot end plus that league\'s stat correction window; null while a real slot of it has no end date), and the counted contests not yet final of a year not SETTLED, which hold it open past that date. Read only: the hourly year check settles a year on its own. A constant number of queries however many years and contests. Root admin only.',
       operationId: 'listPlatformChampionshipYears',
       response: { 200: schemaRef('ChampionshipYearAdminListResponse'), 401: schemaRef('ErrorEnvelope'), 403: schemaRef('ErrorEnvelope') },
     },

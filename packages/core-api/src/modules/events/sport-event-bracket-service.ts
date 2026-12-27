@@ -88,6 +88,7 @@ import { reseedByesOf } from './seeded-bracket';
 import { describeSide, findBracketProblems } from './bracket-problems';
 import { gameLockOf } from './lock-time-service';
 import { gamesHeldByOverrides } from '../admin-overrides/held-rows';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** Where a match's winner moves on to: the next match, by round and number, and the side it fills there. */
 interface BracketAdvance extends MatchPlace {
@@ -250,6 +251,8 @@ function gameOneOf(match: ReloadedMatch): ReloadedMatch['games'][number] {
 }
 
 export interface SportEventBracketServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
@@ -520,6 +523,7 @@ export class SportEventBracketService {
    * (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED). The same spread
    * sent again changes nothing and is never refused. A board shows and scores against it, so a
    * changed spread moves the event's results version (#3113), under the event's lock taken first.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    * Called by the spread's route.
    *
    * Don't use for: putting a draft's own spread back after its bracket is rebuilt (use `carrySpread`).
@@ -527,6 +531,7 @@ export class SportEventBracketService {
   async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatchResults> {
     // The event's row before the first read: the check that no entry picked the game and the write line up with its other writers (#3113).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await requireYearOpen(this.deps.years, { sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const match = bracket.find((candidate) => isAtPlace(candidate, place));

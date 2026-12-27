@@ -19,7 +19,7 @@ describe('Start paths', () => {
     const bracket = offerFixture('nfl-bracket', { nextSlot: { seasonSlotId: 'season-slot-9', sportEventId: 'event-9', name: 'NFL Playoffs', weekName: null, championshipYear: 2027, startDate: '2027-01-09T18:00:00.000Z', endDate: null, hasStarted: false } });
 
     expect(buildStartDestination('BIGDAWGS', REQUEST, bracket))
-      .toBe(`/league/BIGDAWGS/admin/contests/new?template=${bracket.template.id}&event=event-9&slot=season-slot-9`);
+      .toBe(`/league/BIGDAWGS/admin/contests/new/event-9?template=${bracket.template.id}&slot=season-slot-9`);
     expect(buildStartDestination('BIGDAWGS', REQUEST, { ...bracket, state: 'NOT_YET' }))
       .toBe('/league/BIGDAWGS?sport=football&league=nfl&page=championship-weekend&template=template-1');
     expect(buildStartDestination('BIGDAWGS', { ...REQUEST, templateId: null }, null)).toBe('/league/BIGDAWGS');

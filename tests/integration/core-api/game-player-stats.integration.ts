@@ -137,6 +137,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+    years: integrationAdapters().championshipYears,
     overrides: integrationAdapters(getAppPrisma()).adminOverrides,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -479,6 +480,7 @@ describe('a provider plan with no player stats (#2686)', () => {
     const { league, games } = await footballWeek(1);
     let refused = true;
     const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+      years: integrationAdapters().championshipYears,
       overrides: integrationAdapters(getAppPrisma()).adminOverrides,
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -1033,6 +1035,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const sync = calledVia(new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       boxScores: calledVia(new GameBoxScoreSync({
+        years: integrationAdapters().championshipYears,
         overrides: integrationAdapters(getAppPrisma()).adminOverrides,
         now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
@@ -1133,9 +1136,10 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
 /**
  * The most statements a stat list's entry on a real event sends (#3284), however many stats it
  * names: a ceiling (testing-rules §9B). 38 since main read every event with its includes joined
- * (was 52); 37 once its unit remembered the event's lock, taken by the entry and again by its writer (#3731).
+ * (was 52); 37 once its unit remembered the event's lock, taken by the entry and again by its writer (#3731);
+ * 38 with whether the event's championship year still takes a change (#4017).
  */
-const STAT_LIST_ENTRY_CEILING = 37;
+const STAT_LIST_ENTRY_CEILING = 38;
 
 describe('a player\'s box score stat a root admin enters on a real event (#3284)', () => {
   /** A real week with one Chiefs player whose first read sends 3 touchdowns and 291 yards, a root admin, and the entry and removal routes. */

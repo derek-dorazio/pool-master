@@ -1,7 +1,7 @@
 /**
  * The commissioner notices' read of the default setups' offerings (#2020, #3955). C1, C2 and the
  * weekly digest are about the slot sets the default setups' offerings cover; each offering here is
- * built and checked by the steps Create contest's `ContestOfferingsReader` uses (`offeringsOf`,
+ * built and checked by the steps Create contest's `ContestOfferingsReader` uses (`eventLevelOfferingsOf`,
  * `offeredOf`, `checkedAgainstEvents`), so a notice never names a setup Create contest would
  * refuse (#3836 rule A). What differs is only what is loaded, and when. A read answers the default
  * setups starting within the next two weeks, or on one slot set, built on their starting slots'
@@ -12,7 +12,7 @@
 import { SlotKind, type OfferedTemplate, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { ContestConfigTemplateRepository, CurrentSeasonSlot, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
-import { offeringEventChecks, offeringsOf, type ContestOffering } from './offerings';
+import { eventLevelOfferingsOf, offeringEventChecks, withTeams, type ContestOffering } from './offerings';
 import { checkedAgainstEvents, offeredOf, type OfferingStepDeps } from './offerings-reader';
 import type { ContestCreateSportEventReader } from './service';
 import { slotSetKey } from './slot-set';
@@ -81,8 +81,8 @@ export class NoticeOfferingsReader {
    * Use for: the commissioner notices sweep, and the job of a league that favors no sport league
    * and so hears about every one. Don't use for: a league that favors some
    * (`readSportLeaguesStartingBy`), one notice's own job (`readSlotSet`), or what Create contest
-   * offers (`ContestOfferingsReader.read`), which lists every setup, default or not, whenever it
-   * starts.
+   * offers (`ContestOfferingsReader.readEventLevel` for its event list, `ofEvent` for one event's
+   * Set up), which lists every setup, default or not, whenever it starts.
    */
   async readStartingBy({ now, startsBy }: { now: Date; startsBy: Date }): Promise<NoticeSetupsRead> {
     return this.readStarting(await this.deps.seasons.findDefaultListedSlotsStartingBetween(now, startsBy), now, startsBy);
@@ -104,7 +104,8 @@ export class NoticeOfferingsReader {
    * the notices' question.
    *
    * Use for: the job sending one C1 or C2 on one slot set. Don't use for: finding which sets are
-   * due (`readStartingBy`), or what Create contest offers (`ContestOfferingsReader.read`).
+   * due (`readStartingBy`), or what Create contest offers (`ContestOfferingsReader.readEventLevel`,
+   * `ofEvent`).
    */
   async readSlotSet({ now, seasonSlotIds }: { now: Date; seasonSlotIds: readonly string[] }): Promise<NoticeSetupsRead> {
     const setSlots = await this.deps.seasons.findSlotsByIds(seasonSlotIds);
@@ -147,7 +148,7 @@ export class NoticeOfferingsReader {
     const builtSlots = seasonSlots.filter(({ slot }) => listed.has(slot.slotDefinitionId));
     const sportEventIds = [...new Set(starts.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
     const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);
-    const unchecked = offeringsOf(built, builtSlots, new Map(events.map((event) => [event.id, event])), NO_TEAMS, now).filter(kept);
+    const unchecked = withTeams(eventLevelOfferingsOf(built, builtSlots, new Map(events.map((event) => [event.id, event])), now), NO_TEAMS).filter(kept);
     // Each setup offered stands for its offering, which `checked` takes on its event.
     const offeringOf = new Map<OfferedNoticeSetup, ContestOffering>(unchecked.map((offering) => [offeredSetupOf(offering), offering]));
     return {

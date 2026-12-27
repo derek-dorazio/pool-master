@@ -268,9 +268,18 @@ A year that is over is read from the rows its close wrote, and from nothing else
   by its id, and its picks load only then. So a contest of a closed year is never deleted. The
   closed row keeps the contest's id for that link only; nothing is joined through it to build a
   history page.
-- **A year that has begun to close takes no change.** A closed year is never reopened and its
-  contests are never settled again, so a score corrected afterwards changes no closed row. The
-  correction is refused rather than half applied.
+- **A year that has begun to close takes no change.** The hourly year check moves a year from
+  `OPEN` to `CLOSING` as it queues its leagues' closes, and to `SETTLED` once every league has
+  closed it; nothing moves it back. From `CLOSING` on, for every league alike, nothing changes
+  the year's Seasons, slots, events or results: a root admin's write is refused 409
+  `CHAMPIONSHIP_YEAR_CLOSED`, a feed's write leaves the rows and says so on its run, and no
+  contest is settled again. A first settle is not refused, so a league can still finish and
+  close. The one answer is `ChampionshipYearRepository.isFrozen`, read inside each unit of work
+  that would write (`isChampionshipYearFrozen` is its rule). What belongs to no year still
+  changes: a participant's own name, nationality and status, and its rankings.
+- **A squad a closed year or a crowned cup names is never deleted alone.** It stays, inactive,
+  even when it only entered a contest there; being inactive says nothing about its history. A
+  league's delete takes its closed years and cups first, then its squads.
 - **A table says what it is not for.** Each of these tables' model comment names its purpose
   and carries a `Don't use for:` line (a closed table: an open year; `ContestSquadFinish`: a
   closed year). A new table, port method, service function or route that could be mistaken for
