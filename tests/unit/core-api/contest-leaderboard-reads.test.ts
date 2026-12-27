@@ -7,8 +7,9 @@ import {
   scoreContestField,
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
-import { ContestEntryStatus, GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, TemplateCoverageMode, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, FieldRound, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { FieldScoringEvent, FieldScoringEventRead } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
@@ -61,7 +62,18 @@ describe('contest leaderboard reads', () => {
       coverage: { slotDefinitionIds: ['def-tournament'] },
       tiebreaker: null,
       scoring: GOLF_SCORING,
+      rosterPickPool: RosterPickPool.EVENT_FIELD,
     });
+  });
+
+  it('says a whole-Season contest\'s roster picks are Season teams, which its settled pick results are saved beside (#3970)', async () => {
+    const configuration = await loadContestScoringConfiguration({
+      configurations: fakeContestConfigurationRepo({
+        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', coverageMode: TemplateCoverageMode.SEASON, tiebreaker: null, scoring: GOLF_SCORING }),
+      }),
+    }, CONTEST);
+
+    expect(configuration?.rosterPickPool).toBe(RosterPickPool.SEASON_TEAMS);
   });
 
   it('lists only the entries that submitted the event\'s entry slot, each with its picks in that event, and gives an entry with no picks an empty list', async () => {

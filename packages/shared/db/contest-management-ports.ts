@@ -9,6 +9,7 @@ import type {
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
+  SettledRosterPick,
   SettledSurvivorWeekOutcome,
   SurvivorWeekCause,
 } from '../domain';
@@ -352,7 +353,7 @@ export interface SettledStandingFacts {
   displayPosition: string | null;
   /** The entry's picks decided, right or wrong. */
   scoredPickCount: number;
-  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks have no result (roster contests, squares). */
+  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks are never right or wrong (roster contests, squares). */
   correctPickCount: number | null;
   asOf: Date | null;
   settledAt: Date;
@@ -439,11 +440,25 @@ export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
 }
 
 /**
- * A settled slot standing as settlement writes it, with survivor's own week outputs (null in every
- * other format), saved in their own row beside it. No slot standings read returns them: a read that
- * needs them is its own named call (#3964 slice 3).
+ * An entry's settled roster picks in one event (#3970): every pick it holds there, each with its
+ * result. `pool` says which table the pick ids are of (`rosterPickPoolOf`), and so where the
+ * results are kept.
  */
-export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & { survivor: SurvivorSettledWeek | null };
+export interface SettledRosterPicks {
+  pool: RosterPickPool;
+  picks: readonly (SettledRosterPick & { pickId: string })[];
+}
+
+/**
+ * A settled slot standing as settlement writes it, with what only some formats have saved in rows
+ * of their own beside it: survivor's week outputs, and a roster contest's pick results. Each is
+ * null in every other format. No slot standings read returns them: a read that needs them is its
+ * own named call (#3964 slice 3).
+ */
+export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & {
+  survivor: SurvivorSettledWeek | null;
+  rosterPicks: SettledRosterPicks | null;
+};
 
 /** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
 export interface ContestEntrySlotStandingRepository {
@@ -466,7 +481,9 @@ export interface ContestEntrySlotStandingRepository {
    * row written is left with none (a survivor week that nobody is left in). Every write must be
    * in a named slot. Settlement is their one writer, and `jobs`
    * (#1973) are written in the same transaction, rows changed or not. Survivor's week rows
-   * (#3969) are written in that transaction too, and replaced whole with their slot's standings.
+   * (#3969) and a roster contest's pick results (#3970) are written in that transaction too, and
+   * replaced whole with their slot's standings, in a fixed number of statements however many
+   * entries and picks.
    * Don't use for: a live board's week standings, which are worked out while the slot plays.
    */
   upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;

@@ -37,6 +37,7 @@ export type {
   ContestWinner,
   SettledStandingFacts,
   SettledSlot,
+  SettledRosterPicks,
   BracketSettledSeason,
   SurvivorSettledSeason,
   SurvivorSettledWeek,

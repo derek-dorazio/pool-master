@@ -2333,7 +2333,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestEntryId: entry.id,
       position: 2,
       displayPosition: '2',
-      scoredPickCount: 16, correctPickCount: null, survivor: null,
+      scoredPickCount: 16, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 9,
@@ -2358,7 +2358,7 @@ describe('ContestEntrySlotStandingRepository', () => {
     const firstSlot = await standingSlotOfEventRow(prisma, contest.id, event.id);
     const secondSlot = await standingSlotOfEventRow(prisma, contest.id, second.id);
     const write = (contestEntryId: string, contestSeasonSlotId: string, position: number) => ({
-      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4, correctPickCount: null, survivor: null,
+      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
     });
     await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [firstSlot, secondSlot], [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)], []));
@@ -2385,7 +2385,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 4, correctPickCount: null, survivor: null,
+      scoredPickCount: 4, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
@@ -2417,7 +2417,7 @@ describe('ContestEntrySlotStandingRepository', () => {
     const write = {
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 2, correctPickCount: null, survivor: null,
+      scoredPickCount: 2, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 3,
@@ -2476,7 +2476,7 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
   it('[leaves-others] ContestEntrySlotStandingRepository.upsertMany writes a survivor week\'s outcome, cause and lives lost with its slot standing, and replaces them whole on a re-settle of the slot, keeping another slot\'s', async () => {
     const { contest, alive, out, firstSlot, secondSlot, base } = await twoWeeks('Survivor weeks');
     const week = (contestEntryId: string, contestSeasonSlotId: string, survivor: SurvivorSettledWeek) =>
-      ({ ...base, contestEntryId, contestSeasonSlotId, correctPickCount: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, totalScore: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, survivor });
+      ({ ...base, contestEntryId, contestSeasonSlotId, correctPickCount: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, totalScore: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, survivor, rosterPicks: null });
     const survived = { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0 } as const;
     await repos().slotStandings.upsertMany(contest.id, [firstSlot, secondSlot], [week(alive.id, firstSlot, survived), week(out.id, firstSlot, survived), week(alive.id, secondSlot, survived)], []);
 
@@ -2544,7 +2544,7 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
 
   it('writes no survivor row for a format with no outputs of its own', async () => {
     const { contest, alive, firstSlot, base } = await twoWeeks('Pick em weeks');
-    await repos().slotStandings.upsertMany(contest.id, [firstSlot], [{ ...base, contestEntryId: alive.id, contestSeasonSlotId: firstSlot, correctPickCount: 3, totalScore: 3, survivor: null }], []);
+    await repos().slotStandings.upsertMany(contest.id, [firstSlot], [{ ...base, contestEntryId: alive.id, contestSeasonSlotId: firstSlot, correctPickCount: 3, totalScore: 3, survivor: null, rosterPicks: null }], []);
     await repos().standings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, correctPickCount: 3, totalScore: 3, survivor: null, bracket: null }]);
 
     expect((await savedSurvivorWeeks(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
