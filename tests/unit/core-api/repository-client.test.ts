@@ -87,7 +87,7 @@ describe('RepositoryClient', () => {
       // @ts-expect-error `skipDuplicate` is no argument of createMany (`skipDuplicates` is).
       owned.sportEventRound.createMany({ data: [], skipDuplicate: true }),
       // @ts-expect-error A write answers with a select or an include, never both.
-      owned.sportEvent.update({ where: { id: 'event' }, data: {}, select: { id: true }, include: { rounds: true } }),
+      owned.sportEvent.update({ where: { id: 'event' }, data: {}, select: { id: true }, include: { roundSchedule: true } }),
       owned.sportEventRound.createMany({ data: [], skipDuplicates: true }),
     ];
     expect(writes).toBeInstanceOf(Function);
