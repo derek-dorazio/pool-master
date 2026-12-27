@@ -75,8 +75,8 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
   const eventsById = batchedByIds((ids) => direct.events.findByIds(ids), (event) => event.id);
   const structures = onceReadStructures((ids) => direct.events.findMatchStructures(ids));
   const gameCounts = batchedMap((ids: readonly string[]) => direct.events.countEventGames(ids));
-  const knockoutProblems = batchedMap(async (ids: readonly string[]) => direct.events.findKnockoutProblems(ids, await structures(ids)));
-  const bracketProblems = batchedMap(async (ids: readonly string[]) => direct.events.findBracketProblems(ids, await structures(ids)));
+  const knockoutProblems = batchedMap(async (ids: readonly string[]) => direct.events.findKnockoutProblems(ids, (await structures(ids)).matches));
+  const bracketProblems = batchedMap(async (ids: readonly string[]) => direct.events.findBracketProblems(ids, (await structures(ids)).matches));
   const prices = batchedMap((ids: readonly string[]) => direct.events.findActiveFieldPrices(ids));
   const tierSizes = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['tierSizes']>[1]) => direct.tiers.tierSizes(ids, choice));
   const salaryCaps = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['salaryCaps']>[1]) => direct.tiers.salaryCaps(ids, choice));

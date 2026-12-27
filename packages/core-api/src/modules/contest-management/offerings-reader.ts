@@ -4,9 +4,9 @@
  * exported here (`offeredOf`, `checkedAgainstEvents`), so what a commissioner is told of and what
  * Create contest offers cannot differ.
  */
-import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type Sport, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type Sport, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, EventMatchStructures, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueRepository, SportLeagueSeasonRepository, SportRepository } from '@poolmaster/shared/db';
 import { requireSport } from '../sport-catalog/sport-row';
 import { offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, offeringsOf, type ContestOffering, type OfferingEvent } from './offerings';
 import type { ContestCreateSportEventReader } from './service';
@@ -58,17 +58,17 @@ export async function offeredOf<Template extends OfferedTemplate>(deps: Offering
 
 /**
  * The offerings as Create contest would take each on its event (`offeringsCheckedAgainstEvents`,
- * #3836), answered from `structures`, which hold every event a check is made of, less any whole-
+ * #3836), answered from `shapes`, the matches of every event a check is made of, less any whole-
  * Season tiered or budget one whose Season teams are not all valued in its first covered slot's
  * set (#3075): contest creation refuses those, by the same answer, so they are never offered.
  * Only the checks some offering needs are made (`offeringEventChecks`), and no Season pool is
  * read when no offering picks from one.
  */
-export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: ContestOffering[], templates: readonly OfferedTemplate[], structures: EventMatchStructures): Promise<ContestOffering[]> {
+export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: ContestOffering[], templates: readonly OfferedTemplate[], shapes: readonly SportEventRoundMatchStructure[]): Promise<ContestOffering[]> {
   const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offered, templates);
   const [bracketProblems, knockoutProblems, eventGames] = await Promise.all([
-    bracketEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findBracketProblems(bracketEventIds, structures),
-    knockoutEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findKnockoutProblems(knockoutEventIds, structures),
+    bracketEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findBracketProblems(bracketEventIds, shapes),
+    knockoutEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findKnockoutProblems(knockoutEventIds, shapes),
     gamesEventIds.length === 0 ? new Map<string, EventGames>() : deps.sportEvents.countEventGames(gamesEventIds),
   ]);
   return withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
@@ -123,7 +123,7 @@ export class ContestOfferingsReader {
     const structures = await this.deps.sportEvents.findMatchStructures(sportEventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const now = input.now ?? this.now();
-    const offerings = await checkedAgainstEvents(this.deps, offeringsOf(templates, seasonSlots, eventsById, structures.slotTeams, now), templates, structures);
+    const offerings = await checkedAgainstEvents(this.deps, offeringsOf(templates, seasonSlots, eventsById, structures.slotTeams, now), templates, structures.matches);
     return { offerings, events: offeringEventsOf(offerings, eventSlots, eventsById, now), templates, seasonSlots };
   }
 

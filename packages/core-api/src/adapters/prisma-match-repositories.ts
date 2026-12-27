@@ -162,6 +162,17 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.map(toSportEventRoundMatchStructure);
   }
 
+  async findShapesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatch.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] }, NOT: FIELD_MATCH_WHERE },
+      include: MATCH_SHAPE_INCLUDE,
+      orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    return rows.map(toSportEventRoundMatchStructure);
+  }
+
   async findGameLocks(gameIds: readonly string[]): Promise<GameLock[]> {
     if (gameIds.length === 0) return [];
     return this.prisma.sportEventRoundMatchGame.findMany({

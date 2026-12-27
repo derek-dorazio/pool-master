@@ -24,6 +24,7 @@ import {
   type ContestConfigTemplate,
   type ContestTemplateSlot,
   type SportLeague,
+  type SportEventRoundMatchStructure,
 } from '@poolmaster/shared/domain';
 import {
   offeringEventsOf,
@@ -458,11 +459,13 @@ describe('ContestOfferingsReader', () => {
         // The events' matches as their shape: no match to check, and one team seated in week 1's slot.
         findMatchStructures: jest.fn(async (_sportEventIds: readonly string[]): Promise<EventMatchStructures> => structures),
         // Every event asked about has the same bracket and knockout answers: none, unless the test gives one.
-        findBracketProblems: jest.fn(async (ids: readonly string[], _structures?: EventMatchStructures) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
-        findKnockoutProblems: jest.fn(async (ids: readonly string[], _structures?: EventMatchStructures) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
+        findBracketProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
+        findKnockoutProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
         // Every event asked about has games with their spreads, unless the test says otherwise.
-        countEventGames: jest.fn(async (ids: readonly string[], _structures?: EventMatchStructures) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
+        countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
       },
+      // The checked events' matches as their shape, the same matches as the structures less the slots' teams.
+      eventGames: { eventShapes: jest.fn(async (_sportEventIds: readonly string[]) => structures.matches) },
       clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => options.clutchCardLeagueIds?.includes(id) ?? true))) },
       seasonPools: seasonPoolsOf(options.unvaluedEventIds ?? []),
       now,
@@ -555,8 +558,8 @@ describe('ContestOfferingsReader', () => {
       ]);
       // One check of every open bracket's event, and one knockout check of the knockout-scored setups' events, each
       // answered from the one read of the events' matches (#3953).
-      expect(deps.sportEvents.findBracketProblems).toHaveBeenCalledWith(['event-1'], structures);
-      expect(deps.sportEvents.findKnockoutProblems).toHaveBeenCalledWith(['event-1'], structures);
+      expect(deps.sportEvents.findBracketProblems).toHaveBeenCalledWith(['event-1'], structures.matches);
+      expect(deps.sportEvents.findKnockoutProblems).toHaveBeenCalledWith(['event-1'], structures.matches);
       expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledTimes(1);
     });
 
@@ -683,6 +686,7 @@ describe('ContestOfferingsReader', () => {
       expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1']);
       expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
       expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+      expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
       expect(read.offered.map((setup) => [setup.templateId, setup.sportEventId])).toEqual([['soon', 'event-1']]);
       expect(read.templates.map((each) => each.id)).toEqual(['soon']);
     });
@@ -706,6 +710,7 @@ describe('ContestOfferingsReader', () => {
 
       expect(await read.checked(read.offered)).toHaveLength(1);
       expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+      expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
     });
 
     it('checks to the same offerings, less their teams, as Create contest\'s read for a setup in the window, leaving out its offering starting beyond it, and counts the games of only the events of the setups it is asked to check, reading no match', async () => {
@@ -730,8 +735,8 @@ describe('ContestOfferingsReader', () => {
       expect(noticesReader.deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
     });
 
-    it('leaves out on checking a setup Create contest refuses on its event: one scored by knockout rounds on an event that plays none', async () => {
-      const { notices } = reader([seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) })], [event('event-1', 5)], () => NOW, {
+    it('leaves out on checking a setup Create contest refuses on its event: one scored by knockout rounds on an event that plays none, checked on its matches\' shape read once with no slot team', async () => {
+      const { deps, notices, structures } = reader([seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) })], [event('event-1', 5)], () => NOW, {
         templates: [template('knockout', ContestType.RANDOM_DRAW, TemplateCoverageMode.ONE_SLOT, [WEEK_1], { isDefault: true, scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }) })],
         knockoutProblem: 'no knockout round',
       });
@@ -739,7 +744,11 @@ describe('ContestOfferingsReader', () => {
       const read = await notices.readStartingBy({ now: NOW, startsBy });
 
       expect(read.offered).toHaveLength(1);
+      expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
       expect(await read.checked(read.offered)).toEqual([]);
+      expect(deps.eventGames.eventShapes.mock.calls).toEqual([[['event-1']]]);
+      expect(deps.sportEvents.findKnockoutProblems).toHaveBeenCalledWith(['event-1'], structures.matches);
+      expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
     });
 
     it('reads no event when no default template lists a slot starting after now and by the window\'s end: one started, one beyond it, one undated', async () => {

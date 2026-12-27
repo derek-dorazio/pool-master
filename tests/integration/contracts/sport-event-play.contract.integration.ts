@@ -298,6 +298,32 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findShapesBySportEvents', () => {
+      it('answers every asked event\'s matches as the full read has them less their Games, each event\'s in round then match number order, and nothing for another event, a golf event\'s FIELD match or no events', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        const other = await h2hEvent(w, league, ['G', 'H'], { startsInDays: 60 });
+        await fourTeamBracket(w, mine.event, mine.rowOf);
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+        await w.matches.replaceBracket(other.event, feedWrite([matchWrite(1, 1, [other.rowOf('G'), other.rowOf('H')])]));
+        const golf = await fieldEvent(w, await w.sportLeague(), ['Amy', 'Bob'], 1);
+        await w.fieldGames.applyResults(golf.event, { standingsBefore: await w.fieldGames.findStandings(golf.event), writtenAt: new Date(), standings: [], games: [
+          { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(golf.rowOf('Amy'), 70, 1), fieldSide(golf.rowOf('Bob'), 71, 2)] },
+        ] });
+        const shapeOf = ({ games: _games, ...shape }: Awaited<ReturnType<typeof w.matches.findBySportEvent>>[number]) => shape;
+
+        const shapes = await w.matches.findShapesBySportEvents([theirs.event, mine.event, mine.event, golf.event]);
+
+        expect(shapes.filter((match) => match.sportEventId === mine.event)).toEqual((await w.matches.findBySportEvent(mine.event)).map(shapeOf));
+        expect(shapes.filter((match) => match.sportEventId === theirs.event)).toEqual((await w.matches.findBySportEvent(theirs.event)).map(shapeOf));
+        expect(shapes).toHaveLength(4);
+        expect(shapes.some((match) => 'games' in match)).toBe(false);
+        expect(await w.matches.findShapesBySportEvents([])).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findGameLocks', () => {
       it('answers when each named Game locks, in id order, and leaves out an id with no Game', async () => {
         const w = world();

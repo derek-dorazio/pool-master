@@ -277,12 +277,23 @@ export interface SportEventRoundMatchRepository {
    * the event games reader. A slot with no match leaves nothing. One statement however many
    * events and slots.
    *
-   * Don't use for: a whole event's matchups (no read answers them alone yet: a matches-only read
-   * is added with its first caller, and `findStructuresBySportEvents` is for a caller that also
-   * reads the slots' teams); a Game's lock (use `findGameLocks`); a score (use
-   * `findResultsBySportEvent`).
+   * Don't use for: a whole event's matchups (use `findShapesBySportEvents`); a Game's lock (use
+   * `findGameLocks`); a score (use `findResultsBySportEvent`).
    */
   findShapesInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
+  /**
+   * Each of these events' head-to-head matches as their shape (#3955, #3964): rounds, sides and
+   * advancement, each event's in round and match-number order, with no Game, no score and no
+   * slot team. For a check over an event's whole bracket (the bracket and knockout checks, adding
+   * rounds), asked through the event games reader's `eventShapes`. An event with no match leaves
+   * nothing; a FIELD match is no head-to-head match. One statement however many events.
+   *
+   * Don't use for: named slots' matchups (use `findShapesInSeasonSlots`); the slots' teams too
+   * (use `findStructuresBySportEvents`); a count (use `countBySportEvents` or
+   * `countWeekGamesBySportEvents`); a Game's lock (use `findGameLocks`); a score (use
+   * `findResultsBySportEvent`).
+   */
+  findShapesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /**
    * When each of the named Games locks (#3964), in id order; an id with no Game leaves nothing.
    * The ids are read from the caller's own rows (a squares contest's rules name its Game). For
@@ -357,8 +368,7 @@ export interface SportEventRoundMatchRepository {
    * events, an event with no match leaving nothing.
    *
    * Don't use for: the matches without the slots' teams, since `slotTeams` joins every side to its
-   * team's name (use `findShapesInSeasonSlots` for named slots; a whole-event matches-only read is
-   * added with its first caller); a count (use `countBySportEvents`); a Game's lock (use
+   * team's name (use `findShapesBySportEvents`, or `findShapesInSeasonSlots` for named slots); a count (use `countBySportEvents`); a Game's lock (use
    * `findGameLocks`); a score (use `findResultsBySportEvent` or `findResultsByGameIds`).
    */
   findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
@@ -369,8 +379,8 @@ export interface SportEventRoundMatchRepository {
    * about is in the answer, one with no game with nothing counted. Four statements however many
    * events. Use for: whether Create contest takes a survivor or pick'em setup on an event
    * (`countEventGames`). Don't use for: the shape of an event's matches, which the bracket and
-   * knockout checks read (`findStructuresBySportEvents`); a number of matches to show
-   * (`countBySportEvents` once it lands).
+   * knockout checks read (`findShapesBySportEvents`); a number of matches to show
+   * (`countBySportEvents`).
    */
   countWeekGamesBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**

@@ -81,6 +81,7 @@ import type {
   ContestTiebreaker,
   ContestRulesInput,
   ContestWithPreset,
+  SportEventRoundMatchStructure,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -190,9 +191,9 @@ export interface ContestCreateSportEventReader {
    * Why each event's games cannot be filled in as a bracket, or null when they can (#721), read
    * together whatever the number of events (#3836): what Create contest refuses a bracket on, and
    * what the offerings and event pages ask before they offer one. Every event asked about has an
-   * entry. With `structures`, the games are not read again (#3953).
+   * entry. With `shapes` (the events' matches as their shape), the games are not read again (#3953).
    */
-  findBracketProblems(sportEventIds: readonly string[], structures?: EventMatchStructures): Promise<ReadonlyMap<string, string | null>>;
+  findBracketProblems(sportEventIds: readonly string[], shapes?: readonly SportEventRoundMatchStructure[]): Promise<ReadonlyMap<string, string | null>>;
   /**
    * Whether every team of a Season slot's games on the event is known (`isSlotFieldDecided`,
    * #2015): no side of a game of it, cancelled ones left out, still waits for the game feeding it.
@@ -203,13 +204,15 @@ export interface ContestCreateSportEventReader {
   /**
    * Why knockout round points cannot score each event (it plays no knockout round), or null when
    * they can (#2225, #2241, #3722): read together whatever the number of events (#3745). Every
-   * event asked about has an entry. With `structures`, the games are not read again (#3953).
+   * event asked about has an entry. With `shapes` (the events' matches as their shape), the games
+   * are not read again (#3953).
    */
-  findKnockoutProblems(sportEventIds: readonly string[], structures?: EventMatchStructures): Promise<Map<string, string | null>>;
+  findKnockoutProblems(sportEventIds: readonly string[], shapes?: readonly SportEventRoundMatchStructure[]): Promise<Map<string, string | null>>;
   /**
    * The events' matches as their shape and their Season slots' teams, in one read with no Game and
-   * no score (#3953): what a caller asking several of the checks above of the same events reads
-   * once and hands to each.
+   * no score (#3953): what Create contest's offerings read once, for the slots' teams they show
+   * and the matches they hand to the checks above. Don't use for: the checks alone, which read the
+   * events' shapes themselves (the commissioner notices, #3955).
    */
   findMatchStructures(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */

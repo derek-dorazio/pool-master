@@ -65,6 +65,10 @@ function reader() {
         reads.push(`slotShapes:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId)).map(shapeOf);
       },
+      findShapesBySportEvents: async (sportEventIds) => {
+        reads.push(`eventShapes:${sportEventIds.join(',')}`);
+        return STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(shapeOf);
+      },
       findGameLocks: async (gameIds) => {
         reads.push(`locks:${gameIds.join(',')}`);
         return STORED.flatMap((match) => match.games).filter((game) => gameIds.includes(game.id)).map((game) => ({ id: game.id, locksAt: game.locksAt }));
@@ -113,6 +117,16 @@ describe('EventGamesReader', () => {
     expect(shapes.map((match) => match.id)).toEqual(['wild-card-1', 'wild-card-2', 'week-1']);
     expect(shapes.some((match) => 'games' in match)).toBe(false);
     expect(reads).toEqual(['slotShapes:event-1,event-2:season-wild-card']);
+  });
+
+  it('hands a rule over an event\'s whole bracket every match of the events asked about, from one read, with no Game on them', async () => {
+    const { games, reads } = reader();
+
+    const shapes = await games.eventShapes(['event-1']);
+
+    expect(shapes.map((match) => match.id)).toEqual(STORED.filter((match) => match.sportEventId === 'event-1').map((match) => match.id));
+    expect(shapes.some((match) => 'games' in match)).toBe(false);
+    expect(reads).toEqual(['eventShapes:event-1']);
   });
 
   it('answers when each named Game locks, and leaves out a Game that is not found', async () => {

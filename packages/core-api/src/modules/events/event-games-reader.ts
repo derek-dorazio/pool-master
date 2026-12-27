@@ -76,10 +76,22 @@ export interface EventGamesReads {
    * added with its first caller); a Game's result (the game results reads).
    */
   gameLocks(gameIds: readonly string[]): Promise<GameLock[]>;
+  /**
+   * Each of these events' head-to-head matches as their shape, rounds, sides and advancement, in
+   * round and match-number order: no Game, no score and no slot team. For a rule over an event's
+   * whole bracket, which is itself a rule over the rows (the bracket and knockout checks Create
+   * contest and the commissioner notices make, adding rounds). One statement however many events.
+   * Called by the contest management module's event checks.
+   *
+   * Don't use for: named slots' matchups (use `slotShapes`); a count (use `gameCounts`); a Game's
+   * lock (use `gameLocks`); the slots' teams (Create contest's match structures read); a score (the
+   * game results reads).
+   */
+  eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
 }
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findGameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findGameLocks'>;
 }
 
 export class EventGamesReader implements EventGamesReads {
@@ -104,5 +116,9 @@ export class EventGamesReader implements EventGamesReads {
 
   async gameLocks(gameIds: readonly string[]): Promise<GameLock[]> {
     return this.deps.matches.findGameLocks(gameIds);
+  }
+
+  async eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
+    return this.deps.matches.findShapesBySportEvents(sportEventIds);
   }
 }

@@ -12,6 +12,7 @@ import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
 import { NoticeOfferingsReader } from './notice-offerings-reader';
 import { seasonPoolValues } from '../events/sport-event-tier-service';
+import { createEventGamesReader } from '../events/wiring';
 import { ContestManagementService, type ContestManagementServiceDeps } from './service';
 import type {
   BracketSeatRepository,
@@ -87,6 +88,7 @@ export function createContestManagementService(
       matches: ports.sportEventRoundMatches,
       rounds: ports.sportEventRounds,
       seats: ports.bracketSeats,
+      eventGames: createEventGamesReader(ports),
     }),
     cups: options.cups,
     planEntitlements,
@@ -114,6 +116,7 @@ export function createContestOpeningReader(ports: Pick<ContestManagementPorts, '
     matches: ports.sportEventRoundMatches,
     rounds: ports.sportEventRounds,
     seats: ports.bracketSeats,
+    eventGames: createEventGamesReader(ports),
   });
 }
 
@@ -134,7 +137,9 @@ export function createNoticeOfferingsReader(ports: Pick<ContestManagementPorts, 
       matches: ports.sportEventRoundMatches,
       rounds: ports.sportEventRounds,
       seats: ports.bracketSeats,
+      eventGames: createEventGamesReader(ports),
     }),
+    eventGames: createEventGamesReader(ports),
     clutchCardOffering: ports.clutchCardOfferings,
     seasonPools: { seasonPoolValues: (requests) => seasonPoolValues({ tiers: ports.sportEventSlotTiers, valuations: ports.sportEventSlotParticipantValuations }, requests) },
   });

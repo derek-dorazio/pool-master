@@ -1582,6 +1582,8 @@ export class InMemorySportEvents {
       findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
         .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
         .map(({ games: _games, ...match }) => match),
+      findShapesBySportEvents: async (sportEventIds) => (await findBySportEvents([...new Set(sportEventIds)]))
+        .map(({ games: _games, ...match }) => match),
       findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)
         .filter((game) => game.id === gameId)
         .map((game) => ({ id: game.id, locksAt: game.locksAt }))),

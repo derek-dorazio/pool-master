@@ -9,8 +9,9 @@
  * sets someone is still to be told of (`NoticeSetupsRead.checked`). No teams and no events' next
  * slots: no notice shows them.
  */
-import { SlotKind, type OfferedTemplate } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateRepository, CurrentSeasonSlot, EventMatchStructures, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { SlotKind, type OfferedTemplate, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { ContestConfigTemplateRepository, CurrentSeasonSlot, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventGamesReads } from '../events/event-games-reader';
 import { offeringEventChecks, offeringsOf, type ContestOffering } from './offerings';
 import { checkedAgainstEvents, offeredOf, type OfferingStepDeps } from './offerings-reader';
 import type { ContestCreateSportEventReader } from './service';
@@ -19,7 +20,9 @@ import { slotSetKey } from './slot-set';
 export interface NoticeOfferingsReaderDeps extends OfferingStepDeps {
   templates: Pick<ContestConfigTemplateRepository, 'findActiveDefaultsListing'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findDefaultListedSlotsStartingBetween' | 'findDefaultListedSlotsOfSportLeaguesStartingBetween' | 'findCurrentSeasonSlots' | 'findSlotsByIds' | 'findFirstSetUpWeekSlotIds'>;
-  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findMatchStructures' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
+  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
+  /** The checked events' matches as their shape, read once for the bracket and knockout checks: no Game and no slot team. */
+  eventGames: Pick<EventGamesReads, 'eventShapes'>;
 }
 
 /** A default setup's offering as the commissioner notices tell of it: checked against its event as Create contest would take it, with no teams, which no notice shows. */
@@ -60,7 +63,7 @@ export interface NoticeSetupsRead {
 /** No teams: the offerings are built without them. */
 const NO_TEAMS: ReadonlyMap<string, readonly SeasonSlotTeam[]> = new Map();
 /** No events' matches: what the checks are given when no offering needs one. */
-const NO_STRUCTURES: EventMatchStructures = { matches: [], slotTeams: new Map() };
+const NO_SHAPES: readonly SportEventRoundMatchStructure[] = [];
 
 function withoutTeams({ teams: _teams, ...offering }: ContestOffering): NoticeOffering {
   return offering;
@@ -165,8 +168,8 @@ export class NoticeOfferingsReader {
     // The week-by-week games are counted by the database (`countEventGames`), so only the bracket and knockout checks read matches.
     const { bracketEventIds, knockoutEventIds } = offeringEventChecks(offerings, templates);
     const checkedEventIds = [...new Set([...bracketEventIds, ...knockoutEventIds])];
-    const structures = checkedEventIds.length === 0 ? NO_STRUCTURES : await this.deps.sportEvents.findMatchStructures(checkedEventIds);
-    return (await checkedAgainstEvents(this.deps, offerings, templates, structures)).map(withoutTeams);
+    const shapes = checkedEventIds.length === 0 ? NO_SHAPES : await this.deps.eventGames.eventShapes(checkedEventIds);
+    return (await checkedAgainstEvents(this.deps, offerings, templates, shapes)).map(withoutTeams);
   }
 
   /** Each first week an active setup lists in the competitions an offering of only week slots is in; none read when there is no such offering. */
