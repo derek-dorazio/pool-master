@@ -4,7 +4,7 @@
  * a champion nor carries anyone further. The Prisma adapter and the database checks are covered in
  * sport-event-matches.integration.
  */
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
@@ -70,7 +70,8 @@ async function setup() {
       return `match-${String(sequence)}`;
     },
   }), viaAdmin());
-  const { matches: loaded } = await brackets.loadBracket(event.id, feedLoad(knockout({ a, b, c, d })));
+  await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad(knockout({ a, b, c, d })));
+  const loaded = await store.matchRepo().findBySportEvent(event.id);
   event.status = SportEventStatus.IN_PROGRESS;
   const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {

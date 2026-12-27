@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -97,7 +97,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     derivations,
     unitOfWork: passThroughUnitOfWork,
     sportEvents: store.sportEventRepo(),
-    matches: store.matchRepo(),
+    eventGames: store.eventGames(),
     games,
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
@@ -615,7 +615,7 @@ describe('ProviderGameSlateService', () => {
     derivations: recordingDerivations(),
         unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
-        matches: store.matchRepo(),
+        eventGames: store.eventGames(),
         games: store.gameRepo(),
         field: store.fieldRepo(),
         mappings: store.mappingRepo(),
@@ -923,7 +923,7 @@ describe('ProviderGameSlateService', () => {
       const { sync, sides, store, event, bracket } = playoffSetup();
       await sync(WILD_CARD);
       await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
-      const propose = jest.spyOn(bracket, 'proposeRoundMatchups');
+      const propose = jest.spyOn(bracket, 'proposeOpenRound');
 
       await expect(sync([...WILD_CARD, playoffGame('d1', 2, 1, 6, 168), playoffGame('d2', 2, 2, 4, 170)]))
         .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
@@ -984,7 +984,7 @@ describe('ProviderGameSlateService', () => {
     derivations: recordingDerivations(),
         unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
-        matches: store.matchRepo(),
+        eventGames: store.eventGames(),
         games: store.gameRepo(),
         field: store.fieldRepo(),
         mappings: store.mappingRepo(),
@@ -1207,7 +1207,7 @@ describe('ProviderGameSlateService', () => {
         roundNumber: 1, matchNumber, isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null,
         sides: [{ sideNumber: 1, sportEventParticipantId: field.Lions, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: field.Bears, homeAway: HomeAway.HOME }],
       });
-      await viaAdmin()(() => context.bracket.loadBracket(context.event.id, feedLoad([meeting(1), meeting(2)])));
+      await viaAdmin()(() => loadBracketOver(context.bracket, context.store.eventGames(), context.event.id, feedLoad([meeting(1), meeting(2)])));
       await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
 
       await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: context.event.id });

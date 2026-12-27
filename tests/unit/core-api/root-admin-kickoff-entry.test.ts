@@ -6,6 +6,7 @@ import { AdminOverrideFact, AdminOverrideKind, ProviderSyncKind, AdminOverrideLo
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
+import type { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
@@ -37,7 +38,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
 } = {}) {
   const bracket = bracketWith(gameOne);
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
-  const updateMatch = jest.fn(async () => match);
+  const updateMatch = jest.fn<SportEventBracketService['updateMatch']>().mockResolvedValue(undefined);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
@@ -86,7 +87,7 @@ describe('RootAdminKickoffEntry', () => {
 
     await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(bracket);
 
-    expect(updateMatch).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
+    expect(updateMatch).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
     expect(applySync).not.toHaveBeenCalled();
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameOneId }, kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', enteredAt: NOW, note: ADMIN.note }]);
     expect(closed).toEqual([]);

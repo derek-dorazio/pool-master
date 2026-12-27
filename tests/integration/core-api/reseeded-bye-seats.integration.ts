@@ -197,7 +197,8 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
       pair(4, rowOf('NFC', 2), rowOf('NFC', 3)),
     ]);
 
-    const saved = await viaRootAdminWriteRoute(() => bracket.setRoundMatchups(event.id, 2, proposal));
+    await viaRootAdminWriteRoute(() => bracket.setRoundMatchups(event.id, 2, proposal));
+    const saved = await bracket.listBracket(event.id);
     const divisional = saved.filter((match) => match.roundNumber === 2).map((match) => [match.matchNumber, match.sides.map((side) => side.sportEventParticipantId)]);
     expect(divisional).toEqual(proposal.map((matchup) => [matchup.matchNumber, matchup.sides.map((side) => side.sportEventParticipantId)]));
     // Set, the 1 seeds hold their sides and are counted once: the same proposal again.
