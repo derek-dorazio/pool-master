@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChoiceList, type ChoiceListItem } from '@/features/shared/ui';
-import { sportLeagueChoiceSearch, type FilterableSport, type SportLeagueChoice } from './sport-league-choice';
+import { sportLeagueChoiceSearch, type FilterableSport, type SportLeagueChoice, type SportLeaguePickerProps } from './sport-league-choice';
 
 /** With every sport shown, how many of a sport's leagues the column lists before "+ N more". */
 const LINES_PER_SPORT = 4;
@@ -14,9 +14,10 @@ function sportLeagueColumnItems(
   choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>,
   testId: string,
   onPick?: () => void,
+  withAllSports = true,
 ): ChoiceListItem[] {
   const all: ChoiceListItem = { isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?', tone: 'heading' };
-  return [all, ...sports.flatMap(({ sport, urlSegment, name, leagues, count }) => {
+  return [...(withAllSports ? [all] : []), ...sports.flatMap(({ sport, urlSegment, name, leagues, count }) => {
     const isOpen = choice.sport?.sport === sport;
     const heading: ChoiceListItem = {
       count,
@@ -52,12 +53,6 @@ function sportLeagueColumnItems(
  * Every sport and league down the side of a computer screen (#1701), beside what it narrows and
  * kept in view as the page scrolls. Choosing one keeps it in the page's link.
  */
-export function SportLeagueColumn({ choice, className, onPick, sports, testId }: {
-  choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
-  className?: string;
-  onPick?: () => void;
-  sports: readonly FilterableSport[];
-  testId: string;
-}) {
-  return <ChoiceList aria-label={displayString('page.contestTypes.sportLeagueSportsAndLeagues')} className={className} items={sportLeagueColumnItems(sports, choice, testId, onPick)} testId={testId} />;
+export function SportLeagueColumn({ choice, className, onPick, sports, testId, withAllSports = true }: SportLeaguePickerProps) {
+  return <ChoiceList aria-label={displayString('page.contestTypes.sportLeagueSportsAndLeagues')} className={className} items={sportLeagueColumnItems(sports, choice, testId, onPick, withAllSports)} testId={testId} />;
 }

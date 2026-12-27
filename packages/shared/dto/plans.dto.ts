@@ -127,6 +127,7 @@ export const LeaguePlanUsageResponseSchema = z.object({
   fullestOpenContest: OpenContestUsageDtoSchema.nullable().describe('The open contest with the most entries, or null when none is open.'),
   capUsage: PlanCapUsageDtoSchema,
   planChanges: z.array(PlanChangeDtoSchema).describe('What moving to each other plan would do, lowest plan first; the league\'s own plan is left out.'),
+  upgradeTo: z.enum(LeaguePlan).nullable().describe('The plan a refusal for want of room sells (#3960): the lowest plan above the league\'s this viewer may move it to now, or null when there is none. Create contest\'s plan refusal names it; the web picks nothing from `planChanges` for it.'),
 }).describe('What a league uses of its plan\'s caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.');
 export type LeaguePlanUsageResponse = z.infer<typeof LeaguePlanUsageResponseSchema>;
 export type PlanChangeDto = z.infer<typeof PlanChangeDtoSchema>;

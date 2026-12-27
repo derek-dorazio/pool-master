@@ -1,8 +1,12 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { formatContestTypeName, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
+import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
 import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
+import { FORMAT_CHOICES, formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
+import type { WaitingFormat } from './use-create-contest-form';
 
 type CoveredOffering = Pick<ContestOfferingDto, 'endsAt' | 'label' | 'startingSlotId' | 'startsAt' | 'teams'>;
 
@@ -63,11 +67,18 @@ function CoversChoice({
 }
 
 /**
- * Create contest, step 2: the formats that can open on the chosen event, one card each, then the
- * presets of the chosen format to start from, and what a contest of it covers.
+ * Set up, step 1 (#3960): the formats that can open on the event, one card each, then those
+ * offered on it that cannot yet, each saying what it waits for. Once one is chosen, the presets
+ * of the chosen format to start from, what a contest of it covers, and any choice the format adds
+ * (a squares contest's game). A format the league already runs on the event links to that contest.
  */
 export function CreateContestFormatSection({
+  extra,
   isBudgetUnavailable,
+  isFormatChosen,
+  leagueCode,
+  runningContestIds,
+  waitingFormats,
   onSelectFormat,
   onSelectPreset,
   onSelectStartingSlot,
@@ -79,8 +90,17 @@ export function CreateContestFormatSection({
   sport,
   templateOfferings,
 }: {
+  /** What the chosen format adds under its presets: a squares contest's game. */
+  extra?: ReactNode;
   /** The chosen event has no prices yet, so a budget contest cannot run on it. */
   isBudgetUnavailable: boolean;
+  /** Whether a format is chosen yet: nothing is, until the commissioner or the link picks one. */
+  isFormatChosen: boolean;
+  leagueCode: string;
+  /** The league's contest already running each format on the event, as the API names it. */
+  runningContestIds: ReadonlyMap<ContestType, string>;
+  /** The formats offered on the event that cannot open yet, with what each waits for. */
+  waitingFormats: readonly WaitingFormat[];
   onSelectFormat: (format: CreatableContestType) => void;
   onSelectPreset: (templateId: string) => void;
   onSelectStartingSlot: (startingSlotId: string) => void;
@@ -99,30 +119,56 @@ export function CreateContestFormatSection({
   return (
     <FormSection
       help={displayString('page.contests.createFormatHelp')}
-      step={2}
+      step={1}
       testId="create-contest-format"
       title={displayString('page.contests.createFormat')}
     >
       <div aria-label={displayString('page.contests.createFormat')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
         {formatChoicesFor(offeredContestTypes).map((choice) => {
-          const isSelected = choice.contestType === contestType;
+          const isSelected = isFormatChosen && choice.contestType === contestType;
+          const runningContestId = runningContestIds.get(choice.contestType);
           // A budget contest needs a priced field; the card says so rather than vanishing.
           const isUnavailable = choice.contestType === ContestType.BUDGET_PICK && isBudgetUnavailable;
           const Icon = choice.icon;
+          // The link to a contest already running sits beside the card, never inside its button.
           return (
-            <ChoiceCard
-              isDisabled={isUnavailable && !isSelected}
-              isSelected={isSelected}
-              key={choice.contestType}
-              onSelect={() => onSelectFormat(choice.contestType)}
-              testId={`contest-format-${choice.contestType}`}
-            >
+            <div className="grid gap-1" key={choice.contestType}>
+              <ChoiceCard
+                isDisabled={isUnavailable && !isSelected}
+                isSelected={isSelected}
+                onSelect={() => onSelectFormat(choice.contestType)}
+                testId={`contest-format-${choice.contestType}`}
+              >
+                <ChoiceCardText
+                  description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
+                  label={(
+                    <>
+                      <Icon aria-hidden size={16} />
+                      {formatContestTypeName(choice.contestType)}
+                    </>
+                  )}
+                />
+              </ChoiceCard>
+              {runningContestId === undefined ? null : (
+                <Text asChild size="sm">
+                  <Link className="justify-self-start underline" data-testid={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
+                    {displayString('page.contests.createSetupRunning')}
+                  </Link>
+                </Text>
+              )}
+            </div>
+          );
+        })}
+        {waitingFormats.map((waiting) => {
+          const Icon = FORMAT_CHOICES[waiting.contestType].icon;
+          return (
+            <ChoiceCard isDisabled isSelected={false} key={waiting.contestType} onSelect={() => undefined} testId={`contest-format-${waiting.contestType}`}>
               <ChoiceCardText
-                description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
+                description={waiting.openingReason === null ? FORMAT_CHOICES[waiting.contestType].describe(participant) : displayString('page.contests.createSetupNotYet', { reason: enumLabel('ContestOpeningReason', waiting.openingReason) })}
                 label={(
                   <>
                     <Icon aria-hidden size={16} />
-                    {formatContestTypeName(choice.contestType)}
+                    {formatContestTypeName(waiting.contestType)}
                   </>
                 )}
               />
@@ -130,6 +176,13 @@ export function CreateContestFormatSection({
           );
         })}
       </div>
+      {offeredContestTypes.length === 0 && waitingFormats.length === 0 ? (
+        <Text as="p" data-testid="create-contest-no-formats" variant="meta">{displayString('page.contests.createSetupNoFormats')}</Text>
+      ) : null}
+      {!isFormatChosen && offeredContestTypes.length > 0 ? (
+        <Text as="p" data-testid="create-contest-choose-format" variant="meta">{displayString('page.contests.createSetupChooseFormat')}</Text>
+      ) : null}
+      {isFormatChosen ? (
       <div className="grid gap-2">
         <Text variant="meta">{displayString('page.contests.createStartFrom')}</Text>
         {/* Each template by its own name and description (#802); every contest starts from one (#2014). */}
@@ -146,7 +199,9 @@ export function CreateContestFormatSection({
           ))}
         </div>
       </div>
-      <CoversChoice offerings={templateOfferings} onSelect={onSelectStartingSlot} selected={selectedOffering} />
+      ) : null}
+      {isFormatChosen ? <CoversChoice offerings={templateOfferings} onSelect={onSelectStartingSlot} selected={selectedOffering} /> : null}
+      {isFormatChosen ? extra : null}
     </FormSection>
   );
 }

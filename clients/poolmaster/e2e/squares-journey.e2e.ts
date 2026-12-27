@@ -140,14 +140,9 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose American football, the event, the Squares format and its game', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open the event\'s Set up page, choose the Squares format and its game', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-FOOTBALL').click();
-    // The event first: choosing one sets the format to its first, so the format follows it.
-    const event = page.getByTestId(`contest-event-${state.eventId}`);
-    await event.click();
-    await expect(event).toBeChecked();
     await page.getByTestId('contest-format-SQUARES').click();
     await expect(page.getByTestId('contest-squares-game')).toHaveValue(state.gameId);
     await expect(page.getByTestId('contest-squares-game')).toContainText(state.teams);

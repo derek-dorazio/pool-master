@@ -88,7 +88,8 @@ pick it, and **tiers and prices lock for good**. Odds, seeds and scratches stay 
 As a commissioner of a test league (root admin is not needed):
 
 1. *Commissioner tools › Contests › Create contest* (`/league/:leagueCode/admin/contests/new`).
-   Under *Sport*, choose **Horse racing**, then pick the Pegasus World Cup.
+   In the side menu choose **Horse racing** and its sport league, then pick the Pegasus World
+   Cup to open its *Set up* page.
 2. Choose the format: *Tiered* (one horse from each tier), *Budget* (offered once the race is
    priced) or *Random draw* (the sweep). *Start from* offers the horse racing preset for that
    format; every one scores Win / Place / Show, so *Rules* shows a *Points table* of

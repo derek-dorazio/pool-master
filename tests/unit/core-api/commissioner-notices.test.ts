@@ -709,8 +709,8 @@ describe('CommissionerNotices', () => {
       expect(text).toContain("The Masters is ready. Pick a way to play and set up Office League's contest with it already chosen.");
       expect(text).toContain([
         'Choose a way to play:',
-        `Budget Pick: Tour Salary Cap: https://app.example.test/league/OFFICE24/admin/contests/new?template=tour-salary&event=${masters.id}&slot=${seasonSlotOf(masters)}`,
-        `Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contests/new?template=pick-6&event=${masters.id}&slot=${seasonSlotOf(masters)}`,
+        `Budget Pick: Tour Salary Cap: https://app.example.test/league/OFFICE24/admin/contests/new/${masters.id}?template=tour-salary&slot=${seasonSlotOf(masters)}`,
+        `Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contests/new/${masters.id}?template=pick-6&slot=${seasonSlotOf(masters)}`,
         '',
       ].join('\n'));
       expect(text).toContain('See every way to play: https://app.example.test/league/OFFICE24/admin/contest-types\nField: 40 golfers');
@@ -832,8 +832,8 @@ describe('CommissionerNotices', () => {
       const superBowlText = sent('EVENT_READY_FOR_CONTESTS').find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
       expect(superBowlText).toContain([
         'Choose a way to play:',
-        `Bracket: Pick every game: https://app.example.test/league/OFFICE24/admin/contests/new?template=bracket&event=${postseason.id}&slot=${superBowlSlot}`,
-        `Squares: 10 x 10: https://app.example.test/league/OFFICE24/admin/contests/new?template=squares&event=${postseason.id}&slot=${superBowlSlot}`,
+        `Bracket: Pick every game: https://app.example.test/league/OFFICE24/admin/contests/new/${postseason.id}?template=bracket&slot=${superBowlSlot}`,
+        `Squares: 10 x 10: https://app.example.test/league/OFFICE24/admin/contests/new/${postseason.id}?template=squares&slot=${superBowlSlot}`,
         '',
       ].join('\n'));
       expect(sent('EVENT_READY_FOR_CONTESTS').map(({ userId }) => userId)).toEqual([casey.id, casey.id]);
@@ -967,7 +967,7 @@ describe('CommissionerNotices', () => {
         'This week:',
         '',
         'The Masters (PGA Tour), Wed, Apr 8, 2026',
-        `Ready for contests. Create contest: https://app.example.test/league/OFFICE24/admin/contests/new?event=${masters.id}&slot=${seasonSlotOf(masters)}`,
+        `Ready for contests. Create contest: https://app.example.test/league/OFFICE24/admin/contests/new/${masters.id}?slot=${seasonSlotOf(masters)}`,
         '',
         'RBC Heritage (PGA Tour), Fri, Apr 10, 2026',
         'Contest set up',

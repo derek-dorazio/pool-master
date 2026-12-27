@@ -4,7 +4,7 @@
 import type { LeaguePlanUsageResponse, PlanChangeDto, PlanEntitlementsDto, PlanFeatureGroupDto } from '@poolmaster/shared/dto';
 import { compareByEnumOrder, explicitOrderValues, PLAN_FEATURE_GROUP, PlanFeature, PlanFeatureGroupOrder, PlanFeatureOrder } from '@poolmaster/shared/domain';
 import type { PlanEntitlements } from '../modules/plans/plan-entitlements-service';
-import { capUsage, fullestOpenContest, type LeaguePlanUsage, type PlanChangePreview } from '../modules/plans/plan-change-preview';
+import { capUsage, fullestOpenContest, upgradeTo, type LeaguePlanUsage, type PlanChangePreview } from '../modules/plans/plan-change-preview';
 
 export function toPlanEntitlementsDto(entitlements: PlanEntitlements): PlanEntitlementsDto {
   return {
@@ -39,6 +39,7 @@ export function toLeaguePlanUsageResponse(usage: LeaguePlanUsage, planChanges: r
     fullestOpenContest: fullest ? toOpenContestUsageDto(fullest) : null,
     capUsage: capUsage(usage),
     planChanges: planChanges.map(toPlanChangeDto),
+    upgradeTo: upgradeTo(planChanges),
   };
 }
 

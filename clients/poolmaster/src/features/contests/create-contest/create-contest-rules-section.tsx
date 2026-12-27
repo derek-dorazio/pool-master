@@ -50,7 +50,7 @@ export function CreateContestRulesSection({
   return (
     <FormSection
       help={displayString('page.contests.createRulesHelp')}
-      step={3}
+      step={2}
       testId="create-contest-rules"
       title={displayString('page.contests.createRulesTitle')}
     >

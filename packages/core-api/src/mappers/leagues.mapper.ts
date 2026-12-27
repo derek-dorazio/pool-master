@@ -57,10 +57,10 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
 }
 
 /** A league's favorite sport leagues (#2709), in order, and the sports Create contest lists for it (#3953), as the service decides them. */
-export function toLeagueFavoriteSportLeaguesDto({ favorites, sports, preferredSport }: LeaguePickerSports): LeagueFavoriteSportLeaguesResponse {
+export function toLeagueFavoriteSportLeaguesDto({ favorites, sports, preferredSportLeagueId }: LeaguePickerSports): LeagueFavoriteSportLeaguesResponse {
   return {
     favoriteSportLeagueIds: favorites.map((favorite) => favorite.sportLeagueId),
     sports,
-    preferredSport,
+    preferredSportLeagueId,
   };
 }

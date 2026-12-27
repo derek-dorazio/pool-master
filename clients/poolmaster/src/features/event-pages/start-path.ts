@@ -1,6 +1,6 @@
 import { EventPageOfferState } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
-import { buildLeagueAdminContestCreatePath, buildLeaguePath } from '@/features/leagues/league-routing';
+import { buildLeagueAdminContestSetupPath, buildLeaguePath } from '@/features/leagues/league-routing';
 
 /**
  * Where an event page's button points (#1008): one page, and the contest setup chosen on it,
@@ -56,8 +56,7 @@ export function parseStartReturnPath(path: string): StartRequest | null {
  */
 export function buildStartDestination(leagueCode: string, request: StartRequest, offer: EventPageOfferDto | null): string {
   if (offer?.state === EventPageOfferState.OPEN) {
-    const query = new URLSearchParams({ template: offer.template.id, event: offer.nextSlot.sportEventId, slot: offer.nextSlot.seasonSlotId });
-    return `${buildLeagueAdminContestCreatePath(leagueCode)}?${query.toString()}`;
+    return buildLeagueAdminContestSetupPath(leagueCode, offer.nextSlot.sportEventId, { templateId: offer.template.id, startingSlotId: offer.nextSlot.seasonSlotId });
   }
   return offer ? `${buildLeaguePath(leagueCode)}?${startQuery(request)}` : buildLeaguePath(leagueCode);
 }

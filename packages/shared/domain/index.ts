@@ -199,3 +199,4 @@ export * from './invitation-state';
 export * from './person-name';
 export * from './event-name';
 export * from './hand-entry';
+export * from './contest-event-group';

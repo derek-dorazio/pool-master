@@ -181,7 +181,7 @@ import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
-import { LeaguePickerOrderReader } from '../modules/contest-management/picker-order';
+import type { ContestEventListing } from '../modules/contest-management/event-list';
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
@@ -1127,12 +1127,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
+  // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
+  const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(ports, app.log, planEntitlements, {
     domainEvents,
     cups: cupService,
     tiers,
     contestOpened: contestNotices,
+    // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
+    eventLists: new ReadCache<ContestEventListing[]>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1145,7 +1149,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     contestManagementService,
-    leaguePickerOrderReader: new LeaguePickerOrderReader({ favorites: adapters.leagueFavoriteSportLeagues }),
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(contestsByIdModule, {
@@ -1166,8 +1169,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
-  // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
-  const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,
