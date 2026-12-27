@@ -22,7 +22,6 @@ export type Owner =
   | 'auth'
   | 'billing'
   | 'championship'
-  | 'contestManagement'
   | 'contests'
   | 'cups'
   | 'email'
@@ -169,23 +168,26 @@ type ModelOwners = EveryModelOnce<{
   PlatformScoringProfile: 'profiles';
   PlatformScoringProfileWeight: 'profiles';
 
-  // A contest's rules and scoring, and the setups (templates) a contest starts from.
-  ContestConfiguration: 'contestManagement';
-  ContestConfigTemplate: 'contestManagement';
-  ContestConfigTemplateSlot: 'contestManagement';
-  ContestRulesConfiguration: 'contestManagement';
-  ContestRulesTierPicks: 'contestManagement';
-  ContestRulesBudgetPick: 'contestManagement';
-  ContestRulesRandomDraw: 'contestManagement';
-  ContestRulesPickEm: 'contestManagement';
-  ContestRulesSurvivor: 'contestManagement';
-  ContestRulesSquares: 'contestManagement';
-  ContestScoringConfiguration: 'contestManagement';
-  ContestScoringStrokesToPar: 'contestManagement';
-  ContestScoringFinishPoints: 'contestManagement';
-  ContestScoringFinishPlacePoints: 'contestManagement';
-  ContestScoringGamePoints: 'contestManagement';
-  ContestScoringTiebreaker: 'contestManagement';
+  // A contest's rules and scoring, and the setups (templates) a contest starts from. One owner with
+  // the contest (#3975 ruling, #4020): a rules or scoring row hangs from either a template or a
+  // contest's configuration, and each is always written with them, all or none. The contest
+  // management module owns no table; its services are built from this owner's readers and writers.
+  ContestConfiguration: 'contests';
+  ContestConfigTemplate: 'contests';
+  ContestConfigTemplateSlot: 'contests';
+  ContestRulesConfiguration: 'contests';
+  ContestRulesTierPicks: 'contests';
+  ContestRulesBudgetPick: 'contests';
+  ContestRulesRandomDraw: 'contests';
+  ContestRulesPickEm: 'contests';
+  ContestRulesSurvivor: 'contests';
+  ContestRulesSquares: 'contests';
+  ContestScoringConfiguration: 'contests';
+  ContestScoringStrokesToPar: 'contests';
+  ContestScoringFinishPoints: 'contests';
+  ContestScoringFinishPlacePoints: 'contests';
+  ContestScoringGamePoints: 'contests';
+  ContestScoringTiebreaker: 'contests';
 
   // A contest, the slots it covers, its entries, their picks and their standings.
   Contest: 'contests';
