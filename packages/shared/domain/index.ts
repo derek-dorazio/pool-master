@@ -65,9 +65,11 @@ export * from './template-coverage';
 export * from './play-order';
 export * from './sports';
 export * from './squares';
+export * from './settled-results';
 export * from './cup-points';
 export * from './cup-counting';
 export * from './championship';
+export * from './perpetual-trophy-key';
 export * from './championship-calendar';
 export * from './championship-year-settle';
 export * from './league-plans';
@@ -142,6 +144,7 @@ export type {
 } from './contest-scoring';
 export type {
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestTiebreaker,

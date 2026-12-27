@@ -10,7 +10,6 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
-import type { EventFieldCache } from '../events/event-field-cache';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
 import { ContestEmailJobs, type ContestEmailJobDeps } from './contest-email-jobs';
@@ -46,6 +45,7 @@ import type {
   SlotTiebreakerRepository,
   SportEventParticipantRepository,
   SportEventRepository,
+  SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportLeagueRepository,
@@ -71,6 +71,8 @@ export interface NotificationPorts {
   readonly slotTiebreakers: SlotTiebreakerRepository;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  /** The Games' provider ids, held only to build the event games reader. */
+  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEventRounds: SportEventRoundRepository;
   readonly sportEvents: SportEventRepository;
   readonly sportLeagueSeasons: SportLeagueSeasonRepository;
@@ -107,7 +109,7 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
   });
 }
 
-export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
+export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   /** Builds each contest's email job an event change writes (#1458); only the app's own notices tell event changes. */
   jobs?: JobRequests;
@@ -163,7 +165,7 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contes
   logger: FastifyBaseLogger;
   /** The event pages an event's notice links to: the app's one event page service. */
   eventPages: CommissionerNoticeDeps['eventPages'];
-  /** The offerings Create contest offers, read the same way (#2020): the app's one offerings reader. */
+  /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticeDeps['offerings'];
 }): CommissionerNotices {
   return new CommissionerNotices({
@@ -246,13 +248,11 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventPa
   planEntitlements: PlanEntitlementsService;
   /** The app's one contest service (#3004): live standings read each contest's leaderboard through it. */
   leaderboards: LiveStandingsDeps['leaderboards'];
-  /** The app's one event field cache, built in index.ts (#1163). */
-  fieldCache: EventFieldCache;
 }): LiveStandings {
   return new LiveStandings({
     contests: ports.contests,
     sportEvents: ports.sportEvents,
-    eventParticipants: createEventFieldReader(ports, options.fieldCache),
+    eventField: createEventFieldReader(ports),
     slotStandings: ports.contestEntrySlotStandings,
     matches: ports.sportEventRoundMatches,
     rounds: ports.sportEventRounds,
@@ -307,7 +307,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'cont
   /** The sweeps' timers start each job (#3152). */
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
-  /** The offerings Create contest offers, read the same way (#2020): the app's one offerings reader. */
+  /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticesDueDeps['offerings'];
   logger?: FastifyBaseLogger;
 }): NamedDueNotifications[] {

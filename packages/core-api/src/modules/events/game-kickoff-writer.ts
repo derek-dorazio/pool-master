@@ -6,11 +6,11 @@
  * the facts a Game change moves, its slot's dates, locks and tiebreaker game among them (#3111).
  */
 import type { SportEventRoundMatchGameRepository } from '@poolmaster/shared/db';
-import { matchPlaceOf, type FactSource, type SportEventRoundMatchResults, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import type { FactSource, SportEventRoundMatchScheduledGame, StartWithPrecision } from '@poolmaster/shared/domain';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { EventWrite, type EventDerivations } from './event-derivations';
-import type { SportEventBracketService } from './sport-event-bracket-service';
+import type { HeldBracketMatch, SportEventBracketService } from './sport-event-bracket-service';
 
 export interface GameKickoffWriterDeps {
   /** Game 1's kickoff is its Match's: the bracket's one match edit writes it. */
@@ -22,17 +22,20 @@ export interface GameKickoffWriterDeps {
   derivations: Pick<EventDerivations, 'afterWrite'>;
 }
 
-/** Sets the Game's kickoff to `kickoff`, or clears it for null, as the admin named in `source`. */
+/**
+ * Sets the Game's kickoff to `kickoff`, or clears it for null, as the admin named in `source`. The
+ * match and Game are the caller's, read under the event's lock in this write's unit of work.
+ */
 export async function writeAdminGameKickoff(
   deps: GameKickoffWriterDeps,
-  target: { sportEventId: string; match: SportEventRoundMatchResults; game: Pick<SportEventRoundMatchGame, 'id' | 'gameNumber'> },
+  target: { sportEventId: string; match: HeldBracketMatch; game: Pick<SportEventRoundMatchScheduledGame, 'id' | 'gameNumber'> },
   kickoff: StartWithPrecision | null,
   source: Extract<FactSource, { kind: 'ADMIN' }>,
   at: Date,
 ): Promise<void> {
   const { sportEventId, match, game } = target;
   if (game.gameNumber === 1) {
-    await deps.bracket.updateMatch(sportEventId, matchPlaceOf(match), { kickoff: { scheduled: kickoff, source } });
+    await deps.bracket.updateMatch(match, { kickoff: { scheduled: kickoff, source } });
     return;
   }
   const gamesChanged = combineJobsForWrite(await deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId }));

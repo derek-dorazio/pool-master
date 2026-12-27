@@ -22,6 +22,7 @@ function cup(id: string, status: CupStatus = CupStatus.OPEN): Cup {
 
 const CROWNING: CupCrowning = {
   pointsProfileId: 'standard',
+  contests: [],
   standings: [{ cupId: 'any', squadId: 'eagles', position: 1, displayPosition: '1', points: 1000, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
 };
 

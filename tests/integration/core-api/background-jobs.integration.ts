@@ -18,6 +18,7 @@ import { integrationJobUnitOfWork, asWriteRouteCalls,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { expectSameStatementCount } from '../query-scaling';
 import {
   BACKGROUND_JOB_ERROR_MAX_LENGTH,
   PrismaBackgroundJobRepository,
@@ -615,6 +616,41 @@ describe('Activity reads and job results (#1819)', () => {
 
     await expect(runs.findByBackgroundJobIds([job.id])).resolves.toEqual([expect.objectContaining({ id: mine.id, backgroundJobId: job.id })]);
     await expect(runs.findByBackgroundJobIds([])).resolves.toEqual([]);
+  });
+
+  it('finds the job\'s SUBMITTED run of a kind, and its IN_PROGRESS runs earliest first, leaving out its runs in another status or of another kind and another job\'s', async () => {
+    const jobRow = () => getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+    const [job, otherJob] = [await jobRow(), await jobRow()];
+    const runs = asWriteRouteCalls(new PrismaProviderSyncRunRepository(getAppPrisma()));
+    const run = (backgroundJobId: string, status: 'SUBMITTED' | 'IN_PROGRESS' | 'COMPLETED', kind: 'SCORES' | 'FIELD' = 'SCORES') => seedSyncRun(runs, {
+      providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, kind, backgroundJobId, status, startedAt: null, completedAt: null, ...syncRunOutcome(),
+    });
+    const submitted = await run(job.id, 'SUBMITTED');
+    const [first, second] = [await run(job.id, 'IN_PROGRESS'), await run(job.id, 'IN_PROGRESS', 'FIELD')];
+    await getPrisma().providerSyncRun.update({ where: { id: second.id }, data: { createdAt: new Date(first.createdAt.getTime() - HOUR) } });
+    await run(job.id, 'COMPLETED');
+    await run(otherJob.id, 'IN_PROGRESS');
+    await run(otherJob.id, 'SUBMITTED', 'FIELD');
+
+    await expect(runs.findSubmittedOfJob(job.id, 'SCORES')).resolves.toMatchObject({ id: submitted.id, backgroundJobId: job.id, status: 'SUBMITTED' });
+    await expect(runs.findSubmittedOfJob(job.id, 'FIELD')).resolves.toBeNull();
+    expect((await runs.findInProgressOfJob(job.id)).map((found) => found.id)).toEqual([second.id, first.id]);
+    await expect(runs.findInProgressOfJob(randomUUID())).resolves.toEqual([]);
+  });
+
+  it('PrismaProviderSyncRunRepository.findInProgressOfJob sends the same statements for 2 runs as for 20', async () => {
+    const runs = asWriteRouteCalls(new PrismaProviderSyncRunRepository(getAppPrisma()));
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+        for (let index = 0; index < rows; index += 1) {
+          await seedSyncRun(runs, { providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, backgroundJobId: job.id, status: 'IN_PROGRESS', startedAt: null, completedAt: null, ...syncRunOutcome() });
+        }
+        return job.id;
+      },
+      call: (jobId) => runs.findInProgressOfJob(jobId),
+      rowsShown: (found) => found.length,
+    });
   });
 });
 

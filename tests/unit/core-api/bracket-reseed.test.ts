@@ -7,6 +7,7 @@ import {
   matchesPlaceableAfter,
   proposeRoundMatchups,
   reseededRounds,
+  roundLooksPlaceable,
   roundPlacementBlocker,
   type RoundMatchup,
 } from '../../../packages/core-api/src/modules/events/bracket-reseed';
@@ -131,6 +132,16 @@ describe('roundPlacementBlocker', () => {
       : match));
 
     expect(roundPlacementBlocker(scored, 2)).toMatchObject({ code: 'BRACKET_ROUND_ALREADY_PLAYED' });
+  });
+});
+
+describe('roundLooksPlaceable', () => {
+  it('says a round may be placed once every match of the round before has its result and none of its own has started, reading no Game', () => {
+    const finished = afterWildCard(UPSET_WEEKEND).map(({ games: _games, ...shape }) => shape);
+    const oneShort = finished.map((match) => (match.roundNumber === 1 && match.matchNumber === 6 ? { ...match, status: MatchStatus.SCHEDULED } : match));
+    const started = finished.map((match) => (match.roundNumber === 2 && match.matchNumber === 9 ? { ...match, status: MatchStatus.IN_PROGRESS } : match));
+
+    expect([finished, oneShort, started].map((bracket) => roundLooksPlaceable(bracket, 2))).toEqual([true, false, false]);
   });
 });
 

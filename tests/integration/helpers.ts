@@ -68,10 +68,10 @@ import { buildAdminOverrideOffers,
 import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../packages/core-api/src/core/league-membership-cache';
-import { createEventFieldCache, type EventFieldCache } from '../../packages/core-api/src/modules/events/event-field-cache';
+import { createEventFieldCache } from '../../packages/core-api/src/modules/events/event-field-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
-import { createContestOfferingsReader, createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
+import { createContestOpeningReader, createNoticeOfferingsReader } from '../../packages/core-api/src/modules/contest-management/wiring';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../packages/core-api/src/modules/platform/ingestion-config-service';
 import type { EmailConfig, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { type AppSettingsService } from '../../packages/core-api/src/modules/platform/app-settings-service';
@@ -93,7 +93,8 @@ import { createContestNotices } from '../../packages/core-api/src/modules/notifi
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
-import { createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
+import { createEventGamesReader, createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
+import type { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
 import type { SportDataProviderLookup } from '../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -334,7 +335,6 @@ export interface IntegrationSelectionWiring {
 /** The app's one contest service, as index.ts builds it (#3004): receipts only when the outbox is given. */
 export function integrationContestService(prisma: AppDatabase = getAppPrisma(), wiring: Omit<IntegrationSelectionWiring, 'domainEvents'> = {}): ContestService {
   return createContestService(integrationAdapters(prisma), wiring.logger ?? fakeLogger(), {
-    fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
     ...(wiring.email && { email: wiring.email }),
@@ -381,7 +381,7 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
   logger?: FastifyBaseLogger;
 }): Record<DueNotificationKind, DueNotifications> {
   const adapters = integrationAdapters(prisma);
-  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationOfferings(prisma) });
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma) });
   const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
   const of = (kind: DueNotificationKind): DueNotifications => {
     const found = all.find((due) => due.kind === kind);
@@ -423,9 +423,9 @@ export function integrationSquaresService(prisma: AppDatabase, wiring: Omit<Inte
   });
 }
 
-/** What a contest can be made of now (#2020), the commissioner notices' read, as index.ts gives it. */
-export function integrationOfferings(prisma: AppDatabase = getAppPrisma()) {
-  return createContestOfferingsReader(integrationAdapters(prisma));
+/** The commissioner notices' read of the default setups' offerings (#3955), as index.ts gives it. */
+export function integrationNoticeOfferings(prisma: AppDatabase = getAppPrisma()) {
+  return createNoticeOfferingsReader(integrationAdapters(prisma));
 }
 
 /** The event field writes a field service makes (#2026), as index.ts gives them. */
@@ -684,6 +684,11 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
+}
+
+/** The event games reader as the app builds it (#3964): what the feed's placement reads an event's stored games through. */
+export function integrationEventGames(prisma: AppDatabase = getAppPrisma()): EventGamesReader {
+  return createEventGamesReader(integrationAdapters(prisma));
 }
 
 /**
@@ -1623,6 +1628,6 @@ export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaC
  * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
  * and the sync findings, on the integration queue.
  */
-export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService; fieldCache: EventFieldCache } {
-  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), championship: integrationChampionship(prisma), fieldCache: integrationEventFieldCache };
+export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService } {
+  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), championship: integrationChampionship(prisma) };
 }

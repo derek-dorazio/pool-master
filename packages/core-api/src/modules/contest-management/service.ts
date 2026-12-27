@@ -83,6 +83,7 @@ import type {
   ContestTiebreaker,
   ContestRulesInput,
   RunningContestShape,
+  SportEventRoundMatchStructure,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -205,18 +206,17 @@ export interface ContestCreateSportEventReader {
    * Each event's games as the week-by-week checks count them (`EventGames`), read together whatever
    * the number of events (#3738), cancelled games left out: by slot definition, so each contest
    * counts the rounds it covers (`gamesCovered`, #716, #2241) from one read, whatever each covers
-   * (#3851). Every event asked about has an entry, empty for one with no games. Answered from
-   * `structures` when given (`findMatchStructures`' answer for these events and maybe more, #3953),
-   * with no read of the games.
+   * (#3851). Every event asked about has an entry, empty for one with no games. Counted by the
+   * database (`countWeekGamesBySportEvents`, #3956): no game row is read.
    */
-  countEventGames(sportEventIds: readonly string[], structures?: EventMatchStructures): Promise<Map<string, EventGames>>;
+  countEventGames(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**
    * Why each event's games cannot be filled in as a bracket, or null when they can (#721), read
    * together whatever the number of events (#3836): what Create contest refuses a bracket on, and
    * what the offerings and event pages ask before they offer one. Every event asked about has an
-   * entry. With `structures`, the games are not read again (#3953).
+   * entry. With `shapes` (the events' matches as their shape), the games are not read again (#3953).
    */
-  findBracketProblems(sportEventIds: readonly string[], structures?: EventMatchStructures): Promise<ReadonlyMap<string, string | null>>;
+  findBracketProblems(sportEventIds: readonly string[], shapes?: readonly SportEventRoundMatchStructure[]): Promise<ReadonlyMap<string, string | null>>;
   /**
    * Whether every team of a Season slot's games on the event is known (`isSlotFieldDecided`,
    * #2015): no side of a game of it, cancelled ones left out, still waits for the game feeding it.
@@ -227,15 +227,25 @@ export interface ContestCreateSportEventReader {
   /**
    * Why knockout round points cannot score each event (it plays no knockout round), or null when
    * they can (#2225, #2241, #3722): read together whatever the number of events (#3745). Every
-   * event asked about has an entry. With `structures`, the games are not read again (#3953).
+   * event asked about has an entry. With `shapes` (the events' matches as their shape), the games
+   * are not read again (#3953).
    */
-  findKnockoutProblems(sportEventIds: readonly string[], structures?: EventMatchStructures): Promise<Map<string, string | null>>;
+  findKnockoutProblems(sportEventIds: readonly string[], shapes?: readonly SportEventRoundMatchStructure[]): Promise<Map<string, string | null>>;
   /**
    * The events' matches as their shape and their Season slots' teams, in one read with no Game and
-   * no score (#3953): what a caller asking several of the checks above of the same events reads
-   * once and hands to each.
+   * no score (#3953): what Create contest's offerings read once, for the slots' teams they show
+   * and the matches they hand to the checks above. Don't use for: the checks alone, which read the
+   * events' shapes (`findEventShapes`; the commissioner notices, Change event's list, #3955).
    */
   findMatchStructures(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
+  /**
+   * The events' head-to-head matches as their shape, with no Game, no score and no slot team, in
+   * one read (the event games reader's `eventShapes`, #3955): what a caller asking both the bracket
+   * and the knockout check of the same events reads once and hands to each (Change event's list).
+   * Don't use for: Create contest's offerings, which also show the slots' teams
+   * (`findMatchStructures`); a check asked alone, which reads them itself.
+   */
+  findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /**
@@ -599,7 +609,8 @@ export class ContestManagementService {
    * cannot change (open, or squares). The same statements however many starts: the contest with
    * its coverage, its configuration and template, the league's running contests as the duplicate
    * rule reads them, the Season's coverable slots, and each check's read once for every start, the
-   * events' games read once for all three game checks (`batchedCoverageReads`). Don't use for
+   * events' matches read once as their shape for the bracket and knockout checks and the games
+   * counted by the database (`batchedCoverageReads`). Don't use for
    * Create contest (`listContestOfferings`) or an event page's Start (`offeringAtSlot`), which
    * choose among every preset rather than move one contest.
    */
@@ -1705,7 +1716,7 @@ export class ContestManagementService {
    * every game of its opening round, which no earlier result decides. Release refuses an event
    * with such a place empty (`SportEventBracketService.releaseBlockers`: every side named or fed by
    * an earlier match, a reseeded round's excepted, and its opening round is never reseeded). After
-   * release nothing empties one: `updateMatch` edits sides only until release, a sync never takes a
+   * release nothing empties one: a match edit (`updateMatch`) writes no side, a sync never takes a
    * team off a game, and the one writer of games after release (`addRoundMatches`, from the feed's
    * `openFeedRounds`) joins a stored round only with both teams named, else opens a round of its
    * own, which follows the rounds release already placed every team in. So one here is a broken

@@ -279,6 +279,24 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.findLeagueCompletedOneEventContests', () => {
+      it('answers the league\'s completed contests on one of the events alone, oldest first, as id and name: not one still running, one also covering another event, or another league\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const one = await w.event({ startDate: at(48) });
+        const two = await w.event({ startDate: at(72) });
+        const first = await w.contest(league, [one.id], { status: ContestStatus.COMPLETED });
+        const second = await w.contest(league, [two.id], { status: ContestStatus.COMPLETED });
+        await w.contest(league, [one.id]);
+        await w.contest(league, [one.id, two.id], { status: ContestStatus.COMPLETED });
+        await w.contest(await w.league(), [one.id], { status: ContestStatus.COMPLETED });
+        const found = await w.contests.findLeagueCompletedOneEventContests(league, [one.id, two.id]);
+        expect(found.map((contest) => contest.id)).toEqual([first, second]);
+        expect(found.every((contest) => Object.keys(contest).sort().join() === 'id,name')).toBe(true);
+        expect(await w.contests.findLeagueCompletedOneEventContests(league, [])).toEqual([]);
+      });
+    });
+
     describe('ContestRepository.findDraftsLockingBy', () => {
       it('answers the drafts made by the time with a slot not cancelled whose lock falls in the window, oldest first', async () => {
         const w = world();

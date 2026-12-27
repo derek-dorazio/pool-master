@@ -3,9 +3,9 @@
  * its matches, round by round, and where each winner moves on to. Only an event whose sport plays
  * a bracket has one (422 SPORT_EVENT_NOT_BRACKET otherwise).
  *
- * The admin loads the whole bracket at once and edits one match at a time. Pairings are the
- * admin's until the event is released; after that a match's time and site can still move, and
- * its sides are filled by results (#699). Loading checks the bracket's shape; release checks
+ * A feed loads the whole bracket at once, and a match is edited one at a time. Pairings can be
+ * reloaded until the event is released; after that a match's kickoff can still move, and its
+ * sides are filled by results (#699). Loading checks the bracket's shape; release checks
  * that it is complete (`releaseBlockers`), so a bracket can be loaded before its field is.
  *
  * An event whose slots are paired by reseeding (SlotPairing.RESEEDED, the NFL) leaves the
@@ -38,7 +38,6 @@ import type {
   HeldBracket,
   SlotTiebreakerRepository,
   ScopeLocks,
-  SportEventRoundMatchGameRepository,
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
@@ -54,8 +53,6 @@ import {
   matchParticipantIds,
   type HomeAway,
   matchSpread,
-  sideOfParticipant,
-  sideParticipantId,
   finalRoundNumbers,
   playsKnockoutRounds,
   type ProviderCode,
@@ -64,6 +61,8 @@ import {
   type SportEventParticipant,
   type SportEventRound,
   type SportEventRoundMatchResults,
+  type SportEventRoundMatchScheduledGame,
+  type SportEventRoundMatchStructure,
   SportEventStatus,
   sportVocabulary,
   isInField,
@@ -137,11 +136,32 @@ export interface FeedBracketLoad {
   matches: readonly FeedBracketMatchInput[];
 }
 
-/** One match edit; a value left out keeps what is stored. */
+/**
+ * A stored match as a bracket reload matches it to the feed's (#3500, #4035): its place, its ids and
+ * its Games' ids and numbers.
+ */
+export type ReloadedMatch = Pick<SportEventRoundMatchStructure, 'id' | 'roundNumber' | 'matchNumber'> & {
+  games: ReadonlyArray<Pick<SportEventRoundMatchScheduledGame, 'id' | 'gameNumber'>>;
+};
+
+/**
+ * The event's stored bracket as a reload takes it: read by the feed's placement in the write's own
+ * unit of work, under the event's lock, so the reload reads no match itself.
+ */
+export interface ReloadedBracket {
+  matches: readonly ReloadedMatch[];
+  /** The load's provider's id of each Game that holds one, by the Game's id. */
+  providerIdOf: ReadonlyMap<string, string>;
+}
+
+/**
+ * A stored match as an edit of it names it: read by the caller in the write's own unit of work, under
+ * the event's lock, so the edit reads no match itself.
+ */
+export type HeldBracketMatch = Pick<SportEventRoundMatchStructure, 'id' | 'sportEventId' | 'roundNumber' | 'matchNumber' | 'scheduledDate'>;
+
+/** One match edit; a value left out keeps what is stored. Its teams and its site are no edit: a bracket load writes them. */
 export interface BracketMatchEdit {
-  /** Teams by side number; a side left out keeps its team. */
-  sides?: readonly { sideNumber: number; sportEventParticipantId: string | null }[];
-  isNeutralSite?: boolean;
   /**
    * The match's kickoff, which is its Game 1's, with how precise it is (#3068), or null to clear
    * it, and who writes it (#3281): the feed, a root admin's entry, or a test event's route.
@@ -155,7 +175,7 @@ export interface BracketMatchEdit {
  * Whether a link fills side `sideNumber` of `matchId`: an earlier match's winner, or its loser, as
  * a play-in's loser plays on in another of its games (#2369, #2778).
  */
-function isFedSide(bracket: readonly SportEventRoundMatchResults[], matchId: string, sideNumber: number): boolean {
+function isFedSide(bracket: readonly SportEventRoundMatchStructure[], matchId: string, sideNumber: number): boolean {
   return bracket.some((other) => (other.advancesToMatchId === matchId && other.advancesToSideNumber === sideNumber)
     || (other.loserAdvancesToMatchId === matchId && other.loserAdvancesToSideNumber === sideNumber));
 }
@@ -173,10 +193,10 @@ function sidesOfInput(match: Pick<BracketMatchInput, 'sides'> & MatchPlace, now:
   return [sideWrite(1), sideWrite(2)];
 }
 
-/** An edit, as the stored match's patch by side. */
-function toEdit({ sides, kickoff, ...edit }: BracketMatchEdit): SportEventRoundMatchEdit {
+/** An edit, as the stored match's patch. */
+function toEdit({ kickoff, ...edit }: BracketMatchEdit): SportEventRoundMatchEdit {
   const kickoffWrite = kickoff === undefined ? {} : { kickoff: { scheduled: kickoff.scheduled === null ? null : { scheduledDate: kickoff.scheduled.at, scheduledDatePrecision: kickoff.scheduled.precision }, source: kickoff.source } };
-  return { ...edit, ...kickoffWrite, ...(sides !== undefined && sides.length > 0 && { sides }) };
+  return { ...edit, ...kickoffWrite };
 }
 
 /**
@@ -190,7 +210,7 @@ function toEdit({ sides, kickoff, ...edit }: BracketMatchEdit): SportEventRoundM
  * matchweek), whose games are fixed, so a game the feed adds later is logged rather than joined.
  */
 export function roundTakesMoreGames(
-  stored: readonly SportEventRoundMatchResults[],
+  stored: readonly SportEventRoundMatchStructure[],
   roundNumber: number,
   rounds: ReadonlyArray<Pick<SportEventRound, 'slot' | 'roundNumber'>>,
   eventStatus: SportEventStatus,
@@ -206,17 +226,24 @@ export function roundTakesMoreGames(
     && match.sides.every((side) => side.sportEventParticipantId !== null));
 }
 
-/** A bracket as a load left it, and the matches it kept in place because something held them (#3500). */
+/** What a load kept (#3500): the matches left in place because something held them, which the caller gives their kickoffs. */
 interface LoadedBracket {
-  matches: SportEventRoundMatchResults[];
   kept: HeldBracket['kept'];
+}
+
+/** A reseeded round with what its pairing is worked out from, and why it cannot be placed yet (null when it can). */
+interface ReseededRound {
+  bracket: SportEventRoundMatchResults[];
+  seedOf: Map<string, number | null>;
+  byes: ReseedBye[];
+  blocker: ReturnType<typeof roundPlacementBlocker>;
 }
 
 /** A reload that holds nothing: every stored match goes, every new one takes a new id. */
 const NOTHING_HELD: HeldBracket = { kept: [], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] };
 
 /** A match's Game 1, which every match has from the start. */
-function gameOneOf(match: SportEventRoundMatchResults): SportEventRoundMatchResults['games'][number] {
+function gameOneOf(match: ReloadedMatch): ReloadedMatch['games'][number] {
   const game = match.games.find((each) => each.gameNumber === 1);
   if (game === undefined) throw new Error(`Match ${match.id} has no Game 1.`);
   return game;
@@ -226,6 +253,7 @@ export interface SportEventBracketServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
+  /** Every write of the bracket, and the reads being retired (#3964). */
   matches: SportEventRoundMatchRepository;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
@@ -243,12 +271,11 @@ export interface SportEventBracketServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLockRule'>;
   /**
    * What a bracket reload keeps of the stored bracket (#3500): the overrides on its Games and their
-   * sides, the slots' tiebreaker Games, and each Game 1's provider id a feed's reload is matched by.
+   * sides, and the slots' tiebreaker Games.
    */
   held: {
     overrides: Pick<AdminOverrideRepository, 'overridesOnGames'>;
     tiebreakers: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
-    games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent'>;
   };
   newId?: () => string;
   now: Clock;
@@ -283,8 +310,11 @@ export class SportEventBracketService {
    * A match whose Game or side an override holds, or whose Game is its slot's tiebreaker, and
    * which the reload names again, is kept in place with its ids (#3500); one it no longer names is
    * removed with its overrides, and its slot's tiebreaker choice is cleared, as named steps.
+   * `stored` is the bracket the load replaces, which the caller, the feed's placement, read under the
+   * event's lock. Answers the matches it kept, never the bracket: the caller reads what it needs of
+   * the loaded games itself.
    */
-  async loadBracket(sportEventId: string, load: FeedBracketLoad): Promise<LoadedBracket> {
+  async loadBracket(sportEventId: string, load: FeedBracketLoad, stored: ReloadedBracket): Promise<LoadedBracket> {
     const matches = load.matches;
     // The event's row first (#3555): a slot's tiebreaker write takes it before it reads the slots,
     // so the Games read and replaced here and the Game a slot names take turns.
@@ -308,7 +338,7 @@ export class SportEventBracketService {
     }
 
     // Only a draft's bracket is reloaded (`assertPairingsEditable`), so a held match it no longer names may go.
-    const held = await this.heldOf(sportEventId, load);
+    const held = await this.heldOf(sportEventId, load, stored);
     const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
     const writes = this.bracketWrite(load, lockRule, held.idOf);
     const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
@@ -316,7 +346,7 @@ export class SportEventBracketService {
     followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, matches: matches.length, kept: held.bracket.kept.length, droppedOverrides: held.bracket.droppedOverrideIds.length }, 'Loaded bracket');
-    return { matches: await this.deps.matches.findBySportEvent(sportEventId), kept: held.bracket.kept };
+    return { kept: held.bracket.kept };
   }
 
   /**
@@ -326,27 +356,22 @@ export class SportEventBracketService {
    * number) and kept with its ids. A held match the reload does not name goes, its overrides and
    * its slot's tiebreaker choice removed first.
    */
-  private async heldOf(sportEventId: string, load: FeedBracketLoad): Promise<{ bracket: HeldBracket; idOf: (place: MatchPlace) => string | undefined }> {
-    const stored = await this.deps.matches.findBySportEvent(sportEventId);
-    const gameIds = stored.flatMap((match) => match.games.map((game) => game.id));
+  private async heldOf(sportEventId: string, load: FeedBracketLoad, stored: ReloadedBracket): Promise<{ bracket: HeldBracket; idOf: (place: MatchPlace) => string | undefined }> {
+    const gameIds = stored.matches.flatMap((match) => match.games.map((game) => game.id));
     const [byOverrides, slots] = await Promise.all([
       gamesHeldByOverrides(this.deps.held.overrides, gameIds),
       gameIds.length === 0 ? Promise.resolve([]) : this.deps.held.tiebreakers.findBySportEvents([sportEventId]),
     ]);
     const tiebreakerSlotOf = new Map(slots.flatMap((slot) => (slot.tiebreakerGameId === null ? [] : [[slot.tiebreakerGameId, slot.sportEventSlotId] as const])));
-    const heldMatches = stored.filter((match) => match.games.some((game) => byOverrides.held.has(game.id) || tiebreakerSlotOf.has(game.id)));
+    const heldMatches = stored.matches.filter((match) => match.games.some((game) => byOverrides.held.has(game.id) || tiebreakerSlotOf.has(game.id)));
     if (heldMatches.length === 0) return { bracket: NOTHING_HELD, idOf: () => undefined };
     const inputs = load.matches;
-    // Game 1's provider id at the load's provider, read only where the feed's write names one.
-    const externalIdOf = load.matches.some((match) => match.gameOneExternalId !== null)
-      ? new Map((await this.deps.held.games.findBySportEvent(sportEventId, load.providerCode)).flatMap(({ game, externalId }) => (externalId === null || game.gameNumber !== 1 ? [] : [[game.id, externalId] as const])))
-      : new Map<string, string>();
-    const keptAt = new MatchPlaceMap<SportEventRoundMatchResults>([]);
+    const keptAt = new MatchPlaceMap<ReloadedMatch>([]);
     const taken = new Set<string>();
     for (const input of inputs) {
       const externalId = input.gameOneExternalId;
       const match = heldMatches.find((each) => !taken.has(each.id) && (externalId !== null
-        ? externalIdOf.get(gameOneOf(each).id) === externalId
+        ? stored.providerIdOf.get(gameOneOf(each).id) === externalId
         : each.roundNumber === input.roundNumber && each.matchNumber === input.matchNumber));
       if (match === undefined) continue;
       taken.add(match.id);
@@ -372,17 +397,17 @@ export class SportEventBracketService {
    * `findBracketProblems` finds in a round's new matches (a team named twice in a knockout round,
    * one on both sides of a game, one off the field), round by round. A round of games limits
    * nothing about how often a team plays in it. Each new Game is written with its lock
-   * (`gameLockOf`, #3376).
+   * (`gameLockOf`, #3376). `stored` is every match of the event, which the caller, the feed's
+   * placement of games, read under the event's lock; it also reads the new matches itself.
    */
-  async addRoundMatches(sportEventId: string, load: FeedBracketLoad): Promise<SportEventRoundMatchResults[]> {
+  async addRoundMatches(sportEventId: string, load: FeedBracketLoad, stored: readonly SportEventRoundMatchStructure[]): Promise<void> {
     const matches = load.matches;
     // The event's row first, as `loadBracket` takes it (#3555).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
-    const [rounds, field, stored] = await Promise.all([
+    const [rounds, field] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
       this.deps.field.findBySportEvent(sportEventId),
-      this.deps.matches.findBySportEvent(sportEventId),
     ]);
     const storedRounds = new Set(stored.map((match) => match.roundNumber));
     const storedPlaces = new MatchPlaceMap(stored.map((match) => [match, match] as const));
@@ -423,7 +448,6 @@ export class SportEventBracketService {
     followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: matches.length }, 'Added rounds to the bracket');
-    return this.deps.matches.findBySportEvent(sportEventId);
   }
 
   /** A feed's load as the repository writes it, with each Game 1's provider id (#3265). */
@@ -464,52 +488,41 @@ export class SportEventBracketService {
   }
 
   /**
-   * Edits one match. Its time and site can change at any point; its sides only until release
-   * (409 SPORT_EVENT_BRACKET_LOCKED). A side an earlier match's winner fills, a side naming a
-   * field row the bracket already has, or both sides naming one team is 422 BRACKET_INVALID.
-   * Its spread is not an edit of the match's: setSpread is its one writer.
+   * Edits one match: its kickoff, which is its Game 1's, and where each side plays Game 1. Both can
+   * change at any point, after release too. The match is the caller's, read in this write's unit of
+   * work, and nothing of it is read or answered again. Called by the feed's placement for a game
+   * that moved, and by a root admin's kickoff (`writeAdminGameKickoff`), which has checked the Game
+   * is the event's.
+   *
+   * Don't use for: a match's spread (use `setSpread`, or `carrySpread` for a rebuilt draft); its
+   * teams or its site (a load, `loadBracket`).
    */
-  async updateMatch(sportEventId: string, place: MatchPlace, edit: BracketMatchEdit): Promise<SportEventRoundMatchResults> {
+  async updateMatch(match: HeldBracketMatch, edit: BracketMatchEdit): Promise<void> {
+    const { sportEventId } = match;
     // The event's row before the edit's first write: the edit ends by moving its results version (#3113).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
-    const event = await this.requireBracketEvent(sportEventId);
-    const bracket = await this.deps.matches.findBySportEvent(sportEventId);
-    const match = bracket.find((candidate) => isAtPlace(candidate, place));
-    if (!match) {
-      throw new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
-    }
-
-    const changesSides = edit.sides !== undefined;
-    if (changesSides) {
-      this.assertPairingsEditable(event);
-      const problems = await this.findSideEditProblems(match, bracket, edit);
-      if (problems.length > 0) {
-        this.deps.logger?.warn({ sportEventId, ...place, problems }, 'Refused a match edit with problems');
-        throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} cannot be changed: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
-      }
-    }
-    const now = this.deps.now();
     const followUps = await this.gamesWrite(sportEventId);
-    await this.deps.matches.edit(match.id, toEdit(edit), now, followUps.jobs);
+    await this.deps.matches.edit(match.id, toEdit(edit), followUps.jobs);
     followUps.queued();
     await this.resultsChanged(sportEventId);
     // A squares grid closes at its game's start (#1170).
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
-      await this.deps.contests.recheckReminders({ sportEventId }, now);
+      await this.deps.contests.recheckReminders({ sportEventId }, this.deps.now());
     }
-    this.deps.logger?.info({ sportEventId, ...place, changesSides }, 'Updated bracket match');
-    const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
-    return updated as SportEventRoundMatchResults;
+    this.deps.logger?.info({ sportEventId, ...matchPlaceOf(match) }, 'Updated bracket match');
   }
 
   /**
-   * Sets a game's spread (#720, #3673), side 1's, or clears it with null: the one writer of a
+   * Sets a game's spread (#720, #3673), side 1's, or clears it with null: the one entry of a
    * spread, on any event, loaded, synced or built by hand, the same for every league. No feed of
    * ours sends a spread, so the admin's value is the value: a plain entry, with no override and no
    * note. It can change freely until release; after it, only while no entry has picked the game
    * (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED). The same spread
    * sent again changes nothing and is never refused. A board shows and scores against it, so a
    * changed spread moves the event's results version (#3113), under the event's lock taken first.
+   * Called by the spread's route.
+   *
+   * Don't use for: putting a draft's own spread back after its bracket is rebuilt (use `carrySpread`).
    */
   async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatchResults> {
     // The event's row before the first read: the check that no entry picked the game and the write line up with its other writers (#3113).
@@ -525,13 +538,34 @@ export class SportEventBracketService {
       this.assertSpreadKept(event, match, spread);
       await this.assertSpreadUnpicked(event, match);
     }
-    const followUps = await this.gamesWrite(sportEventId);
-    await this.deps.matches.edit(match.id, { spread }, this.deps.now(), followUps.jobs);
-    followUps.queued();
-    await this.resultsChanged(sportEventId);
-    this.deps.logger?.info({ sportEventId, ...place, spread }, 'Set a game\'s spread');
+    await this.writeSpread(match, spread);
     const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
     return updated as SportEventRoundMatchResults;
+  }
+
+  /**
+   * Puts back a spread an admin set on a draft's match whose bracket the feed rebuilt (#1737), on
+   * the match that replaced it. The match is the caller's, read in this write's unit of work. A
+   * draft has no picks, so nothing is judged. Called by the feed's placement, after a load.
+   *
+   * Don't use for: a spread an admin enters, or any match of a released event (use `setSpread`,
+   * which refuses a change to a picked game).
+   */
+  async carrySpread(match: HeldBracketMatch & Pick<SportEventRoundMatchStructure, 'sides'>, spread: number): Promise<void> {
+    if (spread === matchSpread(match)) return;
+    // The event's row before the write, as `setSpread` takes it (#3113); the load holds it already.
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: match.sportEventId });
+    await this.writeSpread(match, spread);
+  }
+
+  /** The one write of a spread, with what follows it: the event's boards show it, so its results version moves (#3113). */
+  private async writeSpread(match: HeldBracketMatch, spread: number | null): Promise<void> {
+    const { sportEventId } = match;
+    const followUps = await this.gamesWrite(sportEventId);
+    await this.deps.matches.edit(match.id, { spread }, followUps.jobs);
+    followUps.queued();
+    await this.resultsChanged(sportEventId);
+    this.deps.logger?.info({ sportEventId, ...matchPlaceOf(match), spread }, 'Set a game\'s spread');
   }
 
   /**
@@ -608,10 +642,29 @@ export class SportEventBracketService {
    * region the best seed left hosts the worst. 422 BRACKET_NOT_RESEEDED for a sport league whose
    * bracket does not reseed, or a round its links fill; 409 BRACKET_ROUND_NOT_FINISHED while the
    * round before has a match without a result; 409 BRACKET_ROUND_ALREADY_PLAYED once the round has
-   * started; 422 BRACKET_INVALID when the teams left do not fit the round's places.
+   * started; 422 BRACKET_INVALID when the teams left do not fit the round's places. Called by the
+   * root admin's route, which shows why a round cannot be placed yet.
+   *
+   * Don't use for: a sync's check of a round that may not be open (use `proposeOpenRound`).
    */
   async proposeRoundMatchups(sportEventId: string, roundNumber: number): Promise<RoundMatchup[]> {
-    const { bracket, seedOf, byes } = await this.requireReseededRound(sportEventId, roundNumber);
+    return this.proposalOf(sportEventId, roundNumber, await this.requireReseededRound(sportEventId, roundNumber));
+  }
+
+  /**
+   * The pairing `proposeRoundMatchups` proposes, or null while the round cannot be placed: the round
+   * before has a match without a result, or the round has started (`roundPlacementBlocker`). Its
+   * other refusals stand. Called by the feed's placement, which leaves such a round alone.
+   *
+   * Don't use for: telling an admin why a round is not open (use `proposeRoundMatchups`).
+   */
+  async proposeOpenRound(sportEventId: string, roundNumber: number): Promise<RoundMatchup[] | null> {
+    const round = await this.reseededRound(sportEventId, roundNumber);
+    return round.blocker === null ? this.proposalOf(sportEventId, roundNumber, round) : null;
+  }
+
+  /** The pairing of a round that can be placed now, from its bracket, seeds and byes. */
+  private proposalOf(sportEventId: string, roundNumber: number, { bracket, seedOf, byes }: Pick<ReseededRound, 'bracket' | 'seedOf' | 'byes'>): RoundMatchup[] {
     const { matchups, problems } = proposeRoundMatchups(bracket, roundNumber, seedOf, byes);
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, roundNumber, problems }, 'Could not propose a reseeded round');
@@ -625,9 +678,9 @@ export class SportEventBracketService {
    * The refusals of `proposeRoundMatchups`, and 422 BRACKET_INVALID when a match is set twice or
    * left out, a team is not one left in the round or plays twice, a team leaves its region, or a
    * team holding its place (a bye, a link's winner) is moved. It can be set again until the round
-   * starts. Returns the bracket.
+   * starts. Called by the feed's placement, which reads the placed matches itself.
    */
-  async setRoundMatchups(sportEventId: string, roundNumber: number, matchups: readonly RoundMatchup[]): Promise<SportEventRoundMatchResults[]> {
+  async setRoundMatchups(sportEventId: string, roundNumber: number, matchups: readonly RoundMatchup[]): Promise<void> {
     // The event's row before the round's first write: the write ends by moving its results version (#3113).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const { bracket, seedOf, byes } = await this.requireReseededRound(sportEventId, roundNumber);
@@ -646,11 +699,20 @@ export class SportEventBracketService {
     followUps.queued();
     await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, roundNumber, matches: matchups.length }, 'Placed a reseeded round');
-    return this.deps.matches.findBySportEvent(sportEventId);
   }
 
-  /** The bracket, its seeds and its byes, for a released event's reseeded round that can be placed now. */
-  private async requireReseededRound(sportEventId: string, roundNumber: number): Promise<{ bracket: SportEventRoundMatchResults[]; seedOf: Map<string, number | null>; byes: ReseedBye[] }> {
+  /** A released event's reseeded round that can be placed now, refused with its blocker (409) when it cannot. */
+  private async requireReseededRound(sportEventId: string, roundNumber: number): Promise<ReseededRound> {
+    const round = await this.reseededRound(sportEventId, roundNumber);
+    if (round.blocker !== null) {
+      this.deps.logger?.warn({ sportEventId, roundNumber, code: round.blocker.code }, 'Refused to place a reseeded round');
+      throw new SportEventError(`Round ${roundNumber} cannot be placed: ${round.blocker.reason}.`, round.blocker.code, 409);
+    }
+    return round;
+  }
+
+  /** The bracket, its seeds and its byes, for a released event's reseeded round, and why it cannot be placed yet. */
+  private async reseededRound(sportEventId: string, roundNumber: number): Promise<ReseededRound> {
     const event = await this.requireBracketEvent(sportEventId);
     if (!(await this.reseeds(event))) {
       throw new SportEventError(`Sport event ${sportEventId}'s bracket does not reseed: each winner's next match is fixed by its link.`, 'BRACKET_NOT_RESEEDED', 422);
@@ -665,12 +727,7 @@ export class SportEventBracketService {
     if (!reseededRounds(bracket).has(roundNumber)) {
       throw new SportEventError(`Round ${roundNumber} of sport event ${sportEventId} is not reseeded: its teams come from the links of the round before.`, 'BRACKET_NOT_RESEEDED', 422);
     }
-    const blocker = roundPlacementBlocker(bracket, roundNumber);
-    if (blocker) {
-      this.deps.logger?.warn({ sportEventId, roundNumber, code: blocker.code }, 'Refused to place a reseeded round');
-      throw new SportEventError(`Round ${roundNumber} cannot be placed: ${blocker.reason}.`, blocker.code, 409);
-    }
-    return { bracket, seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(sportEventId, field) };
+    return { bracket, blocker: roundPlacementBlocker(bracket, roundNumber), seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(sportEventId, field) };
   }
 
   /** The teams entering a reseeded round on a bye, from the event's Season seats (#2749); none for an event with no seats. */
@@ -681,36 +738,6 @@ export class SportEventBracketService {
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */
   private async reseeds(event: SportEvent): Promise<boolean> {
     return reseedsOf(await this.deps.rounds.findBySportEvent(event.id));
-  }
-
-  private async findSideEditProblems(
-    match: SportEventRoundMatchResults,
-    bracket: readonly SportEventRoundMatchResults[],
-    edit: BracketMatchEdit,
-  ): Promise<string[]> {
-    const field = new Set((await this.deps.field.findBySportEvent(match.sportEventId)).map((entry) => entry.id));
-    const after = new Map(match.sides.map((side) => [side.sideNumber, side.sportEventParticipantId]));
-    for (const side of edit.sides ?? []) after.set(side.sideNumber, side.sportEventParticipantId);
-    const problems: string[] = [];
-    const named = [...after.values()].filter((rowId) => rowId !== null);
-    if (new Set(named).size < named.length) {
-      problems.push('both sides name the same team');
-    }
-    for (const [sideNumber, sportEventParticipantId] of after) {
-      if (sportEventParticipantId === null || sportEventParticipantId === sideParticipantId(match, sideNumber)) continue;
-      if (!field.has(sportEventParticipantId)) {
-        problems.push(`side ${String(sideNumber)} names ${sportEventParticipantId}, which is not on the event's field`);
-        continue;
-      }
-      if (isFedSide(bracket, match.id, sideNumber)) {
-        problems.push(`side ${String(sideNumber)} is filled by an earlier match's result`);
-      }
-      const elsewhere = bracket.find((other) => other.id !== match.id && sideOfParticipant(other, sportEventParticipantId) !== null);
-      if (elsewhere) {
-        problems.push(`side ${String(sideNumber)} names a team already in ${describeMatchPlace(elsewhere)}`);
-      }
-    }
-    return problems;
   }
 
   /**

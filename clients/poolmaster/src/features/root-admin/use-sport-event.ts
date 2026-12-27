@@ -3,6 +3,8 @@ import {
   getEventOverviewQueryKey,
   getSeasonSlotBracketSeatsOptions,
   getSeasonSlotGamesOptions,
+  listEventBracketTeamsOptions,
+  listEventBracketTeamsQueryKey,
   listEventContestsQueryKey,
   listEventParticipantAdminActionsOptions,
   listEventPlayerFieldOptions,
@@ -14,6 +16,7 @@ import {
   previewEventSlotPricesQueryKey,
   type GetSeasonSlotBracketSeatsResponse,
   type GetSeasonSlotGamesResponse,
+  type ListEventBracketTeamsResponse,
   type ListEventPlayerFieldResponse,
   type ListEventSlotStatusMovesResponse,
   type ListEventSlotTiebreakersResponse,
@@ -44,7 +47,7 @@ export function eventWriteKeys(eventId: string): QueryKey[] {
 
 /**
  * The root admin's own reads of one event: its overview,
- * contests, player rows, slot tiebreakers, status moves and price previews.
+ * contests, player rows, its matches' teams, slot tiebreakers, status moves and price previews.
  */
 function eventAdminReads(eventId: string): QueryKey[] {
   const asked = { path: { eventId } };
@@ -52,6 +55,7 @@ function eventAdminReads(eventId: string): QueryKey[] {
     readsOf(getEventOverviewQueryKey, asked),
     readsOf(listEventContestsQueryKey, asked),
     readsOf(listEventPlayerFieldQueryKey, asked),
+    readsOf(listEventBracketTeamsQueryKey, asked),
     readsOf(listEventSlotTiebreakersQueryKey, asked),
     readsOf(listEventSlotStatusMovesQueryKey, asked),
     readsOf(previewEventSlotPricesQueryKey, asked),
@@ -76,9 +80,27 @@ export function useSportEventQuery(eventId: string) {
   return useQuery({ ...sportEventQueryOptions(eventId), staleTime: 0 });
 }
 
-/** The event's field: the shared read, which the admin pages' saves refresh. */
+/**
+ * The event's whole field, for the root admin's field tab, which its saves refresh.
+ *
+ * Don't use for: naming the teams of the event's matches (use `useSportEventBracketTeamsQuery`).
+ */
 export function useSportEventFieldQuery(eventId: string) {
   return useQuery(eventFieldQueryOptions(eventId));
+}
+
+/**
+ * The teams of the event's matches, each with its name and seed: what the matches card and the slot
+ * dialog label a match with. Root admin only.
+ *
+ * Don't use for: a price, tier or result (use `useSportEventFieldQuery`).
+ */
+export function useSportEventBracketTeamsQuery(eventId: string) {
+  return useQuery({
+    ...readWhenKnown(listEventBracketTeamsOptions, eventId === '' ? null : { path: { eventId } }),
+    select: (answer: ListEventBracketTeamsResponse) => answer.teams,
+    retry: false,
+  });
 }
 
 /** The event's player rows (#2025), each with its tier in the player set of `seasonSlotId` when one is named (#2054). */

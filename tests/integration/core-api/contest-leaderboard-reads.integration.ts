@@ -18,7 +18,7 @@ import {
   teardownIntegrationTests,
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
-  integrationEventFieldCache, integrationEventDerivations,
+  integrationEventDerivations,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
@@ -242,7 +242,7 @@ function pickReadsOf(statements: readonly RecordedStatement[], sportEventIds: re
 const majorIds = (season: Awaited<ReturnType<typeof fourMajors>>) => season.majors.map((major) => major.event.id);
 
 function serviceOn(prisma: AppDatabase) {
-  return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
+  return createContestService(integrationAdapters(prisma), getApp().log, { planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
 }
 
 describe('ContestService.getLeaderboard reads (#1162)', () => {
@@ -277,7 +277,6 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     // scoring adds for a FIELD event: the event reads count an event's Round rows inside their own
     // joined statement (#2008, #3290). A settled major answers from its frozen standings and reads none.
     expect(statementCounts(statements).filter(([shape]) => shape.startsWith('SELECT sport_event_round'))).toEqual([
-      ['SELECT sport_event_round_match_sides', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_rounds', 1],
     ]);

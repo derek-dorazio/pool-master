@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -7,7 +7,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { asRootAdminRequest, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationLockTimes, integrationSportEventServices, providerRowIdOf, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute, viaScoreSyncUnit } from '../helpers';
+import { asRootAdminRequest, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationEventGames, integrationLockTimes, integrationSportEventServices, providerRowIdOf, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute, viaScoreSyncUnit } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -22,6 +22,7 @@ import { get, okBody } from '../list-route-seeds';
 // The response as the OpenAPI document states it (contract verification, testing-rules §4).
 import { zSportEventUnplacedGamesResponse } from '@poolmaster/contract/sdk/schemas';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
+import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -350,7 +351,7 @@ async function reseededPlayoff() {
   });
   const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
   const { providerGames, bracket } = integrationSportEventServices();
-  await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, feedLoad([
+  await viaRootAdminWriteRoute(() => loadBracketOver(bracket, integrationEventGames(), event.id, feedLoad([
     slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
     // Each round numbers its games from 1 (#2161).
     slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
@@ -756,6 +757,25 @@ describe('Provider game slate (#1728)', () => {
     });
   });
 
+  it('reads an event\'s games once in a sync that changes nothing and twice in one that moves kickoffs, however many it moves, and reads no score and no period score in either (#4035)', async () => {
+    const { providerGames } = integrationSportEventServices();
+    const { event, externalId, slate } = await codedRound(6);
+    const sync = (games: ProviderScheduledGame[]) => recordStatements(() => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }));
+    await sync(slate);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    const moved = (games: number, hours: number) => slate.map((each, index) => (index < games ? { ...each, scheduledAt: timed(new Date(KICKOFF.getTime() + hours * HOUR)) } : each));
+
+    const unchanged = await sync(slate);
+    const oneMoved = await sync(moved(1, 24));
+    const allMoved = await sync(moved(6, 48));
+
+    expect([unchanged, oneMoved, allMoved].map(({ result }) => result.outcome)).toEqual(['UNCHANGED', 'MATCHES_UPDATED', 'MATCHES_UPDATED']);
+    expect([unchanged, oneMoved, allMoved].map(({ statements }) => statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches').length)).toEqual([1, 2, 2]);
+    // A score is read from its column or its period score rows: no statement of a sync names either.
+    const scoreReads = [unchanged, oneMoved, allMoved].flatMap(({ statements }) => statements.filter(({ sql }) => sql.includes('"score"') || sql.includes('sport_event_round_match_game_side_result_period_scores')));
+    expect(scoreReads).toEqual([]);
+  });
+
   it('loads games that name no place into the round of the slot a root admin confirmed them on, leaves out one confirmed nowhere, and reads the same statements for 2 games as for 6', async () => {
     const { providerGames } = integrationSportEventServices();
     const { event, externalId, uncoded, confirmAll } = await codedRound(2);
@@ -991,7 +1011,7 @@ describe('Provider game slate (#1728)', () => {
       sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: rowId, homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
     });
     const { providerGames, bracket, matchResults } = integrationSportEventServices();
-    await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, feedLoad([
+    await viaRootAdminWriteRoute(() => loadBracketOver(bracket, integrationEventGames(), event.id, feedLoad([
       { matchNumber: 1, roundNumber: 1, sides: [side(rowOf('AFC', 1), MatchSide.HOME, false), side(rowOf('AFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('AFC') ?? null },
       { matchNumber: 2, roundNumber: 1, sides: [side(rowOf('NFC', 1), MatchSide.HOME, false), side(rowOf('NFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('NFC') ?? null },
       { matchNumber: 1, roundNumber: 2, sides: [side(null, MatchSide.HOME, true), side(null, MatchSide.AWAY, true)], isNeutralSite: true, scheduledDate: null, advancesTo: null, seedGroupId: null },

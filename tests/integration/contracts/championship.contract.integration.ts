@@ -11,7 +11,7 @@ import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-a
 import { anySeason, contestTemplateId } from '../../support/contest-rows';
 import { buildTrophyContest, InMemoryChampionship } from '../../support/in-memory-championship';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -69,8 +69,8 @@ async function postgresWorld(): Promise<ChampionshipWorld> {
           leagueId: inOtherLeague ? otherLeagueId : leagueId,
           championshipYear,
           closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
-          ...CLOSED_ON_DEFAULTS,
-          standings: { create: standings.map(([squadId, position, points]) => ({ squadId, position, displayPosition: String(position), points })) },
+          ...CLOSED_YEAR_ROW,
+          standings: { create: standings.map(([squadId, position, points]) => ({ squadId, position, displayPosition: String(position), points, placeCounts: Array.from({ length: 10 }, () => 0), played: 0 })) },
         },
       });
     },

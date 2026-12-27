@@ -26,13 +26,14 @@ import {
   type League,
   type Medals,
   type PointsProfile,
+  championshipYearSquads,
   rankChampionshipTallies,
+  rankChampionshipYear,
   squadContestFinishes,
   tallyChampionship,
   type Contest,
   type SettledContestSquadFinish,
   type RankedContestEntry,
-  isActiveSquad,
   type Squad,
 } from '@poolmaster/shared/domain';
 
@@ -343,15 +344,15 @@ function yearView(
   leagueSquads: readonly Squad[],
 ): ChampionshipYearView {
   const stored = closedPlaces(year.closed);
-  const placed = new Set(finishes.map((finish) => finish.squadId));
-  // A closed year shows the squads its close placed. An open one shows every active squad, at 0
-  // until it places, and an inactive one once it has placed.
-  const squads = leagueSquads
-    .filter((squad) => (stored === null ? isActiveSquad(squad) || placed.has(squad.id) : stored.some((row) => row.squadId === squad.id)))
-    .sort((left, right) => left.name.localeCompare(right.name));
+  // A closed year shows the squads its close placed. An open one shows the squads
+  // `championshipYearSquads` names, ranked by `rankChampionshipYear`, as the close will store them.
+  const squads = stored === null
+    ? championshipYearSquads(leagueSquads, finishes)
+    : leagueSquads.filter((squad) => stored.some((row) => row.squadId === squad.id)).sort((left, right) => left.name.localeCompare(right.name));
   const squadById = new Map(squads.map((squad) => [squad.id, squad]));
-  const tallies = tallyChampionship(squads.map((squad) => squad.id), finishes);
-  const ranked = stored === null ? rankChampionshipTallies(tallies) : withClosedPlaces(rankChampionshipTallies(tallies), stored);
+  const ranked = stored === null
+    ? rankChampionshipYear(leagueSquads, finishes)
+    : withClosedPlaces(rankChampionshipTallies(tallyChampionship(squads.map((squad) => squad.id), finishes)), stored);
   const isOver = year.closed !== null;
   // A year that is over is final, as a crowned cup is: no movement.
   const before = isOver ? null : positionsBeforeLatest(squads.map((squad) => squad.id), finishes);

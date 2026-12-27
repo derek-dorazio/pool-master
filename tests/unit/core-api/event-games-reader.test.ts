@@ -5,8 +5,10 @@
 import { expect } from '@jest/globals';
 import {
   gameScoreOf,
+  HomeAway,
   matchScoreOf,
   MatchStatus,
+  ProviderCode,
   SlotKind,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchSchedule,
@@ -65,9 +67,27 @@ function reader() {
         reads.push(`slotShapes:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId)).map(shapeOf);
       },
+      findShapesBySportEvents: async (sportEventIds) => {
+        reads.push(`eventShapes:${sportEventIds.join(',')}`);
+        return STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(shapeOf);
+      },
       findGameLocks: async (gameIds) => {
         reads.push(`locks:${gameIds.join(',')}`);
         return STORED.flatMap((match) => match.games).filter((game) => gameIds.includes(game.id)).map((game) => ({ id: game.id, locksAt: game.locksAt }));
+      },
+      findSchedulesBySportEvents: async (sportEventIds) => {
+        reads.push(`schedules:${sportEventIds.join(',')}`);
+        return STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(scheduleOf);
+      },
+    },
+    games: {
+      findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
+        reads.push(`providerIds:${sportEventId}:${providerCode}`);
+        return [{ gameId: 'game-1', externalId: 'feed-1' }];
+      },
+      findProviderIdsHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
+        reads.push(`elsewhere:${sportEventId}:${providerCode}:${externalIds.join(',')}`);
+        return externalIds.filter((id) => id === 'feed-moved');
       },
     },
   });
@@ -115,6 +135,16 @@ describe('EventGamesReader', () => {
     expect(reads).toEqual(['slotShapes:event-1,event-2:season-wild-card']);
   });
 
+  it('hands a rule over an event\'s whole bracket every match of the events asked about, from one read, with no Game on them', async () => {
+    const { games, reads } = reader();
+
+    const shapes = await games.eventShapes(['event-1']);
+
+    expect(shapes.map((match) => match.id)).toEqual(STORED.filter((match) => match.sportEventId === 'event-1').map((match) => match.id));
+    expect(shapes.some((match) => 'games' in match)).toBe(false);
+    expect(reads).toEqual(['eventShapes:event-1']);
+  });
+
   it('answers when each named Game locks, and leaves out a Game that is not found', async () => {
     const { games, reads } = reader();
     const game = expectDefined(WON.games.at(0));
@@ -125,6 +155,31 @@ describe('EventGamesReader', () => {
     expect(reads).toEqual([`locks:${game.id},no-such-game`]);
   });
 
+  it('hands out an event\'s matches with each Game\'s kickoff and home and away, from one read, with no result on a Game', async () => {
+    const { games, reads } = reader();
+
+    const [first] = await games.gameSchedules(['event-1']);
+
+    const game = expectDefined(first.games.at(0));
+    expect([game.scheduledDate, game.sides.map((side) => side.homeAway)]).toEqual([expectDefined(WON.games.at(0)).scheduledDate, [HomeAway.AWAY, HomeAway.HOME]]);
+    expect('sideResults' in game).toBe(false);
+    expect(reads).toEqual(['schedules:event-1']);
+  });
+
+  it('names the provider\'s id of each Game of the event that holds one', async () => {
+    const { games, reads } = reader();
+
+    await expect(games.gameProviderIds('event-1', ProviderCode.BALLDONTLIE)).resolves.toEqual([{ gameId: 'game-1', externalId: 'feed-1' }]);
+    expect(reads).toEqual(['providerIds:event-1:BALLDONTLIE']);
+  });
+
+  it('names which provider game ids another event holds, and reads nothing when asked about none', async () => {
+    const { games, reads } = reader();
+
+    expect([...await games.providerIdsHeldElsewhere('event-1', ProviderCode.BALLDONTLIE, ['feed-moved', 'feed-new'])]).toEqual(['feed-moved']);
+    expect((await games.providerIdsHeldElsewhere('event-1', ProviderCode.BALLDONTLIE, [])).size).toBe(0);
+    expect(reads).toEqual(['elsewhere:event-1:BALLDONTLIE:feed-moved,feed-new']);
+  });
 });
 
 describe('a match read as its shape or its schedule', () => {

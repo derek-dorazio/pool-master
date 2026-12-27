@@ -5,7 +5,7 @@
  * end, and it finished when the last of them did. A weather delay that carries a round into the
  * next morning simply finishes it then.
  */
-import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
+import type { RoundProgressRow } from '@poolmaster/shared/db';
 import { scoredRoundsOf, type ScoredRound } from './scored-rounds';
 import { isOutOfEvent, isRoundFinished } from './unplayed-rounds';
 
@@ -19,7 +19,7 @@ export interface FinishedRound {
  * round finished when its Game was completed, else when the last score was written: an admin
  * entering a final score need not stamp a time. `holes` is the event's `holesPerRound`.
  */
-export function lastFinishedRound(field: readonly SportEventParticipantView[], holes: number | null): FinishedRound | null {
+export function lastFinishedRound(field: readonly RoundProgressRow[], holes: number | null): FinishedRound | null {
   const playing = field.filter((row) => !isOutOfEvent(row));
   const roundsByRow = new Map(playing.map((row) => [row.entry.id, scoredRoundsOf(row)]));
   const roundNumbers = [...new Set([...roundsByRow.values()].flatMap((rounds) => rounds.map((round) => round.roundNumber)))]

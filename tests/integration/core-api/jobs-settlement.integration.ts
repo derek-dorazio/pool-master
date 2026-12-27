@@ -21,7 +21,7 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEventFieldCache, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
+import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { correctResult, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -103,7 +103,7 @@ describe('CLOSE_RESETTLED_SLOT_FINDINGS job', () => {
 describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
   /** The live standings over `email`, each job's handler in its job's scope (#3414). */
   function liveStandingsOver(email: EmailService, readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })) {
-    return calledVia(createLiveStandings(integrationAdapters(), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(),
+    return calledVia(createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),
       email,
       jobs: integrationBackgroundJobs().queue,
       readConfig,

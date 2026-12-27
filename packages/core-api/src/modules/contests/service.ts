@@ -25,6 +25,7 @@ import type {
   ContestEntryEdit,
   ContestEntryWithSquad,
   SportEventParticipantRepository,
+  SportEventParticipantView,
   LeagueMembershipRepository,
   LeagueRepository,
   SportLeagueParticipantRepository,
@@ -144,7 +145,9 @@ import {
 } from './contest-leaderboard-calculator';
 import {
   loadContestScoringConfiguration,
-  loadEventField,
+  loadLeaderboardField,
+  loadScoredMatches,
+  loadScoringField,
   loadEventPicks,
   rankContestEvent,
   scoreContestField,
@@ -168,7 +171,7 @@ import {
   type SlotPickWindow,
 } from './entry-window';
 import type { EventGamesReads } from '../events/event-games-reader';
-import type { EventFieldReads, SportEventParticipantView } from '../events/sport-event-participant-service';
+import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
 import { entryLineup, lineupValueShown } from './entry-lineup';
@@ -202,8 +205,8 @@ export interface EntrySubmittedReceiptInput {
   configuration: ContestConfiguration | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
   salaryCap: number | null;
-  /** The event's effective valuations: each pick's tier label and price. */
-  valuations: readonly ParticipantValuationView[];
+  /** The picks' rows' tier number and price on the set (at least every pick's): each pick's tier label and price. */
+  valuations: readonly Pick<ParticipantValuationView, 'sportEventParticipantId' | 'tierNumber' | 'price'>[];
   /** The active memberships of the entries' squads, in join order: who gets each receipt. */
   squadMemberships: readonly SquadMembership[];
   /**
@@ -245,7 +248,7 @@ export interface ContestServiceDeps {
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findResultsBySportEvent'>;
   /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964). */
   eventGames: Pick<EventGamesReads, 'slotShapes' | 'gameLocks'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -262,7 +265,7 @@ export interface ContestServiceDeps {
   sportEvents: SportEventRepository;
   /** An event's sport league, named on an entry receipt. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  eventParticipants: EventFieldReads;
+  eventField: LeaderboardFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
@@ -954,11 +957,7 @@ export class ContestService {
         const shownEvent = shownSlot === DEFAULT_BOARD ? undefined : eventOfCoveredSlot(contest, shownSlot);
         // A slot no longer covered has no board.
         if (shownEvent === null) throw eventNotInContest();
-        const { leaderboard, validUntil } = await this.boardOf(
-          contest,
-          shownEvent,
-          (sportEventId) => loadEventField(this.deps, contest, sportEventId),
-        );
+        const { leaderboard, validUntil } = await this.boardOf(contest, shownEvent);
         return { board: { kind, board: toContestLeaderboardResponse(leaderboard) }, validUntil };
       }
       case LeaderboardKind.BRACKET:
@@ -981,13 +980,12 @@ export class ContestService {
    * reports a board older than the scores that queued it.
    */
   async leaderboardOf(contest: Contest, requestedSportEventId?: string): Promise<ContestLeaderboardModel> {
-    return (await this.boardOf(contest, requestedSportEventId, (sportEventId) => loadEventField(this.deps, contest, sportEventId))).leaderboard;
+    return (await this.boardOf(contest, requestedSportEventId)).leaderboard;
   }
 
   private async boardOf(
     contest: Contest,
     requestedSportEventId: string | undefined,
-    readField: (sportEventId: string) => Promise<SportEventParticipantView[]>,
   ): Promise<{ leaderboard: ContestLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
     const now = this.now();
@@ -1065,7 +1063,7 @@ export class ContestService {
     const resultsByEntry = new Map<string, ContestEntryEventResultRow[]>();
     const entriesById = new Map<string, ContestLeaderboardEntryInput>();
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
-    let shown!: { field: SportEventParticipantView[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
+    let shown!: { field: SportEventParticipantView[]; matches: SportEventRoundMatchResults[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
     for (const event of revealed) {
       const entries = submittedLeaderboardEntries(contestEntries, { sportEventId: event.id, entrySlotId: entryOnlySlotOf(contest) }, picks.inField);
       for (const entry of entries) entriesById.set(entry.id, entry);
@@ -1073,15 +1071,17 @@ export class ContestService {
       const isShown = event.id === shownEvent.id;
       let rows: ContestEntryStandingRow[] | null = null;
       if (isShown || (settled.length === 0 && event.status !== SportEventStatus.CANCELLED)) {
-        const field = await readField(event.id);
-        const fieldScores = await scoreContestField(this.deps, { contestId, sportEventId: event.id, field, event, scoring: scoring.scoring, coverage: scoring.coverage });
+        // The board lists the shown event's rows; any other event is scored alone.
+        const shownField = isShown ? loadLeaderboardField(this.deps, contest, event.id) : null;
+        const [field, matches] = await Promise.all([shownField ?? loadScoringField(this.deps, contest, event.id), loadScoredMatches(this.deps, event, scoring.scoring)]);
+        const fieldScores = await scoreContestField(this.deps, { contestId, sportEventId: event.id, field, matches, event, scoring: scoring.scoring, coverage: scoring.coverage });
         const { rows: rankedRows, scores } = rankContestEvent({ field, scores: fieldScores, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null });
         rows = rankedRows;
         if (settled.length > 0) {
           rows = applySettledContestStandings(rows, settled.map(toSettledStanding));
         }
-        if (isShown) {
-          shown = { field, rows, asOf: settled.at(0)?.asOf ?? latestAsOf(scores) };
+        if (shownField !== null) {
+          shown = { field: await shownField, matches, rows, asOf: settled.at(0)?.asOf ?? latestAsOf(scores) };
         }
       }
       // A cancelled event counts for nothing (#743): its picks still show, but no result of it
@@ -1138,7 +1138,7 @@ export class ContestService {
     // A whole-Season entry's teams with no row in the shown event's field (#2971): listed beside
     // its picks, scoring nothing there, and out once that field is known to be whole.
     const outsideShownField = picks.outsideField.get(shownEvent.id);
-    const noRowIsOut = isOutWithNoFieldRow(shown.field, shownEvent);
+    const noRowIsOut = isOutWithNoFieldRow(shown.field, shown.matches, shownEvent);
     const leaderboardEntries: ContestLeaderboardEntryRow[] = totals.map((total) => {
       const shownRow = shownRows.get(total.entryId);
       return {

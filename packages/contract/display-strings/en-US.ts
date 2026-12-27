@@ -1310,6 +1310,10 @@ export const enUS = {
       NOT_FINAL: 'Not final',
       AFTER_CROWNING: 'After crowning',
     },
+    ClosedYearFinishOutcome: {
+      PLACED: 'Placed',
+      ENTERED_NOT_PLACED: 'Not placed',
+    },
     ContestResultCount: {
       COUNTED: 'Counted',
       NOT_COUNTED: 'Not counted',

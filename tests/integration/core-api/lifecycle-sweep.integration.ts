@@ -43,9 +43,11 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventFieldCache, integrationEventPages, integrationLockTimes, integrationOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventFieldCache, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
+import { expectSameStatementCount } from '../query-scaling';
+import { CommissionerNoticesDue } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-due';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -136,7 +138,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
   const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, readConfig, appBaseUrl, logger });
-  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
+  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationNoticeOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
   const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger });
   const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl, logger, planEntitlements });
   const plans = new LeaguePlanService({ now: () => now, leagues: integrationAdapters(prisma).leagues, planEntitlements, logger });
@@ -200,7 +202,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     await runner.drain();
   };
   // Live standings have no sweep (#2849): the job a results write queued tells a contest its standings.
-  const liveStandings = calledVia(createLiveStandings(integrationAdapters(prisma), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements }), viaJobHandler);
+  const liveStandings = calledVia(createLiveStandings(integrationAdapters(prisma), { leaderboards: integrationContestService(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, planEntitlements }), viaJobHandler);
   return { sweep, logger, liveStandings, draftEventNotices };
 }
 
@@ -595,7 +597,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
     // Called as its job handler calls it, so the jobs it asks for know what started them.
     const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), {
-      offerings: integrationOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
+      offerings: integrationNoticeOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
     }), viaJobHandler);
     // The page starts at this league: the one before it in id order is the page before's last.
     const before = await getPrisma().league.findFirst({ where: { id: { lt: league.id } }, orderBy: { id: 'desc' }, select: { id: true } });
@@ -607,5 +609,55 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
 
     expect(jobsOf(first).filter((job) => job.type === 'LEAGUE_COMMISSIONER_NOTICES').map((job) => job.payload)).toContainEqual({ leagueId: league.id });
     expect(jobsOf(second)).toEqual(jobsOf(first));
+  });
+
+  it('finds the slot sets due C1 in the same statements for 2 sport leagues with a default setup coming up as for 20 (#3955)', async () => {
+    const prisma = getAppPrisma();
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const adapters = integrationAdapters(prisma);
+    const due = new CommissionerNoticesDue({
+      sportEvents: adapters.sportEvents,
+      contests: adapters.contests,
+      configurations: adapters.contestConfigurations,
+      matches: adapters.sportEventRoundMatches,
+      leagues: adapters.leagues,
+      favorites: adapters.leagueFavoriteSportLeagues,
+      offerings: integrationNoticeOfferings(prisma),
+      readConfig,
+      email,
+    });
+    await seedLeagueWithTeams(0);
+
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        // Each its own sport league's event, coming up in 8.5 days, with that league's default setup on it.
+        for (let index = 0; index < rows; index += 1) await offerDefaultSetup((await seedEventWithField(2, { startsInDays: 8.5, ownSportLeague: true })).event);
+        return new Date();
+      },
+      call: (now) => asJobUnit(() => due.eventNotices(due.runFor(now, null))),
+      rowsShown: (sends) => sends.length,
+    });
+  });
+
+  it('builds the offerings of only the default setups starting within the notices\' two weeks: an event further out is never read, though its default setup is offered, and the league is still queued its job for the event coming up (#3955)', async () => {
+    const { league } = await seedLeagueWithTeams(0);
+    const comingUp = await seedEventWithField(2, { startsInDays: 8.5, ownSportLeague: true });
+    await offerDefaultSetup(comingUp.event);
+    const later = await seedEventWithField(2, { startsInDays: 40, ownSportLeague: true });
+    await offerDefaultSetup(later.event);
+    const prisma = getAppPrisma();
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const jobs = integrationBackgroundJobs(prisma);
+    const sweeps = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger: fakeLogger() });
+    const queuedSince = new Date();
+
+    const { statements } = await recordStatements(() => asJobUnit(() => sweeps[DueNotificationKind.COMMISSIONER_NOTICES].queueDue(new Date())));
+
+    expect(statements.some((statement) => statement.params.includes(comingUp.event.id))).toBe(true);
+    expect(statements.filter((statement) => statement.params.includes(later.event.id))).toEqual([]);
+    const queued = await getPrisma().backgroundJob.findMany({ where: { createdAt: { gte: queuedSince }, type: 'LEAGUE_COMMISSIONER_NOTICES' }, select: { payload: true } });
+    expect(queued.map(({ payload }) => payload)).toContainEqual({ leagueId: league.id });
   });
 });

@@ -4,14 +4,9 @@
 
 import type { Prisma } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES, soleItem } from '@poolmaster/shared/domain';
-import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
-import { TEMPLATE_COVERAGE_MODE_SELECT } from './prisma-contest-repository';
-import { eventNameIn, eventNamesOf } from './event-names';
+import { contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
-
-/** A slot definition with what puts it in play order. */
-const TROPHY_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: true, weekNumber: true, awardsTrophy: true, ...SLOT_PLACE_SELECT } as const;
 
 const FINISH_SELECT = {
   leagueId: true,
@@ -182,54 +177,20 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     const rows = await this.prisma.contest.findMany({
       // A contest with no template gives no trophy.
       where: { leagueId, status: ContestStatus.COMPLETED, configuration: { isNot: null } },
-      select: {
-        id: true,
-        contestType: true,
-        endsAt: true,
-        configuration: { select: { template: { select: { id: true, name: true, ...TEMPLATE_COVERAGE_MODE_SELECT } } } },
-        sportLeagueSeason: { select: { id: true, name: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { name: true } } } },
-        seasonSlots: {
-          select: {
-            seasonSlot: {
-              select: {
-                definition: { select: TROPHY_DEFINITION_SELECT },
-                eventSlot: { select: { sportEvent: { select: { id: true, name: true } } } },
-              },
-            },
-          },
-        },
-      },
+      select: { ...TROPHY_CONTEST_PARTS_SELECT, endsAt: true },
     });
-    // Each Season's previous one in its sport league: the next lower championship year.
-    const seasons = rows.length === 0 ? [] : await this.prisma.sportLeagueSeason.findMany({
-      where: { sportLeagueId: { in: [...new Set(rows.map((row) => row.sportLeagueSeason.sportLeagueId))] } },
-      select: { id: true, sportLeagueId: true, championshipYear: true },
-    });
-    const previousSeason = previousSeasonIds(seasons);
-    const names = await eventNamesOf(this.prisma, rows.flatMap((row) => row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))));
+    const parts = await trophyContestPartsOf(this.prisma, rows);
     return rows.flatMap((row): TrophyContest[] => {
-      const template = row.configuration?.template;
-      if (template === undefined) return [];
-      const definitions = [...new Map(row.seasonSlots.map(({ seasonSlot }) => [seasonSlot.definition.id, seasonSlot.definition])).values()]
-        .map((definition) => ({ ...definition, ...slotPlaceOf(definition) }))
-        .sort(compareCoveredSlots);
-      const events = [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))
-        .map((event) => [event.id, event])).values()];
-      // The contest's event, named only when it covers exactly one.
-      const onlyEvent = soleItem(events);
-      const season = row.sportLeagueSeason;
+      const part = parts.get(row.id);
+      if (part === undefined || part.template === null) return [];
+      const { template, ...rest } = part;
       return [{
         id: row.id,
         templateId: template.id,
         templateName: template.name,
         coverageMode: template.coverageMode,
         contestType: row.contestType,
-        slotDefinitions: definitions.map((definition) => ({ id: definition.id, name: definition.name, awardsTrophy: definition.awardsTrophy })),
-        event: onlyEvent === undefined ? null : eventNameIn(names, onlyEvent.id),
-        sportLeagueId: season.sportLeagueId,
-        sportLeagueName: season.sportLeague.name,
-        season: { id: season.id, name: season.name, championshipYear: season.championshipYear },
-        previousSeasonId: previousSeason.get(season.id) ?? null,
+        ...rest,
         completedAt: row.endsAt,
       }];
     });

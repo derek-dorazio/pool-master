@@ -25,6 +25,7 @@ import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-a
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
+import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SelectionPickResult, SelectionView } from '../../../packages/core-api/src/modules/selections/types';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
@@ -359,8 +360,6 @@ describe('selection handlers', () => {
   };
   const service = {
     getSelectionState: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
-    selectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
-    unselectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
     submitEntry: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
     runDraw: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
   };
@@ -369,7 +368,11 @@ describe('selection handlers', () => {
     saveGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
     submitGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
   };
-  const handlers = createSelectionHandlers(stubInstance(SelectionService, service), stubInstance(PredictionService, predictions));
+  const pickChanges = {
+    selectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
+    unselectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
+  };
+  const handlers = createSelectionHandlers(stubInstance(SelectionService, service), stubInstance(EntryPickChangeService, pickChanges), stubInstance(PredictionService, predictions));
   const entryEvent = { contestId: 'c1', entryId: 'e1', contestSeasonSlotId: 'slot-1' };
 
   it('reads the room for a signed-out caller with no actor, and for a root admin as one', async () => {
@@ -392,8 +395,8 @@ describe('selection handlers', () => {
     await callHandler(handlers.unselectContestPick, stubRequest({ params }));
 
     expect(picked.body).toEqual({ contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', picks: [], lineupSummary: null });
-    expect(service.selectPick).toHaveBeenCalledWith({ ...params, actorUserId: 'user-1' });
-    expect(service.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
+    expect(pickChanges.selectPick).toHaveBeenCalledWith({ ...params, actorUserId: 'user-1' });
+    expect(pickChanges.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
   });
 
   it('submits an entry\'s slot and runs a draw as the caller, answering with the room', async () => {

@@ -26,7 +26,7 @@ import {
   isInField,
   soleItem,
 } from '@poolmaster/shared/domain';
-import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
+import type { RoundProgressRow, ScoringFieldRow } from '@poolmaster/shared/db';
 import { scoredRoundsOf, type ScoredRound } from './scored-rounds';
 
 /**
@@ -81,7 +81,7 @@ export function isRoundFinished(round: ScoredRound, holes: number | null): boole
  * Whether a golfer is out of the event: their field row is not active, or they withdrew or were
  * cut.
  */
-export function isOutOfEvent(row: SportEventParticipantView): boolean {
+export function isOutOfEvent(row: RoundProgressRow): boolean {
   const status = row.standing?.status;
   return (
     !isInField(row.entry) ||
@@ -107,7 +107,7 @@ export interface UnplayedRoundContext {
 
 /** What scoring needs to fill a golfer's unplayed rounds; built once per event. */
 export function buildUnplayedRoundContext(
-  field: readonly SportEventParticipantView[],
+  field: readonly ScoringFieldRow[],
   event: UnplayedRoundScoringEvent,
   unplayedRoundToPar: number,
 ): UnplayedRoundContext {
@@ -145,7 +145,7 @@ export function buildUnplayedRoundContext(
  * A golfer's contest score with unplayed rounds filled by the contest's rule; the one computation.
  */
 export function scoreGolferForContest(
-  row: SportEventParticipantView,
+  row: ScoringFieldRow,
   context: UnplayedRoundContext,
 ): GolfContestScore {
   const scoreUnplayed = (roundNumbers: readonly number[]) => ({

@@ -13,7 +13,7 @@ import {
   formatContestTypeName,
   compareSlotStarts,
   resolveCoveredSeasonSlots,
-  type ContestConfigTemplate,
+  type OfferedTemplate,
   type ContestOpeningReason,
   type ContestType,
   type CoverableSeasonSlot,
@@ -168,7 +168,7 @@ function latest(dates: readonly (Date | null)[]): Date | null {
 }
 
 /** The Season slots a template lists, as coverage resolves them, placed by the template's slot. */
-function coverableSlots(template: ContestConfigTemplate, seasonSlots: readonly OfferableSeasonSlot[]): CoverableSeasonSlot[] {
+function coverableSlots(template: OfferedTemplate, seasonSlots: readonly OfferableSeasonSlot[]): CoverableSeasonSlot[] {
   const places = new Map(template.slots.map((slot) => [slot.id, slot]));
   return seasonSlots.flatMap((row) => {
     const place = places.get(row.slot.slotDefinitionId);
@@ -205,7 +205,7 @@ export function withTeams(offerings: readonly EventLevelOffering[], teamsBySlot:
  * offerings reader adds the teams (`withTeams`) and the event checks.
  */
 export function eventLevelOfferingsOf(
-  templates: readonly ContestConfigTemplate[],
+  templates: readonly OfferedTemplate[],
   seasonSlots: readonly OfferableSeasonSlot[],
   events: ReadonlyMap<string, OfferableEvent>,
   now: Date,
@@ -278,7 +278,7 @@ export interface OfferingEventChecks {
 }
 
 /** The events to ask the bracket, knockout and week-by-week games checks of, for the offerings of the templates. */
-export function offeringEventChecks(offerings: readonly ContestOffering[], templates: readonly ContestConfigTemplate[]): OfferingEventChecks {
+export function offeringEventChecks(offerings: readonly ContestOffering[], templates: readonly OfferedTemplate[]): OfferingEventChecks {
   const scoringOf = new Map(templates.map((template) => [template.id, template.scoring]));
   const eventsWhere = (asks: (offering: ContestOffering) => boolean) => [...new Set(offerings.filter(asks).map((offering) => offering.sportEventId))];
   return {
@@ -302,7 +302,7 @@ export function offeringEventChecks(offerings: readonly ContestOffering[], templ
  */
 export function offeringsCheckedAgainstEvents(
   offerings: readonly ContestOffering[],
-  templates: readonly ContestConfigTemplate[],
+  templates: readonly OfferedTemplate[],
   bracketProblems: ReadonlyMap<string, string | null>,
   knockoutProblems: ReadonlyMap<string, string | null>,
   eventGames: ReadonlyMap<string, EventGames>,

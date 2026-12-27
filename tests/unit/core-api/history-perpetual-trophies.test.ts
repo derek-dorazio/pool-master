@@ -3,8 +3,8 @@
  * Season, keyed by its template (and, for a one-slot setup, the slot definitions it covers), with
  * a plate per Season naming its winners.
  */
-import { ContestType, TemplateCoverageMode, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
-import { buildPerpetualTrophies, trophyKeyOf } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
+import { ContestType, TemplateCoverageMode, trophyKeyOf, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { buildPerpetualTrophies } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { buildTrophyContest as contest } from '../../support/in-memory-championship';
 
 function win(contestId: string, squadId: string, place = 1): SettledContestSquadFinish {

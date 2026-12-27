@@ -180,7 +180,7 @@ import { UpcomingStartsService } from '../modules/ingestion/upcoming-starts-serv
 import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion/findings/mapped-participant-findings-job';
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
-import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../modules/contest-management/wiring';
+import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
 import type { ContestEventListing } from '../modules/contest-management/event-list';
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
@@ -243,6 +243,7 @@ import {
   buildUnplacedGamesRead,
   buildSeasonSlotWindowService,
   buildSelectionService,
+  buildEntryPickChangeService,
   buildSlotResettleService,
   buildSlotStatusService,
   buildAdminSlotStatusService,
@@ -339,7 +340,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
-  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache });
+  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -418,7 +419,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
-  const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService, fieldCache: eventFieldCache });
+  const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
   const eventLifecycleService = createEventLifecycleService(adapters, {
     now: now,
     domainEvents,
@@ -483,7 +484,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, standings: championshipService, domainEvents, logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, championshipProfiles: adapters.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
   const cupService = new CupService({
     now: now,
@@ -574,12 +575,21 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
+  // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
+  const pickWrites = buildContestEntryPickService(adapters, app.log);
   const selectionService = buildSelectionService(adapters, {
     now,
-    // The one pick-write path (plans/117 §7.1); B4b moves its Prisma reads behind a port.
-    pickWrites: buildContestEntryPickService(adapters, app.log),
+    pickWrites,
     tiers,
     entryReceipts: contestService,
+    domainEvents,
+    logger: app.log,
+  });
+  // Saving one pick (#3973): its own service, reading one entry and the event's pick sheet.
+  const entryPickChangeService = buildEntryPickChangeService(adapters, {
+    now,
+    pickWrites,
+    tiers,
     domainEvents,
     logger: app.log,
   });
@@ -605,10 +615,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
   const planPreviewNotices = createPlanPreviewNotices(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
-  const offeringsReader = createContestOfferingsReader(adapters);
+  const offeringsReader = createNoticeOfferingsReader(adapters);
   const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
-  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService, fieldCache: eventFieldCache });
+  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
   // Each draft event's warning runs as its own job (#2917).
   const draftEventNotices = createDraftEventNotices(adapters, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
@@ -1288,6 +1298,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(selectionsModule, {
     prefix: '/api/v1/selections',
     selectionService,
+    entryPickChangeService,
     predictionService,
     squaresService,
     contests: adapters.contests,

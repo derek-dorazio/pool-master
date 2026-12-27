@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { getGamePicksQueryKey, listEventParticipantsQueryKey, type GamePicksResponse } from '@/lib/api';
+import { getGamePicksQueryKey, listEventFieldTeamsQueryKey, type GamePicksResponse } from '@/lib/api';
 import { useSurvivorEntryPick } from './survivor-entry-pick';
-import { NFL_TEAMS, pickEmEventFieldFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
+import { NFL_TEAMS, eventFieldTeamsFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 
 const CONTEST = { id: 'contest-1', status: 'OPEN' as const };
 /** The week the list shows: its covered slot's entry slot and event. */
@@ -15,7 +15,7 @@ function pickOf(picks: GamePicksResponse | undefined, options: { field?: boolean
   const slot = 'slot' in options ? (options.slot ?? null) : WEEK_1;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   if (picks) queryClient.setQueryData(getGamePicksQueryKey({ path: { contestId: CONTEST.id, entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' } }), picks);
-  if (options.field ?? true) queryClient.setQueryData(listEventParticipantsQueryKey({ path: { eventId: 'week-1' } }), { participants: pickEmEventFieldFixture('week-1') });
+  if (options.field ?? true) queryClient.setQueryData(listEventFieldTeamsQueryKey({ path: { eventId: 'week-1' } }), { teams: eventFieldTeamsFixture() });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   return renderHook(() => useSurvivorEntryPick(CONTEST, 'entry-1', slot, options.enabled ?? true), { wrapper }).result.current;
 }

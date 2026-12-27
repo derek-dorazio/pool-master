@@ -8,14 +8,18 @@ import type {
   ChampionshipYearState,
   ClosedChampionshipYear,
   LeagueChampionshipYearKey,
+  LeagueChampionshipYearCloseResult,
+  LeagueChampionshipYearRecord,
   LeagueChampionshipYearRepository,
-  LeagueChampionshipYearStandingRow,
+  YearCloseContest,
+  YearCloseSquad,
 } from '@poolmaster/shared/db';
 import { type BackgroundJobRequest, type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
+import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** A Season slot still to play: neither finished nor called off. */
@@ -136,25 +140,91 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     };
   }
 
-  async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[], jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
-    // The league's profiles as they stand are frozen with the close (#2035), read in the same
-    // transaction so a settings save can't slip between the read and the write. The unique key
-    // lets one close through; a year closed already keeps its first close and its standings
-    // (#2666), which are written only with the close that made the row.
-    return this.prisma.$transaction(async (tx) => {
-      const league = await tx.league.findUniqueOrThrow({ where: { id: leagueId }, select: { platformPointsProfileId: true, platformChampionshipProfileId: true } });
+  async readCloseSquads(leagueId: string): Promise<YearCloseSquad[]> {
+    return this.prisma.squad.findMany({ where: { leagueId }, orderBy: { id: 'asc' }, select: { id: true, name: true, status: true } });
+  }
+
+  async readCloseContests({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<YearCloseContest[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: { leagueId, championshipYear, status: ContestStatus.COMPLETED },
+      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      select: {
+        ...TROPHY_CONTEST_PARTS_SELECT,
+        name: true,
+        endsAt: true,
+        settledAt: true,
+        entries: { select: { squadId: true } },
+        squadFinishes: { select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true }, orderBy: [{ place: 'asc' }, { squadId: 'asc' }] },
+      },
+    });
+    const parts = await trophyContestPartsOf(this.prisma, rows);
+    return rows.map((row): YearCloseContest => {
+      // A contest is completed by settlement, which sets the time: one without it is a broken row.
+      if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
+      const part = parts.get(row.id);
+      if (part === undefined) throw new Error(`Contest ${row.id} has no trophy parts.`);
+      const { season, ...rest } = part;
+      return {
+        id: row.id,
+        name: row.name,
+        contestType: row.contestType,
+        ...rest,
+        season: { id: season.id, name: season.name },
+        endedAt: row.endsAt,
+        settledAt: row.settledAt,
+        entryCount: row.entries.length,
+        enteredSquadIds: [...new Set(row.entries.map((entry) => entry.squadId))],
+        finishes: row.squadFinishes,
+      };
+    });
+  }
+
+  async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<LeagueChampionshipYearCloseResult> {
+    // The league's profiles are read in the same transaction as the write (#2035): the record is
+    // written only while they are still the ones it was scored on, so the frozen ids and the
+    // frozen points never disagree; the championship's name is copied from the same read (#3971).
+    // The unique key lets one close through; a year closed already
+    // keeps its first close and its record (#2666, #3971), written only with the close that made
+    // the row. Each table is one multi-row insert, however many contests and squads.
+    return this.prisma.$transaction(async (tx): Promise<LeagueChampionshipYearCloseResult> => {
+      const league = await tx.league.findUniqueOrThrow({ where: { id: leagueId }, select: { platformPointsProfileId: true, platformChampionshipProfileId: true, cupName: true } });
+      if (league.platformPointsProfileId !== record.platformPointsProfileId || league.platformChampionshipProfileId !== record.platformChampionshipProfileId) {
+        return 'profilesChanged';
+      }
       const { count } = await tx.leagueChampionshipYear.createMany({
         data: [{ leagueId, championshipYear, closedAt, ...league }],
         skipDuplicates: true,
       });
-      if (count !== 1) return false;
-      if (standings.length > 0) {
-        const closed = await tx.leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
-        await tx.leagueChampionshipYearStanding.createMany({ data: standings.map((row) => ({ leagueChampionshipYearId: closed.id, ...row })) });
+      if (count !== 1) return 'alreadyClosed';
+      const closed = await tx.leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
+      if (record.standings.length > 0) {
+        await tx.leagueChampionshipYearStanding.createMany({ data: record.standings.map((row) => ({ leagueChampionshipYearId: closed.id, ...row })) });
+      }
+      if (record.contests.length > 0) {
+        const written = await tx.leagueChampionshipYearContest.createManyAndReturn({
+          data: record.contests.map(({ finishes: _finishes, trophySlotDefinitionIds: _slots, ...contest }) => ({ leagueChampionshipYearId: closed.id, ...contest })),
+          select: { id: true, contestId: true },
+        });
+        const rowIdOf = new Map(written.map((row) => [row.contestId, row.id]));
+        const rowIdFor = (contestId: string): string => {
+          const id = rowIdOf.get(contestId);
+          if (id === undefined) throw new Error(`The closed year's row for contest ${contestId} was not written.`);
+          return id;
+        };
+        const trophySlots = record.contests.flatMap((contest) => contest.trophySlotDefinitionIds.map((sportLeagueCompetitionSlotId) => ({
+          leagueChampionshipYearContestId: rowIdFor(contest.contestId),
+          sportLeagueCompetitionSlotId,
+        })));
+        if (trophySlots.length > 0) await tx.leagueChampionshipYearContestTrophySlot.createMany({ data: trophySlots });
+        const finishes = record.contests.flatMap((contest) => contest.finishes.map((finish) => ({
+          leagueChampionshipYearContestId: rowIdFor(contest.contestId),
+          ...finish,
+        })));
+        if (finishes.length > 0) await tx.leagueChampionshipYearContestFinish.createMany({ data: finishes });
       }
       // The close's follow-ups (its year in review) land with it, and only with the close that made the row.
       await insertBackgroundJobs(tx, jobs);
-      return true;
+      return 'closed';
     });
   }
 }

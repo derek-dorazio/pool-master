@@ -22,7 +22,7 @@ const {
   getEventBracketMock,
   getGamePicksMock,
   getLeagueMock,
-  listEventParticipantsMock,
+  listEventFieldTeamsMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
@@ -34,7 +34,7 @@ const {
     getEventBracketMock: vi.fn(),
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
-    listEventParticipantsMock: vi.fn(),
+    listEventFieldTeamsMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -48,7 +48,7 @@ bindApiMocks({
   getEventBracket: getEventBracketMock,
   getGamePicks: getGamePicksMock,
   getLeague: getLeagueMock,
-  listEventParticipants: listEventParticipantsMock,
+  listEventFieldTeams: listEventFieldTeamsMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -117,7 +117,7 @@ function primeMocks(board = pickEmLeaderboardFixture()) {
 
 describe('Pick\'em contest leaderboard', () => {
   afterEach(() => {
-    for (const mock of [getPickEmLeaderboardMock, getContestLeaderboardMock, getContestMock, getLeagueMock, getEventBracketMock, getGamePicksMock, listEventParticipantsMock]) {
+    for (const mock of [getPickEmLeaderboardMock, getContestLeaderboardMock, getContestMock, getLeagueMock, getEventBracketMock, getGamePicksMock, listEventFieldTeamsMock]) {
       mock.mockReset();
     }
   });
@@ -205,7 +205,7 @@ describe('Pick\'em contest leaderboard', () => {
     expect(screen.queryByTestId('pick-em-leaderboard-game-week2-game-1-entry-2')).not.toBeInTheDocument();
     // The week's games, their teams and results come with the board: no event read of its own.
     expect(getEventBracketMock).not.toHaveBeenCalled();
-    expect(listEventParticipantsMock).not.toHaveBeenCalled();
+    expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
   });
 
   it('marks a postponed game of the opened entry\'s week with the gold Postponed chip, and no other game', async () => {

@@ -14,13 +14,12 @@
  * fails nothing of it is kept, and the run is marked FAILED after the rollback.
  */
 
-import type { SportLeagueRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncRunOfJob, SportLeagueRepository } from '@poolmaster/shared/db';
 import {
   syncProviderOf,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
   type BackgroundJobOutcome,
-  type ProviderSyncRun,
 } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../../background-jobs/background-job-runner';
 import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
@@ -76,7 +75,7 @@ export class EventBoxScoreSync {
   }
 
   /** The job's write, in its unit of work: what was read, and the run COMPLETED with what it wrote. */
-  private async write(read: GameBoxScoreRead, run: ProviderSyncRun, startedAt: Date): Promise<BackgroundJobOutcome> {
+  private async write(read: GameBoxScoreRead, run: ProviderSyncRunOfJob, startedAt: Date): Promise<BackgroundJobOutcome> {
     const result = await this.options.boxScores.write(read);
     if (!result.planHasStats) {
       await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, stats: {}, writeDiagnostics: emptySyncWriteDiagnostics() });

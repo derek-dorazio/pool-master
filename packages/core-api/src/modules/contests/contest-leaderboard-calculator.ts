@@ -27,11 +27,11 @@ import {
   type SportStat,
   itemAt,
 } from '@poolmaster/shared/domain';
+import type { RosterPickPool, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
 } from '../../mappers/contests.mapper';
-import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { KnockoutTeamRecord } from '../scoring-families/head-to-head/score-team';
 
 export interface ContestCountingRule {
@@ -54,6 +54,8 @@ export interface ContestScoringConfigurationRow {
   tiebreaker: ContestTiebreaker | null;
   /** How the contest scores (#2018), from its scoring configuration. */
   scoring: ContestScoring;
+  /** Which table holds its entries' roster picks (`rosterPickPoolOf`): what its settled pick results are of (#3970). */
+  rosterPickPool: RosterPickPool;
 }
 
 /** A contest entry with its picks, as the leaderboard ranks it. */
@@ -208,6 +210,8 @@ export type ContestScoringResolution =
     scoring: ContestScoringSettings;
     /** The rounds the contest covers (#2014): only their results score. */
     coverage: ContestRoundCoverage;
+    /** Which table holds its entries' roster picks (#3970), which settlement saves their results beside. */
+    rosterPickPool: RosterPickPool;
   }
   | { ok: false; reason: ContestScoringResolutionFailure };
 
@@ -225,7 +229,7 @@ export function resolveContestScoringDefinition(
     return { ok: false, reason: 'NOT_PARTICIPANT_SCORED' };
   }
   const id = scoring.scoringDefinition;
-  return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage };
+  return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage, rosterPickPool: configuration.rosterPickPool };
 }
 
 /**

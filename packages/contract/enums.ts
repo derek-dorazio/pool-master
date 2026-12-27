@@ -4161,6 +4161,22 @@ export const ContestResultCountOrder = explicitOrder<ContestResultCount>({
 });
 
 /**
+ * What a squad that entered a contest of a closed championship year got from it (#3971), as the
+ * year's close wrote it: PLACED with a place and points, or ENTERED_NOT_PLACED (a squares contest,
+ * which ranks nobody, or a squad with no ranked entry). Never a null place read two ways.
+ */
+export const ClosedYearFinishOutcome = {
+  PLACED: 'PLACED',
+  ENTERED_NOT_PLACED: 'ENTERED_NOT_PLACED',
+} as const;
+export type ClosedYearFinishOutcome = (typeof ClosedYearFinishOutcome)[keyof typeof ClosedYearFinishOutcome];
+/** The order the values are declared in. */
+export const ClosedYearFinishOutcomeOrder = explicitOrder<ClosedYearFinishOutcome>({
+  [ClosedYearFinishOutcome.PLACED]: 0,
+  [ClosedYearFinishOutcome.ENTERED_NOT_PLACED]: 1,
+});
+
+/**
  * A championship year's state (#2666): OPEN while its contests and slots still play, or it waits
  * out its settle date; SETTLED once the daily check has run every league's year end. Never reopened.
  */
