@@ -2,7 +2,7 @@ import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../s
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
-import type { ContestCreate, EmailMessageRecord, SurvivorSettledSeason, SurvivorSettledWeek } from '@poolmaster/shared/db';
+import { RosterPickPool, type ContestCreate, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -16,6 +16,7 @@ import {
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
+import { expectSameStatementCount } from '../query-scaling';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring,
@@ -1584,6 +1585,51 @@ describe('ContestEntryRepository', () => {
     expect(entry.slots.every((row) => row.submittedAt === undefined)).toBe(true);
   });
 
+  describe('PrismaContestEntryRepository.findById (#3973)', () => {
+    it('reads one entry with its slot rows and no squad name, and answers null for an unknown id', async () => {
+      const { league, squads, event } = await createLeagueAndEvent();
+      const contest = await createContest(league.id, [event.id], 'One entry', ContestStatus.ACTIVE, ContestType.PICK_EM);
+      const entry = await createEntry(contest.id, squads[0].id, 1, 'Only');
+      await submitEntryEvent(entry.id, event.id, new Date());
+
+      const found = expectDefined(await repos().entries.findById(entry.id));
+
+      expect(found).toEqual(expect.objectContaining({ id: entry.id, contestId: contest.id, squadId: squads[0].id, entryNumber: 1 }));
+      expect(found).not.toHaveProperty('squadName');
+      expect(found.slots.map((slot) => slot.status)).toEqual(['SUBMITTED']);
+      await expect(repos().entries.findById(randomUUID())).resolves.toBeNull();
+    });
+  });
+
+  describe('PrismaContestEntryRepository.findToDeal (#3973)', () => {
+    it('reads every entry of the contest with its slot rows and no squad name, leaving another contest\'s entries out', async () => {
+      const { league, squads, event } = await createLeagueAndEvent();
+      const contest = await createContest(league.id, [event.id], 'To deal', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+      const other = await createContest(league.id, [event.id], 'Other', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+      const first = await createEntry(contest.id, squads[0].id, 1, 'First');
+      const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
+      await createEntry(other.id, squads[0].id, 1, 'Elsewhere');
+
+      const dealt = await repos().entries.findToDeal(contest.id);
+
+      expect(dealt.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
+      expect(dealt.every((row) => !('squadName' in row) && row.slots.length === 1)).toBe(true);
+    });
+
+    it('reads the entries in the same statements for 2 entries and for 20', async () => {
+      await expectSameStatementCount({
+        seed: async (count) => {
+          const { league, squads, event } = await createLeagueAndEvent();
+          const contest = await createContest(league.id, [event.id], 'Deal scale', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+          for (let index = 0; index < count; index += 1) await createEntry(contest.id, expectDefined(squads[index % squads.length]).id, index + 1, `Entry ${String(index)}`);
+          return contest.id;
+        },
+        call: (contestId) => repos().entries.findToDeal(contestId),
+        rowsShown: (rows) => rows.length,
+      });
+    });
+  });
+
   describe('PrismaContestEntryRepository.findByContestWithSquad', () => {
     /** A pick'em on two events with three entries made out of number order, two submitted on the first event and one on the later one. */
     async function entriesOnTwoEvents() {
@@ -2068,22 +2114,32 @@ describe('ContestEntryPickRepository — read-only', () => {
     return { event, later, entry, first, second };
   }
 
-  it('[one-event] findByEntriesWithParticipant reads only the named event\'s picks, leaving out the other event\'s (#1196)', async () => {
+  it('[event-field] findByEntriesInEvent reads only the named event\'s field-row picks, leaving out the other event\'s, and the Season-team table holds none of them (#1196, #3973)', async () => {
     const { event, later, entry, first, second } = await seasonPicks();
 
-    const inFirst = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id });
-    const inLater = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: later.event.id });
+    const inFirst = await repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.EVENT_FIELD);
+    const inLater = await repos().picks.findByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD);
 
     expect(inFirst.map((pick) => [pick.id, pick.sportEventId])).toEqual([[first.id, event.id]]);
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
+    await expect(repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.SEASON_TEAMS)).resolves.toEqual([]);
   });
 
-  it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
+  it('findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
     const { entry, first, second } = await seasonPicks();
 
     const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
 
     expect(all.map((pick) => pick.id)).toEqual([first.id, second.id]);
+  });
+
+  it('[event-field] countByEntriesInEvent counts each entry\'s picks in the named event only, leaving an entry with none there out (#3973)', async () => {
+    const { event, later, entry } = await seasonPicks();
+    const other = await getPrisma().contestEntry.create({ data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Other' } });
+
+    await expect(repos().picks.countByEntriesInEvent([entry.id, other.id], event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([], event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map());
   });
 
   it('has no write method, so ContestEntryPickService stays the only way a pick is inserted or deleted (plans/117 §7.1)', () => {
