@@ -102,6 +102,15 @@ class InMemoryStats implements GamePlayerStatRepository {
     })));
   }
 
+  findPlayerLine(gameId: string, participantId: string): Promise<StoredGamePlayerStatRow[]> {
+    this.calls.push('findPlayerLine');
+    return Promise.resolve(this.rows.filter((row) => row.sportEventRoundMatchGameId === gameId && row.participantId === participantId));
+  }
+
+  findStats(): Promise<never> {
+    throw new Error('The writer rewrites whole Games or one player\'s line');
+  }
+
   findGameStats(gameIds: readonly string[]): Promise<StoredGamePlayerStatRow[]> {
     this.calls.push('findGameStats');
     return Promise.resolve(this.rows.filter((row) => gameIds.includes(row.sportEventRoundMatchGameId)));

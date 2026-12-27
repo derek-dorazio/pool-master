@@ -1393,7 +1393,8 @@ shared function, and every consumer reads that.
     Re-settle of the slot rewrites everything that slot saved, together). Never by a reader.
   - **What a final thing does not own is not copied into it.** An entry owns its pick's result
     and points, never the game's score, odds or spread: those are read from the event by the
-    one who needs to show them (`domain-model-concepts.md` §4 *settle*).
+    one who needs to show them (`domain-model-concepts.md` §4 *settle*, and *Not in the model*:
+    "History reads only what settlement saved").
   - **A value built from saved rows is not a break.** League records and perpetual trophies are
     worked out on read from closed years' saved rows (Derek, 2026-12-26); they read nothing
     in-season.

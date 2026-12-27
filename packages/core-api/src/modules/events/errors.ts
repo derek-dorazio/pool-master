@@ -28,3 +28,8 @@ export function isSportEventError(error: unknown): error is SportEventError {
 export function notInFieldError(sportEventId: string, rowIds: readonly string[]): SportEventError {
   return new SportEventError(`Out of sport event ${sportEventId}'s field, so not placed by hand: ${rowIds.join(', ')}.`, 'FIELD_ROW_NOT_IN_FIELD', 409);
 }
+
+/** A field row id that is no row on the event's field. */
+export function notOnFieldError(sportEventId: string, rowId: string): SportEventError {
+  return new SportEventError(`Not on sport event ${sportEventId}'s field: ${rowId}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+}

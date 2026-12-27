@@ -17,7 +17,7 @@ import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192). ingestion.dto holds the
 // provider sync submission the field refresh returns.
 import '@poolmaster/shared/dto/ingestion.dto';
-import '@poolmaster/shared/dto/events.dto';
+import { MAX_INT32 } from '@poolmaster/shared/dto/events.dto';
 import '@poolmaster/shared/dto/golf-scores.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
@@ -64,7 +64,7 @@ const GAME_PARAMS = { type: 'object', required: ['eventId', 'gameId'], propertie
 const ROUND_PARAMS = {
   type: 'object',
   required: ['eventId', 'roundNumber'],
-  properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 } },
+  properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 } },
 };
 const NO_CONTENT = { 204: { type: 'null' } };
 
@@ -131,7 +131,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Get a sport event',
       description: 'One sport event, as its page reads it. 404 EVENT_NOT_FOUND for a DRAFT event unless the caller is a root admin, whose read of the one event alone carries adminCounts and a draft\'s release checks (#3974). '
-        + 'Don\'t use for: choosing an event to set a contest up on (listEvents).',
+        + 'Don\'t use for: choosing an event to set a contest up on (listEvents), or the root admin\'s Event page header and syncs (getEventOverview).',
       operationId: 'getEvent',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventResponse'), ...errors(401, 404) },
@@ -241,7 +241,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'The root admin\'s Event page header and sync rows (#1889), by the League page\'s rules applied to one event: its field and scores syncs from its own latest runs, '
         + 'its sync health, its issues (SYNC, RELEASE), its release mode and date, the value its active field is ordered by for tiers and prices, '
         + 'and each field row\'s feed id and when a sync last saw it. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. '
-        + '404 EVENT_NOT_FOUND for an unknown event.',
+        + '404 EVENT_NOT_FOUND for an unknown event. Don\'t use for: the event itself (getEvent), or the League page\'s Events grid (listSportLeagueEventOverviews).',
       operationId: 'getEventOverview',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventOverviewResponse'), ...errors(401, 403, 404, 429) },
@@ -259,7 +259,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'The players of the event\'s field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event\'s Season. '
         + 'Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. '
         + 'With seasonSlotId, each row carries its tier in that slot\'s player set (#2054), the set a Clutch Card picks from. '
-        + 'A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event.',
+        + 'A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. Don\'t use for: the team rows (listEventParticipants, listEventSlotParticipants).',
       operationId: 'listEventPlayerField',
       params: EVENT_PARAMS,
       querystring: schemaRef('SportEventPlayerFieldQuery'),
@@ -273,7 +273,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field',
-      description: 'Every participant on the field with its canonical participant, valuation, standing and rounds, in seed order.',
+      description: 'Every participant on the field with its canonical participant, valuation, standing and rounds, in seed order. Don\'t use for: one slot\'s valuations (listEventSlotParticipants), or the player rows, which this leaves out (listEventPlayerField).',
       operationId: 'listEventParticipants',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 404) },
@@ -428,7 +428,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field with a slot\'s valuations',
-      description: `The field as listEventParticipants reads it, each row's valuation in the slot's set. ${SLOT_SET}`,
+      description: `The field as listEventParticipants reads it, each row's valuation in the slot's set. ${SLOT_SET} Don't use for: the field with no slot named (listEventParticipants), or the player rows, which this leaves out (listEventPlayerField).`,
       operationId: 'listEventSlotParticipants',
       params: SLOT_PARAMS,
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 404) },
@@ -549,7 +549,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('UpdateGolfRoundScoreRequest'),
       response: { 200: schemaRef('GolfRoundEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
@@ -575,7 +575,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('EnterRaceResultRequest'),
       response: { 200: schemaRef('RaceResultEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
@@ -1030,7 +1030,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'matchNumber'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 } },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, matchNumber: { type: 'integer', minimum: 1 } },
       },
       body: schemaRef('SetMatchSpreadRequest'),
       response: { 200: schemaRef('SportEventRoundMatchResponse'), ...errors(400, 401, 403, 404, 409, 422) },
