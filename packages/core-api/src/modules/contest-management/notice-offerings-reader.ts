@@ -81,8 +81,8 @@ export class NoticeOfferingsReader {
    * Use for: the commissioner notices sweep, and the job of a league that favors no sport league
    * and so hears about every one. Don't use for: a league that favors some
    * (`readSportLeaguesStartingBy`), one notice's own job (`readSlotSet`), or what Create contest
-   * offers (`ContestOfferingsReader.read`), which lists every setup, default or not, whenever it
-   * starts.
+   * offers (`ContestOfferingsReader.readEventLevel` for its event list, `ofEvent` for one event's
+   * Set up), which lists every setup, default or not, whenever it starts.
    */
   async readStartingBy({ now, startsBy }: { now: Date; startsBy: Date }): Promise<NoticeSetupsRead> {
     return this.readStarting(await this.deps.seasons.findDefaultListedSlotsStartingBetween(now, startsBy), now, startsBy);
@@ -104,7 +104,8 @@ export class NoticeOfferingsReader {
    * the notices' question.
    *
    * Use for: the job sending one C1 or C2 on one slot set. Don't use for: finding which sets are
-   * due (`readStartingBy`), or what Create contest offers (`ContestOfferingsReader.read`).
+   * due (`readStartingBy`), or what Create contest offers (`ContestOfferingsReader.readEventLevel`,
+   * `ofEvent`).
    */
   async readSlotSet({ now, seasonSlotIds }: { now: Date; seasonSlotIds: readonly string[] }): Promise<NoticeSetupsRead> {
     const setSlots = await this.deps.seasons.findSlotsByIds(seasonSlotIds);
