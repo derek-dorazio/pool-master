@@ -63,7 +63,7 @@ export interface EventGamesReads {
    * contests module's slot pick windows, with the covered slots whose windows it works out.
    *
    * Don't use for: a question this reader already answers (`seatedFieldRows`, `knockedOutBefore`,
-   * `gameCounts`); a Game's lock (use `gameLocks`); any other Game time or status (no read here
+   * `gameCounts`); a whole event's matchups (use `eventShapes`); a Game's lock (use `gameLocks`); any other Game time or status (no read here
    * yet: a whole event's schedule is added with its first caller); a score (the game results reads).
    */
   slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
