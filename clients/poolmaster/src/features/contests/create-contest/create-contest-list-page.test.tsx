@@ -1,7 +1,7 @@
 import { ContestType } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -63,7 +63,7 @@ const PGA_EVENTS: ContestEventListResponse = {
   ],
 };
 
-function primeMocks({ preferredSport = null }: { preferredSport?: string | null } = {}) {
+function primeMocks({ preferredSport = null, preferredSportLeagueId = null }: { preferredSport?: string | null; preferredSportLeagueId?: string | null } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: {
@@ -75,7 +75,7 @@ function primeMocks({ preferredSport = null }: { preferredSport?: string | null 
     },
   });
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: SPORT_LEAGUES, sports: everySportContestTypes() } });
-  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: [], sports: ['GOLF', 'FOOTBALL'], preferredSport } });
+  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: preferredSportLeagueId === null ? [] : [preferredSportLeagueId], sports: ['GOLF', 'FOOTBALL'], preferredSport, preferredSportLeagueId } });
   leagueReads.length = 0;
   listContestEventsMock.mockImplementation((options: { path: { sportLeagueId: string } }) => {
     leagueReads.push(options.path.sportLeagueId);
@@ -146,12 +146,20 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(leaguesRead()).toEqual([PGA, LPGA]);
   });
 
-  it('opens on the league\'s preferred sport when the link chooses none', async () => {
-    primeMocks({ preferredSport: 'FOOTBALL' });
+  it('opens on the favorite the API names when the link chooses none, reading only that league\'s list', async () => {
+    primeMocks({ preferredSport: 'FOOTBALL', preferredSportLeagueId: NFL });
     renderListPage();
 
-    await waitFor(() => expect(leaguesRead()).toContain(NFL));
     expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No NFL events');
+    expect(leaguesRead()).toEqual([NFL]);
+  });
+
+  it('opens on the favorite the API names, not its sport\'s first league, when that favorite is listed second', async () => {
+    primeMocks({ preferredSport: 'GOLF', preferredSportLeagueId: LPGA });
+    renderListPage();
+
+    expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No LPGA Tour events');
+    expect(leaguesRead()).toEqual([LPGA]);
   });
 
   it('opens on the sport league a contest types link names', async () => {

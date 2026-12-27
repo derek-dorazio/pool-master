@@ -34,14 +34,14 @@ export function ContestEventTile({ event, leagueCode, templateId }: { event: Con
   const name = eventNameLabel(event);
   const testId = `create-contest-event-${event.sportEventId}`;
   return (
-    <Tile className="flex items-center gap-3" data-testid={testId} padding="sm">
-      <Link className="min-w-0 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })}>
+    <Tile className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid={testId} padding="sm">
+      <Link className="min-w-48 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })}>
         <Text className="block truncate" weight="semibold">{name}</Text>
         <Text className="block" variant="caption">
           {displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: formatEventStartsIn(event.startDate) })}
         </Text>
       </Link>
-      <ul className="flex shrink-0 items-center gap-1.5">
+      <ul className="flex flex-wrap items-center gap-1.5">
         {event.contestTypes.map((type) => {
           const contestType = formatContestTypeName(type.contestType);
           const running = type.runningContestIds.length;

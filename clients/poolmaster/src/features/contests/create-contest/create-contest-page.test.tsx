@@ -2095,12 +2095,13 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     await submitOnceReady();
 
     const refused = await screen.findByTestId('create-contest-plan-refused');
-    await waitFor(() => expect(refused).toHaveTextContent("I'm sorry, you've used your 2 sports leagues with your Pro tier, you can create this contest by upgrading to Premium."));
-    expect(screen.getByTestId('create-contest-plan-upgrade')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
+    expect(refused).toHaveTextContent("I'm sorry, you've used your 2 sports leagues with your Pro tier, you can create this contest by upgrading to Premium.");
+    expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('Upgrade to Premium');
+    expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
     expect(screen.queryByText('Plan limit reached.')).not.toBeInTheDocument();
   });
 
-  it('stops at the cap, offering no upgrade, when the API names no plan to upgrade to', async () => {
+  it('stops at the cap, offering no upgrade but linking to the Plan page, when the API names no plan to upgrade to', async () => {
     primeRefusal(null);
 
     renderCreateContestPage();
@@ -2109,8 +2110,40 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     await submitOnceReady();
 
     const refused = await screen.findByTestId('create-contest-plan-refused');
-    await waitFor(() => expect(getLeaguePlanUsageMock).toHaveBeenCalled());
     expect(refused).toHaveTextContent("I'm sorry, you've used your 2 sports leagues with your Pro tier.");
-    expect(screen.queryByTestId('create-contest-plan-upgrade')).not.toBeInTheDocument();
+    expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('See your plan');
+    expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
+  });
+
+  it('says nothing of an upgrade until the plan usage read answers, never first saying there is none', async () => {
+    primeRefusal('PREMIUM');
+    let answer: (value: unknown) => void = () => undefined;
+    getLeaguePlanUsageMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+
+    renderCreateContestPage();
+
+    await waitForStartingChoices();
+    await submitOnceReady();
+    await waitFor(() => expect(getLeaguePlanUsageMock).toHaveBeenCalled());
+    expect(screen.queryByTestId('create-contest-plan-refused')).not.toBeInTheDocument();
+
+    answer({ data: { years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 }, planChanges: [], upgradeTo: 'PREMIUM' } });
+
+    expect(await screen.findByTestId('create-contest-plan-refused')).toHaveTextContent('upgrading to Premium.');
+  });
+
+  it('says the plan is full and still links to the Plan page when the plan usage read fails', async () => {
+    primeRefusal('PREMIUM');
+    getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+
+    renderCreateContestPage();
+
+    await waitForStartingChoices();
+    await submitOnceReady();
+
+    const refused = await screen.findByTestId('create-contest-plan-refused');
+    expect(refused).toHaveTextContent("I'm sorry, your Pro tier has no room for another sports league this year.");
+    expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('See your plan');
+    expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
   });
 });

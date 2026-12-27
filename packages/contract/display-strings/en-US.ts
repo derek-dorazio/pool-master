@@ -4143,6 +4143,8 @@ export const enUS = {
       createPlanRefusedTop_one: "I'm sorry, you've used your {{count}} sports league with your {{plan}} tier.",
       createPlanRefusedTop_other: "I'm sorry, you've used your {{count}} sports leagues with your {{plan}} tier.",
       createPlanUpgrade: 'Upgrade to {{plan}}',
+      createPlanRefusedUnread: "I'm sorry, your {{plan}} tier has no room for another sports league this year.",
+      createPlanSee: 'See your plan',
       // Commissioner tools: the contests list.
       contestsNoEvent: 'No event',
       contestsEntriesClose: 'Entries close',

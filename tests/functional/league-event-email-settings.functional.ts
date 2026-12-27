@@ -39,7 +39,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const none = LeagueFavoriteSportLeaguesResponseSchema.parse(expectDefined((await getLeagueFavoriteSportLeagues({ client: commissioner.client, path: { id: league.id } })).data));
     // The sports Create contest lists (#3953): each with a sport league on, in the sports' display order while there are no favorites.
     const offered = [...new Set(ordered.filter((sportLeague) => sportLeague.isActive).map((sportLeague) => sportLeague.sport))];
-    expect(none).toEqual({ favoriteSportLeagueIds: [], sports: offered, preferredSport: null });
+    expect(none).toEqual({ favoriteSportLeagueIds: [], sports: offered, preferredSport: null, preferredSportLeagueId: null });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,
@@ -61,6 +61,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
       favoriteSportLeagueIds: [first.id, last.id],
       sports: [...favoredSports, ...offered.filter((sport) => !favoredSports.includes(sport))],
       preferredSport: favoredSports.at(0) ?? null,
+      preferredSportLeagueId: [first, last].find((favorite) => offered.includes(favorite.sport))?.id ?? null,
     });
 
     const unknown = await updateLeagueEventEmailSettings({

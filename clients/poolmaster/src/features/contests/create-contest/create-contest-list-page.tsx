@@ -47,7 +47,9 @@ function sportLeagueMenuOf(sportLeagues: readonly SportLeagueDto[]): MenuSport[]
  * event page, which link straight to Set up; this page is for browsing.
  *
  * The menu's choice is kept in the link (`?sport=&league=`). With none it opens on the league a
- * contest types link names (`?sportLeague=`), else the league's preferred sport, else the first.
+ * contest types link names (`?sportLeague=`), else the favorite the API opens it on
+ * (`preferredSportLeagueId`), else the first; with neither in the link it waits for the favorites,
+ * so it reads one list.
  * A contest types link's template (`?template=`) rides on to the Set up an event opens. An older
  * link naming an event (`?event=`) goes straight to that event's Set up.
  */
@@ -65,12 +67,17 @@ export function CreateContestListPage() {
   const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '');
   const menu = useMemo(() => sportLeagueMenuOf(sportLeaguesQuery.data ?? []), [sportLeaguesQuery.data]);
   const choice = useSportLeagueChoice(menu);
-  // The league shown: the link's, else its sport's first, else the contest types link's, else the preferred sport's first, else the first.
-  const linkedSport = menu.find((sport) => sport.leagues.some((each) => each.sportLeagueId === linkedSportLeagueId));
-  const preferredSport = menu.find((sport) => sport.sport === favoritesQuery.data?.preferredSport);
-  const shownSport = choice.sport ?? linkedSport ?? preferredSport ?? menu.at(0) ?? null;
-  const shownLeague = choice.league
-    ?? (choice.sport === null ? linkedSport?.leagues.find((each) => each.sportLeagueId === linkedSportLeagueId) : undefined)
+  // The league shown: the link's, else its sport's first, else the contest types link's, else the
+  // favorite the API opens on, else the first. With no league in the link, nothing is shown until
+  // the favorites answer (or fail), so the page reads one list, not a first guess and then the favorite.
+  const sportOf = (sportLeagueId: string | null | undefined) => menu.find((sport) => sport.leagues.some((each) => each.sportLeagueId === sportLeagueId));
+  const linkedSport = sportOf(linkedSportLeagueId);
+  const openingLeagueId = linkedSport ? linkedSportLeagueId : favoritesQuery.data?.preferredSportLeagueId;
+  const openingSport = sportOf(openingLeagueId);
+  const awaitsFavorites = choice.sport === null && linkedSport === undefined && favoritesQuery.isPending;
+  const shownSport = awaitsFavorites ? null : choice.sport ?? openingSport ?? menu.at(0) ?? null;
+  const shownLeague = awaitsFavorites ? null : choice.league
+    ?? (choice.sport === null ? openingSport?.leagues.find((each) => each.sportLeagueId === openingLeagueId) : undefined)
     ?? shownSport?.leagues.at(0)
     ?? null;
   const shownChoice = { sport: shownSport, league: shownLeague };
