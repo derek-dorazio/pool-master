@@ -279,7 +279,7 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
     planEntitlements: platinumEntitlements(),
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
     pollSizes: NO_POLL_SIZES,
-    championshipYears: { findClosedYears: async () => [] },
+    closedYears: { findYearNumbers: async () => [] },
     sportCatalog: { sports: { findBySport: jest.fn() }, sportLeagues: { findAll: jest.fn() } },
     domainEvents: testDomainEvents(),
     now: () => NOW,

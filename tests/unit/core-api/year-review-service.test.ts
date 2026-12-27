@@ -6,6 +6,7 @@
  * assert on the emails recorded.
  */
 import {
+  CupName,
   CupStatus,
   CupTrophy,
   LeagueFeatureSwitch,
@@ -15,20 +16,16 @@ import {
   type Squad,
 } from '@poolmaster/shared/domain';
 import type { ChampionshipStandingView } from '../../../packages/core-api/src/modules/championship/service';
-import type { CupView } from '../../../packages/core-api/src/modules/cups/service';
+import type { CupIdentityView } from '../../../packages/core-api/src/modules/cups/service';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import type { SquadYearView } from '../../../packages/core-api/src/modules/history/service';
 import { YearReviewService } from '../../../packages/core-api/src/modules/history/year-review-service';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
-import { seasonCupDefinition } from '../../support/in-memory-cups';
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
-
-/** 2 January 2026, US Eastern: 2025 is over. */
-const NOW = new Date('2026-01-02T15:00:00.000Z');
 
 /** The row's own squad, which the email reads from the squad year, not the row. */
 const ROW_SQUAD = { id: 'row-squad', name: 'Row squad' } as Squad;
@@ -48,28 +45,8 @@ function standing(position: number, points: number, finishes: number[], played: 
   };
 }
 
-function cup(sportLeagueName: string, status: CupStatus, squadCount: number): CupView {
-  return {
-    cup: {
-      id: `cup-${sportLeagueName}`,
-      leagueId: 'league',
-      championshipYear: 2025,
-      sportLeagueId: `sl-${sportLeagueName}`,
-      cupDefinitionId: seasonCupDefinition(`sl-${sportLeagueName}`).id,
-      status,
-      crownedAt: null,
-      crownedPointsProfileId: null,
-      createdAt: NOW,
-    },
-    definition: seasonCupDefinition(`sl-${sportLeagueName}`),
-    sportLeagueName,
-    isShown: true,
-    isOver: status === CupStatus.CROWNED,
-    expectedCrowning: null,
-    isRecentlyCrowned: false,
-    standings: Array.from({ length: squadCount }, () => ({}) as CupView['standings'][number]),
-    contests: [],
-  };
+function cup(sportLeagueName: string, status: CupStatus): CupIdentityView {
+  return { id: `cup-${sportLeagueName}`, championshipYear: 2025, sportLeagueId: `sl-${sportLeagueName}`, sportLeagueName, nameKind: CupName.SEASON, properName: null, status };
 }
 
 describe('YearReviewService', () => {
@@ -147,8 +124,8 @@ describe('YearReviewService', () => {
   const eaglesYear = (): Omit<SquadYearView, 'squad' | 'year' | 'isOver'> => ({
     championship: championshipYear(12),
     cups: [
-      { view: cup('NFL', CupStatus.CROWNED, 12), contestsCounted: 4, standing: { ...standing(1, 2400, [], 0), wins: 2, podiums: 3, contestsCounted: 4, pointsAfter: [], trophy: CupTrophy.CHAMPION } },
-      { view: cup('PGA Tour', CupStatus.OPEN, 12), contestsCounted: 3, standing: { ...standing(5, 0, [], 0), displayPosition: 'T5', wins: 0, podiums: 0, contestsCounted: 0, pointsAfter: [], trophy: null } },
+      { cup: cup('NFL', CupStatus.CROWNED), contestsCounted: 4, squadCount: 12, standing: { ...standing(1, 2400, [], 0), wins: 2, podiums: 3, contestsCounted: 4, trophy: CupTrophy.CHAMPION } },
+      { cup: cup('PGA Tour', CupStatus.OPEN), contestsCounted: 3, squadCount: 12, standing: { ...standing(5, 0, [], 0), displayPosition: 'T5', wins: 0, podiums: 0, contestsCounted: 0, trophy: null } },
     ],
   });
 
@@ -205,7 +182,7 @@ describe('YearReviewService', () => {
     const eagles = owner('Erin', 'Eagles', eaglesYear());
     const cupOnly = owner('Cory', 'Cuppers', {
       championship: null,
-      cups: [{ view: cup('NFL', CupStatus.CROWNED, 4), contestsCounted: 2, standing: { ...standing(3, 900, [], 0), wins: 0, podiums: 1, contestsCounted: 2, pointsAfter: [], trophy: null } }],
+      cups: [{ cup: cup('NFL', CupStatus.CROWNED), contestsCounted: 2, squadCount: 4, standing: { ...standing(3, 900, [], 0), wins: 0, podiums: 1, contestsCounted: 2, trophy: null } }],
     });
 
     await send();
@@ -246,7 +223,7 @@ describe('YearReviewService', () => {
   it('emails a squad that placed only in a cup with a "no championship" line and every medal count at 0', async () => {
     const cupOnly = owner('Cory', 'Cuppers', {
       championship: null,
-      cups: [{ view: cup('NFL', CupStatus.CROWNED, 4), contestsCounted: 2, standing: { ...standing(3, 900, [], 0), wins: 0, podiums: 1, contestsCounted: 2, pointsAfter: [], trophy: null } }],
+      cups: [{ cup: cup('NFL', CupStatus.CROWNED), contestsCounted: 2, squadCount: 4, standing: { ...standing(3, 900, [], 0), wins: 0, podiums: 1, contestsCounted: 2, trophy: null } }],
     });
 
     await send();

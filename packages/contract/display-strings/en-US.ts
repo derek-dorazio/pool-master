@@ -1304,7 +1304,6 @@ export const enUS = {
       COUNTED: 'Counted',
       NO_RESULT: 'No result',
       NOT_FINAL: 'Not final',
-      AFTER_CROWNING: 'After crowning',
     },
     ClosedYearFinishOutcome: {
       PLACED: 'Placed',
@@ -3941,8 +3940,6 @@ export const enUS = {
       cupLive: 'Live',
       cupCountsOnceFinal: 'Counts once it is final',
       cupOpen: 'Open',
-      cupAfterCrowning: 'After crowning',
-      cupCrownedBefore: 'The cup was crowned before it went final, so it changes nothing',
       cupCrownedOn: 'Crowned {{date}}',
       cupCrowningNow: 'Crowning now',
       cupCrownedAfter: 'Crowned after the {{event}} ({{date}})',

@@ -4104,14 +4104,13 @@ export const ChampionshipCountingOrder = alphabeticalOrder('ChampionshipCounting
  * Where one contest a cup counts stands in it (#841, #2036): a cup lists only the contests its
  * definition counts. COUNTED: it is COMPLETED with places, which earn points. NO_RESULT: it is
  * COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is open or live, and counts
- * once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went final, so it changes
- * nothing. Drafts never opened are not listed at all.
+ * once it is COMPLETED. A cup crowns only once every contest it counts is final, and lists what it
+ * counted then. Drafts never opened are not listed at all.
  */
 export const CupContestCount = {
   COUNTED: 'COUNTED',
   NO_RESULT: 'NO_RESULT',
   NOT_FINAL: 'NOT_FINAL',
-  AFTER_CROWNING: 'AFTER_CROWNING',
 } as const;
 export type CupContestCount = (typeof CupContestCount)[keyof typeof CupContestCount];
 /** The order the values are declared in. */
@@ -4119,7 +4118,6 @@ export const CupContestCountOrder = explicitOrder<CupContestCount>({
   [CupContestCount.COUNTED]: 0,
   [CupContestCount.NO_RESULT]: 1,
   [CupContestCount.NOT_FINAL]: 2,
-  [CupContestCount.AFTER_CROWNING]: 3,
 });
 
 /**

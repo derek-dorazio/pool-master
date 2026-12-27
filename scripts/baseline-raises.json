@@ -3881,6 +3881,66 @@
       "key": "SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM",
       "now": 0,
       "reason": "retired by #3476"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findClosedYears",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ClosedChampionshipYear",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LeagueChampionshipYearStandingRow",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getAllYears",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listLeagueSeasons",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueContests",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findChampionshipYears",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupContestCount.AFTER_CROWNING",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupAfterCrowning",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupCrownedBefore",
+      "now": 0,
+      "reason": "retired by #4015"
     }
   ]
 }

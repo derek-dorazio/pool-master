@@ -485,7 +485,7 @@ export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma())
 
 /** A league's championship standings (#863), as index.ts builds them. */
 export function integrationChampionship(prisma: AppDatabase = getAppPrisma()): ChampionshipService {
-  return buildChampionshipService(integrationAdapters(prisma), {});
+  return buildChampionshipService(integrationAdapters(prisma), integrationOwners(prisma), {});
 }
 
 /** The event page service, as index.ts wires it. */

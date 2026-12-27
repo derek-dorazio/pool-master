@@ -3,7 +3,7 @@
  * definition ("2026 PGA TOUR Season Cup", "2026 PGA TOUR Majors Cup"). Every finishing place in a
  * contest the cup counts earns points from the league's points profile, and a squad scores from
  * its best entry. Standings are worked out from the contests' frozen places on every read, until
- * the cup crowns on its own once its season is over.
+ * the cup crowns on its own once its season is over; a crowned cup reads what its crowning saved (#3971).
  */
 import { z } from 'zod';
 import {
@@ -30,7 +30,7 @@ export const ListCupsQuerySchema = z.object({
 }).describe('Which season\'s cups to list.');
 export type ListCupsQuery = z.infer<typeof ListCupsQuerySchema>;
 
-export const CupStandingRowDtoSchema = z.object({
+export const CupPlaceDtoSchema = z.object({
   squadId: z.uuid(),
   squadName: z.string().describe('The squad\'s current name.'),
   squadIconKey: z.enum(TeamIconKeyValues).describe('The squad\'s built-in team icon.'),
@@ -42,10 +42,14 @@ export const CupStandingRowDtoSchema = z.object({
   wins: z.number().int().describe('Counted contests the squad won, alone or tied.'),
   podiums: z.number().int().describe('Counted contests the squad finished 1st, 2nd or 3rd.'),
   contestsCounted: z.number().int().describe('Counted contests the squad placed in.'),
-  movement: z.number().int().nullable().describe('Places gained (positive) or lost (negative) since before the latest counted contest went final; null until two contests have counted.'),
-  pointsAfter: z.array(PointsSchema).describe('The squad\'s running total after each counted contest, in the order they went final (tenths): the race chart\'s line. Empty until a contest counts.'),
+  movement: z.number().int().nullable().describe('Places gained (positive) or lost (negative) since before the latest counted contest went final; null until two contests have counted, and once the cup is crowned.'),
   trophy: z.enum(CupTrophy).nullable().describe('The trophy the squad took from a crowned cup: CHAMPION, RUNNER_UP or THIRD, shared on a tie. Null while the cup is open, below 3rd, and at 0 points.'),
 }).describe('One squad\'s place in a cup. Every active squad has a row, at 0 points until it places; a crowned cup\'s rows are frozen at crowning.');
+export type CupPlaceDto = z.infer<typeof CupPlaceDtoSchema>;
+
+const CupStandingRowDtoSchema = CupPlaceDtoSchema.extend({
+  pointsAfter: z.array(PointsSchema).describe('The squad\'s running total after each counted contest, in the order they went final (tenths): the race chart\'s line. Empty until a contest counts.'),
+}).describe('One squad\'s row of a cup\'s standings, with its race chart\'s line.');
 export type CupStandingRowDto = z.infer<typeof CupStandingRowDtoSchema>;
 
 export const CupWinnerDtoSchema = z.object({
@@ -55,11 +59,12 @@ export const CupWinnerDtoSchema = z.object({
 export type CupWinnerDto = z.infer<typeof CupWinnerDtoSchema>;
 
 export const CupContestRowDtoSchema = z.object({
-  contestId: z.uuid(),
+  id: z.uuid().describe('The row\'s own id, unique in the list: the contest\'s for an open cup, the cup\'s saved record of it for a crowned one.'),
+  contestId: z.uuid().nullable().describe('The contest, for the link to its page; null once a crowned cup\'s contest no longer exists.'),
   name: z.string(),
   status: z.enum(ContestStatus).describe('The contest\'s status; drafts are never listed.'),
   contestType: z.enum(ContestType),
-  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.'),
+  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. A crowned cup lists only the contests final at its crowning.'),
   firstEventStartsAt: DateTimeSchema.describe('When its first event starts (instant).'),
   completedAt: DateTimeSchema.nullable().describe('When it went final (instant); null before.'),
   winners: z.array(CupWinnerDtoSchema).describe('The squads that won it; empty unless it counted.'),
@@ -94,7 +99,8 @@ export type CupListResponse = z.infer<typeof CupListResponseSchema>;
 
 
 export const CupSquadContestDtoSchema = z.object({
-  contestId: z.uuid(),
+  id: z.uuid().describe('The row\'s own id, unique in the list: the contest\'s for an open cup, the cup\'s saved record of it for a crowned one.'),
+  contestId: z.uuid().nullable().describe('The contest, for the link to its page; null once a crowned cup\'s contest no longer exists.'),
   name: z.string(),
   completedAt: DateTimeSchema.nullable().describe('When it went final (instant).'),
   place: z.number().int().min(1).nullable().describe('The squad\'s best entry\'s place, 1 best; null when it had no ranked entry.'),
@@ -148,6 +154,7 @@ export const CupProjectionResponseSchema = z.object({
 export type CupProjectionResponse = z.infer<typeof CupProjectionResponseSchema>;
 
 registerSchema('ListCupsQuery', ListCupsQuerySchema);
+registerSchema('CupPlaceDto', CupPlaceDtoSchema);
 registerSchema('CupStandingRowDto', CupStandingRowDtoSchema);
 registerSchema('CupWinnerDto', CupWinnerDtoSchema);
 registerSchema('CupContestRowDto', CupContestRowDtoSchema);

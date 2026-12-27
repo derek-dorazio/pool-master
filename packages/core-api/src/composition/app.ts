@@ -415,10 +415,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // A league's championship standings (#863): settlement, the championship routes and the year close read them here.
-  const championshipService = buildChampionshipService(adapters, {
+  const championshipService = buildChampionshipService(adapters, owners, {
     logger: app.log,
   });
-  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
+  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, crownedCups: owners.cups.crownedCups, planEntitlements, logger: app.log });
   const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService, fieldCache: eventFieldCache });
   const eventLifecycleService = createEventLifecycleService(adapters, {
     now: now,
@@ -489,6 +489,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const cupService = new CupService({
     now: now,
     cups: adapters.cups,
+    crownedCups: owners.cups.crownedCups,
     leagues: adapters.leagues,
     pointsProfiles: adapters.pointsProfiles,
     liveContests: contestService,
@@ -503,7 +504,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagues: adapters.leagues,
     championship: championshipService,
     cups: cupService,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: owners.championship.closedYears,
     contests: adapters.contests,
     now: now,
     logger: app.log,
@@ -1157,7 +1158,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, crownedCups: owners.cups.crownedCups, leagueMemberships: adapters.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,

@@ -150,8 +150,8 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}): LeaguePo
 }
 
 
-/** No championship year of the league is closed (#2021): creation's closed-year check passes. */
-const noClosedYears = { isClosed: jest.fn().mockResolvedValue(false) , findClosedYears: jest.fn().mockResolvedValue([]) };
+/** No championship year of the league is closed (#2021). */
+const noClosedYears = { findYearNumbers: jest.fn().mockResolvedValue([]) };
 /** The sport catalog a sport's offerings are scoped by (#3953): every sport league is the template fixture's. */
 const sportCatalog: ContestManagementServiceDeps['sportCatalog'] = {
   sports: { findBySport: jest.fn(async (sport) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: 1, createdAt: CONTEST_MANAGEMENT_TEST_NOW, updatedAt: CONTEST_MANAGEMENT_TEST_NOW })) },
@@ -525,7 +525,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(cupsAsked),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -589,7 +589,7 @@ describe('ContestManagementService', () => {
       }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -632,7 +632,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader({ participantCount: 80 }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -677,7 +677,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -715,7 +715,7 @@ describe('ContestManagementService', () => {
       }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -771,7 +771,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     const contest = await contestCoreRepo.findById('contest-1');
@@ -803,7 +803,7 @@ describe('ContestManagementService', () => {
         sportEventReader: createSportEventReader({ sportLeagueId: eventLeagueId }),
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
-        championshipYears: noClosedYears,
+        closedYears: noClosedYears,
         sportCatalog,
       }), COMMISSIONER_ROUTES);
       const created = service.createContest({ leagueId: 'league-1' }, {
@@ -887,7 +887,7 @@ describe('ContestManagementService', () => {
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
-        championshipYears: noClosedYears,
+        closedYears: noClosedYears,
         sportCatalog,
       }), COMMISSIONER_ROUTES);
       return { service, contestCoreRepo, configurations, tiers, polls };
@@ -1259,7 +1259,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1304,7 +1304,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1342,7 +1342,7 @@ describe('ContestManagementService', () => {
       }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1377,7 +1377,7 @@ describe('ContestManagementService', () => {
       }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1409,7 +1409,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1441,7 +1441,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1503,7 +1503,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1537,7 +1537,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader({ scoringFamily: ScoringFamily.STROKE_PLAY }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1587,7 +1587,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader({ scoringFamily: ScoringFamily.STROKE_PLAY }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1619,7 +1619,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1663,7 +1663,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1704,7 +1704,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1742,7 +1742,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1782,7 +1782,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1815,7 +1815,7 @@ describe('ContestManagementService', () => {
       }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1868,7 +1868,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader({ ...event, participantCount: 72 }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 
@@ -1904,7 +1904,7 @@ describe('ContestManagementService', () => {
       sportEventReader: createSportEventReader({ status: SportEventStatus.IN_PROGRESS, participantCount: 72 }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
       now: () => new Date(),
     }), COMMISSIONER_ROUTES);
@@ -1967,7 +1967,7 @@ describe('ContestManagementService', () => {
         sportEventReader: reader,
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
-        championshipYears: noClosedYears,
+        closedYears: noClosedYears,
         sportCatalog,
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
       }), COMMISSIONER_ROUTES);
@@ -2011,7 +2011,7 @@ describe('ContestManagementService', () => {
         sportEventReader: reader,
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
-        championshipYears: noClosedYears,
+        closedYears: noClosedYears,
         sportCatalog,
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
       }), COMMISSIONER_ROUTES);
@@ -2043,7 +2043,7 @@ describe('ContestManagementService', () => {
       contestRepo?: ContestRepository;
       configurationRepo?: ContestConfigurationRepository;
       templateRepo?: ContestConfigTemplateRepository;
-      championshipYears?: ContestManagementServiceDeps['championshipYears'];
+      closedYears?: ContestManagementServiceDeps['closedYears'];
     } = {}) {
       const contestRepo = options.contestRepo ?? createContestRepo();
       const configurationRepo = options.configurationRepo ?? createContestConfigurationRepo();
@@ -2060,7 +2060,7 @@ describe('ContestManagementService', () => {
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
-        championshipYears: options.championshipYears ?? noClosedYears,
+        closedYears: options.closedYears ?? noClosedYears,
         sportCatalog,
       }), COMMISSIONER_ROUTES);
       return { service, contestRepo, configurationRepo };
@@ -2164,13 +2164,13 @@ describe('ContestManagementService', () => {
         [2024, [LPGA_TOUR_LEAGUE_ID]],
         [2025, [PGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID]],
       ]));
-      const championshipYears = { isClosed: jest.fn(), findClosedYears: jest.fn().mockResolvedValue([{ championshipYear: 2024, closedAt: new Date('2025-01-05T00:00:00.000Z') }]) };
+      const closedYears = { findYearNumbers: jest.fn().mockResolvedValue([2024]) };
 
-      await expect(build({ contestRepo, championshipYears }).service.listOpenYearSportLeagues('league-1')).resolves.toEqual([
+      await expect(build({ contestRepo, closedYears }).service.listOpenYearSportLeagues('league-1')).resolves.toEqual([
         { championshipYear: 2025, sportLeagueIds: [PGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID] },
         { championshipYear: 2026, sportLeagueIds: [PGA_TOUR_LEAGUE_ID] },
       ]);
-      expect(championshipYears.findClosedYears).toHaveBeenCalledWith('league-1');
+      expect(closedYears.findYearNumbers).toHaveBeenCalledWith('league-1');
     });
 
     it('refuses a settings change on a contest with no sport event, with 404 SPORT_EVENT_NOT_FOUND and nothing stored', async () => {
@@ -2236,7 +2236,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
       logger,
     }), COMMISSIONER_ROUTES);
@@ -2315,7 +2315,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       sportEventReader: reader,
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
@@ -2494,7 +2494,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
@@ -2583,7 +2583,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       sportEventReader: createSportEventReader({ sport: Sport.HORSE_RACING, playsMatches: false }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service, templateRepo };
@@ -2650,7 +2650,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       sportEventReader: createSportEventReader({ sport: Sport.BASKETBALL, playsMatches: true, bracketProblem, knockoutProblem }),
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service };
@@ -2879,7 +2879,7 @@ describe('ContestManagementService — a contest of several events', () => {
       now: () => CONTEST_MANAGEMENT_TEST_NOW,
       cups: createCupKeeper(cupsAsked),
       planEntitlements: options.planEntitlements ?? platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
       logger,
     }), COMMISSIONER_ROUTES);
@@ -3209,7 +3209,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       sportEventReader: reader,
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service, templateRepo };
@@ -3513,7 +3513,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       sportEventReader: reader,
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
@@ -3612,7 +3612,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
       now: () => now,
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     const request = (): CreateContestRequest => ({
@@ -3702,7 +3702,7 @@ describe('ContestManagementService squares rules (#711)', () => {
       sportEventReader: reader,
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service };
@@ -3903,7 +3903,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
    * A Free league (1 sports league a year). Its repository answers each create as the adapter
    * would for a season already full of another sports league; the count itself is the adapter's.
    */
-  function serviceForFullFreeLeague(championshipYears = noClosedYears) {
+  function serviceForFullFreeLeague(closedYears = noClosedYears) {
     const contests = createContestRepo();
     const configurations = createContestConfigurationRepo();
     const cupsAsked: string[] = [];
@@ -3921,7 +3921,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       sportEventReader: createSportEventReader(),
       cups: createCupKeeper(cupsAsked),
       planEntitlements: planEntitlementsOver({ findById: async (id) => buildLeague({ id, plan: LeaguePlan.FREE }) }),
-      championshipYears,
+      closedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
     return { service, contests, configurations, cupsAsked };
@@ -3949,7 +3949,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
   });
 
   it('creates a contest in a championship year the league has closed, filed in that year, never refusing it for its year (#2657)', async () => {
-    const closedYear = { isClosed: jest.fn().mockResolvedValue(true), findClosedYears: jest.fn().mockResolvedValue([2026]) };
+    const closedYear = { findYearNumbers: jest.fn().mockResolvedValue([2026]) };
     const { service, contests } = serviceForFullFreeLeague(closedYear);
     const createsContests = createContestRepo();
     contests.create = createsContests.create.bind(createsContests);
@@ -3958,7 +3958,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything(), expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledTimes(1);
-    expect(closedYear.isClosed).not.toHaveBeenCalled();
+    expect(closedYear.findYearNumbers).not.toHaveBeenCalled();
   });
 
   it('names a plan of one sports league a year in the singular when it refuses', async () => {
@@ -4016,7 +4016,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
         { findById: async (id) => buildLeague({ id, plan: LeaguePlan.PLATINUM }) },
         () => ({ ...defaults, caps: { ...defaults.caps, SPORTS_LEAGUES_PER_YEAR: { ...defaults.caps.SPORTS_LEAGUES_PER_YEAR, PLATINUM: null } } }),
       ),
-      championshipYears: noClosedYears,
+      closedYears: noClosedYears,
       sportCatalog,
     }), COMMISSIONER_ROUTES);
 

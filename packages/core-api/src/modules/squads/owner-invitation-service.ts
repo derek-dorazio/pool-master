@@ -632,7 +632,7 @@ export class SquadOwnerInvitationService {
     if (invitations.length === 0) {
       return [];
     }
-    const squads = new Map((await this.squadRepo.findByLeague(leagueId, true)).map((squad) => [squad.id, squad]));
+    const squads = new Map((await this.squadRepo.findAllOfLeague(leagueId)).map((squad) => [squad.id, squad]));
     const now = this.now();
     return invitations.map((invitation) => toInvitationDto(invitation, squads.get(invitation.squadId), now));
   }

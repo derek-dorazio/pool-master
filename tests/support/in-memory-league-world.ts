@@ -362,8 +362,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     squads.where((row) => row.leagueId === leagueId && row.name.toLowerCase() === name.toLowerCase() && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
-    findByLeague: async (leagueId, includeInactive = false) =>
-      squads.where((row) => row.leagueId === leagueId && (includeInactive || isActiveSquad(row))),
+    findAllOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId),
+    findActiveOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId && isActiveSquad(row)),
     findDetailsById: async (id) => {
       const squad = squads.get(id);
       return squad ? squadDetails(squad) : null;

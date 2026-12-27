@@ -56,9 +56,9 @@ export interface ChampionshipCalendar {
 }
 
 export interface ChampionshipCalendarInput {
-  /** The years the league has a counted contest in. */
-  contestYears: readonly number[];
-  /** Its counted contests not yet final, oldest first. */
+  /** The years not closed that the league has a counted contest in. */
+  openContestYears: readonly number[];
+  /** Those years' counted contests not yet final, oldest first. */
   unfinishedContests: readonly UnfinishedContest[];
   closedYears: readonly number[];
   /** The unfinished slots of the league's open years, in the sport leagues of their contests. */
@@ -89,13 +89,12 @@ function lastSlots(slots: readonly UnfinishedYearSlot[]): UnfinishedYearSlot[] {
  */
 export function championshipCalendar(input: ChampionshipCalendarInput): ChampionshipCalendar {
   const closed = new Set(input.closedYears);
-  const openContestYears = input.contestYears.filter((year) => !closed.has(year));
   const liveYears = new Set(input.unfinishedContests.filter((contest) => contest.status === ContestStatus.ACTIVE).map((contest) => contest.championshipYear));
-  const currentYear = earliest(openContestYears.filter((year) => liveYears.has(year)))
-    ?? earliest(openContestYears)
+  const currentYear = earliest(input.openContestYears.filter((year) => liveYears.has(year)))
+    ?? earliest(input.openContestYears)
     ?? earliest(input.currentSeasonYears.filter((year) => !closed.has(year)));
   const yearNumbers = [...new Set([
-    ...input.contestYears,
+    ...input.openContestYears,
     ...input.closedYears,
     ...(currentYear === null ? [] : [currentYear]),
   ])].sort((left, right) => right - left);

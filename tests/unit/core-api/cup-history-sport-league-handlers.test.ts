@@ -6,7 +6,7 @@ import { AdminEntryReach } from '@poolmaster/shared/domain';
  */
 import { fakeLogger } from '../../support/fake-logger';
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideSubject, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -29,7 +29,7 @@ import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport
 import { SeasonScheduleStateService } from '../../../packages/core-api/src/modules/sport-catalog/season-schedule-state-service';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
-import { buildCup, buildCupDefinition, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
+import { buildCup, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
 import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { entitlementsWith } from '../../support/plan-entitlements';
@@ -37,15 +37,11 @@ import { stubInstance } from '../../support/stub-instance';
 import { pageSyncProviders } from '../../support/selected-mapping';
 
 const boom = new Error('database down');
-const definition = buildCupDefinition({
-  id: 'pga-season-cup', sportLeagueId: 'pga', key: 'SEASON', coverage: CupCoverage.ALL_SLOTS, nameKind: CupName.SEASON,
-  properName: null, slotDefinitionIds: [], contestTypes: [ContestType.TIERED],
-});
 const eagles = buildSquad({ id: 's1', name: 'Eagles' });
 const cupView: CupView = {
-  cup: buildCup({ id: 'cup-1', leagueId: 'league-1', championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null }),
-  definition,
-  sportLeagueName: 'PGA Tour',
+  leagueId: 'league-1',
+  cup: { id: 'cup-1', championshipYear: 2026, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', nameKind: CupName.SEASON, properName: null, status: CupStatus.OPEN },
+  crownedAt: null,
   standings: [],
   contests: [],
   isShown: true,
@@ -57,8 +53,8 @@ const cupView: CupView = {
 describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
-    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: eagles, points: 12, contests: [] })),
-    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: cupView.cup, contests: [], standings: [] })),
+    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, squad: eagles, points: 12, contests: [] })),
+    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: buildCup({ id: 'cup-1' }), contests: [], standings: [] })),
   } satisfies Partial<CupService>;
   const handlers = createCupHandlers(stubInstance(CupService, service));
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
@@ -120,8 +116,8 @@ describe('history handlers', () => {
     getPerpetualTrophies: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getRecords: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)], plates: [] })),
-    getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: {
-      squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, pointsAfter: [12], trophy: null,
+    getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ cup: cupView.cup, contestsCounted: 1, squadCount: 1, standing: {
+      squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, trophy: null,
     } }] })),
     getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),

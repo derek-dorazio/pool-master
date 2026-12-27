@@ -9,12 +9,9 @@ import { ClosedYearFinishOutcome, ContestResultCount, ContestType } from '@poolm
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
 import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-league-championship-year-repository';
-import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
 import { anySeason, contestOnEvents, contestTemplateId, fixtureTemplateId } from '../../support/contest-rows';
-import { testDomainEvents } from '../../support/domain-events';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { rowLocksOver } from '../../support/lock-code';
 import { CLOSED_ON_DEFAULTS, emptyYearRecord, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -28,11 +25,10 @@ import {
   ensureSeasonCupDefinition,
   getAppPrisma,
   getPrisma,
-  integrationAdapters,
-  integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { championshipYearCloser } from '../closed-league-years';
 import { expectSameStatementCount } from '../query-scaling';
 
 beforeAll(() => setupIntegrationTests());
@@ -338,15 +334,7 @@ function withoutChildren({ finishes: _finishes, trophySlotDefinitionIds: _slots,
 }
 
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
-const closer = () => calledVia(new ChampionshipYearCloseService({
-  years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
-  leagues: integrationAdapters().leagues,
-  pointsProfiles: integrationAdapters().pointsProfiles,
-  championshipProfiles: integrationAdapters().championshipProfiles,
-  cupContests: integrationAdapters().championships,
-  domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
-  now: () => CLOSED_AT,
-}), viaJobHandler);
+const closer = () => championshipYearCloser(() => CLOSED_AT);
 
 describe('the year-end job\'s record (#3971)', () => {
   it('closes a year with each final contest as it stood: counted, its setup\'s name, each placed team\'s points under the league\'s profile, and a team that entered and was not ranked', async () => {

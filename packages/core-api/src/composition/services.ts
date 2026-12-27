@@ -139,13 +139,13 @@ export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<Entry
   });
 }
 
-export function buildChampionshipService(adapters: Adapters, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
+export function buildChampionshipService(adapters: Adapters, owners: Owners, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
   return new ChampionshipService({
     ...deps,
     finishes: adapters.championships,
     leagues: adapters.leagues,
     squads: adapters.squads,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: owners.championship.closedYears,
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
   });
@@ -349,6 +349,13 @@ function buildLeaguePollSizes(adapters: Adapters): LeaguePollSizes {
  * then becomes that owner's reader under a name of its own, never the adapter again.
  */
 export function modulePorts(adapters: Adapters, owners: Owners) {
-  return { ...adapters, leaguePollSizes: buildLeaguePollSizes(adapters), weekPolls: owners.events.weekPolls, weekPollWriter: owners.events.weekPollWriter };
+  return {
+    ...adapters,
+    leaguePollSizes: buildLeaguePollSizes(adapters),
+    weekPolls: owners.events.weekPolls,
+    weekPollWriter: owners.events.weekPollWriter,
+    closedYears: owners.championship.closedYears,
+    crownedCups: owners.cups.crownedCups,
+  };
 }
 

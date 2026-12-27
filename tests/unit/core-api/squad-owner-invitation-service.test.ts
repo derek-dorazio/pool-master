@@ -71,7 +71,7 @@ const BEER_BELLIES = {
 function createSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRepository {
   return fakeSquadRepo({
     findById: jest.fn().mockResolvedValue(BEER_BELLIES),
-    findByLeague: jest.fn().mockResolvedValue([BEER_BELLIES]),
+    findAllOfLeague: jest.fn().mockResolvedValue([BEER_BELLIES]),
     ...overrides,
   });
 }
@@ -505,7 +505,7 @@ describe('SquadOwnerInvitationService', () => {
       updatedAt: new Date('2026-04-16T00:00:00Z'),
     });
     const squads = createSquadRepo({
-      findByLeague: jest.fn().mockResolvedValue([
+      findAllOfLeague: jest.fn().mockResolvedValue([
         BEER_BELLIES,
         { ...BEER_BELLIES, id: 'squad-2', name: 'Weekend Hackers', status: SquadStatus.INACTIVE },
       ]),
@@ -535,8 +535,8 @@ describe('SquadOwnerInvitationService', () => {
       ['invite-2', 'Weekend Hackers'],
       ['invite-3', 'Beer Bellies'],
     ]);
-    expect(squads.findByLeague).toHaveBeenCalledTimes(1);
-    expect(squads.findByLeague).toHaveBeenCalledWith('league-1', true);
+    expect(squads.findAllOfLeague).toHaveBeenCalledTimes(1);
+    expect(squads.findAllOfLeague).toHaveBeenCalledWith('league-1');
     expect(squads.findById).not.toHaveBeenCalled();
   });
 

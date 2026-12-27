@@ -5,11 +5,10 @@
  * Its reads pass the same contract cases as the Prisma adapter (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearRepository, TrophyContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, TemplateCoverageMode, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
-import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 
-export class InMemoryChampionship implements ChampionshipRepository, Pick<LeagueChampionshipYearRepository, 'findClosedYears'> {
+export class InMemoryChampionship implements ChampionshipRepository {
   readonly finishes: SettledContestSquadFinish[] = [];
   /**
    * When each contest settled, as `Contest.settledAt` holds it: a finish reads its contest's. A
@@ -19,14 +18,6 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
   private lastSettledAt = new Date('2026-01-01T00:00:00.000Z');
   /** Open and live counted contests, by championship year. */
   readonly unfinishedContests = new Map<number, number>();
-  /** The league whose closed years the fake holds: the service tests' one league unless a test names another. */
-  closedYearsLeagueId = 'league-1';
-  /** That league's closed championship years (#2021), each closed at the start of the next calendar year. */
-  readonly closedYears = new Set<number>();
-  /** The profiles a closed year froze (#2035), by year; a year not listed froze Standard and All contests. */
-  readonly closedYearProfiles = new Map<number, { platformPointsProfileId: string; platformChampionshipProfileId: string }>();
-  /** Each closed year's places as its close wrote them (#2666); none for a year closed placing no squad. */
-  readonly closedYearStandings = new Map<number, ClosedChampionshipYear['standings']>();
   /** The contests that count in a sports league cup (#2035), for a championship on Cup contests. */
   readonly cupContestIds = new Set<string>();
   /** The league's contests the history reads: COMPLETED unless `status` says otherwise. */
@@ -60,23 +51,17 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
     return this.lastSettledAt;
   }
 
-  async findSquadPlaces(leagueId: string, squadId: string): Promise<number[]> {
-    return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId).map((finish) => finish.place);
+  async findOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<SettledContestSquadFinish[]> {
+    return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && !closedYears.includes(finish.championshipYear)));
   }
 
-  /** The league's closed years, latest first, as the closed-years port answers; none for another league. */
-  async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
-    if (leagueId !== this.closedYearsLeagueId) return [];
-    return [...this.closedYears].sort((left, right) => right - left)
-      .map((championshipYear) => ({
-        championshipYear,
-        closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
-        ...(this.closedYearProfiles.get(championshipYear) ?? { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }),
-        standings: [...(this.closedYearStandings.get(championshipYear) ?? [])]
-          .sort((left, right) => left.position - right.position || left.squadId.localeCompare(right.squadId)),
-      }));
+  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
+    return this.finishes
+      .filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId && !closedYears.includes(finish.championshipYear))
+      .map((finish) => finish.place);
   }
 
+  /** Every cup contest the test names, whatever year is asked: which contests a cup counts is the database's question. */
   async findCupContestIds(): Promise<Set<string>> {
     return new Set(this.cupContestIds);
   }

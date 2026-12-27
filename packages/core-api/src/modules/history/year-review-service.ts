@@ -106,9 +106,9 @@ function yearInReviewData(squadYear: SquadYearView, features: ReadonlySet<PlanFe
   const cups = squadYear.cups
     .filter((cup) => cup.standing.contestsCounted > 0)
     .map((cup): YearInReviewPlace => ({
-      name: cupName(cup.view),
+      name: cupName(cup.cup),
       place: formatStandingPlace(cup.standing),
-      squadCount: cup.view.standings.length,
+      squadCount: cup.squadCount,
       points: formatTenthsOfPoints(cup.standing.points),
       trophy: cup.standing.trophy,
     }));
