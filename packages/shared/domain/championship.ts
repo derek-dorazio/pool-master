@@ -104,6 +104,23 @@ export interface ChampionshipTally {
 }
 
 /**
+ * A squad's tally from how often it finished in each of 1st to 10th, as a closed year's row holds
+ * it: its podiums and medals are those counts, so the row stores neither.
+ * Don't use for: an open year, tallied from its finishes (`tallyChampionship`).
+ */
+export function championshipTallyOf(row: { squadId: string; points: number; placeCounts: readonly number[]; played: number }): ChampionshipTally {
+  const [firsts = 0, seconds = 0, thirds = 0] = row.placeCounts;
+  return {
+    squadId: row.squadId,
+    points: row.points,
+    finishes: [...row.placeCounts],
+    podiums: firsts + seconds + thirds,
+    medals: { firsts, seconds, thirds, topTens: row.placeCounts.reduce((sum, count) => sum + count, 0) },
+    played: row.played,
+  };
+}
+
+/**
  * Each squad's tally from a year's finishes. Every squad in `squadIds` has one, at 0 until it
  * places; every finish counts (#2023).
  */
@@ -154,7 +171,7 @@ export interface ChampionshipYearSquad {
  * year close, so a year's standings do not move at the moment it closes.
  * Don't use for: a closed year. Its squads are the ones its close stored.
  */
-export function championshipYearSquads<T extends ChampionshipYearSquad>(squads: readonly T[], counted: readonly Pick<ContestSquadFinish, 'squadId'>[]): T[] {
+function championshipYearSquads(squads: readonly ChampionshipYearSquad[], counted: readonly Pick<ContestSquadFinish, 'squadId'>[]): ChampionshipYearSquad[] {
   const placed = new Set(counted.map((finish) => finish.squadId));
   return squads
     .filter((squad) => isActiveSquad(squad) || placed.has(squad.id))

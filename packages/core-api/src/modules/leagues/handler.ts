@@ -21,7 +21,7 @@ import { mapLeagueMembershipToDto, toLeagueOpenContestsDtos } from '../../mapper
 import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
-import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import { isActiveMembership } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
 import type {
@@ -300,7 +300,7 @@ export function createLeagueHandlers(
       league: leagueDto(result.league, counts),
       // Both edges are the viewer's own, so the embedded member is the viewer. A root admin the
       // gate let past gets no edge for a membership that has ended.
-      membership: membership?.status === LeagueMembershipStatus.ACTIVE && squadContext.viewer
+      membership: isActiveMembership(membership) && squadContext.viewer
         ? mapLeagueMembershipToDto(membership, squadContext.viewer)
         : null,
       squadMembership: squadContext.squadMembership,

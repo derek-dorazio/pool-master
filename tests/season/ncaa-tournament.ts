@@ -345,7 +345,7 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
       const { cups } = await must(listCups({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId }, query: { championshipYear: year } }), `List ${castLeague.name}'s cups`);
       expect(cups.map((cup) => [cup.nameKind, cup.status])).toEqual([['CLUTCH', 'OPEN']]);
       const [clutchCup] = cups;
-      expect(clutchCup.contests.map((contest) => contest.contestId).sort()).toEqual(cards.map((card) => card.id).sort());
+      expect(clutchCup.contests.map((contest) => contest.id).sort()).toEqual(cards.map((card) => card.id).sort());
       const leaders = clutchCup.standings.filter((row) => row.position === 1).map((row) => castLeague.members.find((member) => member.squadId === row.squadId)?.key ?? row.squadId);
       expect(leaders.sort()).toEqual([...keysLeaning(castLeague, 'BEST')].sort());
       // The random draw deals every team to some entry, so a member holds the champion.

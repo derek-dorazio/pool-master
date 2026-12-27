@@ -259,7 +259,8 @@ type-aware rules hold `tests/**` to this.
   value needs only `jest.fn().mockResolvedValue(x)`.
 - **A partial Prisma double** stays an uncast object literal, so the test reads its delegates
   as `jest.Mock`s rather than `any`, and crosses into `PrismaClient` once at the constructor through
-  `asPrismaClient` in `tests/support/prisma-double.ts`.
+  `asPrismaClient` in `tests/support/prisma-double.ts`, or, for an adapter built on one owner's
+  client (`ClientFor`), through `asOwnerClient<Owner>` beside it.
 - **A spy that calls through to the real method** on a prototype reads the method first with
   `callThrough(Class.prototype, 'method')` from `tests/support/call-through.ts`, then calls
   `method(this, ...args)` inside `mockImplementation`. The method keeps its own parameters and
@@ -326,7 +327,7 @@ type-aware rules hold `tests/**` to this.
   one per domain type, returning a complete, valid object, with overrides for the fields the
   test is about. A type with no builder yet gets one in the PR that first needs it. The lint
   rule `poolmaster/no-test-double-cast` refuses `as unknown as` and `as never` in tests; the
-  shared escape hatches above (`asPrismaClient`, `asFastifyRequest`, `asFastifyReply`,
+  shared escape hatches above (`asPrismaClient`, `asOwnerClient`, `asFastifyRequest`, `asFastifyReply`,
   `asRouteRequest`, and `stubInstance`, whose instance comes from `Object.create`) hold the one
   cast each and are exempt. There is no baseline: a new cast fails lint. A request the generated
   SDK refuses goes through its raw client (`client.put({ url, path, body, security, headers })`).

@@ -12,9 +12,9 @@ import {
   type EmailSubjectOf,
   type EmailTemplateKey,
 } from '@poolmaster/shared/domain';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 
-type Db = RepositoryClient | RepositoryTransactionClient;
+type Db = ClientFor<'email'> | TransactionClientFor<'email'>;
 
 /** A kind with a subject table: every kind but NONE. */
 export type TypedEmailSubjectKind = Exclude<EmailSubjectKind, typeof EmailSubjectKind.NONE>;

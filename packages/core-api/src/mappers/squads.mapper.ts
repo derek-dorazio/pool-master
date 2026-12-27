@@ -1,5 +1,5 @@
 import type { SquadDetails } from '@poolmaster/shared/db';
-import { SquadMembershipStatus, type SquadMembership, type User } from '@poolmaster/shared/domain';
+import { isActiveSquadMembership, type SquadMembership, type User } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 import { leagueRoleChanges } from '../modules/leagues/league-manager';
@@ -39,7 +39,7 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
     name: squad.name,
     iconKey: squad.iconKey,
     status: squad.status,
-    memberCount: squad.members.filter(({ membership }) => membership.status === SquadMembershipStatus.ACTIVE).length,
+    memberCount: squad.members.filter(({ membership }) => isActiveSquadMembership(membership)).length,
     createdAt: squad.createdAt.toISOString(),
     updatedAt: squad.updatedAt.toISOString(),
     members: squad.members.map(({ membership, user, leagueRole, leagueMembershipStatus }) => ({

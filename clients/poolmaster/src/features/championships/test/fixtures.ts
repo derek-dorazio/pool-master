@@ -1,8 +1,8 @@
 import { SquadStatus } from '@poolmaster/contract';
-import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupPlaceDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
 
-/** A cup standings row; points in tenths. */
-export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
+/** A squad's place in a cup; points in tenths. */
+function buildCupPlace(overrides: Partial<CupPlaceDto> = {}): CupPlaceDto {
   return {
     squadId: 'team-1',
     squadName: 'Casey Crushers',
@@ -16,14 +16,20 @@ export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): Cu
     podiums: 0,
     contestsCounted: 0,
     movement: null,
-    pointsAfter: [],
     trophy: null,
     ...overrides,
   };
 }
 
+/** A cup standings row: the squad's place with its race chart line. */
+export function buildCupStanding({ pointsAfter = [], ...place }: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
+  return { ...buildCupPlace(place), pointsAfter };
+}
+
+/** A cup's contest row; its own id is the contest's, as an open cup's is, unless told. */
 export function buildCupContest(overrides: Partial<CupContestRowDto> = {}): CupContestRowDto {
   return {
+    id: overrides.contestId ?? 'contest-1',
     contestId: 'contest-1',
     name: 'Masters Tiers',
     status: 'COMPLETED',
@@ -219,7 +225,7 @@ export function buildSquadChampionship(
 /** Casey Crushers' place in an open PGA Tour cup with three contests counted: 1st of 3. */
 export function buildSquadCup(
   overrides: Partial<Omit<SquadCupDto, 'standing'>> = {},
-  standing: Partial<CupStandingRowDto> = {},
+  standing: Partial<CupPlaceDto> = {},
 ): SquadCupDto {
   return {
     cupId: 'cup-1',
@@ -228,7 +234,7 @@ export function buildSquadCup(
     status: 'OPEN',
     contestsCounted: 3,
     squadCount: 3,
-    standing: buildCupStanding({ points: 1600, contestsCounted: 2, ...standing }),
+    standing: buildCupPlace({ points: 1600, contestsCounted: 2, ...standing }),
     ...overrides,
   };
 }

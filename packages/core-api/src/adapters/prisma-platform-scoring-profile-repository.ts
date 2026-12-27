@@ -1,35 +1,22 @@
 /**
  * Prisma adapter for the scoring profile list (#2027): `platform_scoring_profiles` with their
- * weights, and how many sport leagues name each.
+ * weights.
  */
 
-import type { PlatformScoringProfileRepository, PlatformScoringProfileSummary, SportLeagueScoringProfile } from '@poolmaster/shared/db';
-import type { RepositoryClient } from '../core/repository-client';
+import type { PlatformScoringProfile, PlatformScoringProfileRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { ClientFor } from '../composition/model-owners';
+
+/** A profile's weights, in its order. */
+const WEIGHTS_IN_ORDER = { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } as const;
 
 export class PrismaPlatformScoringProfileRepository implements PlatformScoringProfileRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'profiles'>) {}
 
-  async findAll(): Promise<PlatformScoringProfileSummary[]> {
-    const [profiles, counts] = await Promise.all([
-      this.prisma.platformScoringProfile.findMany({
-        select: {
-          id: true,
-          code: true,
-          description: true,
-          weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } },
-        },
-        orderBy: { code: 'asc' },
-      }),
-      this.prisma.sportLeague.groupBy({ by: ['platformScoringProfileId'], where: { platformScoringProfileId: { not: null } }, _count: { _all: true } }),
-    ]);
-    const countById = new Map(counts.map((group) => [group.platformScoringProfileId, group._count._all]));
-    return profiles.map((profile) => ({
-      id: profile.id,
-      code: profile.code,
-      description: profile.description,
-      weights: profile.weights.map((weight) => ({ stat: weight.stat, points: weight.points, perUnits: weight.perUnits })),
-      sportLeagueCount: countById.get(profile.id) ?? 0,
-    }));
+  async findAll(): Promise<PlatformScoringProfile[]> {
+    return this.prisma.platformScoringProfile.findMany({
+      select: { id: true, code: true, description: true, weights: WEIGHTS_IN_ORDER },
+      orderBy: { code: 'asc' },
+    });
   }
 
   async exists(id: string): Promise<boolean> {
@@ -38,18 +25,12 @@ export class PrismaPlatformScoringProfileRepository implements PlatformScoringPr
 
   async findBySportLeague(sportLeagueIds: readonly string[]): Promise<Map<string, SportLeagueScoringProfile>> {
     if (sportLeagueIds.length === 0) return new Map();
-    const leagues = await this.prisma.sportLeague.findMany({
-      where: { id: { in: [...new Set(sportLeagueIds)] }, platformScoringProfileId: { not: null } },
-      select: {
-        id: true,
-        platformScoringProfile: {
-          select: { code: true, weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } },
-        },
-      },
+    const naming = { id: { in: [...new Set(sportLeagueIds)] } };
+    const profiles = await this.prisma.platformScoringProfile.findMany({
+      where: { sportLeagues: { some: naming } },
+      // Of the leagues, only the ids asked about: what the answer is keyed by.
+      select: { code: true, weights: WEIGHTS_IN_ORDER, sportLeagues: { where: naming, select: { id: true } } },
     });
-    return new Map(leagues.flatMap((league) => league.platformScoringProfile === null ? [] : [[league.id, {
-      code: league.platformScoringProfile.code,
-      weights: league.platformScoringProfile.weights.map((weight) => ({ stat: weight.stat, points: weight.points, perUnits: weight.perUnits })),
-    }] as const]));
+    return new Map(profiles.flatMap(({ code, weights, sportLeagues }) => sportLeagues.map(({ id }) => [id, { code, weights }] as const)));
   }
 }

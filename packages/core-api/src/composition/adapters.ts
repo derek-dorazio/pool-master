@@ -4,7 +4,6 @@ import type { AppDatabase } from '../core/unit-of-work';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
-  ChampionshipProfileRepository,
   ChampionshipRepository,
   ChampionshipYearRepository,
   ClutchCardOfferingReader,
@@ -23,10 +22,6 @@ import type {
   CupRepository,
   CustomerReader,
   EmailChangeUndoTokenRepository,
-  EmailMessageRepository,
-  EmailOptOutRepository,
-  EmailSuppressionRepository,
-  EventPageRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
   GamePlayerStatRepository,
@@ -41,15 +36,8 @@ import type {
   SportLeagueParticipantProviderMappingRepository,
   PasswordResetTokenRepository,
   SportLeagueParticipantRepository,
-  PlatformPricingProfileRepository,
-  PlatformRatingProfileRepository,
-  PlatformLockProfileRepository,
-  PlatformRuntimeConfigRepository,
-  PlatformScoringProfileRepository,
-  PlatformTierProfileRepository,
   PlayerRatingRepository,
   PlayerTierSetRepository,
-  PointsProfileRepository,
   ProviderRemapRepository,
   ProviderDefinitionMappingRepository,
   ProviderDocumentRepository,
@@ -107,10 +95,6 @@ import { PrismaEmailChangeUndoTokenRepository } from '../adapters/prisma-email-c
 import { PrismaPasswordResetTokenRepository } from '../adapters/prisma-password-reset-token-repository';
 import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
 import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
-import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
-import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
-import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
-import { PrismaEventPageRepository } from '../adapters/prisma-event-page-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaGamePlayerStatRepository } from '../adapters/prisma-game-player-stat-repository';
@@ -125,14 +109,8 @@ import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setu
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository } from '../adapters/prisma-sport-league-participant-repository';
-import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
-import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
-import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
-import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
-import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
-import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
 import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
 import { PrismaProviderDefinitionMappingRepository } from '../adapters/prisma-provider-definition-mapping-repository';
@@ -213,14 +191,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const cups: CupRepository = new PrismaCupRepository(prisma, locks);
   const championships: ChampionshipRepository = new PrismaChampionshipRepository(prisma);
   const championshipYears: ChampionshipYearRepository = new PrismaChampionshipYearRepository(prisma);
-  const championshipProfiles: ChampionshipProfileRepository = new PrismaChampionshipProfileRepository(prisma);
-  const pointsProfiles: PointsProfileRepository = new PrismaPointsProfileRepository(prisma);
-  const platformPricingProfiles: PlatformPricingProfileRepository = new PrismaPlatformPricingProfileRepository(prisma);
-  const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(prisma);
-  const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(prisma);
-  const platformLockProfiles: PlatformLockProfileRepository = new PrismaPlatformLockProfileRepository(prisma);
-  const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(prisma);
-  const platformRuntimeConfig: PlatformRuntimeConfigRepository = new PrismaPlatformRuntimeConfigRepository(prisma, locks);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
@@ -252,10 +222,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
-  const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
-  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);
-  const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(prisma);
-  const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(prisma);
   const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(prisma, claims);
   const providerSettings: ProviderSettingsRepository = new PrismaProviderSettingsRepository(prisma);
   const providerDocuments: ProviderDocumentRepository = new PrismaProviderDocumentRepository(prisma);
@@ -299,14 +265,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     cups,
     championships,
     championshipYears,
-    championshipProfiles,
-    pointsProfiles,
-    platformPricingProfiles,
-    platformTierProfiles,
-    platformRatingProfiles,
-    platformLockProfiles,
-    platformScoringProfiles,
-    platformRuntimeConfig,
     playerRatings,
     playerTierSets,
     gamePlayerScores,
@@ -337,10 +295,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     scopeLocks,
     slotNamePatterns,
     clutchCardOfferings,
-    eventPages,
-    emailMessages,
-    emailOptOuts,
-    emailSuppressions,
     backgroundJobs,
     providerSettings,
     providerDocuments,

@@ -4,7 +4,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import { isActiveMembership } from '@poolmaster/shared/domain';
 import { endSeat, type WhenLastOwnerLeaves } from '../squads/owner-membership';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
@@ -45,7 +45,7 @@ export async function inactivateLeagueMemberUnit(
     data: { leagueId: input.leagueId, userId: input.userId },
   }, 'Inactivating league member unit');
   const membership = await input.membershipRepo.findByLeagueAndUser(input.leagueId, input.userId);
-  if (!membership || membership.status !== LeagueMembershipStatus.ACTIVE) {
+  if (!isActiveMembership(membership)) {
     input.logger?.warn({
       action: 'leagueMemberLifecycle.inactivate.skipped',
       data: {

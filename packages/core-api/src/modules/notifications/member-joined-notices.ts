@@ -18,7 +18,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, EmailSubjectKind, emailDay, LeagueMembershipStatus, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
+import { isActiveMembership, isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
@@ -107,7 +107,7 @@ export class MemberJoinedNotices {
     await this.deps.memberships.lockLeague(league.id);
     // Behind the lock, so never the task's remembered membership.
     const membership = await this.deps.memberships.findByLeagueAndUser(league.id, userId, { fresh: true });
-    if (membership?.status !== LeagueMembershipStatus.ACTIVE || membership.role !== LeagueRole.MEMBER) return DISCARD_BACKGROUND_JOB;
+    if (!isActiveMembership(membership) || membership.role !== LeagueRole.MEMBER) return DISCARD_BACKGROUND_JOB;
     const joinedBefore = await this.deps.memberships.countMemberJoinsBefore(membership, easternDayBounds(easternDateOf(membership.joinedAt)).from);
     if (joinedBefore >= AT_ONCE_PER_DAY) return DISCARD_BACKGROUND_JOB;
     const about = atOnceAbout(membership);

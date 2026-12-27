@@ -6,7 +6,8 @@ import { DateDisplay, SectionRow } from '@/features/shared/ui';
  * One contest in a list (#1279), drawn the same way on the contests page, a cup, a championship
  * year and league home: its name, then its date (when it starts, or when it finished once it
  * has), what kind of contest it is and a note, with its status badge on the right and any figure
- * the list adds (entries, cup weight, a squad's place) beside it. The whole row opens `to`. It is
+ * the list adds (entries, cup weight, a squad's place) beside it. The whole row opens `to`, or
+ * nothing when the contest it names no longer exists (a crowned cup keeps its own record). It is
  * a `SectionRow`, so it sits in a section card's `SectionRows` and looks like every other row.
  * `isHighlighted` marks the contest the viewer came from: it is tinted and scrolled into view.
  */
@@ -36,7 +37,8 @@ export function ContestRow({
   /** The contest's status badge. */
   status?: ReactNode;
   testId: string;
-  to: string;
+  /** Where the row goes; null for a contest that no longer exists. */
+  to: string | null;
   /** The list's own figure, shown beside the status badge. */
   trailing?: ReactNode;
 }) {
@@ -65,7 +67,7 @@ export function ContestRow({
       name={name}
       note={note}
       testId={testId}
-      to={to}
+      to={to ?? undefined}
       value={trailing}
       valueTestId={`${testId}-trailing`}
     />

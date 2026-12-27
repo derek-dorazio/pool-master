@@ -456,10 +456,10 @@ export class LeagueService {
     // The league's own profile it just stopped naming: gone unless a crowned cup or closed year froze
     // it. After the league write, which no longer names it; a delete a foreign key refuses undoes only itself.
     if (league.platformPointsProfileId !== pointsProfileId) {
-      const stillNamedBy = await this.deps.pointsProfiles.deleteUnlessUsed(league.platformPointsProfileId);
+      const deletion = await this.deps.pointsProfiles.deleteUnlessUsed(league.platformPointsProfileId);
       this.logger?.debug({
         action: 'league.updateCupSettings.previousProfile',
-        data: { leagueId, previousProfileId: league.platformPointsProfileId, stillNamedBy },
+        data: { leagueId, previousProfileId: league.platformPointsProfileId, deletion },
       }, 'Settled the points profile the league stopped naming');
     }
     this.logger?.info({

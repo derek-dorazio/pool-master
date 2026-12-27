@@ -491,7 +491,8 @@ export function integrationChampionship(prisma: AppDatabase = getAppPrisma()): C
 export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adapters: ReturnType<typeof integrationAdapters> = integrationAdapters(prisma)): EventPageService {
   return createEventPageService({
     now: () => new Date(),
-    pages: adapters.eventPages,
+    pages: adapters.eventPageReader,
+    sportEvents: adapters.sportEvents,
     openingReader: () => createContestOpeningReader(integrationAdapters(prisma)),
     clutchCardOffering: adapters.clutchCardOfferings,
     pollSizes: adapters.leaguePollSizes,

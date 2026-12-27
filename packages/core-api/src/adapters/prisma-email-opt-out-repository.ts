@@ -5,10 +5,10 @@
 
 import type { EmailOptOutRepository } from '@poolmaster/shared/db';
 import type { OptionalEmailCategory } from '@poolmaster/shared/domain';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 export class PrismaEmailOptOutRepository implements EmailOptOutRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'email'>) {}
 
   async findByUser(userId: string): Promise<OptionalEmailCategory[]> {
     const rows = await this.prisma.emailOptOut.findMany({ where: { userId }, select: { category: true } });
