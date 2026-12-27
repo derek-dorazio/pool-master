@@ -9,7 +9,7 @@ import { recordFinal } from '../../support/match-rows';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
@@ -81,11 +81,11 @@ async function setup() {
   return { store, event, loaded, win, teams: { a, b, c, d } };
 }
 
-function at(matches: readonly SportEventRoundMatch[], roundNumber: number): SportEventRoundMatch {
+function at(matches: readonly SportEventRoundMatchResults[], roundNumber: number): SportEventRoundMatchResults {
   return expectDefined(matches.find((match) => match.roundNumber === roundNumber && match.matchNumber === 1), `round ${String(roundNumber)}'s match 1`);
 }
 
-function teamsOf(match: SportEventRoundMatch): (string | null)[] {
+function teamsOf(match: SportEventRoundMatchResults): (string | null)[] {
   return match.sides.map((side) => side.sportEventParticipantId);
 }
 

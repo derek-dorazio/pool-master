@@ -47,9 +47,10 @@ import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
 import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
+import { createEventGamesReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     years: adapters.championshipYears,
@@ -61,7 +62,7 @@ export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportE
     valuations: adapters.sportEventSlotParticipantValuations,
     scopeLocks: adapters.scopeLocks,
     field: adapters.sportEventParticipants,
-    matches: adapters.sportEventRoundMatches,
+    eventGames: createEventGamesReader(adapters),
     participants: adapters.participants,
     ratings: adapters.playerRatings,
     platformTierProfiles: adapters.platformTierProfiles,

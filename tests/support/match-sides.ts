@@ -21,7 +21,7 @@ import {
   sideParticipantId,
   SlotKind,
   winningSide,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
   type SportEventRoundMatchGameSideResult,
   type SportEventRoundMatchSide,
@@ -81,8 +81,8 @@ export interface HomeAwayFields {
 }
 
 /** A match's own fields with the old home-and-away ones; every field but the place has a default. */
-export type LegacyMatchRow = Partial<Omit<SportEventRoundMatch, 'sides' | 'games' | 'advancesToSideNumber'>>
-  & Pick<SportEventRoundMatch, 'id'> & HomeAwayFields & { games?: readonly SportEventRoundMatchGame[] };
+export type LegacyMatchRow = Partial<Omit<SportEventRoundMatchResults, 'sides' | 'games' | 'advancesToSideNumber'>>
+  & Pick<SportEventRoundMatchResults, 'id'> & HomeAwayFields & { games?: readonly SportEventRoundMatchGame[] };
 
 /** The object without the named keys. */
 function omitKeys<T extends object, K extends keyof T>(value: T, keys: readonly K[]): Omit<T, K> {
@@ -90,7 +90,7 @@ function omitKeys<T extends object, K extends keyof T>(value: T, keys: readonly 
 }
 
 /** A match built from its old home-and-away row. A series' score becomes one Game per game won. */
-export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
+export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatchResults {
   const {
     homeSportEventParticipantId = null, awaySportEventParticipantId = null, winnerSide = null, homeScore = null, awayScore = null,
     homeShootoutScore = null, awayShootoutScore = null, homeSpread = null, advancesToSide = null, periodScores = [],
@@ -132,7 +132,7 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
   };
 }
 
-type MatchBase = Pick<SportEventRoundMatch, 'id' | 'sportEventId' | 'roundNumber' | 'slot' | 'scheduledDate' | 'scheduledDatePrecision' | 'status'> & { isNeutralSite: boolean; completedAt: Date | null };
+type MatchBase = Pick<SportEventRoundMatchResults, 'id' | 'sportEventId' | 'roundNumber' | 'slot' | 'scheduledDate' | 'scheduledDatePrecision' | 'status'> & { isNeutralSite: boolean; completedAt: Date | null };
 
 function gamesOf(
   match: MatchBase,
@@ -160,7 +160,8 @@ function gamesOf(
     lastProviderNotificationAt: null,
     createdAt: T0,
     updatedAt: T0,
-    sideResults: sides.map((side) => ({ sportEventRoundMatchSideId: side.id, sideNumber: side.sideNumber, score: scoreOf(side.sideNumber), homeAway: homeAway(side.sideNumber), position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: periods(side.sideNumber) })),
+    sides: sides.map((side) => ({ sideNumber: side.sideNumber, homeAway: homeAway(side.sideNumber) })),
+    sideResults: sides.map((side) => ({ sportEventRoundMatchSideId: side.id, sideNumber: side.sideNumber, score: scoreOf(side.sideNumber), position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: periods(side.sideNumber) })),
   });
   const homeScore = scores.homeScore ?? null;
   const awayScore = scores.awayScore ?? null;
@@ -191,11 +192,11 @@ export interface HomeAwayView extends Required<Omit<HomeAwayFields, 'resultSourc
 }
 
 /** A domain match with its home-and-away fields beside it: home is side 2 and away side 1, as the sync places them. */
-export function homeAwayOf(match: SportEventRoundMatch): SportEventRoundMatch & HomeAwayView {
+export function homeAwayOf(match: SportEventRoundMatchResults): SportEventRoundMatchResults & HomeAwayView {
   return { ...match, ...homeAwayFieldsOf(match) };
 }
 
-function homeAwayFieldsOf(match: SportEventRoundMatch): HomeAwayView {
+function homeAwayFieldsOf(match: SportEventRoundMatchResults): HomeAwayView {
   const gameOne = gameNumbered(match, 1);
   const spread = matchSpread(match);
   const winner = winningSide(match);
@@ -231,7 +232,7 @@ export function dtoTeamOn(match: Pick<SportEventRoundMatchDto, 'id' | 'sides'>, 
 }
 
 /** The match with some of its home-and-away fields changed; its Games are rebuilt only when a score field or the status is named. */
-export function withHomeAway(match: SportEventRoundMatch, fields: HomeAwayFields & Partial<Omit<SportEventRoundMatch, 'sides' | 'games'>>): SportEventRoundMatch {
+export function withHomeAway(match: SportEventRoundMatchResults, fields: HomeAwayFields & Partial<Omit<SportEventRoundMatchResults, 'sides' | 'games'>>): SportEventRoundMatchResults {
   const view = homeAwayFieldsOf(match);
   // A single game's Game 1 takes the match's status, as a result writes it.
   const rebuildsGames = ['homeScore', 'awayScore', 'homeShootoutScore', 'awayShootoutScore', 'periodScores', 'status', 'isNeutralSite', 'completedAt'].some((key) => key in fields);
@@ -281,7 +282,7 @@ export function homeAwayResult({ winnerSide, homeScore, awayScore, homeShootoutS
 }
 
 /** Puts a team on a stored match's home or away side, as a test arranging the store does. */
-export function placeTeam(match: SportEventRoundMatch, side: MatchSide, sportEventParticipantId: string | null): void {
+export function placeTeam(match: SportEventRoundMatchResults, side: MatchSide, sportEventParticipantId: string | null): void {
   const sideNumber = sideNumberOfMatchSide(side);
   match.sides = match.sides.map((each) => (each.sideNumber === sideNumber ? { ...each, sportEventParticipantId } : each));
 }

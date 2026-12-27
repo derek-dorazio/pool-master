@@ -22,6 +22,7 @@ function game(gameNumber: number, overrides: Partial<SportEventRoundMatchGame> =
     completedAt: null,
     movedToGameId: null,
     lastProviderNotificationAt: null,
+    sides: [],
     createdAt: T0,
     updatedAt: T0,
     sideResults: [],

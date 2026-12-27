@@ -87,6 +87,11 @@ export class SquadService {
     this.logger = deps.logger;
   }
 
+  /**
+   * Every squad of a league, active or not, each with its owners, for the Teams page and Manage
+   * teams.
+   * Don't use for: a page about one squad. Use `getSquad`.
+   */
   async listSquads(leagueId: string, userId: string): Promise<SquadDto[]> {
     this.logger?.debug({
       action: 'squad.list.enter',
@@ -101,6 +106,10 @@ export class SquadService {
     return result;
   }
 
+  /**
+   * One squad with its owners, for that team's page. 404 when it is not in the league.
+   * Don't use for: a league's squads together. Use `listSquads`.
+   */
   async getSquad(leagueId: string, squadId: string, userId: string): Promise<SquadDto> {
     this.logger?.debug({
       action: 'squad.get.enter',
@@ -114,6 +123,10 @@ export class SquadService {
     return squad;
   }
 
+  /**
+   * Gives a league member with no team a new one that they own, under the name they chose or a
+   * default built from their own name. All or nothing.
+   */
   async createSquad(leagueId: string, userId: string, input: CreateSquadInput): Promise<SquadDto> {
     this.logger?.debug({
       action: 'squad.create.enter',
@@ -166,6 +179,7 @@ export class SquadService {
     return squadDto;
   }
 
+  /** Changes a team's name or icon, for one of its owners, a commissioner or a root admin. */
   async updateSquad(
     leagueId: string,
     squadId: string,
@@ -270,6 +284,10 @@ export class SquadService {
     return squadDto;
   }
 
+  /**
+   * Takes a co-owner off a team and ends their league membership with it; they can be invited
+   * again. Refused for the team's only owner, whose team is inactivated instead.
+   */
   async removeOwner(
     leagueId: string,
     squadId: string,
@@ -351,10 +369,10 @@ export class SquadService {
   }
 
   /**
-   * Deletes an inactive squad for good (root admin): 400 SQUAD_DELETE_REQUIRES_INACTIVE while it is
-   * active, and SQUAD_DELETE_HAS_RESULTS when it placed in a finished contest or any closed
-   * championship year or crowned cup names it. Being inactive says nothing about history: a squad
-   * goes inactive when its last owner leaves, whatever it played.
+   * Permanently deletes a team and its entries, for a root admin. Refused while the team is active,
+   * or when it placed in a finished contest or a closed championship year or crowned cup names it,
+   * which past standings need. Being inactive says nothing about history: a team goes inactive when
+   * its last owner leaves, whatever it played.
    */
   async deleteInactiveSquad(
     leagueId: string,

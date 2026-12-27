@@ -15,6 +15,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
+import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
   emailDay,
@@ -71,6 +72,8 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps {
+  /** How many games an event has, for the email that says how it plays. */
+  eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
@@ -233,7 +236,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const submitted = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
     const entrants = new Set((await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]))
       .map((owner) => owner.userId));
-    const eventFormat = await describeEventFormat(shared, sportEvent);
+    const eventFormat = await describeEventFormat(this.deps, sportEvent);
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     return this.queueEach('CONTEST_STARTED_SUMMARY', await activeLeagueMembers(this.deps, league.id), (user) => ({
       to: emailRecipientOf(user),
@@ -344,6 +347,10 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     return contests.map((contest) => contestEventChangedEmailsJob(jobs, contest.id, sportEventId, change));
   }
 
+  /**
+   * The emails to queue when a slot's tiebreaker game changes: one job for each open or live
+   * contest on the event that covers the slot.
+   */
   async tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
     const contests = await this.deps.contests.findBySportEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
@@ -360,12 +367,18 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * had a closing time, it moved, and the new one is still ahead. A lock set for the first time, a
    * later slot's move that leaves a contest's earliest lock alone, and a Game's move that is no
    * squares grid's Game tell no one.
+   * Don't use for: showing how many a move would tell. Use `lockMovedReach`.
    */
   async lockMovedJobs(moved: ContestLocksMoved): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
     return (await this.lockMovedWindows(moved)).map(({ contest, window }) => lockMovedEmailsJob(jobs, contest.id, moved.sportEventId, window));
   }
 
+  /**
+   * How many contests and leagues a moved lock's email would reach, for the root admin to see
+   * before confirming the move. Queues nothing.
+   * Don't use for: sending the email. Use `lockMovedJobs`.
+   */
   async lockMovedReach(moved: ContestLocksMoved): Promise<ContestReach> {
     const told = (await this.lockMovedWindows(moved)).map(({ contest }) => contest);
     return { contests: new Set(told.map((contest) => contest.id)).size, leagues: new Set(told.map((contest) => contest.leagueId)).size };

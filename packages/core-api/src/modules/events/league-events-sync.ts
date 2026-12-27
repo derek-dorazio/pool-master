@@ -142,12 +142,6 @@ export class LeagueEventsSync {
   }
 
   /**
-   * An admin's Sync now on a league's events (#1819): the league's sync job, checked, for its route
-   * to start (#3152). 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED when no
-   * provider creates the league's events; 404 SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not
-   * the league's; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
-   */
-  /**
    * The league's events sync of one of its Seasons, as a removed correction of an event's own name
    * or venue brings the feed's value back (#3285): the provider its events sync reads, and the job,
    * null where that provider has no id for the Season, so no run would read it. Null where no
@@ -164,6 +158,12 @@ export class LeagueEventsSync {
     return { providerCode: eventsMapping.providerCode, job };
   }
 
+  /**
+   * An admin's Sync now on a league's events (#1819): the league's sync job, checked, for its route
+   * to start (#3152). 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED when no
+   * provider creates the league's events; 404 SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not
+   * the league's; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
+   */
   async syncNowJob(input: { sportLeagueId: string; sportLeagueSeasonId?: string }): Promise<BackgroundJobRequest> {
     const sportLeague = await this.options.sportLeagues.findById(input.sportLeagueId);
     if (!sportLeague) {

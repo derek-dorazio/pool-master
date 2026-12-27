@@ -69,6 +69,12 @@ Required implications:
 - OpenAPI generation must be treated as part of the build contract, not optional documentation.
 - Frontend application code must consume the generated SDK/types instead of recreating API contracts locally.
 - If the generated client is wrong, fix the backend route schema or DTO first. Do not patch around it in app code.
+- **A list answers with what the list shows; detail is asked for by id.** A list, board or grid
+  answer carries the fields its rows display. Detail a viewer opens (one game's score, one
+  entry's picks, one row's history) is its own route that takes that one thing's id and is
+  called on the click or hover, never sent ahead for every row. A field no screen shows is not
+  in the answer. The return types hold the depth of a read (§5 *One function per question*);
+  the contract holds this.
 
 ### OpenAPI Rules
 
@@ -826,6 +832,18 @@ situation silently depends on the code of all the others.
   wrote; the year in play is read by others, from the in-season rows. Neither falls back to the
   other, and no function serves both through a parameter
   (`domain-model-concepts.md` §1 *A closed year is read from its own record*).
+- **A read loads what its question needs, and no more.** A repository method, a reader method
+  and a route are each named for one question and select only the rows and columns that answer
+  it. A read that many callers share because it "has everything" is the failure: each caller
+  pays for all of it, and none can tell from the name what it is for. When two callers need
+  different depths of the same thing (its shape, its schedule, its results), they are
+  different questions with different names and different return types, so a caller cannot
+  read what it did not ask for. An event's matches are the worked case (#3964):
+  `SportEventRoundMatchStructure`, `SportEventRoundMatchSchedule` and
+  `SportEventRoundMatchResults` are three types, a score helper takes only the last, and only
+  a read of one event's results, or of the Games a row names, answers with it.
+  How each read states its purpose and its `Don't use for:` line is *Every data call says what
+  it is for*, below.
 - **No mode parameters.** A boolean, an optional field or a union that switches which rows, rules
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a

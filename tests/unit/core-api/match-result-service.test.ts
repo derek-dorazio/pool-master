@@ -101,7 +101,7 @@ class HomeAwayResults {
   /** A root admin's status of the match's Game 1 (#3284): cancelled unless another is named. */
   async enterGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus = MatchStatus.CANCELLED) {
     const gameId = await this.gameOneOf(sportEventId, place);
-    return (await this.service.enterGameStatus(sportEventId, gameId, status, await this.matches.findBySportEvent(sportEventId))).map(homeAwayOf);
+    return (await this.service.enterGameStatus(sportEventId, gameId, status, await this.matches.findResultsBySportEvent(sportEventId))).map(homeAwayOf);
   }
 
   /** The status a removal of the root admin's status writes back, past the entry's own gates. */
@@ -133,13 +133,13 @@ class HomeAwayResults {
   }
 
   private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
-    const match = expectDefined((await this.matches.findBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
+    const match = expectDefined((await this.matches.findResultsBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
     return expectDefined(match.games.find((game) => game.gameNumber === 1)).id;
   }
 
   /** One side's line in the match's Game 1 (#3284): `periods` its own points in each period of regulation, in order. */
   async saveSideLine(sportEventId: string, place: MatchPlace, side: MatchSide, line: { periods?: readonly number[]; final?: { score: number; shootoutScore?: number | null } }) {
-    const match = expectDefined((await this.matches.findBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
+    const match = expectDefined((await this.matches.findResultsBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
     const gameId = expectDefined(match.games.find((game) => game.gameNumber === 1)).id;
     return (await this.service.saveSideLine(sportEventId, gameId, side === MatchSide.HOME ? 2 : 1, {
       ...(line.periods !== undefined && { periodScores: line.periods.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score })) }),
@@ -438,7 +438,7 @@ describe('MatchResultService.recordResult', () => {
   it('answers with the bracket as it wrote it, reading the bracket once and not again after the write (#1355)', async () => {
     const { store, event, vermont } = await setup();
     const matches = store.matchRepo();
-    const findBySportEvent = jest.spyOn(matches, 'findBySportEvent');
+    const findBySportEvent = jest.spyOn(matches, 'findResultsBySportEvent');
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
 
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);

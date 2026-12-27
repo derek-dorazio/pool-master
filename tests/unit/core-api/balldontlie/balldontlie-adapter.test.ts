@@ -278,11 +278,10 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await harness.adapter.getLiveScores('41', PGA);
-      harness.adapter.clearProviderPayloads();
-      expect(harness.adapter.consumeProviderPayloads()).toEqual([]);
-
       const session = harness.adapter.beginProviderPayloadCapture();
+      await harness.adapter.getLiveScores('41', PGA);
+      expect(session.consumeProviderPayloads()).toEqual([]);
+
       await session.run(() => harness.adapter.getLiveScores('41', PGA));
 
       expect(session.consumeProviderPayloads().map((capture) => [capture.operation, capture.path])).toEqual([

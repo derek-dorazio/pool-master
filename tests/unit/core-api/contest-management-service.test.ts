@@ -34,7 +34,7 @@ import { LeagueStatus,
   CompetitionFieldSource,
   type SportEventParticipant,
   type SportEventRound,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventSlotParticipantValuation,
 } from '@poolmaster/shared/domain';
 import {
@@ -128,7 +128,7 @@ function countedOver(eventGames: EventGames | undefined, coverage: { slotDefinit
 const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() };
 
 /** Games as the shape read answers them (#3953): each match less its Games, and no slot's teams. */
-function structuresOf(games: readonly SportEventRoundMatch[]): EventMatchStructures {
+function structuresOf(games: readonly SportEventRoundMatchResults[]): EventMatchStructures {
   return { matches: games.map(({ games: _games, ...match }) => match), slotTeams: new Map() };
 }
 
@@ -243,6 +243,7 @@ function createContestConfigurationRepo(
 
   return {
     findByContest: jest.fn().mockImplementation(async () => ({ ...state })),
+    findForEditByContest: jest.fn().mockImplementation(async () => ({ ...state })),
     findByContests: jest.fn().mockImplementation(async () => [{ ...state }]),
     editSettings: jest.fn().mockImplementation(async (_id, updates) => {
       Object.assign(state, updates, {
@@ -294,6 +295,7 @@ function coverableSeasons(slot: { status: SeasonSlotStatus; startsAt: Date | nul
       status: slot?.status ?? SeasonSlotStatus.SCHEDULED,
       startsAt: slot?.startsAt ?? null,
       locksAt: slot === null ? null : slot.locksAt ?? slot.startsAt,
+      label: null,
     }))),
   };
 }
@@ -2793,7 +2795,7 @@ describe('ContestManagementService — a contest of several events', () => {
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
         // Test slots, standing on their events' timing.
-        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null, locksAt: null,
+        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null, locksAt: null, label: null,
       })))),
   });
   /** The fixture templates, covering all their listed slots: every slot of the chosen events. */
@@ -4058,7 +4060,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
     price, priceAssignedSource: null, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
 
-  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; valuations?: Array<Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>>; games?: SportEventRoundMatch[]; builtPlayerSetSlotIds?: readonly string[] }) {
+  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; valuations?: Array<Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>>; games?: SportEventRoundMatchResults[]; builtPlayerSetSlotIds?: readonly string[] }) {
     const store = new InMemorySportEvents();
     const entries = (ports.entries ?? []).map((entry) => buildSportEventParticipant({ sportEventId: EVENT, ...entry }));
     return createContestSportEventReader({
@@ -4160,7 +4162,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
   ], (round) => round === 4 ? roundSlot(SlotKind.SEMIFINAL) : roundSlot(SlotKind.FINAL));
   const THIRD_PLACE_GAME = bracketMatches(EVENT, [{ matchNumber: 6, round: 5, home: null, away: null }], () => roundSlot(SlotKind.THIRD_PLACE));
 
-  function readerOver(games: SportEventRoundMatch[], rounds: SportEventRound[] = ROUNDS) {
+  function readerOver(games: SportEventRoundMatchResults[], rounds: SportEventRound[] = ROUNDS) {
     const findRounds = jest.fn(async (_sportEventIds: readonly string[]) => rounds);
     const store = new InMemorySportEvents();
     const reader = createContestSportEventReader({

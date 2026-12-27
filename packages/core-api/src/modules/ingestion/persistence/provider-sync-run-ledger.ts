@@ -227,6 +227,11 @@ export class ProviderSyncRunLedger {
     );
   }
 
+  /**
+   * Records a run waiting to start for each sync kind a job was asked for, so Activity shows it
+   * before the provider is read.
+   * Don't use for: a run whose job is not queued yet. Use `createSubmissionsWithJob`.
+   */
   async createSubmissions(input: SubmissionInput): Promise<ProviderSyncRun[]> {
     const runs = submissionRuns(input);
     return Promise.all(
@@ -238,6 +243,7 @@ export class ProviderSyncRunLedger {
   /**
    * `createSubmissions`, with the job that will run them written in the same transaction
    * (#1441): neither is written without the other. `job` names the runs as written.
+   * Don't use for: a job already running. Use `createSubmissions`.
    */
   async createSubmissionsWithJob(
     input: SubmissionInput & { job: (runs: ProviderSyncRun[]) => BackgroundJobRequest },

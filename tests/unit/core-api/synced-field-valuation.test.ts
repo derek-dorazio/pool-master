@@ -1,4 +1,5 @@
 import { overrideDepsOf } from '../../support/tier-overrides';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { AdminOverrideFact, AdminOverrideKind, SportEventStatus, TierSpread, type BudgetPricingProfile, type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -45,7 +46,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(),
     valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS,
-    field: store.fieldRepo(), matches: store.matchRepo(),
+    field: store.fieldRepo(), eventGames: new EventGamesReader({ matches: store.matchRepo() }),
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
     platformPricingProfiles: store.platformPricingProfileRepo(),
@@ -106,7 +107,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(),
       valuations, ...UNCONTENDED_SCOPE_LOCKS,
-      field: store.fieldRepo(), matches: store.matchRepo(),
+      field: store.fieldRepo(), eventGames: new EventGamesReader({ matches: store.matchRepo() }),
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),
       platformPricingProfiles: store.platformPricingProfileRepo(),

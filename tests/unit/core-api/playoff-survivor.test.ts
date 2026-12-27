@@ -29,7 +29,7 @@ import {
   SurvivorWeekOutcome,
   entrySlotIdsOf,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   storedContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -83,7 +83,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     return { seasonSlotId, slotDefinitionId: expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId };
   };
   /** A later-round game, its teams not yet known, in its round's Season slot. */
-  const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatch => withHomeAway({
+  const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatchResults => withHomeAway({
     ...round1[0],
     id: `game-${matchNumber}`,
     matchNumber,

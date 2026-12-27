@@ -35,7 +35,8 @@ sender share it and neither can reach the database through it.
    id at the provider league (selecting a provider that names our keys gives it one), and loads
    Season-wide documents under the id it has.
 4. It works out the move once: at the first load, the whole weeks that start the set's first event
-   `firstStartAfterMs` from now (never earlier); on every later run, read back from the EVENTS
+   `firstStartAfterMs` from now (never earlier), measured from the first moment any event, slot or
+   session starts (`firstStartOf`); on every later run, read back from the EVENTS
    document as last loaded (`getNewestProviderDocument`), never from the time of the run. A day-only
    date stays at the start of its day and every game keeps its weekday; across a clock change a
    local start drifts by an hour, which test data accepts.

@@ -24,6 +24,10 @@ export class AbandonedDraftRetention implements NightlyCleanupStep {
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
+  /**
+   * Deletes the draft contests never opened whose last covered slot started more than
+   * ABANDONED_DRAFT_KEPT_DAYS before `now`, for the nightly cleanup; answers how many.
+   */
   async purge(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - ABANDONED_DRAFT_KEPT_DAYS * DAY_MS);
     const leagueIds = new Set<string>();

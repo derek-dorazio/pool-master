@@ -24,7 +24,7 @@ traps. Run the one asked for, or all of them in turn.
 | Model drift | `model-drift.md` | A fact the model holds (or should) that code derives, copies, recomputes or takes from somewhere other than its definitive table |
 | Redundancy | `redundancy.md` | The same logic or computation written in more than one place, which belongs in one shared module |
 | Feed fit | `feed-fit.md` | A fact read from a feed endpoint meant for another fact, polled for when it happens once a year, or derived because no feed states it; code that bends the feed's shape to fit the model |
-| Data access | `data-access.md` | A repository method asking several questions, a dead input or method, a `findFirst` whose row is up to Postgres, writes split or held across an outside call, a time read the checks could not follow, and a data-access rule with no check |
+| Data access | `data-access.md` | A repository method asking several questions, a dead input or method, a `findFirst` whose row is up to Postgres, writes split or held across an outside call, a time read the checks could not follow, a read that returns more than its callers use, and a data-access rule with no check |
 | Hard-coded rules | the `scan-hard-coded-rules` skill | Per-league facts in constants and branches, name and id-string matching, picking by position |
 
 To add a scan, add a file here with the same three parts (what it finds, Step 1 searches,

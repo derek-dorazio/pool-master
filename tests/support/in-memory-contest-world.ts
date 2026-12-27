@@ -71,6 +71,8 @@ import {
   fakeLeagueRepo,
   fakeSportEventRepo,
   fakeUserRepo,
+  runningShapeOf,
+  withCoverageOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -495,6 +497,7 @@ export class InMemoryContestWorld {
     return {
       findById: async (id) => this.contests.get(id) ?? null,
       // The world's contests are made from no template it keeps, so none covers a whole Season.
+      findWithCoverageById: async (id) => withCoverageOf(this.contests.get(id) ?? null),
       findHeadById: async (id) => {
         const contest = this.contests.get(id);
         return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;
@@ -538,6 +541,11 @@ export class InMemoryContestWorld {
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
           .map((contest) => ({ ...contest, templateId: this.presetOf(contest.id) })),
+      findRunningShapesByLeague: async (leagueId, now) =>
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
+          && contest.status !== ContestStatus.COMPLETED
+          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
+          .map((contest) => runningShapeOf({ ...contest, templateId: this.presetOf(contest.id) })),
       findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
       findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
@@ -620,6 +628,8 @@ export class InMemoryContestWorld {
         [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
       findByContests: async (contestIds) =>
         [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
+      findForEditByContest: async (contestId) =>
+        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
       editSettings: async (id, { contestName, ...edit }) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);
@@ -964,8 +974,8 @@ export class InMemoryContestWorld {
       findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
       findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
         && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
-      findBySportLeague: async (sportLeagueId, statuses) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId
-        && (statuses === undefined || statuses.includes(event.status))),
+      findBySportLeague: async (sportLeagueId) => this.eventsWhere((event) => event.sportLeagueId === sportLeagueId),
+      findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
         && this.hasSlotStillToStartWithin(event.id, { after, by })),
       findPreviousEditionIds: async (id) => previousEditionIdsAmong([...this.sportEvents.values()], id),
@@ -1088,6 +1098,7 @@ export class InMemoryContestWorld {
       participants: { findByIds: async () => [] },
       fieldRows: { findByIds: async () => [] },
       matches: { findBySportEvent: async () => [], findBySportEvents: async () => [] },
+      eventGames: { slotShapes: async () => [], gameLocks: async () => [] },
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,

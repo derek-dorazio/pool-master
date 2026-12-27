@@ -1613,6 +1613,8 @@ export class SportEventService {
   /**
    * The event, one read and no counts: the guard for a read or action that needs only to know the
    * event exists (#1198). A draft too: a root admin's read or action.
+   * Don't use for: a write to the event's field. `SportEventParticipantService.requireEvent` is
+   * that service's own; for a member's read, `requireReleasedEvent`.
    */
   async requireEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);

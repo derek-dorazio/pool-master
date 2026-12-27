@@ -285,12 +285,22 @@ export class SportLeagueService {
    * Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5).
    * In the platform's sport league order, as the repository reads them (#3140, #3222), so no
    * client re-sorts it.
+   * Don't use for: one sport league. Use `getSportLeague`; for how the leagues are doing,
+   * `SportLeagueOverviewService.listOverviews`.
    */
   async listSportLeagues(filters: { sport?: Sport } = {}): Promise<SportLeagueSummary[]> {
     const sportId = filters.sport ? (await requireSport(this.deps.sports, filters.sport)).id : undefined;
     return this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
   }
 
+  /**
+   * One sport league's settings, for the root admin dialogs that open on one league: its settings
+   * dialog, the price auto-assign (its pricing profile) and the upcoming start dialog (its time
+   * zone). Null when there is none.
+   * Being split: it also loads participant and event counts and contest types that none of them
+   * reads (#4022). Takes no new caller.
+   * Don't use for: several sport leagues. Use `listSportLeagues`.
+   */
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
     const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
     return sportLeague ? onlyOne(await this.summarize([sportLeague]), 'sport league summary') : null;
@@ -827,6 +837,10 @@ export class SportLeagueService {
     return this.deps.participants.findBySportLeague(sportLeagueId);
   }
 
+  /**
+   * A root admin's new rankings for a sport league's participants, all or none; answers the
+   * league's participants, best rank first.
+   */
   async updateRankings(
     sportLeagueId: string,
     rankings: readonly ParticipantRanking[],

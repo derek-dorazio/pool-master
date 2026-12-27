@@ -29,7 +29,7 @@ import {
   squaresWinners,
   type ContestEntry,
   type SportEventRoundMatchGame,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   entrySlotIdsOf,
   StartPrecision,
   BackgroundJobSubjectKind,
@@ -150,7 +150,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
    * Changes the match and its Game 1, the Game the contest is played on: a kickoff moved moves the
    * Game's too, and its lock with it while that lock is still ahead, as the lock writer does (#3078).
    */
-  const updateGame = (changes: HomeAwayFields & Partial<SportEventRoundMatch>) => {
+  const updateGame = (changes: HomeAwayFields & Partial<SportEventRoundMatchResults>) => {
     const changed = withHomeAway(expectDefined(games.matches.get(game.id)), changes);
     const { scheduledDate } = changes;
     const moved = (each: SportEventRoundMatchGame) => ({ ...each, scheduledDate: scheduledDate ?? null, locksAt: isLocked(each, now) ? each.locksAt : scheduledDate ?? each.locksAt });
@@ -184,7 +184,7 @@ type PeriodPoints = readonly [number, number];
  * One Game built from each side's own points per period (#2046): regulation periods first, then
  * overtime, its score the sum, as a feed writes it. Side 1 runs down the rows, side 2 across.
  */
-function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[]; overtime?: readonly PeriodPoints[]; neutral?: boolean; of?: SportEventRoundMatch; gameNumber?: number }): SportEventRoundMatchGame {
+function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[]; overtime?: readonly PeriodPoints[]; neutral?: boolean; of?: SportEventRoundMatchResults; gameNumber?: number }): SportEventRoundMatchGame {
   const { status = MatchStatus.IN_PROGRESS, periods, overtime = [], neutral = false, of, gameNumber = 3 } = options;
   const sideOf = (index: 0 | 1) => {
     const periodScores = [
@@ -195,7 +195,6 @@ function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[
     return {
       sportEventRoundMatchSideId: `side-${String(index + 1)}`, sideNumber: index + 1,
       score: started ? periodScores.reduce((total, period) => total + period.score, 0) : null,
-      homeAway: neutral ? HomeAway.NONE : index === 0 ? HomeAway.AWAY : HomeAway.HOME,
       position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores,
     };
   };
@@ -203,7 +202,9 @@ function gameOf(options: { status?: MatchStatus; periods: readonly PeriodPoints[
     id: of === undefined ? 'game-3' : squaresGameOf(of.id, gameNumber).sportEventRoundMatchGameId,
     sportEventId: of?.sportEventId ?? 'event', sportEventRoundMatchId: of?.id ?? 'series', sportEventSlotId: 'event-slot', gameNumber, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, locksAt: null,
     isNeutralSite: neutral, status, completedAt: status === MatchStatus.COMPLETED ? KICKOFF : null, movedToGameId: null, lastProviderNotificationAt: null,
-    createdAt: T0, updatedAt: T0, sideResults: [sideOf(0), sideOf(1)],
+    createdAt: T0, updatedAt: T0,
+    sides: [{ sideNumber: 1, homeAway: neutral ? HomeAway.NONE : HomeAway.AWAY }, { sideNumber: 2, homeAway: neutral ? HomeAway.NONE : HomeAway.HOME }],
+    sideResults: [sideOf(0), sideOf(1)],
   };
 }
 
@@ -921,7 +922,7 @@ describe('The board and settlement read the contest\'s chosen Game by its id, ne
   function onGameThree(gameThree: { status: MatchStatus; periods: readonly PeriodPoints[] }) {
     const context = setup({ status: ContestStatus.ACTIVE });
     const match = expectDefined(context.games.matches.get(context.game.id));
-    const series: SportEventRoundMatch = {
+    const series: SportEventRoundMatchResults = {
       ...match,
       slot: { ...match.slot, seriesGames: 7 },
       games: [
@@ -1106,7 +1107,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)],
     });
     const matches = context.games.matchRepo();
-    const gameReads = jest.spyOn(matches, 'findByGameId');
+    const gameReads = jest.spyOn(matches, 'findResultsByGameIds');
     const standings = context.world.standingRepo();
     const standingReads = jest.spyOn(standings, 'findByContest');
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
@@ -1282,9 +1283,9 @@ describe('ContestSettlementService settling a squares contest with its game', ()
           reads.push(...sportEventIds);
           return matches.findBySportEvents(sportEventIds);
         },
-        findByGameId: async (gameId) => {
-          reads.push(gameId);
-          return matches.findByGameId(gameId);
+        findResultsByGameIds: async (gameIds) => {
+          reads.push(...gameIds);
+          return matches.findResultsByGameIds(gameIds);
         },
       },
       contests: context.world.contestRepo(),

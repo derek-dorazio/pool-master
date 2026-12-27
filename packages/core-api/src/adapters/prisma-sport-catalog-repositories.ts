@@ -32,6 +32,7 @@ import type {
   FedFieldWrite,
   FieldSyncTarget,
   PlayerRowsWrite,
+  PlayerSetDueSlot,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventParticipantView,
@@ -97,7 +98,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -396,6 +397,40 @@ function handEntryStateOfRow(row: EventSyncsRow<SyncProviderRow>): SportEventHan
 /** The statuses a provider's summary counts as its active events: still to play, or under way. */
 const SUMMARIZED_ACTIVE_STATUSES: ReadonlySet<string> = new Set<string>([SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS]);
 
+/** A template's listing of a slot that gives the slot a player set (#2030): an active template of a type that picks from one. */
+const PLAYER_SET_LISTING_WHERE = { template: { active: true, contestType: { in: tierSetContestTypes(TierSetKind.PLAYER) } } } as const satisfies Prisma.ContestConfigTemplateSlotWhereInput;
+
+/**
+ * An event slot as the player tier set build's due read takes it: what the rule for a due slot
+ * (`duePlayerSetSlots`) and the one play order (`compareInPlayOrder`) read, and nothing else.
+ */
+const PLAYER_SET_DUE_SLOT_SELECT = {
+  id: true,
+  // One tier is enough to say its player set was built.
+  tiers: { where: { setKind: TierSetKind.PLAYER }, take: 1, select: { id: true } },
+  seasonSlot: { select: {
+    id: true, status: true, startsAt: true, locksAt: true, isTestData: true, label: true,
+    definition: { select: {
+      key: true, slotKind: true, weekNumber: true, ...SLOT_PLACE_SELECT,
+      templateSlots: { where: PLAYER_SET_LISTING_WHERE, select: { template: { select: { id: true, coverageMode: true } } } },
+    } },
+  } },
+} as const satisfies Prisma.SportEventSlotSelect;
+
+/** A slot of `PLAYER_SET_DUE_SLOT_SELECT` with its place in play, its player-pick listings and whether its set was built. */
+function toPlayerSetDueCandidate({ id, tiers, seasonSlot }: Prisma.SportEventSlotGetPayload<{ select: typeof PLAYER_SET_DUE_SLOT_SELECT }>) {
+  const { definition: { templateSlots, competition, ...definition }, status, locksAt, ...slot } = seasonSlot;
+  return {
+    id,
+    seasonSlotId: slot.id,
+    seasonSlotStatus: status,
+    locksAt,
+    isBuilt: tiers.length > 0,
+    playerSetTemplates: templateSlots.map(({ template }) => ({ templateId: template.id, coverageMode: template.coverageMode })),
+    place: { ...slot, ...definition, ...slotPlaceOf({ competition }) } satisfies PlayOrderSlot,
+  };
+}
+
 export class PrismaSportEventRepository implements SportEventRepository {
   constructor(private readonly prisma: Db) {}
 
@@ -667,10 +702,36 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async findBySportLeague(sportLeagueId: string, statuses?: readonly SportEventStatus[]): Promise<SportEvent[]> {
-    return this.findEventsWhere({
-      sportLeagueSeason: { sportLeagueId },
-      ...(statuses !== undefined && { status: { in: [...statuses] } }),
+  async findBySportLeague(sportLeagueId: string): Promise<SportEvent[]> {
+    return this.findEventsWhere({ sportLeagueSeason: { sportLeagueId } });
+  }
+
+  async findPlayerSetDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, now: Date): Promise<PlayerSetDueSlot[]> {
+    const events = await this.prisma.sportEvent.findMany({
+      relationLoadStrategy: 'join',
+      // Every due slot is one of these (`duePlayerSetSlots`): on a released event still to finish,
+      // listed by a player-pick template, not cancelled, and without a set.
+      where: {
+        sportLeagueId,
+        status: { in: [...PLAYER_SET_EVENT_STATUSES] },
+        slots: { some: {
+          tiers: { none: { setKind: TierSetKind.PLAYER } },
+          seasonSlot: { status: { not: SeasonSlotStatus.CANCELLED }, definition: { templateSlots: { some: PLAYER_SET_LISTING_WHERE } } },
+        } },
+      },
+      select: { id: true, status: true, slots: { select: PLAYER_SET_DUE_SLOT_SELECT } },
+      orderBy: [{ startDate: 'asc' }, { name: 'asc' }],
+    });
+    return events.flatMap((event) => {
+      const ordered = event.slots.map(toPlayerSetDueCandidate).sort((left, right) => compareInPlayOrder(left.place, right.place));
+      const holding = new Set(choosePlayerSetSlots(ordered));
+      const slots = ordered.map((slot) => ({ ...slot, holdsPlayerSet: holding.has(slot) }));
+      const built = new Set(slots.filter((slot) => slot.isBuilt).map((slot) => slot.id));
+      return duePlayerSetSlots(event, slots, built, ratedAsOfSeasonSlotId, now).map((due) => ({
+        id: due.id,
+        sportEventId: event.id,
+        earlierSeasonSlotIds: slots.slice(0, slots.indexOf(due)).map((slot) => slot.seasonSlotId),
+      }));
     });
   }
 

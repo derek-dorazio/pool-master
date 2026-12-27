@@ -18,6 +18,11 @@ const PAID_BY_PAYER: readonly LeaguePaymentKind[] = [LeaguePaymentKind.CONTEST_E
 export class PaymentHistoryService {
   constructor(private readonly deps: { payments: LeaguePaymentRepository; logger: FastifyBaseLogger }) {}
 
+  /**
+   * What was paid or given free in one league, for its commissioners' payment history. A free grant
+   * names no payer: the staff member who gave it is not league data.
+   * Don't use for: what one person paid. Use `listForPayer`.
+   */
   async listForLeague(leagueId: string): Promise<LeaguePaymentRecord[]> {
     const payments = await this.deps.payments.listForLeague(leagueId);
     this.deps.logger.debug({ action: 'paymentHistory.league', data: { leagueId, count: payments.length } }, 'Listed league payments');
@@ -25,6 +30,11 @@ export class PaymentHistoryService {
     return payments.map((payment) => (payment.kind === LeaguePaymentKind.CONTEST_EXPANSION_GRANT ? { ...payment, payer: null } : payment));
   }
 
+  /**
+   * What one user paid across all their leagues, for their Account page. Free grants a root admin
+   * gave are left out, since the admin did not pay them.
+   * Don't use for: a league's own history. Use `listForLeague`.
+   */
   async listForPayer(userId: string): Promise<PayerPaymentRecord[]> {
     const payments = await this.deps.payments.listForPayer(userId, PAID_BY_PAYER);
     this.deps.logger.debug({ action: 'paymentHistory.payer', data: { userId, count: payments.length } }, 'Listed a user\'s payments');

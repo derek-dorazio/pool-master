@@ -29,7 +29,6 @@ import type {
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventRepository,
-  SportEventRoundMatchRepository,
   SportEventSlotTierDefinition,
   SportEventSlotTierRepository,
   TierAssignment,
@@ -37,11 +36,11 @@ import type {
   PlayerRatingRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
+import type { EventGamesReads } from './event-games-reader';
 import {
   findBudgetPricingProblem,
   priceOnBudgetCurve,
   type BudgetPricingValues,
-  knockedOutBefore,
   tierSetSlotOf,
   contestPlayerSetSlot,
   contestTierSetSlot,
@@ -236,8 +235,8 @@ export interface SportEventTierServiceDeps {
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   field: SportEventParticipantRepository;
-  /** The event's matches, whose results say who is out before a later slot (#2044). */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The event's games, which say who is out before a later slot (#2044). */
+  eventGames: Pick<EventGamesReads, 'knockedOutBefore'>;
   /** The field's names, the order's last tie-break (#1807). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028), read only for a profile that orders by RATING. */
@@ -741,14 +740,6 @@ export class SportEventTierService {
   }
 
   /**
-   * Prices the active field on the budget curve (#93) with `pricing`'s values, in the field's one
-   * order, the same auto-assigned tiers use (#1807), and records those values and their profile on
-   * the event's tier-set slot (#2044), in one write. A separate, later action from seeding (plans/124
-   * §4.7a), repeatable with other values until release. Tiers are untouched. 422
-   * PRICING_CONFIG_INVALID when the values contradict each other; 404
-   * PLATFORM_PRICING_PROFILE_NOT_FOUND when the profile named is not one.
-   */
-  /**
    * What pricing the slot's set with `pricing` would charge its best and worst participant
    * (#2107): the price dialog's preview, over the field `autoAssignPrices` prices and on the same
    * curve, so the web app computes no price. Values the write would refuse are refused the same
@@ -768,6 +759,14 @@ export class SportEventTierService {
       : { activeParticipantCount: fieldSize, bestPrice: priceOnBudgetCurve(pricing, 0, fieldSize), worstPrice: priceOnBudgetCurve(pricing, fieldSize - 1, fieldSize) };
   }
 
+  /**
+   * Prices the active field on the budget curve (#93) with `pricing`'s values, in the field's one
+   * order, the same auto-assigned tiers use (#1807), and records those values and their profile on
+   * the event's tier-set slot (#2044), in one write. A separate, later action from seeding (plans/124
+   * §4.7a), repeatable with other values until release. Tiers are untouched. 422
+   * PRICING_CONFIG_INVALID when the values contradict each other; 404
+   * PLATFORM_PRICING_PROFILE_NOT_FOUND when the profile named is not one.
+   */
   async autoAssignPrices(input: { sportEventId: string; seasonSlotId?: string; pricing: SlotPricing }): Promise<ParticipantValuationView[]> {
     const { sportEventId, pricing } = input;
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(sportEventId, input.seasonSlotId);
@@ -1028,7 +1027,7 @@ export class SportEventTierService {
       earlier.add(candidate.seasonSlotId);
     }
     if (earlier.size === 0) return earlier;
-    return knockedOutBefore(await this.deps.matches.findBySportEvent(sportEventId), earlier);
+    return this.deps.eventGames.knockedOutBefore(sportEventId, earlier);
   }
 
   /** The field a slot's set covers: its active rows, less those `knockedOut` before the slot (`knockedOutEntering`). */
