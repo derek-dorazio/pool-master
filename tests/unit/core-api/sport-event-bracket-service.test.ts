@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { addRoundMatchesOver, feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaAdmin, adminStart } from '../../support/in-memory-background-jobs';
 import { bracketInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, sideOneSpread, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
@@ -65,7 +65,6 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
     matches: store.matchRepo(),
-    eventGames: store.eventGames(),
     contests: { recheckReminders: reminderRechecks },
     ...picks,
     domainEvents,
@@ -111,7 +110,7 @@ describe('SportEventBracketService.loadBracket', () => {
   it('stores every match with the next match and side its winner moves on to', async () => {
     const context = setup();
 
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     const matches = context.store.matchRows;
 
     expect(matches.map((match) => [match.matchNumber, match.roundNumber, match.advancesToMatchId, homeAwayOf(match).advancesToSide])).toEqual([
@@ -128,10 +127,10 @@ describe('SportEventBracketService.loadBracket', () => {
     const [slam] = context.store.addRoundSlots(context.event.id, [{ slotKind: SlotKind.TOURNAMENT }]);
     for (const round of context.store.roundRows) round.slot = { ...round.slot, seasonSlotId: expectDefined(slam, 'the Slam slot'), slotKind: SlotKind.TOURNAMENT };
 
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expect(context.store.matchRows).toHaveLength(3);
     const twoEnds = bracketOf(context).map((match) => (match.matchNumber === 2 ? { ...match, advancesTo: null } : match));
-    await expect(context.service.loadBracket(context.event.id, feedLoad(onSides(twoEnds)))).rejects.toMatchObject({ statusCode: 422 });
+    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(twoEnds)))).rejects.toMatchObject({ statusCode: 422 });
   });
 
   it('sets each side\'s team at the time its seat says, else at the load, and an empty side at none (10h.2d)', async () => {
@@ -140,7 +139,7 @@ describe('SportEventBracketService.loadBracket', () => {
     const [first, ...rest] = onSides(bracketOf(context));
     const before = Date.now();
 
-    await context.service.loadBracket(context.event.id, feedLoad([{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad([{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]));
     const matches = context.store.matchRows;
 
     const [seated, loaded, final] = matches;
@@ -151,10 +150,10 @@ describe('SportEventBracketService.loadBracket', () => {
 
   it('replaces the bracket already loaded rather than adding to it', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
     const [semifinal] = bracketOf(context);
-    await context.service.loadBracket(context.event.id, feedLoad(onSides([{ ...semifinal, advancesTo: null }])));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([{ ...semifinal, advancesTo: null }])));
     const matches = context.store.matchRows;
 
     expect(matches.map((match) => match.matchNumber)).toEqual([1]);
@@ -162,10 +161,10 @@ describe('SportEventBracketService.loadBracket', () => {
 
   it('refuses (422 BRACKET_INVALID) a bracket with problems and leaves the stored one alone', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     const [first, second, final] = bracketOf(context);
 
-    await expect(context.service.loadBracket(context.event.id, feedLoad(onSides([first, { ...second, matchNumber: 1 }, final]))))
+    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([first, { ...second, matchNumber: 1 }, final]))))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422 });
     expect(context.store.matchRows).toHaveLength(3);
   });
@@ -173,14 +172,14 @@ describe('SportEventBracketService.loadBracket', () => {
   it('refuses (409 SPORT_EVENT_BRACKET_LOCKED) once the event is released', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED });
 
-    await expect(context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context)))))
+    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context)))))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_BRACKET_LOCKED', statusCode: 409 });
   });
 
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket', async () => {
     const context = setup({ sport: Sport.GOLF });
 
-    await expect(context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context)))))
+    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context)))))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
     await expect(context.service.listBracket(context.event.id))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET' });
@@ -315,7 +314,7 @@ describe('findBracketProblems', () => {
 describe('SportEventBracketService.updateMatch', () => {
   it('moves a match\'s time and where its sides play after release, which keeps its sides', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
 
@@ -331,7 +330,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('has the reminder sweep look again at the event\'s contests when a game\'s time moves, but not when the time stays (#1170)', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
 
@@ -345,7 +344,7 @@ describe('SportEventBracketService.updateMatch', () => {
   // #720, #3673: a game's spread, entered through its own route on any event and read from the home side by pools scored against the spread.
   it('sets and clears a game\'s spread before release', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
     expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3.5))).homeSpread).toBe(-3.5);
     expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(null))).homeSpread).toBe(null);
@@ -353,7 +352,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('changes a game\'s spread after release while no entry has picked the game', async () => {
     const context = setup({ picks: picksOn() });
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
     expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(7))).homeSpread).toBe(7);
@@ -361,7 +360,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('refuses (422 MATCH_SPREAD_REQUIRED) clearing a game\'s spread after release, even with no picks, keeping the spread', async () => {
     const context = setup({ picks: picksOn() });
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
@@ -372,7 +371,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('refuses (409 MATCH_SPREAD_LOCKED) a spread change after release on a game with picks, keeping the spread, while a match edit still moves its time', async () => {
     const context = setup({ picks: picksOn('match-1') });
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
@@ -386,7 +385,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('moves the event\'s results version for a changed spread, under the event\'s lock taken first, and moves nothing for the same spread sent again', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     const lock = jest.spyOn(UNCONTENDED_SCOPE_LOCKS.scopeLocks, 'lock');
     const versionOf = () => context.store.resultsVersions.get(context.event.id) ?? 0;
     const before = versionOf();
@@ -403,7 +402,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('clears the event pages with a changed spread, which an against-the-spread offer needs, and queues no clear for the same spread sent again (#3896)', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     // The load's own clear left out: one waiting holds the key, so each write's clear is seen alone.
     const clears = () => context.store.backgroundJobs.filter((job) => job.type === BackgroundJobType.CLEAR_EVENT_PAGES).length;
     context.store.backgroundJobs.length = 0;
@@ -418,7 +417,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('refuses (404 BRACKET_MATCH_NOT_FOUND) a spread on a match number the bracket lacks', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
     await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 9 }, -3))
       .rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
@@ -426,7 +425,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('keeps a game\'s spread when the same spread is sent again on a picked, released game', async () => {
     const context = setup({ picks: picksOn('match-1') });
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
@@ -435,7 +434,7 @@ describe('SportEventBracketService.updateMatch', () => {
 
   it('writes the spread the feed states on a match the load holds, once: the same spread stated again writes nothing', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     const versionOf = () => context.store.resultsVersions.get(context.event.id) ?? 0;
     const before = versionOf();
 
@@ -463,7 +462,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
 
   it('lets a whole bracket release: every side named or filled by an earlier winner, and every active team in it', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });
@@ -473,7 +472,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
     // A seated bracket states every place before play, so every active team must hold one.
     context.store.emptySeatCounts.set(context.event.id, 0);
     const [first, second, final] = bracketOf(context);
-    await context.service.loadBracket(context.event.id, feedLoad(onSides([first, { ...second, awaySportEventParticipantId: null }, final])));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([first, { ...second, awaySportEventParticipantId: null }, final])));
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([
       '1 bracket place(s) have no team and no earlier match to fill them',
@@ -485,7 +484,7 @@ describe('SportEventBracketService.releaseBlockers', () => {
     const context = setup();
     // Only the first round's game is sent so far; two of the four teams enter the next round, whose games come later.
     const [first] = bracketOf(context);
-    await context.service.loadBracket(context.event.id, feedLoad(onSides([{ ...first, advancesTo: null }])));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([{ ...first, advancesTo: null }])));
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });
@@ -500,14 +499,14 @@ describe('SportEventBracketService.releaseBlockers', () => {
       final,
     ]);
     const loserSide = sideNumberOfMatchSide(MatchSide.HOME);
-    await context.service.loadBracket(context.event.id, feedLoad([{ ...sevenEight, loserAdvancesTo: { roundNumber: 1, matchNumber: 3, sideNumber: loserSide } }, nineTen, lastChance, championship]));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad([{ ...sevenEight, loserAdvancesTo: { roundNumber: 1, matchNumber: 3, sideNumber: loserSide } }, nineTen, lastChance, championship]));
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });
 
   it('counts a withdrawn team still in the bracket, and does not ask for a withdrawn team left out of it', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expectDefined(context.store.field.find((entry) => entry.id === context.texas.id)).status = SportEventParticipantStatus.WITHDRAWN;
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual(['1 withdrawn teams are still in the bracket']);
@@ -547,7 +546,6 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
       matches: store.matchRepo(),
-      eventGames: store.eventGames(),
       contests: { recheckReminders: async () => undefined },
       ...NO_PICKS_ON_EVENT,
     }), viaAdmin());
@@ -556,7 +554,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       isNeutralSite: false, scheduledDate: null, advancesTo: null, seedGroupId: 'AFC',
     }));
     const [first, second] = divisional(seed);
-    await service.loadBracket(event.id, feedLoad(onSides([
+    await loadBracketOver(service, store.eventGames(), event.id, feedLoad(onSides([
       game(1, 1, seed(3), seed(6)),
       game(2, 1, seed(4), seed(5)),
       game(3, 2, ...expectDefined(first)),
@@ -599,7 +597,7 @@ describe('SportEventBracketService round matchups (reseeded bracket)', () => {
   async function reseededSetup({ reseeds = true, release = true, bracket }: { reseeds?: boolean; release?: boolean; bracket?: (context: ReturnType<typeof setup>) => HomeAwayBracketInput[] } = {}) {
     const context = setup({ pairing: SlotPairing.RESEEDED });
     const unlinked = bracketOf(context).map((match) => ({ ...match, advancesTo: null }));
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracket ? bracket(context) : unlinked)));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracket ? bracket(context) : unlinked)));
     if (!reseeds) {
       for (const round of context.store.roundRows) round.slot = { ...round.slot, pairing: SlotPairing.FIXED };
     }
@@ -716,7 +714,7 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expect(since(context, { jobs: 0, woken: 0 })).toEqual(gamesWritten(context.event.id));
 
     const before = mark(context);
@@ -726,7 +724,7 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
 
   it('writes the rebuild and tiebreaker jobs with a reseeded round\'s matchups', async () => {
     const context = setup({ pairing: SlotPairing.RESEEDED });
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context).map((match) => ({ ...match, advancesTo: null })))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context).map((match) => ({ ...match, advancesTo: null })))));
     context.event.status = SportEventStatus.SCHEDULED;
     for (const match of context.store.matchRows.filter((row) => row.roundNumber === 1)) {
       Object.assign(match, withHomeAway(match, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME }));
@@ -743,7 +741,7 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
     const context = setup();
     const [first, second, final] = bracketOf(context);
 
-    await expect(context.service.loadBracket(context.event.id, feedLoad(onSides([first, { ...second, matchNumber: 1 }, final])))).rejects.toBeDefined();
+    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([first, { ...second, matchNumber: 1 }, final])))).rejects.toBeDefined();
 
     expect(context.store.backgroundJobs).toEqual([]);
     expect(context.domainEvents.handedOutSportEventIds).toEqual([]);
@@ -756,10 +754,10 @@ describe('SportEventBracketService.addRoundMatches (#2241)', () => {
 
   it('adds a later game to a round of games already written, numbered after it, keeping the stored game as it was', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED });
-    await context.service.addRoundMatches(context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
     const [first] = context.store.matchRows;
 
-    await context.service.addRoundMatches(context.event.id, feedLoad([game(2, context.houston.id, context.texas.id)]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(2, context.houston.id, context.texas.id)]));
 
     expect(context.store.matchRows.map((match) => [match.id, match.matchNumber, homeAwayOf(match).homeSportEventParticipantId])).toEqual([
       [first.id, 1, context.duke.id],
@@ -769,35 +767,35 @@ describe('SportEventBracketService.addRoundMatches (#2241)', () => {
 
   it('refuses (422 BRACKET_INVALID) a game in a stored game\'s place, one naming a team that already plays the round, and one sending its winner on into a round of games, adding none', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED });
-    await context.service.addRoundMatches(context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
 
-    await expect(context.service.addRoundMatches(context.event.id, feedLoad([game(1, context.houston.id, context.texas.id)])))
+    await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(1, context.houston.id, context.texas.id)])))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422, message: expect.stringContaining('already holds a match') });
-    await expect(context.service.addRoundMatches(context.event.id, feedLoad([game(2, context.duke.id, context.texas.id)])))
+    await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(2, context.duke.id, context.texas.id)])))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('names a team that already plays in round 1') });
-    await expect(context.service.addRoundMatches(context.event.id, feedLoad([game(2, context.houston.id, context.texas.id, { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME })])))
+    await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(2, context.houston.id, context.texas.id, { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME })])))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 is a round of games') });
     expect(context.store.matchRows).toHaveLength(1);
   });
 
   it('adds a second game for a team that already plays in a round of games, and still refuses one team on both sides of a game (#3265)', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK });
-    await context.service.addRoundMatches(context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
 
-    await context.service.addRoundMatches(context.event.id, feedLoad([game(2, context.duke.id, context.texas.id), game(3, context.vermont.id, context.duke.id)]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(2, context.duke.id, context.texas.id), game(3, context.vermont.id, context.duke.id)]));
 
     expect(context.store.matchRows.map((match) => [match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId])).toEqual([
       [1, context.duke.id, context.vermont.id], [2, context.duke.id, context.texas.id], [3, context.vermont.id, context.duke.id],
     ]);
-    await expect(context.service.addRoundMatches(context.event.id, feedLoad([game(4, context.duke.id, context.duke.id)])))
+    await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(4, context.duke.id, context.duke.id)])))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 match 4 side 2 names the same field row as round 1 match 4 side 1') });
   });
 
   it('refuses (422 BRACKET_INVALID) a game in a round holding a bracket\'s linked matches', async () => {
     const context = setup();
-    await context.service.loadBracket(context.event.id, feedLoad(onSides(bracketOf(context))));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
-    await expect(context.service.addRoundMatches(context.event.id, feedLoad([game(3, context.duke.id, context.texas.id)])))
+    await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(3, context.duke.id, context.texas.id)])))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 already holds a bracket\'s matches') });
   });
 });
@@ -812,7 +810,7 @@ describe('SportEventBracketService: Games a feed places past their scores window
   it('says the feed placed Games past their scores window, with its scores provider\'s sync start, when a feed\'s load writes a game whose kickoff is behind the window', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
 
-    await context.service.addRoundMatches(context.event.id, fed([game(1, context.duke.id, context.vermont.id, TEN_DAYS_AGO), game(2, context.houston.id, context.texas.id, NOW)]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, fed([game(1, context.duke.id, context.vermont.id, TEN_DAYS_AGO), game(2, context.houston.id, context.texas.id, NOW)]));
 
     expect(placedLate(context)).toEqual([{ type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId: context.event.id, scoresSyncStart: ProviderSyncStart.SCHEDULED }]);
   });
@@ -820,7 +818,7 @@ describe('SportEventBracketService: Games a feed places past their scores window
   it('says nothing for a feed\'s games still within the window: a timed kickoff under four hours ago, or a day-only kickoff on today, whose day has not ended', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
 
-    await context.service.addRoundMatches(context.event.id, fed([
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, fed([
       game(1, context.duke.id, context.vermont.id, new Date('2027-03-01T08:30:00.000Z')),
       game(2, context.houston.id, context.texas.id, new Date('2027-03-01T00:00:00.000Z'), StartPrecision.DATE),
     ]));
@@ -831,7 +829,7 @@ describe('SportEventBracketService: Games a feed places past their scores window
   it('says so for a timed kickoff just over four hours ago, the window\'s edge', async () => {
     const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
 
-    await context.service.addRoundMatches(context.event.id, fed([game(1, context.duke.id, context.vermont.id, new Date('2027-03-01T07:59:00.000Z'))]));
+    await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, fed([game(1, context.duke.id, context.vermont.id, new Date('2027-03-01T07:59:00.000Z'))]));
 
     expect(placedLate(context)).toHaveLength(1);
   });
@@ -839,7 +837,7 @@ describe('SportEventBracketService: Games a feed places past their scores window
   it('says nothing for a feed\'s load on an event no provider reads the scores of', async () => {
     const unsynced = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK });
 
-    await unsynced.service.addRoundMatches(unsynced.event.id, fed([game(1, unsynced.duke.id, unsynced.vermont.id, TEN_DAYS_AGO)]));
+    await addRoundMatchesOver(unsynced.service, unsynced.store.eventGames(), unsynced.event.id, fed([game(1, unsynced.duke.id, unsynced.vermont.id, TEN_DAYS_AGO)]));
 
     expect(placedLate(unsynced)).toEqual([]);
   });
@@ -849,7 +847,7 @@ describe('SportEventBracketService: Games a feed places past their scores window
     const context = setup({ syncProviderCode: ProviderCode.BALLDONTLIE });
     const bracket = onSides(bracketOf(context)).map((match) => ({ ...match, scheduledDate: TEN_DAYS_AGO }));
 
-    await context.service.loadBracket(context.event.id, fed(bracket));
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, fed(bracket));
 
     expect(context.store.matchRows).toHaveLength(3);
     expect(placedLate(context)).toEqual([]);

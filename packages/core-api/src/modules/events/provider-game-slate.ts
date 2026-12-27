@@ -635,7 +635,7 @@ export class ProviderGameSlateService {
       // draft is the one that takes the feed's scores (`eventPlaysOnlyRoundsOfGames`, #3278).
       const keepsPlay = seeded.kind === 'NONE' && load !== null && eventPlaysOnlyRoundsOfGames(event) && stored.some(hasPlay);
       if (!same && !keepsPlay) {
-        const { kept } = await this.deps.bracket.loadBracket(event.id, { providerCode, matches: withGameOneIds(load, slate, held.heldElsewhere) });
+        const { kept } = await this.deps.bracket.loadBracket(event.id, { providerCode, matches: withGameOneIds(load, slate, held.heldElsewhere) }, held);
         if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);
         const loaded = await this.afterWrite(event.id, input, held);
         if (seeded.kind === 'SEATED') {
@@ -664,8 +664,10 @@ export class ProviderGameSlateService {
       return this.updateMatches(event, current, kickoffsOf(current.matches, slate), opened, kickoffs, providerCode, keepsPlay);
     }
     const placed = await this.placeReseededRounds(event, stored, slate);
-    const opened = await this.openFeedRounds(event, held, slate, feedPlacedRounds, eventRounds.rounds, providerCode);
-    const current = placed.length === 0 && opened.length === 0 ? held : await this.afterWrite(event.id, input, held);
+    // The feed's rounds are opened against the bracket as it stands, a round just placed with its teams.
+    const afterPlaced = placed.length === 0 ? held : await this.afterWrite(event.id, input, held);
+    const opened = await this.openFeedRounds(event, afterPlaced, slate, feedPlacedRounds, eventRounds.rounds, providerCode);
+    const current = opened.length === 0 ? afterPlaced : await this.afterWrite(event.id, input, held);
     return this.updateMatches(event, current, kickoffsOf(current.matches, slate), [...placed, ...opened], kickoffs, providerCode);
   }
 
@@ -710,7 +712,7 @@ export class ProviderGameSlateService {
     });
     const opened = [...fresh, ...joining];
     if (opened.length === 0) return [];
-    await this.deps.bracket.addRoundMatches(event.id, { providerCode, matches: withGameOneIds(opened, opened, held.heldElsewhere) });
+    await this.deps.bracket.addRoundMatches(event.id, { providerCode, matches: withGameOneIds(opened, opened, held.heldElsewhere) }, stored);
     this.deps.logger?.info(
       { sportEventId: event.id, rounds: [...new Set(opened.map((match) => match.roundNumber))], matchCount: opened.length },
       'Wrote a synced event\'s new rounds from the games its provider placed',

@@ -1603,7 +1603,6 @@ export class InMemorySportEvents {
         .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
         .map(({ games: _games, ...match }) => match),
       // As the Prisma adapter answers them (#3964): the events' matches less their Games, and with their Games less every score.
-      findShapesBySportEvents: async (sportEventIds) => (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match),
       findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents(sportEventIds))
         .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
       findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)

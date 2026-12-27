@@ -8,9 +8,8 @@
  * Each method is one question and answers it from a read of no more than the question names: a
  * count is counted by the database, a check of known field rows reads those rows' sides, a rule
  * over named slots reads those slots' matches. It hands out typed match rows only where the caller
- * is itself a rule over them (`slotShapes` for a rule over named slots' matchups, `eventShapes` over
- * a whole event's, `gameSchedules` over its matchups and game times together), and then at the
- * depth the rule reads.
+ * is itself a rule over them (`slotShapes` for a rule over named slots' matchups, `gameSchedules` over
+ * a whole event's matchups and game times together), and then at the depth the rule reads.
  * Nothing here reads a score: a Game's result is asked of the results reads, one event at a time
  * (`rules/architecture-rules.md` §5 *One function per question* and *Every data call says what
  * it is for*).
@@ -63,36 +62,24 @@ export interface EventGamesReads {
    * contests module's slot pick windows, with the covered slots whose windows it works out.
    *
    * Don't use for: a question this reader already answers (`seatedFieldRows`, `knockedOutBefore`,
-   * `gameCounts`); a whole event's matchups (use `eventShapes`); a Game's lock (use `gameLocks`); a
-   * whole event's Game times or statuses (use `gameSchedules`); a score (the game results reads).
+   * `gameCounts`); a Game's lock (use `gameLocks`); a whole event's Game times or statuses (use
+   * `gameSchedules`); a score (the game results reads).
    */
   slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
-  /**
-   * Every match of these events as its shape, for a rule over an event's whole bracket: each event's
-   * in round and match-number order, with no Game in them. One statement however many events. Called
-   * when a feed's later games are added to a bracket, to check each against every match already in it.
-   *
-   * Don't use for: named slots' matchups (use `slotShapes`); a rule that also reads a Game's time,
-   * status or home and away (use `gameSchedules`); a question this reader already answers
-   * (`seatedFieldRows`, `knockedOutBefore`, `gameCounts`); a score (the game results reads).
-   */
-  eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /**
    * Every match of these events with its Games as they are scheduled (kickoff, lock, status,
    * moved-to, and where each side plays), each event's in round and match-number order. One
    * statement however many events. Called by the feed's placement of an event's games, which reads
-   * every matchup and every Game's kickoff, and by a bracket reload, which finds the matches an
-   * override or a tiebreaker holds by their Games.
+   * every matchup and every Game's kickoff.
    *
-   * Don't use for: a rule that reads no Game (use `eventShapes`, or `slotShapes` for named slots);
-   * one Game's lock (use `gameLocks`); a pick window (`slotShapes` with `gameLocks`); a score (the
-   * game results reads).
+   * Don't use for: a rule that reads no Game (`slotShapes` for named slots); one Game's lock (use
+   * `gameLocks`); a pick window (`slotShapes` with `gameLocks`); a score (the game results reads).
    */
   gameSchedules(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
   /**
    * The provider's id of each of the event's Games that holds one: which feed game each Game is.
-   * Called by the feed's placement of an event's games and by a bracket reload, which match the
-   * feed's games to the stored ones by it.
+   * Called by the feed's placement of an event's games, which matches the feed's games to the stored
+   * ones by it.
    *
    * Don't use for: an id some other event's Game holds (use `providerIdsHeldElsewhere`); the Game a
    * webhook or a score names (the score writer's own read); the Games themselves (`gameSchedules`).
@@ -120,7 +107,7 @@ export interface EventGamesReads {
 }
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findGameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findSchedulesBySportEvents' | 'findGameLocks'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -142,10 +129,6 @@ export class EventGamesReader implements EventGamesReads {
 
   async slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
     return this.deps.matches.findShapesInSeasonSlots(sportEventIds, seasonSlotIds);
-  }
-
-  async eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
-    return this.deps.matches.findShapesBySportEvents(sportEventIds);
   }
 
   async gameSchedules(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {

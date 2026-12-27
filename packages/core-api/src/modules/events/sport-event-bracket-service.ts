@@ -61,7 +61,6 @@ import {
   type SportEventParticipant,
   type SportEventRound,
   type SportEventRoundMatchResults,
-  type SportEventRoundMatchSchedule,
   type SportEventRoundMatchScheduledGame,
   type SportEventRoundMatchStructure,
   SportEventStatus,
@@ -83,7 +82,6 @@ import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
 import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
-import type { EventGamesReads } from './event-games-reader';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
@@ -136,6 +134,24 @@ export type FeedBracketMatchInput = BracketMatchInput & { gameOneExternalId: str
 export interface FeedBracketLoad {
   providerCode: ProviderCode;
   matches: readonly FeedBracketMatchInput[];
+}
+
+/**
+ * A stored match as a bracket reload matches it to the feed's (#3500, #4035): its place, its ids and
+ * its Games' ids and numbers.
+ */
+export type ReloadedMatch = Pick<SportEventRoundMatchStructure, 'id' | 'roundNumber' | 'matchNumber'> & {
+  games: ReadonlyArray<Pick<SportEventRoundMatchScheduledGame, 'id' | 'gameNumber'>>;
+};
+
+/**
+ * The event's stored bracket as a reload takes it: read by the feed's placement in the write's own
+ * unit of work, under the event's lock, so the reload reads no match itself.
+ */
+export interface ReloadedBracket {
+  matches: readonly ReloadedMatch[];
+  /** The load's provider's id of each Game that holds one, by the Game's id. */
+  providerIdOf: ReadonlyMap<string, string>;
 }
 
 /**
@@ -227,7 +243,7 @@ interface ReseededRound {
 const NOTHING_HELD: HeldBracket = { kept: [], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] };
 
 /** A match's Game 1, which every match has from the start. */
-function gameOneOf(match: SportEventRoundMatchSchedule): SportEventRoundMatchScheduledGame {
+function gameOneOf(match: ReloadedMatch): ReloadedMatch['games'][number] {
   const game = match.games.find((each) => each.gameNumber === 1);
   if (game === undefined) throw new Error(`Match ${match.id} has no Game 1.`);
   return game;
@@ -239,11 +255,6 @@ export interface SportEventBracketServiceDeps {
   field: SportEventParticipantRepository;
   /** Every write of the bracket, and the reads being retired (#3964). */
   matches: SportEventRoundMatchRepository;
-  /**
-   * What a load asks of the stored bracket: its Games and their provider ids for a reload
-   * (`heldOf`), its matchups for added rounds.
-   */
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'gameSchedules' | 'gameProviderIds'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
@@ -299,10 +310,11 @@ export class SportEventBracketService {
    * A match whose Game or side an override holds, or whose Game is its slot's tiebreaker, and
    * which the reload names again, is kept in place with its ids (#3500); one it no longer names is
    * removed with its overrides, and its slot's tiebreaker choice is cleared, as named steps.
-   * Answers the matches it kept, never the bracket: the feed's placement, its one caller, reads what
-   * it needs of the loaded games itself.
+   * `stored` is the bracket the load replaces, which the caller, the feed's placement, read under the
+   * event's lock. Answers the matches it kept, never the bracket: the caller reads what it needs of
+   * the loaded games itself.
    */
-  async loadBracket(sportEventId: string, load: FeedBracketLoad): Promise<LoadedBracket> {
+  async loadBracket(sportEventId: string, load: FeedBracketLoad, stored: ReloadedBracket): Promise<LoadedBracket> {
     const matches = load.matches;
     // The event's row first (#3555): a slot's tiebreaker write takes it before it reads the slots,
     // so the Games read and replaced here and the Game a slot names take turns.
@@ -326,7 +338,7 @@ export class SportEventBracketService {
     }
 
     // Only a draft's bracket is reloaded (`assertPairingsEditable`), so a held match it no longer names may go.
-    const held = await this.heldOf(sportEventId, load);
+    const held = await this.heldOf(sportEventId, load, stored);
     const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
     const writes = this.bracketWrite(load, lockRule, held.idOf);
     const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
@@ -344,27 +356,22 @@ export class SportEventBracketService {
    * number) and kept with its ids. A held match the reload does not name goes, its overrides and
    * its slot's tiebreaker choice removed first.
    */
-  private async heldOf(sportEventId: string, load: FeedBracketLoad): Promise<{ bracket: HeldBracket; idOf: (place: MatchPlace) => string | undefined }> {
-    const stored = await this.deps.eventGames.gameSchedules([sportEventId]);
-    const gameIds = stored.flatMap((match) => match.games.map((game) => game.id));
+  private async heldOf(sportEventId: string, load: FeedBracketLoad, stored: ReloadedBracket): Promise<{ bracket: HeldBracket; idOf: (place: MatchPlace) => string | undefined }> {
+    const gameIds = stored.matches.flatMap((match) => match.games.map((game) => game.id));
     const [byOverrides, slots] = await Promise.all([
       gamesHeldByOverrides(this.deps.held.overrides, gameIds),
       gameIds.length === 0 ? Promise.resolve([]) : this.deps.held.tiebreakers.findBySportEvents([sportEventId]),
     ]);
     const tiebreakerSlotOf = new Map(slots.flatMap((slot) => (slot.tiebreakerGameId === null ? [] : [[slot.tiebreakerGameId, slot.sportEventSlotId] as const])));
-    const heldMatches = stored.filter((match) => match.games.some((game) => byOverrides.held.has(game.id) || tiebreakerSlotOf.has(game.id)));
+    const heldMatches = stored.matches.filter((match) => match.games.some((game) => byOverrides.held.has(game.id) || tiebreakerSlotOf.has(game.id)));
     if (heldMatches.length === 0) return { bracket: NOTHING_HELD, idOf: () => undefined };
     const inputs = load.matches;
-    // Game 1's provider id at the load's provider, read only where the feed's write names one.
-    const externalIdOf = load.matches.some((match) => match.gameOneExternalId !== null)
-      ? new Map((await this.deps.eventGames.gameProviderIds(sportEventId, load.providerCode)).map(({ gameId, externalId }) => [gameId, externalId] as const))
-      : new Map<string, string>();
-    const keptAt = new MatchPlaceMap<SportEventRoundMatchSchedule>([]);
+    const keptAt = new MatchPlaceMap<ReloadedMatch>([]);
     const taken = new Set<string>();
     for (const input of inputs) {
       const externalId = input.gameOneExternalId;
       const match = heldMatches.find((each) => !taken.has(each.id) && (externalId !== null
-        ? externalIdOf.get(gameOneOf(each).id) === externalId
+        ? stored.providerIdOf.get(gameOneOf(each).id) === externalId
         : each.roundNumber === input.roundNumber && each.matchNumber === input.matchNumber));
       if (match === undefined) continue;
       taken.add(match.id);
@@ -390,18 +397,17 @@ export class SportEventBracketService {
    * `findBracketProblems` finds in a round's new matches (a team named twice in a knockout round,
    * one on both sides of a game, one off the field), round by round. A round of games limits
    * nothing about how often a team plays in it. Each new Game is written with its lock
-   * (`gameLockOf`, #3376). Called by the feed's placement of games, which reads the new matches
-   * itself.
+   * (`gameLockOf`, #3376). `stored` is every match of the event, which the caller, the feed's
+   * placement of games, read under the event's lock; it also reads the new matches itself.
    */
-  async addRoundMatches(sportEventId: string, load: FeedBracketLoad): Promise<void> {
+  async addRoundMatches(sportEventId: string, load: FeedBracketLoad, stored: readonly SportEventRoundMatchStructure[]): Promise<void> {
     const matches = load.matches;
     // The event's row first, as `loadBracket` takes it (#3555).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
-    const [rounds, field, stored] = await Promise.all([
+    const [rounds, field] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
       this.deps.field.findBySportEvent(sportEventId),
-      this.deps.eventGames.eventShapes([sportEventId]),
     ]);
     const storedRounds = new Set(stored.map((match) => match.roundNumber));
     const storedPlaces = new MatchPlaceMap(stored.map((match) => [match, match] as const));

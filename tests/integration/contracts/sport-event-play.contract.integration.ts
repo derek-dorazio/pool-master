@@ -318,26 +318,6 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.findShapesBySportEvents', () => {
-      it('answers every match of the events asked about as the full read has them, less their Games, and nothing for no events', async () => {
-        const w = world();
-        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
-        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
-        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
-        await fourTeamBracket(w, mine.event, mine.rowOf);
-        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
-        const whole = await w.matches.findBySportEvent(mine.event);
-
-        const shapes = await w.matches.findShapesBySportEvents([mine.event, mine.event]);
-        const both = await w.matches.findShapesBySportEvents([mine.event, theirs.event]);
-
-        expect(shapes).toEqual(whole.map(({ games: _games, ...shape }) => shape));
-        expect(shapes).toHaveLength(3);
-        expect(both.map((match) => match.id).sort()).toEqual([...whole, ...await w.matches.findBySportEvent(theirs.event)].map((match) => match.id).sort());
-        expect(await w.matches.findShapesBySportEvents([])).toEqual([]);
-      });
-    });
-
     describe('SportEventRoundMatchRepository.findSchedulesBySportEvents', () => {
       it('answers the events\' matches as the full read has them, each Game with its kickoff, lock, status and where each side plays, and no result on any Game', async () => {
         const w = world();

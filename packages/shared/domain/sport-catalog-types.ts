@@ -375,7 +375,7 @@ export interface SportEventRoundMatchStructure extends DomainEntity {
 /**
  * A match as its schedule (#3964): its shape and each of its Games' kickoff, lock, status and
  * where each side plays it, in game-number order. No score: the feed's placement of an event's
- * games and a bracket reload read this, so neither can read a result.
+ * games reads this, so it can read no result.
  *
  * Don't use for: a score, or anything worked out from one (take a `SportEventRoundMatchResults`,
  * from the results reads); a check that reads no Game (take a `SportEventRoundMatchStructure`); a

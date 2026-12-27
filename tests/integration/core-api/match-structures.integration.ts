@@ -122,25 +122,6 @@ async function mapGames(sportEventId: string, gameIds: readonly string[]): Promi
   }));
 }
 
-describe('PrismaSportEventRoundMatchRepository.findShapesBySportEvents', () => {
-  it('reads the matches alone, with no Game, result or period score, in one statement for one event as for ten, leaving out a golf round\'s FIELD match', async () => {
-    const { eventIds } = await seedWeeks(10);
-    const golf = await seedGolfRound();
-
-    const one = await recordStatements(() => repository().findShapesBySportEvents(eventIds.slice(0, 1)));
-    const ten = await recordStatements(() => repository().findShapesBySportEvents([...eventIds, golf]));
-
-    expect(one.result).toHaveLength(2);
-    expect(ten.result).toHaveLength(20);
-    for (const { statements } of [one, ten]) {
-      expect(statements).toHaveLength(1);
-      // The slot's tiebreaker match is named by its Game's id: no Game's own facts, result or score is read.
-      expect(expectDefined(statements[0]).sql).not.toContain('"game_number"');
-      expect(expectDefined(statements[0]).sql).not.toContain('sport_event_round_match_game_side_result');
-    }
-  });
-});
-
 describe('PrismaSportEventRoundMatchRepository.findSchedulesBySportEvents', () => {
   it('reads the matches, their Games and where each side plays, and no score or period score, in one statement for one event as for ten', async () => {
     const { eventIds } = await seedWeeks(10);
