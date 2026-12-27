@@ -104,7 +104,7 @@ async function finalTotalOf(deps: Pick<BracketStandingsReadDeps, 'gameResults'>,
   const tiebreakerGame = bracketTiebreakerGame(games);
   if (tiebreakerGame?.status !== MatchStatus.COMPLETED) return null;
   const { id, sportEventId, slot } = tiebreakerGame;
-  return gameTotalPoints((await deps.gameResults.slotResults(sportEventId, slot.seasonSlotId)).find((match) => match.id === id) ?? null);
+  return gameTotalPoints((await deps.gameResults.slotResults(sportEventId, slot.seasonSlotId)).find((match) => match.id === id));
 }
 
 /** What a settled bracket's board shows (#4052): all of it saved by its settle. */
@@ -146,9 +146,8 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contestId
     deps.standings.findSettledChampions(contestId),
     deps.slotStandings.findSettledGameSlots([contestId]),
   ]);
-  const rowIds = [...new Set(champions.map((champion) => champion.sportEventParticipantId))];
-  const rows = rowIds.length === 0 ? [] : await deps.fieldRows.findByIds(rowIds);
-  const participants = rows.length === 0 ? [] : await deps.participants.findByIds([...new Set(rows.map((row) => row.participantId))]);
+  const rows = await deps.fieldRows.findByIds([...new Set(champions.map((champion) => champion.sportEventParticipantId))]);
+  const participants = await deps.participants.findByIds([...new Set(rows.map((row) => row.participantId))]);
   const nameOf = new Map(participants.map((participant) => [participant.id, participant.name]));
   const teamOf = new Map(rows.map((row) => [row.id, { name: nameOf.get(row.participantId), seedNumber: row.seedNumber ?? null }]));
   const championOf = new Map(champions.map((champion) => [champion.contestEntryId, champion]));

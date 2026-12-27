@@ -131,7 +131,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
   const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   return {
-    entrySlotId,
+    entrySlotId, enter,
     world, games, contest, sportEvent, viewer, deps, contestService, settlement,
     setNow: (when: Date) => { now = when; },
     play: (...rounds: Array<ReadonlyMap<number, GameResult>>) => {
@@ -592,6 +592,37 @@ describe('ContestService.getBracketLeaderboard', () => {
     expect(leaderboard).toEqual(settled);
     expect(leaderboard).toMatchObject({ gameCount: 7, finalTotalPoints: 136 });
     expect(leaderboard.entries.map((row) => [row.correctPickCount, row.champion?.outcome])).toEqual([[7, PickOutcome.CORRECT], [7, PickOutcome.CORRECT], [4, PickOutcome.BUSTED]]);
+  });
+
+  it('shows no champion for an entry that settled with no pick on the final, and none\'s seed when its team has none', async () => {
+    const context = setup({ seeds: new Map([...EIGHT_SEEDS, ['T1', null]]) });
+    context.enter('Eve', 1, CHALK.slice(0, 6), 130);
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    const live = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
+    context.completeEvent();
+    await context.settle();
+
+    const settled = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
+
+    const championsOf = (board: typeof live) => Object.fromEntries(board.entries.map((row) => [row.entryName, row.champion]));
+    const noSeed = { sportEventParticipantId: 'T1', name: 'Team T1', seedNumber: null, outcome: PickOutcome.CORRECT };
+    expect(championsOf(settled)).toEqual({ Alice: noSeed, Bob: noSeed, Cara: expect.objectContaining({ sportEventParticipantId: 'T2' }), Eve: null });
+    expect(championsOf(live)).toEqual(championsOf(settled));
+  });
+
+  it('fails the board of a COMPLETED bracket whose settle saved no games counted, or a standing with no place, rather than working either out again', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    await context.settle();
+    const board = () => refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id));
+
+    const [first] = await context.world.standingRepo().findByContest(context.contest.id);
+    await context.world.standingRepo().upsertMany(context.contest.id, [{ ...first, position: null, displayPosition: null, survivor: null, bracket: null }]);
+    expect(await board()).toEqual(new Error(`Settled bracket contest ${context.contest.id} holds an incomplete standing for entry ${first.contestEntryId}.`));
+
+    context.world.settledSlots.clear();
+    expect(await board()).toEqual(new Error(`Settled bracket contest ${context.contest.id} saved no count of its games.`));
   });
 
   it('answers a bracket whose event was cancelled with every entry unscored, since a cancelled event counts for nothing', async () => {

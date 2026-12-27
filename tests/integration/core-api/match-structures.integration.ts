@@ -185,12 +185,13 @@ describe('PrismaSportEventRoundMatchRepository.findSchedulesInSeasonSlots and fi
     const { eventIds } = await seedWeeks(10);
     const golf = await seedGolfRound();
     const every = await repository().findShapesBySportEvents(eventIds);
+    const first = expectDefined(every[0]);
     const slotIds = [...new Set(every.map((match) => match.slot.seasonSlotId))];
     const golfMatch = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: golf }, select: { id: true, sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } });
 
-    const oneSlot = await recordStatements(() => repository().findSchedulesInSeasonSlots(eventIds.slice(0, 1), slotIds.slice(0, 1)));
+    const oneSlot = await recordStatements(() => repository().findSchedulesInSeasonSlots([first.sportEventId], [first.slot.seasonSlotId]));
     const tenSlots = await recordStatements(() => repository().findSchedulesInSeasonSlots([...eventIds, golf], [...slotIds, golfMatch.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId]));
-    const oneMatch = await recordStatements(() => repository().findSchedulesByMatchIds(every.slice(0, 1).map((match) => match.id)));
+    const oneMatch = await recordStatements(() => repository().findSchedulesByMatchIds([first.id]));
     const tenMatches = await recordStatements(() => repository().findSchedulesByMatchIds([...every.map((match) => match.id), golfMatch.id]));
 
     expect([oneSlot, tenSlots, oneMatch, tenMatches].map(({ result }) => result.length)).toEqual([2, 20, 1, 20]);

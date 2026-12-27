@@ -232,6 +232,25 @@ describe('settled contest standings', () => {
     ]);
   });
 
+  it('leaves out a pick whose participant is not in the event\'s field, and refuses a pick in the field with no saved result rather than showing its live score', () => {
+    const one = {
+      submitted: [submitted('entry-a', 1, ['scheffler', 'elsewhere'])],
+      standings: [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, score: -10 }],
+    };
+
+    const [row] = settledRows({ ...one, settledPicks: [settledPick('entry-a-scheffler', { result: RosterPickResult.COUNTED, scoredValue: -10 })] });
+    expect(row.picks.map((pick) => pick.sportEventParticipantId)).toEqual(['scheffler']);
+    expect(() => settledRows(one)).toThrow('Pick entry-a-scheffler of settled entry entry-a has no saved result.');
+  });
+
+  it('leaves out a standing whose entry is no longer among the submitted ones', () => {
+    const place = (contestEntryId: string, position: number) => ({ contestEntryId, position, displayPosition: String(position), scoredPickCount: 0, score: 0 });
+
+    const rows = settledRows({ submitted: [submitted('entry-a', 1, [])], standings: [place('entry-a', 1), place('entry-gone', 2)], settledPicks: [] });
+
+    expect(rows.map((row) => row.entryId)).toEqual(['entry-a']);
+  });
+
   it('leaves out an entry that settled with no standing, having none to show', () => {
     expect(settledRows({
       submitted: [submitted('late', 1, []), submitted('entry-a', 2, [])],

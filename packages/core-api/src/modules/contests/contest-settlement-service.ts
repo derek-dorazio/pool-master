@@ -771,10 +771,11 @@ export class ContestSettlementService {
     // week, so each later frozen week is frozen again too, and its saved rows follow the run. The
     // frozen weeks before the earliest one settled here are read as they were saved (#4052).
     const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
-    const earliest = slotIds.findIndex((slotId) => toSettle.has(slotId));
+    const found = slotIds.findIndex((slotId) => toSettle.has(slotId));
+    const earliest = found < 0 ? slotIds.length : found;
     const isFrozen = (slotId: string) => run.frozen.has(slotId);
-    const savedSlotIds = new Set((earliest < 0 ? slotIds : slotIds.slice(0, earliest)).filter(isFrozen));
-    if (earliest >= 0) for (const slotId of slotIds.slice(earliest).filter(isFrozen)) toSettle.add(slotId);
+    const savedSlotIds = new Set(slotIds.slice(0, earliest).filter(isFrozen));
+    for (const slotId of slotIds.slice(earliest).filter(isFrozen)) toSettle.add(slotId);
     const season = await loadSurvivorSeason(reads, contest, settleAt, lives, openWeekShapes(reads.eventGames), savedSlotIds);
     let slotsSettled = 0;
     const weekMatchIds: string[] = [];
