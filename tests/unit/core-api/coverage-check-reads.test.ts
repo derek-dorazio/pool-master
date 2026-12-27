@@ -99,7 +99,7 @@ describe('batchedCoverageReads', () => {
     expect(recorded.events.ids).toHaveLength(1);
   });
 
-  it('reads the events\' games as their shape once for the bracket, knockout and game-count checks of every start, handing each check what was read', async () => {
+  it('reads the events\' games as their shape once for the bracket and knockout checks of every start, handing each check what was read, and leaves the game counts to the database', async () => {
     const recorded = direct();
     const batched = batchedCoverageReads(recorded.reads);
 
@@ -110,9 +110,11 @@ describe('batchedCoverageReads', () => {
 
     expect(recorded.structureReads).toEqual([['event-a', 'event-b'], ['event-c']]);
     expect([...both.slotTeams.keys()]).toEqual(['slot-of-event-a+event-b', 'slot-of-event-c']);
-    for (const read of [recorded.bracket, recorded.knockout, recorded.games]) {
+    for (const read of [recorded.bracket, recorded.knockout]) {
       expect(read.calls.every((call) => call.options !== undefined)).toBe(true);
     }
+    // The games are counted by the database (#3956): no shape is handed to the count.
+    expect(recorded.games.calls.map((call) => call.options)).toEqual([undefined]);
   });
 
   it('reads tiers and caps once for asks under equal options, and apart for asks under other options', async () => {
