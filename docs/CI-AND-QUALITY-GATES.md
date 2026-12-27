@@ -114,7 +114,7 @@ with a ten-minute floor:
 
 | Job | Usual | Limit |
 |---|---|---|
-| `service-lint (<pass>)` ×5, `service-typecheck`, `service-typecheck-tests (<part>)` ×3 | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); each part of the tests typecheck about 1.5 min on a container (not yet measured on the runner), each plus ~2 to 3 min of setup (#3674) | 15 |
+| `service-lint (<pass>)` ×5, `service-typecheck`, `service-typecheck-tests (<part>)` ×3 | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); each part of the tests typecheck 0.9 to 1.5 min, each plus ~2 to 3 min of setup (#3674) | 15 |
 | `changes`, `contract-output`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the jobs above, #3674), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |

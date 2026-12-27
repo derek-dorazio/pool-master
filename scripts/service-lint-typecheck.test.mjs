@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 
-// #3674: the service lint passes, the typecheck and the parts of the tests typecheck run as parallel jobs, and the required check
-// `service-lint-typecheck` is green only when all of them are. docs/CI-AND-QUALITY-GATES.md.
+// #3674: the service lint passes, the typecheck and the parts of the tests typecheck run as
+// parallel jobs, and the required check `service-lint-typecheck` is green only when all of them
+// are. docs/CI-AND-QUALITY-GATES.md.
 const workflow = parse(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
 const jobs = workflow.jobs;

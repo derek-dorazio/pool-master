@@ -273,7 +273,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # One part takes about 1.5 to 2 min; setup is ~2 to 3 min.
+    # One part takes 1 to 1.5 min; setup is about 1 min.
     timeout-minutes: 15
     needs: [contract-output, changes]
     # The same condition as service-lint, for the same reasons (#300, #350, #778).
@@ -301,10 +301,11 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
 
   # The required check (protect-main) and what the gated jobs need: green only when every lint
-  # pass, the typecheck job and every part of the tests typecheck succeeded (#3674). `always()`, so it runs even when a pass failed
-  # or the run was cancelled, and fails then: a required check that is skipped counts as passing,
-  # which would let a red lint through. Where a documentation-only change skips the passes it is
-  # skipped as the single job was, and a failed contract-output fails all-contract-gates, its own required check.
+  # pass, the typecheck job and every part of the tests typecheck succeeded (#3674). `always()`,
+  # so it runs even when a pass failed or the run was cancelled, and fails then: a required check
+  # that is skipped counts as passing, which would let a red lint through. Where a
+  # documentation-only change skips the passes it is skipped as the single job was, and a failed
+  # contract-output fails all-contract-gates, its own required check.
   service-lint-typecheck:
     name: service-lint-typecheck
     runs-on: ubuntu-latest
