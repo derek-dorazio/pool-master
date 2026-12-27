@@ -97,7 +97,7 @@ export function mapContestConfigTemplateDto(
  * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf` and `withTeams` computed that a screen
  * shows, and the league's contest already running it (#3460).
  */
-export function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
+function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
   return {
     templateId: offering.templateId,
     contestType: offering.contestType,

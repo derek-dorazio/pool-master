@@ -1030,13 +1030,13 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
     expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([later.event.id]);
   });
 
-  it('reads each current contest of the league with the preset it was made from', async () => {
+  it('reads each current contest of the league with the preset it was made from, as the one-contest-per-format rule reads it', async () => {
     const { league, event } = await createLeagueAndEvent();
     const draft = await draftOn(league.id, event.id, 'Preset Read');
     const made = await repos().contests.create(draft, noLimit, beforeEvents, []);
     if (made.status !== 'created') throw new Error('the contest is made');
 
-    expect((await repos().contests.findCurrentWithPresetByLeague(league.id, beforeEvents)).map((contest) => [contest.id, contest.templateId])).toEqual([[made.contest.id, draft.configuration.templateId]]);
+    expect((await repos().contests.findRunningShapesByLeague(league.id, beforeEvents)).map((contest) => [contest.id, contest.templateId])).toEqual([[made.contest.id, draft.configuration.templateId]]);
   });
 });
 

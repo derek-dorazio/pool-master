@@ -536,11 +536,6 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst),
-      findCurrentWithPresetByLeague: async (leagueId, now) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
-          && contest.status !== ContestStatus.COMPLETED
-          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
-          .map((contest) => ({ ...contest, templateId: this.presetOf(contest.id) })),
       findRunningShapesByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED

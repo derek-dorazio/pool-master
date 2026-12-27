@@ -375,15 +375,6 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]> {
-    const rows = await this.prisma.contest.findMany({
-      where: currentOfLeagueWhere(leagueId, now),
-      orderBy: { createdAt: 'desc' },
-      include: CONTEST_WITH_PRESET_INCLUDE,
-    });
-    return rows.map(mapToContestWithPreset);
-  }
-
   async findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]> {
     const rows = await this.prisma.contest.findMany({
       where: { leagueId, status: ContestStatus.COMPLETED, championshipYear },

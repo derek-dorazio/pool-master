@@ -34,11 +34,12 @@ import {
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import type { EventMatchStructures, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { knockoutScoring, PICK_EM_ATS_SCORING } from '../../support/scoring-fixtures';
-import { toContestOfferingDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { toContestOfferingListResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
+import { expectDefined } from '../../support/expect-defined';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -393,6 +394,13 @@ describe('an offering on the wire', () => {
     existingContestId: 'contest-running',
   } as const;
   const sameFormatRunning = [{ contestId: 'contest-other-preset', templateId: 'template-2' }];
+  /** The event the answer names, as the service reads it. */
+  const answered = { sportEventId: 'event-1', name: 'Week 14', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2026-12-06T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: null };
+  const toContestOfferingDto = (each: Parameters<typeof toContestOfferingListResponse>[0][number]) => expectDefined(toContestOfferingListResponse([each], answered).offerings[0]);
+
+  it('names the event with its start as an ISO string', () => {
+    expect(toContestOfferingListResponse([], answered).event).toEqual({ ...answered, startDate: '2026-12-06T18:00:00.000Z' });
+  });
 
   it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as offeringsOf computed it, why it is not open yet among them, which Set up shows (#3960)', () => {
     const waiting = { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.BRACKET_NOT_SET };
