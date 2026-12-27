@@ -11,6 +11,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
 import { NO_POLLS } from './week-polls';
@@ -25,6 +26,7 @@ import type {
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
   BracketSettledSeason,
+  SettledRosterPicks,
   SettledSlot,
   SurvivorSettledSeason,
   SurvivorSettledWeek,
@@ -150,6 +152,8 @@ export class InMemoryContestWorld {
   readonly bracketSeasons = new Map<string, BracketSettledSeason>();
   /** Survivor's settled week row of each slot standing, by `entry:covered slot` (#3969). */
   readonly survivorWeeks = new Map<string, SurvivorSettledWeek>();
+  /** A roster contest's settled pick results of each slot standing, by `entry:covered slot` (#3970). */
+  readonly rosterPicks = new Map<string, SettledRosterPicks>();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
   readonly leagues = new Map<string, League>();
@@ -726,6 +730,8 @@ export class InMemoryContestWorld {
 
   entryRepo(): ContestEntryRepository {
     return {
+      findById: async (id) => this.entries.get(id) ?? null,
+      findToDeal: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId),
       findByIdWithSquad: async (id) => {
         const entry = this.entries.get(id);
         return entry ? this.withSquad(entry) : null;
@@ -845,13 +851,25 @@ export class InMemoryContestWorld {
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
     return {
       findByEntriesAndEvents: unexercised('ContestEntryPickRepository.findByEntriesAndEvents'),
-      findByEntriesWithParticipant: async (entryIds, options) =>
-        ordered().filter((pick) => entryIds.includes(pick.entryId)
-          && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
+      findByEntriesWithParticipant: async (entryIds) => ordered().filter((pick) => entryIds.includes(pick.entryId)),
+      findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
+        return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
+      },
       countByEntries: async (entryIds) => {
         const counts = new Map<string, number>();
         for (const pick of this.picks.values()) {
           if (entryIds.includes(pick.entryId)) {
+            counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
+          }
+        }
+        return counts;
+      },
+      countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();
+        const counts = new Map<string, number>();
+        for (const pick of this.picks.values()) {
+          if (entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId) {
             counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
           }
         }
@@ -1084,13 +1102,16 @@ export class InMemoryContestWorld {
           if (row.contestId === contestId && slots.has(row.contestSeasonSlotId) && !written.has(key)) {
             this.slotStandings.delete(key);
             this.survivorWeeks.delete(key);
+            this.rosterPicks.delete(key);
           }
         }
-        for (const { survivor, ...write } of writes) {
+        for (const { survivor, rosterPicks, ...write } of writes) {
           const key = `${write.contestEntryId}:${write.contestSeasonSlotId}`;
           this.slotStandings.set(key, { id: this.slotStandings.get(key)?.id ?? this.nextId('slot-standing'), ...write });
           if (survivor === null) this.survivorWeeks.delete(key);
           else this.survivorWeeks.set(key, survivor);
+          if (rosterPicks === null) this.rosterPicks.delete(key);
+          else this.rosterPicks.set(key, rosterPicks);
         }
       },
     };

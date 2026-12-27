@@ -52,8 +52,7 @@ async function fieldOf(w: SportEventsWorld, league: SeededLeague, names: Readonl
 
 /** The pricing the league's pricing profile gives, as a price build records it on a slot. */
 async function leaguePricing(w: SportEventsWorld, league: SeededLeague): Promise<SlotPricing> {
-  const profileId = (await w.sportLeagues.findById(league.id))?.platformPricingProfileId ?? '';
-  const profile = await w.pricingProfiles.findById(profileId);
+  const profile = await w.pricingProfiles.findBySportLeague(league.id);
   if (!profile) throw new Error('The league names no pricing profile');
   const { salaryCap, unit, topSharePercent, floorSharePercent, steepness } = profile;
   return { platformPricingProfileId: profile.id, salaryCap, unit, topSharePercent, floorSharePercent, steepness };

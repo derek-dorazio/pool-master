@@ -1,3 +1,4 @@
+import { RosterPickPool } from '@poolmaster/shared/db';
 import {
   PARTICIPANT_SCORING_DEFINITIONS,
   ScoringFamily,
@@ -44,6 +45,7 @@ describe('contest scoring definition', () => {
     coverage: { slotDefinitionIds: ['def-tournament'] },
     tiebreaker: null,
     scoring,
+    rosterPickPool: RosterPickPool.EVENT_FIELD,
   });
 
   it('reads the definition and its settings off the configuration\'s scoring', () => {
@@ -53,6 +55,7 @@ describe('contest scoring definition', () => {
       definition: PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL,
       coverage: { slotDefinitionIds: ['def-tournament'] },
       scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+      rosterPickPool: RosterPickPool.EVENT_FIELD,
     });
   });
 
@@ -245,6 +248,7 @@ describe('contest counting rule', () => {
     coverage: { slotDefinitionIds: ['def-tournament'] },
     tiebreaker: null,
     scoring: TEST_SCORING,
+    rosterPickPool: RosterPickPool.EVENT_FIELD,
   });
 
   it('counts the best countedScores golfers of a tiered contest', () => {
