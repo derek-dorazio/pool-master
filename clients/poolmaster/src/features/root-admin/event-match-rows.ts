@@ -1,5 +1,5 @@
 import { roundLabels } from '@poolmaster/contract/display-strings';
-import type { GameSideResultDto, SportEventRoundMatchDto, SportEventParticipantDto } from '@/lib/api';
+import type { EventBracketTeamDto, GameSideResultDto, SportEventRoundMatchDto } from '@/lib/api';
 import { billedSides, sideResultIn, gameOne, winningSide } from '@/lib/match-sides';
 import { describeEntry, sideEntry } from './bracket-copy';
 
@@ -36,8 +36,8 @@ export type EventMatchGameRow = {
   results: Array<{ sideNumber: number; name: string } & Pick<GameSideResultDto, 'score' | 'homeAway' | 'shootoutScore' | 'periodScores'>>;
 };
 
-function sideName(match: SportEventRoundMatchDto, sideNumber: number | undefined, fieldById: ReadonlyMap<string, SportEventParticipantDto>): string {
-  const entry = sideNumber === undefined ? undefined : sideEntry(match, sideNumber, fieldById);
+function sideName(match: SportEventRoundMatchDto, sideNumber: number | undefined, teamById: ReadonlyMap<string, EventBracketTeamDto>): string {
+  const entry = sideNumber === undefined ? undefined : sideEntry(match, sideNumber, teamById);
   return entry === undefined ? 'TBD' : describeEntry(entry);
 }
 
@@ -57,14 +57,14 @@ function scoreOf(match: SportEventRoundMatchDto): string | null {
 /** The Matches grid's rows, in match order, each named by its round's slot and its two sides. */
 export function eventMatchRows(
   matches: readonly SportEventRoundMatchDto[],
-  field: readonly SportEventParticipantDto[],
+  teams: readonly EventBracketTeamDto[],
 ): EventMatchRow[] {
   const nameOfRound = roundLabels(matches);
-  const fieldById = new Map(field.map((entry) => [entry.id, entry]));
+  const teamById = new Map(teams.map((team) => [team.id, team]));
   return matches.map((match) => {
     const { first, second, isNeutralSite } = billedSides(match);
-    const away = sideName(match, first?.sideNumber, fieldById);
-    const home = sideName(match, second?.sideNumber, fieldById);
+    const away = sideName(match, first?.sideNumber, teamById);
+    const home = sideName(match, second?.sideNumber, teamById);
     const winner = winningSide(match);
     return {
       match,
@@ -76,11 +76,11 @@ export function eventMatchRows(
       scheduledDate: match.scheduledDate,
       status: match.status,
       score: scoreOf(match),
-      winner: winner === undefined ? null : sideName(match, winner.sideNumber, fieldById),
+      winner: winner === undefined ? null : sideName(match, winner.sideNumber, teamById),
       completedAt: match.completedAt,
       sides: [...match.sides]
         .sort((left, right) => left.sideNumber - right.sideNumber)
-        .map((side) => ({ sideNumber: side.sideNumber, name: sideName(match, side.sideNumber, fieldById), outcome: side.outcome })),
+        .map((side) => ({ sideNumber: side.sideNumber, name: sideName(match, side.sideNumber, teamById), outcome: side.outcome })),
       games: [...match.games]
         .sort((left, right) => left.gameNumber - right.gameNumber)
         .map((game) => ({
@@ -88,7 +88,7 @@ export function eventMatchRows(
           status: game.status,
           results: [...game.sideResults]
             .sort((left, right) => left.sideNumber - right.sideNumber)
-            .map(({ sideNumber, score, homeAway, shootoutScore, periodScores }) => ({ sideNumber, name: sideName(match, sideNumber, fieldById), score, homeAway, shootoutScore, periodScores })),
+            .map(({ sideNumber, score, homeAway, shootoutScore, periodScores }) => ({ sideNumber, name: sideName(match, sideNumber, teamById), score, homeAway, shootoutScore, periodScores })),
         })),
     };
   });

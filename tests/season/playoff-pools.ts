@@ -34,6 +34,7 @@ import {
   getGamePicks,
   getSurvivorLeaderboard,
   listContestConfigTemplates,
+  listEventFieldTeams,
   listEventParticipants,
   listSportLeagueProviderMappings,
   openContest,
@@ -477,7 +478,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
 
       // --- The sweepstake: the draw deals every team, each scored as an entry's held team -----------
       const sweepstakeCase = set.sweepstake === undefined ? null : await (async () => {
-        const teams = (await must(listEventParticipants({ client: northPerfect.client, path: { eventId } }), 'Read the field')).participants.length;
+        const teams = (await must(listEventFieldTeams({ client: northPerfect.client, path: { eventId } }), 'Read the field')).teams.length;
         const { contest: sweepstake, knockout, byeCountsAsWin } = await openPool(northPerfect, north.leagueId, sportLeagueId, eventId, ContestType.RANDOM_DRAW, `Sweepstake ${set.eventExternalId}`, Math.ceil(teams / 2));
         const scoring = expectDefined(knockout ?? undefined, 'the sweepstake setup\'s knockout scoring');
         for (const member of [northPerfect, northRival]) await enter(member, sweepstake.id);

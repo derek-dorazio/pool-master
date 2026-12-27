@@ -1,6 +1,6 @@
 import { MatchStatus } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { PickEmBoardGameDto, PickEmLeaderboardResponse, SportEventParticipantDto } from '@/lib/api';
+import type { PickEmBoardGameDto, PickEmLeaderboardResponse, EventFieldTeamDto } from '@/lib/api';
 import { formatPlace, type PeekFact } from '@/features/shared/ui';
 import { logger } from '@/lib/logger';
 import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
@@ -129,7 +129,7 @@ export function teamNamesOfGames(games: readonly WeekGame[]): ReadonlyMap<string
 }
 
 /** The field's teams by field row, by short name where a team has one, so a game fits a phone row. */
-export function teamNamesOf(field: readonly SportEventParticipantDto[]): ReadonlyMap<string, string> {
+export function teamNamesOf(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
   return new Map(field.map((row) => [row.id, row.participant.shortName ?? row.participant.name]));
 }
 

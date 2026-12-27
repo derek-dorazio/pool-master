@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY } from '../../support/league-play';
 import { randomUUID } from 'crypto';
 import {
@@ -1281,7 +1282,7 @@ describe('SportEvent core repositories', () => {
     ]).finally(dropTemplates);
 
     const playInSeasonSlotId = tierSlots.find((slot) => slot.id === playInSlotId)?.seasonSlotId;
-    const playInField = await new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldForEvent({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }, playInSeasonSlotId);
+    const playInField = await new PrismaSportEventParticipantRepository(getAppPrisma()).findSlotField({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }, expectDefined(playInSeasonSlotId));
 
     expect(tierSlots.map((slot) => [slot.id, slot.slotDefinitionId, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([
       [playInSlotId, playInDefinition, false, false], [roundOf64SlotId, roundOf64Definition, true, true],

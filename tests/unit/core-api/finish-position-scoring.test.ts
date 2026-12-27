@@ -15,7 +15,7 @@ import {
   standingStatusForResult,
 } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-order';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 
 // The finish-position family's scoring rules (#622): what a runner's result earns under a

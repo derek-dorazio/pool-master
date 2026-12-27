@@ -38,7 +38,7 @@ import {
   useEventSlotStatusMovesQuery,
   useSeasonSlotBracketSeatsQuery,
   useSportEventBracketQuery,
-  useSportEventFieldQuery,
+  useSportEventBracketTeamsQuery,
   useSportEventSlotTiebreakersQuery,
 } from './use-sport-event';
 import { listEventSlotTiebreakersQueryKey } from '@/lib/api';
@@ -62,12 +62,12 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   const preferences = useDisplayPreferences();
   const tiebreakers = useSportEventSlotTiebreakersQuery(eventId);
   const bracket = useSportEventBracketQuery(eventId);
-  const field = useSportEventFieldQuery(eventId);
+  const teams = useSportEventBracketTeamsQuery(eventId);
   const seats = useSeasonSlotBracketSeatsQuery(slot.id);
   const [seatsOpen, setSeatsOpen] = useState(false);
   // poolmaster-allow-list-lookup: the event's slots' tiebreaker games come in one read, with no read of one slot's
   const tiebreaker = tiebreakers.data?.find((each) => each.seasonSlotId === slot.id);
-  const matchLabel = new Map(eventMatchRows(bracket.data ?? [], field.data ?? []).map((row) => [row.id, row.pairingLabel]));
+  const matchLabel = new Map(eventMatchRows(bracket.data ?? [], teams.data ?? []).map((row) => [row.id, row.pairingLabel]));
   const gameText = (game: SlotTiebreakerGameDto) => {
     const pairing = matchLabel.get(game.sportEventRoundMatchId) ?? '';
     const numbered = slot.seriesGames > 1 ? `${pairing} · Game ${String(game.gameNumber)}` : pairing;

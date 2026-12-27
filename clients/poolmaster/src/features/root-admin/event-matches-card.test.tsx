@@ -8,7 +8,7 @@ import type { SportEventRoundMatchDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { EventRoundsTab } from './event-rounds-tab';
 import { EventTabOutlet } from './test/event-tab-outlet';
-import { fieldEntryFixture, participantFixture, sportEventFixture, sportLeagueFixture } from './sport-test-fixtures';
+import { sportEventFixture, sportLeagueFixture } from './sport-test-fixtures';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
@@ -19,7 +19,7 @@ import { roundSlot } from '@/features/contests/test/round-slots';
 const {
   getEventMock,
   getEventBracketMock,
-  listEventParticipantsMock,
+  listEventBracketTeamsMock,
   listSportLeaguesMock,
   mockLogger,
 } = vi.hoisted(() => {
@@ -35,7 +35,7 @@ const {
   return {
     getEventMock: vi.fn(),
     getEventBracketMock: vi.fn(),
-    listEventParticipantsMock: vi.fn(),
+    listEventBracketTeamsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     mockLogger: logger,
   };
@@ -48,7 +48,7 @@ bindApiMocks({
   listEventRounds: listEventRoundsMock,
   getEvent: getEventMock,
   getEventBracket: getEventBracketMock,
-  listEventParticipants: listEventParticipantsMock,
+  listEventBracketTeams: listEventBracketTeamsMock,
   listSportLeagues: listSportLeaguesMock,
 });
 
@@ -67,10 +67,10 @@ const tournament = sportEventFixture({
   roundCount: 2,
 });
 
-const duke = fieldEntryFixture({ id: 'sep-1', participantId: 'p-1', seedNumber: 1, participant: participantFixture({ id: 'p-1', name: 'Duke' }) });
-const vermont = fieldEntryFixture({ id: 'sep-2', participantId: 'p-2', seedNumber: 16, participant: participantFixture({ id: 'p-2', name: 'Vermont' }) });
-const houston = fieldEntryFixture({ id: 'sep-3', participantId: 'p-3', seedNumber: null, participant: participantFixture({ id: 'p-3', name: 'Houston' }) });
-const texas = fieldEntryFixture({ id: 'sep-4', participantId: 'p-4', seedNumber: 15, participant: participantFixture({ id: 'p-4', name: 'Texas' }) });
+const duke = { id: 'sep-1', name: 'Duke', seedNumber: 1 };
+const vermont = { id: 'sep-2', name: 'Vermont', seedNumber: 16 };
+const houston = { id: 'sep-3', name: 'Houston', seedNumber: null };
+const texas = { id: 'sep-4', name: 'Texas', seedNumber: 15 };
 
 function match(overrides: HomeAwayMatchFixture & Pick<SportEventRoundMatchDto, 'id' | 'matchNumber' | 'roundNumber'>): SportEventRoundMatchDto {
   return homeAwayMatchFixture({
@@ -102,7 +102,7 @@ function seed(matches: SportEventRoundMatchDto[] = MATCHES) {
   listSportLeaguesMock.mockResolvedValue({
     data: { sportLeagues: [sportLeagueFixture({ id: tournament.sportLeagueId, name: 'NCAA Men\'s Basketball' })] },
   });
-  listEventParticipantsMock.mockResolvedValue({ data: { participants: [duke, vermont, houston, texas] } });
+  listEventBracketTeamsMock.mockResolvedValue({ data: { teams: [duke, vermont, houston, texas] } });
   getEventBracketMock.mockResolvedValue({ data: { matches } });
 }
 
