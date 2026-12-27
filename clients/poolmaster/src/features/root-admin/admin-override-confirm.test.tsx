@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 /** The automatic Re-settle the API names for a change on a settled result: counts only. */
-const RESETTLE = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 }, standsYearClosed: { contests: 1, leagues: 1 } };
+const RESETTLE = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 } };
 
 describe('AdminOverrideConfirm', () => {
   it('says removing a fill clears the value, names who entered it, and removes it on Yes with no note asked', async () => {
@@ -122,7 +122,6 @@ describe('AdminOverrideConfirm', () => {
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent('whatever it sends. Contests have settled on this result, so its slot settles again by itself after the change, reaching 3 contests in 2 leagues.');
-    expect(consequence).toHaveTextContent('1 contest in 1 league stand as they are: their leagues have closed the year.');
     expect(consequence).toHaveTextContent('The root admins are emailed how it ended');
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
 
@@ -133,7 +132,7 @@ describe('AdminOverrideConfirm', () => {
     mocks.getAdminOverride.mockResolvedValue({ data: override({ yearClosed: true, actions: [] }) });
     openConfirm('REMOVE_OVERRIDE');
 
-    expect(await screen.findByTestId(`${TEST_ID}-not-offered`)).toHaveTextContent('championship year its league has closed');
+    expect(await screen.findByTestId(`${TEST_ID}-not-offered`)).toHaveTextContent('That championship year is over');
     expect(screen.getByTestId(`${TEST_ID}-confirm`)).toBeDisabled();
   });
 

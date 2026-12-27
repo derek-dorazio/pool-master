@@ -42,6 +42,7 @@ import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { slotLockWithStart } from './lock-time-service';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const SLOT_START = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SLOT_START];
 
@@ -66,6 +67,8 @@ export interface SeasonSlotStartEntry {
 }
 
 export interface SeasonSlotStartServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets' | 'writeSlotStart' | 'findEventLocks'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
@@ -93,9 +96,10 @@ export class SeasonSlotStartService {
 
   /**
    * What entering `startsAt` as the slot's start would do, refused as the entry would be. 404
-   * SEASON_SLOT_NOT_FOUND; 409 as `enter`.
+   * SEASON_SLOT_NOT_FOUND; 409 as `enter`, CHAMPIONSHIP_YEAR_CLOSED (#4017) included.
    */
   async preview(seasonSlotId: string, startsAt: Date): Promise<SeasonSlotStartConsequence> {
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     const { target, entered } = await this.entryOf(seasonSlotId, startsAt);
     return this.consequenceOf(target, entered);
   }

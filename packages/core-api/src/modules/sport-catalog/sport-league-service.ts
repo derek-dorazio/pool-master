@@ -72,6 +72,7 @@ import { toProviderSwitchNotReadyDetails, toStrandedClutchCards } from '../../ma
 import { requireSport } from './sport-row';
 import { isRemapTarget } from '../ingestion/remap/remap-target';
 import { adminOverrideFactsWrittenBy, syncSwitchOutcomeOf } from '../admin-overrides/fact-policies';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** A sport league with its sport and the two counts its list is read for. */
 export interface SportLeagueSummary extends SportLeague {
@@ -155,6 +156,8 @@ export interface SportLeagueUpdated {
 }
 
 export interface SportLeagueServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   sports: SportRepository;
   sportLeagues: SportLeagueRepository;
   sportEvents: SportEventRepository;
@@ -311,7 +314,8 @@ export class SportLeagueService {
    * plan §2): QA's test events are made on these, and the sync never reads or writes them. 404
    * SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON,
    * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN; 403
-   * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made.
+   * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made;
+   * 409 CHAMPIONSHIP_YEAR_CLOSED while that Season's championship year is closing or settled (#4017).
    */
   async createTestSlot(
     sportLeagueId: string,
@@ -330,6 +334,7 @@ export class SportLeagueService {
     if (input.end !== null && input.end.at.getTime() < input.start.at.getTime()) {
       throw new SportCatalogError('A test slot must not end before it starts.', 'TEST_SLOT_ENDS_BEFORE_START', 422);
     }
+    await requireYearOpen(this.deps.years, { sportLeagueSeasonId: sportLeague.currentSeasonId });
     const created = await this.deps.seasons.createTestSlot({ ...input, sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId });
     if (created.outcome === 'LABEL_TAKEN') {
       throw new SportCatalogError(`The current Season already has a test slot labelled "${input.label}" on that definition.`, 'TEST_SLOT_LABEL_TAKEN', 409);
@@ -351,6 +356,7 @@ export class SportLeagueService {
    * the residue sweep after a journey that could not. 404 SEASON_SLOT_NOT_FOUND for a slot that is
    * not the league's; 422 SEASON_SLOT_NOT_TEST for one the sync keeps; 409 EVENT_HAS_CONTESTS while
    * a contest still covers its event, which goes first. A slot holds at most one event.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async deleteTestSlot(sportLeagueId: string, seasonSlotId: string): Promise<void> {
     const found = await this.deps.seasons.findSlot(seasonSlotId);
@@ -360,6 +366,7 @@ export class SportLeagueService {
     if (!found.slot.isTestData) {
       throw new SportCatalogError('Only a test slot can be removed; the sync keeps every other.', 'SEASON_SLOT_NOT_TEST', 422);
     }
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     if (found.sportEventId !== null) {
       const contests = (await this.deps.sportEvents.countContests([found.sportEventId])).get(found.sportEventId) ?? 0;
       if (contests > 0) {

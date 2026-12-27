@@ -404,13 +404,23 @@ export interface LeagueRepository {
   inactivate(id: string): Promise<League | null>;
   /**
    * Deletes the league and everything it holds (#3004): its contests with their entries, picks and
-   * configurations, its invitations, team and league memberships, and its teams. One change of one
+   * configurations, its invitations, team and league memberships, its closed championship years and
+   * cups with every row saved under them (#4017), and then its teams. One change of one
    * aggregate. The league's contests' row locks come first, in id order, the order a random draw
    * takes them in (#646). The league's own row lock comes before them (league, then contest,
    * `architecture-rules.md` §5), and the status read behind it: false, deleting nothing, unless the
    * league is INACTIVE, so an activation that commits first is never deleted under.
    */
   deleteLeagueCascade(id: string): Promise<boolean>;
+  /**
+   * Takes the league's row lock, `FOR UPDATE`, until the unit of work it runs in ends, for the close
+   * of one of its championship years (`ChampionshipYearCloseService.closeYear`, #4017), before the
+   * close reads anything it saves: a Re-settle holds the league's key share while it writes, so the
+   * close waits for it and copies what it wrote, and a Re-settle that comes behind waits for the
+   * close and then finds the year frozen. False when the league is gone.
+   * Don't use for: a write to the league itself. Each of those takes its own lock in its adapter.
+   */
+  lockForYearClose(id: string): Promise<boolean>;
   /**
    * Makes an inactive league active again, by the move INACTIVE to ACTIVE; null when it was not
    * INACTIVE when the write ran (another activation won, or it is gone).

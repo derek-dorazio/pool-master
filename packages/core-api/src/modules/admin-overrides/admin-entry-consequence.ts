@@ -1,9 +1,9 @@
 /**
  * What a root admin's entry of a result does (#3284, in #3346's shape): the one step every entry
- * route of a result takes, so each answers the same way. The entry is refused where its change
- * would reach only contests of a championship year their league closed, as Remove and Put back
- * are (`AdminOverrideActions`, ADMIN_OVERRIDE_YEAR_CLOSED). Otherwise the answer names the
- * automatic Re-settle the change is followed by and the one it left queued, as an action's does.
+ * route of a result takes, so each answers the same way: the answer names the automatic Re-settle
+ * the change is followed by and the one it left queued, as an action's does. An entry in a
+ * championship year that takes no change never gets here: its lock refuses it
+ * (`AdminOverrideEntries.lockFor`, #4017).
  *
  * Which slot a change leaves settled behind is the writer's own rule (`settledSlotsOf`, 18.B); the
  * entry asks it under its lock, before it writes, and reads the queued Re-settle after.
@@ -13,7 +13,6 @@ import { AdminEntryReach, ProviderSyncFindingKind, SportEventStatus, type Automa
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps, type SettledSlotsAsked } from '../scoring-families/settled-slot-corrections';
-import { AdminOverrideError } from './admin-override-actions';
 
 /** What stating a Season's schedule complete does (#2644): what the screen words. */
 export interface SeasonScheduleCompleteConsequence {
@@ -96,9 +95,7 @@ export class AdminEntryConsequences {
 
   /**
    * Before the entry writes, under its lock: the settled slot its change leaves behind, by the
-   * writers' one rule, and the automatic Re-settle that follows. 409 ADMIN_OVERRIDE_YEAR_CLOSED
-   * where every contest that slot reaches is in a championship year its league closed: the value
-   * is no longer changed there, by an entry as by an action. Reads nothing more when the change
+   * writers' one rule, and the automatic Re-settle that follows. Reads nothing more when the change
    * reaches no settled slot. `changes` are one Game's or one round's, so they share one slot.
    * What it read rides the answer (`settled`), for the entry's writer.
    */
@@ -113,11 +110,7 @@ export class AdminEntryConsequences {
     };
     const [settledSlot] = uniqueSlots(settledByChange.flat());
     if (settledSlot === undefined) return { automaticResettle: null, settled };
-    const { automaticResettle, yearClosed } = await this.deps.resettles.automaticResettleOf(settledSlot);
-    if (yearClosed) {
-      throw new AdminOverrideError(`The result is in a settled slot whose contests are all in a championship year their league closed: its value is no longer changed.`, 'ADMIN_OVERRIDE_YEAR_CLOSED', 409);
-    }
-    return { automaticResettle, settled };
+    return { automaticResettle: await this.deps.resettles.automaticResettleOf(settledSlot), settled };
   }
 
   /**

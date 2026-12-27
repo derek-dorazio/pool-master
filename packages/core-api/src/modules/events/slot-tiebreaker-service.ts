@@ -44,8 +44,11 @@ import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } fro
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import type { EventResults } from './event-derivations';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 export interface SlotTiebreakerServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   slots: SlotTiebreakerRepository;
   /** The events' row locks, taken before the slots are read (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
@@ -97,11 +100,11 @@ export class SlotTiebreakerService {
     return this.deps.now();
   }
 
-  /** Each slot of the event with its tiebreaker game and the Games it could be. */
+  /** Each slot of the event with its tiebreaker game and the Games it could be; none can be chosen once the event's championship year is closing or settled (#4017). */
   async listSlotTiebreakers(sportEventId: string): Promise<SlotTiebreakerView[]> {
     const now = this.now();
-    const slots = await this.deps.slots.findChoicesByEvent(sportEventId);
-    return slots.map((slot) => viewOf(slot, now));
+    const [slots, yearClosed] = await Promise.all([this.deps.slots.findChoicesByEvent(sportEventId), this.deps.years.isFrozen({ sportEventId })]);
+    return slots.map((slot) => viewOf(slot, now, yearClosed));
   }
 
   /**
@@ -163,11 +166,12 @@ export class SlotTiebreakerService {
    * TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start; 409
    * SEASON_SLOT_LOCK_PASSED once the slot's lock has passed (#3078), and TIEBREAKER_GAME_STARTED
    * once the slot's game, or the one asked for, has started. Choosing the
-   * game already chosen still records the choice.
+   * game already chosen still records the choice. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async chooseTiebreakerGame(sportEventId: string, seasonSlotId: string, gameId: string, actorUserId: string): Promise<SlotTiebreakerView> {
     // The event's row first, as `refresh` takes it (#3555).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await requireYearOpen(this.deps.years, { sportEventId });
     const now = this.now();
     const slot = await this.deps.slots.findChoice(sportEventId, seasonSlotId);
     if (slot === null) {
@@ -194,7 +198,7 @@ export class SlotTiebreakerService {
       { action: 'events.slotTiebreaker.chosenByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.tiebreakerGameId, to: game.id } },
       'A root admin chose a slot\'s tiebreaker game',
     );
-    return viewOf({ ...slot, tiebreakerGameId: game.id, chosen }, now);
+    return viewOf({ ...slot, tiebreakerGameId: game.id, chosen }, now, false);
   }
 
   /**
@@ -245,9 +249,9 @@ function gameChange(slot: SlotTiebreakerChoice, game: SlotTiebreakerChoiceGame):
   return { seasonSlotId: slot.seasonSlotId, tiebreakerGameId: game.id };
 }
 
-function viewOf(slot: SlotTiebreakerChoice, now: Date): SlotTiebreakerView {
+function viewOf(slot: SlotTiebreakerChoice, now: Date, yearClosed: boolean): SlotTiebreakerView {
   const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
-  const editable = !isLocked(slot, now) && (current === null || !hasTiebreakerGameStarted(current, now));
+  const editable = !yearClosed && !isLocked(slot, now) && (current === null || !hasTiebreakerGameStarted(current, now));
   return {
     seasonSlotId: slot.seasonSlotId,
     tiebreakerGameId: slot.tiebreakerGameId,

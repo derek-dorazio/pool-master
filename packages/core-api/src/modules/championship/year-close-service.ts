@@ -21,8 +21,8 @@ import { yearCloseRecordOf } from './year-close-record';
 export interface ChampionshipYearCloseServiceDeps {
   /** The close's own reads: the year's state, its final contests and the league's squads, and its one write. */
   years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'readCloseContests' | 'readCloseSquads' | 'close'>;
-  /** The league's row, for the two profiles it has at the close, which the close freezes. */
-  leagues: Pick<LeagueRepository, 'findById'>;
+  /** The league's row: its lock, which a Re-settle of its contests waits on or is waited for (#4017), and the two profiles it has at the close, which the close freezes. */
+  leagues: Pick<LeagueRepository, 'findById' | 'lockForYearClose'>;
   /** The league's points profile, which scores each finish. */
   pointsProfiles: Pick<PointsProfileRepository, 'findByIds'>;
   /** The league's championship profile, which says which contests count. */
@@ -57,9 +57,14 @@ export class ChampionshipYearCloseService {
    * Closes one league's year when nothing holds it open; false when it stays open, and when it was
    * closed already, which a close never undoes. The close stores the year's record in the same
    * write. False too when the league is gone, or its profiles changed between the scoring and the
-   * write: nothing is written, and the next hourly check closes it.
+   * write: nothing is written, and the next hourly check closes it. The league's row lock comes
+   * first (#4017), so nothing the record copies is settled again between its reads and its write.
    */
   async closeYear(key: LeagueChampionshipYearKey): Promise<boolean> {
+    if (!(await this.deps.leagues.lockForYearClose(key.leagueId))) {
+      this.deps.logger?.info({ action: 'championship.year.leagueGone', data: key }, 'Championship year not closed: its league is gone');
+      return false;
+    }
     if (await this.deps.years.isClosed(key)) return false;
     const now = this.now();
     const state = await this.deps.years.readYearState(key, now);
@@ -68,7 +73,6 @@ export class ChampionshipYearCloseService {
       return false;
     }
     const record = await this.recordOf(key);
-    if (record === null) return false;
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED, ...key });
     const result = await this.deps.years.close(key, now, record, followUps.jobs);
     if (result !== 'closed') {
@@ -80,13 +84,10 @@ export class ChampionshipYearCloseService {
     return true;
   }
 
-  /** The year's record as it stands (`yearCloseRecordOf`), under the league's profiles; null when the league is gone. */
-  private async recordOf(key: LeagueChampionshipYearKey): Promise<LeagueChampionshipYearRecord | null> {
+  /** The year's record as it stands (`yearCloseRecordOf`), under the league's profiles; its league is held (`closeYear`), so it is there. */
+  private async recordOf(key: LeagueChampionshipYearKey): Promise<LeagueChampionshipYearRecord> {
     const league = await this.deps.leagues.findById(key.leagueId);
-    if (league === null) {
-      this.deps.logger?.info({ action: 'championship.year.leagueGone', data: key }, 'Championship year not closed: its league is gone');
-      return null;
-    }
+    if (league === null) throw new Error(`League ${key.leagueId} was gone while its close held it.`);
     const [pointsProfiles, championshipProfiles, cupContestIds, squads, contests] = await Promise.all([
       this.deps.pointsProfiles.findByIds([league.platformPointsProfileId]),
       this.deps.championshipProfiles.findByIds([league.platformChampionshipProfileId]),

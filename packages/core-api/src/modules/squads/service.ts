@@ -2,6 +2,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryStandingRepository,
+  LeagueChampionshipYearRepository,
   LeagueMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadMembershipRepository,
@@ -56,6 +57,8 @@ export interface SquadServiceDeps {
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
   standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
+  /** The squad's saved history, which keeps it from being deleted (#4017). */
+  closedYears: Pick<LeagueChampionshipYearRepository, 'countSavedHistoryOfSquad'>;
   squadOwnerInvitations: SquadOwnerInvitationRepository;
   logger?: FastifyBaseLogger;
 }
@@ -67,6 +70,7 @@ export class SquadService {
   private readonly leagueMembershipRepo: LeagueMembershipRepository;
   private readonly users: UserRepository;
   private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
+  private readonly closedYears: SquadServiceDeps['closedYears'];
   private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -78,6 +82,7 @@ export class SquadService {
     this.leagueMembershipRepo = deps.leagueMemberships;
     this.users = deps.users;
     this.standings = deps.standings;
+    this.closedYears = deps.closedYears;
     this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
@@ -363,7 +368,9 @@ export class SquadService {
 
   /**
    * Permanently deletes a team and its entries, for a root admin. Refused while the team is active,
-   * or when it has a place in a finished contest, which past standings need.
+   * or when it placed in a finished contest or a closed championship year or crowned cup names it,
+   * which past standings need. Being inactive says nothing about history: a team goes inactive when
+   * its last owner leaves, whatever it played.
    */
   async deleteInactiveSquad(
     leagueId: string,
@@ -390,13 +397,15 @@ export class SquadService {
     // them in, so a delete racing a draw waits for it instead of deadlocking (#646).
     await this.squadRepo.lockEnteredContests(squadId);
     // A place in a finished contest is a cup's and a championship year's input (#841): the team
-    // that earned it stays, inactive, so no past standing loses a finisher.
+    // that earned it stays, inactive, so no past standing loses a finisher. So does a team any
+    // closed year or crowned cup names, one that only entered a contest there included (#4017).
     const finishedPlaces = await this.standings.countFinishedPlacesOfSquad(squadId);
-    if (finishedPlaces > 0) {
+    const savedHistory = await this.closedYears.countSavedHistoryOfSquad(squadId);
+    if (finishedPlaces > 0 || savedHistory > 0) {
       this.logger?.warn({
         action: 'squad.delete.hasResults',
-        data: { leagueId, squadId, userId, finishedPlaces },
-      }, 'Rejected squad delete because the team has places in finished contests');
+        data: { leagueId, squadId, userId, finishedPlaces, savedHistory },
+      }, 'Rejected squad delete because the team has results or saved history');
       throw new SquadOperationError(
         `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
         'SQUAD_DELETE_HAS_RESULTS',

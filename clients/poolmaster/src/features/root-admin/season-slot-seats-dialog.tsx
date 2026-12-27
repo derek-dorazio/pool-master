@@ -18,7 +18,8 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
  * published bracket. Once the slot's event is released the seats are read-only. Set before the
  * postseason's event exists, they let the sync place its first round; once the event exists, its
  * bracket follows on its next field sync. A region named afresh each Season (March Madness's) takes
- * its name here too, and can be corrected even after release (10h.2f). A seat whose group the
+ * its name here too, for as long as the API answers names can change (`namesEditable`): even after
+ * release, never once the championship year closes (10h.2f). A seat whose group the
  * Season sets (a World Cup third's) takes its group beside its team (10h.3a). Each seat offers the
  * teams the API answers it can take (#3295): its group's, less those placed on another seat.
  */
@@ -49,7 +50,7 @@ export function SeasonSlotSeatsDialog({
   const saveMutation = useInvalidatingMutation({
     // One request (#3132): the region names and the seats are saved together or not at all.
     mutationFn: async ({ values, names, groups }: { values: SeatValues; names: GroupNameValues; groups: SeatGroupValues }) => {
-      const nameWrites = groupNameChanges(names, currentNames);
+      const nameWrites = seats.namesEditable ? groupNameChanges(names, currentNames) : [];
       const seatWrites = seats.editable ? seatChanges(values, current, groups, currentGroups) : [];
       await setSeasonSlotBracketSeats({
         path: { seasonSlotId: seats.seasonSlotId },
@@ -78,7 +79,7 @@ export function SeasonSlotSeatsDialog({
   return (
     <FormModal
       canSave={(seats.editable && seatChanges(form.watch(), current, groupValues, currentGroups).length > 0)
-        || groupNameChanges(nameValues, currentNames).length > 0}
+        || (seats.namesEditable && groupNameChanges(nameValues, currentNames).length > 0)}
       error={saveMutation.error ?? loadMutation.error}
       errorFallback="We could not save the seeds."
       isPending={saveMutation.isPending || loadMutation.isPending}
@@ -113,7 +114,7 @@ export function SeasonSlotSeatsDialog({
         )}
         {namedGroups.map((group) => (
           <FormField key={group.id} label={`${group.name} name this season`}>
-            <Input data-testid={`${testId}-group-name-${group.id}`} maxLength={100} placeholder="As the published bracket names it" {...namesForm.register(group.id)} />
+            <Input data-testid={`${testId}-group-name-${group.id}`} disabled={!seats.namesEditable} maxLength={100} placeholder="As the published bracket names it" {...namesForm.register(group.id)} />
           </FormField>
         ))}
         {seats.seats.map((seat) => (

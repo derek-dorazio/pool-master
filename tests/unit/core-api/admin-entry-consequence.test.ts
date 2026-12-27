@@ -16,10 +16,10 @@ function slot(status: SeasonSlotStatus): SlotStatusState {
   return { sportEventId: EVENT_ID, seasonSlotId: SLOT_ID, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: true, matchStatuses: [MatchStatus.COMPLETED] };
 }
 
-const AUTOMATIC = { seasonSlotId: SLOT_ID, resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } };
+const AUTOMATIC = { seasonSlotId: SLOT_ID, resettles: { contests: 2, leagues: 1 } };
 
-/** The step over an event whose one slot has `status`, and a Re-settle whose year is closed or not. */
-function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued = true, event = null }: { yearClosed?: boolean; queued?: boolean; event?: SportEvent | null } = {}) {
+/** The step over an event whose one slot has `status`. */
+function consequencesOf(status: SeasonSlotStatus, { queued = true, event = null }: { queued?: boolean; event?: SportEvent | null } = {}) {
   const asked: string[] = [];
   /** Each feed correction past the window the step resolved (#3798). */
   const resolved: Array<{ resolveOfEvent: unknown } | { resolveOfEventAndMatch: unknown }> = [];
@@ -27,7 +27,7 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
     slots: { findSlots: async () => { asked.push('slots'); return [slot(status)]; } },
     contests: { findSquaresOnGames: async () => { asked.push('squares'); return []; } },
     resettles: {
-      automaticResettleOf: async () => { asked.push('automatic'); return { automaticResettle: AUTOMATIC, yearClosed }; },
+      automaticResettleOf: async () => { asked.push('automatic'); return AUTOMATIC; },
       queuedResettleOf: async (seasonSlotId) => { asked.push('queued'); return queued ? { seasonSlotId, dueAt: DUE } : null; },
     },
     events: { findById: async () => event },
@@ -65,12 +65,6 @@ describe('AdminEntryConsequences', () => {
 
     expect(prepared).toEqual({ automaticResettle: AUTOMATIC, settled: { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], gameIds: [], settled: [slot(SeasonSlotStatus.COMPLETED)] } });
     await expect(consequences.afterWrite(prepared)).resolves.toEqual({ reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: AUTOMATIC, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: DUE } });
-  });
-
-  it('refuses the entry with 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest the settled slot reaches is in a closed championship year', async () => {
-    const { consequences } = consequencesOf(SeasonSlotStatus.COMPLETED, { yearClosed: true });
-
-    await expect(consequences.beforeWrite([ROUND_CHANGE])).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_YEAR_CLOSED', statusCode: 409 });
   });
 
   it('answers no Re-settle, asking nothing of the Re-settles, for a change in a slot still being played', async () => {

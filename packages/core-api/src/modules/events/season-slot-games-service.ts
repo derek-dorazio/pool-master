@@ -13,8 +13,11 @@ import type { ProviderSyncFindingService, ProviderSyncFindingView } from '../ing
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
 import { ServerBusyError } from '../../core/unit-of-work';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 export interface SeasonSlotGamesServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotGameChoices' | 'setSlotGames'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>;
   /** The slot's open findings (#2375), read with its games. */
@@ -60,14 +63,17 @@ export class SeasonSlotGamesService {
   constructor(private readonly deps: SeasonSlotGamesServiceDeps) {}
 
   /**
-   * A Season slot's games with the Season's feed games it can take, read from the provider now.
+   * A Season slot's games with the Season's feed games it can take, read from the provider now. Not
+   * editable once the Season's championship year is closing or settled (#4017).
    * 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for
    * the Season; a provider failure as the events sync's.
    */
   async slotGames(seasonSlotId: string): Promise<SeasonSlotGames> {
     const choices = await this.readSlot(seasonSlotId);
     const feedGames = choices.confirmable ? await this.feedGames(choices) : [];
-    return viewOf(choices, feedGames, choices.confirmed, await this.openFindings(choices, feedGames));
+    const [findings, yearClosed] = await Promise.all([this.openFindings(choices, feedGames), this.deps.years.isFrozen({ seasonSlotId })]);
+    const view = viewOf(choices, feedGames, choices.confirmed, findings);
+    return { ...view, editable: view.editable && !yearClosed };
   }
 
   /**
@@ -78,15 +84,18 @@ export class SeasonSlotGamesService {
    * SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or the event playing the
    * slot a listed game is confirmed on; 422
    * SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season's feed games with no code.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async setSlotGames(seasonSlotId: string, gameIds: readonly string[], userId: string): Promise<SeasonSlotGames> {
     // The feed is read first, with no unit of work open (#3005); the slot is then read again, held
     // to the same refusals, and written in one unit.
     const read = await this.readSlot(seasonSlotId);
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     this.refuseSlotGames(read, gameIds);
     const feedGames = await this.feedGames(read);
     return this.deps.unitOfWork.run(async () => {
       const choices = await this.readSlot(seasonSlotId);
+      await requireYearOpen(this.deps.years, { seasonSlotId });
       const provider = this.refuseSlotGames(choices, gameIds);
       if (provider.providerSeasonId !== read.provider?.providerSeasonId) {
         throw new ServerBusyError(new Error(`Season slot ${seasonSlotId}'s provider Season changed while its feed was read.`));

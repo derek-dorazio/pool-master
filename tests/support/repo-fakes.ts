@@ -248,6 +248,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findPage: many(),
     findByUser: many(),
     create: echoCreate('league'),
+    lockForYearClose: jest.fn().mockResolvedValue(true),
     deleteLeagueCascade: jest.fn().mockResolvedValue(true),
     replaceDetails: echoUpdate(),
     replaceCupSettings: echoUpdate(),

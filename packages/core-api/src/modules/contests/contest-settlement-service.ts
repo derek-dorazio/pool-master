@@ -80,6 +80,7 @@ import {
 } from './contest-leaderboard-reads';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey } from '../events/event-reads';
 import type { ChampionshipService } from '../championship/service';
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import { readFinalStandings } from './final-standings';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { ContestLifecycle } from './contest-lifecycle';
@@ -155,7 +156,12 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   logger?: LifecycleLogger;
   /** When a settle runs, stamped as its standings' `settledAt` (#2690). */
   now: Clock;
+  /** Whether the championship year of the contest's Season takes no change any more (#4017): asked by a Re-settle, never by a first settle. */
+  years: ChampionshipYearFrozenRead;
 }
+
+/** What a Re-settle of a contest came to: refused because its championship year takes no change any more (#4017), or settled again. */
+export type ContestResettlement = { yearClosed: true } | ({ yearClosed: false } & ContestSettlementSummary);
 
 /** A survivor week whose game is decided for the entry: survived, a life lost (#1754), or out. */
 function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): outcome is SettledSurvivorWeekOutcome {
@@ -275,14 +281,21 @@ export class ContestSettlementService {
    * frozen standings are written again from its results as they now stand, through the same path
    * that settled them, and so are the contest's totals and its championship finishes once it has
    * gone final; its other slots keep theirs. A completed contest stays COMPLETED. A squares contest
-   * is settled again on its one Game. A DRAFT is never settled.
+   * is settled again on its one Game. A DRAFT is never settled. Refused, writing nothing, in a
+   * championship year that takes no change any more (#4017): the year is read once the contest's
+   * league is held, which the league's close of the year takes `FOR UPDATE` before its own reads,
+   * so either the close copies what this wrote, or this sees the year closing.
    */
-  async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestSettlementSummary> {
+  async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestResettlement> {
+    const nothing = { yearClosed: false, contestId, ...NOTHING_SETTLED } as const;
     const contest = await this.deps.contests.findWithDrawById(contestId);
-    if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
-    if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
-    if (contest.contestType === ContestType.SQUARES) return this.resettleSquares(contest, input.settleAt);
-    return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
+    if (!contest || contest.status === ContestStatus.DRAFT) return nothing;
+    if (!(await this.lockTeams(contestId))) return nothing;
+    if (await this.deps.years.isFrozen({ sportLeagueSeasonId: contest.sportLeagueSeasonId })) return { yearClosed: true };
+    const settled = contest.contestType === ContestType.SQUARES
+      ? await this.resettleSquares(contest, input.settleAt)
+      : await this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
+    return { yearClosed: false, ...settled };
   }
 
   /**

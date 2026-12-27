@@ -145,6 +145,8 @@ function build(options: {
   scheduleState?: SeasonScheduleState;
   /** What the schedule's owner answers it wrote for the feed's statement; null when omitted. */
   fromFeed?: (incoming: SeasonScheduleState | null) => SeasonScheduleFeedWrite | null;
+  /** The Seasons whose championship year has begun to close (#4017); none when omitted. */
+  closedSeasonIds?: readonly string[];
 }) {
   const now = options.now ?? NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
@@ -209,6 +211,7 @@ function build(options: {
   const runLedger = new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   // The sync runs as its job; Sync now's job is built in the admin route's scope (`syncNow`).
   const job = calledVia(new LeagueEventsSync({
+    years: { isFrozen: async (place) => 'sportLeagueSeasonId' in place && (options.closedSeasonIds ?? []).includes(place.sportLeagueSeasonId) },
     now: () => new Date(),
     sportLeagues,
     seasons,
@@ -439,6 +442,49 @@ describe('LeagueEventsSync', () => {
       await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: randomUUID() }))
         .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED', statusCode: 422 });
       expect(jobs.rows).toHaveLength(0);
+    });
+  });
+
+  describe('a Season whose championship year has begun to close (#4017)', () => {
+    /** Each change row of the last run, as its subject, disposition and provider id. */
+    const rowsOf = ({ syncRuns }: ReturnType<typeof build>) => (syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ entityType: string; disposition: string; externalId?: string; internalId?: string }> } })
+      .writeDiagnostics.rows.map((row) => [row.entityType, row.disposition, row.externalId ?? row.internalId]);
+
+    it('writes none of its teams, events or schedule state, naming each in a YEAR_CLOSED row, while the next Season\'s are written as ever', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const lakers: ProviderParticipant = { providerCode: ProviderCode.BALLDONTLIE, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE };
+      const world = build({ leagues: [nba], seasons, teams: [lakers], scheduleState: SeasonScheduleState.COMPLETE, closedSeasonIds: [own.current.id] });
+
+      await world.sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(world.seasonTeams.persistSeasonTeams.mock.calls.map(([, scope]) => scope.sportLeagueSeasonId)).toEqual([own.next.id]);
+      expect(importInputs(world.sportEvents).map((input) => input.sportLeagueSeasonId)).toEqual([own.next.id]);
+      expect(world.sportEvents.keepProviderEventsCurrent.mock.calls).toEqual([[expect.objectContaining({ providerEvents: [providerEvent(`${nba.id}-2027`)] })]]);
+      expect(world.seasonScheduleStates.fromFeed).toHaveBeenCalledTimes(1);
+      expect(rowsOf(world)).toEqual([
+        [SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM, SyncWriteDisposition.YEAR_CLOSED, '14'],
+        [SyncWriteSubject.SPORT_EVENT, SyncWriteDisposition.YEAR_CLOSED, `${nba.id}-2026`],
+        [SyncWriteSubject.SPORT_EVENT, SyncWriteDisposition.CREATED, expect.any(String)],
+      ]);
+    });
+
+    it('makes no event of a rating week of the previous Season, naming each of the week\'s games in a YEAR_CLOSED row', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const week = { weekNumber: 3, startsAt: new Date('2025-11-03T05:00:00Z'), endsAt: new Date('2025-11-10T05:00:00Z') };
+      const world = build({
+        leagues: [nba], seasons, closedSeasonIds: [own.last.id],
+        ratingWeeks: [{ seasonSlotId: 'old-week', sportLeagueSeasonId: own.last.id, week, event: null }],
+        regularSeasonGames: [{ providerGameId: '501', startsAt: new Date('2025-11-04T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['10', '20'] }],
+      });
+
+      await world.sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(importInputs(world.sportEvents).map((input) => input.sportLeagueSeasonId)).not.toContain(own.last.id);
+      expect(rowsOf(world)).toContainEqual([SyncWriteSubject.SPORT_EVENT, SyncWriteDisposition.YEAR_CLOSED, '501']);
     });
   });
 

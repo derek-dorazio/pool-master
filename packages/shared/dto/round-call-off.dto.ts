@@ -9,7 +9,7 @@ import { registerSchema } from './schema-registry';
 
 const RoundCallOffResponseSchema = z.object({
   roundNumber: z.number().int().min(1).describe('The event\'s round (SportEventRoundDto.roundNumber).'),
-  refusal: z.enum(ROUND_CALL_OFF_REFUSALS).nullable().describe('Why the round cannot be called off, the code callOffEventRound refuses with: ROUND_CALL_OFF_NOT_SUPPORTED when the event\'s kind of scoring has no called-off round, or for a head-to-head round played in series, whose call-off is not supported yet; '
+  refusal: z.enum(ROUND_CALL_OFF_REFUSALS).nullable().describe('Why the round cannot be called off, the code callOffEventRound refuses with: CHAMPIONSHIP_YEAR_CLOSED once the event\'s championship year is closing or settled; ROUND_CALL_OFF_NOT_SUPPORTED when the event\'s kind of scoring has no called-off round, or for a head-to-head round played in series, whose call-off is not supported yet; '
     + 'ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games; MATCH_IN_BRACKET when a match of it sends its winner on; MATCH_ALREADY_PLAYED while a game of it is played or under way; '
     + 'ADMIN_OVERRIDE_SAME_AS_FEED when it is already called off; ADMIN_OVERRIDE_REMOVE_TO_RESTORE when a Game\'s standing correction is the one its removal calls off. Null when the call-off can be made: only then is it offered.'),
   noteRequired: z.boolean().describe('Whether the call-off must carry a note saying why: true on every event, test events included, where it is a root admin\'s override (#3870). callOffEventRound refuses one without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED.'),

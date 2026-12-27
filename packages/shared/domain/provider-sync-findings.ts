@@ -3,7 +3,7 @@
  * severity, its status and what an admin can do about it. A finding always names its sport
  * league; its event, Provider and the provider's own value are there when its kind has them.
  */
-import { type AdminOverrideFact, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotProviderMatchType, type CupName, type EventNameFields, type ProviderSyncFindingReason, type ProviderSyncKind, type SeriesFormat, type SlotKind, type Sport } from '@poolmaster/contract';
+import { type AdminOverrideFact, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncFindingReason, SlotProviderMatchType, type CupName, type EventNameFields, type ProviderSyncKind, type SeriesFormat, type SlotKind, type Sport } from '@poolmaster/contract';
 import type { BackgroundJobStarter } from './background-jobs';
 import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
 
@@ -421,11 +421,14 @@ export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindi
 /**
  * What an admin can do with a finding, in the dialog's order: an OPEN one can be fixed by its
  * kind's own action (an unmapped participant is mapped), resolved or waived; a resolved or
- * waived one can be opened again. The API sends these; the web app only draws them.
+ * waived one can be opened again. An open one about a championship year that takes no change any
+ * more (#4017) is only waived: its stored results are final, so nothing fixes it. The API sends
+ * these; the web app only draws them.
  */
-export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider'>): ProviderSyncFindingAction[] {
+export function providerSyncFindingActions(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider' | 'reason'>): ProviderSyncFindingAction[] {
   if (isOverrideFindingKind(finding.kind)) return finding.status === ProviderSyncFindingStatus.OPEN ? [...KIND_ACTIONS[finding.kind]] : [];
   if (finding.status !== ProviderSyncFindingStatus.OPEN) return [ProviderSyncFindingAction.REOPEN];
+  if (finding.reason === ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED) return [ProviderSyncFindingAction.WAIVE];
   const identity = (IDENTITY_MAPPED_VALUE_KINDS as readonly ProviderSyncFindingKind[]).includes(finding.kind) && finding.provider?.namesOurKeys === true ? [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS] : [];
   return [...identity, ...KIND_ACTIONS[finding.kind], ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE];
 }

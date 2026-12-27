@@ -94,7 +94,8 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // The event read, the derivation's, and the event's row lock the slot move takes before it reads
   // the slot (#3080). Each event read joins its provider ids, slots, slot definitions and their
   // places in play, Season, league, its sync providers and sport into its own statement (#3290).
-  ['SELECT sport_events', 3],
+  // One is whether the event's championship year still takes a change (#4017).
+  ['SELECT sport_events', 4],
   ['SELECT sport_league_competition_slots', 1], // the slot route's read of the slot's definition (#2006)
   ['SELECT sport_league_season_competition_slots', 2], // the event reads' (#2006); the event plays no FINAL, so none is looked for (#3111)
   // The slot's competition: its lock, as its slot moved (#3888), its read by the competition step,
@@ -733,7 +734,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The slot route's, and the slots its contests cover (#2014).
   ['SELECT sport_event_slots', 3],
   // The event reads, and the event's row lock the slot move takes before it reads the slot (#3080).
-  ['SELECT sport_events', 4],
+  // One is whether the event's championship year still takes a change (#4017).
+  ['SELECT sport_events', 5],
   // The slot route's slot definition (#2006), and the contests' covered slots', read together for
   // every contest (#2014 part B).
   ['SELECT sport_league_competition_slots', 2],

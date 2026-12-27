@@ -15,6 +15,7 @@ import {
   type FactSource,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import { AdminOverridePolicy, type AdminOverrideFactPolicy } from './fact-policies';
 import { lockScopeOfFacts, type AdminOverrideScopeAtOf, type AdminOverrideScopeLock } from './scope-locks';
 
@@ -119,6 +120,8 @@ export interface AdminOverrideEntriesDeps {
   overrides: Pick<AdminOverrideRepository, 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'>;
   /** The scope's lock an entry takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
+  /** Whether the championship year of the event or Season an entry is on takes no change any more (#4017). */
+  years: ChampionshipYearFrozenRead;
 }
 
 /** Records the override row of an entry the decision accepted, beside the value's own write. */
@@ -129,10 +132,14 @@ export class AdminOverrideEntries {
    * Takes the lock of the scope the entered facts share (#3501), first, before the entry reads what
    * the facts hold or which override stands on them: a feed's write step of the same scope waits for
    * the entry, or the entry for it, so neither writes over what the other has not seen. Answers the
-   * proof `record` asks for.
+   * proof `record` asks for, which no entry can have in a championship year that takes no change:
+   * 409 CHAMPIONSHIP_YEAR_CLOSED (`requireYearOpen`, #4017). A participant's own facts belong to
+   * no year, so an entry of one is never refused by it.
    */
-  lockFor<Fact extends AdminOverrideFact>(facts: readonly Fact[], at: AdminOverrideScopeAtOf<Fact>): Promise<AdminOverrideScopeLock> {
-    return lockScopeOfFacts(this.deps.scopeLocks, facts, at);
+  async lockFor<Fact extends AdminOverrideFact>(facts: readonly Fact[], at: AdminOverrideScopeAtOf<Fact>): Promise<AdminOverrideScopeLock> {
+    const lock = await lockScopeOfFacts(this.deps.scopeLocks, facts, at);
+    if (!('participantId' in at)) await requireYearOpen(this.deps.years, at);
+    return lock;
   }
 
   /**
