@@ -94,6 +94,12 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
     }),
     findManyByIds: mockFn<ProviderSyncRunRepository['findManyByIds']>((ids) =>
       Promise.resolve(rows.filter((row) => ids.includes(row.id)).map((run) => ({ ...run })))),
+    findSubmittedOfJob: mockFn<ProviderSyncRunRepository['findSubmittedOfJob']>((jobId, kind) => {
+      const row = rows.find((candidate) => candidate.backgroundJobId === jobId && candidate.kind === kind && candidate.status === ProviderSyncRunStatus.SUBMITTED);
+      return Promise.resolve(row ? { ...row } : null);
+    }),
+    findInProgressOfJob: mockFn<ProviderSyncRunRepository['findInProgressOfJob']>((jobId) =>
+      Promise.resolve(rows.filter((row) => row.backgroundJobId === jobId && row.status === ProviderSyncRunStatus.IN_PROGRESS).map((run) => ({ ...run })))),
     findByBackgroundJobIds: mockFn<ProviderSyncRunRepository['findByBackgroundJobIds']>((jobIds) =>
       Promise.resolve(rows.filter((row) => row.backgroundJobId !== null && jobIds.includes(row.backgroundJobId)).map((run) => ({ ...run })))),
     clearDetailsBatchSubmittedBefore: mockFn<ProviderSyncRunRepository['clearDetailsBatchSubmittedBefore']>(() => Promise.resolve(0)),

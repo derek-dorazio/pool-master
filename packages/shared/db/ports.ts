@@ -40,6 +40,7 @@ import type {
   SlotFinishReach,
   ProviderRowRef,
   ContestWithPreset,
+  SettledPick,
   ContestWithCoverage,
   RunningContestShape,
 } from '../domain';
@@ -1024,6 +1025,13 @@ export interface ContestLeaderboardInputVersions {
   events: { sportEventId: string; resultsVersion: number; scheduleVersion: number; fieldVersion: number }[];
 }
 
+/** A ranked pick'em contest of a sport league not yet final (set up, open or live), as the provider switch gate names it (#2567). */
+export interface UnfinishedRankedContest {
+  id: string;
+  name: string;
+  rankedTopN: number;
+}
+
 export interface ContestRepository {
   /**
    * The whole contest with every shared join (Season, league status, covered slots and events, draw,
@@ -1291,6 +1299,34 @@ export interface ContestRepository {
    * Due: retention: a draft whose last covered slot started before the cutoff can no longer open and is deleted.
    */
   deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
+  /**
+   * The sport league's pick'em contests not yet final (set up, open or live) that count only ranked
+   * games (`rankedTopN` set), each with its top N, by name (#2567): the contests whose weeks wait on
+   * the league's poll. A set up one counts too: opening it does not check its top N again. One read.
+   * Called by: the provider switch gate, which refuses a switch to a feed whose poll ranks fewer
+   * teams than one of these asks for.
+   * Don't use for: any other list of a league's contests; it answers only ranked pick'ems, and
+   * only their id, name and top N.
+   */
+  findUnfinishedRankedContests(sportLeagueId: string): Promise<UnfinishedRankedContest[]>;
+  /**
+   * Which of these Season slots a ranked pick'em (`rankedTopN` set) runs on that has locked by
+   * `now` or holds an entry (#3898): a week whose poll its contests have been played or picked on.
+   * One read, by each week's Season and slot, the keys a contest's covered slot is indexed by.
+   * Called by: a root admin's poll fill, which can no longer be removed on such a week.
+   * Don't use for: whether a week has a poll (`WeekPollReader.findPolledSeasonSlotIds`), or which
+   * contests run on a slot (`findRunningOnSlots`).
+   * Due: a ranked contest's covered slot lock passes (#3078): the lock is a time no status holds, and the week's poll fill stops being removable then.
+   */
+  findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>>;
+  /**
+   * Takes the rows of the ranked pick'ems (`rankedTopN` set) the week runs on, in id order (#3908):
+   * the lock a new entry takes on its contest, so a removed poll fill's clear and a first entry on
+   * the week wait for each other. Taken after the Season's, in the lock order (`architecture-rules.md` §5).
+   * Called by: a root admin's poll fill removal, before it reads `findRankedWeeksPastRemoval`.
+   * Don't use for: locking one contest for a write of its own; its writer takes that lock itself.
+   */
+  lockRankedContestsOfWeek(week: { sportLeagueSeasonId: string; seasonSlotId: string }): Promise<void>;
 }
 
 /** When the entry reminder sweep next looks at a contest (#1170); null when no reminder is left. */
@@ -1645,6 +1681,14 @@ export interface VoidedGamePick {
   sportEventRoundMatchId: string;
 }
 
+/** A settle's saved pick results on some of a contest's games (#3969). */
+export interface SettledPicksWrite {
+  contestId: string;
+  /** The games settled: each pick of the contest's entries on them not named in `picks` is cleared. */
+  sportEventRoundMatchIds: readonly string[];
+  picks: readonly { predictionId: string; settled: SettledPick }[];
+}
+
 export interface ContestEntryRoundMatchPredictionRepository {
   /** The entry's picks on the event's games. */
   findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
@@ -1679,6 +1723,18 @@ export interface ContestEntryRoundMatchPredictionRepository {
   findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
+  /**
+   * Saves how the picks of a contest's settled games settled (#3969): every pick of the contest's
+   * entries on `write.sportEventRoundMatchIds` is written, each named in `write.picks` with its
+   * result, points and settled team and every other one cleared, so a Re-settle replaces the
+   * games' saved results whole. Settlement is the one writer. One statement per distinct saved
+   * value (result, points and team), in batches of a fixed number of ids, and one to clear the
+   * games; picks of other contests and other games are left alone. The statement count grows with
+   * the distinct values and the batches, never per pick, so the largest contest settles (a bind
+   * list stays under PostgreSQL's 32,767 limit).
+   * Don't use for: a member's pick (`save`), or voiding a pick (its void reason, never a result).
+   */
+  saveSettled(write: SettledPicksWrite): Promise<void>;
   /**
    * The one write of an entry's game picks for one event: takes the entry's lock, reads the week (and
    * for a survivor week the entry's season) under it, hands it to `decide`, and writes what it

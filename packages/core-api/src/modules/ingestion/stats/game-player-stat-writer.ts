@@ -295,7 +295,7 @@ export class GamePlayerStatWriter {
     at: Date;
   }): Promise<{ placed: false } | { placed: true; rows: StoredGamePlayerStatRow[] }> {
     const gameId = input.game.sportEventRoundMatchGameId;
-    const kept = (await this.options.stats.findGameStats([gameId])).filter((row) => row.participantId === input.participantId);
+    const kept = await this.options.stats.findPlayerLine(gameId, input.participantId);
     const entered = new Map(input.stats.map((each) => [each.stat, each.value]));
     const line: ResolvedStatLine<null> = {
       game: input.game,
@@ -309,7 +309,7 @@ export class GamePlayerStatWriter {
     if (written.changedAfterSettlement.length > 0) {
       await this.options.findings.raise(written.changedAfterSettlement.map((game) => ({ ...statsChangedAfterSettlementFinding(input.sportLeagueId, game), providerId: null })));
     }
-    return { placed: true, rows: (await this.options.stats.findGameStats([gameId])).filter((row) => row.participantId === input.participantId) };
+    return { placed: true, rows: await this.options.stats.findPlayerLine(gameId, input.participantId) };
   }
 
   /**

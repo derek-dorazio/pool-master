@@ -1,8 +1,8 @@
 import { ContestOpening, type ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportEventListItemDto } from '@/lib/api';
 
 /** The API's word on whether a contest of this contest type can start on the event now (#1929). */
-function eventOpening(event: SportEventDto, contestType: ContestType) {
+function eventOpening(event: SportEventListItemDto, contestType: ContestType) {
   return event.contestOpenings.find((row) => row.contestType === contestType) ?? null;
 }
 
@@ -11,7 +11,7 @@ function eventOpening(event: SportEventDto, contestType: ContestType) {
  * squares that includes a knockout under way (#711), and an event offers only
  * its own definition's formats (#936).
  */
-function contestEventsFor(events: readonly SportEventDto[], contestType: ContestType) {
+function contestEventsFor(events: readonly SportEventListItemDto[], contestType: ContestType) {
   return events.filter((event) => eventOpening(event, contestType)?.opening === ContestOpening.OPEN);
 }
 
@@ -19,13 +19,13 @@ function contestEventsFor(events: readonly SportEventDto[], contestType: Contest
  * Whether the template is offered on the event (#2010): the event has a Season slot of a slot
  * definition the template lists, both as the API gives them.
  */
-function coversEvent(template: Pick<ContestConfigTemplateDto, 'slots'>, event: SportEventDto): boolean {
+function coversEvent(template: Pick<ContestConfigTemplateDto, 'slots'>, event: SportEventListItemDto): boolean {
   return template.slots.some((slot) => event.slotDefinitionIds.includes(slot.id));
 }
 
 /** The events a contest can be created on from this template (#803), soonest first as given. */
 export function contestEventsForTemplate(
-  events: readonly SportEventDto[],
+  events: readonly SportEventListItemDto[],
   template: Pick<ContestConfigTemplateDto, 'slots' | 'contestType'>,
 ) {
   return contestEventsFor(events, template.contestType)

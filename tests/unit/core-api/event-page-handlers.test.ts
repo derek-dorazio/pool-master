@@ -15,6 +15,7 @@ import { PUBLIC_CACHE_CONTROL } from '../../../packages/core-api/src/core/public
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
 import { buildTestFastify } from '../../support/test-fastify';
+import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
@@ -57,7 +58,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
   const service = new EventPageService({ now: () => new Date(),
     pages,
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
-    polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
+    pollSizes: NO_POLL_SIZES,
     scoringProfiles: { findBySportLeague: () => Promise.resolve(new Map()) },
     openings: () => (): Promise<ContestOpeningWindow> => {
       const closesAt = (cutoffs[Math.min(computed, cutoffs.length - 1)] ?? (() => STAMP))();
@@ -96,7 +97,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
       findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])),
     },
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
-    polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
+    pollSizes: NO_POLL_SIZES,
     scoringProfiles: { findBySportLeague: () => Promise.resolve(new Map()) },
     openings: () => (sportEventId): Promise<ContestOpeningWindow> => Promise.resolve({
       opening: ContestOpening.OPEN, reason: null, closesAt: (sportEventId === 'sb-2027' ? closes.superBowl : closes.page)(),

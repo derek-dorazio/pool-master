@@ -2,7 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto, SportEventDto, CreateContestRequest } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportEventListItemDto, CreateContestRequest } from '@/lib/api';
 import { ContestType, Sport, type SportNoun, TierSetKind } from '@poolmaster/contract';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
@@ -71,7 +71,7 @@ export function formatChoicesFor(contestTypes: readonly ContestType[]) {
  * the slot it starts at, with that set's picks per tier; any other type's are the event's own
  * tier-set slot's. None until the set is listed.
  */
-export function pickSetOf(event: SportEventDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventDto['tieredRosterChoices'] } {
+export function pickSetOf(event: SportEventListItemDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventListItemDto['tieredRosterChoices'] } {
   const opening = event.contestOpenings.find((row) => row.contestType === contestType);
   if (opening?.tierSetKind !== TierSetKind.PLAYER) {
     return { tierCount: event.tierCount, tieredRosterChoices: event.tieredRosterChoices };

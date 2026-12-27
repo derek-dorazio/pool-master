@@ -112,6 +112,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       return Promise.resolve({ outcome: 'CLOSED' as const, job: { ...row } });
     },
     findOpenFailedOfTypes: () => Promise.reject(new Error('Open failed jobs are read against Postgres in failed-job-findings.integration')),
+    findSubjectsWithOpenFailure: () => Promise.reject(new Error('Open failed jobs are read against Postgres in failed-job-findings.integration')),
     countOpenFailedOfTypesByScope: () => Promise.reject(new Error('Open failed jobs are counted against Postgres in failed-job-findings.integration')),
     deleteBatchFailedOfTypesBefore: () => Promise.reject(new Error('Failed job retention is tested against Postgres in failed-job-findings.integration')),
     deletePageDoneFailedBefore: () => Promise.reject(new Error('Failed job retention is tested against Postgres in failed-job-findings.integration')),

@@ -72,7 +72,7 @@ export interface ResolvedProviderDocumentScope {
 
 export interface ProviderDocumentScopesDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   documents: Pick<ProviderDocumentRepository, 'findLoadedScopes'>;
 }
@@ -142,9 +142,9 @@ export class ProviderDocumentScopes {
 
   /** The scope a Season's document is stored under: the provider's id for the Season asked for, or the league's current one. */
   private async seasonScope(league: SportLeague, mapping: SportLeagueProviderMapping, syncKind: SeasonDocumentKind, sportLeagueSeasonId: string | null): Promise<ProviderDocumentScope | null> {
-    const seasons = await this.deps.seasons.findForSync(league.id, mapping.id);
-    const season = seasons.find((each) => each.id === (sportLeagueSeasonId ?? league.currentSeasonId));
-    if (season === undefined && sportLeagueSeasonId !== null) {
+    const seasonId = sportLeagueSeasonId ?? league.currentSeasonId;
+    const season = seasonId === null ? null : await this.deps.seasons.findSeasonForSync({ sportLeagueId: league.id, sportLeagueSeasonId: seasonId }, mapping.id);
+    if (season === null && sportLeagueSeasonId !== null) {
       throw new ProviderDocumentReadError(`Season ${sportLeagueSeasonId} was not found in ${league.name}.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND');
     }
     const providerSeasonId = season?.providerSeasonId ?? null;

@@ -15,6 +15,7 @@ import {
   ContestConfigTemplateRulesProblemError,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
+import { leaguePollSizesOf } from '../../support/week-polls';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
@@ -93,7 +94,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
   };
   return { store, templatesWithContests, service: new ContestConfigTemplateService(repository, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
-  }, { findPollRankCounts: async (ids) => new Map(Object.entries(pollRankCounts).filter(([id]) => ids.includes(id))) }) };
+  }, leaguePollSizesOf(pollRankCounts)) };
 }
 
 describe('ContestConfigTemplateService.listTemplates', () => {

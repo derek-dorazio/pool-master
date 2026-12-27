@@ -12,8 +12,12 @@ per fact*):
 
 1. **Parallel paths.** Two callers (admin and sync, manual and scheduled, two route lanes)
    that each carry their own copy of one behaviour instead of calling one function.
+   A second way in is the same finding: a script, job or workflow that writes business data
+   without its owner's service (`rules/architecture-principles.md` §4 *The target shape*).
 2. **Silo'd computation.** The same derived value (a status, a total, a date, a ranking, a
    label rule) computed in two modules, or on the server and again in the web app.
+   A value of a finished thing worked out when a saved one exists is the final facts scan's
+   (`final-facts.md`).
 3. **Reinvented helpers.** A function that does what an exported function in
    `packages/shared/domain` (see its `README.md`) or a module's service already does.
 4. **Logic in the wrong layer.** A rule computed in a route, mapper, adapter or screen that

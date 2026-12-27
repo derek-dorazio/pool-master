@@ -50,6 +50,7 @@ import type {
   ColorScheme,
   PredictionVoidReason,
 } from '@poolmaster/contract';
+import type { SettledPick } from './settled-results';
 
 // --- Base ---
 
@@ -547,6 +548,12 @@ export type ContestEntryRoundMatchPrediction = DomainEntity & {
   pickedAt: Date;
   /** When and why the pick was voided (its game moved or was postponed); null for a pick that stands. */
   void: PredictionVoid | null;
+  /**
+   * How the pick settled, saved by its slot's settle (#3969); null while its slot is not settled and
+   * for a pick the settle scores nothing for (a voided pick, a game outside the contest).
+   * Don't use for: a pick still in play, whose outcome the board works out from its game.
+   */
+  settled: SettledPick | null;
 };
 
 /** A voided game pick's when and why (#2016). */

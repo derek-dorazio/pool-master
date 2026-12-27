@@ -87,6 +87,7 @@ export class RaceResultEntry {
 
   /** The runner's side in the session played as the round: every runner the session lists has one. */
   private async requireSide(sportEventId: string, roundNumber: number, sportEventParticipantId: string): Promise<FieldSideResult> {
+    // The event's results, not this side alone: the result's write ranks the event from the same remembered read.
     const side = (await this.deps.fieldGames.findResults(sportEventId)).find((each) => each.roundNumber === roundNumber && each.sportEventParticipantId === sportEventParticipantId);
     if (side === undefined) {
       throw new RaceResultError(`Runner ${sportEventParticipantId} has no result in round ${String(roundNumber)} of sport event ${sportEventId}: the feed lists every runner of a session it sends.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);

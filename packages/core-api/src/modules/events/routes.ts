@@ -17,7 +17,7 @@ import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192). ingestion.dto holds the
 // provider sync submission the field refresh returns.
 import '@poolmaster/shared/dto/ingestion.dto';
-import '@poolmaster/shared/dto/events.dto';
+import { MAX_INT32 } from '@poolmaster/shared/dto/events.dto';
 import '@poolmaster/shared/dto/golf-scores.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
@@ -64,7 +64,7 @@ const GAME_PARAMS = { type: 'object', required: ['eventId', 'gameId'], propertie
 const ROUND_PARAMS = {
   type: 'object',
   required: ['eventId', 'roundNumber'],
-  properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 } },
+  properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 } },
 };
 const NO_CONTENT = { 204: { type: 'null' } };
 
@@ -94,17 +94,35 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
-      summary: 'List sport events',
+      summary: 'List a sport\'s events open for contests',
       description:
-        'One list of sport events, never paged: one sport league\'s across its Seasons (`sportLeagueId`), or a sport\'s events a contest can be made on now (`sport`), soonest first. Exactly one is named, so the list never reads every event: 400 SPORT_EVENT_FILTER_REQUIRED otherwise. A root admin may read either. Any other signed-in user, for contest setup, may list a sport\'s events a contest can be made on, only of sport leagues switched on; naming a sport league\'s whole list answers 403 ROOT_ADMIN_ACCESS_REQUIRED (#1348). '
-        + 'Each event carries its loaded field '
-        + 'size, contest-setup readiness and tier count; a root admin\'s list also carries each event\'s adminCounts. '
-        + 'DRAFT events (not yet released for contests) are listed for a root admin only.',
+        'A sport\'s events a contest can be made on now, soonest first, never paged, with its events coming up but not yet open (#3142, #3458): '
+        + 'what the contest types page and Create contest choose an event from. `sport` is required. '
+        + 'Each event carries its loaded field size, contest-setup readiness, tier sets and contest openings, and never a root admin\'s readiness counts (#3974). '
+        + 'Only events scheduled or in play; for anyone but a root admin, only those of sport leagues switched on, and a root admin\'s list also holds switched-off sport leagues\' (#3142). '
+        + 'Don\'t use for: one sport league\'s whole list of events (listSportLeagueEventOverviews); one event\'s readiness counts and release checks (getEvent).',
       operationId: 'listEvents',
       querystring: schemaRef('SportEventListQuery'),
-      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401, 403) },
+      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401) },
     },
     handler: handler.listEvents,
+  });
+
+  fastify.get('/at-provider-id', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#3974', why: 'It is how the test data sender finds the event a loaded document is for, through the API.' },
+    schema: {
+      tags: TAGS,
+      summary: 'Find a sport league\'s events a provider names by one id',
+      description:
+        'The sport league\'s events a provider names by one of its ids, each its id and status only, by start (#3974): how a loader of that provider\'s documents (the test data sender) finds the event a document is for, and whether it is still a draft to release. '
+        + 'One id can name several events, one per competition its games reach; empty where none. Root admin only. '
+        + 'Don\'t use for: an event\'s own read (getEvent); a sport league\'s whole list of events (listSportLeagueEventOverviews); the events a contest can be set up on (listEvents).',
+      operationId: 'findSportLeagueEventsAtProviderId',
+      querystring: schemaRef('SportEventsAtProviderIdQuery'),
+      response: { 200: schemaRef('SportEventsAtProviderIdResponse'), ...errors(400, 401, 403) },
+    },
+    handler: handler.findSportLeagueEventsAtProviderId,
   });
 
   fastify.get('/:eventId', {
@@ -112,7 +130,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Get a sport event',
-      description: '404 EVENT_NOT_FOUND for a DRAFT event unless the caller is a root admin, whose read alone carries adminCounts.',
+      description: 'One sport event, as its page reads it. 404 EVENT_NOT_FOUND for a DRAFT event unless the caller is a root admin, whose read of the one event alone carries adminCounts and a draft\'s release checks (#3974). '
+        + 'Don\'t use for: choosing an event to set a contest up on (listEvents).',
       operationId: 'getEvent',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventResponse'), ...errors(401, 404) },
@@ -530,7 +549,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('UpdateGolfRoundScoreRequest'),
       response: { 200: schemaRef('GolfRoundEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
@@ -556,7 +575,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('EnterRaceResultRequest'),
       response: { 200: schemaRef('RaceResultEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
@@ -1011,7 +1030,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       params: {
         type: 'object',
         required: ['eventId', 'roundNumber', 'matchNumber'],
-        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 } },
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1, maximum: MAX_INT32 }, matchNumber: { type: 'integer', minimum: 1 } },
       },
       body: schemaRef('SetMatchSpreadRequest'),
       response: { 200: schemaRef('SportEventRoundMatchResponse'), ...errors(400, 401, 403, 404, 409, 422) },

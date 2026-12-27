@@ -10,7 +10,6 @@
  */
 import {
   getEventBracket,
-  listEvents,
   getSeasonSlotBracketSeats,
   listCups,
   listEventParticipants,
@@ -27,6 +26,7 @@ import { busyWeekKickoffs } from './busy-week';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const SEASON_STARTS_DAYS_AGO = 14;
 
@@ -421,7 +421,7 @@ function earliest(matches: readonly WaveMatch[]): WaveMatch[] {
  * rating windows read them and no Game of it is overdue.
  */
 async function expectWeekPlayedInDraft(active: SeasonRun, league: SyncedLeague, gameCount: number): Promise<void> {
-  const { events } = await must(listEvents({ client: active.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
+  const events = await leagueEventsListed(active.admin, league.id);
   const weeks = events.filter((event) => event.weekName !== null);
   expect(weeks).toHaveLength(1);
   const [week] = weeks;

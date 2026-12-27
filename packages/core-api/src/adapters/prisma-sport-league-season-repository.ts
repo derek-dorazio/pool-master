@@ -38,7 +38,7 @@ import type {
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
-import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, SlotKind, atMostOne, isSlotStatusSettled, isSlotDatedByHand, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
+import { EventGrouping, SlotKind, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, type SportLeagueSeason, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -100,8 +100,21 @@ const DATED_GAME_WHERE = {
 /** A sync's confirming of a guessed window once the slot's games arrive. */
 const CONFIRM_WINDOW: SlotWindowStatusMove<typeof SlotWindowStatus.CONFIRMED> = { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED };
 
+/** A Season read with its ids at one provider mapping, which holds one at most for it. */
+function toSyncableSeason({ providerMappings, ...season }: SportLeagueSeason & { providerMappings: ReadonlyArray<{ providerSeasonId: string }> }): SyncableSportLeagueSeason {
+  return { ...season, providerSeasonId: providerMappings.at(0)?.providerSeasonId ?? null };
+}
+
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: RepositoryClient) {}
+
+  async findEventsProviderLeagueIdOfSeason(sportLeagueSeasonId: string): Promise<string | null> {
+    const season = await this.prisma.sportLeagueSeason.findUnique({
+      where: { id: sportLeagueSeasonId },
+      select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeagueId: true }) } } },
+    });
+    return season === null ? null : kindMappingOf(season.sportLeague.syncProviders)?.providerLeagueId ?? null;
+  }
 
   /**
    * Cases:
@@ -153,7 +166,18 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
-    return rows.map(({ providerMappings, ...season }) => ({ ...season, providerSeasonId: providerMappings.at(0)?.providerSeasonId ?? null }));
+    return rows.map(toSyncableSeason);
+  }
+
+  async findSeasonForSync({ sportLeagueId, sportLeagueSeasonId }: { sportLeagueId: string; sportLeagueSeasonId: string }, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason | null> {
+    const row = await this.prisma.sportLeagueSeason.findUnique({
+      where: { id: sportLeagueSeasonId, sportLeagueId },
+      select: {
+        ...SEASON_SELECT,
+        providerMappings: { where: { sportLeagueProviderMappingId }, select: { providerSeasonId: true } },
+      },
+    });
+    return row === null ? null : toSyncableSeason(row);
   }
 
   async findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]> {

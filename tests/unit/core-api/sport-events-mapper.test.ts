@@ -4,6 +4,7 @@ import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
   mapSportEventTierToDto,
+  mapSportEventListItemToDto,
   mapSportEventToDto,
 } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import type { SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
@@ -76,6 +77,15 @@ describe('SportEvent pricing on the wire (#93)', () => {
 
   it('carries null pricing for an event whose prices were never assigned', () => {
     expect(mapSportEventToDto(summary(event(), 72), new Date()).pricing).toBeNull();
+  });
+});
+
+describe('SportEvent admin counts on the wire (#3974)', () => {
+  it('carries a root admin\'s counts on one event\'s read and none on an event list\'s item', () => {
+    const read = summary(event({ status: 'DRAFT' }), 72, 5);
+
+    expect(mapSportEventToDto(read, new Date()).adminCounts).toMatchObject({ untieredParticipantCount: 5 });
+    expect('adminCounts' in mapSportEventListItemToDto(read, new Date())).toBe(false);
   });
 });
 

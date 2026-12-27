@@ -6,16 +6,16 @@
  * answers each read for all of them at once (`BatchedRead`), so the list costs the same statements
  * for 2 starts as for 20.
  */
-import type { PollRankReader } from '@poolmaster/shared/db';
 import type { SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
 import type { SeasonPoolRequest, SportEventTierService } from '../events/sport-event-tier-service';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import type { ContestCreateSportEventReader } from './service';
 
 export interface CoverageCheckReads {
   events: Pick<ContestCreateSportEventReader, 'findByIds' | 'findCutoffTimings' | 'countEventGames' | 'findKnockoutProblems' | 'findBracketProblems' | 'findActiveFieldPrices' | 'findEventShapes'>;
   tiers: Pick<SportEventTierService, 'tierSizes' | 'salaryCaps' | 'seasonPoolValues'>;
-  polls: Pick<PollRankReader, 'findPollRankCounts'>;
+  pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>;
 }
 
 /**
@@ -77,7 +77,7 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
   const prices = batchedMap((ids: readonly string[]) => direct.events.findActiveFieldPrices(ids));
   const tierSizes = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['tierSizes']>[1]) => direct.tiers.tierSizes(ids, choice));
   const salaryCaps = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['salaryCaps']>[1]) => direct.tiers.salaryCaps(ids, choice));
-  const pollRankCounts = batchedMap((ids: readonly string[]) => direct.polls.findPollRankCounts(ids));
+  const pollRankCounts = batchedMap((ids: readonly string[]) => direct.pollSizes.ofLeagues(ids));
   const seasonPools = new BatchedRead<SeasonPoolRequest, Awaited<ReturnType<SportEventTierService['seasonPoolValues']>>[number]>(async (asks) => {
     const answers = await direct.tiers.seasonPoolValues(asks);
     return asks.map((ask) => {
@@ -101,6 +101,6 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
       salaryCaps: (ids, choice) => salaryCaps(ids, choice),
       seasonPoolValues: async (requests) => Promise.all(requests.map(async (request) => ({ ...(await seasonPools.load(request)), request }))),
     },
-    polls: { findPollRankCounts: (ids) => pollRankCounts(ids, undefined) },
+    pollSizes: { ofLeagues: (ids) => pollRankCounts(ids, undefined) },
   };
 }
