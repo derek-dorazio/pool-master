@@ -1,0 +1,12 @@
+{
+  // One of the three parts `npm run typecheck:tests` checks tests/ in. See tsconfig.integration.json.
+  // This part is everything under tests/ but the two folders the other parts check, so a new
+  // folder is checked here without an edit. It takes its `include` from tsconfig.json.
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "./unit/**/*.ts",
+    "./integration/**/*.ts",
+    // `exclude` replaces the one in tsconfig.json, so its entry is repeated.
+    "../packages/contract/openapi-ts.config.ts"
+  ]
+}

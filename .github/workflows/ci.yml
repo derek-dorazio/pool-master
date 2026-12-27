@@ -189,7 +189,7 @@ jobs:
   # passes, then the three typechecks, took 7.7 to 13.1 min (lint alone 4.6 to 7.9, varying ~1.7x
   # by runner) and PR 3649's hit the 15-minute limit mid-typecheck with nothing wrong.
   # `service-lint-typecheck` below is the required check and what the gated jobs need; it passes
-  # only when every pass and the typecheck job succeeded.
+  # only when every pass and every typecheck job succeeded.
   service-lint:
     name: service-lint (${{ matrix.pass }})
     runs-on: ubuntu-latest
@@ -238,7 +238,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Its three steps took 2.4 to 4.2 min together on the old job; setup is ~2 to 3 min.
+    # Its steps took 2.4 to 4.2 min together with the type check of tests/, which is now
+    # service-typecheck-tests below; setup is ~2 to 3 min.
     timeout-minutes: 15
     needs: [contract-output, changes]
     # The same condition as service-lint, for the same reasons (#300, #350, #778).
@@ -256,23 +257,51 @@ jobs:
       - run: npm run build --workspace @poolmaster/shared
       - name: service - typecheck
         run: npm run typecheck:service
-      # turbo typecheck compiles packages/ only (#181), so tests/ was never
-      # type-checked anywhere. Both CI fallouts on #197 were tests importing
-      # modules the change had deleted.
-      # tests/ outgrew Node's default ~4 GB heap too (main 0b4a54d and #3095 ran out of memory
-      # in this step on 12-10), so it gets the lint passes' 6 GB.
-      - name: service - typecheck tests
-        run: npm run typecheck:tests
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
       # clients/poolmaster/tsconfig.json includes only `src`, so the Playwright specs were
       # typechecked by nothing: Playwright strips their types without checking them, and a
       # type error only surfaced as a runtime failure. #84 added ~500 lines there.
       - name: webapp - typecheck e2e specs
         run: npm run typecheck:e2e
 
+  # turbo typecheck compiles packages/ only (#181), so tests/ was never type-checked anywhere.
+  # Both CI fallouts on #197 were tests importing modules the change had deleted.
+  # tests/ is checked in three parts, each its own job: as one program it passed the 6 GB heap
+  # (PR 4051 ran out in this step on 2026-12-27). Each part is 5 to 6 GB, most of it packages/,
+  # which every part reads. docs/CI-AND-QUALITY-GATES.md has the sizes.
+  service-typecheck-tests:
+    name: service-typecheck-tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # One part takes about 1.5 to 2 min; setup is ~2 to 3 min.
+    timeout-minutes: 15
+    needs: [contract-output, changes]
+    # The same condition as service-lint, for the same reasons (#300, #350, #778).
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
+        && needs.changes.outputs.code != 'false' }}
+    strategy:
+      # Every part reports, so one red part does not hide another.
+      fail-fast: false
+      matrix:
+        # The three parts of `npm run typecheck:tests`, in its order.
+        part: [integration, unit, rest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - uses: ./.github/actions/contract-output
+      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
+      - run: npm run build --workspace @poolmaster/shared
+      - name: service - typecheck tests ${{ matrix.part }}
+        run: npm run typecheck:tests:${{ matrix.part }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
   # The required check (protect-main) and what the gated jobs need: green only when every lint
-  # pass and the typecheck job succeeded (#3674). `always()`, so it runs even when a pass failed
+  # pass, the typecheck job and every part of the tests typecheck succeeded (#3674). `always()`, so it runs even when a pass failed
   # or the run was cancelled, and fails then: a required check that is skipped counts as passing,
   # which would let a red lint through. Where a documentation-only change skips the passes it is
   # skipped as the single job was, and a failed contract-output fails all-contract-gates, its own required check.
@@ -283,17 +312,18 @@ jobs:
     permissions: {}
     # The ten-minute floor every job's limit keeps (docs/CI-AND-QUALITY-GATES.md); it takes seconds.
     timeout-minutes: 10
-    needs: [contract-output, changes, service-lint, service-typecheck]
+    needs: [contract-output, changes, service-lint, service-typecheck, service-typecheck-tests]
     if: ${{ always() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     steps:
-      - name: service - every lint pass and the typecheck succeeded
+      - name: service - every lint pass and every typecheck succeeded
         env:
           LINT: ${{ needs.service-lint.result }}
           TYPECHECK: ${{ needs.service-typecheck.result }}
+          TYPECHECK_TESTS: ${{ needs.service-typecheck-tests.result }}
         run: |
-          echo "service-lint: $LINT, service-typecheck: $TYPECHECK"
-          test "$LINT" = success && test "$TYPECHECK" = success
+          echo "service-lint: $LINT, service-typecheck: $TYPECHECK, service-typecheck-tests: $TYPECHECK_TESTS"
+          test "$LINT" = success && test "$TYPECHECK" = success && test "$TYPECHECK_TESTS" = success
 
   # =========================================================================
   # Service test suites (#294)

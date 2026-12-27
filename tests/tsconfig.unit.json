@@ -1,0 +1,11 @@
+{
+  // One of the three parts `npm run typecheck:tests` checks tests/ in. See tsconfig.integration.json.
+  "extends": "./tsconfig.json",
+  "include": [
+    "./unit/**/*.ts",
+    "./types/**/*.ts",
+    "../packages/*/src/**/*.ts",
+    "../packages/shared/**/*.ts",
+    "../packages/contract/**/*.ts"
+  ]
+}
