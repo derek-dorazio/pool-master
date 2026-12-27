@@ -80,15 +80,13 @@ function golfer(sportEventParticipantId: string, eventScoreToPar: number) {
     fieldResults: [1, 2, 3, 4].map((roundNumber) => golfRound({
       roundNumber, strokes: 72 + (roundNumber === 1 ? eventScoreToPar : 0), scoreToPar: roundNumber === 1 ? eventScoreToPar : 0,
     })),
-    matches: [],
     affiliatedWithSportLeague: true,
   };
 }
 
-/** A field row of the world's event: a golfer's, or one of another sport, scored by its games and with no standing of its own. */
-type FieldRow = Omit<ReturnType<typeof golfer>, 'standing' | 'matches'> & {
+/** A field row of the world's event: a golfer's, or one of another sport, with no standing of its own. */
+type FieldRow = Omit<ReturnType<typeof golfer>, 'standing'> & {
   standing: ReturnType<typeof golfer>['standing'] | null;
-  matches: ReturnType<typeof legacyMatch>[];
 };
 
 function pick(id: string, entryId: string, sportEventId: string, sportEventParticipantId: string | null) {
@@ -119,6 +117,7 @@ function world({
   configurationReadFails = false,
   coveredSlots = COVERED_SLOTS,
   compositeTotals = [],
+  matches = [],
   finalBoxScores = NO_FINAL_BOX_SCORE_WAIT,
   leagueIsActive = true,
   goneWithItsLeague = false,
@@ -135,6 +134,8 @@ function world({
   coveredSlots?: readonly ContestCoveredSlot[];
   /** The players' summed Game scores a composite total reads; the field's rows stand in for the event's player rows. */
   compositeTotals?: ReadonlyArray<CompositeTotal>;
+  /** The event's head-to-head games with their results, which a knockout is scored from. */
+  matches?: ReadonlyArray<ReturnType<typeof legacyMatch>>;
   /** What a contest picking players waits on before it settles (#2670). */
   finalBoxScores?: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /** An inactive league is read-only to its members, never to settlement (#2692). */
@@ -269,7 +270,7 @@ function world({
     fieldGames: { findFieldRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
-    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]), findResultsByGameIds: jest.fn().mockResolvedValue([]) },
+    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue(matches), findBySportEvents: jest.fn().mockResolvedValue([]), findResultsByGameIds: jest.fn().mockResolvedValue([]) },
     slotStandings: {
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),
       findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
@@ -414,16 +415,17 @@ describe('ContestSettlementService.settleContest — a field contest on one even
       result: { sportEventRoundMatchSideId: `side-${sportEventParticipantId}`, sideNumber: 1, score: null, periodScores: [], position, startPosition: null, scoreToPar: null, periodsCompleted: null, status: GameSideStatus.FINISHED },
     }],
   });
-  /** The two teams of one decided knockout game in the contest's covered slot, `sep-m1` beating `sep-m2`. */
-  const knockoutTeams = () => {
+  /** One decided knockout game in the contest's covered slot, `sep-m1` beating `sep-m2`. */
+  const knockoutGame = () => {
     const slot = { ...expectDefined(bracketRoundSlots(1)[0]), slotDefinitionId: expectDefined(COVERED_SLOTS[0]).slotDefinitionId };
-    const game = legacyMatch({
+    return legacyMatch({
       id: 'match-1', sportEventId: MASTERS, roundNumber: 1, slot, matchNumber: 1, homeSportEventParticipantId: 'sep-m1', awaySportEventParticipantId: 'sep-m2',
       isNeutralSite: true, scheduledDate: null, status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null,
       ending: MatchEnding.PLAYED, advancesToMatchId: null, advancesToSide: null, seedGroupId: null, seedGroupCode: null, seedGroupName: null, homeSpread: null, completedAt: null, periodScores: [], createdAt: T, updatedAt: T,
     });
-    return ['sep-m1', 'sep-m2'].map((id) => ({ ...golfer(id, 0), standing: null, fieldResults: [], matches: [game] }));
   };
+  /** The two teams of that game, which have no scores of their own. */
+  const knockoutTeams = () => ['sep-m1', 'sep-m2'].map((id) => ({ ...golfer(id, 0), standing: null, fieldResults: [] }));
   const COMPOSITE = [['sep-m1', 12], ['sep-m2', 31]].map(([id, total]) => ({ participantId: `participant-${id}`, total: Number(total), gameCount: 1, asOf: T, stats: [] }));
 
   // Entry A holds both rows and one counts, whichever the contest's scoring definition ranks better.
@@ -433,7 +435,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     ['KNOCKOUT_ROUND_POINTS', Sport.BASKETBALL, DOUBLING_KNOCKOUT_SCORING, knockoutTeams, { 'pick-a-m': 1, 'pick-a-2': 0 }, 'pick-a-m'],
     ['COMPOSITE_TOTAL', Sport.FOOTBALL, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} }, null, { 'pick-a-m': 12, 'pick-a-2': 31 }, 'pick-a-2'],
   ] as const)('saves each pick of a contest scored by %s at the value it was scored at, the better one COUNTED and equal to the frozen total, the other DROPPED (#3970)', async (_definition, sport, scoring, field, values, counted) => {
-    const w = world({ scoring: scoring as ContestScoring, compositeTotals: COMPOSITE });
+    const w = world({ scoring: scoring as ContestScoring, compositeTotals: COMPOSITE, matches: [knockoutGame()] });
     w.events.set(MASTERS, { ...(w.events.get(MASTERS) as SportEvent), sport, ...sportPlay(sport), slotDefinitions: sportEventSlots(sport) });
     w.contests.set('majors', { ...w.contest(), coveredSlotDefinitionIds: COVERED_SLOTS.map((slot) => slot.slotDefinitionId) });
     if (field !== null) w.fields.set(MASTERS, field());

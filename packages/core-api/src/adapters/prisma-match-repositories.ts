@@ -76,7 +76,7 @@ const MATCH_SCHEDULE_INCLUDE = {
 } satisfies Prisma.SportEventRoundMatchInclude;
 
 /** What a match is read with for its results: its shape and its Games with their side results and period scores. */
-export const MATCH_INCLUDE = {
+const MATCH_INCLUDE = {
   ...MATCH_SHAPE_INCLUDE,
   games: { include: GAME_SIDE_RESULTS_INCLUDE, orderBy: { gameNumber: 'asc' } },
 } satisfies Prisma.SportEventRoundMatchInclude;
@@ -644,7 +644,7 @@ export function toGameSideResult(result: GameRow['sideResults'][number]): SportE
   };
 }
 
-export function toSportEventRoundMatch({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_INCLUDE }>): SportEventRoundMatchResults {
+function toSportEventRoundMatch({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_INCLUDE }>): SportEventRoundMatchResults {
   return { ...toSportEventRoundMatchStructure(row), games: games.map(toGame) };
 }
 

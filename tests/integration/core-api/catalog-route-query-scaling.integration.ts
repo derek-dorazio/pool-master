@@ -29,12 +29,13 @@ import {
 import {
   cleanupTestData,
   createTestUser,
+  getApp,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedTiers } from '../list-route-seeds';
-import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries, expectSameStatementCount } from '../query-scaling';
 import { zSportEventTiersReplacePreviewResponse } from '@poolmaster/contract/sdk/schemas';
 import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -43,7 +44,7 @@ import { createEventOnRoundSlots, fixtureSeasonId, mapEventToProvider } from '..
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
-import { tierSetSlot } from '../../support/event-tier-sets';
+import { defineTiersByHand, tierSetSlot } from '../../support/event-tier-sets';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 
 // No mocks.
@@ -330,6 +331,27 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
       call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, rootAdmin),
       rowsShown: (response) => okBody(response, SportEventTierListResponseSchema).tiers.length,
     });
+  });
+
+  it("POST a slot's tier auto-assign: the same statements for a head-to-head field of 4 teams as for 40, answering the field without reading a game's result (#3985)", async () => {
+    const seed = async (games: number) => {
+      const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.DRAFT });
+      const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { id: 'asc' } });
+      await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { seedNumber: index + 1 } })));
+      await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), event.id), [{ tierKey: 'T1', tierNumber: 1 }, { tierKey: 'T2', tierNumber: 2 }]);
+      const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+    };
+    const autoAssign = async ({ event, seasonSlotId, rootAdmin }: Awaited<ReturnType<typeof seed>>) => getApp().inject({
+      method: 'POST', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/auto-assign`, headers: rootAdmin.headers, payload: {},
+    });
+
+    await expectSameStatementCount({ seed, call: autoAssign, rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.valuation?.sportEventTierId).length });
+    const event = await seed(2);
+    const { result: response, statements } = await recordStatements(() => autoAssign(event));
+
+    expect(response.statusCode).toBe(200);
+    expect(statementCounts(statements).filter(([statement]) => statement.includes('sport_event_round_match_game'))).toEqual([]);
   });
 
   it("GET a slot's tier list preview: the same statements for 2 hand placements in a dropped tier as for 20 (#3287)", async () => {
