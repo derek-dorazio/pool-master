@@ -1,5 +1,5 @@
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { sportPlay } from '../../support/sport-play';
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { slotOfRound } from '../../support/round-slots';

@@ -6,7 +6,7 @@
  */
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, EventPageRepository, PlatformScoringProfileRepository, PollRankReader, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, EventPageRepository, PlatformScoringProfileRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import {
   ContestOpening,
   type ContestType,
@@ -20,6 +20,7 @@ import {
   type EventPageOffer,
   type Sport,
 } from '@poolmaster/shared/domain';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import type { ContestOpeningSetup, ContestOpeningWindow } from '../contest-management/contest-opening';
 
 type EventPageLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
@@ -80,7 +81,7 @@ export interface EventPageServiceDeps {
   /** Each league's scoring profile, for the offers that score players by it (#2507). */
   scoringProfiles: Pick<PlatformScoringProfileRepository, 'findBySportLeague'>;
   /** How many teams each league's weekly poll ranks (#2165), for the offers' rules bounds. */
-  polls: Pick<PollRankReader, 'findPollRankCounts'>;
+  pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>;
   /** The clock a slot is started or not by (#2623). */
   now: Clock;
   logger?: EventPageLogger;
@@ -92,7 +93,7 @@ export class EventPageService {
   private readonly openings: EventPageServiceDeps['openings'];
   private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   private readonly scoringProfiles: EventPageServiceDeps['scoringProfiles'];
-  private readonly polls: EventPageServiceDeps['polls'];
+  private readonly pollSizes: EventPageServiceDeps['pollSizes'];
   private readonly now: Clock;
   private readonly logger: EventPageLogger | undefined;
 
@@ -101,7 +102,7 @@ export class EventPageService {
     this.openings = deps.openings;
     this.clutchCardOffering = deps.clutchCardOffering;
     this.scoringProfiles = deps.scoringProfiles;
-    this.polls = deps.polls;
+    this.pollSizes = deps.pollSizes;
     this.now = deps.now;
     this.logger = deps.logger;
   }
@@ -204,7 +205,7 @@ export class EventPageService {
     const [shown, profiles, pollRankCounts] = await Promise.all([
       Promise.all(offers.map((offer) => showOffer(offer, definitionByPage.get(offer.eventPageId), slotsByPage.get(offer.eventPageId) ?? [], askOpening))),
       this.scoringProfiles.findBySportLeague(compositeLeagueIds),
-      this.polls.findPollRankCounts([...new Set(offers.map((offer) => offer.template.sportLeagueId))]),
+      this.pollSizes.ofLeagues([...new Set(offers.map((offer) => offer.template.sportLeagueId))]),
     ]);
     return shown
       .filter((view): view is Omit<EventPageOfferView, 'scoringProfile' | 'pollRankCount'> => view !== null)

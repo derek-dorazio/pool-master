@@ -22,6 +22,7 @@ import type {
   RunningContestNamed,
   SeasonSlotOfSeason,
   SquaresContestOnGame,
+  UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
 import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
@@ -230,7 +231,9 @@ async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league
   return { contests, leagues };
 }
 
-/** A status filter as a where on a contest's status: empty when it names no status. */
+/** A pick'em that counts only ranked games: its rules name a top N (#2165). */
+const RANKED_PICK_EM = { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } } satisfies Prisma.ContestWhereInput;
+
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
@@ -819,6 +822,43 @@ export class PrismaContestRepository implements ContestRepository {
       await deleteContestConfigurations(tx, { contestId: id });
       await tx.contest.delete({ where: { id } });
     }));
+  }
+
+  async findUnfinishedRankedContests(sportLeagueId: string): Promise<UnfinishedRankedContest[]> {
+    const contests = await this.prisma.contest.findMany({
+      where: { status: { in: [...UNFINISHED_CONTEST_STATUSES] }, sportLeagueSeason: { sportLeagueId }, ...RANKED_PICK_EM },
+      select: { id: true, name: true, configuration: { select: { rulesConfiguration: { select: { pickEm: { select: { rankedTopN: true } } } } } } },
+      orderBy: { name: 'asc' },
+    });
+    return contests.flatMap((contest) => {
+      const rankedTopN = contest.configuration?.rulesConfiguration.pickEm?.rankedTopN ?? null;
+      return rankedTopN === null ? [] : [{ id: contest.id, name: contest.name, rankedTopN }];
+    });
+  }
+
+  async findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>> {
+    if (weeks.length === 0) return new Set();
+    const slots = await this.prisma.contestSeasonSlot.findMany({
+      where: {
+        sportLeagueSeasonId: { in: [...new Set(weeks.map((week) => week.sportLeagueSeasonId))] },
+        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(weeks.map((week) => week.seasonSlotId))] },
+        contest: RANKED_PICK_EM,
+        OR: [{ entrySlots: { some: {} } }, { seasonSlot: slotLockedWhere(now) }],
+      },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      distinct: ['sportLeagueSeasonCompetitionSlotId'],
+    });
+    return new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId));
+  }
+
+  async lockRankedContestsOfWeek(week: { sportLeagueSeasonId: string; seasonSlotId: string }): Promise<void> {
+    // By the week's Season and slot, the keys a contest's covered slot is indexed by.
+    const covered = await this.prisma.contestSeasonSlot.findMany({
+      where: { sportLeagueSeasonId: week.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: week.seasonSlotId, contest: RANKED_PICK_EM },
+      select: { contestId: true },
+      distinct: ['contestId'],
+    });
+    if (covered.length > 0) await this.locks.contestsAtOnce(covered.map((slot) => slot.contestId));
   }
 
   async deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]> {

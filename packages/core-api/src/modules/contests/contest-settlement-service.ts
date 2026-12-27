@@ -8,7 +8,7 @@ import type {
   ContestSquaresRepository,
   SportEventRepository,
   SportEventRoundMatchRepository,
-  PollRankReader,
+  WeekPollReader,
 } from '@poolmaster/shared/db';
 import {
   ContestStatus,
@@ -128,7 +128,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
-  polls: Pick<PollRankReader, 'findForEvents'>;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
   /** What a contest picking players waits on before it settles (#2670): its Games' final box scores. */
   finalBoxScores: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /**

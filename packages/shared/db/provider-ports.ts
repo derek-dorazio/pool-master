@@ -37,4 +37,13 @@ export interface ProviderSettingsRepository {
   createLeague(providerId: string, league: ProviderLeagueSettingsCreate): Promise<ProviderLeagueSettings | 'CODE_TAKEN'>;
   /** The Provider row id of each of these codes that has one, in one read. */
   findIdsByCodes(codes: readonly ProviderCode[]): Promise<Map<ProviderCode, string>>;
+  /**
+   * How many teams the weekly poll of each of these provider leagues ranks
+   * (`ProviderLeague.pollRankCount`, #2165); a provider league that sends no poll, or that is not
+   * there, is left out. One read however many.
+   * Called by: `LeaguePollSizes` (a sport league's poll size, through the provider league its
+   * events sync reads) and the provider switch gate (the poll size of the feed being switched to).
+   * Don't use for: anything else of a provider league; its settings are `findLeagueById`.
+   */
+  findPollRankCounts(providerLeagueIds: readonly string[]): Promise<Map<string, number>>;
 }

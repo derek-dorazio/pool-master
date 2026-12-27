@@ -819,6 +819,7 @@ export class InMemorySportEvents {
       setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
       ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
       findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
+      findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
     };
   }
 
