@@ -4,11 +4,9 @@
  * (rules/testing-rules.md §2 *In-memory fakes*).
  */
 import type { PlatformRuntimeConfigRepository } from '@poolmaster/shared/db';
-import { PrismaPlatformRuntimeConfigRepository } from '../../../packages/core-api/src/adapters/prisma-platform-runtime-config-repository';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
-import { asWriteRouteCalls, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -29,7 +27,7 @@ describeRepositoryContract<{ configs: PlatformRuntimeConfigRepository }>(
   {
     postgres: async () => {
       await clearSettings();
-      return { configs: asWriteRouteCalls(new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))) };
+      return { configs: asWriteRouteCalls(integrationOwners().platform.platformRuntimeConfig) };
     },
     inMemory: () => ({ configs: inMemoryRuntimeConfigs() }),
   },

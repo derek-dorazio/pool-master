@@ -13,7 +13,6 @@ import {
 } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
-import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
@@ -22,15 +21,14 @@ import {
   createTestUser,
   deliverQueuedIntegrationEmail,
   getApp,
-  getAppPrisma,
   getPrisma,
   getSentMail,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
+  integrationOwners,
 } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
 
@@ -99,7 +97,7 @@ async function seedSent(
   };
   // Recorded with its rendered content as the email service queues it (none once cleared), due long
   // after the test so no sender claims it; then left as the sender leaves it.
-  const { message } = await new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).record(cleared
+  const { message } = await integrationOwners().email.emailMessages.record(cleared
     ? { ...email, status: EmailMessageStatus.SKIPPED, skipReason: EmailSkipReason.EMAIL_DISABLED }
     : {
       ...email,

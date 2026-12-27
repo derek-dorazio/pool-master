@@ -306,7 +306,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
   const seasonSchedule = new ProviderSeasonScheduleReader(adapters.sportLeagues, registry);
   const appSettings = new AppSettingsService({
-    repository: adapters.platformRuntimeConfig,
+    repository: ports.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
     env: edges.env,
     logger: app.log,
@@ -315,7 +315,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const planEntitlements = createPlanEntitlements(adapters, () => appSettings.get(PLAN_SETTINGS));
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
-    ports: adapters,
+    ports,
     unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
@@ -332,13 +332,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const sweeps = lockedSweeps(edges.jobStarts);
   const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: () => edges.jobStarts.current() });
   // The app's one tier service (#3004): contests, selections, notices and the event admin read tiers through it.
-  const tiers = buildSportEventTierService(adapters, {
+  const tiers = buildSportEventTierService(ports, {
     now,
     logger: app.log,
   });
   const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
   // A contest going live or completing queues its league's email as a job (#1387).
-  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
+  const contestEmailJobs = createContestEmailJobs(ports, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
   const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl });
   // What follows each change (#1946): built once, with every dependency its handlers need.
@@ -416,7 +416,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // A league's championship standings (#863): settlement, the championship routes and the year close read them here.
-  const championshipService = buildChampionshipService(adapters, {
+  const championshipService = buildChampionshipService(ports, {
     logger: app.log,
   });
   const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
@@ -485,13 +485,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, championshipProfiles: adapters.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
   const cupService = new CupService({
     now: now,
     cups: adapters.cups,
     leagues: adapters.leagues,
-    pointsProfiles: adapters.pointsProfiles,
+    pointsProfiles: ports.pointsProfiles,
     liveContests: contestService,
     squads: adapters.squads,
     sportLeagues: adapters.sportLeagues,
@@ -523,11 +523,12 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The public event pages (#1007), for their routes and the commissioner notices that link to them.
   const eventPageService = createEventPageService({
     now: now,
-    pages: adapters.eventPages,
+    pages: ports.eventPageReader,
+    sportEvents: adapters.sportEvents,
     openingReader: () => createContestOpeningReader(adapters),
     clutchCardOffering: adapters.clutchCardOfferings,
     pollSizes: leaguePollSizes,
-    scoringProfiles: adapters.platformScoringProfiles,
+    scoringProfiles: ports.platformScoringProfiles,
     logger: app.log,
   });
   // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
@@ -646,7 +647,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const ingestionConfigService = new IngestionConfigService(appSettings, app.log);
   const platformSettingsService = new PlatformSettingsService({
     settings: appSettings,
-    runtimeConfigs: adapters.platformRuntimeConfig,
+    runtimeConfigs: ports.platformRuntimeConfig,
     users: adapters.users,
     domainEvents,
     logger: app.log,
@@ -663,8 +664,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     squads: adapters.squads,
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
-    pointsProfiles: adapters.pointsProfiles,
-    championshipProfiles: adapters.championshipProfiles,
+    pointsProfiles: ports.pointsProfiles,
+    championshipProfiles: ports.championshipProfiles,
     contests: adapters.contests,
     logger: app.log,
   });
@@ -991,7 +992,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
   // A league's player tier sets, built as each slot falls due (#2030).
-  const playerTierSets = createPlayerTierSetService(adapters, { jobs: backgroundJobs, findings: syncFindings, domainEvents }, app.log);
+  const playerTierSets = createPlayerTierSetService(ports, { jobs: backgroundJobs, findings: syncFindings, domainEvents }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: now,
     sportLeagues: adapters.sportLeagues,
@@ -1224,7 +1225,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     adminSlotStatusService: adminSlotStatuses,
     providerIdentityMappingService: providerIdentityMappings,
   });
-  const profiles = createProfileServices(adapters, app.log);
+  const profiles = createProfileServices(ports, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
   app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });

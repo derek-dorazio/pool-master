@@ -128,14 +128,12 @@ export interface PlayerRatingRepository {
   findFieldRatings(sportEventId: string, participantIds: readonly string[]): Promise<Map<string, number>>;
 }
 
-/** A rating profile as the root admin's list shows it, with how many sport leagues name it. */
-export interface PlatformRatingProfileSummary extends PlatformRatingProfile {
-  sportLeagueCount: number;
-}
-
 export interface PlatformRatingProfileRepository {
-  /** Every profile, by code, each with its sport league count. Two reads, however many. */
-  findAll(): Promise<PlatformRatingProfileSummary[]>;
+  /**
+   * Every profile, by code, for the root admin's list. One read.
+   * Called by: `PlatformRatingProfileService.list`, which asks the sport catalog how many leagues name each.
+   */
+  findAll(): Promise<PlatformRatingProfile[]>;
   /** Whether a profile with this id exists. */
   exists(id: string): Promise<boolean>;
 }

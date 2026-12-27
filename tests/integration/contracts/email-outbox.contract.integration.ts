@@ -6,16 +6,10 @@
 import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord, EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository } from '@poolmaster/shared/db';
 import { EmailMessageStatus, EmailSubjectKind, NO_EMAIL_SUBJECT, OptionalEmailCategory, type EmailSubject } from '@poolmaster/shared/domain';
-import {
-  PrismaEmailMessageRepository,
-  PrismaEmailOptOutRepository,
-  PrismaEmailSuppressionRepository,
-} from '../../../packages/core-api/src/adapters';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
-import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 const RUN = randomUUID().slice(0, 8);
 const MINUTE = 60_000;
@@ -130,7 +124,7 @@ describeRepositoryContract<OutboxWorld>(
   {
     postgres: async () => {
       const prisma = getAppPrisma();
-      const messages = asWriteRouteCalls(new PrismaEmailMessageRepository(prisma, dueRowClaimsOver(prisma)));
+      const messages = asWriteRouteCalls(integrationOwners(prisma).email.emailMessages);
       return {
         ...(await postgresNamed()),
         messages,
@@ -139,8 +133,8 @@ describeRepositoryContract<OutboxWorld>(
           await getPrisma().emailMessage.update({ where: { id }, data: { createdAt } });
           return id;
         },
-        suppressions: asWriteRouteCalls(new PrismaEmailSuppressionRepository(prisma)),
-        optOuts: asWriteRouteCalls(new PrismaEmailOptOutRepository(prisma)),
+        suppressions: asWriteRouteCalls(integrationOwners(prisma).email.emailSuppressions),
+        optOuts: asWriteRouteCalls(integrationOwners(prisma).email.emailOptOuts),
       };
     },
     inMemory: () => {

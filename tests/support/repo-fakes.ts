@@ -426,6 +426,12 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
     findEventsProviderLeagueIds: jest.fn().mockResolvedValue(new Map()),
+    countNamingTierProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingPricingProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingScoringProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingRatingProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingLockProfiles: jest.fn().mockResolvedValue(new Map()),
+    findAddresses: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
 }
@@ -439,6 +445,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findByIds: many(),
     findPickTiming: one(),
     findLinks: many(),
+    findSlotsNotOver: many(),
     findByProviderRefs: many(),
     findIdsAtProviderId: many(),
     deleteProviderRefs: async () => undefined,
@@ -752,6 +759,7 @@ export function fakeContestConfigTemplateRepo(
 ): ContestConfigTemplateRepository {
   return {
     findById: one(),
+    findByIds: many(),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: many(),
     findActive: many(),

@@ -11,7 +11,7 @@ import {
   PrismaContestEntryRepository,
   PrismaContestEntryStandingRepository,
   PrismaContestRepository,
-  PrismaEmailMessageRepository,
+  type PrismaEmailMessageRepository,
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
@@ -19,7 +19,11 @@ import { LOCK_LIMIT, recordStatements, statementCounts, statementShape, Statemen
 import { expectSameStatementCount } from '../query-scaling';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring,
+import {
+  asJobUnit,
+  asWriteRouteCalls,
+  asWriteRoute,
+  integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -33,6 +37,7 @@ import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring
   endJobAnswer, integrationAdapters, integrationContestService, integrationNoticeOfferings, integrationTiers,
   asRootAdminRequest,
   integrationEmailOutboxDeps,
+  integrationOwners,
 } from '../helpers';
 import { createEventOnRoundSlots, fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -71,7 +76,7 @@ import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/sl
 import { createMatchRow, rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
@@ -2027,7 +2032,7 @@ describe('EmailMessageRepository.findTold (#877, #2418)', () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Outbox');
     const other = await createContest(league.id, event.id, 'Other Outbox');
-    const outbox = asWriteRouteCalls(new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())));
+    const outbox = asWriteRouteCalls(integrationOwners().email.emailMessages);
     const afterEvent = (contestId: string): EmailSubject => ({ kind: EmailSubjectKind.CONTEST_EVENT, contestId, sportEventId: event.id });
     await outbox.record(skippedEmail('CONTEST_STANDINGS', afterEvent(contest.id), 'casey', suffix, { leagueId: league.id, contestId: contest.id }));
 
@@ -2042,7 +2047,7 @@ describe('EmailMessageRepository.findLeaguesTold (#893, #1169, #2418)', () => {
     const first = await createLeagueAndEvent();
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const outbox = integrationOwners().email.emailMessages;
     const [slotA, slotB, slotC] = [randomUUID(), randomUUID(), randomUUID()];
     const aboutSet = (leagueId: string, ids: string[]): EmailSubject => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet(ids) });
     const record = (templateKey: 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS', leagueId: string, ids: string[], user: string) =>
@@ -2092,7 +2097,7 @@ describe('EmailMessageRepository.findEventsToldOfMoveSince (#1735)', () => {
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const contest = await createContest(first.league.id, first.event.id, 'Moved');
-    const outbox = asWriteRouteCalls(new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())));
+    const outbox = asWriteRouteCalls(integrationOwners().email.emailMessages);
     const at = { leagueId: first.league.id, contestId: contest.id, suffix: first.suffix };
     const movedTo = new Date('2027-06-11T12:00:00.000Z');
     await toldMove(outbox, at, first.event.id, movedTo, 'casey', 0);
@@ -2114,7 +2119,7 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const contest = await createContest(first.league.id, first.event.id, 'Moved twice');
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const outbox = integrationOwners().email.emailMessages;
     const at = { leagueId: first.league.id, contestId: contest.id, suffix: first.suffix };
     const earlier = new Date('2027-06-11T12:00:00.000Z');
     const later = new Date('2027-06-12T12:00:00.000Z');
