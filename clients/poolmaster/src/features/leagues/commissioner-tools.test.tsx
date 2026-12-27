@@ -154,10 +154,10 @@ function primeMocks({
   isRootAdmin?: boolean;
   leagueRole?: 'COMMISSIONER' | 'MEMBER';
   league?: Parameters<typeof buildLeague>[0];
-  favorites?: { favoriteSportLeagueIds: string[]; preferredSport: 'BASKETBALL' | 'GOLF' } | [];
+  favorites?: { favoriteSportLeagueIds: string[] } | [];
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess(Array.isArray(favorites) ? { favoriteSportLeagueIds: [], preferredSport: null } : favorites));
+  getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess(Array.isArray(favorites) ? { favoriteSportLeagueIds: [] } : favorites));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -1464,7 +1464,7 @@ describe('Favorite sports and event emails', () => {
   });
 
   it('counts the league\'s favorites on League settings as the API lists them', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id, PGA.id, LPGA.id], preferredSport: 'BASKETBALL' } });
+    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id, PGA.id, LPGA.id] } });
 
     renderCommissionerTools();
 
@@ -1472,7 +1472,7 @@ describe('Favorite sports and event emails', () => {
   });
 
   it('lists the active sport leagues in groups by sport, keeping the order the API lists them in (basketball before golf, PGA Tour before LPGA Tour), with a star pressed for a favorite and its sport\'s favorite count', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id], preferredSport: 'BASKETBALL' } });
+    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id] } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
@@ -1491,7 +1491,7 @@ describe('Favorite sports and event emails', () => {
   });
 
   it('saves the starred sport leagues, keeping an inactive favorite, and returns to League settings showing the new count', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [CHAMPIONS.id], preferredSport: 'GOLF' } });
+    primeMocks({ favorites: { favoriteSportLeagueIds: [CHAMPIONS.id] } });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
@@ -1501,7 +1501,7 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Favorite NBA' }));
     fireEvent.click(screen.getByRole('button', { name: 'Favorite WNBA' }));
     expect(screen.getByRole('button', { name: 'Favorite NBA' })).toHaveAttribute('aria-pressed', 'false');
-    getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess({ favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id], preferredSport: 'BASKETBALL' }));
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess({ favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id] }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
@@ -1512,7 +1512,7 @@ describe('Favorite sports and event emails', () => {
   });
 
   it('clears every favorite with Clear favorites, so the league hears about every sport league again', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id, PGA.id], preferredSport: 'BASKETBALL' } });
+    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id, PGA.id] } });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');

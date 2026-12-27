@@ -21,9 +21,7 @@ export interface LeaguePickerSports {
   favorites: { sportLeagueId: string; sport: Sport }[];
   /** The sports a contest can be made in now, the favorites' sports first, then the rest in display order. */
   sports: Sport[];
-  /** The sport of the first favorite whose sport is offered; null with none. Always one of `sports`. */
-  preferredSport: Sport | null;
-  /** That favorite: the sport league Create contest opens on. Null exactly when `preferredSport` is. */
+  /** The first favorite whose sport is offered: the sport league Create contest opens on. Null with none. */
   preferredSportLeagueId: string | null;
 }
 
@@ -51,7 +49,7 @@ export class LeagueEventEmailSettingsService {
     const offered = sportContestTypesOf(sportLeagues).filter((entry) => entry.isOffered).map((entry) => entry.sport);
     const sports = sportsInPickerOrder(favorites, offered).filter((sport) => offered.includes(sport));
     const preferred = favorites.find((favorite) => sports.includes(favorite.sport)) ?? null;
-    return { favorites, sports, preferredSport: preferred?.sport ?? null, preferredSportLeagueId: preferred?.sportLeagueId ?? null };
+    return { favorites, sports, preferredSportLeagueId: preferred?.sportLeagueId ?? null };
   }
 
   /** Replaces the league's favorite sport leagues and delivery. Each id must be a sport league; repeats count once. */

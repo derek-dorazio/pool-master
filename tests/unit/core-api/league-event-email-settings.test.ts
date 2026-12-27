@@ -56,7 +56,6 @@ describe('LeagueEventEmailSettingsService', () => {
       await expect(settings.pickerSportsOf(league.id)).resolves.toEqual({
         favorites: [{ sportLeagueId: pgaTour.id, sport: Sport.GOLF }],
         sports: [Sport.GOLF, Sport.FOOTBALL],
-        preferredSport: Sport.GOLF,
         preferredSportLeagueId: pgaTour.id,
       });
     });
@@ -65,7 +64,7 @@ describe('LeagueEventEmailSettingsService', () => {
       const { world, settings } = setup();
       const league = world.addLeague();
 
-      await expect(settings.pickerSportsOf(league.id)).resolves.toEqual({ favorites: [], sports: [Sport.FOOTBALL, Sport.GOLF], preferredSport: null, preferredSportLeagueId: null });
+      await expect(settings.pickerSportsOf(league.id)).resolves.toEqual({ favorites: [], sports: [Sport.FOOTBALL, Sport.GOLF], preferredSportLeagueId: null });
     });
 
     it('never opens on a favorite whose sport has no league switched on, nor lists that sport', async () => {
@@ -75,7 +74,7 @@ describe('LeagueEventEmailSettingsService', () => {
       const read = await settings.pickerSportsOf(league.id);
 
       expect(read.sports).toEqual([Sport.FOOTBALL, Sport.GOLF]);
-      expect([read.preferredSport, read.preferredSportLeagueId]).toEqual([null, null]);
+      expect(read.preferredSportLeagueId).toBeNull();
     });
 
     it('opens on the first favorite whose sport is offered, passing over one whose sport has no league switched on', async () => {
@@ -84,7 +83,7 @@ describe('LeagueEventEmailSettingsService', () => {
       saved.set(league.id, ['nhl', pgaTour.id]);
       const read = await settings.pickerSportsOf(league.id);
 
-      expect([read.preferredSport, read.preferredSportLeagueId]).toEqual([Sport.GOLF, pgaTour.id]);
+      expect(read.preferredSportLeagueId).toBe(pgaTour.id);
     });
   });
 

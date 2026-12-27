@@ -1271,13 +1271,13 @@ describe('A league\'s offerings are one event\'s, and its favorites read lists t
     const plain = await read();
     expect(plain.sports).toContain(Sport.GOLF);
     expect(plain.sports).toEqual(displayOrder.filter((sport) => plain.sports.includes(sport)));
-    expect(plain.preferredSport).toBeNull();
+    expect(plain.preferredSportLeagueId).toBeNull();
 
     await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId } });
     const favored = await read();
 
     expect(favored.sports).toEqual([Sport.GOLF, ...plain.sports.filter((sport) => sport !== Sport.GOLF)]);
-    expect(favored.preferredSport).toBe(Sport.GOLF);
+    expect(favored.preferredSportLeagueId).toBe(sportLeagueId);
   });
 });
 

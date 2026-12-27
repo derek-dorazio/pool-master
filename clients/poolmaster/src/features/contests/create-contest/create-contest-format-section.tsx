@@ -133,22 +133,22 @@ export function CreateContestFormatSection({
           // The link to a contest already running sits beside the card, never inside its button.
           return (
             <div className="grid gap-1" key={choice.contestType}>
-            <ChoiceCard
-              isDisabled={isUnavailable && !isSelected}
-              isSelected={isSelected}
-              onSelect={() => onSelectFormat(choice.contestType)}
-              testId={`contest-format-${choice.contestType}`}
-            >
-              <ChoiceCardText
-                description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
-                label={(
-                  <>
-                    <Icon aria-hidden size={16} />
-                    {formatContestTypeName(choice.contestType)}
-                  </>
-                )}
-              />
-            </ChoiceCard>
+              <ChoiceCard
+                isDisabled={isUnavailable && !isSelected}
+                isSelected={isSelected}
+                onSelect={() => onSelectFormat(choice.contestType)}
+                testId={`contest-format-${choice.contestType}`}
+              >
+                <ChoiceCardText
+                  description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
+                  label={(
+                    <>
+                      <Icon aria-hidden size={16} />
+                      {formatContestTypeName(choice.contestType)}
+                    </>
+                  )}
+                />
+              </ChoiceCard>
               {runningContestId === undefined ? null : (
                 <Text asChild size="sm">
                   <Link className="justify-self-start underline" data-testid={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>

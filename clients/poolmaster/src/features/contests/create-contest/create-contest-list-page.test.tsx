@@ -63,7 +63,7 @@ const PGA_EVENTS: ContestEventListResponse = {
   ],
 };
 
-function primeMocks({ preferredSport = null, preferredSportLeagueId = null }: { preferredSport?: string | null; preferredSportLeagueId?: string | null } = {}) {
+function primeMocks({ preferredSportLeagueId = null }: { preferredSportLeagueId?: string | null } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: {
@@ -75,7 +75,7 @@ function primeMocks({ preferredSport = null, preferredSportLeagueId = null }: { 
     },
   });
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: SPORT_LEAGUES, sports: everySportContestTypes() } });
-  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: preferredSportLeagueId === null ? [] : [preferredSportLeagueId], sports: ['GOLF', 'FOOTBALL'], preferredSport, preferredSportLeagueId } });
+  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: preferredSportLeagueId === null ? [] : [preferredSportLeagueId], sports: ['GOLF', 'FOOTBALL'], preferredSportLeagueId } });
   leagueReads.length = 0;
   listContestEventsMock.mockImplementation((options: { path: { sportLeagueId: string } }) => {
     leagueReads.push(options.path.sportLeagueId);
@@ -147,7 +147,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
   });
 
   it('opens on the favorite the API names when the link chooses none, reading only that league\'s list', async () => {
-    primeMocks({ preferredSport: 'FOOTBALL', preferredSportLeagueId: NFL });
+    primeMocks({ preferredSportLeagueId: NFL });
     renderListPage();
 
     expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No NFL events');
@@ -155,7 +155,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
   });
 
   it('opens on the favorite the API names, not its sport\'s first league, when that favorite is listed second', async () => {
-    primeMocks({ preferredSport: 'GOLF', preferredSportLeagueId: LPGA });
+    primeMocks({ preferredSportLeagueId: LPGA });
     renderListPage();
 
     expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No LPGA Tour events');

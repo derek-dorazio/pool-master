@@ -89,7 +89,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const picker = expectMatchesSchema(LeagueFavoriteSportLeaguesResponseSchema, (await getLeagueFavoriteSportLeagues({ client: c, path: { id: league.id } })).data);
     expect(picker.sports).toContain(Sport.AUTO_RACING);
     expect(picker.sports).toEqual(displayOrder.filter((sport) => picker.sports.includes(sport)));
-    expect(picker.preferredSport).toBeNull();
+    expect(picker.preferredSportLeagueId).toBeNull();
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);
