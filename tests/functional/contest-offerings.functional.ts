@@ -66,7 +66,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     };
     // Set up reads one race's offerings: each of the series' formats, open on the released race and not yet on the draft, and none of the other race's.
     const { offerings: onReleased, event } = await offeringsOn(released);
-    const { offerings: onDraft } = await offeringsOn(draft);
+    const { offerings: onDraft, event: draftEvent } = await offeringsOn(draft);
     expect(onReleased.every((offering) => offering.sportEventId === released)).toBe(true);
     expect(onDraft.every((offering) => offering.sportEventId === draft)).toBe(true);
     expect(new Set(onReleased.map((offering) => offering.contestType))).toEqual(formats);
@@ -78,8 +78,9 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(tiered.suggestedName).toBe(`${tiered.label} Tiered`);
     // A race of drivers plays no games, so its offerings list no teams.
     expect([...onReleased, ...onDraft].every((offering) => offering.teams.length === 0)).toBe(true);
-    // The race is named with its one slot still to start next.
-    expect(event).toEqual({ sportEventId: released, nextSlotName: tiered.label });
+    // The race is named as Set up's header shows it, with its one slot still to start next; the draft is named too, not started.
+    expect(event).toMatchObject({ sportEventId: released, name: `Offer 400 ${RUN}`, sport: 'AUTO_RACING', hasStarted: false, nextSlotName: tiered.label });
+    expect(draftEvent).toMatchObject({ sportEventId: draft, hasStarted: false });
     // An event the API does not know is refused, not answered empty.
     const unknown = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000' } });
     expect(unknown.response?.status).toBe(404);
