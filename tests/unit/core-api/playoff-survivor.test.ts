@@ -132,7 +132,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
     participants: games.participantRepo(),
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);

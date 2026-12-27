@@ -20,7 +20,6 @@ import type { DomainEvents } from '../domain-events';
 import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchResults, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
-import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type {
@@ -38,6 +37,7 @@ import type {
   AdminOverrideRepository,
   ScopeLocks,
   FieldRound,
+  ScoringFieldRow,
 } from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
@@ -162,7 +162,7 @@ export interface ScoringFamilyModule {
    * "did not finish" value) is applied here, and nowhere else.
    */
   scoreField(
-    field: readonly SportEventParticipantView[],
+    field: readonly ScoringFieldRow[],
     event: FieldScoringEvent,
     scoring: ContestScoringSettings,
     coverage: ContestRoundCoverage,

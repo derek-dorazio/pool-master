@@ -340,7 +340,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
-  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache });
+  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -419,7 +419,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, crownedCups: owners.cups.crownedCups, planEntitlements, logger: app.log });
-  const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService, fieldCache: eventFieldCache });
+  const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
   const eventLifecycleService = createEventLifecycleService(adapters, {
     now: now,
     domainEvents,
@@ -619,7 +619,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const offeringsReader = createContestOfferingsReader(adapters);
   const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
-  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService, fieldCache: eventFieldCache });
+  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
   // Each draft event's warning runs as its own job (#2917).
   const draftEventNotices = createDraftEventNotices(adapters, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([

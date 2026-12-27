@@ -11,13 +11,13 @@ import type {
   ContestEntryWithSquad,
   FieldGameRepository,
   GamePlayerScoreRepository,
+  ScoringFieldRow,
+  SportEventParticipantView,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
+import { rosterPickPoolOf } from '@poolmaster/shared/db';
 import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import type {
-  SportEventParticipantService,
-  SportEventParticipantView,
-} from '../events/sport-event-participant-service';
+import type { LeaderboardFieldReads, SettlementFieldReads } from '../events/event-field-reader';
 import {
   buildContestEntryStanding,
   rankContestEntryStandings,
@@ -31,7 +31,7 @@ import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { weightedStatPoints } from '../player-scores/composite-score';
 
 export interface ContestLeaderboardReadDeps {
-  eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants' | 'listEventPlayers'>;
+  eventField: SettlementFieldReads;
   /** The players' stored Game scores summed, which a composite total ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
@@ -47,19 +47,38 @@ export interface ScoredMatchesReadDeps {
 }
 
 /**
- * The rows a contest's picks are made from in one event: the event's field, in seed order, as the
- * event publishes it; or, for a contest picking players, the event's player rows (#2030), which
- * the field leaves out, valued in the player set of the first covered slot of the event holding one.
+ * The rows a roster contest's picks are scored from in one event: its field, or the event's player
+ * rows for a contest picking players (#2030), which the field leaves out. For settlement, and for a
+ * leaderboard's events that are scored and not shown.
+ *
+ * Don't use for: the event a leaderboard shows (use `loadLeaderboardField`), or a bracket contest's
+ * teams (`loadBracketStandings` reads its own).
  */
-export async function loadEventField(
-  deps: Pick<ContestLeaderboardReadDeps, 'eventParticipants'>,
+export async function loadScoringField(
+  deps: { eventField: Pick<SettlementFieldReads, 'scoringField' | 'scoringPlayers'> },
+  contest: Pick<Contest, 'contestType'>,
+  sportEventId: string,
+): Promise<ScoringFieldRow[]> {
+  return PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType)
+    ? deps.eventField.scoringPlayers(sportEventId)
+    : deps.eventField.scoringField(sportEventId);
+}
+
+/**
+ * The whole rows of the event a roster contest's leaderboard shows: its field, or, for a contest
+ * picking players, the event's player rows (#2030), valued in the player set of the first covered
+ * slot of the event holding one, so the lineup size counts that set's tiers.
+ *
+ * Don't use for: settling, or an event scored and not shown (use `loadScoringField`).
+ */
+export async function loadLeaderboardField(
+  deps: { eventField: Pick<LeaderboardFieldReads, 'leaderboardField' | 'leaderboardPlayers'> },
   contest: Pick<Contest, 'contestType' | 'coveredSlots'>,
   sportEventId: string,
 ): Promise<SportEventParticipantView[]> {
   return PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType)
-    // Valued in the player set the contest picks from, so its lineup size counts that set's tiers.
-    ? deps.eventParticipants.listEventPlayers(sportEventId, contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).map((slot) => slot.seasonSlotId))
-    : deps.eventParticipants.listEventParticipants(sportEventId);
+    ? deps.eventField.leaderboardPlayers(sportEventId, contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).map((slot) => slot.seasonSlotId))
+    : deps.eventField.leaderboardField(sportEventId);
 }
 
 /**
@@ -86,7 +105,7 @@ export async function loadScoredMatches(
  * belong to the contest. A row the family cannot score yet is unscored.
  */
 export function toParticipantScores(
-  field: readonly SportEventParticipantView[],
+  field: readonly ScoringFieldRow[],
   event: FieldScoringEvent,
   scoring: ContestScoringSettings,
   coverage: ContestRoundCoverage,
@@ -103,7 +122,7 @@ export function toParticipantScores(
  */
 export async function scoreContestField(
   deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames'>,
-  input: { contestId: string; sportEventId: string; field: readonly SportEventParticipantView[]; matches: readonly SportEventRoundMatchResults[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
+  input: { contestId: string; sportEventId: string; field: readonly ScoringFieldRow[]; matches: readonly SportEventRoundMatchResults[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
 ): Promise<ParticipantScore[]> {
   const { contestId, sportEventId, field, matches, event, scoring, coverage } = input;
   if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) {
@@ -139,7 +158,7 @@ export async function scoreContestField(
  * a member sees before the event ends is the result its settlement freezes.
  */
 export function rankContestEvent(input: {
-  field: readonly SportEventParticipantView[];
+  field: readonly ScoringFieldRow[];
   /** Each row's score in the contest, from `scoreContestField`. */
   scores: ParticipantScore[];
   countingRule: ContestCountingRule;
@@ -177,6 +196,7 @@ export async function loadContestScoringConfiguration(
     coverage: contestRoundCoverage(contest),
     tiebreaker: configuration.tiebreaker,
     scoring: configuration.scoring,
+    rosterPickPool: rosterPickPoolOf(configuration.coverageMode),
   };
 }
 

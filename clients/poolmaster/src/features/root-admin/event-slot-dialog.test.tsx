@@ -8,7 +8,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { roundSlot } from '@/features/contests/test/round-slots';
 import { EventSlotDialog } from './event-slot-dialog';
-import { fieldEntryFixture, participantFixture, seasonSlotFixture } from './sport-test-fixtures';
+import { seasonSlotFixture } from './sport-test-fixtures';
 
 // A slot's dialog on the Event page's Slots tab, with its tiebreaker game (#2048): the game the
 // rule or a root admin chose, and Edit choosing another until it starts.
@@ -25,7 +25,7 @@ function match(overrides: Pick<SportEventRoundMatchDto, 'id' | 'matchNumber'> & 
   return homeAwayMatchFixture({ sportEventId: 'evt-1', roundNumber: 1, slot: roundSlot(SlotKind.WEEK, null, 18), ...overrides });
 }
 
-const team = (id: string, name: string) => fieldEntryFixture({ id, participantId: `p-${id}`, participant: participantFixture({ id: `p-${id}`, name }) });
+const team = (id: string, name: string) => ({ id, name, seedNumber: null });
 
 bindApiMocks({
   listEventSlotTiebreakers: listTiebreakersMock,
@@ -42,7 +42,7 @@ bindApiMocks({
       ],
     },
   })),
-  listEventParticipants: vi.fn(() => ({ data: { participants: [team('owls', 'Owls'), team('hawks', 'Hawks'), team('crows', 'Crows'), team('doves', 'Doves')] } })),
+  listEventBracketTeams: vi.fn(() => ({ data: { teams: [team('owls', 'Owls'), team('hawks', 'Hawks'), team('crows', 'Crows'), team('doves', 'Doves')] } })),
 });
 
 vi.mock('@/lib/logger', () => ({

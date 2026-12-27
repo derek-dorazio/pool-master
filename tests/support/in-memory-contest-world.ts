@@ -26,6 +26,7 @@ import type {
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
   BracketSettledSeason,
+  SettledRosterPicks,
   SettledSlot,
   SurvivorSettledSeason,
   SurvivorSettledWeek,
@@ -151,6 +152,8 @@ export class InMemoryContestWorld {
   readonly bracketSeasons = new Map<string, BracketSettledSeason>();
   /** Survivor's settled week row of each slot standing, by `entry:covered slot` (#3969). */
   readonly survivorWeeks = new Map<string, SurvivorSettledWeek>();
+  /** A roster contest's settled pick results of each slot standing, by `entry:covered slot` (#3970). */
+  readonly rosterPicks = new Map<string, SettledRosterPicks>();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
   readonly leagues = new Map<string, League>();
@@ -1100,13 +1103,16 @@ export class InMemoryContestWorld {
           if (row.contestId === contestId && slots.has(row.contestSeasonSlotId) && !written.has(key)) {
             this.slotStandings.delete(key);
             this.survivorWeeks.delete(key);
+            this.rosterPicks.delete(key);
           }
         }
-        for (const { survivor, ...write } of writes) {
+        for (const { survivor, rosterPicks, ...write } of writes) {
           const key = `${write.contestEntryId}:${write.contestSeasonSlotId}`;
           this.slotStandings.set(key, { id: this.slotStandings.get(key)?.id ?? this.nextId('slot-standing'), ...write });
           if (survivor === null) this.survivorWeeks.delete(key);
           else this.survivorWeeks.set(key, survivor);
+          if (rosterPicks === null) this.rosterPicks.delete(key);
+          else this.rosterPicks.set(key, rosterPicks);
         }
       },
     };
@@ -1157,7 +1163,7 @@ export class InMemoryContestWorld {
       users: this.userRepo(),
       sportEvents: this.sportEventRepo(),
       sportLeagues: this.sportLeagueRepo(),
-      eventParticipants: fieldReads(async () => []),
+      eventField: fieldReads(async () => []),
       tiers: { tierSetSlots: async () => new Map(), pickValuesForSportEvents: async () => new Map() },
       planEntitlements: this.planEntitlements(),
       ...overrides,

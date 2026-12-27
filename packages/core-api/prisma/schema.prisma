@@ -598,6 +598,17 @@ enum PrismaSettledPickResult {
   PUSH
 }
 
+/// How a roster pick settled in an event (#3970), by the contest's best-N counting rule: COUNTED,
+/// its value is in the entry's total; DROPPED, it was scored but better picks filled the count;
+/// NOT_SCORED, it had nothing to score in the slot, whatever the cause (a participant with no score,
+/// a whole-Season team with no row in the event's field). Mirrors the domain `RosterPickResult`.
+/// Don't use for: a pick still in play, whose slot is not settled: it has no result row.
+enum PrismaRosterPickResult {
+  COUNTED
+  DROPPED
+  NOT_SCORED
+}
+
 /// How a survivor week settled (#3969): the settled values of the domain `SurvivorWeekOutcome`,
 /// PENDING never stored.
 enum PrismaSettledSurvivorWeekOutcome {
@@ -4907,7 +4918,7 @@ model ContestEntryStanding {
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   scoredPickCount  Int       @map("scored_pick_count")
   /// How many of the entry's picks settled CORRECT (#3969), where `scoredPickCount` counts every
-  /// pick decided, right or wrong. Null in a format whose picks have no result (roster contests,
+  /// pick decided, right or wrong. Null in a format whose picks are never right or wrong (roster contests,
   /// squares). Don't use for: the decided-pick count (`scoredPickCount`) or the score.
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   correctPickCount Int?      @map("correct_pick_count")
@@ -5011,7 +5022,7 @@ model ContestEntrySlotStanding {
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   scoredPickCount     Int       @map("scored_pick_count")
   /// How many of the entry's picks in the slot settled CORRECT (#3969), where `scoredPickCount`
-  /// counts every pick decided. Null in a format whose picks have no result (roster contests,
+  /// counts every pick decided. Null in a format whose picks are never right or wrong (roster contests,
   /// squares). Don't use for: the decided-pick count (`scoredPickCount`) or the score.
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   correctPickCount    Int?      @map("correct_pick_count")
@@ -5026,9 +5037,11 @@ model ContestEntrySlotStanding {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   /// The composite keys keep the entry and the slot the contest's own.
-  contestEntry      ContestEntry                      @relation(fields: [contestEntryId, contestId], references: [id, contestId], onDelete: Cascade, map: "contest_entry_slot_standings_entry_fkey")
-  contestSeasonSlot ContestSeasonSlot                 @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_entry_slot_standings_slot_fkey")
+  contestEntry      ContestEntry                       @relation(fields: [contestEntryId, contestId], references: [id, contestId], onDelete: Cascade, map: "contest_entry_slot_standings_entry_fkey")
+  contestSeasonSlot ContestSeasonSlot                  @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_entry_slot_standings_slot_fkey")
   survivorWeek      ContestEntrySlotSurvivorStanding?
+  pickResults       ContestEntryPickResult[]
+  seasonPickResults ContestEntrySeasonTeamPickResult[]
 
   @@unique([contestEntryId, contestSeasonSlotId])
   @@index([contestId, contestSeasonSlotId, position])
@@ -5237,12 +5250,48 @@ model ContestEntryPick {
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  entry                 ContestEntry          @relation(fields: [entryId], references: [id])
-  sportEventParticipant SportEventParticipant @relation(fields: [sportEventParticipantId], references: [id])
+  entry                 ContestEntry            @relation(fields: [entryId], references: [id])
+  sportEventParticipant SportEventParticipant   @relation(fields: [sportEventParticipantId], references: [id])
+  result                ContestEntryPickResult?
 
   @@unique([entryId, sportEventParticipantId], map: "uq_pick_entry_participant")
   @@index([sportEventParticipantId])
   @@map("contest_entry_picks")
+}
+
+/// A roster pick's settled result (#3970), one-to-one with its pick: whether it counted, and the
+/// value it was scored at. The pick stays what the member submitted; this is settlement's output,
+/// written with the entry's slot standing of the pick's event by settlement, its one writer, and
+/// replaced with it by a Re-settle. A pick whose event is not settled has no row. A Season-team
+/// pick's result is `ContestEntrySeasonTeamPickResult`, one per event. Don't use for: a pick still
+/// in play (the live board works it out), or the participant's own score, rounds or stats, which
+/// are the event's and are never copied here.
+/// Definitive for: a roster pick's settled result, counted or dropped, and the value it was scored at.
+model ContestEntryPickResult {
+  /// Source: FK (ContestEntryPick). Write: ONCE.
+  contestEntryPickId         String                 @id @map("contest_entry_pick_id") @db.Uuid
+  /// The slot standing it was settled with, which says the entry and the covered slot: a Re-settle
+  /// finds the slot's results through it.
+  /// Source: FK (ContestEntrySlotStanding). Write: ONCE.
+  contestEntrySlotStandingId String                 @map("contest_entry_slot_standing_id") @db.Uuid
+  /// COUNTED, DROPPED or NOT_SCORED under the contest's counting rule. "Not settled yet" is no row,
+  /// never a value.
+  /// Source: COMPUTED (settlement, by the contest's counting rule). Write: SYNCED.
+  result                     PrismaRosterPickResult
+  /// The value the pick was scored at under the contest's scoring definition: an entry's COUNTED
+  /// values add up to its standing's `totalScore`. Null exactly when NOT_SCORED (a CHECK holds the
+  /// pair). Don't use for: the participant's score in the event, which a correction moves without
+  /// moving this until the slot is re-settled.
+  /// Source: COMPUTED (settlement, by the contest's scoring definition). Write: SYNCED.
+  scoredValue                Int?                   @map("scored_value")
+  createdAt                  DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                  DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  pick         ContestEntryPick         @relation(fields: [contestEntryPickId], references: [id], onDelete: Cascade)
+  slotStanding ContestEntrySlotStanding @relation(fields: [contestEntrySlotStandingId], references: [id], onDelete: Cascade)
+
+  @@index([contestEntrySlotStandingId])
+  @@map("contest_entry_pick_results")
 }
 
 /// One Season team an entry holds, in a contest covering a whole Season (SEASON coverage, #2971):
@@ -5275,14 +5324,47 @@ model ContestEntrySeasonTeamPick {
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  entry      ContestEntry          @relation(fields: [entryId], references: [id], onDelete: Restrict)
-  seasonTeam SportLeagueSeasonTeam @relation(fields: [sportLeagueSeasonTeamId], references: [id], onDelete: Restrict)
+  entry      ContestEntry                       @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  seasonTeam SportLeagueSeasonTeam              @relation(fields: [sportLeagueSeasonTeamId], references: [id], onDelete: Restrict)
+  results    ContestEntrySeasonTeamPickResult[]
 
   /// An entry and a Season team once: the pair is the pick itself, no missing level.
   @@unique([entryId, sportLeagueSeasonTeamId])
   /// The picks of a Season team: its foreign key's index.
   @@index([sportLeagueSeasonTeamId])
   @@map("contest_entry_season_team_picks")
+}
+
+/// A Season-team pick's settled result in one covered event (#3970): the same facts as
+/// `ContestEntryPickResult`, one row per event, since a whole-Season contest scores the pick again
+/// in each. Written with the entry's slot standing of that event by settlement, its one writer, and
+/// replaced with it by a Re-settle. A team with no row in the event's field is NOT_SCORED there.
+/// Don't use for: an event not settled yet, which has no row, or the team's own score.
+/// Definitive for: a Season-team pick's settled result in one event, and the value it was scored at.
+model ContestEntrySeasonTeamPickResult {
+  /// Source: FK (ContestEntrySeasonTeamPick). Write: ONCE.
+  contestEntrySeasonTeamPickId String                 @map("contest_entry_season_team_pick_id") @db.Uuid
+  /// The slot standing it was settled with, which says the event the result is of.
+  /// Source: FK (ContestEntrySlotStanding). Write: ONCE.
+  contestEntrySlotStandingId   String                 @map("contest_entry_slot_standing_id") @db.Uuid
+  /// COUNTED, DROPPED or NOT_SCORED in the event under the contest's counting rule.
+  /// Source: COMPUTED (settlement, by the contest's counting rule). Write: SYNCED.
+  result                       PrismaRosterPickResult
+  /// The value the pick was scored at in the event: an entry's COUNTED values there add up to its
+  /// slot standing's `totalScore`. Null exactly when NOT_SCORED (a CHECK holds the pair). Don't use
+  /// for: the team's score in the event, or the pick's total over the Season.
+  /// Source: COMPUTED (settlement, by the contest's scoring definition). Write: SYNCED.
+  scoredValue                  Int?                   @map("scored_value")
+  createdAt                    DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+
+  pick         ContestEntrySeasonTeamPick @relation(fields: [contestEntrySeasonTeamPickId], references: [id], onDelete: Cascade)
+  slotStanding ContestEntrySlotStanding   @relation(fields: [contestEntrySlotStandingId], references: [id], onDelete: Cascade)
+
+  /// One result per pick and event: the slot standing is the event's.
+  @@id([contestEntrySeasonTeamPickId, contestEntrySlotStandingId])
+  @@index([contestEntrySlotStandingId])
+  @@map("contest_entry_season_team_pick_results")
 }
 
 // =============================================================================

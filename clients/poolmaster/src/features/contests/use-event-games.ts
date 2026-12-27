@@ -3,12 +3,15 @@ import {
   getEventBracketOptions,
   getEventBracketQueryKey,
   getEventQueryKey,
+  listEventFieldTeamsOptions,
+  listEventFieldTeamsQueryKey,
   listEventParticipantsOptions,
   listEventParticipantsQueryKey,
   listEventRoundsQueryKey,
   listEventSlotParticipantsQueryKey,
   listEventSlotTiersQueryKey,
   listEventSquaresGamesQueryKey,
+  type EventFieldTeamListResponse,
   type SportEventBracketResponse,
   type SportEventParticipantListResponse,
 } from '@/lib/api';
@@ -26,6 +29,7 @@ export function sharedEventReads(eventId: string): QueryKey[] {
     readsOf(getEventBracketQueryKey, path),
     readsOf(listEventRoundsQueryKey, path),
     readsOf(listEventParticipantsQueryKey, path),
+    readsOf(listEventFieldTeamsQueryKey, path),
     readsOf(listEventSlotParticipantsQueryKey, path),
     readsOf(listEventSlotTiersQueryKey, path),
     readsOf(listEventSquaresGamesQueryKey, path),
@@ -46,8 +50,25 @@ export function eventGamesQueryOptions(eventId: string) {
 }
 
 /**
- * One event's field, the shared read every page of the event uses: one cache entry per event.
- * An empty `eventId` reads nothing.
+ * Who is on one event's field, by field row: the names a member's screen shows for a pick or a game's
+ * sides. An empty `eventId` reads nothing.
+ *
+ * Don't use for: a root admin's field (use `eventFieldQueryOptions`), or a slot's pick page (use
+ * `slotFieldQueryOptions`).
+ */
+export function eventFieldTeamsQueryOptions(eventId: string) {
+  return {
+    ...readWhenKnown(listEventFieldTeamsOptions, eventAsked(eventId)),
+    select: (answer: EventFieldTeamListResponse) => answer.teams,
+    retry: false,
+  };
+}
+
+/**
+ * One event's whole field, for the root admin's field tab: one cache entry per event.
+ * An empty `eventId` reads nothing. Root admin only.
+ *
+ * Don't use for: naming an event's teams on a member's screen (use `eventFieldTeamsQueryOptions`).
  */
 export function eventFieldQueryOptions(eventId: string) {
   return {
