@@ -13,7 +13,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
+import type { LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
 import { EmailSubjectKind, PlanFeature, medalsOf, trophyForPlace, formatPersonName } from '@poolmaster/shared/domain';
 import { championshipName } from '../../mappers/championship.mapper';
 import { cupName } from '../../mappers/cups.mapper';
@@ -26,13 +26,15 @@ import {
   type YearInReviewEmailData,
   type YearInReviewPlace,
 } from '../email';
-import { activeLeagueMembers, type LeagueMemberDeps } from '../notifications/league-members';
+import { activeLeagueMembers } from '../notifications/league-members';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { squadYearInPlan } from './plan-visibility';
 import type { YearInReviewEmailsJobPayload } from './year-review-job-requests';
 import type { HistoryService, SquadYearView } from './service';
 
-export interface YearReviewServiceDeps extends LeagueMemberDeps {
+export interface YearReviewServiceDeps {
+  /** The league's members, whom the email goes to. */
+  users: Pick<UserRepository, 'findActiveByLeague'>;
   history: Pick<HistoryService, 'getLeagueSquadYears'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** The league's features with its switches (#2667): what the email may show. */
@@ -67,7 +69,7 @@ export class YearReviewService {
       return data === null ? [] : [{ squadYear, data }];
     });
     const [members, memberships] = await Promise.all([
-      activeLeagueMembers(this.deps, leagueId),
+      activeLeagueMembers(this.deps.users, leagueId),
       this.deps.squadMemberships.findBySquads(squadYears.map(({ squadYear }) => squadYear.squad.id)),
     ]);
     const membersById = new Map(members.map((member) => [member.id, member]));

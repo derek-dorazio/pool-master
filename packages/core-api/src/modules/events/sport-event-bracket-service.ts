@@ -275,7 +275,7 @@ export interface SportEventBracketServiceDeps {
    */
   held: {
     overrides: Pick<AdminOverrideRepository, 'overridesOnGames'>;
-    tiebreakers: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
+    tiebreakers: Pick<SlotTiebreakerRepository, 'findTiebreakerGameIds'>;
   };
   newId?: () => string;
   now: Clock;
@@ -360,9 +360,9 @@ export class SportEventBracketService {
     const gameIds = stored.matches.flatMap((match) => match.games.map((game) => game.id));
     const [byOverrides, slots] = await Promise.all([
       gamesHeldByOverrides(this.deps.held.overrides, gameIds),
-      gameIds.length === 0 ? Promise.resolve([]) : this.deps.held.tiebreakers.findBySportEvents([sportEventId]),
+      gameIds.length === 0 ? Promise.resolve([]) : this.deps.held.tiebreakers.findTiebreakerGameIds(sportEventId),
     ]);
-    const tiebreakerSlotOf = new Map(slots.flatMap((slot) => (slot.tiebreakerGameId === null ? [] : [[slot.tiebreakerGameId, slot.sportEventSlotId] as const])));
+    const tiebreakerSlotOf = new Map(slots.map((slot) => [slot.gameId, slot.sportEventSlotId] as const));
     const heldMatches = stored.matches.filter((match) => match.games.some((game) => byOverrides.held.has(game.id) || tiebreakerSlotOf.has(game.id)));
     if (heldMatches.length === 0) return { bracket: NOTHING_HELD, idOf: () => undefined };
     const inputs = load.matches;

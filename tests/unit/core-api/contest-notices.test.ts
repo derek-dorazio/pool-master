@@ -134,7 +134,6 @@ describe('ContestNotices', () => {
       },
       entries: world.entryRepo(),
       leagues: world.leagueRepo(),
-      memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
@@ -799,12 +798,12 @@ describe('ContestNotices', () => {
       member(office.id, 'Casey', { role: LeagueRole.COMMISSIONER });
       member(club.id, 'Robin', { role: LeagueRole.COMMISSIONER });
       const leagues = world.leagueRepo();
-      const memberships = world.membershipRepo();
+      const users = world.userRepo();
       const entries = world.entryRepo();
-      const memberReads = [jest.spyOn(leagues, 'findById'), jest.spyOn(memberships, 'findByLeagues'), jest.spyOn(entries, 'findByContest')];
+      const memberReads = [jest.spyOn(leagues, 'findById'), jest.spyOn(users, 'findActiveCommissionersAnd'), jest.spyOn(entries, 'findByContest')];
       const writes = jest.spyOn(jobRows, 'enqueueAll');
 
-      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED }, { leagues, memberships, entries });
+      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED }, { leagues, users, entries });
 
       expect(writes).toHaveBeenCalledTimes(1);
       expect(jobRows.rows.map((row) => row.payload)).toEqual([first, second, third].map((contest) => ({

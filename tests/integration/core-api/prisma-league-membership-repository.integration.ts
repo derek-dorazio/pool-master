@@ -18,32 +18,6 @@ beforeEach(async () => {
   await cleanupTestData();
 });
 
-describe('PrismaLeagueMembershipRepository.findByLeagues', () => {
-  it('[every-role] reads the leagues\' active memberships whatever their role, leaving out a removed member and another league', async () => {
-    const { league, commissioner } = await createLeague('Roles');
-    const other = await createLeague('Other Roles');
-    const member = await createTestUser();
-    const removed = await createTestUser();
-    await addMember(league.id, member.user.id, LeagueRole.MEMBER);
-    await addMember(league.id, removed.user.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE);
-
-    const rows = await new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagues([league.id]);
-
-    expect(rows.map((row) => row.userId).sort()).toEqual([commissioner.id, member.user.id].sort());
-    expect(rows.some((row) => row.userId === other.commissioner.id)).toBe(false);
-  });
-
-  it('[named-roles] reads only the active memberships holding a named role, leaving out a plain member', async () => {
-    const { league, commissioner } = await createLeague('Named Roles');
-    const member = await createTestUser();
-    await addMember(league.id, member.user.id, LeagueRole.MEMBER);
-
-    const rows = await new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagues([league.id], [LeagueRole.COMMISSIONER]);
-
-    expect(rows.map((row) => row.userId)).toEqual([commissioner.id]);
-  });
-});
-
 /** The repository, each membership writer run in a write route's unit of work, where its lock holds. */
 const memberships = () => eachCallAsWriteRoute(
   new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),

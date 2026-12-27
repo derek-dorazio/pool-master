@@ -40,16 +40,16 @@ describe('MemberJoinedNotices', () => {
     world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   });
 
-  function notices(overrides: { membersReadFails?: boolean } = {}) {
+  function notices(overrides: { commissionersReadFail?: boolean } = {}) {
     const logger = fakeLogger();
     const jobRows = inMemoryBackgroundJobs();
     const service = new MemberJoinedNotices({
-      memberships: overrides.membersReadFails
-        ? { ...world.memberships, findByLeagues: async () => { throw new Error('connection reset'); } }
-        : world.memberships,
+      memberships: world.memberships,
       leagues: world.leagues,
       squadMemberships: world.squadMemberships,
-      users: world.users,
+      users: overrides.commissionersReadFail
+        ? { ...world.users, findActiveCommissioners: async () => { throw new Error('connection reset'); } }
+        : world.users,
       email: emailServiceInto(outbox),
       appBaseUrl: 'https://app.example.test',
       logger,
@@ -174,7 +174,7 @@ describe('MemberJoinedNotices', () => {
     expect(leagueReads.map((read) => read.mock.calls.length)).toEqual([0, 0]);
   });
 
-  it('reads each busy league\'s members, member count and joiners\' squads in one read each in its own job, naming only that league, however many joiners (#1336, #2851)', async () => {
+  it('reads each busy league\'s commissioners, member count and joiners\' squads in one read each in its own job, naming only that league, however many joiners (#1336, #2851)', async () => {
     const other = world.addLeague({ name: 'Golf Pool', leagueCode: 'GOLF' });
     world.addMember({ league: other, user: commissioner, role: LeagueRole.COMMISSIONER });
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee', 'Eve'].entries()) {
@@ -182,8 +182,7 @@ describe('MemberJoinedNotices', () => {
       await join(`${name}2`, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { inLeague: other });
     }
     const reads = [
-      jest.spyOn(world.memberships, 'findByLeagues'),
-      jest.spyOn(world.users, 'findActiveByLeagues'),
+      jest.spyOn(world.users, 'findActiveCommissioners'),
       jest.spyOn(world.memberships, 'countActiveByLeagues'),
       jest.spyOn(world.squadMemberships, 'findByLeagueUsersWithSquadName'),
     ];
@@ -192,9 +191,9 @@ describe('MemberJoinedNotices', () => {
 
     expect(new Set(nextDayEmails().map((row) => row.subject))).toEqual(new Set(['2 more joined Golf Pool', '2 more joined Office Pool']));
     // One of each per league's job, none across leagues.
-    expect(reads.map((read) => read.mock.calls.length)).toEqual([2, 2, 2, 2]);
-    for (const read of reads.slice(0, 3)) {
-      expect(read.mock.calls.map((call) => call[0])).toEqual(expect.arrayContaining([[league.id], [other.id]]));
+    expect(reads.map((read) => read.mock.calls.length)).toEqual([2, 2, 2]);
+    for (const read of reads.slice(0, 2)) {
+      expect(read.mock.calls.map((call) => [call[0]].flat())).toEqual(expect.arrayContaining([[league.id], [other.id]]));
     }
     const golf = expectDefined(nextDayEmails().find((row) => row.subject === '2 more joined Golf Pool'));
     expect(golf.textBody).toContain('Dee2 Joiner (Dee2 Joiner)\nEve2 Joiner (Eve2 Joiner)');
@@ -328,7 +327,7 @@ describe('MemberJoinedNotices', () => {
   });
 
   it('throws a failure to tell the commissioners at once, failing the job alone for the runner to retry, rather than swallowing it (#3446)', async () => {
-    const { service } = notices({ membersReadFails: true });
+    const { service } = notices({ commissionersReadFail: true });
     const { user } = await join('Ann', THURSDAY_MORNING, { tell: false });
 
     await expect(service.tellJoined(league.id, user.id)).rejects.toThrow();
@@ -373,7 +372,7 @@ describe('MemberJoinedNotices', () => {
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
     }
-    const { sweep, jobRows, logger } = notices({ membersReadFails: true });
+    const { sweep, jobRows, logger } = notices({ commissionersReadFail: true });
 
     await sweep(FRIDAY_OVERNIGHT);
 
