@@ -46,6 +46,7 @@ import type {
   SlotTiebreakerRepository,
   SportEventParticipantRepository,
   SportEventRepository,
+  SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportLeagueRepository,
@@ -71,6 +72,8 @@ export interface NotificationPorts {
   readonly slotTiebreakers: SlotTiebreakerRepository;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  /** The Games' provider ids, held only to build the event games reader. */
+  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEventRounds: SportEventRoundRepository;
   readonly sportEvents: SportEventRepository;
   readonly sportLeagueSeasons: SportLeagueSeasonRepository;
@@ -107,7 +110,7 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
   });
 }
 
-export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
+export function createContestNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contests' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   /** Builds each contest's email job an event change writes (#1458); only the app's own notices tell event changes. */
   jobs?: JobRequests;

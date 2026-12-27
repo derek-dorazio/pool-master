@@ -240,7 +240,7 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
     valuations: store.valuationRepo(),
     playerSets: { findBuiltSlotIds: async () => new Set<string>() },
     matches: store.matchRepo(),
-    eventGames: new EventGamesReader({ matches: store.matchRepo() }),
+    eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
     rounds: store.roundRepo(),
     seats: { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() },
   });

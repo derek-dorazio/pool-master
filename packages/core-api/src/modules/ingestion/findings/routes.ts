@@ -45,7 +45,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'List sync findings',
-      description: 'Every sync finding kept, errors first, then warnings, then information only, each most recently seen first (#3308), each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept.',
+      description: 'Every sync finding kept, errors first, then warnings, then information only, each most recently seen first (#3308), each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. Don\'t use for: one finding\'s page (getProviderSyncFinding).',
       operationId: 'listProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingListResponse'), ...errors() },
     },
@@ -74,7 +74,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'Get a sync finding',
-      description: 'One sync finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND.',
+      description: 'One sync finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND. Don\'t use for: the Findings list (listProviderSyncFindings).',
       operationId: 'getProviderSyncFinding',
       params: FINDING_PARAMS,
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(404) },

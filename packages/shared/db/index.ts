@@ -155,6 +155,7 @@ export type {
   EventMatchCount,
   EventMatchStructures,
   EventGames,
+  GameProviderId,
   GameLock,
   SlotGameCounts,
   GamePeriodScoresWrite,

@@ -1630,7 +1630,7 @@ export class ContestManagementService {
    * every game of its opening round, which no earlier result decides. Release refuses an event
    * with such a place empty (`SportEventBracketService.releaseBlockers`: every side named or fed by
    * an earlier match, a reseeded round's excepted, and its opening round is never reseeded). After
-   * release nothing empties one: `updateMatch` edits sides only until release, a sync never takes a
+   * release nothing empties one: a match edit (`updateMatch`) writes no side, a sync never takes a
    * team off a game, and the one writer of games after release (`addRoundMatches`, from the feed's
    * `openFeedRounds`) joins a stored round only with both teams named, else opens a round of its
    * own, which follows the rounds release already placed every team in. So one here is a broken

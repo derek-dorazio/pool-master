@@ -28,6 +28,7 @@ import type {
   EventMatchCount,
   EventMatchStructures,
   EventGames,
+  GameProviderId,
   GameLock,
   FeedBracketWrite,
   HeldBracket,
@@ -35,7 +36,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { MATCH_INITIAL_STATUS, MatchFormat, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
-import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, ProviderCode, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, ProviderCode, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { findStandingsOf, rewriteStandings } from './prisma-standing-rewrite';
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
@@ -61,6 +62,18 @@ const MATCH_SHAPE_INCLUDE = {
   // the match's Season's (10h.2f): a fixed two reads per batch, however many matches.
   seedGroup: { select: { code: true, name: true, seasonNames: { select: { sportLeagueSeasonCompetitionId: true, name: true } } } },
   sides: { orderBy: { sideNumber: 'asc' } },
+} satisfies Prisma.SportEventRoundMatchInclude;
+
+/**
+ * What a match is read with for its schedule (#3964): its shape and its Games, each side result row
+ * for where the side plays alone, so no score is read.
+ */
+const MATCH_SCHEDULE_INCLUDE = {
+  ...MATCH_SHAPE_INCLUDE,
+  games: {
+    include: { sideResults: { select: { homeAway: true, side: { select: { sideNumber: true } } }, orderBy: { side: { sideNumber: 'asc' } } } },
+    orderBy: { gameNumber: 'asc' },
+  },
 } satisfies Prisma.SportEventRoundMatchInclude;
 
 /** What a match is read with for its results: its shape and its Games with their side results and period scores. */
@@ -171,6 +184,17 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     return rows.map(toSportEventRoundMatchStructure);
+  }
+
+  async findSchedulesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatch.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] }, NOT: FIELD_MATCH_WHERE },
+      include: MATCH_SCHEDULE_INCLUDE,
+      orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    return rows.map(({ games, ...row }) => ({ ...toSportEventRoundMatchStructure(row), games: games.map(toScheduledGame) }));
   }
 
   async findGameLocks(gameIds: readonly string[]): Promise<GameLock[]> {
@@ -420,13 +444,11 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return { statements, gameIdOf, mapping };
   }
 
-  async edit(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff: kickoffWrite }: SportEventRoundMatchEdit, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async edit(id: string, { spread, gameOneHomeAway = [], kickoff: kickoffWrite }: SportEventRoundMatchEdit, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     // A kickoff and its precision change together (#3068).
     const kickoff = kickoffWrite === undefined ? {} : (kickoffWrite.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
     await this.prisma.$transaction([
       updateMatch(this.prisma, id, kickoff),
-      ...sideTeamUpdates(this.prisma, id, sides, at),
-      ...(isNeutralSite === undefined ? [] : [updateGamesWhere(this.prisma, { sportEventRoundMatchId: id }, { isNeutralSite })]),
       // A match's two sides at most, each its own value (waits on #2834).
       ...gameOneHomeAway.map(({ sideNumber, homeAway }) => updateSideResultsWhere(
         this.prisma,
@@ -765,6 +787,30 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   async findSideResultId(gameId: string, sideNumber: number): Promise<string | null> {
     const row = await this.prisma.sportEventRoundMatchGameSideResult.findFirst({ where: { sportEventRoundMatchGameId: gameId, side: { sideNumber } }, select: { id: true } });
     return row?.id ?? null;
+  }
+
+  async findProviderIdsBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<GameProviderId[]> {
+    const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
+      where: { game: { sportEventId }, sportLeagueProviderMapping: leagueMappingsOf(providerCode) },
+      select: { sportEventRoundMatchGameId: true, externalId: true },
+      orderBy: { sportEventRoundMatchGameId: 'asc' },
+    });
+    return rows.map((row) => ({ gameId: row.sportEventRoundMatchGameId, externalId: row.externalId }));
+  }
+
+  async findProviderIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<string[]> {
+    if (externalIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
+      where: {
+        externalId: { in: [...new Set(externalIds)] },
+        sportLeagueProviderMapping: { ...leagueMappingsOf(providerCode), sportLeague: { sportEvents: { some: { id: sportEventId } } } },
+        game: { sportEventId: { not: sportEventId } },
+      },
+      select: { externalId: true },
+      distinct: ['externalId'],
+      orderBy: { externalId: 'asc' },
+    });
+    return rows.map((row) => row.externalId);
   }
 
   async findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]> {
