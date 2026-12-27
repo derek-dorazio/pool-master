@@ -11,7 +11,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
  * before applying any, and orderings follow each port's documented contract.
  */
 
-import { inMemoryMatchReads, type InMemoryMatchReads } from './in-memory-match-reads';
+import { inMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -1572,9 +1572,9 @@ export class InMemorySportEvents {
     return new EventGamesReader({ matches: this.matchRepo(), games: this.gameRepo() });
   }
 
-  /** The reads of the stored matches by shape, schedule and result, the leaderboard batcher's among them. */
-  matchReads(): InMemoryMatchReads {
-    return inMemoryMatchReads(async () => this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]));
+  /** Every stored match, whole: what the reads by shape, schedule and result are cut from. */
+  wholeMatches(): Promise<SportEventRoundMatchResults[]> {
+    return this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]);
   }
 
   matchRepo(): SportEventRoundMatchRepository {
@@ -1635,7 +1635,7 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
-      ...this.matchReads(),
+      ...inMemoryMatchReads(() => this.wholeMatches()),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
       findStructuresBySportEvents: async (sportEventIds) => {
         const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);

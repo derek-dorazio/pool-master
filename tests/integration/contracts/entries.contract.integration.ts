@@ -576,10 +576,8 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    it.each([
-      ['ContestEntrySlotStandingRepository.findSettledPicks', RosterPickPool.EVENT_FIELD],
-      ['ContestEntrySlotStandingRepository.findSettledSeasonTeamPicks', RosterPickPool.SEASON_TEAMS],
-    ] as const)('%s answers how each pick of the named slots settled, by pick id, and nothing for a slot not named or a pick of the other pool', async (_method, pool) => {
+    /** Four picks from the pool, three settled in one slot (counted, dropped and not scored) and one in another, read back by slot. */
+    async function expectSettledPicksOfSlot(pool: RosterPickPool): Promise<void> {
       const w = world();
       const league = await w.league();
       const { contest, eventIds: [event] } = await w.contest(league);
@@ -599,6 +597,14 @@ describeRepositoryContract<EntriesWorld>(
       expect(await read([slot], pool)).toEqual([...saved].sort((left, right) => byText(left.pickId, right.pickId)).map((pick) => ({ contestSeasonSlotId: slot, ...pick })));
       expect(await read([slot], pool === RosterPickPool.EVENT_FIELD ? RosterPickPool.SEASON_TEAMS : RosterPickPool.EVENT_FIELD)).toEqual([]);
       expect(await read([], pool)).toEqual([]);
+    }
+
+    it('ContestEntrySlotStandingRepository.findSettledPicks answers how each event-field pick of the named slots settled, by pick id, and nothing for a slot not named or a Season-team pick', async () => {
+      await expectSettledPicksOfSlot(RosterPickPool.EVENT_FIELD);
+    });
+
+    it('ContestEntrySlotStandingRepository.findSettledSeasonTeamPicks answers how each Season-team pick of the named slots settled, by pick id, and nothing for a slot not named or an event-field pick', async () => {
+      await expectSettledPicksOfSlot(RosterPickPool.SEASON_TEAMS);
     });
 
     describe('LeagueMembershipRepository.findByLeagues', () => {

@@ -6,7 +6,7 @@
  * (`recordEventNotification`) is held to `gameInPlayWhere` here.
  */
 import { randomUUID } from 'node:crypto';
-import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
+import type { SlotResultsBatchRepository, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import {
   EventGrouping,
   GameSideStatus,
@@ -26,8 +26,9 @@ import {
 } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
+import { inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
-import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { getAppPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { afterSportEventsWorlds, at, byText, DAY, ids, inMemorySportEvents, NOW, postgresSportEvents, type SeededLeague, type SportEventsWorld } from './sport-events-world';
@@ -40,6 +41,20 @@ afterAll(async () => {
 });
 
 const HOUR = 60 * 60 * 1000;
+
+/** The sport events' world, with the leaderboard batcher's read of several slots' results. */
+interface PlayWorld extends SportEventsWorld {
+  slotResults: SlotResultsBatchRepository;
+}
+
+async function postgresPlay(): Promise<PlayWorld> {
+  return { ...(await postgresSportEvents()), slotResults: integrationAdapters(getAppPrisma()).slotResultsBatch };
+}
+
+function inMemoryPlay(): PlayWorld {
+  const store = new InMemorySportEvents();
+  return { ...inMemorySportEvents(store), slotResults: inMemoryMatchReads(() => store.wholeMatches()) };
+}
 
 /** A side of a match being loaded: its team's field row or none, home on side 1. */
 const side = (sideNumber: number, sportEventParticipantId: string | null) => ({ sideNumber, sportEventParticipantId, homeAway: sideNumber === 1 ? HomeAway.HOME : HomeAway.AWAY });
@@ -100,9 +115,9 @@ const standing = (sportEventParticipantId: string, position: number) => ({
   sportEventParticipantId, position, displayPosition: String(position), status: ParticipantStandingStatus.ACTIVE, asOf: NOW, total: 70 + position, scoreToPar: position - 2,
 });
 
-describeRepositoryContract<SportEventsWorld>(
+describeRepositoryContract<PlayWorld>(
   'Sport event play',
-  { postgres: postgresSportEvents, inMemory: () => inMemorySportEvents(new InMemorySportEvents()) },
+  { postgres: postgresPlay, inMemory: inMemoryPlay },
   (world) => {
     describe('SportEventRoundRepository.findBySportEvent', () => {
       it('answers the event\'s rounds by number with their dates, not another event\'s', async () => {
