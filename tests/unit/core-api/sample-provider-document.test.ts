@@ -9,6 +9,7 @@ import { ProviderDocumentSchema, providerDocumentExampleOf } from '@poolmaster/s
 import { ProviderDocumentScopes, type ProviderDocumentQuery } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
 import { buildSportEvent, buildSportLeague } from '../../factories';
+import { seasonForSync } from '../../support/season-for-sync';
 import { syncedBy } from '../../support/selected-mapping';
 
 const MAPPING = {
@@ -22,14 +23,14 @@ const EVENT = buildSportEvent({
   providerMappings: [{ providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', externalId: 'open-2026' }],
 });
 const SEASONS = [
-  { id: 'season-2026', providerSeasonId: 'tour-2026' },
-  { id: 'season-2027', providerSeasonId: null },
+  seasonForSync(LEAGUE.id, 'season-2026', 'tour-2026'),
+  seasonForSync(LEAGUE.id, 'season-2027', null),
 ];
 
 function scopesOver(overrides: { league?: unknown; event?: unknown; loaded?: unknown[] } = {}) {
   const deps = {
     sportLeagues: { findById: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
-    seasons: { findForSync: jest.fn().mockResolvedValue(SEASONS) },
+    seasons: { findSeasonForSync: jest.fn((at: { sportLeagueId: string; sportLeagueSeasonId: string }, _mappingId: string) => Promise.resolve(SEASONS.find((each) => each.sportLeagueId === at.sportLeagueId && each.id === at.sportLeagueSeasonId) ?? null)) },
     sportEvents: { findById: jest.fn().mockResolvedValue(overrides.event === undefined ? EVENT : overrides.event), findFeedScope: jest.fn().mockResolvedValue(null) },
     documents: { findLoadedScopes: jest.fn().mockResolvedValue(overrides.loaded ?? []) },
   };
@@ -127,7 +128,7 @@ describe('ProviderDocumentScopes.downloadsOf', () => {
 
     expect((await scheduled.scopes.downloadsOf(row)).size).toBe(0);
     expect((await unnamed.scopes.downloadsOf(row)).size).toBe(0);
-    expect(scheduled.deps.seasons.findForSync).not.toHaveBeenCalled();
+    expect(scheduled.deps.seasons.findSeasonForSync).not.toHaveBeenCalled();
   });
 
   it('reads nothing for a row with no kind to offer', async () => {

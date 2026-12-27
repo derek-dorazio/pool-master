@@ -474,8 +474,12 @@ export type GameIdScope = { sportEventId: string } | { providerLeagueCode: strin
 
 /** Repository port for the Games of an event's matches (#2007) and their provider ids. */
 export interface SportEventRoundMatchGameRepository {
-  /** The Game's side result rows by side number (#3281): what an admin's period-score override hangs on. Empty for no such Game. */
-  findSideResultIds(gameId: string): Promise<{ sideNumber: number; id: string }[]>;
+  /**
+   * The id of one side's result row in the Game (#3281): what an admin's override of the side's
+   * scores hangs on. Null for a side with no result yet, and for no such Game.
+   * Don't use for: a side's scores themselves.
+   */
+  findSideResultId(gameId: string, sideNumber: number): Promise<string | null>;
   /**
    * Every Game of the event's matches, with the provider's id for each, by match and game number.
    * Don't use for: matching a feed's game ids, which reads only those

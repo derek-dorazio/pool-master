@@ -40,6 +40,7 @@ import type {
   SlotFinishReach,
   ProviderRowRef,
   ContestWithPreset,
+  SettledPick,
   ContestWithCoverage,
   RunningContestShape,
 } from '../domain';
@@ -1760,6 +1761,14 @@ export interface VoidedGamePick {
   sportEventRoundMatchId: string;
 }
 
+/** A settle's saved pick results on some of a contest's games (#3969). */
+export interface SettledPicksWrite {
+  contestId: string;
+  /** The games settled: each pick of the contest's entries on them not named in `picks` is cleared. */
+  sportEventRoundMatchIds: readonly string[];
+  picks: readonly { predictionId: string; settled: SettledPick }[];
+}
+
 export interface ContestEntryRoundMatchPredictionRepository {
   /**
    * The entry's picks on the event's games.
@@ -1800,6 +1809,18 @@ export interface ContestEntryRoundMatchPredictionRepository {
   findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
+  /**
+   * Saves how the picks of a contest's settled games settled (#3969): every pick of the contest's
+   * entries on `write.sportEventRoundMatchIds` is written, each named in `write.picks` with its
+   * result, points and settled team and every other one cleared, so a Re-settle replaces the
+   * games' saved results whole. Settlement is the one writer. One statement per distinct saved
+   * value (result, points and team), in batches of a fixed number of ids, and one to clear the
+   * games; picks of other contests and other games are left alone. The statement count grows with
+   * the distinct values and the batches, never per pick, so the largest contest settles (a bind
+   * list stays under PostgreSQL's 32,767 limit).
+   * Don't use for: a member's pick (`save`), or voiding a pick (its void reason, never a result).
+   */
+  saveSettled(write: SettledPicksWrite): Promise<void>;
   /**
    * The one write of an entry's game picks for one event: takes the entry's lock, reads the week (and
    * for a survivor week the entry's season) under it, hands it to `decide`, and writes what it

@@ -81,7 +81,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     },
     stats: {
       findStatGames: async () => (missing === 'game' ? [] : [GAME]),
-      findGameStats: async () => { steps.push('read stats'); return rows; },
+      findStats: async (keys) => { steps.push('read stats'); return rows.filter((row) => keys.some((key) => key.participantId === row.participantId && key.stat === row.stat)); },
       findLeagueParticipantIds: async () => new Set(missing === 'player' ? [] : [PLAYER]),
     },
     sportLeagues: {

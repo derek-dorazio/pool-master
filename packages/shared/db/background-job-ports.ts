@@ -9,6 +9,7 @@ import type {
   BackgroundJobOutcome,
   BackgroundJobRequest,
   BackgroundJobStatus,
+  BackgroundJobSubjectKind,
   BackgroundJobType,
   JobErrorType,
 } from '../domain';
@@ -142,6 +143,16 @@ export interface BackgroundJobRepository {
    * open per scope, the Findings count (`countOpenFailedOfTypesByScope`).
    */
   findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]>;
+  /**
+   * Which of these subjects have a FAILED job of the type still open, by subject id, judged as
+   * `findOpenFailedOfTypes` judges one: what a check of those subjects leaves to the failed job's own
+   * place on Findings. Two reads however many. None for no subjects.
+   * Don't use for: the failed jobs themselves (`findOpenFailedOfTypes`).
+   * Cases:
+   * - open: a named subject with a failed job of the type and no newer success is in it
+   * - leaves-others: a subject not named, a job of another type or status, and one a newer success did, are not
+   */
+  findSubjectsWithOpenFailure(type: BackgroundJobType, subject: { kind: BackgroundJobSubjectKind; ids: readonly string[] }): Promise<ReadonlySet<string>>;
   /**
    * How many FAILED jobs of these types are still open (#3309), as `findOpenFailedOfTypes` judges
    * them, per scope (the league and event the job names): what the Findings count reads, without

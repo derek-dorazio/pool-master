@@ -35,6 +35,11 @@ export type {
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
   ContestWinner,
+  SettledStandingFacts,
+  SettledSlot,
+  BracketSettledSeason,
+  SurvivorSettledSeason,
+  SurvivorSettledWeek,
 } from './contest-management-ports';
 export { RosterPickPool, rosterPickPoolOf } from './contest-management-ports';
 export type {
@@ -62,6 +67,7 @@ export type {
   ContestEntryRoundMatchPredictionSave,
   ContestEntryRoundMatchPredictionSaveResult,
   ContestEntrySeasonPrediction,
+  SettledPicksWrite,
   GamePickVoid,
   VoidedGamePick,
   ContestEntryRoundMatchPredictionWrite,
@@ -127,11 +133,14 @@ export type {
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
   ProviderSyncRunMoveWrite,
+  ProviderSyncRunOfJob,
 } from './platform-ports';
 export type {
   FieldRound,
   FieldRoundGame,
+  FieldRoundGameInSlot,
   FieldGameRepository,
+  FieldGameSideKey,
   FieldGameWrite,
   FieldResultsApply,
   FieldResultsWritten,
@@ -170,9 +179,9 @@ export type {
 } from './match-ports';
 export type { WeekPollReader, WeekPollWriter, WeekPollFillEffects, WeekPollWrite } from './week-poll-ports';
 export type { ScopeLocks } from './scope-lock-ports';
-export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
+export type { SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, ConferenceCode, ConferenceCodes, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from './bracket-seat-ports';
-export type { SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
+export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
   ParticipantMatchQuery,
@@ -305,6 +314,7 @@ export type {
   SportRepository,
   TierAssignment,
   HandTierPlacement,
+  RowValuation,
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
@@ -374,7 +384,7 @@ export type {
 export type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, UndatedGameView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { StartFindingGameView, StartFindingSubject, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from './upcoming-starts-ports';
 export type { RosteredPlayer, RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
-export type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer, StoredGamePlayerStatRow } from './game-player-stat-ports';
+export type { FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer, StoredGamePlayerStatRow } from './game-player-stat-ports';
 export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {
   PlatformRatingProfileRepository,

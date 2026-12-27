@@ -24,7 +24,7 @@ function consequencesOf(status: SeasonSlotStatus, { yearClosed = false, queued =
   /** Each feed correction past the window the step resolved (#3798). */
   const resolved: Array<{ resolveOfEvent: unknown } | { resolveOfEventAndMatch: unknown }> = [];
   const consequences = new AdminEntryConsequences({
-    slots: { findBySportEvents: async () => { asked.push('slots'); return [slot(status)]; } },
+    slots: { findSlots: async () => { asked.push('slots'); return [slot(status)]; } },
     contests: { findSquaresOnGames: async () => { asked.push('squares'); return []; } },
     resettles: {
       automaticResettleOf: async () => { asked.push('automatic'); return { automaticResettle: AUTOMATIC, yearClosed }; },

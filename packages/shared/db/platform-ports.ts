@@ -8,6 +8,7 @@ import type {
   PlatformRuntimeConfig,
   PlatformRuntimeConfigChange,
   ProviderCode,
+  ProviderSyncKind,
   ProviderSyncRun,
   ProviderSyncRunCounts,
   ProviderSyncRunOutcome,
@@ -37,6 +38,9 @@ export interface ProviderSyncRunMoveWrite extends ProviderSyncRunOutcome {
   /** The background job running it (#1819), when a job picks up a run submitted before it; omitted, kept. */
   backgroundJobId?: string;
 }
+
+/** A run as its own job reads it to carry on or to fail it: without the event's id at the provider, which a run list shows. */
+export type ProviderSyncRunOfJob = Omit<ProviderSyncRun, 'eventId'>;
 
 export interface ProviderSyncRunRepository {
   /**
@@ -70,8 +74,21 @@ export interface ProviderSyncRunRepository {
    */
   findManyByIds(ids: readonly string[]): Promise<ProviderSyncRun[]>;
   /**
+   * The job's SUBMITTED run of the kind, without the detailed diagnostics (#2617): the one a
+   * deferred try left for the next. Null when it left none.
+   * Don't use for: every run of a job (`findByBackgroundJobIds`).
+   */
+  findSubmittedOfJob(backgroundJobId: string, kind: ProviderSyncKind): Promise<ProviderSyncRunOfJob | null>;
+  /**
+   * The runs an earlier try of the job left IN_PROGRESS, earliest first, without the detailed
+   * diagnostics (#1828): what its retry fails before it runs again.
+   * Don't use for: every run of a job (`findByBackgroundJobIds`).
+   */
+  findInProgressOfJob(backgroundJobId: string): Promise<ProviderSyncRunOfJob[]>;
+  /**
    * The runs these background jobs ran, in one read, without the detailed diagnostics (#1819).
-   * Don't use for: runs known by their own ids (`findManyByIds`).
+   * Don't use for: a job's runs of one status (`findSubmittedOfJob`, `findInProgressOfJob`), or
+   * runs known by their own ids (`findManyByIds`).
    */
   findByBackgroundJobIds(backgroundJobIds: readonly string[]): Promise<ProviderSyncRun[]>;
   /**

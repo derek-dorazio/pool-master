@@ -72,6 +72,7 @@ import type {
   SportRepository,
   TierAssignment,
   HandTierPlacement,
+  RowValuation,
   ValuationTierKeyAndPrice,
   ValuedSlot,
   EventSlotStartTiming,
@@ -1432,6 +1433,16 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
     return rows.map(toSportEventRound);
   }
 
+  async findByNumber(sportEventId: string, roundNumber: number): Promise<SportEventRound | null> {
+    const row = await this.prisma.sportEventRound.findUnique({ where: { sportEventId_roundNumber: { sportEventId, roundNumber } }, include: ROUND_SLOT_INCLUDE });
+    return row === null ? null : toSportEventRound(row);
+  }
+
+  async findIdByNumber(sportEventId: string, roundNumber: number): Promise<string | null> {
+    const row = await this.prisma.sportEventRound.findUnique({ where: { sportEventId_roundNumber: { sportEventId, roundNumber } }, select: { id: true } });
+    return row?.id ?? null;
+  }
+
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRound[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventRound.findMany({
@@ -1681,6 +1692,16 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async findById(id: string): Promise<SportEventParticipant | null> {
     const row = await this.prisma.sportEventParticipant.findUnique({ where: { id } });
     return row ? toSportEventParticipant(seededBySeat(row, await readSeatSeeds(this.prisma, [row.sportEventId]))) : null;
+  }
+
+  async findOnField(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id: sportEventParticipantId, sportEventId, ...FIELD_ROWS } });
+    return row === null ? null : toSportEventParticipant(seededBySeat(row, await readSeatSeeds(this.prisma, [sportEventId])));
+  }
+
+  async findFieldRowStatus(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantStatus | null> {
+    const row = await this.prisma.sportEventParticipant.findUnique({ where: { id: sportEventParticipantId, sportEventId, ...FIELD_ROWS }, select: { status: true } });
+    return row?.status ?? null;
   }
 
   async findByIds(ids: readonly string[]): Promise<SportEventParticipant[]> {
@@ -2092,6 +2113,12 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     return rows.map(toTier);
   }
 
+  async findByKeys(sportEventSlotId: string, setKind: TierSetKind, tierKeys: readonly string[]): Promise<SportEventSlotTier[]> {
+    if (tierKeys.length === 0) return [];
+    const rows = await this.prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId, setKind, tierKey: { in: [...tierKeys] } }, orderBy: { tierNumber: 'asc' } });
+    return rows.map(toTier);
+  }
+
   async findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotTier[]> {
     if (sportEventSlotIds.length === 0) return [];
     // Read once per request: a contest's rules check and its reply both ask for the same slots'
@@ -2185,6 +2212,17 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
     return rows.map(toValuation);
   }
 
+  async findLastPlaces(sportEventSlotTierIds: readonly string[], exceptRowIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    if (sportEventSlotTierIds.length === 0) return new Map();
+    const tiers = await this.prisma.sportEventSlotParticipantValuation.groupBy({
+      by: ['sportEventSlotTierId'],
+      where: { sportEventSlotTierId: { in: [...sportEventSlotTierIds] }, sportEventParticipantId: { notIn: [...exceptRowIds] } },
+      _max: { tierOrderIndex: true },
+      orderBy: { sportEventSlotTierId: 'asc' },
+    });
+    return new Map(tiers.flatMap(({ sportEventSlotTierId, _max: { tierOrderIndex } }) => (sportEventSlotTierId === null || tierOrderIndex === null ? [] : [[sportEventSlotTierId, tierOrderIndex] as const])));
+  }
+
   async findSeasonPoolSets(sportEventSlotIds: readonly string[]): Promise<Map<string, SeasonPoolSet>> {
     if (sportEventSlotIds.length === 0) return new Map();
     const slotIds = [...sportEventSlotIds];
@@ -2231,6 +2269,25 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       relationLoadStrategy: 'join',
     });
     return rows.map((row) => ({ id: row.id, tierKey: row.tier?.tierKey ?? null, price: row.price === null ? null : Number(row.price) }));
+  }
+
+  async findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]> {
+    if (sportEventParticipantIds.length === 0) return [];
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId, setKind, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: { id: true, sportEventParticipantId: true, price: true, tier: { select: { tierKey: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(({ id, sportEventParticipantId, price, tier }) => ({ id, sportEventParticipantId, tierKey: tier?.tierKey ?? null, price: price === null ? null : Number(price) }));
+  }
+
+  async findIdsOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (sportEventParticipantIds.length === 0) return new Map();
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId, setKind, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: { id: true, sportEventParticipantId: true },
+    });
+    return new Map(rows.map((row) => [row.sportEventParticipantId, row.id]));
   }
 
   async assignTiers(slot: ValuedSlot, placements: readonly HandTierPlacement[]): Promise<void> {
