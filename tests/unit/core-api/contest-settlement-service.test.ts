@@ -85,6 +85,12 @@ function golfer(sportEventParticipantId: string, eventScoreToPar: number) {
   };
 }
 
+/** A field row of the world's event: a golfer's, or one of another sport, scored by its games and with no standing of its own. */
+type FieldRow = Omit<ReturnType<typeof golfer>, 'standing' | 'matches'> & {
+  standing: ReturnType<typeof golfer>['standing'] | null;
+  matches: ReturnType<typeof legacyMatch>[];
+};
+
 function pick(id: string, entryId: string, sportEventId: string, sportEventParticipantId: string | null) {
   return { id, entryId, sportEventId, sportEventParticipantId, pickedAt: new Date('2026-04-01T12:00:00.000Z'), slot: undefined };
 }
@@ -153,7 +159,7 @@ function world({
     if (!found) throw new Error(`No contest ${id}`);
     return found;
   };
-  const fields = new Map([[MASTERS, [golfer('sep-m1', -6), golfer('sep-m2', -1)]]]);
+  const fields = new Map<string, FieldRow[]>([[MASTERS, [golfer('sep-m1', -6), golfer('sep-m2', -1)]]]);
   const entries = [entry('entry-a', 1, [MASTERS]), entry('entry-b', 2, [MASTERS])];
   const picks = [pick('pick-a-m', 'entry-a', MASTERS, 'sep-m1'), pick('pick-b-m', 'entry-b', MASTERS, 'sep-m2')];
   const slotStandings: ContestEntrySlotStandingResult[] = [];
@@ -351,7 +357,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('saves the winner\'s score to par the tiebreaker guesses ranked against on the slot the event\'s standings are frozen on, and no correct pick count, which roster picks do not have (#3969)', async () => {
     const w = world({ tiebreaker: { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 40 } });
     // The feed places the winner first, at 6 under.
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...row.standing, position: index + 1 } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...expectDefined(row.standing), position: index + 1 } })));
     w.finish(SLOT);
 
     await settle(w);
@@ -430,7 +436,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     const w = world({ scoring: scoring as ContestScoring, compositeTotals: COMPOSITE });
     w.events.set(MASTERS, { ...(w.events.get(MASTERS) as SportEvent), sport, ...sportPlay(sport), slotDefinitions: sportEventSlots(sport) });
     w.contests.set('majors', { ...w.contest(), coveredSlotDefinitionIds: COVERED_SLOTS.map((slot) => slot.slotDefinitionId) });
-    if (field !== null) w.fields.set(MASTERS, field() as never);
+    if (field !== null) w.fields.set(MASTERS, field());
     w.picks.push(pick('pick-a-2', 'entry-a', MASTERS, 'sep-m2'));
     w.finish(SLOT);
 
@@ -566,7 +572,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('stamps the standings with the settle time when no golfer in the field carries one', async () => {
     const w = world();
     const settleAt = new Date('2026-04-13T01:00:00.000Z');
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: null } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', settleAt);
@@ -577,7 +583,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('freezes the event\'s standings as of the latest score of any golfer in the field, wherever that golfer is listed', async () => {
     const w = world();
     const latest = new Date(T.getTime() + 60 * 60 * 1000);
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...row.standing, asOf: index === 0 ? T : latest } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: index === 0 ? T : latest } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', new Date('2026-06-02T00:00:00.000Z'));
@@ -590,7 +596,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     const finishedAt = new Date('2026-04-13T01:00:00.000Z');
     const ranAt = new Date('2026-04-13T03:00:00.000Z');
     const w = world({ now: () => ranAt });
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: null } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', finishedAt);
@@ -699,7 +705,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
   it('writes the contest\'s totals as of the latest frozen event, whichever event was frozen first', async () => {
     const w = twoEvents();
     const openAsOf = new Date('2026-07-20T22:00:00.000Z');
-    w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)].map((row) => ({ ...row, standing: { ...row.standing, asOf: openAsOf } })));
+    w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)].map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: openAsOf } })));
     w.finish(SLOT);
     await settle(w);
     w.finish(OPEN_ROUND_ONE.seasonSlotId);
@@ -713,7 +719,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
   it('writes the contest\'s totals as of the latest frozen event when the event frozen last is the one listed first', async () => {
     const w = twoEvents();
     const mastersAsOf = new Date('2026-07-25T22:00:00.000Z');
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: mastersAsOf } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: mastersAsOf } })));
     w.finish(OPEN_ROUND_ONE.seasonSlotId);
     w.finish(OPEN_ROUND_TWO.seasonSlotId);
     await settle(w);
