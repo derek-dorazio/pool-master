@@ -4025,6 +4025,8 @@ model EventPageOffer {
 /// share one. Each contest type's settings are one child row, held to its types by a scoped key and
 /// a check; a bracket has none.
 /// Definitive for: the rules of one template or one contest.
+/// PENDING REFACTOR #4044: a row has two optional parents (a template or a contest's configuration)
+/// and no database hold that exactly one points at it; the model should make that a stored fact.
 model ContestRulesConfiguration {
   id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The owner's contest type: a template's by its scoped key, a contest's checked by the service.
@@ -4189,6 +4191,8 @@ model ContestRulesSquares {
 /// two owner columns are each unique and nothing else points here, so a template and a contest
 /// never share one. Scoring settings join it in 18b.2.
 /// Definitive for: the scoring of one template or one contest.
+/// PENDING REFACTOR #4044: a row has two optional parents (a template or a contest's configuration)
+/// and no database hold that exactly one points at it; the model should make that a stored fact.
 model ContestScoringConfiguration {
   id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// How the contest scores its picks. A definition with settings has its own settings row,

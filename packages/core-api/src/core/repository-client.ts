@@ -66,16 +66,20 @@ type OwnedNestedRows<Target extends Prisma.ModelName, Rows, Models extends Prism
       ? Omit<Rows, 'create' | 'update'> & (Rows extends { create: unknown } ? { create: OwnedData<Target, Create, Models> } : unknown) & (Rows extends { update: unknown } ? { update: OwnedData<Target, Update, Models> } : unknown)
       : OwnedData<Target, Rows, Models>;
 
-/** A write's arguments with its row data narrowed (`data`, and an upsert's `create` and `update`). */
-type OwnedWriteArgs<Model extends Prisma.ModelName, Args, Models extends Prisma.ModelName> = {
+/**
+ * A write's arguments with its row data narrowed (`data`, and an upsert's `create` and `update`),
+ * under Prisma's own check of the argument names (`SelectSubset` against the method's `Allowed`
+ * arguments), so a misspelt argument, or `select` with `include`, is refused as on the full client.
+ */
+type OwnedWriteArgs<Model extends Prisma.ModelName, Args, Allowed, Models extends Prisma.ModelName> = Prisma.SelectSubset<{
   [Key in keyof Args]: Key extends 'data' | 'create' | 'update' ? OwnedData<Model, Args[Key], Models> : Args[Key];
-};
+}, Allowed>;
 
 type WriteOperation = 'create' | 'createMany' | 'createManyAndReturn' | 'update' | 'updateMany' | 'updateManyAndReturn' | 'upsert';
 
 /** A model's delegate whose writes take only data an owner of `Models` may send. */
 type OwnedDelegate<Model extends Prisma.ModelName, Delegate, Models extends Prisma.ModelName> = Omit<Delegate, WriteOperation> & {
-  [Operation in WriteOperation & keyof Delegate]: <Args extends Prisma.Args<Delegate, Operation>>(args: Args & OwnedWriteArgs<Model, Args, Models>) => Prisma.PrismaPromise<Prisma.Result<Delegate, Args, Operation>>;
+  [Operation in WriteOperation & keyof Delegate]: <Args extends Prisma.Args<Delegate, Operation>>(args: Args & OwnedWriteArgs<Model, Args, Prisma.Args<Delegate, Operation>, Models>) => Prisma.PrismaPromise<Prisma.Result<Delegate, Args, Operation>>;
 };
 
 /** The delegates of `Models` on a client, each with its writes narrowed. */

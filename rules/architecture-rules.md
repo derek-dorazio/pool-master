@@ -802,16 +802,17 @@ must be written together, the service calls both owners' writers in one unit of 
 awkward for rows always written as one thing, the owner table is wrong and is what changes. Two
 ways of reading another owner's table from an owned model are not held by the compiler, so review
 holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or
-`_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write that must change another owner's
-table in the same unit of work is handed that owner's named writer by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes abilities
-away; the root makes it with the one cast of the hold (`clientFor` in `composition/owners.ts`),
-and no adapter or owner builder casts. An owner that asks
-another is built after it, so two owners cannot need each other. The move is per kind of data: each
-ticket takes its ports' keys off the flat `Adapters` type, whose remaining keys are the work left,
-and there is no list of exceptions. Until that type is empty the block is one-sided for a moved
-table: its owner's adapters cannot reach out and nobody else can hold its port, but an adapter
-still built on the whole `RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the events owner's `weekPolls` and
-`weekPollWriter`) is the built example.
+`_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write
+that must change another owner's table in the same unit of work is handed that owner's named writer
+by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
+abilities away; the root makes it with the one cast of the hold (`clientFor` in
+`composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
+after it, so two owners cannot need each other. The move is per kind of data: each ticket takes its
+ports' keys off the flat `Adapters` type, whose remaining keys are the work left, and there is no
+list of exceptions. Until that type is empty the block is one-sided for a moved table: its owner's
+adapters cannot reach out and nobody else can hold its port, but an adapter still built on the whole
+`RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the
+events owner's `weekPolls` and `weekPollWriter`) is the built example.
 
 ### Traps in the service layers
 

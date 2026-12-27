@@ -265,7 +265,7 @@ type ModelsOf<O extends Owner> = { [Model in Prisma.ModelName]: ModelOwners[Mode
  * Don't use for: stopping a read of another owner's table through a relation of an owned model.
  * Prisma's types still allow a nested `select`, `include` or `_count` and a relation call
  * (`findUnique(…).relation()`); those are held by the port's return type (other owners' ids,
- * never their rows) and by review. Nor does it
- * stop an adapter still built on the whole `RepositoryClient` from querying this owner's tables.
+ * never their rows) and by review. Nor does it stop an adapter still built on the whole
+ * `RepositoryClient` from querying this owner's tables.
  */
 export type ClientFor<O extends Owner> = OwnedClient<ModelsOf<O>>;

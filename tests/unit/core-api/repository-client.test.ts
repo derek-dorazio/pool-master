@@ -80,6 +80,19 @@ describe('RepositoryClient', () => {
     expect([writes, roundNumber]).toHaveLength(2);
   });
 
+  it('refuses at compile time a misspelt argument and select with include on an owner\'s write, as the full client does', () => {
+    const writes = (owned: OwnedClient<'SportEvent' | 'SportEventRound'>) => [
+      // @ts-expect-error `were` is no argument of updateMany: the write would change every row.
+      owned.sportEvent.updateMany({ were: { id: 'event' }, data: { name: 'x' } }),
+      // @ts-expect-error `skipDuplicate` is no argument of createMany (`skipDuplicates` is).
+      owned.sportEventRound.createMany({ data: [], skipDuplicate: true }),
+      // @ts-expect-error A write answers with a select or an include, never both.
+      owned.sportEvent.update({ where: { id: 'event' }, data: {}, select: { id: true }, include: { rounds: true } }),
+      owned.sportEventRound.createMany({ data: [], skipDuplicates: true }),
+    ];
+    expect(writes).toBeInstanceOf(Function);
+  });
+
   it('takes the app\'s full client and a full transaction client with no cast, and keeps each query\'s result type in both $transaction forms', () => {
     const narrowed = (full: AppDatabase): RepositoryClient => full;
     const narrowedTransaction = (full: Prisma.TransactionClient): RepositoryTransactionClient => full;
