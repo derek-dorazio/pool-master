@@ -104,7 +104,7 @@ export interface SportRepository {
   findBySport(sport: Sport): Promise<SportConfig | null>;
   /**
    * Every sport, for the sports list and for naming each sport league's sport in the sport league
-   * summaries. Don't use for: one sport (`findById`, `findBySport`).
+   * summaries and in Create contest's menu. Don't use for: one sport (`findById`, `findBySport`).
    */
   findAll(): Promise<SportConfig[]>;
 }

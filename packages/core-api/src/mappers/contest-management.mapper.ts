@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -8,6 +8,7 @@ import {
   ContestType,
   ContestEventGroupOrder,
   explicitOrderValues,
+  getSportDefinition,
   isParticipantScoring,
   isPickEmScoring,
   ScoringDefinition,
@@ -18,6 +19,7 @@ import {
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
 import type { ContestStart, LeagueContestEventListing, OfferingsEvent } from '../modules/contest-management/service';
+import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -152,6 +154,22 @@ export function toContestEventListResponse(listings: readonly LeagueContestEvent
 }
 
 /** A start Change event lists (#3960). */
+/** Create contest's side menu (#3960), each sport named by its definition as the sport league list names it. */
+export function toCreateContestMenuResponse(menu: CreateContestMenu): CreateContestMenuResponse {
+  return {
+    yourLeagues: menu.yourLeagues.map((league) => ({ ...league })),
+    sports: menu.sports.map((sport) => ({
+      sport: sport.sport,
+      name: getSportDefinition(sport.sport).name,
+      urlSegment: sport.urlSegment,
+      isUsed: sport.isUsed,
+      leagues: sport.leagues.map((league) => ({ ...league })),
+    })),
+    openingSportLeagueId: menu.openingSportLeagueId,
+    years: menu.years.map((year) => ({ championshipYear: year.championshipYear, sportLeagueIds: [...year.sportLeagueIds] })),
+  };
+}
+
 export function toContestStartDto(start: ContestStart): ContestStartDto {
   return {
     sportEventId: start.sportEventId,

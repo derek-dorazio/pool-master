@@ -14,7 +14,6 @@ import type { PlanEntitlements } from '../modules/plans/plan-entitlements-servic
 import type { LeagueActivityCounts } from '../modules/leagues/service';
 import type { LeagueSetupGuide } from '../modules/leagues/setup-guide-service';
 import { toPlanEntitlementsDto } from './plans.mapper';
-import type { LeaguePickerSports } from '../modules/leagues/event-email-settings-service';
 
 /** `entitlements` is what the league's plan allows now, from the plan entitlements service (#945). */
 export function toLeagueDto(
@@ -57,10 +56,6 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
 }
 
 /** A league's favorite sport leagues (#2709), in order, and the sports Create contest lists for it (#3953), as the service decides them. */
-export function toLeagueFavoriteSportLeaguesDto({ favorites, sports, preferredSportLeagueId }: LeaguePickerSports): LeagueFavoriteSportLeaguesResponse {
-  return {
-    favoriteSportLeagueIds: favorites.map((favorite) => favorite.sportLeagueId),
-    sports,
-    preferredSportLeagueId,
-  };
+export function toLeagueFavoriteSportLeaguesDto(favoriteSportLeagueIds: readonly string[]): LeagueFavoriteSportLeaguesResponse {
+  return { favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
 }

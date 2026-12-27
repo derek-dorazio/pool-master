@@ -1,43 +1,43 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
-import { ContestEventGroup } from '@poolmaster/contract';
+import { ContestEventGroup, PlanCap } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { listContestEventsOptions, type SportLeagueDto } from '@/lib/api';
+import { listContestEventsOptions, type CreateContestMenuLeagueDto, type CreateContestMenuResponse } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { getLogger } from '@/lib/logger';
 import { SportChipRow } from '@/features/contest-types/sport-chip-row';
 import { sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from '@/features/contest-types/sport-league-choice';
 import { SportLeagueColumn } from '@/features/contest-types/sport-league-column';
-import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { useLeagueFavoriteSportLeaguesQuery } from '@/features/leagues/use-league-favorite-sport-leagues-query';
-import { Heading, HelpTip, Notice, PageHeader, PageTabs, QueryState } from '@/features/shared/ui';
+import { formatNumber, Heading, HelpTip, Notice, PageHeader, PageTabs, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { ContestEventTile } from './contest-event-tile';
+import { useCreateContestMenuQuery } from './use-create-contest-menu-query';
 
-/** A sport league as the side menu offers it: its id, which the event list is read by, with its name and link segment. */
-interface MenuLeague {
-  sportLeagueId: string;
-  urlSegment: string;
-  name: string;
-}
+/** A sport league as the side menu offers it: its id, which the event list is read by, with its name, link segment and used mark. */
+type MenuLeague = Pick<CreateContestMenuLeagueDto, 'sportLeagueId' | 'urlSegment' | 'name'> & { mark?: string };
 
 type MenuSport = Omit<FilterableSport, 'leagues'> & { leagues: readonly MenuLeague[] };
 
+/** The menu's "used" mark, as the API marks a sport or league; none when it is not used. */
+function usedMark(isUsed: boolean): string | undefined {
+  return isUsed ? displayString('page.contests.createListUsedMark') : undefined;
+}
+
 /**
- * Every active sport league, under its sport, both in the platform's order (the API's): the side
- * menu. Every league sees every sport and league (owner, 2026-12-26): its plan is checked when it
- * creates a contest, never here.
+ * The API's menu as the side column and chips take it, in its order: every sport and active
+ * sport league, each with its used mark. Every league sees every sport and league (owner,
+ * 2026-12-26): its plan is checked when it creates a contest, never here.
  */
-function sportLeagueMenuOf(sportLeagues: readonly SportLeagueDto[]): MenuSport[] {
-  const sports = new Map<string, MenuSport>();
-  for (const sportLeague of sportLeagues) {
-    if (!sportLeague.isActive) continue;
-    const sport = sports.get(sportLeague.sport) ?? { sport: sportLeague.sport, urlSegment: sportLeague.sportUrlSegment, name: sportLeague.sportName, leagues: [] };
-    sports.set(sportLeague.sport, { ...sport, leagues: [...sport.leagues, { sportLeagueId: sportLeague.id, urlSegment: sportLeague.urlSegment, name: sportLeague.name }] });
-  }
-  return [...sports.values()];
+function sportLeagueMenuOf(menu: CreateContestMenuResponse | undefined): MenuSport[] {
+  return (menu?.sports ?? []).map((sport) => ({
+    sport: sport.sport,
+    urlSegment: sport.urlSegment,
+    name: sport.name,
+    mark: usedMark(sport.isUsed),
+    leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, urlSegment: league.urlSegment, name: league.name, mark: usedMark(league.isUsed) })),
+  }));
 }
 
 /**
@@ -48,14 +48,15 @@ function sportLeagueMenuOf(sportLeagues: readonly SportLeagueDto[]): MenuSport[]
  * event page, which link straight to Set up; this page is for browsing.
  *
  * The menu's choice is kept in the link (`?sport=&league=`). With none it opens on the league a
- * contest types link names (`?sportLeague=`), else the favorite the API opens it on
- * (`preferredSportLeagueId`), else the first; with neither in the link it waits for the favorites,
- * so it reads one list.
+ * contest types link names (`?sportLeague=`), else the one the API opens it on
+ * (`openingSportLeagueId`: the first of "Your leagues"), else the first. The menu, its marks and
+ * "Your leagues" are the API's (`getCreateContestMenu`), shown as given.
  * A contest types link's template (`?template=`) rides on to the Set up an event opens. An older
  * link naming an event (`?event=`) goes straight to that event's Set up.
  */
 export function CreateContestListPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'create-contest-list-page' }), []);
+  const { locale } = useDisplayPreferences();
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const [searchParams] = useSearchParams();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
@@ -64,20 +65,22 @@ export function CreateContestListPage() {
   const linkedEventId = searchParams.get('event');
   const linkedSportLeagueId = searchParams.get('sportLeague');
 
-  const sportLeaguesQuery = useSportLeaguesQuery();
-  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '');
-  const menu = useMemo(() => sportLeagueMenuOf(sportLeaguesQuery.data ?? []), [sportLeaguesQuery.data]);
+  const menuQuery = useCreateContestMenuQuery(league?.id);
+  const menu = useMemo(() => sportLeagueMenuOf(menuQuery.data), [menuQuery.data]);
+  const pinned = useMemo(() => ({
+    title: displayString('page.contests.createListYourLeagues'),
+    leagues: (menuQuery.data?.yourLeagues ?? []).map((each) => ({ sportUrlSegment: each.sportUrlSegment, urlSegment: each.urlSegment, name: each.name, mark: usedMark(each.isUsed) })),
+  }), [menuQuery.data]);
   const choice = useSportLeagueChoice(menu);
   // The league shown: the link's, else its sport's first, else the contest types link's, else the
-  // favorite the API opens on, else the first. With no league in the link, nothing is shown until
-  // the favorites answer (or fail), so the page reads one list, not a first guess and then the favorite.
+  // one the API opens on, else the first. The menu read gives all of them at once, so the page
+  // reads one event list, not a first guess and then the opening league's.
   const sportOf = (sportLeagueId: string | null | undefined) => menu.find((sport) => sport.leagues.some((each) => each.sportLeagueId === sportLeagueId));
   const linkedSport = sportOf(linkedSportLeagueId);
-  const openingLeagueId = linkedSport ? linkedSportLeagueId : favoritesQuery.data?.preferredSportLeagueId;
+  const openingLeagueId = linkedSport ? linkedSportLeagueId : menuQuery.data?.openingSportLeagueId;
   const openingSport = sportOf(openingLeagueId);
-  const awaitsFavorites = choice.sport === null && linkedSport === undefined && favoritesQuery.isPending;
-  const shownSport = awaitsFavorites ? null : choice.sport ?? openingSport ?? menu.at(0) ?? null;
-  const shownLeague = awaitsFavorites ? null : choice.league
+  const shownSport = choice.sport ?? openingSport ?? menu.at(0) ?? null;
+  const shownLeague = choice.league
     ?? (choice.sport === null ? openingSport?.leagues.find((each) => each.sportLeagueId === openingLeagueId) : undefined)
     ?? shownSport?.leagues.at(0)
     ?? null;
@@ -103,6 +106,7 @@ export function CreateContestListPage() {
   }
 
   const leagueName = shownLeague?.name ?? '';
+  const sportLeagueCap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
   return (
     <section className="space-y-6" data-testid="create-contest-list-page">
       <PageHeader
@@ -114,22 +118,35 @@ export function CreateContestListPage() {
       <QueryState
         error={displayString('page.contests.createLoadEventsFailed', { events: displayString('page.contests.createEvents') })}
         loading={displayString('page.contests.createLoadingEvents')}
-        query={sportLeaguesQuery}
+        query={menuQuery}
         size="tile"
         testId="create-contest-leagues"
       >
-        {() => (
+        {({ years }) => (
           <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
-            <SportLeagueColumn choice={shownChoice} className="sticky top-4 max-md:hidden" sports={menu} testId="create-contest-leagues-column" withAllSports={false} />
+            <SportLeagueColumn choice={shownChoice} className="sticky top-4 max-md:hidden" pinned={pinned} sports={menu} testId="create-contest-leagues-column" withAllSports={false} />
             <div className="min-w-0 space-y-5">
+              {sportLeagueCap !== null && years.length > 0 ? (
+                // Each open year's sports leagues used, as the Plan page counts them: the leagues marked used.
+                <ul className="space-y-0.5" data-testid="create-contest-sport-leagues-used">
+                  {years.map((year) => (
+                    <li key={year.championshipYear}>
+                      <Text data-testid={`create-contest-sport-leagues-used-${String(year.championshipYear)}`} tone="muted" variant="meta">
+                        {displayString('page.contests.createSportLeaguesUsed', { year: String(year.championshipYear), used: formatNumber(year.sportLeagueIds.length, locale), cap: formatNumber(sportLeagueCap, locale) })}
+                      </Text>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <div className="space-y-2 md:hidden">
-                <SportChipRow choice={{ sport: shownSport, league: null }} sports={menu} testId="create-contest-sport-chips" withAllSports={false} />
+                <SportChipRow choice={{ sport: shownSport, league: null }} pinned={pinned} sports={menu} testId="create-contest-sport-chips" withAllSports={false} />
                 {shownSport && shownSport.leagues.length > 1 ? (
                   <PageTabs
                     aria-label={displayString('page.contests.createListEvents', { league: shownSport.name })}
                     items={shownSport.leagues.map((each) => ({
                       isActive: each.sportLeagueId === shownLeague?.sportLeagueId,
                       label: each.name,
+                      mark: each.mark,
                       testId: `create-contest-league-tab-${each.urlSegment}`,
                       to: sportLeagueChoiceSearch(shownSport.urlSegment, each.urlSegment),
                     }))}

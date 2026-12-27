@@ -121,8 +121,8 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], pickerSportsOf: LeagueEventEmailSettingsService['pickerSportsOf'] = () => Promise.resolve({ favorites: [], sports: [], preferredSportLeagueId: null })) => createLeagueEventEmailSettingsHandlers(
-    stubInstance(LeagueEventEmailSettingsService, { update, pickerSportsOf }),
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
+    stubInstance(LeagueEventEmailSettingsService, { update, favoritesOf }),
     platinumEntitlements(),
     { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) }, () => new Date(),
   );
@@ -149,13 +149,12 @@ describe('league event email settings handler', () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
   });
 
-  it('answers the favorites read with their ids in order, and the sports and preferred sport as the service decides them (#2709, #3953)', async () => {
-    const favorites = [{ sportLeagueId: 'sl-nfl', sport: Sport.FOOTBALL }, { sportLeagueId: 'sl-pga', sport: Sport.GOLF }];
-    const pickerSportsOf = jest.fn((_leagueId: string) => Promise.resolve({ favorites, sports: [Sport.GOLF, Sport.BASKETBALL], preferredSportLeagueId: 'sl-pga' }));
-    const read = handlersWith(() => Promise.resolve(league), pickerSportsOf).getLeagueFavoriteSportLeagues;
+  it('answers the favorites read with their ids in the order the service gives', async () => {
+    const favoritesOf = jest.fn((_leagueId: string) => Promise.resolve(['sl-nfl', 'sl-pga']));
+    const read = handlersWith(() => Promise.resolve(league), favoritesOf).getLeagueFavoriteSportLeagues;
 
-    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'], sports: [Sport.GOLF, Sport.BASKETBALL], preferredSportLeagueId: 'sl-pga' });
-    expect(pickerSportsOf).toHaveBeenCalledWith('league-1');
+    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'] });
+    expect(favoritesOf).toHaveBeenCalledWith('league-1');
   });
 });
 

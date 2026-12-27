@@ -2138,28 +2138,6 @@ describe('ContestManagementService', () => {
         .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     });
 
-    it('lists the sports leagues the league\'s contests use in a championship year as the repository counts them, with no offering locked when none is asked', async () => {
-      const contestRepo = createContestRepo();
-      (contestRepo.findSportLeagueIdsByYear as jest.Mock).mockResolvedValue([PGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID]);
-
-      await expect(build({ contestRepo }).service.listSportLeaguesUsed('league-1', 2026))
-        .resolves.toEqual({ sportLeagueIds: [PGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID], overCapSportLeagueIds: [] });
-      expect(contestRepo.findSportLeagueIdsByYear).toHaveBeenCalledWith('league-1', 2026);
-    });
-
-    it('answers which offered sports leagues a new contest would put over the plan\'s cap: a year at the cap locks a new sports league and never one it already uses', async () => {
-      const contestRepo = createContestRepo();
-      // Platinum allows 50 sports leagues a year: the year uses all 50, the PGA Tour among them.
-      const used = [PGA_TOUR_LEAGUE_ID, ...Array.from({ length: 49 }, (_, index) => `sport-league-${String(index)}`)];
-      (contestRepo.findSportLeagueIdsByYear as jest.Mock).mockResolvedValue(used);
-
-      await expect(build({ contestRepo }).service.listSportLeaguesUsed('league-1', 2026, [PGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID, LPGA_TOUR_LEAGUE_ID]))
-        .resolves.toMatchObject({ overCapSportLeagueIds: [LPGA_TOUR_LEAGUE_ID] });
-      (contestRepo.findSportLeagueIdsByYear as jest.Mock).mockResolvedValue(used.slice(1));
-      await expect(build({ contestRepo }).service.listSportLeaguesUsed('league-1', 2026, [LPGA_TOUR_LEAGUE_ID]))
-        .resolves.toMatchObject({ overCapSportLeagueIds: [] });
-    });
-
     it('lists each championship year not yet closed with its sports leagues, oldest first, leaving a closed year out, so the Plan page never reads the clock (#2021)', async () => {
       const contestRepo = createContestRepo();
       (contestRepo.findSportLeagueIdsOfEveryYear as jest.Mock).mockResolvedValue(new Map([

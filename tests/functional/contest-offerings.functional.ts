@@ -1,6 +1,6 @@
-import { createContest, getContest, getContestOfferingAtSlot, getLeagueFavoriteSportLeagues, listContestEvents, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
+import { createContest, getContest, getContestOfferingAtSlot, getCreateContestMenu, listContestEvents, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
 import { ContestEventGroup, ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
-import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestStartListResponseSchema, LeagueFavoriteSportLeaguesResponseSchema } from '@poolmaster/shared/dto';
+import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestStartListResponseSchema, CreateContestMenuResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -84,18 +84,19 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     // An event the API does not know is refused, not answered empty.
     const unknown = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000' } });
     expect(unknown.response?.status).toBe(404);
-    // A league with no favorites lists the offered sports in the sports' display order, the series' sport among them, and opens on none (#2722, #3953).
+    // Create contest's menu lists every sport with an active league in the sports' display order, the series' sport among them, and with no favorites and no contest opens on none (#3960).
     const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
-    const picker = expectMatchesSchema(LeagueFavoriteSportLeaguesResponseSchema, (await getLeagueFavoriteSportLeagues({ client: c, path: { id: league.id } })).data);
-    expect(picker.sports).toContain(Sport.AUTO_RACING);
-    expect(picker.sports).toEqual(displayOrder.filter((sport) => picker.sports.includes(sport)));
-    expect(picker.preferredSportLeagueId).toBeNull();
+    const menu = expectMatchesSchema(CreateContestMenuResponseSchema, (await getCreateContestMenu({ client: c, path: { id: league.id } })).data);
+    const menuSports = menu.sports.map((each) => each.sport);
+    expect(menuSports).toContain(Sport.AUTO_RACING);
+    expect(menuSports).toEqual(displayOrder.filter((sport) => menuSports.includes(sport)));
+    expect([menu.yourLeagues, menu.openingSportLeagueId]).toEqual([[], null]);
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);
     expect(before.response.status).toBe(200);
     const beforeBody = expectMatchesSchema(ContestOfferingAtSlotResponseSchema, before.data);
-    expect(beforeBody).toEqual({ existingContestId: null, sameFormatRunning: [] });
+    expect(beforeBody).toEqual({ existingContestId: null, sameFormatRunning: [], overPlanCap: false });
     const made = await createContest({
       throwOnError: false,
       client: c,
