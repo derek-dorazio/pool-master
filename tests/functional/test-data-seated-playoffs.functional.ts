@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { getSeasonSlotBracketSeats, listEventParticipants, listEvents, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, getSeasonSlotBracketSeats, listEventParticipants, type Client } from '@poolmaster/contract/sdk';
 import { headToHeadDocuments, sendDocumentSet, SendOutcome, type DocumentSet, type EventSeats, type HeadToHeadEvent, type HeadToHeadGame } from '@poolmaster/test-data-documents';
 import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getFunctionalRunId } from './setup';
 import { unmappedRoundSlotsFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, testDataLeague, testDataSetOf } from '../support/test-data-league';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 // A seated postseason sent as test data documents (#3290): a game feed sends no seeds, so the set
 // states each team's seat and the sender keys them in through the root admin's seat routes once
@@ -102,9 +103,10 @@ async function must<T>(call: Promise<{ data?: T; response?: Response }>): Promis
 
 /** The event's seated teams by seed, and its field's teams with their seeds, by team name. */
 async function seatsAndField(client: Client, sportLeagueId: string): Promise<{ seats: string[]; field: string[] }> {
-  const { events } = await must(listEvents({ throwOnError: false, client, query: { sportLeagueId } }));
-  expect(events).toHaveLength(1);
-  const [event] = events;
+  const listed = await leagueEventsListed(client, sportLeagueId);
+  expect(listed).toHaveLength(1);
+  // The event's slots are its own read's.
+  const { event } = await must(getEvent({ throwOnError: false, client, path: { eventId: listed[0].id } }));
   // The semifinal: the round its seats are in.
   const [semifinal] = event.slots;
   const { slot } = await must(getSeasonSlotBracketSeats({ throwOnError: false, client, path: { seasonSlotId: semifinal.id } }));

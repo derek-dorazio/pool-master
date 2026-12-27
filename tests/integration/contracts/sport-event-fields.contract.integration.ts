@@ -558,7 +558,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.countUntieredActiveParticipants', () => {
-      it('counts each slot\'s active field rows in no tier, not a withdrawn row nor one placed beyond a capped last tier', async () => {
+      it('counts one slot\'s active field rows in no tier, not a withdrawn row nor one placed beyond a capped last tier, and 0 for an empty field', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Tiered', 'Untiered', 'Beyond', { name: 'Withdrawn', status: SportEventParticipantStatus.WITHDRAWN }]);
@@ -567,12 +567,13 @@ describeRepositoryContract<SportEventsWorld>(
         const emptySlot = await setSlotOf(w, empty.event);
         const tiers = await tiersIn(w, slot.id, 1);
         await calculatedTiers(w, league, slot, [tierPlace(rowOf('Tiered'), tiers.get('T1') ?? '', 1), tierPlace(rowOf('Beyond'), null, 2)]);
-        expect(await w.events.countUntieredActiveParticipants([slot, emptySlot])).toEqual(new Map([[slot.id, 1], [emptySlot.id, 0]]));
+        expect(await w.events.countUntieredActiveParticipants(slot)).toBe(1);
+        expect(await w.events.countUntieredActiveParticipants(emptySlot)).toBe(0);
       });
     });
 
     describe('SportEventRepository.countUnpricedActiveParticipants', () => {
-      it('counts each slot\'s active field rows with no price, not a withdrawn row', async () => {
+      it('counts one slot\'s active field rows with no price, not a withdrawn row', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Priced', 'Unpriced', 'Tiered Only', { name: 'Withdrawn', status: SportEventParticipantStatus.WITHDRAWN }]);
@@ -580,7 +581,7 @@ describeRepositoryContract<SportEventsWorld>(
         const tiers = await tiersIn(w, slot.id, 1);
         await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: await leaguePricing(w, league), assignments: [{ sportEventParticipantId: rowOf('Priced'), price: 6_000, source: ValuationSource.AUTO_ODDS }] });
         await w.valuations.assignTiers(slot, [handPlace(rowOf('Tiered Only'), tiers.get('T1') ?? '', 1)]);
-        expect(await w.events.countUnpricedActiveParticipants([slot])).toEqual(new Map([[slot.id, 2]]));
+        expect(await w.events.countUnpricedActiveParticipants(slot)).toBe(2);
       });
     });
 
@@ -597,7 +598,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.findEmptyTierNumbers', () => {
-      it('answers the numbers of each slot\'s tiers no active row is in, in order, a tier holding only a withdrawn row among them', async () => {
+      it('answers the numbers of one slot\'s tiers no active row is in, in order, a tier holding only a withdrawn row among them, and none for a slot with no tiers', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Amy', { name: 'Withdrawn', status: SportEventParticipantStatus.WITHDRAWN }]);
@@ -605,7 +606,8 @@ describeRepositoryContract<SportEventsWorld>(
         const bare = await setSlotOf(w, await w.event(league, { startsAt: at(12) }));
         const tiers = await tiersIn(w, slot.id, 4);
         await w.valuations.assignTiers(slot, [handPlace(rowOf('Amy'), tiers.get('T2') ?? '', 1), handPlace(rowOf('Withdrawn'), tiers.get('T3') ?? '', 1)]);
-        expect(await w.events.findEmptyTierNumbers([slot.id, bare.id])).toEqual(new Map([[slot.id, [1, 3, 4]], [bare.id, []]]));
+        expect(await w.events.findEmptyTierNumbers(slot.id)).toEqual([1, 3, 4]);
+        expect(await w.events.findEmptyTierNumbers(bare.id)).toEqual([]);
       });
     });
   },

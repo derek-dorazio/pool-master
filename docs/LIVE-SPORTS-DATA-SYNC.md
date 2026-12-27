@@ -521,7 +521,7 @@ only on the games of the poll's ranked teams. The events sync stores each week's
 (`WeekPollSync`, in the Season's unit of work): every run asks the provider (`getWeekPolls`, an
 optional read: BALLDONTLIE's `/ncaaf/v1/rankings` by season and week, or a loaded EVENTS
 document's `weekPolls`) for each scheduled week slot that has its event, its games placed and no
-poll stored yet. A poll is stored once, whole, by the one writer (`PollRankWriter`), keeping ranks
+poll stored yet. A poll is stored once, whole, by the one writer (`WeekPollWriter`, built by the events owner), keeping ranks
 1 to the poll size, and never changed; its earliest row's time is when the week's slate was set.
 While a team in it maps no participant the whole poll is held, an `UNMAPPED_PARTICIPANT` WARNING
 with reason `WEEK_POLL_WAITING` names the team, and the first run after the team is mapped writes
