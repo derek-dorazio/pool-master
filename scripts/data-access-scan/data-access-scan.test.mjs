@@ -5,6 +5,7 @@ import ts from 'typescript';
 
 import { answerUsesReport, collectAnswerUses, showAnswerUses, summarizeAnswerUses } from './answer-uses.mjs';
 import { findFirstWithoutOrder } from './find-first.mjs';
+import { findForeignJoins, foreignJoinsReport, readModelOwners, readRelations } from './foreign-joins.mjs';
 import { findMultiWrites, WRITE_VERB } from './multi-writes.mjs';
 import { collectPortCalls, portCallsReport, summarize } from './port-calls.mjs';
 import { isTestPath } from './program.mjs';
@@ -113,7 +114,7 @@ describe('data-access scan', () => {
     const READS_SERVICE = '/repo/packages/core-api/src/modules/games/service.ts';
     const READS_TEST = '/repo/tests/unit/games.test.ts';
     const readsProgram = programOf({
-      [READS_PORT]: `export interface Game { id: string; kickoff: Date; scores: number[]; venue: { name: string } }
+      [READS_PORT]: `export interface Game { id: string; kickoff: Date; scores: { points: number }[]; slotIds: string[]; venue: { name: string } }
       export interface GameRepository {
         /** The event's Games with their scores, for settling. Don't use for: kickoff times (\`findTimes\`). */
         findByEvent(eventId: string): Promise<Game[]>;
@@ -158,7 +159,7 @@ describe('data-access scan', () => {
       const findByEvent = summary.find((item) => item.key === 'GameRepository.findByEvent');
       assert.deepEqual(findByEvent.answer.relations, ['scores', 'venue']);
       assert.deepEqual(findByEvent.relationsNeverReadDirectly, ['venue']);
-      assert.deepEqual(findByEvent.columnsNeverReadDirectly, ['id']);
+      assert.deepEqual(findByEvent.columnsNeverReadDirectly, ['id', 'slotIds']);
       assert.deepEqual(findByEvent.pickedFromList.map((call) => call.caller), ['GameService.firstKickoff']);
       assert.deepEqual(findByEvent.onlyCountedOrTested.map((call) => call.caller), ['GameService.hasGames']);
       assert.match(answerUsesReport(summary), /A list a caller picks one row from \(1\)\n\n- `GameRepository\.findByEvent`/);
@@ -176,6 +177,42 @@ describe('data-access scan', () => {
         ['GameRepository -> Game', [['GameRepository.findByEvent', true], ['GameRepository.findTimes', false], ['GameRepository.findById', false]]],
       ]);
       assert.match(purposeNotesReport(collectPurposeNotes(readsProgram, { root: '/repo' })), /Port methods with no doc comment \(1\)/);
+    });
+  });
+
+  describe('queries that reach another owner\'s tables', () => {
+    const owners = readModelOwners(`type ModelOwners = EveryModelOnce<{ Game: 'events'; Side: 'events'; Team: 'sportCatalog'; Contest: 'contests'; }>;`);
+    const relations = readRelations(`model Game {\n  id String @id\n  sides Side[]\n  contests Contest[]\n  kickoff DateTime\n}\n\nmodel Side {\n  id String @id\n  team Team @relation(fields: [teamId], references: [id])\n  teamId String\n}\n\nmodel Team {\n  id String @id\n}\n\nmodel Contest {\n  id String @id\n}\n`);
+    const source = ts.createSourceFile('/repo/adapter.ts', `const SIDES = { include: { team: true } } as const;
+      db.game.findMany({ where: { contests: { some: {} } }, include: { sides: SIDES, _count: { select: { contests: true } } } });
+      db.game.findMany({ select: { id: true, sides: true } });
+      db.game.findMany({ include: buildInclude() });`, ts.ScriptTarget.Latest, true);
+    const calls = [];
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && node.expression.getText().startsWith('db.')) calls.push(node);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    const checker = { getSymbolAtLocation: (node) => (node.text === 'SIDES' ? { flags: 0, declarations: [source.statements[0].declarationList.declarations[0]] } : undefined) };
+    const sites = calls.map((call, index) => ({ key: `k${index}`, file: 'packages/core-api/src/adapters/prisma-game-repository.ts', line: index + 1, enclosing: `PrismaGameRepository.read${index}`, model: 'game', call }));
+    const joins = findForeignJoins(checker, sites, owners, relations);
+
+    it('reads each model\'s owner from the ModelOwners table and each relation from the schema', () => {
+      assert.equal(owners.get('Team'), 'sportCatalog');
+      assert.deepEqual([...relations.get('Game')], [['sides', 'Side'], ['contests', 'Contest']]);
+    });
+
+    it('lists a relation followed into another owner\'s model, through a shared include and a count, and leaves a where filter out', () => {
+      assert.deepEqual(joins[0].foreign, [
+        { path: 'sides.team', model: 'Team', owner: 'sportCatalog' },
+        { path: '_count.contests', model: 'Contest', owner: 'contests' },
+      ]);
+    });
+
+    it('lists nothing for a query that stays inside its owner\'s models, and counts an include it could not read', () => {
+      assert.deepEqual(joins[1].foreign, []);
+      assert.equal(joins[2].notFollowed, 1);
+      assert.match(foreignJoinsReport(joins), /could not read \(1\)\n\n- `PrismaGameRepository\.read2`/);
     });
   });
 

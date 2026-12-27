@@ -118,10 +118,15 @@ function readsOfBinding(checker, isFollowed, name, out, depth, memo) {
   visit(scope);
 }
 
-/** Whether a property holds a related record or a row list, not a plain column: an object or an array, a `Date` aside. */
-function isRelation(checker, type) {
+/** Whether a property holds a related record or a row list, not a plain column: an object or an array of objects, a `Date` and a list of plain values (ids, codes) aside. */
+function isRelation(checker, type, depth = 0) {
+  if (depth > 4) return true;
   const parts = (type.isUnion() ? type.types : [type]).filter((part) => !(part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)));
-  return parts.some((part) => part.flags & ts.TypeFlags.Object && (checker.isArrayType(part) || checker.typeToString(part) !== 'Date'));
+  return parts.some((part) => {
+    const element = checker.isArrayType(part) ? checker.getTypeArguments(part)[0] : null;
+    if (element) return isRelation(checker, element, depth + 1);
+    return Boolean(part.flags & ts.TypeFlags.Object) && checker.typeToString(part) !== 'Date';
+  });
 }
 
 /** The answer of a callable: its row type's name, whether it is a list, the row's properties, and which of them are relations or row lists. */
