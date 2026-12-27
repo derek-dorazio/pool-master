@@ -416,16 +416,13 @@ export class CupService {
    * at the crowning for a crowned cup, scored now for an open one.
    */
   async getSquadPoints(leagueId: string, cupId: string, squadId: string): Promise<CupSquadPointsView> {
-    const [crowned, squad] = await Promise.all([
-      this.deps.crownedCups.findSquadPoints({ leagueId, cupId }, squadId),
-      this.deps.squads.findById(squadId),
-    ]);
-    const openCup = crowned === null ? await this.requireLeagueCup(leagueId, cupId) : null;
+    const [cup, squad] = await Promise.all([this.requireLeagueCup(leagueId, cupId), this.deps.squads.findById(squadId)]);
     if (squad === null || squad.leagueId !== leagueId) {
       this.deps.logger?.warn({ action: 'cup.squadPoints.squadNotFound', data: { leagueId, cupId, squadId } }, 'Cup squad points asked for a squad outside the league');
       throw new CupSquadNotFoundError(`Squad ${squadId} is not in this league.`);
     }
-    if (openCup !== null) return this.openSquadPoints(openCup, squad);
+    if (cup.status !== CupStatus.CROWNED) return this.openSquadPoints(cup, squad);
+    const crowned = await this.deps.crownedCups.findSquadPoints({ leagueId, cupId }, squadId);
     if (crowned === null) throw new CupNotFoundError(`Cup ${cupId} was not found in this league.`);
     return {
       cup: crownedIdentity(crowned.cup),

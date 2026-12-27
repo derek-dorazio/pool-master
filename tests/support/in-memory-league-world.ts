@@ -11,7 +11,7 @@
  *     `findByLeague` earliest joiner first
  *   - `memberships.findByLeagueAndUser` → any status (unique on league + user)
  *   - `leagues.findByUser` → leagues where the user holds an ACTIVE membership
- *   - `squads.findByLeague` → active squads unless `includeInactive`
+ *   - `squads.findAllOfLeague` → every squad, inactive ones too; `squads.findActiveOfLeague` → active ones only
  *   - `squadMemberships.findBySquad(s)` → ACTIVE rows
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
