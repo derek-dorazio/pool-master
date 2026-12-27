@@ -520,8 +520,9 @@ export interface SportEventRoundMatchGameRepository {
    * Every Game of the event's matches with its side results and period scores, and the provider's id
    * for each, by match and game number. Called by the score sync's writer, which compares each score.
    *
-   * Don't use for: the Games' provider ids alone (use `findProviderIdsBySportEvent`); their times and
-   * statuses (use the match port's `findSchedulesBySportEvents`).
+   * Don't use for: matching a feed's game ids, which reads only those (use
+   * `findByProviderExternalIds`); the Games' provider ids alone (use `findProviderIdsBySportEvent`);
+   * their times and statuses (use the match port's `findSchedulesBySportEvents`).
    */
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
   /**
@@ -533,6 +534,8 @@ export interface SportEventRoundMatchGameRepository {
    * Cases:
    * - of-event: the ids at the selected mapping of the event's league, as a sync reads them
    * - of-provider-league: the ids at every league's selected mapping of one provider league, as a webhook names it
+   *
+   * Don't use for: an event's whole schedule (`findBySportEvent`).
    */
   findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
   /** One score sync's writes, all or none, with the jobs that follow them. */

@@ -64,7 +64,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
       tags: ['Platform'],
       summary: 'List settings groups',
       description:
-        'Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it.',
+        'Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it. Don\'t use for: one group\'s page (getSettingsGroup).',
       operationId: 'listSettingsGroups',
       response: {
         200: schemaRef('SettingsGroupList'),
@@ -80,7 +80,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
     schema: {
       tags: ['Platform'],
       summary: 'Get one settings group',
-      description: 'Returns one settings group by key.',
+      description: 'Returns one settings group by key. Don\'t use for: the settings list (listSettingsGroups).',
       operationId: 'getSettingsGroup',
       params: settingsKeyParams,
       response: {
