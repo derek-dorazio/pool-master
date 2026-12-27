@@ -8,8 +8,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Squad,
-  SquadMembershipStatus } from '@poolmaster/shared/domain';
+import type { Squad, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import {
   isActiveSquadMembership,
   isActiveMembership,
