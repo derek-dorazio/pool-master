@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { ContestFormat, ContestOpening, PlanCap, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
-import { listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type LeagueDto, type SportEventDto } from '@/lib/api';
+import { listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type LeagueDto, type SportEventListItemDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
@@ -313,7 +313,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     setFormValues({ startingSlotId: next });
   }, [setFormValues]);
 
-  const chooseEvent = useCallback((event: SportEventDto) => {
+  const chooseEvent = useCallback((event: SportEventListItemDto) => {
     setFormValues({ sportEventId: event.id });
   }, [setFormValues]);
 

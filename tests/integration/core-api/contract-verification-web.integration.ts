@@ -346,9 +346,10 @@ describe('Contract verification (web)', () => {
         contestEligible: true,
         readinessStatus: 'CONTEST_ELIGIBLE',
         participantCount: 1,
-        // A member's read counts no admin numbers (#1198).
-        adminCounts: null,
       });
+      // The list carries no admin counts for anyone (#1198, #3974).
+      // Read off the raw answer: the schema's parse would drop a field it does not name.
+      expect(res.json<{ events: Array<Record<string, unknown>> }>().events.filter((item) => 'adminCounts' in item)).toEqual([]);
 
       const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({
         where: { id: eventId },

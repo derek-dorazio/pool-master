@@ -21,6 +21,7 @@ import type {
   AdminOverrideRepository,
   ContestConfigTemplateRepository,
   ContestRepository,
+  SportEventAtProviderId,
   SportEventCreate,
   SportEventRoundSchedule,
   SportEventRepository,
@@ -208,10 +209,9 @@ export interface SportEventReleaseResult {
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
-/** What an event list names (#2983): one sport league, or a sport's events a contest can be made on now (#3142). */
-export interface SportEventListRequest {
-  sport?: Sport;
-  sportLeagueId?: string;
+/** Who reads the event list, for which events they may see (#3974): a root admin sees switched-off sport leagues' too. */
+export interface SportEventListViewer {
+  isRootAdmin: boolean;
 }
 
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
@@ -520,53 +520,37 @@ export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 
   /**
-   * One event list (#2983), never paged (§16): one sport league's (every Season), or a sport's
-   * events a contest can be made on now, soonest first (#3142: the API decides which, not the
-   * caller). Exactly one of the two is named, so the list never reads every event ever with
-   * its counts (#1180): 400
-   * SPORT_EVENT_FILTER_REQUIRED otherwise. This is a member's list: released events only (#431),
-   * a sport's only those of sport leagues switched on (#1812). A member lists no sport league
-   * (the route refuses it), so a league list is refused here too.
+   * A sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
+   * the caller), never paged (§16): what Create contest and the contest types page choose from
+   * (`listEvents`). What the viewer may see is decided here from their access (#3974): anyone sees
+   * released events of sport leagues switched on (#431, #1812); a root admin also sees switched-off
+   * sport leagues' events. Each event carries what every reader of an event needs (`summarize`),
+   * never a root admin's readiness counts, which no list shows (#3974).
+   *
+   * Don't use for: one sport league's whole list of events (the sport league page's `listEvents`);
+   * one event's readiness (`requireAdminSummaryWithReleaseChecks`); finding the event a provider
+   * names by its id (`findSportLeagueEventsAtProviderId`).
    */
-  async listReleasedEvents(query: SportEventListRequest): Promise<SportEventSummary[]> {
-    const list = this.whichList(query);
-    if (list.of === 'league') this.refuseList(query);
-    const events = await this.deps.sportEvents.findReleasedOfferableBySport(list.sport);
-    return this.listed(query, events, await this.summarize(events));
-  }
-
-  /** A root admin's list (#431, #1198): DRAFT events and switched-off sport leagues too, with the admin's counts. */
-  async listEventsForAdmin(query: SportEventListRequest): Promise<SportEventSummary[]> {
-    const list = this.whichList(query);
-    const events = list.of === 'league'
-      ? await this.deps.sportEvents.findBySportLeague(list.sportLeagueId)
-      : await this.deps.sportEvents.findOfferableBySport(list.sport);
-    return this.listed(query, events, await this.summarizeForAdmin(events));
-  }
-
-  private listed(query: SportEventListRequest, events: readonly SportEvent[], summaries: SportEventSummary[]): SportEventSummary[] {
-    this.deps.logger?.info({ action: 'events.list.success', data: { ...query, count: events.length } }, 'Listed sport events');
+  async listOfferableEvents(sport: Sport, viewer: SportEventListViewer): Promise<SportEventSummary[]> {
+    const events = viewer.isRootAdmin
+      ? await this.deps.sportEvents.findOfferableBySport(sport)
+      : await this.deps.sportEvents.findReleasedOfferableBySport(sport);
+    const summaries = await this.summarize(events);
+    this.deps.logger?.info({ action: 'events.list.success', data: { sport, isRootAdmin: viewer.isRootAdmin, count: summaries.length } }, 'Listed sport events');
     return summaries;
   }
 
-  /** The one list a query names: a sport league, or a sport's offerable events; 400 otherwise. */
-  private whichList(query: SportEventListRequest):
-    | { of: 'league'; sportLeagueId: string }
-    | { of: 'sport'; sport: Sport } {
-    this.deps.logger?.debug({ action: 'events.list.start', data: { ...query } }, 'Listing sport events');
-    const { sport, sportLeagueId } = query;
-    if (sportLeagueId !== undefined && sport === undefined) {
-      return { of: 'league', sportLeagueId };
-    }
-    if (sport !== undefined && sportLeagueId === undefined) {
-      return { of: 'sport', sport };
-    }
-    return this.refuseList(query);
-  }
-
-  private refuseList(query: SportEventListRequest): never {
-    this.deps.logger?.warn({ action: 'events.list.filterRequired', data: { ...query } }, 'Rejected a sport event list naming no one list');
-    throw new SportEventError('Choose one sport league, or a sport.', 'SPORT_EVENT_FILTER_REQUIRED', 400);
+  /**
+   * The sport league's events a provider names by one id, each its id and status, by start (#3974):
+   * how a loader of that provider's documents (the test data sender) finds the event a document is
+   * for, and whether it is still a draft to release. One id can name several events, one per
+   * competition its games reach (#2154). Empty where none, an unknown league's too.
+   *
+   * Don't use for: an event's own read (`requireAdminSummaryWithReleaseChecks`); a sport league's
+   * whole list of events (the sport league page's `listEvents`).
+   */
+  async findSportLeagueEventsAtProviderId(sportLeagueId: string, providerCode: ProviderCode, externalId: string): Promise<SportEventAtProviderId[]> {
+    return this.deps.sportEvents.findIdsAtProviderId(providerCode, sportLeagueId, externalId);
   }
 
   /**
@@ -1591,7 +1575,7 @@ export class SportEventService {
    */
   async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
     const [summary, nameSource, yearClosed] = await Promise.all([
-      this.summarizeForAdmin([await this.requireEvent(sportEventId)]).then((summaries) => onlyOne(summaries, 'event summary')),
+      this.requireEvent(sportEventId).then((event) => this.adminSummaryOf(event)),
       this.deps.eventFacts.nameSourceOf(sportEventId),
       this.deps.years.isFrozen({ sportEventId }),
     ]);
@@ -1607,7 +1591,7 @@ export class SportEventService {
 
   /** The event with a root admin's counts: what every admin action answers with. */
   async requireAdminSummary(sportEventId: string): Promise<SportEventAdminSummary> {
-    return onlyOne(await this.summarizeForAdmin([await this.requireEvent(sportEventId)]), 'event summary');
+    return this.adminSummaryOf(await this.requireEvent(sportEventId));
   }
 
   /**
@@ -1770,33 +1754,37 @@ export class SportEventService {
     });
   }
 
-  /** Every reader's counts and a root admin's own. */
-  private async summarizeForAdmin(events: SportEvent[]): Promise<SportEventAdminSummary[]> {
-    const ids = events.map((event) => event.id);
-    const [summaries, contests] = await Promise.all([
-      this.summarize(events),
-      this.deps.sportEvents.countContests(ids),
+  /**
+   * One event's summary with a root admin's readiness counts (#1198): what still stops its release
+   * and how many contests run on it. Read for the one event a root admin opens or acts on, and for
+   * its release checks (`releaseChecksFor`).
+   *
+   * Don't use for: a list of events. No list shows these counts, and each is a grouped read of the
+   * event's whole field (#3974): a list is `summarize`'s alone.
+   */
+  private async adminSummaryOf(event: SportEvent): Promise<SportEventAdminSummary> {
+    const [summary, contests] = await Promise.all([
+      this.summarize([event]).then((summaries) => onlyOne(summaries, 'event summary')),
+      this.deps.sportEvents.countContests([event.id]),
     ]);
     // An event covering no slot has no set: its counts are the empty set's.
-    const firstSlots = summaries.flatMap((summary) => (summary.tierSetSlot === null ? [] : [summary.tierSetSlot]));
-    const firstSlotIds = firstSlots.map((slot) => slot.id);
-    const [untiered, unpriced, emptyTiers] = await Promise.all([
-      this.deps.sportEvents.countUntieredActiveParticipants(firstSlots),
-      this.deps.sportEvents.countUnpricedActiveParticipants(firstSlots),
-      this.deps.sportEvents.findEmptyTierNumbers(firstSlotIds),
-    ]);
-    return summaries.map((summary) => {
-      const slotId = summary.tierSetSlot?.id;
-      return {
-        ...summary,
-        adminCounts: {
-          untieredParticipantCount: slotId === undefined ? 0 : untiered.get(slotId) ?? 0,
-          unpricedParticipantCount: slotId === undefined ? 0 : unpriced.get(slotId) ?? 0,
-          emptyTierNumbers: slotId === undefined ? [] : emptyTiers.get(slotId) ?? [],
-          contestCount: contests.get(summary.event.id) ?? 0,
-        },
-      };
-    });
+    const slot = summary.tierSetSlot;
+    const [untiered, unpriced, emptyTierNumbers]: [number, number, number[]] = slot === null
+      ? [0, 0, []]
+      : await Promise.all([
+        this.deps.sportEvents.countUntieredActiveParticipants(slot),
+        this.deps.sportEvents.countUnpricedActiveParticipants(slot),
+        this.deps.sportEvents.findEmptyTierNumbers(slot.id),
+      ]);
+    return {
+      ...summary,
+      adminCounts: {
+        untieredParticipantCount: untiered,
+        unpricedParticipantCount: unpriced,
+        emptyTierNumbers,
+        contestCount: contests.get(event.id) ?? 0,
+      },
+    };
   }
 }
 
