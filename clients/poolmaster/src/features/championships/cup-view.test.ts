@@ -98,14 +98,6 @@ describe('cup view', () => {
     expect(describeCupStanding(shared, { squadId: null, isViewer: true })).toBe('Eagles and Birdies share the cup');
   });
 
-  it('marks a contest the cup was crowned before as changing nothing', () => {
-    expect(describeCupContest(buildCupContest({ count: 'AFTER_CROWNING' }))).toEqual({
-      label: 'After crowning',
-      tone: 'neutral',
-      note: 'The cup was crowned before it went final, so it changes nothing',
-    });
-  });
-
   it('picks a live contest as the next to count before an open one that starts sooner', () => {
     const cup = buildCup({
       contests: [

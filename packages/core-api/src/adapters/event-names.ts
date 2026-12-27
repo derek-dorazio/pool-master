@@ -7,6 +7,7 @@
 import type { EventNameRow } from '@poolmaster/shared/db';
 import { eventNameOf, SlotKind, type EventName } from '@poolmaster/shared/domain';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** A week event's league and WEEK slot, as `eventNameOf` reads them. */
@@ -22,7 +23,7 @@ interface WeekNameParts {
  * so a read of named events costs no statement.
  */
 export async function eventNamesOf(
-  prisma: { readonly sportEventSlot: Pick<RepositoryClient['sportEventSlot'], 'findMany'> },
+  prisma: Pick<RepositoryClient, 'sportEventSlot'> | Pick<ClientFor<'events'>, 'sportEventSlot'>,
   events: readonly EventNameRow[],
 ): Promise<ReadonlyMap<string, EventName>> {
   const unnamed = [...new Set(events.filter((event) => event.name === null).map((event) => event.id))];

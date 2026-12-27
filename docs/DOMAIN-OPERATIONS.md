@@ -1428,8 +1428,8 @@ then podiums, and share a place when equal on all three. The pure rules are
 Crowning makes a cup `CROWNED`: each squad's place is frozen in `CupStanding`, with its trophy
 (`CHAMPION`, `RUNNER_UP`, `THIRD` for 1st to 3rd with points, ties sharing), and the cup keeps
 the points profile it was crowned on (`Cup.crownedPointsProfileId`), so a later change to the
-league's profile leaves it alone. It counts only the contests whose finishes were
-written before `crownedAt`; any other is `AFTER_CROWNING` and changes nothing.
+league's profile leaves it alone. It lists the contests it was crowned with, from its own record
+(below); one that goes final later is not on it.
 
 Nobody crowns a cup (#2036): it crowns on its own once it is due (`CupService.crowningOf`): which
 slots it covers is known (above), every real slot it covers has finished (completed or cancelled)
@@ -1448,7 +1448,9 @@ with zero standings. The crowning writes the cup's whole record with the move (#
 one `cup_standing_contests` row per squad placed in each (place and points under the cup's
 profile), and copies onto the cup the parts of its name as they read then (its championship year,
 its sports league's name, its name kind and proper name), so a crowned cup's pages read no contest,
-Season, sports league or cup definition. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
+Season, sports league or cup definition: they are read through `CrownedCupReader` alone, and an open
+cup's through `CupRepository`. A listed contest that has since been deleted keeps its saved name and
+result and has no `contestId` to open. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
 a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
 contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
 raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
@@ -1459,8 +1461,8 @@ which resolves when the cup crowns. A finding about a cup names it by `cupId`, a
 
 | Operation | Role | Notes |
 |---|---|---|
-| List a season's cups | `member` | `listCups`, `GET /leagues/:id/cups?seasonYear=`: each cup with its standings (every active squad, at 0 until it places; an inactive squad once it has placed; `movement`, places gained since before the latest counted contest went final, null until two have; `pointsAfter`, the running total after each counted contest, which the race chart draws) and its contests (drafts left out, each `COUNTED`, `NO_RESULT`, `NOT_FINAL` or `AFTER_CROWNING`, with its winners); a crowned cup's frozen standings carry their `trophy`. No viewer context (A8): the client finds its own squad's row |
-| Read a squad's cup points | `member` | `getCupSquadPoints`, `GET /leagues/:id/cups/:cupId/squads/:squadId` (#1202, #2036): the cup's id and name, and the squad's place and points in each counted contest, in the order they went final; PAST_YEARS for a cup of a championship year the league has closed, read from the cup's own Season (#961); 404 `CUP_NOT_FOUND` for a cup the league does not have, `SQUAD_NOT_FOUND` for another league's squad |
+| List a season's cups | `member` | `listCups`, `GET /leagues/:id/cups?seasonYear=`: each cup with its standings (every active squad, at 0 until it places; an inactive squad once it has placed; `movement`, places gained since before the latest counted contest went final, null until two have; `pointsAfter`, the running total after each counted contest, which the race chart draws) and its contests (drafts left out, each `COUNTED`, `NO_RESULT` or `NOT_FINAL`, with its winners); a crowned cup's frozen standings carry their `trophy`, and its contests are the ones its crowning saved. No viewer context (A8): the client finds its own squad's row |
+| Read a squad's cup points | `member` | `getCupSquadPoints`, `GET /leagues/:id/cups/:cupId/squads/:squadId` (#1202, #2036): the cup's id and name, and the squad's place and points in each counted contest, in the order they went final; PAST_YEARS for a crowned cup of a championship year the league has closed, read from the year its crowning saved (#961); an open cup's year is never closed; 404 `CUP_NOT_FOUND` for a cup the league does not have, `SQUAD_NOT_FOUND` for another league's squad |
 | Project a cup from its live contests | `member` | `getCupProjection`, `GET /leagues/:id/cups/:cupId/projection` (#841 slice 5): an open cup's standings if every live (`ACTIVE`) contest it counts ended now, each scored from its leaderboard's places as they stand (`ContestService.livePositionsOfMany`: every live contest's board built side by side on reads batched across them, in the same statements however many are live (#1315), reading each contest's board of every kind as the leaderboard cache keeps it, #3114, the same read as my entries' places, #1575; so a projection can trail a fresh result by the stored board's freshness window, exactly as the contest's own leaderboard does), on top of the counted contests; each squad's projected place, points and `movement` against the standings as they are. Nothing is stored. A live contest whose picks are not revealed yet ranks nobody. PAST_YEARS as `getCupSquadPoints`; 409 `CUP_CROWNED` for a crowned cup |
 
 The web app shows cups under the league menu's **Championships**
@@ -1505,7 +1507,8 @@ keeps the year's contests (#3971): one `league_championship_year_contests` row p
 with its names as they read at the close, its entry counts and whether it counted, its trophy's
 slot definitions in `league_championship_year_contest_trophy_slots`, and one
 `league_championship_year_contest_finishes` row per squad that entered (its place and points, or
-entered and not placed). History reads these rows and never the contests
+entered and not placed). A closed year's championship, the All years summary and a squad's years
+read these rows through `ClosedYearReader` and never the contests
 (`rules/domain-model-concepts.md` §1 *A closed year is read from its own record*). A league whose
 points profiles changed between the job's read and its write closes nothing, and the
 next hourly check closes it. None of it is ever removed or rewritten. The close says so (`LEAGUE_CHAMPIONSHIP_YEAR_CLOSED`),

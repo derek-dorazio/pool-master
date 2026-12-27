@@ -1,0 +1,173 @@
+/**
+ * The league's history, championship and cup pages of a year that is over, through their routes
+ * (#3971): once the year has closed and its cup is crowned by their own jobs, they show what those
+ * saved, whatever happens to the contests, finishes, names and points profile since.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  ChampionshipResponseSchema,
+  CupListResponseSchema,
+  CupSquadPointsResponseSchema,
+  HistorySummaryResponseSchema,
+  SquadHistoryResponseSchema,
+  SquadYearResponseSchema,
+} from '@poolmaster/shared/dto';
+import { BackgroundJobType, ContestStatus, ContestType, CupContestCount, CupTrophy, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
+import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
+import { expectDefined } from '../../support/expect-defined';
+import { asTestLaidJob } from '../../support/in-memory-background-jobs';
+import { TOP_TEN_PROFILE } from '../../support/points-profiles';
+import { writeSquadFinishes } from '../../support/settled-standings';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { createEventOnSlots } from '../../support/slotted-events';
+import { testSlotIdIn } from '../../support/test-slots';
+import { insertTestSportLeague } from '../../support/test-sport-league';
+import { championshipYearCloser } from '../closed-league-years';
+import {
+  asJobUnit,
+  cleanupTestData,
+  createTestUser,
+  drainBackgroundJobs,
+  ensureSeasonCupDefinition,
+  getPrisma,
+  integrationBackgroundJobs,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+} from '../helpers';
+import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const YEAR = 2025;
+const CLOSED_AT = new Date('2026-02-10T12:00:00.000Z');
+
+/** A league of three teams with two final contests of the year on a sports league of its own, whose one cup counts both. */
+async function playedYear() {
+  const prisma = getPrisma();
+  const { league, commissioner, squads, suffix } = await seedLeagueWithTeams(3);
+  const [ann, bo, cy] = squads.map((squad) => squad.id) as [string, string, string];
+  const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Closed Tour ${suffix}`, championshipYear: YEAR });
+  const seasonId = expectDefined((await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeague.id }, select: { currentSeasonId: true } })).currentSeasonId);
+  await prisma.sportLeagueSeason.update({ where: { id: seasonId }, data: { scheduleState: SeasonScheduleState.COMPLETE } });
+  const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
+  const counting = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED, countsInCups: true }, orderBy: { id: 'asc' }, select: { id: true } });
+  /** A final contest on a finished real slot of its own that starts on the day of April, its teams placed in the order given. */
+  const contest = async (name: string, day: number, placed: readonly string[]) => {
+    const endsAt = new Date(Date.UTC(YEAR, 3, day + 3));
+    const seasonSlotId = await testSlotIdIn(prisma, sportLeague.id, seasonId, new Date(Date.UTC(YEAR, 3, day)), endsAt, false);
+    const event = await createEventOnSlots(prisma, { name: `${name} ${suffix}`, sportLeagueId: sportLeague.id, sportLeagueSeasonId: seasonId, seasonSlotIds: [seasonSlotId] });
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
+    const { id } = await prisma.contest.create({
+      data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name, status: ContestStatus.COMPLETED, contestType: ContestType.TIERED, endsAt, settledAt: endsAt },
+      select: { id: true },
+    });
+    await writeFixtureConfiguration(prisma, {
+      contestId: id,
+      templateId: counting.id,
+      rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+      maxEntriesPerSquad: null,
+      scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } },
+    });
+    await prisma.contestEntry.createMany({ data: placed.map((squadId) => ({ contestId: id, squadId, entryNumber: 1, name: 'Entry 1' })) });
+    await writeSquadFinishes(prisma, id, finishesOf(league.id, id, placed));
+    return { id, seasonSlotId };
+  };
+  const masters = await contest('Masters pool', 10, [ann, bo, cy]);
+  const open = await contest('Open pool', 20, [bo, ann]);
+  const cup = await prisma.cup.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: seasonId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeague.id, prisma) }, select: { id: true } });
+  return { league, commissioner, sportLeague, cup, masters, open, squadIds: { ann, bo, cy } };
+}
+
+function finishesOf(leagueId: string, contestId: string, placed: readonly string[]) {
+  return placed.map((squadId, index) => ({ leagueId, championshipYear: YEAR, squadId, contestId, place: index + 1, tiedCount: 1, rankedEntryCount: placed.length }));
+}
+
+/** Every page that shows the year: the championship, the cups, a team's points in the cup, the summary, and a team's year and history. */
+async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnType<typeof playedYear>>) {
+  const read = (path: string) => get(`/api/v1/leagues/${league.id}/${path}`, commissioner);
+  return {
+    championship: okBody(await read(`championship/${String(YEAR)}`), ChampionshipResponseSchema).championship,
+    cups: okBody(await read(`cups/?championshipYear=${String(YEAR)}`), CupListResponseSchema).cups,
+    cupPoints: okBody(await read(`cups/${cup.id}/squads/${squadIds.ann}`), CupSquadPointsResponseSchema).squadPoints,
+    summary: okBody(await read('history/summary'), HistorySummaryResponseSchema).summary,
+    squadYear: okBody(await read(`history/squads/${squadIds.bo}?year=${String(YEAR)}`), SquadYearResponseSchema).squadYear,
+    squadHistory: okBody(await read(`history/squads/${squadIds.bo}/years`), SquadHistoryResponseSchema).squadHistory,
+  };
+}
+
+/** Crowns the year's cup by its finished slot's job and closes the year by the year-end job's service. */
+async function endTheYear({ league, sportLeague, open }: Awaited<ReturnType<typeof playedYear>>): Promise<void> {
+  const { queue } = integrationBackgroundJobs();
+  await asJobUnit(() => queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId: sportLeague.id, seasonSlotId: open.seasonSlotId }, { dedupeKey: null }))]));
+  await drainBackgroundJobs();
+  await expect(championshipYearCloser(() => CLOSED_AT).closeJobYear({ leagueId: league.id, championshipYear: YEAR })).resolves.toEqual({ changedCount: 1 });
+}
+
+describe('the pages of a year that is over (#3971)', () => {
+  it('show the same places, points and names once the year closes as they showed the moment before, now final', async () => {
+    const year = await playedYear();
+    const before = await pagesOf(year);
+
+    await endTheYear(year);
+    const after = await pagesOf(year);
+
+    const placesOf = (pages: typeof before) => ({
+      championship: pages.championship.standings.map((row) => [row.squadName, row.displayPosition, row.points, row.finishes, row.played]),
+      cup: pages.cups.map((cup) => [cup.id, cup.sportLeagueName, cup.standings.map((row) => [row.squadName, row.displayPosition, row.points, row.pointsAfter])]),
+      cupContests: pages.cups.flatMap((cup) => cup.contests.map((row) => [row.contestId, row.name, row.count, row.winners.map((winner) => winner.squadName)])),
+      cupPoints: pages.cupPoints.contests.map((row) => [row.contestId, row.name, row.displayPlace, row.points]),
+      medals: pages.squadHistory.medals,
+      squadPlaces: pages.squadYear.championship?.standing.displayPosition,
+    });
+    expect(before.championship.isOver).toBe(false);
+    expect(after.championship.isOver).toBe(true);
+    expect(after.cups.map((cup) => cup.crownedAt === null)).toEqual([false]);
+    expect(placesOf(after)).toEqual(placesOf(before));
+    // Two contests: a 1st and a 2nd for each of the first two teams, a 3rd for the last.
+    expect(after.championship.standings.map((row) => [row.displayPosition, row.points])).toEqual([['T1', 1800], ['T1', 1800], ['3', 650]]);
+    expect(after.squadHistory.trophies).toHaveLength(2);
+    expect(after.squadYear.cups.map((cup) => cup.standing.trophy)).toEqual([CupTrophy.CHAMPION]);
+  });
+
+  it('stay exactly as the close saved them when a contest\'s finishes are rewritten, its name, the championship\'s and the sports league\'s change, the league moves to another points profile and a team joins', async () => {
+    const prisma = getPrisma();
+    const year = await playedYear();
+    await endTheYear(year);
+    const saved = await pagesOf(year);
+    const { league, sportLeague, masters, commissioner, squadIds: { ann, bo, cy } } = year;
+
+    await writeSquadFinishes(prisma, masters.id, finishesOf(league.id, masters.id, [cy, bo, ann]));
+    await prisma.contest.update({ where: { id: masters.id }, data: { name: 'Renamed since', endsAt: new Date(Date.UTC(YEAR, 10, 1)) } });
+    await prisma.league.update({ where: { id: league.id }, data: { cupName: 'Renamed Cup', platformPointsProfileId: TOP_TEN_PROFILE.id } });
+    await prisma.sportLeague.update({ where: { id: sportLeague.id }, data: { name: `Renamed Tour ${randomUUID().slice(0, 8)}` } });
+    await prisma.squad.create({ data: { leagueId: league.id, name: 'Joined since', createdBy: commissioner.user.id } });
+
+    expect(await pagesOf(year)).toEqual(saved);
+  });
+
+  it('keep a contest that is gone by its saved name, with no contest to link to, and every place and point it gave', async () => {
+    const prisma = getPrisma();
+    const year = await playedYear();
+    await endTheYear(year);
+    const saved = await pagesOf(year);
+    const { masters } = year;
+
+    await prisma.contestSquadFinish.deleteMany({ where: { contestId: masters.id } });
+    await prisma.contestConfiguration.deleteMany({ where: { contestId: masters.id } });
+    await prisma.contestEntry.deleteMany({ where: { contestId: masters.id } });
+    await prisma.contest.delete({ where: { id: masters.id } });
+
+    const unlinked = <T extends { contestId: string | null }>(rows: T[]) => rows.map((row) => (row.contestId === masters.id ? { ...row, contestId: null } : row));
+    expect(await pagesOf(year)).toEqual({
+      ...saved,
+      cups: saved.cups.map((cup) => ({ ...cup, contests: unlinked(cup.contests) })),
+      cupPoints: { ...saved.cupPoints, contests: unlinked(saved.cupPoints.contests) },
+    });
+    expect(saved.cups.flatMap((cup) => cup.contests.map((row) => [row.name, row.count]))).toEqual([['Masters pool', CupContestCount.COUNTED], ['Open pool', CupContestCount.COUNTED]]);
+  });
+});

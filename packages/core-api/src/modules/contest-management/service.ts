@@ -9,8 +9,8 @@ import type {
   CoverableSeasonSlotRow,
   EventMatchStructures,
   ContestYearLimits,
-  LeagueChampionshipYearRepository,
   SportLeagueSeasonRepository,
+  ClosedYearReader,
   ClutchCardOfferingReader,
 } from '@poolmaster/shared/db';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
@@ -329,8 +329,8 @@ export interface ContestManagementServiceDeps {
   clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds' | 'holdOfferedScoringProfileId'>;
   /** How many teams a league's weekly poll ranks (#2165): a ranked pick'em is offered only where it has one, and bounded by it. */
   pollSizes: Pick<LeaguePollSizes, 'ofLeagues' | 'ofSeason'>;
-  /** The league's closed championship years (#2021), which the Plan page's open-year count leaves out. */
-  championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
+  /** Which of the league's championship years are closed (#2021): the Plan page's open-year count leaves them out. */
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers'>;
   logger?: LifecycleLogger;
   /** Tells the league a contest has opened (#845, the "New contest open" email). */
   contestOpened?: ContestOpenedNotice;
@@ -464,7 +464,7 @@ export class ContestManagementService {
   private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
-  private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
+  private readonly closedYears: Pick<ClosedYearReader, 'findYearNumbers'>;
   private readonly clutchCardOffering: ContestManagementServiceDeps['clutchCardOffering'];
   private readonly pollSizes: ContestManagementServiceDeps['pollSizes'];
   private readonly logger: LifecycleLogger;
@@ -487,7 +487,7 @@ export class ContestManagementService {
     this.seasons = deps.seasons;
     this.cups = deps.cups;
     this.planEntitlements = deps.planEntitlements;
-    this.championshipYears = deps.championshipYears;
+    this.closedYears = deps.closedYears;
     this.clutchCardOffering = deps.clutchCardOffering;
     this.pollSizes = deps.pollSizes;
     this.coverageReads = { events: deps.sportEventReader, tiers: deps.tiers, pollSizes: deps.pollSizes };
@@ -1387,9 +1387,9 @@ export class ContestManagementService {
   async listOpenYearSportLeagues(leagueId: string): Promise<{ championshipYear: number; sportLeagueIds: string[] }[]> {
     const [byYear, closed] = await Promise.all([
       this.contestRepo.findSportLeagueIdsOfEveryYear(leagueId),
-      this.championshipYears.findClosedYears(leagueId),
+      this.closedYears.findYearNumbers(leagueId),
     ]);
-    const closedYears = new Set(closed.map((year) => year.championshipYear));
+    const closedYears = new Set(closed);
     return [...byYear.entries()]
       .filter(([championshipYear]) => !closedYears.has(championshipYear))
       .sort(([left], [right]) => left - right)

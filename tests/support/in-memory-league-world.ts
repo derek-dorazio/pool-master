@@ -11,7 +11,7 @@
  *     `findByLeague` earliest joiner first
  *   - `memberships.findByLeagueAndUser` → any status (unique on league + user)
  *   - `leagues.findByUser` → leagues where the user holds an ACTIVE membership
- *   - `squads.findByLeague` → active squads unless `includeInactive`
+ *   - `squads.findAllOfLeague` → every squad, inactive ones too; `squads.findActiveOfLeague` → active ones only
  *   - `squadMemberships.findBySquad(s)` → ACTIVE rows
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
@@ -379,8 +379,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByIds: async (ids) => squads.where((row) => ids.includes(row.id)),
-    findByLeague: async (leagueId, includeInactive = false) =>
-      squads.where((row) => row.leagueId === leagueId && (includeInactive || isActiveSquad(row))),
+    findAllOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId),
+    findActiveOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId && isActiveSquad(row)),
     findDetailsById: async (id) => {
       const squad = squads.get(id);
       return squad ? squadDetails(squad) : null;

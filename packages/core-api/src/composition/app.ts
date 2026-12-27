@@ -419,7 +419,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const championshipService = buildChampionshipService(ports, {
     logger: app.log,
   });
-  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
+  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, crownedCups: ports.crownedCups, planEntitlements, logger: app.log });
   const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
   const eventLifecycleService = createEventLifecycleService(ports, {
     now: now,
@@ -490,6 +490,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const cupService = new CupService({
     now: now,
     cups: adapters.cups,
+    crownedCups: ports.crownedCups,
     leagues: adapters.leagues,
     pointsProfiles: ports.pointsProfiles,
     liveContests: contestService,
@@ -504,7 +505,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagues: adapters.leagues,
     championship: championshipService,
     cups: cupService,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: ports.closedYears,
     contests: adapters.contests,
     now: now,
     logger: app.log,
@@ -1173,7 +1174,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, cups: adapters.cups, leagueMemberships: adapters.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: adapters.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,

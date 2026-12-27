@@ -4,7 +4,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
-import { SquadMembershipStatus, SquadStatus, type SquadMembership } from '@poolmaster/shared/domain';
+import { isActiveSquadMembership, SquadStatus, type SquadMembership } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
 /**
@@ -36,7 +36,7 @@ export async function endSeat(input: EndSeatInput): Promise<string | null> {
     data: { leagueId: input.leagueId, userId: input.userId },
   }, 'Deactivating squad membership for league member');
   const membership = await input.squadMembershipRepo.findByLeagueAndUser(input.leagueId, input.userId);
-  if (!membership || membership.status !== SquadMembershipStatus.ACTIVE) {
+  if (!isActiveSquadMembership(membership)) {
     input.logger?.warn({
       action: 'squadMembership.deactivateForLeagueMember.skipped',
       data: {

@@ -2,8 +2,8 @@
  * The league championship's pure rules (#863): how a year's finishes tally and rank, and who holds each medal tile.
  */
 import {
+  championshipTallyOf,
   ChampionshipTile,
-  championshipYearSquads,
   championshipTiles,
   medalsOf,
   rankChampionshipTallies,
@@ -61,6 +61,16 @@ describe('championship rules (#863)', () => {
   });
 });
 
+describe('championshipTallyOf (#3971)', () => {
+  it('gives a squad\'s saved points, place counts and contests played the same tally its finishes gave before the close', () => {
+    const finishes = [1, 1, 3, 9, 14].map((place) => ({ squadId: 'eagles', place, points: 1000 - place }));
+    const [live] = tallyChampionship(['eagles'], finishes);
+
+    expect(championshipTallyOf({ squadId: 'eagles', points: live.points, placeCounts: live.finishes, played: live.played })).toEqual(live);
+    expect(live).toMatchObject({ podiums: 3, medals: { firsts: 2, seconds: 0, thirds: 1, topTens: 4 }, played: 5 });
+  });
+});
+
 describe('medalsOf (#2022)', () => {
   it('counts 1sts, 2nds and 3rds, and every finish in the top ten, from the places of the finishes it is given', () => {
     expect(medalsOf([1, 3, 1, 10, 11, 2, 25])).toEqual({ firsts: 2, seconds: 1, thirds: 1, topTens: 5 });
@@ -84,7 +94,7 @@ describe('medalsOf (#2022)', () => {
   });
 });
 
-describe('championshipYearSquads and rankChampionshipYear (#3971)', () => {
+describe('rankChampionshipYear (#3971)', () => {
   const squads = [
     { id: 'cy', name: 'Cy', status: SquadStatus.ACTIVE },
     { id: 'gone', name: 'Gone', status: SquadStatus.INACTIVE },
@@ -93,11 +103,7 @@ describe('championshipYearSquads and rankChampionshipYear (#3971)', () => {
   ];
   const counted = [{ squadId: 'ann', place: 1, points: 1000 }];
 
-  it('names every active squad and an inactive one that placed, in name order, and no inactive squad that never placed', () => {
-    expect(championshipYearSquads(squads, counted).map((squad) => squad.id)).toEqual(['ann', 'bo', 'cy']);
-  });
-
-  it('ranks those squads on their counted finishes, the ones on 0 sharing the place after and listed by name', () => {
+  it('ranks every active squad and an inactive one that placed on their counted finishes, leaving out an inactive one that never placed, the ones on 0 sharing the place after and listed by name', () => {
     expect(rankChampionshipYear(squads, counted).map((row) => [row.squadId, row.displayPosition, row.points, row.played])).toEqual([
       ['ann', '1', 1000, 1],
       ['bo', 'T2', 0, 0],

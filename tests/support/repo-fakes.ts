@@ -290,7 +290,8 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
   return {
     findById: one(),
     findByIds: many(),
-    findByLeague: many(),
+    findAllOfLeague: many(),
+    findActiveOfLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),

@@ -147,7 +147,7 @@ export function buildChampionshipService(adapters: ModulePorts, deps: Omit<Champ
     finishes: adapters.championships,
     leagues: adapters.leagues,
     squads: adapters.squads,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: adapters.closedYears,
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
   });
@@ -361,6 +361,8 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
   return {
     ...adapters,
     ...owners.events,
+    ...owners.championship,
+    ...owners.cups,
     ...owners.profiles,
     ...owners.email,
     ...owners.platform,

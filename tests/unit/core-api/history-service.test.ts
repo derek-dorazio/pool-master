@@ -7,7 +7,7 @@ import type { FinalContest } from '@poolmaster/shared/db';
 import {
   ContestResultCount,
   RecordType,
-  CupContestCount,
+  CupName,
   CupStatus,
   CupTrophy,
   SummaryTile,
@@ -19,15 +19,15 @@ import {
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import type { ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
-import type { CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/service';
+import { squadChampionshipYearOf, type ChampionshipStandingView, type ChampionshipYearSummaryView, type ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
+import type { CrownedCupStandingsView, CupChampionsView, CupPlaceView, SquadCupView } from '../../../packages/core-api/src/modules/cups/service';
 import {
   HistoryService,
   HistorySquadNotFoundError,
   HistorySquadRequiredError,
 } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryChampionship, buildTrophyContest } from '../../support/in-memory-championship';
-import { seasonCupDefinition } from '../../support/in-memory-cups';
+import { InMemoryClosedYears, closeInMemoryYear } from '../../support/in-memory-closed-years';
 import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { buildLeague } from '../../factories';
 import { CUP_CONTESTS_PROFILE, STANDARD_PROFILE, scoringOn } from '../../support/points-profiles';
@@ -61,6 +61,14 @@ function finishedYears(finishes: InMemoryChampionship): number[] {
   return [...new Set(finishes.finalContests.map((row) => row.contest.championshipYear))].sort((left, right) => right - left);
 }
 
+/** A league with no cup. */
+const noCups = () => ({
+  listCrownedStandings: jest.fn().mockResolvedValue([]),
+  listCupChampions: jest.fn().mockResolvedValue([]),
+  listSquadCups: jest.fn().mockResolvedValue([]),
+  listSquadCupsOfYear: jest.fn().mockResolvedValue([]),
+});
+
 function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLameVisible?: boolean; scoring?: ChampionshipScoring } = {}) {
   const finishes = new InMemoryChampionship();
   const service = new HistoryService({
@@ -68,11 +76,11 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
     leagues: fakeLeagueRepo({ findById: jest.fn().mockResolvedValue(buildLeague({ id: LEAGUE, hallOfLameVisible })) }),
     squads: fakeSquadRepo({
       findById: jest.fn((id: string) => Promise.resolve([...SQUADS, squad('elsewhere', 'Elsewhere', 'league-2')].find((row) => row.id === id) ?? null)),
-      findByLeague: jest.fn().mockResolvedValue(SQUADS),
+      findAllOfLeague: jest.fn().mockResolvedValue(SQUADS),
     }),
-    championship: { scoringOf: jest.fn().mockResolvedValue(scoring), getAllYears: jest.fn().mockResolvedValue([]), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue([]) },
-    cups: { listLeagueSeasons: jest.fn().mockResolvedValue([]), listSeasonCups: jest.fn().mockResolvedValue([]) },
-    closedYears: finishes,
+    championship: { scoringOf: jest.fn().mockResolvedValue(scoring), getSquadYear: jest.fn(), getSquadYears: jest.fn().mockResolvedValue([]), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue([]) },
+    cups: noCups(),
+    closedYears: new InMemoryClosedYears(),
     now: () => HISTORY_NOW,
     contests: { findFinishedYearsByLeague: jest.fn(() => Promise.resolve(finishedYears(finishes))) },
   });
@@ -524,33 +532,27 @@ describe('HistoryService (#837)', () => {
   });
 });
 
-/** A Season Cup of `championshipYear`: its standings as [squad, position, points, trophy] and how many contests counted, on show once one has. */
-function cupView(
+/** A Season Cup of `championshipYear` as the cups service ranks it: its places as [squad, position, points, trophy] and how many contests counted, on show once one has. */
+function rankedCup(
   sportLeagueName: string,
   championshipYear: number,
   status: CupStatus,
   rows: Array<[Squad, number, number, CupTrophy | null]>,
   counted = 2,
-): CupView {
+): CrownedCupStandingsView {
   return {
     cup: {
       id: `cup-${sportLeagueName}-${championshipYear}`,
-      leagueId: LEAGUE,
       championshipYear,
       sportLeagueId: `sl-${sportLeagueName}`,
-      cupDefinitionId: seasonCupDefinition(`sl-${sportLeagueName}`).id,
+      sportLeagueName,
+      nameKind: CupName.SEASON,
+      properName: null,
       status,
-      crownedAt: status === CupStatus.CROWNED ? new Date(`${championshipYear}-12-01T00:00:00.000Z`) : null,
-      crownedPointsProfileId: null,
-      createdAt: new Date(`${championshipYear}-01-01T00:00:00.000Z`),
     },
-    definition: seasonCupDefinition(`sl-${sportLeagueName}`),
-    sportLeagueName,
     isShown: counted > 0,
-    isOver: status === CupStatus.CROWNED,
-    expectedCrowning: null,
-    isRecentlyCrowned: false,
-    standings: rows.map(([standingSquad, position, points, trophy]): CupStandingView => ({
+    contestsCounted: counted,
+    standings: rows.map(([standingSquad, position, points, trophy]): CupPlaceView => ({
       squad: standingSquad,
       position,
       tied: false,
@@ -560,32 +562,33 @@ function cupView(
       podiums: 0,
       contestsCounted: counted,
       movement: null,
-      pointsAfter: [],
       trophy,
-    })),
-    contests: Array.from({ length: counted }, () => ({
-      contest: {} as CupView['contests'][number]['contest'],
-      count: CupContestCount.COUNTED,
-      winners: [],
     })),
   };
 }
 
-describe('HistoryService summary (#837)', () => {
-  const NOW = new Date('2026-08-01T12:00:00.000Z');
+/** A cup's champions or leaders, as the cups service lists them for the summary. */
+const championsOf = ({ standings, ...cup }: CrownedCupStandingsView): CupChampionsView => ({
+  ...cup,
+  winners: standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad),
+});
 
-  function buildSummary(years: ChampionshipYearSummaryView[], cupsBySeason: Record<number, CupView[]>, closed: number[] = years.filter((row) => row.isOver).map((row) => row.year)) {
+/** One squad's row of a cup, as the cups service lists it. */
+const squadCupOf = ({ standings, ...cup }: CrownedCupStandingsView, squadId: string): SquadCupView => ({
+  ...cup,
+  squadCount: standings.length,
+  standing: standings.find((row) => row.squad.id === squadId) ?? null,
+});
+
+describe('HistoryService summary (#837)', () => {
+  function buildSummary(years: ChampionshipYearSummaryView[], cups: CrownedCupStandingsView[], closed: number[] = years.filter((row) => row.isOver).map((row) => row.year)) {
     return new HistoryService({
       finishes: new InMemoryChampionship(),
       leagues: fakeLeagueRepo(),
       squads: fakeSquadRepo(),
-      championship: { scoringOf: jest.fn().mockResolvedValue(scoringOn()), getAllYears: jest.fn(), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue(years) },
-      cups: {
-        listLeagueSeasons: jest.fn().mockResolvedValue(Object.keys(cupsBySeason).map(Number).sort((left, right) => right - left)
-          .map((championshipYear) => ({ championshipYear, cups: cupsBySeason[championshipYear] ?? [] }))),
-        listSeasonCups: jest.fn(),
-      },
-      closedYears: { findClosedYears: jest.fn().mockResolvedValue(closed.map((championshipYear) => ({ championshipYear, closedAt: NOW }))) },
+      championship: { scoringOf: jest.fn(), getSquadYear: jest.fn(), getSquadYears: jest.fn(), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue(years) },
+      cups: { ...noCups(), listCupChampions: jest.fn().mockResolvedValue(cups.map(championsOf)) },
+      closedYears: { findYearNumbers: jest.fn().mockResolvedValue(closed), findSquadPlaces: jest.fn() },
       now: () => HISTORY_NOW,
       contests: { findFinishedYearsByLeague: jest.fn().mockResolvedValue([]) },
     });
@@ -594,14 +597,12 @@ describe('HistoryService summary (#837)', () => {
   it('lists every year with a championship or a cup newest first, the current one so far, with champions and each cup on show\'s champions or leaders by sports league, leaving out a cup nothing has counted in', async () => {
     const service = buildSummary(
       [{ year: 2026, isOver: false, leaders: [EAGLES] }, { year: 2025, isOver: true, leaders: [EAGLES, BIRDIES] }],
-      {
-        2026: [cupView('PGA Tour', 2026, CupStatus.OPEN, [[BOGEYS, 1, 900, null], [EAGLES, 2, 800, null]])],
-        2025: [
-          cupView('NFL', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION], [EAGLES, 2, 1200, CupTrophy.RUNNER_UP]]),
-          cupView('LPGA Tour', 2025, CupStatus.OPEN, [[EAGLES, 1, 0, null], [BIRDIES, 1, 0, null]], 0),
-        ],
-        2024: [cupView('NFL', 2024, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]])],
-      },
+      [
+        rankedCup('PGA Tour', 2026, CupStatus.OPEN, [[BOGEYS, 1, 900, null], [EAGLES, 2, 800, null]]),
+        rankedCup('NFL', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION], [EAGLES, 2, 1200, CupTrophy.RUNNER_UP]]),
+        rankedCup('LPGA Tour', 2025, CupStatus.OPEN, [[EAGLES, 1, 0, null], [BIRDIES, 1, 0, null]], 0),
+        rankedCup('NFL', 2024, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]]),
+      ],
       // A year with only a cup in it is over once the league's year has closed.
       [2025, 2024],
     );
@@ -612,7 +613,7 @@ describe('HistoryService summary (#837)', () => {
       row.year,
       row.isOver,
       row.champions.map((champion) => champion.name),
-      row.cups.map((cup) => [cup.view.sportLeagueName, cup.contestsCounted, cup.winners.map((winner) => winner.name)]),
+      row.cups.map((cup) => [cup.cup.sportLeagueName, cup.contestsCounted, cup.winners.map((winner) => winner.name)]),
     ])).toEqual([
       [2026, false, ['Eagles'], [['PGA Tour', 2, ['Bogeys']]]],
       [2025, true, ['Birdies', 'Eagles'], [['NFL', 2, ['Birdies']]]],
@@ -627,13 +628,11 @@ describe('HistoryService summary (#837)', () => {
         { year: 2025, isOver: true, leaders: [EAGLES, BIRDIES] },
         { year: 2024, isOver: true, leaders: [EAGLES] },
       ],
-      {
-        2026: [cupView('PGA Tour', 2026, CupStatus.OPEN, [[BOGEYS, 1, 900, null]])],
-        2025: [
-          cupView('NFL', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION], [BOGEYS, 1, 1500, CupTrophy.CHAMPION]]),
-          cupView('PGA Tour', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]]),
-        ],
-      },
+      [
+        rankedCup('PGA Tour', 2026, CupStatus.OPEN, [[BOGEYS, 1, 900, null]]),
+        rankedCup('NFL', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION], [BOGEYS, 1, 1500, CupTrophy.CHAMPION]]),
+        rankedCup('PGA Tour', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]]),
+      ],
     );
 
     const { tiles } = await service.getSummary(LEAGUE);
@@ -645,7 +644,7 @@ describe('HistoryService summary (#837)', () => {
   });
 
   it('gives a league with no history no years and tiles at 0 naming nobody', async () => {
-    const summary = await buildSummary([], {}).getSummary(LEAGUE);
+    const summary = await buildSummary([], []).getSummary(LEAGUE);
 
     expect(summary.years).toEqual([]);
     expect(summary.tiles.map((tile) => [tile.tile, tile.count, tile.squads])).toEqual([
@@ -671,7 +670,7 @@ describe('HistoryService squad year (#872)', () => {
     };
   }
 
-  function buildSquadYear(standings: ChampionshipStandingView[], cups: CupView[], isOver = false) {
+  function buildSquadYear(standings: ChampionshipStandingView[], cups: CrownedCupStandingsView[], isOver = false) {
     const year: ChampionshipYearView = {
       leagueId: LEAGUE,
       year: 2026,
@@ -682,32 +681,33 @@ describe('HistoryService squad year (#872)', () => {
       standings,
       tiles: [],
     };
-    const getYear = jest.fn().mockResolvedValue(year);
-    const listSeasonCups = jest.fn().mockResolvedValue(cups);
+    const getSquadYear = jest.fn((_leagueId: string, of: Squad) => Promise.resolve(squadChampionshipYearOf(year, of.id)));
+    const listSquadCupsOfYear = jest.fn((_leagueId: string, of: Squad) => Promise.resolve(cups.map((cup) => squadCupOf(cup, of.id))));
     const service = new HistoryService({
       finishes: new InMemoryChampionship(),
       leagues: fakeLeagueRepo(),
       squads: fakeSquadRepo({
         findById: jest.fn((id: string) => Promise.resolve([...SQUADS, squad('elsewhere', 'Elsewhere', 'league-2')].find((row) => row.id === id) ?? null)),
+        findActiveOfLeague: jest.fn().mockResolvedValue(SQUADS),
       }),
-      championship: { scoringOf: jest.fn().mockResolvedValue(scoringOn()), getAllYears: jest.fn(), getYear, listYears: jest.fn() },
-      cups: { listLeagueSeasons: jest.fn(), listSeasonCups },
-      closedYears: new InMemoryChampionship(),
+      championship: { scoringOf: jest.fn(), getSquadYear, getSquadYears: jest.fn(), getYear: jest.fn().mockResolvedValue(year), listYears: jest.fn() },
+      cups: { ...noCups(), listSquadCupsOfYear, listCrownedStandings: jest.fn().mockResolvedValue(cups.filter((cup) => cup.cup.status === CupStatus.CROWNED)) },
+      closedYears: new InMemoryClosedYears(),
       now: () => HISTORY_NOW,
       contests: { findFinishedYearsByLeague: jest.fn().mockResolvedValue([]) },
     });
-    return { service, getYear, listSeasonCups };
+    return { service, getSquadYear, listSquadCupsOfYear };
   }
 
-  it('keeps the squad\'s own championship row with its place of N and points behind 1st, read from the same year the Championship tab reads', async () => {
-    const { service, getYear } = buildSquadYear(
+  it('keeps the squad\'s own championship row with its place of N and points behind 1st, asking for that squad\'s year alone', async () => {
+    const { service, getSquadYear } = buildSquadYear(
       [standing(EAGLES, 1, 2400, 1), standing(BIRDIES, 2, 1800, -1), standing(BOGEYS, 3, 900, 0)],
       [],
     );
 
     const view = await service.getSquadYear(LEAGUE, 'birdies', 2026);
 
-    expect(getYear).toHaveBeenCalledWith(LEAGUE, 2026);
+    expect(getSquadYear).toHaveBeenCalledWith(LEAGUE, BIRDIES, 2026);
     expect(view.championship).toMatchObject({
       cupName: 'Derek\'s Pool Cup',
       isOver: false,
@@ -719,20 +719,21 @@ describe('HistoryService squad year (#872)', () => {
     });
   });
 
-  it('lists only the cups of the season the squad has a row in, by sports league name, each with its counted contests', async () => {
-    const { service, listSeasonCups } = buildSquadYear(
+  it('lists only the cups of the season on show that the squad has a row in, in the cups\' own order, each with its counted contests', async () => {
+    const { service, listSquadCupsOfYear } = buildSquadYear(
       [standing(EAGLES, 1, 2400, null), standing(BIRDIES, 2, 1800, null)],
       [
-        cupView('PGA Tour', 2026, CupStatus.OPEN, [[EAGLES, 1, 900, null], [BIRDIES, 2, 800, null]], 3),
-        cupView('NFL', 2026, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]], 1),
-        cupView('NBA', 2026, CupStatus.OPEN, [[EAGLES, 1, 400, null]]),
+        rankedCup('NFL', 2026, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]], 1),
+        rankedCup('PGA Tour', 2026, CupStatus.OPEN, [[EAGLES, 1, 900, null], [BIRDIES, 2, 800, null]], 3),
+        rankedCup('LPGA Tour', 2026, CupStatus.OPEN, [[BIRDIES, 1, 0, null]], 0),
+        rankedCup('NBA', 2026, CupStatus.OPEN, [[EAGLES, 1, 400, null]]),
       ],
     );
 
     const view = await service.getSquadYear(LEAGUE, 'birdies', 2026);
 
-    expect(listSeasonCups).toHaveBeenCalledWith(LEAGUE, 2026);
-    expect(view.cups.map((cup) => [cup.view.sportLeagueName, cup.contestsCounted, cup.standing.position, cup.standing.trophy])).toEqual([
+    expect(listSquadCupsOfYear).toHaveBeenCalledWith(LEAGUE, BIRDIES, 2026);
+    expect(view.cups.map((cup) => [cup.cup.sportLeagueName, cup.contestsCounted, cup.standing.position, cup.standing.trophy])).toEqual([
       ['NFL', 1, 1, CupTrophy.CHAMPION],
       ['PGA Tour', 3, 2, null],
     ]);
@@ -750,6 +751,19 @@ describe('HistoryService squad year (#872)', () => {
   it('says whether the year is over on the squad\'s year itself, so a squad with no championship row still reads as final or so far', async () => {
     expect((await buildSquadYear([standing(EAGLES, 1, 2400, null)], [], true).service.getSquadYear(LEAGUE, 'bogeys', 2026)).isOver).toBe(true);
     expect((await buildSquadYear([standing(EAGLES, 1, 2400, null)], []).service.getSquadYear(LEAGUE, 'bogeys', 2026)).isOver).toBe(false);
+  });
+
+  it('gives every active squad\'s year in name order, each as the squad\'s own page shows it, for the year in review', async () => {
+    const { service } = buildSquadYear(
+      [standing(EAGLES, 1, 2400, null), standing(BIRDIES, 2, 1800, null)],
+      [rankedCup('NFL', 2026, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION], [EAGLES, 2, 1100, CupTrophy.RUNNER_UP]], 1)],
+      true,
+    );
+
+    const years = await service.getLeagueSquadYears(LEAGUE, 2026);
+
+    expect(years.map((year) => year.squad.name)).toEqual(['Birdies', 'Bogeys', 'Eagles']);
+    for (const year of years) expect(year).toEqual(await service.getSquadYear(LEAGUE, year.squad.id, 2026));
   });
 
   it('refuses a squad of another league with SQUAD_NOT_FOUND', async () => {
@@ -775,12 +789,16 @@ describe('HistoryService squad history (#872)', () => {
     };
   }
 
-  function buildHistory(years: Record<number, { isOver: boolean; standings: ChampionshipStandingView[]; cups: CupView[] }>, finishRows: SettledContestSquadFinish[] = []) {
+  function buildHistory(years: Record<number, { isOver: boolean; standings: ChampionshipStandingView[]; cups: CrownedCupStandingsView[] }>, finishRows: SettledContestSquadFinish[] = []) {
     const finishes = new InMemoryChampionship();
     finishes.finishes.push(...finishRows);
     const byYear = new Map(Object.entries(years).map(([year, row]) => [Number(year), row]));
     const yearNumbers = [...byYear.keys()].sort((left, right) => right - left);
-    for (const year of yearNumbers) if (byYear.get(year)?.isOver === true) finishes.closedYears.add(year);
+    const closedYears = new InMemoryClosedYears();
+    for (const championshipYear of yearNumbers) {
+      if (byYear.get(championshipYear)?.isOver === true) closeInMemoryYear(closedYears, finishes, { leagueId: LEAGUE, championshipYear }, { squads: SQUADS });
+    }
+    const cups = yearNumbers.flatMap((year) => byYear.get(year)?.cups ?? []);
     return new HistoryService({
       finishes,
       leagues: fakeLeagueRepo(),
@@ -788,10 +806,11 @@ describe('HistoryService squad history (#872)', () => {
         findById: jest.fn((id: string) => Promise.resolve([...SQUADS, squad('elsewhere', 'Elsewhere', 'league-2')].find((row) => row.id === id) ?? null)),
       }),
       championship: {
-        scoringOf: jest.fn().mockResolvedValue(scoringOn()),
-        getAllYears: jest.fn((_leagueId: string, alsoYears: readonly number[]): Promise<ChampionshipYearView[]> => Promise.resolve(yearNumbers
+        scoringOf: jest.fn(),
+        getSquadYear: jest.fn(),
+        getSquadYears: jest.fn((_leagueId: string, of: Squad, alsoYears: readonly number[]) => Promise.resolve(yearNumbers
           .filter((year) => (byYear.get(year)?.standings.length ?? 0) > 0 || alsoYears.includes(year))
-          .map((year) => ({
+          .map((year) => squadChampionshipYearOf({
             leagueId: LEAGUE,
             year,
             cupName: 'Derek\'s Pool Cup',
@@ -800,17 +819,12 @@ describe('HistoryService squad history (#872)', () => {
             contestsToGo: 0,
             standings: byYear.get(year)?.standings ?? [],
             tiles: [],
-          })))),
+          }, of.id)))),
         getYear: jest.fn(),
         listYears: jest.fn(),
       },
-      cups: {
-        listLeagueSeasons: jest.fn().mockResolvedValue(yearNumbers
-          .filter((year) => (byYear.get(year)?.cups.length ?? 0) > 0)
-          .map((championshipYear) => ({ championshipYear, cups: byYear.get(championshipYear)?.cups ?? [] }))),
-        listSeasonCups: jest.fn(),
-      },
-      closedYears: finishes,
+      cups: { ...noCups(), listSquadCups: jest.fn((_leagueId: string, of: Squad) => Promise.resolve(cups.map((cup) => squadCupOf(cup, of.id)))) },
+      closedYears,
       now: () => HISTORY_NOW,
       contests: { findFinishedYearsByLeague: jest.fn().mockResolvedValue([]) },
     });
@@ -823,9 +837,9 @@ describe('HistoryService squad history (#872)', () => {
         isOver: true,
         standings: [standingRow(BIRDIES, 1, 2000), standingRow(EAGLES, 2, 1500)],
         cups: [
-          cupView('PGA Tour', 2025, CupStatus.CROWNED, [[EAGLES, 1, 1200, CupTrophy.CHAMPION]]),
-          cupView('NFL', 2025, CupStatus.CROWNED, [[EAGLES, 3, 400, CupTrophy.THIRD]]),
-          cupView('NBA', 2025, CupStatus.OPEN, [[EAGLES, 1, 800, null]]),
+          rankedCup('NBA', 2025, CupStatus.OPEN, [[EAGLES, 1, 800, null]]),
+          rankedCup('NFL', 2025, CupStatus.CROWNED, [[EAGLES, 3, 400, CupTrophy.THIRD]]),
+          rankedCup('PGA Tour', 2025, CupStatus.CROWNED, [[EAGLES, 1, 1200, CupTrophy.CHAMPION]]),
         ],
       },
       2024: { isOver: true, standings: [standingRow(EAGLES, 4, 300)], cups: [] },

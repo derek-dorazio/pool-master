@@ -41,11 +41,12 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     });
   }
 
-  async findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>> {
+  async findCupContestIds(leagueId: string, championshipYears: readonly number[]): Promise<Set<string>> {
+    if (championshipYears.length === 0) return new Set();
     // A contest is a cup contest when one of the league's cups on its Season counts it (#2036):
     // `contestCountsInCup` over the cup's definition, the one counting rule.
     const rows = await this.prisma.contest.findMany({
-      where: { leagueId, ...(championshipYear === null ? {} : { championshipYear }), sportLeagueSeason: { cups: { some: { leagueId } } } },
+      where: { leagueId, championshipYear: { in: [...championshipYears] }, sportLeagueSeason: { cups: { some: { leagueId } } } },
       select: {
         id: true,
         contestType: true,
@@ -88,6 +89,15 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map(settledFinishOf);
   }
 
+  async findOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<SettledContestSquadFinish[]> {
+    const rows = await this.prisma.contestSquadFinish.findMany({
+      where: { leagueId, championshipYear: { notIn: [...closedYears] } },
+      orderBy: [...SETTLED_ORDER],
+      select: FINISH_SELECT,
+    });
+    return rows.map(settledFinishOf);
+  }
+
   async findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]> {
     const rows = await this.prisma.contestSquadFinish.findMany({
       where: { leagueId, championshipYear, ...(settledSince === undefined ? {} : { contest: { settledAt: { gte: settledSince } } }) },
@@ -97,8 +107,8 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map(settledFinishOf);
   }
 
-  async findSquadPlaces(leagueId: string, squadId: string): Promise<number[]> {
-    const rows = await this.prisma.contestSquadFinish.findMany({ where: { squadId, leagueId }, select: { place: true } });
+  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
+    const rows = await this.prisma.contestSquadFinish.findMany({ where: { squadId, leagueId, championshipYear: { notIn: [...closedYears] } }, select: { place: true } });
     return rows.map((row) => row.place);
   }
 

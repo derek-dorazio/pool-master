@@ -637,8 +637,8 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('SquadRepository.findByLeague', () => {
-      it('answers the league\'s active squads oldest first, and its inactive ones too when asked', async () => {
+    describe('SquadRepository.findActiveOfLeague and SquadRepository.findAllOfLeague', () => {
+      it('answers the league\'s active squads oldest first, and with every squad its inactive ones too, none of another league', async () => {
         const w = world();
         const home = await league(w);
         const owner = await user(w);
@@ -648,8 +648,8 @@ describeRepositoryContract<LeaguePeople>(
         await tick();
         const second = await squad(w, home, owner);
         await squad(w, await league(w), owner);
-        expect(ids(await w.squads.findByLeague(home.id))).toEqual([first.id, second.id]);
-        expect(ids(await w.squads.findByLeague(home.id, true))).toEqual([first.id, retired.id, second.id]);
+        expect(ids(await w.squads.findActiveOfLeague(home.id))).toEqual([first.id, second.id]);
+        expect(ids(await w.squads.findAllOfLeague(home.id))).toEqual([first.id, retired.id, second.id]);
       });
     });
 

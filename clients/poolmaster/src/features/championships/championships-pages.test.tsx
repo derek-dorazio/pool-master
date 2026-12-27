@@ -140,7 +140,7 @@ const NFL_CUP = buildCup({
   ],
 });
 
-/** The NFL cup once crowned: the viewer's Casey Crushers champions, Birdie Bandits runners-up. */
+/** The NFL cup once crowned: the viewer's Casey Crushers champions, Birdie Bandits runners-up. One contest it counted has since been deleted. */
 const CROWNED_NFL_CUP = buildCup({
   ...NFL_CUP,
   status: 'CROWNED',
@@ -149,7 +149,7 @@ const CROWNED_NFL_CUP = buildCup({
     buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000], trophy: 'CHAMPION' }),
     buildCupStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 2, displayPosition: '2', points: 1600, pointsAfter: [800, 1600], trophy: 'RUNNER_UP' }),
   ],
-  contests: [...NFL_CUP.contests, buildCupContest({ contestId: 'nfl-3', name: 'Pro Bowl Picks', count: 'AFTER_CROWNING' })],
+  contests: [...NFL_CUP.contests, buildCupContest({ id: 'saved-pro-bowl', contestId: null, name: 'Pro Bowl Picks', winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] })],
 });
 
 /** Last season's PGA Tour cup: every contest final, not yet crowned. */
@@ -818,7 +818,18 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('points-race-summary')).toHaveTextContent(/^NFL · Crowned /);
     expect(screen.getByText('Champion')).toBeInTheDocument();
     expect(screen.queryByText('Next to count')).not.toBeInTheDocument();
-    expect(screen.getByTestId('cup-contest-nfl-3')).toHaveTextContent('After crowning');
+  });
+
+  it('keeps a crowned cup\'s contest that has since been deleted by its saved name and winner, opening nothing', async () => {
+    primeViewer([CROWNED_NFL_CUP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
+
+    const deleted = await screen.findByTestId('cup-contest-saved-pro-bowl');
+    expect(deleted).toHaveTextContent('Pro Bowl Picks');
+    expect(deleted).toHaveTextContent('Won by Casey Crushers');
+    expect(deleted).not.toHaveAttribute('href');
+    expect(screen.getByTestId('cup-contest-nfl-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/nfl-1');
   });
 
   it('says a cup whose season is over is crowning now, with its finishing leader, no movement, no next contest and no podium yet', async () => {
@@ -862,9 +873,9 @@ describe('Championships › a squad\'s cup points', () => {
         squadName: 'Casey Crushers',
         points: 1650,
         contests: [
-          { contestId: 'contest-1', name: 'Masters Tiers', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
-          { contestId: 'contest-2', name: 'PGA Championship Budget', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
-          { contestId: 'contest-5', name: 'Skipped Open', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
+          { id: 'contest-1', contestId: 'contest-1', name: 'Masters Tiers', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
+          { id: 'contest-2', contestId: 'contest-2', name: 'PGA Championship Budget', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
+          { id: 'saved-5', contestId: null, name: 'Skipped Open', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
         ],
       },
     }));
@@ -879,7 +890,9 @@ describe('Championships › a squad\'s cup points', () => {
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).not.toHaveTextContent('x1.5');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
-    expect(screen.getByTestId('cup-squad-contest-contest-5')).toHaveTextContent('No entry');
+    expect(screen.getByTestId('cup-squad-contest-saved-5')).toHaveTextContent('No entry');
+    // The contest is gone, so its row opens nothing.
+    expect(screen.getByTestId('cup-squad-contest-saved-5')).not.toHaveAttribute('href');
     // Each is the shared contest row: when it finished, and the squad's points on the right.
     expect(screen.getByTestId('cup-squad-contest-contest-2-date')).toHaveTextContent('Finished');
     expect(screen.getByTestId('cup-squad-contest-contest-2-trailing')).toHaveTextContent('65 pts');
