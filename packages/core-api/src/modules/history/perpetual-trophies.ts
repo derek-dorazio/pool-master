@@ -4,14 +4,11 @@
  * completed contests and its finishes, worked out on read and never stored (Derek 12-02: no trophy
  * table, the contests are the record).
  *
- * The key is typed ids, never a built string: a ONE_SLOT contest's trophy is its template and the
- * slot definitions it covers (the Masters tiered and the Memorial tiered are two trophies); an
- * ALL_LISTED or FROM_SLOT contest's is its template alone (a playoff bracket, a season-long pool).
- * A squares contest has none: it names no winner in History (Derek 12-03, #2022).
+ * A trophy's key is `trophyKeyOf`'s (shared domain), the one computation the year close saves.
  */
 
 import type { TrophyContest } from '@poolmaster/shared/db';
-import { ContestType, TemplateCoverageMode, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { trophyKeyOf, type ContestType, type SettledContestSquadFinish, type TrophyKey } from '@poolmaster/shared/domain';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 
 export interface PerpetualPlate {
@@ -50,18 +47,6 @@ export interface PerpetualTrophy {
 }
 
 /**
- * The trophy a contest is a run of, or null for none. A ONE_SLOT contest gives one only when every
- * slot it covers awards a trophy (`awardsTrophy`: a tournament or a final, never a week or an early
- * round); a bracket or a season-long pool always does. A squares contest never does.
- */
-export function trophyKeyOf(contest: Pick<TrophyContest, 'templateId' | 'coverageMode' | 'slotDefinitions' | 'contestType'>): { templateId: string; slotDefinitionIds: string[] } | null {
-  if (contest.contestType === ContestType.SQUARES) return null;
-  if (contest.coverageMode !== TemplateCoverageMode.ONE_SLOT) return { templateId: contest.templateId, slotDefinitionIds: [] };
-  if (contest.slotDefinitions.length === 0 || !contest.slotDefinitions.every((definition) => definition.awardsTrophy)) return null;
-  return { templateId: contest.templateId, slotDefinitionIds: contest.slotDefinitions.map((definition) => definition.id).sort() };
-}
-
-/**
  * The league's perpetual trophies, in sports league and name order. A trophy shows from its first
  * Season. A plate's winners are its contests' 1st place squads.
  */
@@ -72,7 +57,7 @@ export function buildPerpetualTrophies(contests: readonly TrophyContest[], finis
   }
   const winnersOf = (contest: TrophyContest): string[] => winners.get(contest.id) ?? [];
 
-  const byTrophy = new Map<string, { key: NonNullable<ReturnType<typeof trophyKeyOf>>; runs: TrophyContest[] }>();
+  const byTrophy = new Map<string, { key: TrophyKey; runs: TrophyContest[] }>();
   for (const contest of contests) {
     const key = trophyKeyOf(contest);
     if (key === null) continue;

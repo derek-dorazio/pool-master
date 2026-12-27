@@ -10,8 +10,10 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
+  CrownedCupContestRecord,
   CupContest,
   CupContestFinish,
+  CupCrowningRecord,
   CupRepository,
   CupSeason,
   CupSeasonSlot,
@@ -177,11 +179,11 @@ export interface CupProjectionView {
   standings: CupProjectedStandingView[];
 }
 
-/** What crowning a due cup writes: its frozen standings and the points profile they were scored on. */
-export interface CupCrowning {
-  pointsProfileId: string;
-  standings: CupStanding[];
-}
+/**
+ * What crowning a due cup writes: its frozen standings, the points profile they were scored on,
+ * and its own record of each final contest it counts with each squad's points in it (#3971).
+ */
+export type CupCrowning = Omit<CupCrowningRecord, 'crownedAt'>;
 
 /**
  * What holds a cup from crowning once every slot it covers has finished (#2036): the counted
@@ -374,7 +376,9 @@ export class CupService {
    * What crowning the cup would write, when it is due: it is open, every slot it covers has
    * finished (a cancelled slot counts as finished) and every contest it counts is final. Its
    * standings score on the league's points profile as it stands, which the crowning freezes; 1st,
-   * 2nd and 3rd with points take the trophies (ties share). Null while it is not due.
+   * 2nd and 3rd with points take the trophies (ties share). With them, the cup's own record of
+   * each contest it counts and each squad's points in it (#3971), which a crowned cup's pages read
+   * in place of the contests. Null while it is not due.
    */
   async crowningOf(cup: Cup): Promise<CupCrowning | null> {
     if (cup.status !== CupStatus.OPEN) return null;
@@ -399,7 +403,20 @@ export class CupService {
         contestsCounted: row.contestsCounted,
         trophy: trophyForPlace(row.position, row.points),
       }));
-    return { pointsProfileId: season.profile.id, standings };
+    // Every contest the cup counts is final here, so each is in the record, in the order they went
+    // final; one nobody placed in has no finishes.
+    const contests = [...season.settled.values()]
+      .sort((left, right) => (left.contest.completedAt?.getTime() ?? 0) - (right.contest.completedAt?.getTime() ?? 0) || left.contest.id.localeCompare(right.contest.id))
+      .map(({ contest, finishes }): CrownedCupContestRecord => ({
+        contestId: contest.id,
+        contestName: contest.name,
+        contestType: contest.contestType,
+        firstEventStartsAt: contest.firstEventStartsAt,
+        endedAt: contest.completedAt,
+        rankedEntryCount: finishes.at(0)?.rankedEntryCount ?? 0,
+        finishes: finishes.map((finish) => ({ squadId: finish.squadId, place: finish.place, tiedCount: finish.tiedCount, points: pointsOf(season.profile, finish) })),
+      }));
+    return { pointsProfileId: season.profile.id, standings, contests };
   }
 
   /**

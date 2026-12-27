@@ -22,7 +22,6 @@ export type Owner =
   | 'auth'
   | 'billing'
   | 'championship'
-  | 'contestManagement'
   | 'contests'
   | 'cups'
   | 'email'
@@ -169,23 +168,26 @@ type ModelOwners = EveryModelOnce<{
   PlatformScoringProfile: 'profiles';
   PlatformScoringProfileWeight: 'profiles';
 
-  // A contest's rules and scoring, and the setups (templates) a contest starts from.
-  ContestConfiguration: 'contestManagement';
-  ContestConfigTemplate: 'contestManagement';
-  ContestConfigTemplateSlot: 'contestManagement';
-  ContestRulesConfiguration: 'contestManagement';
-  ContestRulesTierPicks: 'contestManagement';
-  ContestRulesBudgetPick: 'contestManagement';
-  ContestRulesRandomDraw: 'contestManagement';
-  ContestRulesPickEm: 'contestManagement';
-  ContestRulesSurvivor: 'contestManagement';
-  ContestRulesSquares: 'contestManagement';
-  ContestScoringConfiguration: 'contestManagement';
-  ContestScoringStrokesToPar: 'contestManagement';
-  ContestScoringFinishPoints: 'contestManagement';
-  ContestScoringFinishPlacePoints: 'contestManagement';
-  ContestScoringGamePoints: 'contestManagement';
-  ContestScoringTiebreaker: 'contestManagement';
+  // A contest's rules and scoring, and the setups (templates) a contest starts from. One owner with
+  // the contest (#3975 ruling, #4020): a rules or scoring row hangs from either a template or a
+  // contest's configuration, and each is always written with them, all or none. The contest
+  // management module owns no table; its services are built from this owner's readers and writers.
+  ContestConfiguration: 'contests';
+  ContestConfigTemplate: 'contests';
+  ContestConfigTemplateSlot: 'contests';
+  ContestRulesConfiguration: 'contests';
+  ContestRulesTierPicks: 'contests';
+  ContestRulesBudgetPick: 'contests';
+  ContestRulesRandomDraw: 'contests';
+  ContestRulesPickEm: 'contests';
+  ContestRulesSurvivor: 'contests';
+  ContestRulesSquares: 'contests';
+  ContestScoringConfiguration: 'contests';
+  ContestScoringStrokesToPar: 'contests';
+  ContestScoringFinishPoints: 'contests';
+  ContestScoringFinishPlacePoints: 'contests';
+  ContestScoringGamePoints: 'contests';
+  ContestScoringTiebreaker: 'contests';
 
   // A contest, the slots it covers, its entries, their picks and their standings.
   Contest: 'contests';
@@ -215,10 +217,15 @@ type ModelOwners = EveryModelOnce<{
   SportLeagueCupDefinitionContestType: 'cups';
   Cup: 'cups';
   CupStanding: 'cups';
+  CupContest: 'cups';
+  CupStandingContest: 'cups';
   ContestSquadFinish: 'championship';
   ChampionshipYear: 'championship';
   LeagueChampionshipYear: 'championship';
   LeagueChampionshipYearStanding: 'championship';
+  LeagueChampionshipYearContest: 'championship';
+  LeagueChampionshipYearContestTrophySlot: 'championship';
+  LeagueChampionshipYearContestFinish: 'championship';
 
   // Public event pages and what each offers.
   EventPage: 'eventPages';
@@ -258,13 +265,17 @@ type ModelsOf<O extends Owner> = { [Model in Prisma.ModelName]: ModelOwners[Mode
  * another owner's table (`this.prisma.contest` in an events adapter) does not compile; that fact is
  * asked of its owner by id, and the two answers are joined in the service.
  *
- * The app's full client is assignable to it with no cast, so the composition root passes the one
- * client to every owner's builder.
+ * The composition root makes it from the one repository client (`clientFor` in
+ * `composition/owners.ts`, the hold's one cast) and passes it to the owner's builder.
  *
- * Don't use for: stopping what reaches another owner's table through a relation of an owned
- * model. Prisma's types still allow a nested `select`, `include` or `_count`, a nested write
- * (`data: { relation: { update } }`) and a relation call (`findUnique(…).relation()`); those are
- * held by the port's return type (other owners' ids, never their rows) and by review. Nor does it
- * stop an adapter still built on the whole `RepositoryClient` from querying this owner's tables.
+ * A write's data is narrowed the same way (#4020): a relation field that leads to another owner's
+ * model is `never`, so a nested create, connect, update or delete of another owner's row does not
+ * compile. A foreign key id, and a nested write of the owner's own rows, do.
+ *
+ * Don't use for: stopping a read of another owner's table through a relation of an owned model.
+ * Prisma's types still allow a nested `select`, `include` or `_count` and a relation call
+ * (`findUnique(…).relation()`); those are held by the port's return type (other owners' ids,
+ * never their rows) and by review. Nor does it stop an adapter still built on the whole
+ * `RepositoryClient` from querying this owner's tables.
  */
 export type ClientFor<O extends Owner> = OwnedClient<ModelsOf<O>>;
