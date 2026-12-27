@@ -203,6 +203,7 @@ export type {
   ValuedSlot,
   SportEventParticipantView,
   FieldReadEvent,
+  SportEventAtProviderId,
   SportEventLink,
   CoveredProviderEvent,
   SportEventProviderSummary,
