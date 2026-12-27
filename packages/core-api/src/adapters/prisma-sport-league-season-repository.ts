@@ -32,12 +32,14 @@ import type {
   NextSeasonFacts,
   SeasonProviderIdAdd,
   SeasonProviderIdAddOutcome,
+  SeasonNamedAtProvider,
+  SeasonProviderIdRow,
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
-import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
+import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT, syncingFrom } from './prisma-sync-provider';
 import { EventGrouping, SlotKind, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, type SportLeagueSeason, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
@@ -385,6 +387,20 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       providerSeasonIdThere: ids.find((row) => row.sportLeagueSeasonId === sportLeagueSeasonId)?.providerSeasonId ?? null,
       holderName: ids.find((row) => row.providerSeasonId === providerSeasonId)?.season.name ?? null,
     };
+  }
+
+  async findNamedAtProviderLeague(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<SeasonNamedAtProvider[]> {
+    return this.prisma.sportLeagueSeasonProviderMapping.findMany({
+      where: { providerSeasonId, sportLeagueProviderMapping: syncingFrom(providerLeagueId, kind) },
+      select: { sportLeagueId: true, sportLeagueSeasonId: true },
+      orderBy: { sportLeagueSeasonId: 'asc' },
+    });
+  }
+
+  async addMissingProviderIds(sportLeagueId: string, rows: readonly SeasonProviderIdRow[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const { count } = await this.prisma.sportLeagueSeasonProviderMapping.createMany({ data: rows.map((row) => ({ ...row, sportLeagueId })), skipDuplicates: true });
+    return count;
   }
 
   async addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome> {

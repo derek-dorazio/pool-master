@@ -102,7 +102,7 @@ import type {
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface EventPorts {
   readonly adminOverrides: AdminOverrideRepository;
-  readonly backgroundJobs: BackgroundJobRepository;
+  readonly backgroundJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   readonly bracketSeats: BracketSeatRepository;
   /** Whether an event's, a slot's or a Season's championship year takes no change any more (#4017). */
   readonly championshipYears: ChampionshipYearFrozenRead;
@@ -133,7 +133,7 @@ export interface EventPorts {
   /** The providers' owner's answer of how many teams a provider league's poll ranks, for the provider switch gate. */
   readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
   readonly providerRemap: ProviderRemapRepository;
-  readonly providerSyncFindings: ProviderSyncFindingRepository;
+  readonly providerSyncFindings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   readonly slotStatuses: SlotStatusRepository;
   readonly slotTiebreakers: SlotTiebreakerRepository;
   readonly scopeLocks: ScopeLocks;

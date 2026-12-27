@@ -5,6 +5,7 @@
  */
 
 import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
+import type { LeagueMappingDefinitions } from './provider-definition-mapping-ports';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   EventPageNextSlot,
@@ -272,6 +273,28 @@ export interface SportLeagueRepository {
    */
   findAddresses(ids: readonly string[]): Promise<Map<string, SportLeagueAddress>>;
   /**
+   * The provider mappings to this provider league that some league's sync of `kind` reads (#3288),
+   * by mapping id; empty when no league syncs the kind from it.
+   * Called by: `ProviderDocumentService`, which asks the events' owner for the events they read.
+   * Don't use for: one league's own mappings (`findMappingDefinitions`).
+   */
+  findMappingIdsSyncing(providerLeagueId: string, kind: ProviderSyncKind): Promise<string[]>;
+  /**
+   * The league's definitions of each kind a provider's values are mapped to, its Seasons' ids, and
+   * the mappings its syncs read, each with its provider (#3282); null for no such league.
+   * Called by: `ProviderIdentityMappingService`, which asks the events' and participants' owners
+   * for the league's events, Games and participants.
+   *
+   * Cases:
+   * - league-syncing: a league that syncs from a provider mapping, answered with its provider's name and whether it names our keys
+   * - league-split: a league whose syncs read mappings of two providers, answered with each once
+   * - league-not-syncing: a league with no selected provider mapping
+   * - league-unknown: no such league
+   *
+   * Don't use for: the league's settings (`findById`) or the feed a sync calls (`findFeedSource`).
+   */
+  findMappingDefinitions(sportLeagueId: string): Promise<LeagueMappingDefinitions | null>;
+  /**
    * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
    * it first, so nothing can start using it between the count and the delete. Every league that
    * muted its event emails forgets it. Returns what uses it, counted under the lock: all zero means it was deleted. Null when no
@@ -495,6 +518,44 @@ export interface SportEventAutoReleaseCandidate {
 
 /** One of a sport league's events a provider names by one of its ids (#3974): its id and its status now. */
 export type SportEventAtProviderId = { id: string; status: SportEventStatus };
+
+/**
+ * How a provider league's event-scoped document names events (#3282): by its events read id, at the
+ * mappings whose sync of `kind` reads it, and the Seasons those mappings name by the same id.
+ */
+export interface SportEventReadBy {
+  sportLeagueProviderMappingIds: readonly string[];
+  kind: ProviderSyncKind;
+  eventReadId: string;
+  sportLeagueSeasonIds: readonly string[];
+}
+
+/** An event and the sport league it is of. */
+export interface SportEventOfLeague {
+  id: string;
+  sportLeagueId: string;
+}
+
+/** An event's id at a provider, to add where the event has none there (#3288). */
+export interface SportEventProviderIdRow {
+  sportEventId: string;
+  providerId: string;
+  sportLeagueProviderMappingId: string;
+  externalId: string;
+}
+
+/** A Season a provider league names by an id, with its league (#3282). */
+export interface SeasonNamedAtProvider {
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+}
+
+/** A Season's id at a provider mapping, to add where the Season has none there (#3288). */
+export interface SeasonProviderIdRow {
+  sportLeagueSeasonId: string;
+  sportLeagueProviderMappingId: string;
+  providerSeasonId: string;
+}
 /**
  * An event's identity and what names it, read without the rest of the row: `providerId` is the
  * code of its league's sync provider when that provider has an id for it, else null (#2004).
@@ -597,6 +658,39 @@ export interface SportEventRepository {
    * Don't use for: the events sync's matching, which needs each whole event (`findByProviderRefs`).
    */
   findIdsAtProviderId(providerCode: ProviderCode, sportLeagueId: string, externalId: string): Promise<SportEventAtProviderId[]>;
+  /**
+   * The ids of every event of the sport league, test events included, in one read.
+   * Called by: `ActivityService`, whose league scope takes the jobs on any of its events.
+   * Don't use for: how many events a league has (`countBySportLeagues`); the events themselves.
+   */
+  findIdsOfSportLeague(sportLeagueId: string): Promise<string[]>;
+  /**
+   * The ids of the league's events that its events provider names by an id of their own, by id: at
+   * a provider naming our keys such an event is read by its own id. A Season slate's events have
+   * none, and are read by their Season's id there (#2338). Real events only (#3290): a test event
+   * takes its ids from the load of its document alone, and one made by hand holds none.
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: every event of a league (`findIdsOfSportLeague`).
+   */
+  findIdsNamedByEventsProvider(sportLeagueId: string): Promise<string[]>;
+  /**
+   * The events an event-scoped provider document is for (#3288), each its id and league only, by
+   * id: the event a mapping names by the read id, and every event of the Seasons named that has no
+   * id of its own at those mappings (an event found by its Season slots is read by its Season's id,
+   * `feedEventIdOf`). Only events a sync of the kind may write (`syncMayWrite`). Two reads at most,
+   * bounded by one Season's events.
+   * Called by: `ProviderDocumentService`, for the syncs a FIELD or SCORES document starts.
+   * Don't use for: one league's events by a provider's id (`findIdsAtProviderId`).
+   */
+  findReadBy(read: SportEventReadBy): Promise<SportEventOfLeague[]>;
+  /**
+   * Adds each of these ids where the event holds none at the provider yet, in one write, and
+   * answers how many it added: one held there already (its own, from its own load) is left as it is.
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: the ids of an event being made (`createMany`) or a provider switch's
+   * (`ProviderRemapRepository.writeGameMappings`).
+   */
+  addMissingProviderIds(rows: readonly SportEventProviderIdRow[]): Promise<number>;
   /**
    * Deletes these events' ids at a provider, in one write (#2338): an event a Season slate reaches by
    * its slots is found by Season and slot, so any id it still holds there (an older slate's, a week's)
@@ -2140,6 +2234,20 @@ export interface SportLeagueSeasonRepository {
   findSeasonProviderIdFacts(input: SeasonProviderIdLookup): Promise<SeasonProviderIdFacts | null>;
   /** Writes a Season's id at one of the league's provider mappings (#2596), once. */
   addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome>;
+  /**
+   * The Seasons the provider league names `providerSeasonId`, of leagues whose sync of `kind` reads
+   * a mapping to it (#3288), by Season id; empty when no syncing league has that Season id. One read.
+   * Called by: `ProviderDocumentService`, for the Seasons a document is for.
+   * Don't use for: one league's Season by our id (`findSeasonForSync`).
+   */
+  findNamedAtProviderLeague(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<SeasonNamedAtProvider[]>;
+  /**
+   * Adds each of these of the league's Seasons' ids where the Season has none at the mapping yet,
+   * in one write, and answers how many it added: an id a root admin gave it there stays.
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: a root admin's id for one Season, which is checked first (`addSeasonProviderId`).
+   */
+  addMissingProviderIds(sportLeagueId: string, rows: readonly SeasonProviderIdRow[]): Promise<number>;
   /** Points each league named at its new current Season, in one transaction. */
   setCurrentSeasons(changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>): Promise<void>;
   /**

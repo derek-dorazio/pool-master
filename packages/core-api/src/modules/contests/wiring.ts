@@ -16,7 +16,6 @@ import { ContestService, type ComputedLeaderboard, type ContestServiceDeps } fro
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards, readLeaderboardCacheMaxStaleMs } from './leaderboard-cache';
 import type { DomainEvents } from '../domain-events';
 import type {
-  BackgroundJobRepository,
   BracketSeatRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
@@ -46,7 +45,6 @@ import type {
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface ContestPorts {
-  readonly backgroundJobs: BackgroundJobRepository;
   readonly bracketSeats: BracketSeatRepository;
   /** Whether a contest's championship year takes no change any more (#4017): asked by its Re-settle. */
   readonly championshipYears: ChampionshipYearFrozenRead;

@@ -15,7 +15,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaSportLeagueParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaSportLeagueParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -25,12 +25,11 @@ import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/
 import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { asWriteRouteCalls, asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
+import { asWriteRouteCalls, asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf, integrationOwners } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { expectAtMostStatements, expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
@@ -48,7 +47,6 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { applyAdminOverrideSyncEffects } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { Prisma } from '@prisma/client';
 import { adminOverrideSubjectKeyOf, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, FindingsRowSource, type AdminOverrideKey, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -56,7 +54,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart, withTestJobStart, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
@@ -259,7 +257,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return asJobUnit(() => withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null })));
+  return asJobUnit(() => withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null })));
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -643,7 +641,7 @@ describe('game scores from a provider', () => {
     it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfEventMatches resolves the event\'s open findings at the Provider about the matches given, leaving another match\'s and another event\'s', async () => {
       const one = await seriesBracket();
       const other = await seriesBracket();
-      const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
+      const findings = asWriteRouteCalls(integrationOwners().ingestion.providerSyncFindings);
       const [secondId, otherId] = [
         expectDefined((await one.matches.findBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id,
         other.semifinalId,
@@ -746,7 +744,7 @@ describe('game scores from a provider', () => {
       const one = await playedThrough();
       // A league of its own, so its provider game ids are not the first bracket's.
       const other = await playedThrough(`Refused Final League ${randomUUID().slice(0, 8)}`);
-      const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
+      const findings = asWriteRouteCalls(integrationOwners().ingestion.providerSyncFindings);
       const secondId = expectDefined((await one.matches.findBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id;
       const raiseOn = (sportLeagueId: string, sportEventId: string, sportEventRoundMatchId: string | null) => ({
         kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId, sportEventRoundMatchId,
@@ -1781,11 +1779,11 @@ describe('period scores from the feed (#2476)', () => {
       const first = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId, providerLeague: { provider: { code: PROVIDER } } }, select: { id: true } });
       await selectSyncProvider(prisma, sportLeagueId, first.id, [ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES]);
       // A warning the old provider raised for the league: a switch away from it closes it.
-      await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{
+      await integrationOwners().ingestion.providerSyncFindings.raise([{
         kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: PROVIDER_ROW_ID, providerValue: 'unknown-team', providerValueName: null,
       }], new Date());
       // The second provider: the push provider, read as the app reads it, with a basketball league the league is mapped to, its teams and Game 1 under its own ids.
-      for (const provider of buildProviderAdapters(new PrismaProviderDocumentRepository(getAppPrisma()), {})) if (provider.providerCode === ProviderCode.POOLMASTER) getProviderRegistry().register(provider);
+      for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, {})) if (provider.providerCode === ProviderCode.POOLMASTER) getProviderRegistry().register(provider);
       const second = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
       const code = `switch-${randomUUID().slice(0, 12)}`;
       const added = await getApp().inject({ method: 'POST', url: `/api/v1/ingestion/provider-settings/${second.id}/leagues`, headers: admin.headers, payload: { code, name: `Switch ${code}`, sport: Sport.BASKETBALL, quietAfterMinutes: 240, typicalGameMinutes: 120, statCorrectionHours: 24 } });
@@ -2844,7 +2842,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
   it('[leaves-others] resolves the open findings of a kind about the overrides named (PrismaProviderSyncFindingRepository.resolveOpenOfOverrides), [by-sync] with no one named and [by-admin] in the admin\'s name, leaving another override\'s and another kind\'s open, and says whether an override has an open one (hasOpenOfOverride)', async () => {
     const { event, admin, first, second } = await gamesWithSides();
-    const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
+    const findings = asWriteRouteCalls(integrationOwners().ingestion.providerSyncFindings);
     const [bySync, byAdmin, other] = [
       await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result')))),
       await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result')))),
@@ -3081,7 +3079,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
           data: { ...replacedFill(index), kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, enteredAt: ENTERED_AT, note: 'A note', closedAt: HELD_AT, closeReason: AdminOverrideCloseReason.FEED_STATED },
           select: { id: true },
         })));
-        await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise(fills.map(({ id }) => ({
+        await integrationOwners().ingestion.providerSyncFindings.raise(fills.map(({ id }) => ({
           kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerId: null, providerValue: null, providerValueName: null, adminOverrideId: id,
         })), HELD_AT);
         return createTestUser({ isRootAdmin: true });

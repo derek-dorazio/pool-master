@@ -8,9 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, JobTrigger, Sport } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testCurrentJobStart, asTestLaidJob } from '../../support/in-memory-background-jobs';
-import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { insertBackgroundJobs } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
-import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -18,7 +17,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { sportPlay } from '../../support/sport-play';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 const jobIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -32,7 +30,7 @@ const HOUR = 60 * 60 * 1000;
 const NOON = new Date('2019-06-15T12:00:00Z').getTime();
 const at = (hoursBefore: number) => new Date(NOON - hoursBefore * HOUR);
 const WINDOW = { createdFrom: at(24), createdTo: at(0) };
-const repository = () => eachCallAsWriteRoute(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), ['enqueueReturning', 'markSucceeded']);
+const repository = () => eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning', 'markSucceeded']);
 const ids = (jobs: ReadonlyArray<{ id: string }>) => jobs.map((job) => job.id);
 
 async function league(withEvent: boolean) {
@@ -53,7 +51,7 @@ async function league(withEvent: boolean) {
  * (`BACKGROUND_JOB_SCOPES`), then dated and finished as the test needs.
  */
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
-  const repository = eachCallAsWriteRoute(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), ['enqueueReturning', 'markSucceeded']);
+  const repository = eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning', 'markSucceeded']);
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const { scope } = input;
   const request = asTestLaidJob(() => scope === 'none'
@@ -101,7 +99,7 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
     await job({ createdAt: at(1), scope: { sportLeagueId: other.sportLeagueId } });
     await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) } });
 
-    await expect(repository().findActivity({ ...WINDOW, sportLeagueId: mine.sportLeagueId }).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
+    await expect(repository().findActivity({ ...WINDOW, sportLeague: { id: mine.sportLeagueId, sportEventIds: [expectDefined(mine.sportEventId)] } }).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
   });
 
   it('[league-without-events] returns a league with no events by its own jobs alone, leaving out another league\'s', async () => {
@@ -110,7 +108,7 @@ describe('PrismaBackgroundJobRepository.findActivity', () => {
     const own = await job({ createdAt: at(1), scope: { sportLeagueId: empty.sportLeagueId } });
     await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) } });
 
-    await expect(repository().findActivity({ ...WINDOW, sportLeagueId: empty.sportLeagueId }).then(ids)).resolves.toEqual([own.id]);
+    await expect(repository().findActivity({ ...WINDOW, sportLeague: { id: empty.sportLeagueId, sportEventIds: [] } }).then(ids)).resolves.toEqual([own.id]);
   });
 });
 
@@ -257,7 +255,7 @@ describe('PrismaBackgroundJobRepository.findAttentionActivity', () => {
     const ofEvent = await job({ createdAt: at(2), scope: { sportEventId: expectDefined(mine.sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES, status: BackgroundJobStatus.FAILED });
     await job({ createdAt: at(1), scope: { sportLeagueId: other.sportLeagueId }, status: BackgroundJobStatus.FAILED });
 
-    await expect(repository().findAttentionActivity({ ...WINDOW, sportLeagueId: mine.sportLeagueId }, ATTENTION).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportLeague: { id: mine.sportLeagueId, sportEventIds: [expectDefined(mine.sportEventId)] } }, ATTENTION).then(ids)).resolves.toEqual([own.id, ofEvent.id]);
   });
 
   it('[league-without-events] returns a league with no events by its own failed jobs alone, leaving out another league\'s', async () => {
@@ -266,6 +264,6 @@ describe('PrismaBackgroundJobRepository.findAttentionActivity', () => {
     const own = await job({ createdAt: at(1), scope: { sportLeagueId: empty.sportLeagueId }, status: BackgroundJobStatus.FAILED });
     await job({ createdAt: at(1), scope: { sportEventId: expectDefined(other.sportEventId) }, type: BackgroundJobType.SYNC_EVENT_SCORES, status: BackgroundJobStatus.FAILED });
 
-    await expect(repository().findAttentionActivity({ ...WINDOW, sportLeagueId: empty.sportLeagueId }, ATTENTION).then(ids)).resolves.toEqual([own.id]);
+    await expect(repository().findAttentionActivity({ ...WINDOW, sportLeague: { id: empty.sportLeagueId, sportEventIds: [] } }, ATTENTION).then(ids)).resolves.toEqual([own.id]);
   });
 });

@@ -30,6 +30,7 @@ const CLAIM: BackgroundJobStatusMove<typeof BackgroundJobStatus.RUNNING> = { fro
 const SUCCEED: BackgroundJobStatusMove<typeof BackgroundJobStatus.SUCCEEDED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.SUCCEEDED };
 const FAIL: BackgroundJobStatusMove<typeof BackgroundJobStatus.FAILED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.FAILED };
 const REQUEUE_TRY: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.QUEUED };
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { DueRowClaims } from './due-row-claims';
 
@@ -44,10 +45,13 @@ const ACTIVITY_ORDER: Prisma.BackgroundJobOrderByWithRelationInput[] = [{ create
 export const BACKGROUND_JOB_ERROR_MAX_LENGTH = 2000;
 
 export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly claims: DueRowClaims) {}
+  constructor(private readonly prisma: ClientFor<'jobQueue'>, private readonly claims: DueRowClaims) {}
 
-  enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
-    return insertBackgroundJobs(this.prisma, requests);
+  async enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
+    if (requests.length === 0) return 0;
+    // A dedupe key a job waiting for its first try holds writes nothing (ON CONFLICT DO NOTHING), so it never aborts the caller's unit of work.
+    const { count } = await this.prisma.backgroundJob.createMany({ data: requests.map(toCreateData), skipDuplicates: true });
+    return count;
   }
 
   async hasDueProviderSync(now: Date): Promise<boolean> {
@@ -99,16 +103,15 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async findActivity(filter: BackgroundJobActivityFilter): Promise<BackgroundJob[]> {
-    // A league's activity is its own jobs and its events' jobs: its events' ids in one read, then
-    // the jobs on the (sport_league_id, created_at) and (sport_event_id, created_at) indexes.
-    const leagueEventIds = filter.sportLeagueId === undefined ? undefined : await this.leagueEventIds(filter.sportLeagueId);
     const rows = await this.prisma.backgroundJob.findMany({
+      // A league's activity is its own jobs and its events' jobs, on the (sport_league_id, created_at)
+      // and (sport_event_id, created_at) indexes.
       where: {
         ...(filter.sportEventId !== undefined && { sportEventId: filter.sportEventId }),
-        ...(filter.sportLeagueId !== undefined && {
+        ...(filter.sportLeague !== undefined && {
           OR: [
-            { sportLeagueId: filter.sportLeagueId },
-            ...(leagueEventIds && leagueEventIds.length > 0 ? [{ sportEventId: { in: leagueEventIds } }] : []),
+            { sportLeagueId: filter.sportLeague.id },
+            { sportEventId: { in: [...filter.sportLeague.sportEventIds] } },
           ],
         }),
         createdAt: { gte: filter.createdFrom, lte: filter.createdTo },
@@ -122,16 +125,15 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
 
   async findAttentionActivity(filter: BackgroundJobActivityFilter, attention: BackgroundJobAttention): Promise<BackgroundJob[]> {
     // The same scope and window as findActivity, and only the jobs that match one of attention's lists.
-    const leagueEventIds = filter.sportLeagueId === undefined ? undefined : await this.leagueEventIds(filter.sportLeagueId);
     const rows = await this.prisma.backgroundJob.findMany({
       where: {
         AND: [
           {
             ...(filter.sportEventId !== undefined && { sportEventId: filter.sportEventId }),
-            ...(filter.sportLeagueId !== undefined && {
+            ...(filter.sportLeague !== undefined && {
               OR: [
-                { sportLeagueId: filter.sportLeagueId },
-                ...(leagueEventIds && leagueEventIds.length > 0 ? [{ sportEventId: { in: leagueEventIds } }] : []),
+                { sportLeagueId: filter.sportLeague.id },
+                { sportEventId: { in: [...filter.sportLeague.sportEventIds] } },
               ],
             }),
             createdAt: { gte: filter.createdFrom, lte: filter.createdTo },
@@ -149,15 +151,6 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       include: { startedBy: { select: STARTED_BY_SELECT } },
     });
     return rows.map((row) => toBackgroundJob(row, row.startedBy));
-  }
-
-  /** The ids of a sport league's events, which a league's Activity takes the jobs of. */
-  private async leagueEventIds(sportLeagueId: string): Promise<string[]> {
-    const events = await this.prisma.sportEvent.findMany({
-      where: { sportLeagueSeason: { sportLeagueId } },
-      select: { id: true },
-    });
-    return events.map((event) => event.id);
   }
 
   async countByScope(filter: { errorType: JobErrorType; since: Date }): Promise<BackgroundJobScopeCount[]> {

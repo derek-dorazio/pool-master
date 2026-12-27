@@ -30,12 +30,9 @@ import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { asWriteRoute, asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults, getApp } from '../helpers';
+import { asWriteRoute, asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults, getApp, integrationOwners, integrationIdentityMappings } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
-import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -631,7 +628,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     try {
       // Made by hand: the identity action gives neither it nor its Games an id there, so nothing can send its box scores.
       const handMade = await testWeek();
-      await asWriteRoute(() => new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(getAppPrisma()) })
+      await asWriteRoute(() => integrationIdentityMappings()
         .applyAt(handMade.league.id, { sportLeagueProviderMappingId: handMade.mappingId, providerRowId: testData.id, providerCode: ProviderCode.POOLMASTER }));
       expect(await prisma.sportEventRoundMatchGameProviderMapping.count({ where: { sportEventRoundMatchGameId: { in: handMade.gameIds }, sportLeagueProviderMappingId: handMade.mappingId } })).toBe(0);
       expect(await stats.findFinalBoxScoreAwaitedGames([handMade.seasonSlotId])).toEqual([]);
@@ -1031,7 +1028,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const appPrisma = getAppPrisma();
     const findings = integrationSyncFindings(appPrisma);
     const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue });
-    const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings);
+    const runLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
     const sync = calledVia(new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       boxScores: calledVia(new GameBoxScoreSync({

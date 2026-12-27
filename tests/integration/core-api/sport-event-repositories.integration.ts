@@ -15,7 +15,6 @@ import {
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
   PrismaSportEventSlotTierRepository,
-  PrismaBackgroundJobRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -35,6 +34,7 @@ import {
   asWriteRoute,
   eachCallAsWriteRoute,
   integrationJobUnitOfWork,
+  integrationOwners, sportIdOf,
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectAtMostStatements, recordStatements, statementShape } from '../statement-log';
@@ -52,7 +52,6 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dateSyncedSlot, linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncMappingIdOf } from '../../support/league-sync';
-import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -62,7 +61,7 @@ import { newScoringConfigurationId, newScoringConfigurationIds } from '../../sup
 import { moveEventStatus } from '../../support/sport-event-status';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
@@ -1084,7 +1083,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   });
 
   function sweeper() {
-    const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const jobs = integrationOwners().jobQueue.backgroundJobs;
     return {
       jobs,
       scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
@@ -1377,7 +1376,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
     if (!scoresFromDocuments) return { league, poolmasterId: poolmaster.id };
     const code = `split-${randomUUID().slice(0, 8)}`;
-    const documents = await asWriteRoute(() => new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 }));
+    const documents = await asWriteRoute(async () => integrationOwners().ingestion.providerSettings.createLeague(poolmaster.id, { code, name: `Split ${code}`, sportId: await sportIdOf(Sport.GOLF), quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 }));
     if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
     providerLeagueIds.push(documents.id);
     const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: documents.id }, select: { id: true } });
@@ -1412,7 +1411,7 @@ describe('PrismaSportEventRepository.createMany: an event\'s id at a provider na
     const prisma = getPrisma();
     const { league, poolmasterId } = await splitLeague(false);
     const code = `docs-${randomUUID().slice(0, 8)}`;
-    const documents = await asWriteRoute(() => new PrismaProviderSettingsRepository(getAppPrisma()).createLeague(poolmasterId, { code, name: `Docs ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 }));
+    const documents = await asWriteRoute(async () => integrationOwners().ingestion.providerSettings.createLeague(poolmasterId, { code, name: `Docs ${code}`, sportId: await sportIdOf(Sport.GOLF), quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 }));
     if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
     providerLeagueIds.push(documents.id);
     await syncLeagueTo(prisma, league.id, code, ProviderCode.POOLMASTER);

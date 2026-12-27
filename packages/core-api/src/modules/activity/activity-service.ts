@@ -105,14 +105,14 @@ export class ActivityService {
   constructor(private readonly deps: {
     jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
-    sportEvents: Pick<SportEventRepository, 'findLinks'>;
+    sportEvents: Pick<SportEventRepository, 'findLinks' | 'findIdsOfSportLeague'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
     now: Clock;
   }) {}
 
   /** Every job in the window and scope: Activity's "Every job" view. */
   async list(filters: ActivityFilters): Promise<ActivityJob[]> {
-    return this.present(await this.deps.jobs.findActivity(this.window(filters)));
+    return this.present(await this.deps.jobs.findActivity(await this.scope(filters)));
   }
 
   /**
@@ -120,7 +120,7 @@ export class ActivityService {
    * names (failed, syncs, started by a person) in the same window and scope.
    */
   async listAttention(filters: ActivityFilters): Promise<ActivityJob[]> {
-    return this.present(await this.deps.jobs.findAttentionActivity(this.window(filters), ACTIVITY_ATTENTION));
+    return this.present(await this.deps.jobs.findAttentionActivity(await this.scope(filters), ACTIVITY_ATTENTION));
   }
 
   /**
@@ -163,14 +163,20 @@ export class ActivityService {
     return onlyOne(await this.present([closed.job]), 'presented job');
   }
 
-  /** The read's window and scope: 24 hours unnarrowed, every job kept for a league or an event; refused when it ends before it starts. */
-  private window(filters: ActivityFilters): BackgroundJobActivityFilter {
+  /**
+   * The read's window and scope: 24 hours unnarrowed, every job kept for a league or an event;
+   * refused when it ends before it starts. A league's scope takes its events' ids, asked of the
+   * events' owner in one read.
+   */
+  private async scope(filters: ActivityFilters): Promise<BackgroundJobActivityFilter> {
     const createdTo = filters.to ?? this.deps.now();
     const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
     const windowHours = narrowed ? FINISHED_BACKGROUND_JOBS_KEPT_DAYS * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
     if (createdFrom > createdTo) throw new ActivityWindowError();
-    return { sportLeagueId: filters.sportLeagueId, sportEventId: filters.sportEventId, createdFrom, createdTo };
+    const { sportLeagueId, sportEventId } = filters;
+    const sportLeague = sportLeagueId === undefined ? undefined : { id: sportLeagueId, sportEventIds: await this.deps.sportEvents.findIdsOfSportLeague(sportLeagueId) };
+    return { sportLeague, sportEventId, createdFrom, createdTo };
   }
 
   /**

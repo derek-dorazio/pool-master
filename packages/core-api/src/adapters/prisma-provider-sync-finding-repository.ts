@@ -5,6 +5,8 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import { Prisma } from '@prisma/client';
 import type {
+  BackgroundJobRepository,
+  EventNameReader,
   ProviderSyncFindingAboutOverride,
   ProviderSyncFindingLeagueCount,
   ProviderSyncFindingSubjectCounts,
@@ -33,11 +35,11 @@ import {
   adminOverrideSubjectKeyOf,
   type AdminOverrideFact,
 } from '@poolmaster/shared/domain';
-import { eventNameIn, eventNamesOf } from './event-names';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { eventNameIn } from './event-names';
 import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
+import type { RepositoryTransactionClient } from '../core/repository-client';
 
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
@@ -55,26 +57,36 @@ const FINDING_INCLUDE = {
 
 type FindingRow = Prisma.ProviderSyncFindingGetPayload<{ include: typeof FINDING_INCLUDE }>;
 
-/** A second writer can add the same subject between the read and the insert; the raise then tries once more. */
-const RAISE_TRIES = 2;
+/** What the findings are handed of other owners. */
+export interface ProviderSyncFindingRepositoryDeps {
+  /** The job queue owner's write of the jobs a raise starts. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+  /** The events owner's names of the events findings are about. */
+  readonly eventNames: EventNameReader;
+}
 
 export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'ingestion'>, private readonly deps: ProviderSyncFindingRepositoryDeps) {}
 
   async raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<ProviderSyncFindingOpened[]> {
     const bySubject = new Map(raises.map((raise) => [subjectKey(raise), raise]));
     if (bySubject.size === 0) return [];
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
-          const opened = await raiseIn(tx, [...bySubject.values()], seenAt);
-          await insertBackgroundJobs(tx, jobs);
-          return opened;
-        }));
-      } catch (error) {
-        if (attempt >= RAISE_TRIES || !isUniqueViolation(error)) throw error;
-      }
+    const raise = () => this.raiseOnce([...bySubject.values()], seenAt, jobs);
+    try {
+      return await raise();
+    } catch (error) {
+      // A second writer added the same subject between the read and the insert; the raise then tries once more.
+      if (!isUniqueViolation(error)) throw error;
+      return raise();
     }
+  }
+
+  private raiseOnce(raises: readonly ProviderSyncFindingRaise[], seenAt: Date, jobs: readonly BackgroundJobRequest[]): Promise<ProviderSyncFindingOpened[]> {
+    return mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
+      const opened = await raiseIn(tx, raises, seenAt);
+      await this.deps.jobQueue.enqueueAll(jobs);
+      return opened;
+    }));
   }
 
   async findOpenLeagueValues({ kind, sportLeagueId, provider, providerValues }: { kind: ProviderSyncFindingKind; sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }): Promise<Set<string>> {
@@ -491,7 +503,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   /** Findings from their rows, each event among them named (#2314). */
   private async toFindings(rows: readonly FindingRow[]): Promise<ProviderSyncFinding[]> {
-    const names = await eventNamesOf(this.prisma, rows.flatMap((row) => (row.sportEvent === null ? [] : [row.sportEvent])));
+    const names = await this.deps.eventNames.namesOf(rows.flatMap((row) => (row.sportEvent === null ? [] : [row.sportEvent])));
     return rows.map((row) => toFinding(row, names));
   }
 
@@ -654,7 +666,7 @@ function movedFromWhere({ sportEventId, providerValue, participantId }: Provider
  * One read of the subjects already kept, one insert of the new ones, one update per severity for
  * the ones seen again, and one more to open the resolved among them.
  */
-async function raiseIn(tx: RepositoryTransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
+async function raiseIn(tx: TransactionClientFor<'ingestion'>, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
   const existing = await tx.providerSyncFinding.findMany({
     where: { OR: raises.map(subjectWhere) },
     select: {

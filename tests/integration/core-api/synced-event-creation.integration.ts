@@ -5,7 +5,7 @@ import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/s
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -37,7 +37,7 @@ import { createContestNotices } from '../../../packages/core-api/src/modules/not
 import { fakeLogger } from '../../support/fake-logger';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
@@ -120,7 +120,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
   );
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings);
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
   const leagueEventsSync = new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -156,7 +156,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     dueWork: new PrismaSyncDueWorkReader(prisma),
-    jobHistory: new PrismaBackgroundJobRepository(prisma, dueRowClaimsOver(prisma)),
+    jobHistory: integrationOwners(prisma).jobQueue.backgroundJobs,
     jobs: backgroundJobs.queue,
     registry: registryWith(fakeSportDataProvider()),
     schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },

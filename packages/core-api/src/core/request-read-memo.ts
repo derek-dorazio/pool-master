@@ -117,7 +117,7 @@ export function memoizedRead<T>(
  * one `load` call. Rows come back in the order of `ids`, missing ones left out.
  */
 export async function memoizedReadMany<T extends { id: string }>(
-  client: RepositoryClient | RepositoryTransactionClient,
+  client: object,
   prefix: ReadMemoPrefix,
   ids: readonly string[],
   load: (ids: readonly string[]) => Promise<T[]>,
@@ -180,7 +180,7 @@ export async function forgettingReads<T>(prefixes: ReadMemoPrefix | readonly Rea
 }
 
 /** An interactive transaction's client has no `$transaction` of its own. */
-function isRootClient(client: RepositoryClient | RepositoryTransactionClient): client is RepositoryClient {
+function isRootClient(client: object): boolean {
   return '$transaction' in client;
 }
 

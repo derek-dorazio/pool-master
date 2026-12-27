@@ -1011,7 +1011,37 @@ export interface FedParticipantMapping {
  */
 export type ProviderMappingScope = { sportEventId: string } | { sportLeagueId: string };
 
+/** A participant and the providers (Provider row ids) it holds an id at already (#3288). */
+export interface ParticipantHeldProviders {
+  id: string;
+  participantType: ParticipantType;
+  heldAtProviderIds: readonly string[];
+}
+
+/** A participant's id at a provider, to add where the participant has none there (#3288). */
+export interface ParticipantProviderIdRow {
+  participantId: string;
+  participantType: ParticipantType;
+  providerId: string;
+  externalId: string;
+}
+
 export interface SportLeagueParticipantProviderMappingRepository {
+  /**
+   * Every participant of the league with the providers it holds an id at already, by participant
+   * id: one a provider made from its own document keeps that id there.
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: the ids themselves (`findByProviderAndSportLeague`, `findByParticipant`).
+   */
+  findProvidersHeldInSportLeague(sportLeagueId: string): Promise<ParticipantHeldProviders[]>;
+  /**
+   * Adds each of these ids in the league where the provider's id is not mapped yet, in one write,
+   * and answers how many it added. The caller leaves out a participant already holding an id at the
+   * provider (`findProvidersHeldInSportLeague`).
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: a root admin's or a sync's mapping of one participant (`bind`).
+   */
+  addMissingProviderIds(sportLeagueId: string, rows: readonly ParticipantProviderIdRow[]): Promise<number>;
   /**
    * The participant's provider ids, for its root admin page and fact entries.
    * Don't use for: matching a feed's ids during a sync (`findByProviderExternalIds`).

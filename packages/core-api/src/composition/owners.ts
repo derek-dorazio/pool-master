@@ -7,6 +7,7 @@ import type {
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
+  EventNameReader,
   EventPageRepository,
   PlatformLockProfileRepository,
   PlatformPricingProfileRepository,
@@ -15,6 +16,11 @@ import type {
   PlatformScoringProfileRepository,
   PlatformTierProfileRepository,
   PointsProfileRepository,
+  ProviderDefinitionMappingRepository,
+  ProviderDocumentRepository,
+  ProviderSettingsRepository,
+  ProviderSyncFindingRepository,
+  ProviderSyncRunRepository,
   WeekPollReader,
   WeekPollWriter,
 } from '@poolmaster/shared/db';
@@ -24,6 +30,7 @@ import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job
 import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
 import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
 import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
+import { PrismaEventNameReader } from '../adapters/prisma-event-name-reader';
 import { PrismaEventPageRepository } from '../adapters/prisma-event-page-repository';
 import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
@@ -31,6 +38,11 @@ import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platfo
 import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
 import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
 import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
+import { PrismaProviderDefinitionMappingRepository } from '../adapters/prisma-provider-definition-mapping-repository';
+import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
+import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-settings-repository';
+import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepositoryDeps } from '../adapters/prisma-provider-sync-finding-repository';
+import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
@@ -54,13 +66,14 @@ export interface EventsOwnerDeps {
  * type shaped for it (the week polls); a reader class is written only where an answer is computed
  * from rows or joins reads. No logic belongs here: one construction per line.
  *
- * So far it holds the week's stored poll. Every other events table moves here by its own ticket
+ * So far it holds the week's stored poll and the names of events other owners' rows are about. Every other events table moves here by its own ticket
  * (#3975), each move taking its keys off the flat `Adapters` type.
  */
 function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const weekPolls: WeekPollReader = new PrismaWeekPollReader(client);
   const weekPollWriter: WeekPollWriter = new PrismaWeekPollWriter(client, deps.overrideSyncEffects);
-  return { weekPolls, weekPollWriter };
+  const eventNames: EventNameReader = new PrismaEventNameReader(client);
+  return { weekPolls, weekPollWriter, eventNames };
 }
 
 /**
@@ -94,6 +107,30 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(client);
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(client);
   return { emailMessages, emailOptOuts, emailSuppressions };
+}
+
+/**
+ * The job queue owner: the queued jobs the runner claims. Another owner's writer is handed
+ * `enqueueAll` alone, which queues a job in the unit of work of the change that caused it.
+ */
+function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims) {
+  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims);
+  return { backgroundJobs };
+}
+
+/**
+ * The provider data owner: the providers and their leagues, the documents loaded for them, the
+ * mapping of a league's definitions to a provider's values, the sync runs and their findings. What
+ * a document or a mapping names of a league is asked of the sport catalog, the participants and
+ * the events.
+ */
+function buildIngestionOwner(client: ClientFor<'ingestion'>, deps: ProviderSyncFindingRepositoryDeps) {
+  const providerSettings: ProviderSettingsRepository = new PrismaProviderSettingsRepository(client);
+  const providerDocuments: ProviderDocumentRepository = new PrismaProviderDocumentRepository(client, deps.jobQueue);
+  const providerDefinitionMappings: ProviderDefinitionMappingRepository = new PrismaProviderDefinitionMappingRepository(client);
+  const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(client, deps.jobQueue);
+  const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(client, deps);
+  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings };
 }
 
 /** What the platform owner is handed besides its client. */
@@ -134,14 +171,14 @@ export function buildOwners(fullClient: AppDatabase) {
   // The two that run raw locking statements, which only they may (#3154).
   const locks = new RowLocks(fullClient);
   const claims = new DueRowClaims(fullClient);
-  // The job queue owner's, built here from the whole client until that owner has its builder (#3975).
-  const jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> = new PrismaBackgroundJobRepository(repositoryClient, claims);
+  const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects });
   const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
   const eventPages = buildEventPagesOwner(clientFor<'eventPages'>(repositoryClient));
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
-  const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue });
-  return { events, profiles, eventPages, email, platform };
+  const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
+  const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
+  return { events, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
 /**

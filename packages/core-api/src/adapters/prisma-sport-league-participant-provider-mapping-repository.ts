@@ -3,7 +3,7 @@
  */
 
 import { Prisma } from '@prisma/client';
-import type { FedParticipantMapping, SportLeagueParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
+import type { FedParticipantMapping, ParticipantHeldProviders, ParticipantProviderIdRow, SportLeagueParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -14,6 +14,21 @@ const WITH_PROVIDER_NAME = { provider: { select: { name: true } } } as const;
 
 export class PrismaSportLeagueParticipantProviderMappingRepository implements SportLeagueParticipantProviderMappingRepository {
   constructor(private readonly prisma: RepositoryClient) {}
+
+  async findProvidersHeldInSportLeague(sportLeagueId: string): Promise<ParticipantHeldProviders[]> {
+    const rows = await this.prisma.sportLeagueParticipant.findMany({
+      where: { sportLeagueId },
+      select: { id: true, participantType: true, providerMappings: { select: { providerId: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ id, participantType, providerMappings }) => ({ id, participantType, heldAtProviderIds: [...new Set(providerMappings.map((mapping) => mapping.providerId))] }));
+  }
+
+  async addMissingProviderIds(sportLeagueId: string, rows: readonly ParticipantProviderIdRow[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const { count } = await this.prisma.sportLeagueParticipantProviderMapping.createMany({ data: rows.map((row) => ({ ...row, sportLeagueId })), skipDuplicates: true });
+    return count;
+  }
 
   async findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({

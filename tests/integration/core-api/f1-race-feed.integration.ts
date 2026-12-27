@@ -10,7 +10,7 @@ import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import { ProviderSyncFindingListResponseSchema, type RaceSessionUpdate } from '@poolmaster/shared/dto';
-import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -36,7 +36,9 @@ import {
   endJobAnswer,
   integrationAdapters,
   integrationEventDerivations,
-  viaRootAdminWriteRoute, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf } from '../helpers';
+  viaRootAdminWriteRoute, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf,
+  integrationOwners,
+} from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';
@@ -99,7 +101,7 @@ function monaco(sessions = [
 async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventDetailSummary & { externalId: string }>) {
   const prisma = getAppPrisma();
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma));
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),

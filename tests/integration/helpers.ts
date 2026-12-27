@@ -87,7 +87,7 @@ import {
 import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/email-events-routes';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
@@ -130,6 +130,7 @@ import type { ContestService } from '../../packages/core-api/src/modules/contest
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
+import { ProviderIdentityMappingService } from '../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { type ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { IngestionPersistence } from '../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { EventDetailWrite } from '../../packages/core-api/src/modules/ingestion/persistence/event-detail-write';
@@ -234,6 +235,25 @@ export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) 
 /** Each kind of data that has its one owner (#3975), over the test database, as index.ts builds them. */
 export function integrationOwners(prisma: AppDatabase = getAppPrisma()): Owners {
   return buildOwners(prisma);
+}
+
+/** A Sport row's id, as a service asks its owner for it before a write that names it. */
+export async function sportIdOf(sport: Sport): Promise<string> {
+  return (await getPrisma().sport.findUniqueOrThrow({ where: { sport }, select: { id: true } })).id;
+}
+
+/** The identity mapping action (#3282) over the test database, each owner's rows through its own port, as the composition root builds it. */
+export function integrationIdentityMappings(findings: ProviderSyncFindingService = integrationSyncFindings(getAppPrisma())): ProviderIdentityMappingService {
+  const ports = integrationAdapters();
+  return new ProviderIdentityMappingService({
+    mappings: ports.providerDefinitionMappings,
+    sportLeagues: ports.sportLeagues,
+    seasons: ports.sportLeagueSeasons,
+    sportEvents: ports.sportEvents,
+    games: ports.sportEventRoundMatchGames,
+    participants: ports.participantProviderMappings,
+    findings,
+  });
 }
 
 /**
