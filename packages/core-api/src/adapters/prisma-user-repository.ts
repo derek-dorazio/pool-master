@@ -99,6 +99,7 @@ export class PrismaUserRepository implements UserRepository {
         memberships: { some: { leagueId, status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER } },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      omit: USER_ROW_OMIT,
     });
     return rows.map(mapToUser);
   }
@@ -130,6 +131,7 @@ export class PrismaUserRepository implements UserRepository {
         memberships: { some: { leagueId, status: LeagueMembershipStatus.ACTIVE } },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      omit: USER_ROW_OMIT,
     });
     return rows.map(mapToUser);
   }
