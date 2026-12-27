@@ -6,6 +6,7 @@ export interface EventPageRepository {
    * The page at this address (its sport's URL segment, its sport league's, then its own; or,
    * for an address from before #2466, its sport's then its own), active or retired, or null
    * when there is none.
+   * Don't use for: a list of pages (`findActive`).
    */
   findByUrlSegments(lookup: EventPageLookup): Promise<EventPage | null>;
   /**
@@ -13,6 +14,8 @@ export interface EventPageRepository {
    * Cases:
    * - every-sport: every sport's active pages, a retired page left out
    * - one-sport: only the named sport's active pages
+   *
+   * Don't use for: one page's address (`findByUrlSegments`), which also finds a retired page.
    */
   findActive(sport?: Sport): Promise<EventPage[]>;
   /** The pages' offers whose setup is active, each page's in sort order. */

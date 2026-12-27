@@ -138,6 +138,9 @@ export interface BackgroundJobRepository {
    * Cases:
    * - open: a failed job of a listed type with no newer success of its subject is in it
    * - leaves-others: a job of another type or status, one a newer success of its subject did, and one whose subject's success is older, are judged apart
+   *
+   * Don't use for: the Activity grid (`findActivity`, `findAttentionActivity`), or how many are
+   * open per scope, the Findings count (`countOpenFailedOfTypesByScope`).
    */
   findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]>;
   /**
@@ -157,6 +160,9 @@ export interface BackgroundJobRepository {
    * Cases:
    * - open: a failed job of a listed type with no newer success of its subject is counted in its scope
    * - leaves-others: a job of another type or status, and one a newer success of its subject did, are not counted
+   *
+   * Don't use for: the failed jobs themselves (`findOpenFailedOfTypes`), or the failure alert's
+   * count of one error type (`countByScope`).
    */
   countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]>;
   /**
@@ -201,6 +207,8 @@ export interface BackgroundJobRepository {
    * - by-league: the league's own jobs and its events' jobs, not another league's
    * - league-without-events: a league with no events, by its own jobs alone
    * Due: the window the root admin's Activity grid asks for, by when each job was created.
+   * Don't use for: Activity's default view (`findAttentionActivity`), or the failed jobs a finding
+   * lists (`findOpenFailedOfTypes`).
    */
   findActivity(filter: BackgroundJobActivityFilter): Promise<BackgroundJob[]>;
   /**
@@ -216,6 +224,8 @@ export interface BackgroundJobRepository {
    * - by-league: the league's own matching jobs and its events', not another league's
    * - league-without-events: a league with no events, by its own matching jobs alone
    * Due: the window the root admin's Activity grid asks for, by when each job was created.
+   * Don't use for: the whole window (`findActivity`), or the failed jobs a finding lists
+   * (`findOpenFailedOfTypes`).
    */
   findAttentionActivity(filter: BackgroundJobActivityFilter, attention: BackgroundJobAttention): Promise<BackgroundJob[]>;
   /**
@@ -223,6 +233,7 @@ export interface BackgroundJobRepository {
    * grouped read: those that ended FAILED on it (by completion time), and those waiting to retry
    * after it (by when that try started). A job that later succeeded no longer counts.
    * Due: the window the failure alert counts over, since the caller's time.
+   * Don't use for: the Findings count of open failed jobs (`countOpenFailedOfTypesByScope`).
    */
   countByScope(filter: { errorType: JobErrorType; since: Date }): Promise<BackgroundJobScopeCount[]>;
   /**
