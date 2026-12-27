@@ -143,10 +143,15 @@ golfer added after release stays untiered and can't be picked (#431).
 As a commissioner of a test league (root admin is not needed):
 
 1. In *Commissioner tools* › *Contests*, press *Create contest*
-   (`/league/:leagueCode/admin/contests/new`). The one page lists only events that are
-   released and haven't started, soonest first; pick yours, then a format, keep or change the
+   (`/league/:leagueCode/admin/contests/new`). Choose the sport and its sport league in the
+   side menu (on a phone, the sport chips and league tabs). The list shows *Ready for contests*
+   (released and still open for setup) and *Coming soon* (not released yet, starting within
+   four weeks), soonest first, each with its contest types as small pictures. Pick an event to
+   open its *Set up* page (`/league/:leagueCode/admin/contests/new/:sportEventId`), or a picture
+   to open it on that format; event emails and event pages link straight there. On *Set up*,
+   choose a format (a Coming soon event's formats show what they wait for), keep or change the
    preset and rules, and the name follows the event until you type your own. The formats are
-   the sport's own:
+   the sport league's own:
    - **Tiered**, **Budget** and **Random draw** for every sport. Budget is offered only on an
      event whose field has been priced; its salary cap is the event's and shows read-only. A
      random draw has nothing to pick: the commissioner runs the draw once entries are in.

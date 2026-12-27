@@ -9,6 +9,7 @@
 
 /** Why a root admin's entry of a fact is refused before any value, the code the entry's write refuses with. */
 export const ADMIN_FACT_ENTRY_REFUSALS = [
+  'CHAMPIONSHIP_YEAR_CLOSED',
   'FIELD_ROW_VALUE_FROM_FEED',
   'SPORT_EVENT_SEEDS_FROM_SEATS',
   'SPORT_EVENT_SEEDS_LOCKED',

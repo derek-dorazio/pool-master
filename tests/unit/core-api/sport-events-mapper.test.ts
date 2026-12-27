@@ -296,6 +296,23 @@ describe('SportEvent provider sync on the wire', () => {
     expect(mapSportEventToDto(summary(event(), 72), new Date())).toMatchObject({ providerName: null });
   });
 
+  it('offers no slot status move, no tier or price edit and no sync on an event whose championship year has begun to close, each of which it offers while the year is open', () => {
+    const slot = {
+      id: 'slot-1', slotDefinitionId: 'def-1', key: 'MASTERS', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: 'Masters Tournament',
+      startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+      pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null,
+    };
+    const kindSyncProviders = [{ syncKind: ProviderSyncKind.FIELD, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED }];
+    const draft = { ...summary(event({ status: 'DRAFT', syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders }), 72), slots: [slot] };
+    const offersOf = (yearClosed: boolean) => {
+      const { slots, tiersLocked, tierSets, syncKinds } = mapSportEventToDto({ ...draft, yearClosed }, new Date());
+      return { moves: slots.map(({ allowedStatusMoves }) => allowedStatusMoves.length), tiersLocked, setsLocked: tierSets.map((set) => set.tiersLocked), syncKinds };
+    };
+
+    expect(offersOf(false)).toEqual({ moves: [3], tiersLocked: false, setsLocked: [false], syncKinds: [ProviderSyncKind.FIELD] });
+    expect(offersOf(true)).toEqual({ moves: [0], tiersLocked: true, setsLocked: [true], syncKinds: [] });
+  });
+
   it('marks an event on a test slot a test event, with its slot on the wire and no provider ids, even in a synced league', () => {
     const AT = new Date('2026-06-04T12:00:00.000Z');
     const slot = {

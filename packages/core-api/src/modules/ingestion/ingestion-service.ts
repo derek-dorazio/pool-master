@@ -40,6 +40,7 @@ import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
+import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** The window the provider list counts rate-limited jobs over (#1881). */
 const HOUR_MS = 3_600_000;
@@ -123,11 +124,12 @@ export type SyncableEvent = Parameters<typeof eventSyncKindsOf>[0] & Parameters<
  * Whether a root admin's Sync now of these kinds runs for one of our events (#2004, #3502): the one
  * answer Sync now refuses by and an admin override's removal offers the feed's sync by. It runs
  * where every kind's sync reads the same provider, the event can run each kind now (#2238), that
- * provider is running here (#3383) and the event has an id there to be read by (#2338).
+ * provider is running here (#3383), the event has an id there to be read by (#2338) and its
+ * championship year still takes changes (#4017): a sync of a closed one would write nothing.
  */
 export type EventSyncCheck =
   | { readonly runs: true; readonly provider: SportDataProvider; readonly eventId: string }
-  | { readonly runs: false; readonly refusal: SportEventNotSyncedError }
+  | { readonly runs: false; readonly refusal: SportEventNotSyncedError | ChampionshipYearClosedError }
   | { readonly runs: false; readonly refusal: 'PROVIDER_NOT_RUNNING'; readonly providerCode: ProviderCode };
 
 /**
@@ -168,6 +170,8 @@ function syncFeedRefOf(event: SyncableEvent, kinds: readonly EventSyncKind[], no
 // ---------------------------------------------------------------------------
 
 export interface IngestionServiceDependencies {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   registry: ProviderRegistry;
   sportEvents: SportEventRepository;
   syncRuns: ProviderSyncRunRepository;
@@ -192,6 +196,7 @@ export interface IngestionServiceDependencies {
  * competitors.
  */
 export class IngestionService {
+  private readonly years: ChampionshipYearFrozenRead;
   private readonly registry: ProviderRegistry;
   private readonly sportEvents: SportEventRepository;
   private readonly syncRuns: ProviderSyncRunRepository;
@@ -206,6 +211,7 @@ export class IngestionService {
   private readonly logger?: FastifyBaseLogger;
 
   constructor(deps: IngestionServiceDependencies) {
+    this.years = deps.years;
     this.registry = deps.registry;
     this.sportEvents = deps.sportEvents;
     this.syncRuns = deps.syncRuns;
@@ -315,6 +321,7 @@ export class IngestionService {
   async eventSyncCheckOf(event: SyncableEvent, kinds: readonly EventSyncKind[]): Promise<EventSyncCheck> {
     const feedRef = syncFeedRefOf(event, kinds, this.now());
     if (feedRef instanceof SportEventNotSyncedError) return { runs: false, refusal: feedRef };
+    if (await this.years.isFrozen({ sportEventId: event.id })) return { runs: false, refusal: new ChampionshipYearClosedError(`sport event ${event.id}`) };
     const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) return { runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: feedRef.providerCode };

@@ -102,13 +102,16 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
+import { countWeekGames, InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
-import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant, buildSportLeague } from '../../factories';
+import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant } from '../../factories';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
+import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import type { ContestEventListing } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { instanceOf, codeOf } from '../../support/narrow';
 import { gamesOnEverySlot } from '../../support/event-games';
 import type { EventGames, SlotGameCounts } from '../../../packages/core-api/src/modules/contest-management/event-games';
@@ -152,11 +155,8 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}): LeaguePo
 
 /** No championship year of the league is closed (#2021). */
 const noClosedYears = { findYearNumbers: jest.fn().mockResolvedValue([]) };
-/** The sport catalog a sport's offerings are scoped by (#3953): every sport league is the template fixture's. */
-const sportCatalog: ContestManagementServiceDeps['sportCatalog'] = {
-  sports: { findBySport: jest.fn(async (sport) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: 1, createdAt: CONTEST_MANAGEMENT_TEST_NOW, updatedAt: CONTEST_MANAGEMENT_TEST_NOW })) },
-  sportLeagues: { findAll: jest.fn(async () => [buildSportLeague({ id: PGA_TOUR_LEAGUE_ID })]) },
-};
+/** The event lists' cache (#3960): a fresh one per service, so no test reads another's list. */
+const eventLists = (): ContestManagementServiceDeps['eventLists'] => new ReadCache<ContestEventListing[]>(30_000);
 
 const CONTEST_MANAGEMENT_TEST_NOW = new Date('2026-04-23T12:00:00.000Z');
 /** What a Platinum league's contests are made and moved under: its 50 sports leagues a year (#947, #986). */
@@ -361,6 +361,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
     findOfLeague: jest.fn().mockResolvedValue([template]),
     findActive: jest.fn().mockResolvedValue([template]),
     findActiveOfLeagues: jest.fn().mockResolvedValue([template]),
+    findActiveDefaultsListing: jest.fn().mockResolvedValue([template]),
     findActiveCoveringSlotDefinitions: jest.fn().mockResolvedValue([template]),
     edit: mockFn<ContestConfigTemplateRepository['edit']>(async (_id, updates) => ({
       ...template,
@@ -453,6 +454,7 @@ function createSportEventReader(overrides?: Partial<{
   findCutoffTimings: jest.Mock;
   findSquaresGameChoices: jest.Mock;
   findMatchStructures: jest.Mock;
+  findEventShapes: jest.Mock;
 } {
   const reader = {
     findSlots: jest.fn(async () => new Map()),
@@ -471,6 +473,7 @@ function createSportEventReader(overrides?: Partial<{
     findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
     findSquaresGameChoices: jest.fn().mockResolvedValue([]),
     findMatchStructures: jest.fn(async () => ({ matches: [], slotTeams: new Map() })),
+    findEventShapes: jest.fn(async () => []),
     // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
     findById: jest.fn(async (id: string) => ({
       id,
@@ -526,7 +529,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.createContest(
@@ -590,7 +593,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -633,7 +636,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -678,7 +681,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest({ leagueId: 'league-1' }, {
@@ -716,7 +719,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -772,7 +775,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     const contest = await contestCoreRepo.findById('contest-1');
 
@@ -804,7 +807,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         closedYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
       const created = service.createContest({ leagueId: 'league-1' }, {
         name: 'Major Pick 6',
@@ -888,7 +891,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         closedYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
       return { service, contestCoreRepo, configurations, tiers, polls };
     }
@@ -1260,7 +1263,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1305,7 +1308,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1343,7 +1346,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -1378,7 +1381,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.updateContestConfiguration('league-1', 'contest-1', {
@@ -1410,7 +1413,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
@@ -1442,7 +1445,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
@@ -1504,7 +1507,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.getContest('league-1', 'contest-1');
@@ -1538,7 +1541,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     const result = await service.createContest(
@@ -1588,7 +1591,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest({ leagueId: 'league-1' }, {
@@ -1620,7 +1623,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await service.createContest(
@@ -1664,7 +1667,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -1705,7 +1708,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(
@@ -1743,7 +1746,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     let thrown: unknown;
@@ -1783,7 +1786,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     let thrown: unknown;
@@ -1816,7 +1819,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
@@ -1869,7 +1872,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await expect(service.createContest(
@@ -1905,7 +1908,7 @@ describe('ContestManagementService', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
       now: () => new Date(),
     }), COMMISSIONER_ROUTES);
 
@@ -1968,7 +1971,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         closedYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
       }), COMMISSIONER_ROUTES);
 
@@ -2012,7 +2015,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         closedYears: noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
         now: () => CONTEST_MANAGEMENT_TEST_NOW,
       }), COMMISSIONER_ROUTES);
 
@@ -2061,7 +2064,7 @@ describe('ContestManagementService', () => {
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
         closedYears: options.closedYears ?? noClosedYears,
-        sportCatalog,
+        eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
       return { service, contestRepo, configurationRepo };
     }
@@ -2237,7 +2240,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
       logger,
     }), COMMISSIONER_ROUTES);
     const create = () => service.createContest({ leagueId: 'league-1' }, {
@@ -2316,7 +2319,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
@@ -2495,7 +2498,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
@@ -2584,7 +2587,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service, templateRepo };
   }
@@ -2651,7 +2654,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, configurations, service };
   }
@@ -2782,6 +2785,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
       findSquaresGameChoices: jest.fn().mockResolvedValue([]),
       findMatchStructures: jest.fn(async () => ({ matches: [], slotTeams: new Map() })),
+      findEventShapes: jest.fn(async () => []),
     };
   }
 
@@ -2880,7 +2884,7 @@ describe('ContestManagementService — a contest of several events', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: options.planEntitlements ?? platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
       logger,
     }), COMMISSIONER_ROUTES);
     return { service, contestRepo, configurationRepo, cupsAsked, logger };
@@ -3210,7 +3214,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service, templateRepo };
   }
@@ -3514,7 +3518,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, service };
   }
@@ -3606,6 +3610,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
         valuations: store.valuationRepo(),
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         matches: store.matchRepo(),
+        eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
         rounds: store.roundRepo(),
         seats: NO_EVENT_SEATS,
       }),
@@ -3613,7 +3618,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     const request = (): CreateContestRequest => ({
       templateId: templateIdFor(ContestType.BRACKET),
@@ -3703,7 +3708,7 @@ describe('ContestManagementService squares rules (#711)', () => {
       cups: createCupKeeper(),
       planEntitlements: platinumEntitlements(),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { contestCoreRepo, contestConfigurationRepo, reader, service };
   }
@@ -3922,7 +3927,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       cups: createCupKeeper(cupsAsked),
       planEntitlements: planEntitlementsOver({ findById: async (id) => buildLeague({ id, plan: LeaguePlan.FREE }) }),
       closedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
     return { service, contests, configurations, cupsAsked };
   }
@@ -4017,7 +4022,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
         () => ({ ...defaults, caps: { ...defaults.caps, SPORTS_LEAGUES_PER_YEAR: { ...defaults.caps.SPORTS_LEAGUES_PER_YEAR, PLATINUM: null } } }),
       ),
       closedYears: noClosedYears,
-      sportCatalog,
+      eventLists: eventLists(),
     }), COMMISSIONER_ROUTES);
 
     await service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST);
@@ -4038,6 +4043,7 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: store.matchRepo(),
+      eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
     });
@@ -4068,7 +4074,8 @@ describe('createContestSportEventReader field, game and price reads', () => {
       tiers: { findTierSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null }]]]) },
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))) },
+      matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), ids) },
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
     });
@@ -4170,7 +4177,8 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games, findStructuresBySportEvents: async () => structuresOf(games) },
+      matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games, findStructuresBySportEvents: async () => structuresOf(games), findShapesBySportEvents: async () => structuresOf(games).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) },
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf(games).matches }, games: store.gameRepo() }),
       rounds: { findBySportEvents: findRounds },
       seats: NO_EVENT_SEATS,
     });
@@ -4230,7 +4238,8 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING], findBySportEvents: async () => [PLAY_IN_GAME, ...OPENING], findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]) },
+      matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING], findBySportEvents: async () => [PLAY_IN_GAME, ...OPENING], findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches },
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: { findForEvents },
     });
@@ -4258,7 +4267,8 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvents: async () => plain, findStructuresBySportEvents: async () => structuresOf(plain) },
+      matches: { ...store.matchRepo(), findBySportEvents: async () => plain, findStructuresBySportEvents: async () => structuresOf(plain), findShapesBySportEvents: async () => structuresOf(plain).matches },
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf(plain).matches }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: { findForEvents },
     });
@@ -4278,6 +4288,7 @@ describe('createContestSportEventReader event and game counts', () => {
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: store.matchRepo(),
+      eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
     });
@@ -4332,6 +4343,7 @@ describe('createBatchedContestOpeningReader', () => {
         valuations: store.valuationRepo(),
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         matches: store.matchRepo(),
+        eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
         rounds: store.roundRepo(),
         seats: NO_EVENT_SEATS,
       }),
@@ -4374,65 +4386,69 @@ describe('createBatchedContestOpeningReader', () => {
     await expect(reader.nextSquaresLock(state, NOW)).resolves.toEqual(new Date('2026-09-12T00:00:00Z'));
   });
 
-  it('answers the bracket and knockout checks of events asked one at a time side by side from one read of all their games\' shape, each event its own answer', async () => {
+  it('answers the bracket and knockout checks of events asked one at a time side by side from one read of all their matches\' shape with no slot team, each event its own answer', async () => {
     const store = new InMemorySportEvents();
     const [first, second] = [store.addEvent({}), store.addEvent({})];
     addGame(store, first.id, 'first-final', 1, new Date('2026-09-12T00:00:00Z'));
     const matches = store.matchRepo();
     const findBySportEvents = jest.fn(matches.findBySportEvents.bind(matches));
     const findStructuresBySportEvents = jest.fn(matches.findStructuresBySportEvents.bind(matches));
+    const findShapesBySportEvents = jest.fn(matches.findShapesBySportEvents.bind(matches));
     const reader = createBatchedContestOpeningReader({
       sportEvents: store.sportEventRepo(),
       field: store.fieldRepo(),
       tiers: store.tierRepo(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...matches, findBySportEvents, findStructuresBySportEvents },
+      matches: { ...matches, findBySportEvents, findStructuresBySportEvents, findShapesBySportEvents },
+      eventGames: new EventGamesReader({ matches: { ...matches, findShapesBySportEvents }, games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
     });
 
     const [firstBracket, secondBracket] = await Promise.all([reader.findBracketProblems([first.id]), reader.findBracketProblems([second.id])]);
     expect([firstBracket.get(first.id), secondBracket.get(second.id)]).toEqual([null, 'it has no games']);
-    expect(findStructuresBySportEvents).toHaveBeenCalledTimes(1);
+    expect(findShapesBySportEvents).toHaveBeenCalledTimes(1);
 
-    findStructuresBySportEvents.mockClear();
+    findShapesBySportEvents.mockClear();
     const [firstKnockout, secondKnockout] = await Promise.all([reader.findKnockoutProblems([first.id]), reader.findKnockoutProblems([second.id])]);
     expect(firstKnockout.get(first.id)).toBeNull();
     expect(secondKnockout.get(second.id)).toBe('it plays no knockout round');
-    expect(findStructuresBySportEvents).toHaveBeenCalledTimes(1);
-    // No check reads a whole game, with its results (#3953).
+    expect(findShapesBySportEvents).toHaveBeenCalledTimes(1);
+    // No check reads a whole game, with its results (#3953), or the slots' teams (#3955).
     expect(findBySportEvents).not.toHaveBeenCalled();
+    expect(findStructuresBySportEvents).not.toHaveBeenCalled();
   });
 
-  it('answers the bracket, knockout and game-count checks from the match shapes a caller already read, reading no games itself (#3953)', async () => {
+  it('answers the bracket and knockout checks from the match shapes a caller already read, and the game counts from the database\'s count, reading no games itself (#3953, #3956)', async () => {
     const store = new InMemorySportEvents();
     const [first, second] = [store.addEvent({}), store.addEvent({})];
     addGame(store, first.id, 'first-final', 1, new Date('2026-09-12T00:00:00Z'));
     const matches = store.matchRepo();
-    const structures = await matches.findStructuresBySportEvents([first.id, second.id]);
-    const findStructuresBySportEvents = jest.fn(matches.findStructuresBySportEvents.bind(matches));
+    const shapes = await matches.findShapesBySportEvents([first.id, second.id]);
+    const findShapesBySportEvents = jest.fn(matches.findShapesBySportEvents.bind(matches));
     const reader = createBatchedContestOpeningReader({
       sportEvents: store.sportEventRepo(),
       field: store.fieldRepo(),
       tiers: store.tierRepo(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...matches, findStructuresBySportEvents },
+      matches: { ...matches, findShapesBySportEvents },
+      eventGames: new EventGamesReader({ matches: { ...matches, findShapesBySportEvents }, games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
     });
 
     const [bracket, knockout, games] = await Promise.all([
-      reader.findBracketProblems([first.id, second.id], structures),
-      reader.findKnockoutProblems([first.id, second.id], structures),
-      reader.countEventGames([first.id, second.id], structures),
+      reader.findBracketProblems([first.id, second.id], shapes),
+      reader.findKnockoutProblems([first.id, second.id], shapes),
+      reader.countEventGames([first.id, second.id]),
     ]);
 
     expect([bracket.get(first.id), bracket.get(second.id)]).toEqual([null, 'it has no games']);
     expect([knockout.get(first.id), knockout.get(second.id)]).toEqual([null, 'it plays no knockout round']);
     expect([games.get(first.id)?.bySlotDefinition.size, games.get(second.id)?.bySlotDefinition.size]).toEqual([1, 0]);
-    expect(findStructuresBySportEvents).not.toHaveBeenCalled();
+    expect(findShapesBySportEvents).not.toHaveBeenCalled();
   });
 
   it('answers no squares kickoff when every game has started', async () => {

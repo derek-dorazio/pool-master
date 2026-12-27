@@ -9,7 +9,7 @@ import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poo
 import { randomUUID } from 'crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition, withoutJsonBodyHeaders } from '../helpers';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
@@ -28,12 +28,15 @@ import {
   SquadHistoryResponseSchema,
   SquadListResponseSchema,
   SquadYearResponseSchema,
+  type ReleaseEventResponse,
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { expectConstantQueries, expectFixedQueries, expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
 import { competitionFor } from '../../support/competitions';
 import { crownAndCloseYears } from '../closed-league-years';
-import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
+import { tierSetSlotRoute } from '../../support/event-tier-sets';
+import { standardPricingIn } from '../../support/budget-pricing';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -670,6 +673,29 @@ describe('write routes with a query ceiling cost the same statements for 2 rows 
       }),
       rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.ranking !== null).length,
       perRowWrite: { table: 'sport_event_participants', perRow: 1, waitsOn: '#1308' },
+    });
+  });
+
+  it('POST a release of a draft event with its tiers and prices: the same statements for a field of 2 as of 20', async () => {
+    await expectSameStatementCount({
+      route: 'POST /api/v1/events/{eventId}/release',
+      seed: async (golfers) => {
+        const { event, field } = await seedEventWithField(golfers, { status: SportEventStatus.DRAFT, onPgaTour: true });
+        const rootAdmin = await createTestUser({ isRootAdmin: true });
+        // A rank gives the field the order its prices are worked out in.
+        await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { ranking: index + 1 } })));
+        await seedTiers(event.id, field, 2);
+        const priced = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(getPrisma(), event.id, 'prices/auto-assign'), headers: rootAdmin.headers, payload: await standardPricingIn(getPrisma()) });
+        return { event, rootAdmin, pricedGolfers: okBody(priced, SportEventParticipantListResponseSchema).participants.length };
+      },
+      call: async ({ event, rootAdmin, pricedGolfers }) => ({
+        released: await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/release`, headers: withoutJsonBodyHeaders(rootAdmin.headers) }),
+        pricedGolfers,
+      }),
+      rowsShown: ({ released, pricedGolfers }) => {
+        expect([released.statusCode, released.json<ReleaseEventResponse>().consequence.eventBecomes]).toEqual([200, SportEventStatus.SCHEDULED]);
+        return pricedGolfers;
+      },
     });
   });
 });

@@ -2,6 +2,7 @@ import { MatchStatus, RoundStatus } from '@poolmaster/shared/domain';
 import { dailyRoundSchedule, roundsInSlots, SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // The round schedule's rules against an in-memory store: the default is sequential days, new
 // events' schedules are written together, and rescheduling only ever moves rounds that exist.
@@ -9,7 +10,7 @@ import { expectDefined } from '../../support/expect-defined';
 function setup() {
   const store = new InMemorySportEvents();
   const event = store.addEvent();
-  return { store, event, service: new SportEventRoundService({ rounds: store.roundRepo() }) };
+  return { store, event, service: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }) };
 }
 
 const START = new Date('2026-06-04T12:00:00.000Z');
@@ -98,6 +99,7 @@ describe('SportEventRoundService.listRoundViews (#1889)', () => {
     const [first] = await rounds.findBySportEvent(event.id);
     const completedAt = new Date('2026-06-04T22:00:00.000Z');
     const service = new SportEventRoundService({
+      years: OPEN_CHAMPIONSHIP_YEARS,
       rounds: {
         ...rounds,
         findResultFacts: async () => new Map([[expectDefined(first).id, {

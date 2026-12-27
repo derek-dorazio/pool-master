@@ -7,10 +7,10 @@ import { PrismaCupRepository } from '../../packages/core-api/src/adapters';
 import { PrismaLeagueChampionshipYearRepository } from '../../packages/core-api/src/adapters/prisma-league-championship-year-repository';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
 import { testDomainEvents } from '../support/domain-events';
-import { calledVia, viaJobHandler } from '../support/in-memory-background-jobs';
+import { calledVia } from '../support/in-memory-background-jobs';
 import { rowLocksOver } from '../support/lock-code';
 import { STANDARD_PROFILE } from '../support/points-profiles';
-import { asWriteRouteCalls, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs } from './helpers';
+import { asWriteRouteCalls, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, viaJobUnit } from './helpers';
 
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
 export function championshipYearCloser(now: () => Date) {
@@ -23,7 +23,7 @@ export function championshipYearCloser(now: () => Date) {
     cupContests: adapters.championships,
     domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
     now,
-  }), viaJobHandler);
+  }), viaJobUnit);
 }
 
 /**

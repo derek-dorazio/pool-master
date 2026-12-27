@@ -1,10 +1,11 @@
 import { expect } from '@jest/globals';
-import { ContestType, ParticipantType, ScoringFamily, Sport, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestType, ParticipantType, ScoringFamily, Sport, SportEventStatus, TierSetKind, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { batchedCoverageReads, type CoverageCheckReads } from '../../../packages/core-api/src/modules/contest-management/coverage-check-reads';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestCutoffKind, type ContestCutoff } from '../../../packages/core-api/src/modules/contests/entry-window';
 import type { EventGames } from '../../../packages/core-api/src/modules/contest-management/event-games';
+import { bracketMatches } from '../../support/bracket-fixtures';
 
 // What the batched coverage reads promise (#3960): the checks of every start Change event lists,
 // run side by side, are answered from one read of each kind, each check given only what it asked
@@ -22,7 +23,7 @@ function recordingMap<Value>(value: (id: string) => Value) {
 
 function event(id: string): ContestCreateSportEventState {
   return {
-    id, status: SportEventStatus.SCHEDULED, startDate: new Date('2027-01-10T18:00:00Z'), sport: Sport.FOOTBALL, sportLeagueId: 'nfl', sportLeagueSeasonId: 'season-2026',
+    id, name: 'NFL Playoffs', weekName: null, status: SportEventStatus.SCHEDULED, startDate: new Date('2027-01-10T18:00:00Z'), sport: Sport.FOOTBALL, sportLeagueId: 'nfl', sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026, playsMatches: true, participantCount: 14, slotDefinitionIds: [], participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
   };
 }
@@ -37,7 +38,11 @@ function direct() {
   const caps = recordingMap((id) => id.length * 100);
   const polls = recordingMap((id) => id.length);
   const pools: SeasonPoolRequest[][] = [];
-  const structureReads: string[][] = [];
+  const shapeReads: string[][] = [];
+  // One match for event-a and one for event-c, as their shape: what each read answers.
+  const shapeOf = (sportEventId: string): SportEventRoundMatchStructure[] => bracketMatches(sportEventId, [{ matchNumber: 1, round: 1, home: 'home', away: 'away' }])
+    .map(({ games: _games, ...shape }) => shape);
+  const shapesOf = new Map<string, SportEventRoundMatchStructure[]>([['event-a', shapeOf('event-a')], ['event-c', shapeOf('event-c')]]);
   const cutoffs: Array<[readonly ContestCreateSportEventState[], ContestCutoff]> = [];
   const reads: CoverageCheckReads = {
     events: {
@@ -53,9 +58,9 @@ function direct() {
       findKnockoutProblems: knockout.read,
       findBracketProblems: bracket.read,
       findActiveFieldPrices: prices.read,
-      findMatchStructures: async (ids) => {
-        structureReads.push([...ids]);
-        return { matches: [], slotTeams: new Map([[`slot-of-${ids.join('+')}`, []]]) };
+      findEventShapes: async (ids) => {
+        shapeReads.push([...ids]);
+        return ids.flatMap((id) => shapesOf.get(id) ?? []);
       },
     },
     tiers: {
@@ -68,7 +73,7 @@ function direct() {
     },
     pollSizes: { ofLeagues: polls.read },
   };
-  return { reads, events, games, knockout, bracket, prices, tierSizes, caps, polls, pools, cutoffs, structureReads };
+  return { reads, events, games, knockout, bracket, prices, tierSizes, caps, polls, pools, cutoffs, shapeReads };
 }
 
 describe('batchedCoverageReads', () => {
@@ -99,20 +104,23 @@ describe('batchedCoverageReads', () => {
     expect(recorded.events.ids).toHaveLength(1);
   });
 
-  it('reads the events\' games as their shape once for the bracket, knockout and game-count checks of every start, handing each check what was read', async () => {
+  it('reads the events\' games as their shape once for the bracket and knockout checks of every start, handing each check what was read, and leaves the game counts to the database', async () => {
     const recorded = direct();
     const batched = batchedCoverageReads(recorded.reads);
 
     await Promise.all([batched.events.findBracketProblems(['event-a']), batched.events.findBracketProblems(['event-b'])]);
     await Promise.all([batched.events.findKnockoutProblems(['event-a']), batched.events.countEventGames(['event-b'])]);
     // An event no check asked about yet is read on its own, joined to what was read before.
-    const both = await batched.events.findMatchStructures(['event-a', 'event-c']);
+    const both = await batched.events.findEventShapes(['event-a', 'event-c']);
 
-    expect(recorded.structureReads).toEqual([['event-a', 'event-b'], ['event-c']]);
-    expect([...both.slotTeams.keys()]).toEqual(['slot-of-event-a+event-b', 'slot-of-event-c']);
-    for (const read of [recorded.bracket, recorded.knockout, recorded.games]) {
+    expect(recorded.shapeReads).toEqual([['event-a', 'event-b'], ['event-c']]);
+    // The two reads' answers joined: event-a's match from the first read, event-c's from the second.
+    expect(both.map((match) => match.sportEventId)).toEqual(['event-a', 'event-c']);
+    for (const read of [recorded.bracket, recorded.knockout]) {
       expect(read.calls.every((call) => call.options !== undefined)).toBe(true);
     }
+    // The games are counted by the database (#3956): no shape is handed to the count.
+    expect(recorded.games.calls.map((call) => call.options)).toEqual([undefined]);
   });
 
   it('reads tiers and caps once for asks under equal options, and apart for asks under other options', async () => {

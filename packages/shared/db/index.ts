@@ -75,6 +75,7 @@ export type {
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryTotals,
   ContestEntryWithSquad,
+  EntryOfSquad,
   LockedPredictionSeason,
   LockedPredictionWeek,
   ContestHead,
@@ -155,8 +156,10 @@ export type {
   BracketStandingWrite,
   EventMatchCount,
   EventMatchStructures,
+  EventGames,
   GameProviderId,
   GameLock,
+  SlotGameCounts,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,
@@ -181,7 +184,7 @@ export type {
 } from './match-ports';
 export type { WeekPollReader, WeekPollWriter, WeekPollFillEffects, WeekPollWrite } from './week-poll-ports';
 export type { ScopeLocks } from './scope-lock-ports';
-export type { SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
+export type { SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerGame, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, ConferenceCode, ConferenceCodes, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from './bracket-seat-ports';
 export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
@@ -370,7 +373,7 @@ export type {
   CupSeason,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedYearContestFinishRecord, ClosedYearContestRecord, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearCloseResult, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRecord, PointsProfileRepository, TrophyContest, TrophySlotDefinition, YearCloseContest, YearCloseSquad } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearPlace, ChampionshipYearPlaces, FrozenChampionshipYearPlaces, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedYearContestFinishRecord, ClosedYearContestRecord, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearCloseResult, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRecord, PointsProfileRepository, TrophyContest, TrophySlotDefinition, YearCloseContest, YearCloseSquad } from './championship-ports';
 export type { ClosedYearChampions, ClosedYearChampionship, ClosedYearReader, ClosedYearSquadRow, CrownedCup, CrownedCupChampions, CrownedCupReader, CrownedCupRecord, CrownedCupSquadPoints, CrownedCupSquadRow, CrownedCupStandings } from './closed-history-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
@@ -413,7 +416,7 @@ export type {
   RatingWindowSide,
   RatingWrite,
 } from './player-rating-ports';
-export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotCandidatesAsked } from './contest-resettle-ports';
+export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
 export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,

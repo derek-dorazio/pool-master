@@ -5,13 +5,14 @@
  * before its picks close.
  *
  * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
- * (`ContestOfferingsReader`, the read Create contest offers from), so the Super Bowl is told of on
+ * (`NoticeOfferingsReader`, built and checked by the steps Create contest's offerings are, #3955),
+ * so the Super Bowl is told of on
  * its own, apart from the rest of the playoffs. One email per league per slot set lists every
  * default setup covering exactly that set; C2 lists those that can open now. They go to every
  * active commissioner of every active league, for the slot sets of every sport league the league
  * favors, or every one while it favors none (#851, #2709); each league sends its own, so a commissioner of two leagues gets one from
  * each. C2 skips a league that already has a contest on that slot set. A set of week slots is told
- * of only when it holds its competition's first week (`firstWeekSlotIds`), not every week. C4 goes
+ * of only when it holds its competition's first week (`NoticeSetupsRead.firstWeekSlotIds`), not every week. C4 goes
  * to the contest's league's commissioners.
  *
  * A league whose commissioners chose the weekly digest (#851) gets neither C1 nor C2. Instead its
@@ -34,12 +35,12 @@ import type {
   ContestEntryStandingRepository,
   SportEventRepository,
   SportLeagueRepository,
+  UserRepository,
 } from '@poolmaster/shared/db';
 import {
   formatPersonName,
-  type ContestConfigTemplate,
+  type OfferedTemplate,
   ContestOpeningReason,
-  ContestStatus,
   DigestEventState,
   formatParticipantCount,
   type EventPage,
@@ -48,7 +49,6 @@ import {
   type League,
   type SportEvent,
   sportVocabulary,
-  type User,
   EmailSubjectKind,
   emailDay,
   emailSlotSet,
@@ -71,7 +71,6 @@ import {
   type PreviousContestWinners,
   type WeeklyDigestEvent,
 } from '../email';
-import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -90,7 +89,9 @@ import {
 } from './commissioner-notices-due';
 
 /** One league's job's handler (#2850): what is due (`CommissionerNoticesDue`) and the emails. The sweep is `CommissionerNoticesSweep`. */
-export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps, LeagueMemberDeps {
+export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps {
+  /** The league's commissioners, whom each notice goes to. */
+  users: Pick<UserRepository, 'findActiveCommissioners'>;
   /** The due draft's event, and C1 and C2's event, field and last edition. */
   sportEvents: Pick<SportEventRepository, 'findByIds' | 'countParticipants' | 'findPreviousEditionIds'>;
   /** C1, C2 and the digest name each slot set's sport league. */
@@ -113,37 +114,9 @@ interface SlotSetAbout {
   sportLeagueName: string;
 }
 
-/** Each league's commissioners, read for many leagues at once and remembered for the run (#1255). */
-class LeagueCommissioners {
-  private readonly known = new Map<string, Promise<User[]>>();
-
-  constructor(private readonly deps: LeagueMemberDeps) {}
-
-  /** Reads the commissioners of every league named that is not read yet, in one read of each kind. */
-  async load(leagueIds: readonly string[]): Promise<void> {
-    const missing = [...new Set(leagueIds)].filter((leagueId) => !this.known.has(leagueId));
-    if (missing.length === 0) return;
-    const read = activeCommissionersByLeague(this.deps, missing);
-    for (const leagueId of missing) {
-      const commissioners = read.then((byLeague) => byLeague.get(leagueId) ?? []);
-      // The read's failure is thrown by the await below; each league's copy must not also go unhandled.
-      commissioners.catch(() => undefined);
-      this.known.set(leagueId, commissioners);
-    }
-    await read;
-  }
-
-  async of(leagueId: string): Promise<User[]> {
-    await this.load([leagueId]);
-    return await this.known.get(leagueId) ?? [];
-  }
-}
-
 /** One league's job's run (#2850): what is due to it, and what it sends. */
 interface NoticeRun extends DueRun {
   leagueId: string;
-  commissioners: LeagueCommissioners;
-  eventPages: () => Promise<Map<string, EventPage>>;
 }
 
 export class CommissionerNotices {
@@ -194,7 +167,10 @@ export class CommissionerNotices {
    * fails this job alone.
    */
   async sendNotice(notice: CommissionerNoticeJobPayload, now: Date): Promise<BackgroundJobAnswer> {
-    const run = this.runFor(now, notice.leagueId);
+    // A C1 or C2 job reads only its own slot set's setups (#3955).
+    const run = notice.of === CommissionerNoticeOf.SLOT_SET
+      ? this.runFor(now, notice.leagueId, notice.seasonSlotIds)
+      : this.runFor(now, notice.leagueId);
     const emails = await this.sendOne(run, notice);
     return emails === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: emails, result: { emails } };
   }
@@ -213,14 +189,11 @@ export class CommissionerNotices {
     }
   }
 
-  private runFor(now: Date, leagueId: string): NoticeRun {
-    // Read once a run, and only when needed.
-    let pages: Promise<Map<string, EventPage>> | undefined;
+  /** A league's run, about every slot set coming up, or with `seasonSlotIds` about that one set only. */
+  private runFor(now: Date, leagueId: string, seasonSlotIds?: readonly string[]): NoticeRun {
     return {
-      ...this.due.runFor(now, leagueId),
+      ...(seasonSlotIds === undefined ? this.due.runFor(now, leagueId) : this.due.runForSlotSet(now, leagueId, seasonSlotIds)),
       leagueId,
-      commissioners: new LeagueCommissioners(this.deps),
-      eventPages: () => (pages ??= this.deps.eventPages.pagesByEvent()),
     };
   }
 
@@ -233,16 +206,16 @@ export class CommissionerNotices {
       // The job's league's commissioners, and the set's event and sport league, are read once for
       // the job, and not at all once the league has been told (#1255).
       const { sportEvents, sportLeagueNames } = await this.eventsOf([set]);
-      await run.commissioners.load([run.leagueId]);
       const sportEvent = sportEvents.get(set.sportEventId);
       if (sportEvent === undefined) return 0;
+      const pages = await this.deps.eventPages.pagesByEvent([set.sportEventId]);
       const about = { set, sportEvent, sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '' };
       // A job's run has its one league to tell.
       const league = onlyOne(untold, 'league to tell');
       // One per email sent, not per notice: a league with no active commissioner sends none.
       return templateKey === 'EVENT_COMING_UP'
-        ? await this.sendComingUp(about, league, run.commissioners, await run.eventPages())
-        : await this.sendReadyForContests(about, league, run.commissioners, await run.eventPages());
+        ? await this.sendComingUp(about, league, pages)
+        : await this.sendReadyForContests(about, league, pages);
     } catch (error) {
       this.failedEventNotices(set, templateKey, error);
       throw error;
@@ -275,19 +248,19 @@ export class CommissionerNotices {
     const found = await this.due.digests(run);
     if (found === null) return 0;
     const { now } = run;
-    const { monday, due, favorites, upcoming } = found;
+    const { monday, due, favorites } = found;
     const league = due.find((dueLeague) => dueLeague.id === run.leagueId);
     if (league === undefined) return 0;
+    // The sets the league hears about, checked against their events only now that it is to be told (#3955): nothing is read for the others.
+    const upcoming = await run.checked(found.upcoming.filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId)));
+    const upcomingEventIds = [...new Set(upcoming.map((set) => set.sportEventId))];
     // Every upcoming set's contests in one read, not one per set (#1255).
-    const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, [...new Set(upcoming.map((set) => set.sportEventId))]));
+    const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, upcomingEventIds));
     const { sportEvents, sportLeagueNames } = await this.eventsOf(upcoming);
-
-    const pages = await run.eventPages();
+    const pages = await this.deps.eventPages.pagesByEvent(upcomingEventIds);
     const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
     try {
-      const listed = upcoming
-        .filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId))
-        .flatMap((set): WeeklyDigestEvent[] => {
+      const listed = upcoming.flatMap((set): WeeklyDigestEvent[] => {
           const sportEvent = sportEvents.get(set.sportEventId);
           if (sportEvent === undefined) return [];
           const base = {
@@ -311,7 +284,7 @@ export class CommissionerNotices {
       const thisWeek = listed.filter((listedEvent) => listedEvent.startsAt.getTime() < nextWeekFrom);
       const nextWeek = listed.filter((listedEvent) => listedEvent.startsAt.getTime() >= nextWeekFrom);
       const contestsUrl = buildLeagueAdminContestsUrl(this.deps.appBaseUrl, league.leagueCode);
-      const users = await run.commissioners.of(league.id);
+      const users = await this.deps.users.findActiveCommissioners(league.id);
       // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
       // never leaves the notice told to some and the rest lost to the told check.
       await this.deps.email.sendMany('EVENT_WEEKLY_DIGEST', users.map((user) => ({
@@ -334,10 +307,9 @@ export class CommissionerNotices {
   private async sendContestsNotOpen(run: NoticeRun, contestId: string): Promise<number> {
     const send = (await this.due.contestsNotOpen(run)).find(({ contest }) => contest.id === contestId);
     if (send === undefined) return 0;
-    await run.commissioners.load([run.leagueId]);
     try {
       // One per email sent, not per contest: a league with no active commissioner sends none.
-      return await this.sendContestNotOpen(send, run.commissioners);
+      return await this.sendContestNotOpen(send);
     } catch (error) {
       this.deps.logger?.error({
         action: 'email.contestNotOpen.failed',
@@ -351,7 +323,6 @@ export class CommissionerNotices {
   private async sendComingUp(
     { set, sportEvent, sportLeagueName }: SlotSetAbout,
     league: League,
-    commissioners: LeagueCommissioners,
     pages: Map<string, EventPage>,
   ): Promise<number> {
     const lastYear = await this.lastYearWinners(sportEvent, league.id);
@@ -364,7 +335,7 @@ export class CommissionerNotices {
     // one: on the event's page when it has one, else on the league's contest types page.
     const howItWorksUrl = eventPageUrl ?? buildLeagueContestTypesUrl(this.deps.appBaseUrl, league.leagueCode);
     const setups = set.setups.map(({ template }) => this.setupTile(template, howItWorksUrl));
-    const users = await commissioners.of(league.id);
+    const users = await this.deps.users.findActiveCommissioners(league.id);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
     await this.deps.email.sendMany('EVENT_COMING_UP', users.map((user) => ({
@@ -394,7 +365,7 @@ export class CommissionerNotices {
     return page ? buildEventPageUrl(this.deps.appBaseUrl, page) : null;
   }
 
-  private setupTile(template: ContestConfigTemplate, url: string): ContestSetupTile {
+  private setupTile(template: OfferedTemplate, url: string): ContestSetupTile {
     return {
       formatName: formatContestTypeName(template.contestType),
       name: template.name,
@@ -410,10 +381,9 @@ export class CommissionerNotices {
     // the last World Cup's, never the latest that started before it. None without one.
     const previous = await this.deps.sportEvents.findPreviousEditionIds(sportEvent.id);
     if (previous.length === 0) return [];
-    // Only the job's league's (#2850): a job never reads another league's contests.
-    const contests = (await this.deps.contests.findLeagueContestsOnSportEvents(leagueId, previous))
-      // A season contest that included the edition didn't make anyone its winner.
-      .filter((contest) => contest.status === ContestStatus.COMPLETED && contest.sportEventIds.length === 1);
+    // Only the job's league's (#2850), and only its completed contests on one of those events alone:
+    // a season contest that included the edition didn't make anyone its winner.
+    const contests = await this.deps.contests.findLeagueCompletedOneEventContests(leagueId, previous);
     if (contests.length === 0) return [];
     // Every contest's winners in one read, not one per contest (#1336).
     const winnersByContest = new Map<string, string[]>();
@@ -430,7 +400,6 @@ export class CommissionerNotices {
   private async sendReadyForContests(
     { set, sportEvent, sportLeagueName }: SlotSetAbout,
     league: League,
-    commissioners: LeagueCommissioners,
     pages: Map<string, EventPage>,
   ): Promise<number> {
     const [fieldSizes, lastYear] = await Promise.all([
@@ -448,7 +417,7 @@ export class CommissionerNotices {
       buildCreateContestUrl(this.deps.appBaseUrl, league.leagueCode, { templateId: template.id, sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId }),
     ));
     const contestTypesUrl = buildLeagueContestTypesUrl(this.deps.appBaseUrl, league.leagueCode);
-    const users = await commissioners.of(league.id);
+    const users = await this.deps.users.findActiveCommissioners(league.id);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
     await this.deps.email.sendMany('EVENT_READY_FOR_CONTESTS', users.map((user) => ({
@@ -472,10 +441,9 @@ export class CommissionerNotices {
 
   private async sendContestNotOpen(
     { contest, closesAt, league }: ContestNotOpenDue,
-    commissioners: LeagueCommissioners,
   ): Promise<number> {
     const contestAdminUrl = buildContestAdminUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const users = await commissioners.of(league.id);
+    const users = await this.deps.users.findActiveCommissioners(league.id);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure
     // never leaves the notice told to some and the rest lost to the told check.
     await this.deps.email.sendMany('CONTEST_NOT_OPEN', users.map((user) => ({

@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
-import { ProviderCode, SportEventStatus } from '@poolmaster/shared/domain';
+import { MatchStatus, ProviderCode, SportEventStatus, matchSpread, openingRoundNumber } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { seedUnit } from '../../support/adapters-over';
 import { expectDefined } from '../../support/expect-defined';
@@ -89,6 +89,39 @@ describe('PrismaSportEventRoundMatchRepository.findStructuresBySportEvents', () 
 
     expect(result).toEqual({ matches: [], slotTeams: new Map() });
     expect(statements).toEqual([]);
+  });
+});
+
+describe('PrismaSportEventRoundMatchRepository.countWeekGamesBySportEvents', () => {
+  it('counts each event\'s games by slot definition, those without a spread and its opening round\'s undecided ones, leaving out a cancelled game, as counting the matches\' shapes gives, in four statements, and nothing for an event with no games (#3956)', async () => {
+    const prisma = getPrisma();
+    const { event, games } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true });
+    const [first, second] = games;
+    await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(first).id }, data: { status: MatchStatus.CANCELLED } });
+    await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: expectDefined(second).id, sideNumber: 1 }, data: { spread: -3.5 } });
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true, sportEventSlotId: true } });
+    // An opening round game still waiting on a side.
+    await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 9, teams: [expectDefined(rowSideTeam(expectDefined(second), 1)), null], isNeutralSite: false });
+    const empty = randomUUID();
+    const played = (await repository().findStructuresBySportEvents([event.id])).matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+    const opening = openingRoundNumber(played);
+    const expected = new Map<string, { games: number; withoutSpread: number }>();
+    for (const match of played) {
+      const counts = expected.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
+      expected.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
+    }
+
+    const { result, statements } = await recordStatements(() => repository().countWeekGamesBySportEvents([event.id, empty]));
+
+    expect(result.get(event.id)).toEqual({
+      bySlotDefinition: expected,
+      undecidedOpeningRound: played.filter((match) => match.roundNumber === opening && match.sides.some((side) => side.sportEventParticipantId === null)).length,
+    });
+    expect(result.get(event.id)?.undecidedOpeningRound).toBe(1);
+    expect([...expected.values()].reduce((sum, counts) => sum + counts.withoutSpread, 0)).toBeGreaterThan(0);
+    expect(result.get(empty)).toEqual({ bySlotDefinition: new Map(), undecidedOpeningRound: 0 });
+    expect(statements).toHaveLength(4);
+    expect(await repository().countWeekGamesBySportEvents([])).toEqual(new Map());
   });
 });
 
@@ -262,6 +295,25 @@ describe('PrismaSportEventRoundMatchRepository.findShapesInSeasonSlots', () => {
     expect(tenEvents.result.filter((match) => match.sportEventId === sportEventId)).toEqual(mine);
     expect(tenEvents.statements).toHaveLength(1);
     expect(statementCounts(tenEvents.statements)).toEqual(statementCounts(one.statements));
+    expect(ten.statements).toHaveLength(1);
+    expect(statementCounts(ten.statements)).toEqual(statementCounts(one.statements));
+    expect(tablesRead(ten.statements)).not.toContain('SELECT sport_event_round_match_games');
+  });
+});
+
+describe('PrismaSportEventRoundMatchRepository.findShapesBySportEvents', () => {
+  it('reads the asked events\' matches in one statement that reads no Game, result or slot team, the same for one event as for ten, and leaves out a golf round\'s FIELD match', async () => {
+    const { eventIds } = await seedWeeks(10);
+    const { event, field } = await seedEventWithField(2);
+    await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: event.startDate } });
+    await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: 1, scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 70 + index, scoreToPar: index - 2 })) }]);
+    const every = (await repository().findStructuresBySportEvents(eventIds)).matches;
+
+    const one = await recordStatements(() => repository().findShapesBySportEvents(eventIds.slice(0, 1)));
+    const ten = await recordStatements(() => repository().findShapesBySportEvents([...eventIds, event.id]));
+
+    expect(one.result).toEqual(every.filter((match) => match.sportEventId === eventIds[0]));
+    expect([...ten.result].sort((left, right) => left.id.localeCompare(right.id))).toEqual([...every].sort((left, right) => left.id.localeCompare(right.id)));
     expect(ten.statements).toHaveLength(1);
     expect(statementCounts(ten.statements)).toEqual(statementCounts(one.statements));
     expect(tablesRead(ten.statements)).not.toContain('SELECT sport_event_round_match_games');

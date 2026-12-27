@@ -68,7 +68,6 @@ describe('YearReviewService', () => {
       history: { getLeagueSquadYears: async () => squadYears },
       leagues: world.leagueRepo(),
       planEntitlements: new PlanEntitlementsService({ leagues: world.leagueRepo(), readConfig: () => PLAN_SETTINGS.defaults({}) }),
-      memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email: email ?? new EmailService({ now: () => new Date(),

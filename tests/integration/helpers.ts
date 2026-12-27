@@ -71,7 +71,7 @@ import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../pac
 import { createEventFieldCache } from '../../packages/core-api/src/modules/events/event-field-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
-import { createContestOfferingsReader, createContestOpeningReader } from '../../packages/core-api/src/modules/contest-management/wiring';
+import { createContestOpeningReader, createNoticeOfferingsReader } from '../../packages/core-api/src/modules/contest-management/wiring';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../packages/core-api/src/modules/platform/ingestion-config-service';
 import type { EmailConfig, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { type AppSettingsService } from '../../packages/core-api/src/modules/platform/app-settings-service';
@@ -147,7 +147,7 @@ import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { releaseSeasonChampions } from '../support/teardown-writes';
+import { releaseSeasonChampions, reopenEveryChampionshipYear } from '../support/teardown-writes';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 
@@ -381,7 +381,7 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
   logger?: FastifyBaseLogger;
 }): Record<DueNotificationKind, DueNotifications> {
   const adapters = integrationAdapters(prisma);
-  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationOfferings(prisma) });
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma) });
   const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
   const of = (kind: DueNotificationKind): DueNotifications => {
     const found = all.find((due) => due.kind === kind);
@@ -423,9 +423,9 @@ export function integrationSquaresService(prisma: AppDatabase, wiring: Omit<Inte
   });
 }
 
-/** What a contest can be made of now (#2020), the commissioner notices' read, as index.ts gives it. */
-export function integrationOfferings(prisma: AppDatabase = getAppPrisma()) {
-  return createContestOfferingsReader(integrationAdapters(prisma));
+/** The commissioner notices' read of the default setups' offerings (#3955), as index.ts gives it. */
+export function integrationNoticeOfferings(prisma: AppDatabase = getAppPrisma()) {
+  return createNoticeOfferingsReader(integrationAdapters(prisma));
 }
 
 /** The event field writes a field service makes (#2026), as index.ts gives them. */
@@ -608,7 +608,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -699,7 +699,7 @@ export function integrationEventGames(prisma: AppDatabase = getAppPrisma()): Eve
 export function integrationEventDetailWrite(prisma: AppDatabase = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
   const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, undefined, integrationSyncFindings(prisma));
   const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
-  return calledVia(new EventDetailWrite({ unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
+  return calledVia(new EventDetailWrite({ years: integrationAdapters(prisma).championshipYears, scopeLocks: integrationAdapters(prisma).scopeLocks, unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
 }
 
 /**
@@ -1418,6 +1418,7 @@ async function cleanupSportEventParticipantArtifacts(
  * Deletes in reverse dependency order using explicit relation-aware Prisma filters.
  */
 export async function cleanupTestData(): Promise<void> {
+  await reopenEveryChampionshipYear(prisma);
   const users = await prisma.user.findMany({
     where: {
       email: {
@@ -1497,6 +1498,9 @@ export async function cleanupTestData(): Promise<void> {
     await prisma.squadOwnerInvitation.deleteMany({
       where: { leagueId: { in: leagueIds } },
     });
+    // A closed year's standings and finishes, and a cup's, restrict their teams' delete (#4017): they go first.
+    await prisma.leagueChampionshipYear.deleteMany({ where: { leagueId: { in: leagueIds } } });
+    await prisma.cup.deleteMany({ where: { leagueId: { in: leagueIds } } });
     await prisma.squad.deleteMany({
       where: { leagueId: { in: leagueIds } },
     });

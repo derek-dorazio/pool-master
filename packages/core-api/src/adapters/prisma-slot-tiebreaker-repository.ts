@@ -5,7 +5,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { SlotTiebreakerChoice, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from '@poolmaster/shared/db';
+import type { SlotTiebreakerChoice, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from '@poolmaster/shared/db';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { gameKickoffOf, MatchStatus, ProviderSyncKind, slotTakesPoll, type SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -116,6 +116,11 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
     return slot === null ? null : toSlotTiebreakerChoice(slot);
   }
 
+  async findChoicesByEvent(sportEventId: string): Promise<SlotTiebreakerChoice[]> {
+    const slots = await this.prisma.sportEventSlot.findMany({ where: { sportEventId }, select: SLOT_CHOICE_SELECT, orderBy: { id: 'asc' } });
+    return slots.map(toSlotTiebreakerChoice);
+  }
+
   async findTiebreakerGame(sportEventId: string, seasonSlotId: string): Promise<TiebreakerGameStart | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({
       where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId },
@@ -123,6 +128,15 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
     });
     const game = slot?.tiebreakerGame ?? null;
     return game === null ? null : { gameId: game.id, scheduledDate: gameKickoffOf(game, game.match) };
+  }
+
+  async findTiebreakerGameIds(sportEventId: string): Promise<SlotTiebreakerGameId[]> {
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { sportEventId, tiebreakerGameId: { not: null } },
+      select: { id: true, tiebreakerGameId: true },
+      orderBy: { id: 'asc' },
+    });
+    return slots.flatMap(({ id, tiebreakerGameId }) => (tiebreakerGameId === null ? [] : [{ sportEventSlotId: id, gameId: tiebreakerGameId }]));
   }
 
   async saveTiebreakerGames<W extends SlotTiebreakerWrite>(

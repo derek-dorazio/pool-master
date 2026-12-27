@@ -3941,6 +3941,54 @@
       "key": "cupCrownedBefore",
       "now": 0,
       "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ADMIN_OVERRIDE_YEAR_CLOSED",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "yearClosedSlotsOf",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refusalOfCounts",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "standsYearClosed",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countCandidatesOfSlots",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotCandidateCounts",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotCandidatesAsked",
+      "now": 0,
+      "reason": "retired by #4017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenYears",
+      "now": 0,
+      "reason": "retired by #4017"
     }
   ]
 }

@@ -38,6 +38,7 @@ import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admi
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound, type WeekPollRank } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, namedAt, type OverrideFixture } from '../../support/standing-overrides';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -93,7 +94,7 @@ const SETTLED_SLOT: SlotStatusState = {
   sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1',
   status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [],
 };
-const AUTOMATIC_RESETTLE: AutomaticResettle = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 }, standsYearClosed: { contests: 1, leagues: 1 } };
+const AUTOMATIC_RESETTLE: AutomaticResettle = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 } };
 const DUE = new Date('2027-01-12T12:30:00Z');
 
 /** The actions over one stored override, with what each collaborator was asked. */
@@ -116,7 +117,7 @@ function eventOf(state: EventSyncState) {
   };
 }
 
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; subjectRow?: SubjectAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; eventsSync?: { providerCode: ProviderCode; runs: boolean } | null; gameStatus?: MatchStatus | null } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: boolean; yearFrozen?: boolean; listed?: ListedStandingAdminOverride[]; subjectRow?: SubjectAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; eventsSync?: { providerCode: ProviderCode; runs: boolean } | null; gameStatus?: MatchStatus | null } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   // Each scope lock taken, with how many overrides had been read when it was: an action reads its fact under the lock.
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
@@ -194,9 +195,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       startGames: { findStartFindingGames: () => Promise.resolve(new Map()) },
       now: () => new Date(),
       facts,
-      resettles: {
-        countCandidatesOfSlots: (asked) => Promise.resolve(new Map([...asked.everyStarted, ...asked.narrowed].map((slot) => [slot.seasonSlotId, state.settled?.yearClosed === true ? { resettles: 0, standsYearClosed: 1 } : { resettles: 3, standsYearClosed: 1 }] as const))),
-      },
+      years: state.yearFrozen === true ? FROZEN_CHAMPIONSHIP_YEARS : OPEN_CHAMPIONSHIP_YEARS,
     }),
     findings: {
       resolveOfOverrideByAdmin: (kind, id, userId) => { calls.push(['resolve', kind, id, userId]); return Promise.resolve(1); },
@@ -211,7 +210,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       syncSportEvent: (sportEventId, kinds) => { calls.push(['sync', sportEventId, kinds]); return Promise.resolve({ sport: 'BASKETBALL', eventId: 'x', requestedKinds: [...kinds], submittedAt: AT, syncRuns: [] }); },
     },
     resettles: {
-      automaticResettleOf: (slot) => { calls.push(['automaticResettleOf', slot.seasonSlotId]); return Promise.resolve({ automaticResettle: AUTOMATIC_RESETTLE, yearClosed: state.settled?.yearClosed ?? false }); },
+      automaticResettleOf: (slot) => { calls.push(['automaticResettleOf', slot.seasonSlotId]); return Promise.resolve(AUTOMATIC_RESETTLE); },
       queuedResettleOf: (seasonSlotId) => { calls.push(['queuedResettleOf', seasonSlotId]); return Promise.resolve({ seasonSlotId, dueAt: DUE }); },
     },
     now: () => AT,
@@ -312,7 +311,7 @@ describe('AdminOverrideActions', () => {
   });
 
   it('removes a correction by closing it and queueing the fact\'s sync as the admin, writing no value itself (R1), and says when that settles the slot again', async () => {
-    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), settled: { yearClosed: false } });
+    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), settled: true });
 
     const result = await actions.remove('override-1', ADMIN);
 
@@ -372,7 +371,7 @@ describe('AdminOverrideActions', () => {
   });
 
   it('removes a correction on an event past its correction window by writing the feed value it held as the feed\'s provider\'s, offered with that value, when the feed sent it and the Re-settle it causes, and queues that Re-settle (#3502)', async () => {
-    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: HELD_AT }), { periods: quarters(7), settled: { yearClosed: false }, event: EventSyncState.PAST_WINDOW });
+    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: HELD_AT }), { periods: quarters(7), settled: true, event: EventSyncState.PAST_WINDOW });
     const offered = { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: stored(3), feedValueAt: HELD_AT, providerCode: ProviderCode.BALLDONTLIE, automaticResettle: AUTOMATIC_RESETTLE };
 
     const view = await actions.get('override-1');
@@ -645,7 +644,7 @@ describe('AdminOverrideActions', () => {
   });
 
   it('removes a fill on a settled result with the automatic Re-settle it reaches, and answers the Re-settle the clearing left waiting, read after the write', async () => {
-    const { actions, calls } = setup(record({ kind: AdminOverrideKind.FILL }), { periods: quarters(9), settled: { yearClosed: false } });
+    const { actions, calls } = setup(record({ kind: AdminOverrideKind.FILL }), { periods: quarters(9), settled: true });
 
     const view = await actions.get('override-1');
     const result = await actions.remove('override-1', ADMIN);
@@ -656,23 +655,23 @@ describe('AdminOverrideActions', () => {
     expect(calls.slice(-3)).toEqual([['periods.write', null], ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'], ['queuedResettleOf', 'slot-1']]);
   });
 
-  it('offers no change of a value every contest of its settled slot keeps for a closed championship year, refuses one with ADMIN_OVERRIDE_YEAR_CLOSED, and still offers keeping', async () => {
-    const correction = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), settled: { yearClosed: true } });
-    const replaced = setup(record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) }), { periods: quarters(3), openFinding: true, settled: { yearClosed: true } });
+  it('offers no change of a value whose championship year has begun to close, refuses one with 409 CHAMPIONSHIP_YEAR_CLOSED, and still offers keeping', async () => {
+    const correction = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), settled: true, yearFrozen: true });
+    const replaced = setup(record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) }), { periods: quarters(3), openFinding: true, settled: true, yearFrozen: true });
 
     const view = await correction.actions.get('override-1');
     const replacedView = await replaced.actions.get('override-1');
 
     expect(view).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.KEEP_OVERRIDE }] });
     expect(replacedView).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }] });
-    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_YEAR_CLOSED' });
-    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_YEAR_CLOSED' });
+    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ statusCode: 409, code: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'CHAMPIONSHIP_YEAR_CLOSED' });
     expect([...correction.calls, ...replaced.calls].filter(([name]) => name !== 'automaticResettleOf')).toEqual([]);
   });
 
   it('puts a replaced fill\'s value back on a settled result with the automatic Re-settle it reaches, and answers the one the write left waiting', async () => {
     const replaced = record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) });
-    const { actions, calls } = setup(replaced, { periods: quarters(3), openFinding: true, settled: { yearClosed: false } });
+    const { actions, calls } = setup(replaced, { periods: quarters(3), openFinding: true, settled: true });
 
     const view = await actions.get('override-1');
     const result = await actions.putBack('override-1', { userId: 'admin-2', note: 'The feed has one quarter.' });

@@ -74,7 +74,7 @@ function toNullableValueDto(fact: AdminOverrideFact, overrideId: string, stored:
 }
 
 function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticResettleDto | null {
-  return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
+  return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles) };
 }
 
 /** What a root admin's entry of a result did (#3284): the result member of every entry's one answer. */

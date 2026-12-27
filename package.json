@@ -109,7 +109,10 @@
     "lint:webapp": "npm run -s api:refresh && eslint 'clients/poolmaster/src/**/*.{ts,tsx}' 'clients/poolmaster/e2e/**/*.ts' 'clients/poolmaster/*.config.ts' 'clients/poolmaster/.storybook/*.{ts,tsx}' --max-warnings 0",
     "typecheck:service": "turbo typecheck --filter=!@poolmaster/poolmaster",
     "typecheck:webapp": "turbo typecheck --filter=@poolmaster/poolmaster",
-    "typecheck:tests": "npm run -s api:refresh && tsc --noEmit --project tests/tsconfig.json",
+    "typecheck:tests": "npm run -s typecheck:tests:integration && npm run -s typecheck:tests:unit && npm run -s typecheck:tests:rest",
+    "typecheck:tests:integration": "npm run -s api:refresh && tsc --noEmit --project tests/tsconfig.integration.json",
+    "typecheck:tests:unit": "npm run -s api:refresh && tsc --noEmit --project tests/tsconfig.unit.json",
+    "typecheck:tests:rest": "npm run -s api:refresh && tsc --noEmit --project tests/tsconfig.rest.json",
     "typecheck:e2e": "npm run -s api:refresh && tsc --noEmit --project clients/poolmaster/tsconfig.e2e.json",
     "prepare": "node scripts/prepare.mjs"
   },

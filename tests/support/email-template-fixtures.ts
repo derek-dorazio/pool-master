@@ -33,14 +33,14 @@ const MASTERS_SETUPS = [
     name: 'Tiered: 1 golfer per tier, best 4 count',
     description: 'Pick one golfer from each of 6 tiers. Your best 4 scores count.',
     imageUrl: `${QA_HOST}/email/formats/tiered.png`,
-    url: `${QA_HOST}/league/OFFICE24/admin/contests/new?template=template-1&event=event-1`,
+    url: `${QA_HOST}/league/OFFICE24/admin/contests/new/event-1?template=template-1`,
   },
   {
     formatName: 'Survivor',
     name: 'Survivor: pick a golfer to make the cut',
     description: 'Pick one golfer each round. If yours misses the cut, you are out.',
     imageUrl: `${QA_HOST}/email/formats/survivor.png`,
-    url: `${QA_HOST}/league/OFFICE24/admin/contests/new?template=template-2&event=event-1`,
+    url: `${QA_HOST}/league/OFFICE24/admin/contests/new/event-1?template=template-2`,
   },
 ];
 
@@ -225,7 +225,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     userName: 'Casey Commissioner',
     leagueName: 'Office League',
     thisWeek: [
-      { eventName: 'The Masters', sportLeagueName: 'PGA Tour', startsAt: new Date('2027-04-08T12:00:00.000Z'), imageUrl: GOLF_IMAGE_URL, eventPageUrl: MASTERS_PAGE_URL, state: DigestEventState.READY, createContestUrl: `${QA_HOST}/league/OFFICE24/admin/contests/new?event=event-1` },
+      { eventName: 'The Masters', sportLeagueName: 'PGA Tour', startsAt: new Date('2027-04-08T12:00:00.000Z'), imageUrl: GOLF_IMAGE_URL, eventPageUrl: MASTERS_PAGE_URL, state: DigestEventState.READY, createContestUrl: `${QA_HOST}/league/OFFICE24/admin/contests/new/event-1` },
       { eventName: 'Kentucky Derby', sportLeagueName: 'Triple Crown', startsAt: new Date('2027-04-10T22:00:00.000Z'), imageUrl: `${QA_HOST}/email/sports/horse-racing.jpg`, eventPageUrl: null, state: DigestEventState.CONTEST_SET_UP },
     ],
     nextWeek: [
@@ -255,7 +255,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     outcome: 'RESETTLED',
     contests: [
       { contestName: 'Sunday Pick\'em', leagueName: 'Office League', state: 'RESETTLED' },
-      { contestName: 'Survivor', leagueName: 'Family League', state: 'YEAR_CLOSED' },
+      { contestName: 'Survivor', leagueName: 'Family League', state: 'NOT_RESETTLED' },
     ],
     eventAdminUrl: `${QA_HOST}/manage/sports/football/events/event-1`,
   },

@@ -63,7 +63,8 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
   for (const row of rows) {
     summary.total += 1;
     switch (row.disposition) {
-      // The stored value stayed: the admin's, held or agreed with; or nothing of ours held the provider's row.
+      // The stored value stayed: the admin's, held or agreed with; its year is over; or nothing of ours held the provider's row.
+      case 'YEAR_CLOSED':
       case 'NOT_MATCHED':
       case 'HELD':
       case 'ENTRY_AGREED':

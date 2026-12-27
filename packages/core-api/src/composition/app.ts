@@ -180,8 +180,8 @@ import { UpcomingStartsService } from '../modules/ingestion/upcoming-starts-serv
 import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion/findings/mapped-participant-findings-job';
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
-import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../modules/contest-management/wiring';
-import { LeaguePickerOrderReader } from '../modules/contest-management/picker-order';
+import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
+import type { ContestEventListing } from '../modules/contest-management/event-list';
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
@@ -396,6 +396,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Lock times (#3077): when entries and picks on each slot and Game close.
   const lockTimes = buildLockTimeService(adapters, { domainEvents, toldOfLockMove: contestNotices, logger: app.log, now });
   const slotTiebreakers = new SlotTiebreakerService({
+    years: adapters.championshipYears,
     now: now,
     slots: adapters.slotTiebreakers,
     scopeLocks: adapters.scopeLocks,
@@ -513,7 +514,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const yearReviews = new YearReviewService({
     history: historyService,
     leagues: adapters.leagues,
-    memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
     appBaseUrl,
@@ -546,7 +546,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   const ingestionPersistence = new IngestionPersistence(adapters, domainEvents, now, app.log, eventFieldCache, syncFindings);
-  const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
+  const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
   const eventLifecycleScheduler = new EventLifecycleScheduler({
     now: now,
@@ -616,7 +616,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
   const planPreviewNotices = createPlanPreviewNotices(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
-  const offeringsReader = createContestOfferingsReader(adapters);
+  const offeringsReader = createNoticeOfferingsReader(adapters);
   const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
@@ -713,6 +713,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
     users: adapters.users,
     standings: adapters.contestEntryStandings,
+    closedYears: adapters.leagueChampionshipYears,
     squadOwnerInvitations: adapters.squadOwnerInvitations,
     logger: app.log,
   });
@@ -800,6 +801,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: now,
         ports: adapters,
+        years: adapters.championshipYears,
         providerCode,
         providerRowId,
         domainEvents,
@@ -856,10 +858,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // The one owner of whether a Season's schedule is complete (#2644): its admin entry, its override's actions and the events sync's feed write through it.
   const seasonScheduleStates = new SeasonScheduleStateService({
+    years: adapters.championshipYears,
     seasons: adapters.sportLeagueSeasons,
     cups: adapters.cups,
     overrides: adapters.adminOverrides,
-    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
+    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }),
     unitOfWork: jobUnitOfWork,
     domainEvents,
     now,
@@ -867,12 +870,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const leagueEventsSync = new LeagueEventsSync({
+    years: adapters.championshipYears,
     now: now,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
     seasonSchedule,
     seasonScheduleStates,
-    firstGames: new SeasonFirstGameRead({ now: now, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
+    firstGames: new SeasonFirstGameRead({ now: now, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
@@ -900,6 +904,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The started and failed marks of a run whose job fetches, then writes (#3005).
   const fetchingJobRunMarks = new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork);
   const leagueRosterSync = new LeagueRosterSync({
+    years: adapters.championshipYears,
     now: now,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
@@ -915,6 +920,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A league's box score read for some of its Games: the BOX_SCORES sync's and the rating backfill's (#2026, #2029).
   const gameBoxScoreSync = new GameBoxScoreSync({
+    years: adapters.championshipYears,
     now: now,
     sportLeagues: adapters.sportLeagues,
     sportEvents: adapters.sportEvents,
@@ -970,6 +976,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   const ingestionService = new IngestionService({
+    years: adapters.championshipYears,
     now: now,
     registry,
     sportEvents: adapters.sportEvents,
@@ -1129,12 +1136,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
+  // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
+  const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(ports, app.log, planEntitlements, {
     domainEvents,
     cups: cupService,
     tiers,
     contestOpened: contestNotices,
+    // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
+    eventLists: new ReadCache<ContestEventListing[]>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1147,7 +1158,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     contestManagementService,
-    leaguePickerOrderReader: new LeaguePickerOrderReader({ favorites: adapters.leagueFavoriteSportLeagues }),
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(contestsByIdModule, {
@@ -1168,8 +1178,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
-  // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
-  const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,

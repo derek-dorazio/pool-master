@@ -122,7 +122,7 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], pickerSportsOf: LeagueEventEmailSettingsService['pickerSportsOf'] = () => Promise.resolve({ favorites: [], sports: [], preferredSport: null })) => createLeagueEventEmailSettingsHandlers(
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], pickerSportsOf: LeagueEventEmailSettingsService['pickerSportsOf'] = () => Promise.resolve({ favorites: [], sports: [], preferredSportLeagueId: null })) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueEventEmailSettingsService, { update, pickerSportsOf }),
     platinumEntitlements(),
     { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) }, () => new Date(),
@@ -152,10 +152,10 @@ describe('league event email settings handler', () => {
 
   it('answers the favorites read with their ids in order, and the sports and preferred sport as the service decides them (#2709, #3953)', async () => {
     const favorites = [{ sportLeagueId: 'sl-nfl', sport: Sport.FOOTBALL }, { sportLeagueId: 'sl-pga', sport: Sport.GOLF }];
-    const pickerSportsOf = jest.fn((_leagueId: string) => Promise.resolve({ favorites, sports: [Sport.GOLF, Sport.BASKETBALL], preferredSport: Sport.GOLF }));
+    const pickerSportsOf = jest.fn((_leagueId: string) => Promise.resolve({ favorites, sports: [Sport.GOLF, Sport.BASKETBALL], preferredSportLeagueId: 'sl-pga' }));
     const read = handlersWith(() => Promise.resolve(league), pickerSportsOf).getLeagueFavoriteSportLeagues;
 
-    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'], sports: [Sport.GOLF, Sport.BASKETBALL], preferredSport: Sport.GOLF });
+    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'], sports: [Sport.GOLF, Sport.BASKETBALL], preferredSportLeagueId: 'sl-pga' });
     expect(pickerSportsOf).toHaveBeenCalledWith('league-1');
   });
 });

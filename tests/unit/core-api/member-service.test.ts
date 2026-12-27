@@ -152,7 +152,7 @@ describe('MemberService', () => {
     });
     const membershipRepo = createMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(commissioner),
-      findByLeague: jest.fn().mockResolvedValue([commissioner]),
+      findCommissioners: jest.fn().mockResolvedValue([commissioner]),
     });
     const service = new MemberService({
       leagueMemberships: membershipRepo,
@@ -226,7 +226,7 @@ describe('MemberService', () => {
     });
     const membershipRepo = createMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(commissioner),
-      findByLeague: jest.fn().mockResolvedValue([commissioner]),
+      findCommissioners: jest.fn().mockResolvedValue([commissioner]),
     });
     const service = new MemberService({
       leagueMemberships: membershipRepo,

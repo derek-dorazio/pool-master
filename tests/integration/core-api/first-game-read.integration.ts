@@ -14,6 +14,7 @@ import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/m
 import { weeklyLeague } from '../../support/weekly-league';
 import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The read, then the write it answers, as the events sync runs them in its first-games part (#3005). */
 const readThenWrite = async (read: Pick<SeasonFirstGameRead, 'read' | 'write'>, sportLeagueId: string, mappingId: string) => read.write(sportLeagueId, await read.read(sportLeagueId, mappingId));
@@ -79,6 +80,7 @@ describe('the first-game read', () => {
     await prisma.sportLeagueSeasonCompetition.updateMany({ where: { sportLeagueId: league.id, NOT: { sportLeagueSeasonId: current } }, data: { firstGameAt: new Date('2026-01-06T00:30:00Z') } });
     let listed: ProviderRegularSeasonGame[] = [];
     const read = new SeasonFirstGameRead({
+      years: OPEN_CHAMPIONSHIP_YEARS,
       seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
       schedule: { listRegularSeasonGames: async (_league, _season, span) => listed.filter((game) => game.startsAt >= span.startsAt && game.startsAt < span.endsAt) },
       findings: integrationSyncFindings(),

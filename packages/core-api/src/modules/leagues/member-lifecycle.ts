@@ -4,7 +4,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import { endSeat, type WhenLastOwnerLeaves } from '../squads/owner-membership';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
@@ -99,14 +99,12 @@ export async function inactivateLeagueMemberUnit(
 export async function requireCommissionerLeft(input: {
   leagueId: string;
   leavingUserIds: readonly string[];
-  leagueMemberships: Pick<LeagueMembershipRepository, 'lockLeague' | 'findByLeague'>;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'lockLeague' | 'findCommissioners'>;
   logger?: FastifyBaseLogger;
 }): Promise<void> {
   await input.leagueMemberships.lockLeague(input.leagueId);
   const leaving = new Set(input.leavingUserIds);
-  // findByLeague answers ACTIVE memberships only, never the task's cache.
-  const commissioners = (await input.leagueMemberships.findByLeague(input.leagueId))
-    .filter((membership) => membership.role === LeagueRole.COMMISSIONER);
+  const commissioners = await input.leagueMemberships.findCommissioners(input.leagueId);
   if (!commissioners.some((membership) => leaving.has(membership.userId))) return;
   if (commissioners.some((membership) => !leaving.has(membership.userId))) return;
   input.logger?.warn({

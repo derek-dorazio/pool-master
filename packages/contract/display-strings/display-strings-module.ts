@@ -72,6 +72,7 @@ export type SharedEnums = {
   SelectionStatus: Enums.SelectionStatus;
   SportEventStatus: Enums.SportEventStatus;
   ContestOpening: Enums.ContestOpening;
+  ContestEventGroup: Enums.ContestEventGroup;
   ContestOpeningReason: Enums.ContestOpeningReason;
   ProviderSyncRunStatus: Enums.ProviderSyncRunStatus;
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;

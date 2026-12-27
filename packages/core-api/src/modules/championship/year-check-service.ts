@@ -1,13 +1,16 @@
 /**
  * One championship year's check (#2666, #2922), run as the CHECK_CHAMPIONSHIP_YEAR job the hourly
- * year check (`year-settle-service.ts`) queues for each OPEN year past its settle date
+ * year check (`year-settle-service.ts`) queues for each year not SETTLED past its settle date
  * (`championshipYearSettlesAt`). The job reads the year again when it runs:
  * - not yet due (a slot's end moved later since the check queued it): it does nothing and leaves
  *   no row;
  * - a contest the year counts still not final holds it: one CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
  *   finding per sport league of those contests, and the next hourly check queues the year again;
  *   the year's other sport leagues have theirs resolved, in one statement;
- * - else one year-end job (CLOSE_LEAGUE_CHAMPIONSHIP_YEAR) per league with contests in the year
+ * - else the year moves to CLOSING (#4017), in the same unit of work as the jobs below: from its
+ *   commit nothing changes the year's Seasons, slots, events or results, so what each league's
+ *   close copies is final;
+ * - one year-end job (CLOSE_LEAGUE_CHAMPIONSHIP_YEAR) per league with contests in the year
  *   not yet closed, in one insert; each job's dedupe key keeps one waiting per league and year;
  * - else, every league closed, the year is SETTLED.
  * Run again, it writes nothing more: findings already resolved stay so, a raised finding is only
@@ -25,7 +28,7 @@ import type { CheckChampionshipYearJobPayload } from './year-check-job-requests'
 import { closeLeagueChampionshipYearJob } from './year-close-job-requests';
 
 export interface ChampionshipYearCheckDeps {
-  years: Pick<ChampionshipYearRepository, 'readSettleSeasons' | 'findUnfinishedContests' | 'findLeaguesToClose' | 'settle'>;
+  years: Pick<ChampionshipYearRepository, 'readSettleSeasons' | 'findUnfinishedContests' | 'findLeaguesToClose' | 'startClosing' | 'settle'>;
   jobs: JobRequests;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagues'>;
   logger?: FastifyBaseLogger;
@@ -44,7 +47,7 @@ type YearCheckOutcome = (typeof YearCheckOutcome)[keyof typeof YearCheckOutcome]
 /** What one year's check did, and how many rows it wrote; or the year end jobs it answers, one per league still to close. */
 type YearCheckResult =
   | { outcome: Exclude<YearCheckOutcome, typeof YearCheckOutcome.CLOSING_LEAGUES>; changedCount: number }
-  | { outcome: typeof YearCheckOutcome.CLOSING_LEAGUES; jobs: BackgroundJobRequest[] };
+  | { outcome: typeof YearCheckOutcome.CLOSING_LEAGUES; changedCount: number; jobs: BackgroundJobRequest[] };
 
 export class ChampionshipYearCheck {
   private readonly now: Clock;
@@ -67,11 +70,11 @@ export class ChampionshipYearCheck {
     if (check.outcome !== YearCheckOutcome.CLOSING_LEAGUES) return end(check.changedCount);
     return new QueuesJobs(check.jobs, (queued) => {
       this.deps.logger?.info({ action: 'championship.year.closingLeagues', data: { championshipYear, leagueCount: check.jobs.length, queuedCount: queued } }, 'Queued the year end of each league in a championship year');
-      return end(queued);
+      return end(check.changedCount + queued);
     });
   }
 
-  /** Checks one OPEN year: not due yet, waiting on contests, closing its leagues, or settled. */
+  /** Checks one year not SETTLED: not due yet, waiting on contests, closing its leagues, or settled. */
   async checkYear(year: number): Promise<YearCheckResult> {
     const now = this.now();
     const seasons = (await this.deps.years.readSettleSeasons([year])).get(year) ?? [];
@@ -98,10 +101,15 @@ export class ChampionshipYearCheck {
       );
       return { outcome: YearCheckOutcome.WAITING_ON_CONTESTS, changedCount: holding.size };
     }
+    // The year stops taking changes with the write that queues its leagues' year ends (#4017).
+    const closing = await this.deps.years.startClosing(year);
+    if (closing) {
+      this.deps.logger?.info({ action: 'championship.year.closing', data: { championshipYear: year } }, 'A championship year began to close: nothing changes its events or results from here on');
+    }
     const leagueIds = await this.deps.years.findLeaguesToClose(year);
     if (leagueIds.length > 0) {
       // One year end per league still to close in the due year.
-      return { outcome: YearCheckOutcome.CLOSING_LEAGUES, jobs: leagueIds.map((leagueId) => closeLeagueChampionshipYearJob(this.deps.jobs, { leagueId, championshipYear: year })) };
+      return { outcome: YearCheckOutcome.CLOSING_LEAGUES, changedCount: closing ? 1 : 0, jobs: leagueIds.map((leagueId) => closeLeagueChampionshipYearJob(this.deps.jobs, { leagueId, championshipYear: year })) };
     }
     const settled = await this.deps.years.settle(year, now);
     if (settled) {

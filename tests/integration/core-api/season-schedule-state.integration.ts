@@ -327,8 +327,8 @@ describe('GET /api/v1/sport-leagues/:id/seasons/:id/slots/:id/status-moves (#264
         expect(moves.map((move) => move.toStatus)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
         return moves.length;
       },
-      // The slot with the event that plays it and its Season's schedule state, joined (one, #3505), then the contests and leagues a finish reaches, counted once for both moves (four).
-      statements: 5,
+      // The slot with the event that plays it and its Season's schedule state, joined (one, #3505), then the contests and leagues a finish reaches, counted once for both moves (four), and whether the slot's championship year still takes a change (#4017).
+      statements: 6,
     });
   });
 });

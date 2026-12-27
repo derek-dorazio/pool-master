@@ -18,10 +18,13 @@ import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace } from '../admin-overr
 import { eventPlaceIsFed } from '../scoring-families/event-place-source';
 import { fieldRowPlaceOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import { SportEventError } from './errors';
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const PLACE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE];
 
 export interface FieldRowPlaceEntryDeps {
+  /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
+  years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   field: Pick<SportEventParticipantRepository, 'findById'>;
   /** The row's standing, which holds its place. */
@@ -55,13 +58,14 @@ export class FieldRowPlaceEntry {
 
   /**
    * What the row's place entry offers now. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the
-   * event's field, an unknown event included.
+   * event's field, an unknown event included. Not enterable once the event's championship year is
+   * closing or settled (#4017).
    */
   async offer(sportEventId: string, sportEventParticipantId: string): Promise<FieldRowPlaceOffer> {
     const fed = await this.placeIsFed(sportEventId, sportEventParticipantId);
     const standing = await this.standingOf(sportEventParticipantId);
     const override = await this.deps.overrides.standingOverride({ fact: AdminOverrideFact.FIELD_ROW_PLACE, subjectId: sportEventParticipantId });
-    return { place: standing === null ? null : fieldRowPlaceOf(standing), enterable: fed && standing !== null, adminOverrideId: override?.id ?? null };
+    return { place: standing === null ? null : fieldRowPlaceOf(standing), enterable: fed && standing !== null && !(await this.deps.years.isFrozen({ sportEventId })), adminOverrideId: override?.id ?? null };
   }
 
   /**

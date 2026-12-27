@@ -16,7 +16,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueRepository } from '@poolmaster/shared/db';
+import type { LeagueRepository, UserRepository } from '@poolmaster/shared/db';
 import { EmailSubjectKind, LeaguePlan, PlanCap, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -27,7 +27,6 @@ import {
   type PlanPreviewReminderDays,
 } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -37,7 +36,9 @@ const DAY_MS = 24 * 60 * 60_000;
 export const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
 
 /** The reminders' handler: one league's job (#2852). The sweep is `PlanPreviewNoticesSweep`. */
-export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
+export interface PlanPreviewNoticeDeps {
+  /** The league's commissioners, whom the reminder goes to. */
+  users: Pick<UserRepository, 'findActiveCommissioners'>;
   leagues: Pick<LeagueRepository, 'findPlansEndingBetween'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
@@ -89,7 +90,7 @@ export class PlanPreviewNotices {
     if (told) return DISCARD_BACKGROUND_JOB;
     let commissioners: User[];
     try {
-      commissioners = (await activeCommissionersByLeague(this.deps, [league.id])).get(league.id) ?? [];
+      commissioners = await this.deps.users.findActiveCommissioners(league.id);
       await this.send(league, reminder.daysLeft, reminder.days, commissioners);
     } catch (error) {
       this.deps.logger?.error({

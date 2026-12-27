@@ -2,6 +2,7 @@
  * The constructions of the contest services (#247), so each route module and the lifecycle
  * wiring build them one way, from ports.
  */
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import { systemClock } from '../../core/clock';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import type { FastifyBaseLogger } from 'fastify';
@@ -47,6 +48,8 @@ import type {
 export interface ContestPorts {
   readonly backgroundJobs: BackgroundJobRepository;
   readonly bracketSeats: BracketSeatRepository;
+  /** Whether a contest's championship year takes no change any more (#4017): asked by its Re-settle. */
+  readonly championshipYears: ChampionshipYearFrozenRead;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntries: ContestEntryRepository;
   readonly contestEntryPicks: ContestEntryPickRepository;
@@ -142,7 +145,7 @@ export function createContestService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'weekPolls' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
@@ -163,6 +166,7 @@ export function createContestSettlementService(
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
     squares: ports.squares,
+    years: ports.championshipYears,
     championship: options.championship,
     domainEvents: options.domainEvents,
     finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, jobs: options.jobs, findings: options.findings }),

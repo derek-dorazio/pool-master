@@ -87,7 +87,7 @@ function rootAdmin() {
 
 /** The tiebreaker service as the app calls it: its refresh is the REFRESH_SLOT_TIEBREAKERS job's. */
 function service(now: Date) {
-  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(),
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(),
     slots: new PrismaSlotTiebreakerRepository(getAppPrisma()),
     scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     findings: integrationSyncFindings(),
@@ -246,13 +246,15 @@ describe('SlotTiebreakerService.refresh', () => {
     const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
     // The race, made to happen every time: the refresh reads the slot with no game chosen, then a
     // root admin's choice commits, then the refresh writes what the rule chose.
-    const racing = new SlotTiebreakerService({ eventResults: integrationEventResults(),
+    const racing = new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(),
       slots: {
         findBySportEvents: async (sportEventIds) => {
           const read = await slots.findBySportEvents(sportEventIds);
           await asAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
           return read;
         },
+        findTiebreakerGameIds: (sportEventId) => slots.findTiebreakerGameIds(sportEventId),
+        findChoicesByEvent: (sportEventId) => slots.findChoicesByEvent(sportEventId),
         findChoice: (sportEventId, seasonSlotId) => slots.findChoice(sportEventId, seasonSlotId),
         findTiebreakerGame: (sportEventId, seasonSlotId) => slots.findTiebreakerGame(sportEventId, seasonSlotId),
         saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
@@ -280,6 +282,20 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
+  });
+});
+
+describe('SlotTiebreakerRepository.findTiebreakerGameIds', () => {
+  it('answers the event\'s slot with the Game its tiebreaker is on, none before one is chosen, and not another event\'s', async () => {
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+    const { event, gameOf, slot } = await week();
+    const other = await week();
+    await service(SUNDAY_EARLY).refresh([other.event.id]);
+    await expect(slots.findTiebreakerGameIds(event.id)).resolves.toEqual([]);
+
+    await service(SUNDAY_EARLY).refresh([event.id]);
+
+    await expect(slots.findTiebreakerGameIds(event.id)).resolves.toEqual([{ sportEventSlotId: slot.id, gameId: gameOf(2) }]);
   });
 });
 
@@ -476,6 +492,17 @@ describe('PrismaSlotTiebreakerRepository, one slot', () => {
     expect(found?.games.map((game) => game.id).sort()).toEqual([0, 1, 2].map(mine.gameOf).sort());
     expect(await slots.findBySportEvents([mine.event.id])).toMatchObject([found]);
     await expect(slots.findChoice(mine.event.id, other.slot.sportLeagueSeasonCompetitionSlotId)).resolves.toBeNull();
+  });
+
+  it('PrismaSlotTiebreakerRepository.findChoicesByEvent answers every slot of the event with its Games as the rule reads them, and none of another event\'s', async () => {
+    const [mine, other] = [await week(), await week()];
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+
+    const found = await slots.findChoicesByEvent(mine.event.id);
+
+    expect(found.map((slot) => slot.sportEventSlotId)).toEqual([mine.slot.id]);
+    expect(await slots.findBySportEvents([mine.event.id])).toMatchObject(found);
+    expect(found.flatMap((slot) => slot.games.map((game) => game.id))).not.toContain(other.gameOf(0));
   });
 
   it('PrismaSlotTiebreakerRepository.findTiebreakerGame answers the game the slot holds with its match\'s kickoff, and null while it holds none and for another event\'s slot', async () => {

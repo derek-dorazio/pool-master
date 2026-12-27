@@ -30,6 +30,7 @@ import {
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -69,6 +70,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const rosterRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings);
     const jobUnit = integrationJobUnitOfWork(appPrisma);
     const sync = new LeagueRosterSync({
+      years: OPEN_CHAMPIONSHIP_YEARS,
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),

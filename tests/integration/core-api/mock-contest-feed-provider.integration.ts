@@ -745,6 +745,7 @@ describe('mock contest feed provider event-first verification', () => {
     });
     const backgroundJobs = integrationBackgroundJobs();
     const providerService = new IngestionService({
+      years: integrationAdapters().championshipYears,
       now: () => new Date(),
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
@@ -878,7 +879,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async (result, scope) =>
-        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
+        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',
@@ -886,6 +887,7 @@ describe('mock contest feed provider event-first verification', () => {
     });
     let syncClock: Date | null = null;
     const providerService = new IngestionService({
+      years: integrationAdapters().championshipYears,
       // The test's clock: now, until the rerun below moves it to just after the event's end.
       now: () => syncClock ?? new Date(),
       registry,

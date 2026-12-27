@@ -189,25 +189,6 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('ContestRepository.findCurrentWithPresetByLeague', () => {
-      it('answers the league\'s unfinished contests newest first with the preset each was made from, leaving out a draft that can no longer open', async () => {
-        const w = world();
-        const league = await w.league();
-        const ahead = await w.event({ startDate: new Date(Date.now() + 48 * HOUR) });
-        const finished = await w.event({ startDate: new Date(Date.now() - 96 * HOUR), status: SportEventStatus.COMPLETED, slotStatus: SeasonSlotStatus.COMPLETED });
-        const open = await w.contest(league, [ahead.id]);
-        const draft = await w.contest(league, [ahead.id], { status: ContestStatus.DRAFT });
-        const closed = await w.contest(league, [finished.id], { status: ContestStatus.DRAFT });
-        const elsewhere = await w.contest(await w.league(), [ahead.id]);
-        for (const contestId of [open, draft, closed, elsewhere]) await w.configure(contestId);
-
-        const current = await w.contests.findCurrentWithPresetByLeague(league, new Date());
-
-        expect(ids(current)).toEqual([draft, open]);
-        expect(current.every((contest) => contest.templateId.length > 0)).toBe(true);
-      });
-    });
-
     describe('ContestRepository.findRunningShapesByLeague', () => {
       it('answers the league\'s current contests newest first as the duplicate rule reads them: id, type, preset, covered slots and Game, nothing more', async () => {
         const w = world();
@@ -295,6 +276,24 @@ describeRepositoryContract<ContestsWorld>(
         await w.contest(await w.league(), [one.id]);
         await w.contest(league, [(await w.event({ startDate: at(96) })).id]);
         expect(ids(await w.contests.findLeagueContestsOnSportEvents(league, [one.id, two.id]))).toEqual([first, second]);
+      });
+    });
+
+    describe('ContestRepository.findLeagueCompletedOneEventContests', () => {
+      it('answers the league\'s completed contests on one of the events alone, oldest first, as id and name: not one still running, one also covering another event, or another league\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const one = await w.event({ startDate: at(48) });
+        const two = await w.event({ startDate: at(72) });
+        const first = await w.contest(league, [one.id], { status: ContestStatus.COMPLETED });
+        const second = await w.contest(league, [two.id], { status: ContestStatus.COMPLETED });
+        await w.contest(league, [one.id]);
+        await w.contest(league, [one.id, two.id], { status: ContestStatus.COMPLETED });
+        await w.contest(await w.league(), [one.id], { status: ContestStatus.COMPLETED });
+        const found = await w.contests.findLeagueCompletedOneEventContests(league, [one.id, two.id]);
+        expect(found.map((contest) => contest.id)).toEqual([first, second]);
+        expect(found.every((contest) => Object.keys(contest).sort().join() === 'id,name')).toBe(true);
+        expect(await w.contests.findLeagueCompletedOneEventContests(league, [])).toEqual([]);
       });
     });
 

@@ -39,7 +39,6 @@ import type {
   ContestReach,
   SlotFinishReach,
   ProviderRowRef,
-  ContestWithPreset,
   SettledPick,
   ContestWithCoverage,
   RunningContestShape,
@@ -123,21 +122,32 @@ export interface UserRepository {
    *
    * A removed member's INACTIVE row is left out in SQL (#1182): every caller wants the
    * current members, and a league's removed members only grow over the years.
-   * Don't use for: several leagues (`findActiveByLeagues`), or the seats themselves, with their
+   * Don't use for: its commissioners alone (`findActiveCommissioners`), or the seats themselves, with their
    * roles and status (`LeagueMembershipRepository.findByLeague`).
    */
   findActiveByLeague(leagueId: string): Promise<User[]>;
   /**
-   * `findActiveByLeague` for several leagues in one read (#1255): each user once, in the same
-   * order. Given `roles`, only the members holding one of them in one of the leagues (#1336).
-   * Cases:
-   * - every-role: the leagues' active members, whatever their role
-   * - named-roles: only the active members holding one of the named roles
-   *
-   * Don't use for: one league (`findActiveByLeague`), or the seats themselves
-   * (`LeagueMembershipRepository.findByLeagues`).
+   * The league's active commissioners whose own account is active, by name (#1336, #4003): whom a
+   * commissioner-only email goes to.
+   * Don't use for: a check on who may still commission the league
+   * (`LeagueMembershipRepository.findCommissioners`), or an email the contest's entrants get too
+   * (`findActiveCommissionersAnd`).
    */
-  findActiveByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<User[]>;
+  findActiveCommissioners(leagueId: string): Promise<User[]>;
+  /**
+   * Whom an email for a contest's commissioners and entrants goes to (#2413, #4003): the league's
+   * active commissioners, and those of `userIds` (the owners of the contest's entries) who are its
+   * active members, each once, by name. Only people whose own account is active. The one copy of
+   * that rule.
+   * Don't use for: only the named people. Use `findActiveMembersAmong`.
+   */
+  findActiveCommissionersAnd(leagueId: string, userIds: readonly string[]): Promise<User[]>;
+  /**
+   * Those of `userIds` who are active members of the league and whose own account is active, by name
+   * (#4003): the entry owners an email goes to when it is for them alone.
+   * Don't use for: an email the commissioners get too. Use `findActiveCommissionersAnd`.
+   */
+  findActiveMembersAmong(leagueId: string, userIds: readonly string[]): Promise<User[]>;
 
   /**
    * Resolves a user by an identifier that may be either their email or their username.
@@ -391,13 +401,23 @@ export interface LeagueRepository {
   inactivate(id: string): Promise<League | null>;
   /**
    * Deletes the league and everything it holds (#3004): its contests with their entries, picks and
-   * configurations, its invitations, team and league memberships, and its teams. One change of one
+   * configurations, its invitations, team and league memberships, its closed championship years and
+   * cups with every row saved under them (#4017), and then its teams. One change of one
    * aggregate. The league's contests' row locks come first, in id order, the order a random draw
    * takes them in (#646). The league's own row lock comes before them (league, then contest,
    * `architecture-rules.md` §5), and the status read behind it: false, deleting nothing, unless the
    * league is INACTIVE, so an activation that commits first is never deleted under.
    */
   deleteLeagueCascade(id: string): Promise<boolean>;
+  /**
+   * Takes the league's row lock, `FOR UPDATE`, until the unit of work it runs in ends, for the close
+   * of one of its championship years (`ChampionshipYearCloseService.closeYear`, #4017), before the
+   * close reads anything it saves: a Re-settle holds the league's key share while it writes, so the
+   * close waits for it and copies what it wrote, and a Re-settle that comes behind waits for the
+   * close and then finds the year frozen. False when the league is gone.
+   * Don't use for: a write to the league itself. Each of those takes its own lock in its adapter.
+   */
+  lockForYearClose(id: string): Promise<boolean>;
   /**
    * Makes an inactive league active again, by the move INACTIVE to ACTIVE; null when it was not
    * INACTIVE when the write ran (another activation won, or it is gone).
@@ -473,14 +493,20 @@ export type MembershipInLeague = Pick<LeagueMembership, 'id' | 'leagueId'>;
 
 export interface LeagueMembershipRepository {
   /**
-   * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
-   * the task's cache: `requireCommissionerLeft` reads the commissioners with it under the league
-   * row lock, so it must stay uncached and ACTIVE-only.
-   * Don't use for: several leagues (`findByLeagues`), the members' accounts
+   * The league's ACTIVE memberships, whatever their role, earliest joiner first: its member list.
+   * Don't use for: its commissioners alone (`findCommissioners`), the members' accounts
    * (`UserRepository.findActiveByLeague`), or one user's seat or a removed member's, since it reads
    * active seats only (`findByLeagueAndUser`).
    */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
+  /**
+   * The league's ACTIVE commissioners, earliest joiner first: whom `requireCommissionerLeft` counts
+   * before a write takes one away. Always read from the database, never the task's cache or the
+   * request's memory: it is read under the league row lock (`lockLeague`), so it must see what the
+   * writer before it committed.
+   * Don't use for: whom an email goes to (`UserRepository.findActiveCommissioners`).
+   */
+  findCommissioners(leagueId: string): Promise<LeagueMembership[]>;
   /**
    * Takes the league's row lock until the open unit of work ends (#2409), so two writes that each
    * check the league's commissioners, or each seat one account, take turns. The request's
@@ -489,16 +515,6 @@ export interface LeagueMembershipRepository {
    * before it. Throws with no unit of work open, where the lock would be released at once.
    */
   lockLeague(leagueId: string): Promise<void>;
-  /**
-   * Several leagues' ACTIVE memberships in one read, earliest joiner first (#1255). Given
-   * `roles`, only the memberships with one of them (#1336).
-   * Cases:
-   * - every-role: the leagues' active memberships, whatever their role
-   * - named-roles: only the active memberships with one of the named roles
-   *
-   * Don't use for: one league (`findByLeague`, which is never cached).
-   */
-  findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]>;
   /**
    * Every league seat the user holds, whatever its status: the leagues list for the signed-in user.
    * Don't use for: one league's seat (`findByLeagueAndUser`) or a league's members (`findByLeague`).
@@ -525,12 +541,27 @@ export interface LeagueMembershipRepository {
    */
   findByLeagueAndUser(leagueId: string, userId: string, options?: MembershipReadOptions): Promise<LeagueMembership | null>;
   /**
-   * Every league's active memberships that joined at or after `since`, in the order they joined:
-   * the next day's "New member joined" email lists a busy day's joins (#903).
-   * Due: a since-window: the members who joined since the digest's last run.
-   * Don't use for: one league's members (`findByLeague`).
+   * Every league's ACTIVE MEMBER memberships that joined from `from` up to but not at `to`, in the
+   * order they joined, then by id: the sweep finds each league with joins on a day (#903). A
+   * commissioner's membership is no join.
+   * Due: a closed window: yesterday's joins, whose next day email the sweep queues.
+   * Don't use for: one league's joins (`findLeagueMembersJoinedBetween`).
    */
-  findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
+  findMembersJoinedBetween(window: { from: Date; to: Date }): Promise<LeagueMembership[]>;
+  /**
+   * One league's ACTIVE MEMBER memberships that joined from `from` up to but not at `to`, in the
+   * order they joined, then by id: whom a day's "New member joined" email can list (#903).
+   * Due: a closed window: the joins of the day the league's email is about.
+   * Don't use for: the league's members (`findByLeague`), or every league's joins (`findMembersJoinedBetween`).
+   */
+  findLeagueMembersJoinedBetween(leagueId: string, window: { from: Date; to: Date }): Promise<LeagueMembership[]>;
+  /**
+   * How many ACTIVE MEMBER memberships of `join`'s league joined from `since` on and before it, by
+   * when they joined, then by id: whether a join is one of its day's first few, who are told of at once.
+   * Due: a since-window: the joins of the same day, which began at `since`.
+   * Don't use for: who joined (`findLeagueMembersJoinedBetween`).
+   */
+  countMemberJoinsBefore(join: Pick<LeagueMembership, 'id' | 'leagueId' | 'joinedAt'>, since: Date): Promise<number>;
   /**
    * Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). This, the role change
    * and the two status moves below take the league's membership lock (`lockLeague`) themselves before they write
@@ -596,11 +627,17 @@ export interface SquadRepository {
    */
   findById(id: string): Promise<Squad | null>;
   /**
-   * Every squad of the league, inactive ones too, oldest first: what the championship, the cups,
-   * the history and the owner invitations name a stored squad id by, since a squad that has gone
-   * inactive keeps its places.
+   * The squads with these ids, active or not, in no order (#4003): the teams a list names. An id
+   * with no squad is left out.
+   * Don't use for: a league's squads. Use `findAllOfLeague`.
+   */
+  findByIds(ids: readonly string[]): Promise<Squad[]>;
+  /**
+   * Every squad of the league, inactive ones too, oldest first: what the championship, the cups
+   * and the history name a stored squad id by, since a squad that has gone inactive keeps its places.
    * Don't use for: the squads playing now (`findActiveOfLeague`), the squads with their owners
-   * (`findDetailsByLeague`), or one squad (`findById`).
+   * (`findDetailsByLeague`), one squad (`findById`), or the few squads a list
+   * names (`findByIds`).
    */
   findAllOfLeague(leagueId: string): Promise<Squad[]>;
   /**
@@ -617,13 +654,13 @@ export interface SquadRepository {
   findDetailsById(id: string): Promise<SquadDetails | null>;
   /**
    * Every squad in the league, active and inactive, oldest first, with its owners.
-   * Don't use for: the squads alone, without owners (`findByLeague`), or one squad's page
+   * Don't use for: the squads alone, without owners (`findAllOfLeague`), or one squad's page
    * (`findDetailsById`).
    */
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   /**
    * How many active squads the league has, one count, for the league page's team count.
-   * Don't use for: the squads themselves (`findByLeague`).
+   * Don't use for: the squads themselves (`findActiveOfLeague`).
    */
   countActiveByLeague(leagueId: string): Promise<number>;
   /** Creates the squad in `SQUAD_INITIAL_STATUS` (ACTIVE). */
@@ -748,12 +785,17 @@ export interface SquadOwnerInvitationRepository {
    */
   findById(id: string): Promise<SquadOwnerInvitation | null>;
   /**
-   * Every owner invitation of the league, any status, for the commissioner's invitation list.
-   * Don't use for: checking a duplicate invite (`findPendingByLeagueAndEmail`), or one squad's
-   * invitations: `listInvitationsForViewer` filters this list to a team owner's own team today, and
-   * #4003 gives it a one-squad read.
+   * Every team's owner invitations in the league, whatever their status, newest first: what a
+   * commissioner sees.
+   * Don't use for: checking a duplicate invite (`findPendingByLeagueAndEmail`), or one team's
+   * invitations (`findBySquad`).
    */
   findByLeague(leagueId: string): Promise<SquadOwnerInvitation[]>;
+  /**
+   * One team's owner invitations, whatever their status, newest first: what an owner sees of
+   * their own team.
+   */
+  findBySquad(squadId: string): Promise<SquadOwnerInvitation[]>;
   /**
    * The owner invitation behind an invite link, for its preview and accept.
    * Don't use for: an invitation the caller holds the id of (`findById`).
@@ -1159,14 +1201,6 @@ export interface ContestRepository {
    */
   findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]>;
   /**
-   * The league's current contests as `findCurrentByLeague` reads them, each with the preset it was
-   * made from (its configuration's template, #3468): what an offering's duplicate check compares
-   * (`contestsRunningOnSlots`), as create and Change event compare under the league's lock.
-   *
-   * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
-   */
-  findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]>;
-  /**
    * The league's current contests as `findCurrentByLeague` counts them, each as the
    * one-contest-per-format rule reads it (`contestsRunningOnSlots`, #3986): id, type, preset,
    * covered Season slots and Game, newest first. For a check of what the league already runs.
@@ -1247,6 +1281,14 @@ export interface ContestRepository {
    * commissioner notices job reads only its own league's.
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
+  /**
+   * One league's completed contests that cover one of these events and no other (#3955), each as
+   * its id and name, oldest first: the contests a C1 or C2 names last year's winners of, on the
+   * event's previous edition. A season contest that included the edition made no one its winner.
+   * Don't use for: a league's contests on the events, any status or coverage
+   * (`findLeagueContestsOnSportEvents`).
+   */
+  findLeagueCompletedOneEventContests(leagueId: string, sportEventIds: readonly string[]): Promise<Array<Pick<Contest, 'id' | 'name'>>>;
   /**
    * The draft contests created by `createdBy` covering a Season slot, not cancelled, whose stored
    * lock falls after `locksAfter` and by `locksBy` (#1170, #2694, #3078), oldest first, across
@@ -1560,6 +1602,9 @@ export interface ContestEntryTotals {
 }
 export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contestDrawn' };
 
+/** An entry named by its id and the team it belongs to: whose entry it is, and nothing it holds. */
+export type EntryOfSquad = Pick<ContestEntry, 'id' | 'squadId'>;
+
 export interface ContestEntryRepository {
   /**
    * One entry with its slot rows (its status per covered slot), and no squad: what a pick change
@@ -1600,6 +1645,24 @@ export interface ContestEntryRepository {
    * several contests (`findByContestsWithSquad`).
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries that submitted at least one slot of the contest, in no order: whom a contest
+   * notice counts as its entrants (#481).
+   * Don't use for: the entrants of one slot (`findEntrantsOfSlot`), or what an entry holds.
+   */
+  findEntrants(contestId: string): Promise<EntryOfSquad[]>;
+  /**
+   * The entries that submitted this one covered slot, in no order: who is in as the slot starts,
+   * and how many. A slot belongs to one contest, so its id names the contest too.
+   * Don't use for: an entry's name, slots or picks.
+   */
+  findEntrantsOfSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
+  /**
+   * The entries with a tiebreaker guess on this one covered slot, submitted or not, in no order:
+   * who is told that the slot's tiebreaker game changed.
+   * Don't use for: the guesses themselves, which are secret until the slot locks.
+   */
+  findWithTiebreakerGuessOnSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
   /**
    * Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order.
    * Don't use for: one contest (`findByContestWithSquad`), or one squad's entries

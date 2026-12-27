@@ -1,5 +1,5 @@
 /**
- * The hourly championship year check (#2666, #2922): it only reads which OPEN years are past their
+ * The hourly championship year check (#2666, #2922): it only reads which years not SETTLED are past their
  * settle date and queues one check job per year; the job (`championship-year-check.test.ts`) does
  * the rest. The repository is an in-memory stand-in for its port; its reads are tested against
  * Postgres.
@@ -14,13 +14,13 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
 
-type SweepReads = Pick<ChampionshipYearRepository, 'findOpenYears' | 'readSettleSeasons'>;
+type SweepReads = Pick<ChampionshipYearRepository, 'findUnsettledYears' | 'readSettleSeasons'>;
 
 function build(years: Partial<SweepReads>, logger = fakeLogger()) {
   const queued: BackgroundJobRequest[] = [];
   let inserts = 0;
   const repo: SweepReads = {
-    findOpenYears: async () => [2026, 2027],
+    findUnsettledYears: async () => [2026, 2027],
     // 2026's last slot has ended; 2027's has no end date yet.
     readSettleSeasons: async (askedYears) => new Map(askedYears.map((year) => [
       year,
@@ -43,7 +43,7 @@ function build(years: Partial<SweepReads>, logger = fakeLogger()) {
 }
 
 describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
-  it('queues one CHECK_CHAMPIONSHIP_YEAR job per OPEN year past its settle date, held to one waiting per year, and none for a year whose last slot has no end date', async () => {
+  it('queues one CHECK_CHAMPIONSHIP_YEAR job per year not SETTLED past its settle date, held to one waiting per year, and none for a year whose last slot has no end date', async () => {
     const { scheduler, queued } = build({});
 
     await expect(scheduler.checkYears()).resolves.toEqual([2026]);
@@ -52,10 +52,10 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
     ]);
   });
 
-  it('queues every due year\'s check in one insert, reading the open years\' Seasons once', async () => {
+  it('queues every due year\'s check in one insert, reading the unsettled years\' Seasons once', async () => {
     const reads: number[][] = [];
     const { scheduler, queued, inserts } = build({
-      findOpenYears: async () => [2025, 2026],
+      findUnsettledYears: async () => [2025, 2026],
       readSettleSeasons: async (askedYears) => {
         reads.push([...askedYears]);
         return new Map(askedYears.map((year) => [year, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 }]]));
@@ -70,7 +70,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
 
   it('queues nothing for a year still inside its settle window: the last slot end plus its provider league\'s correction hours', async () => {
     const { scheduler, queued } = build({
-      findOpenYears: async () => [2026],
+      findUnsettledYears: async () => [2026],
       readSettleSeasons: async () => new Map([[2026, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2027-02-19T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
     });
 
@@ -78,19 +78,19 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
     expect(queued).toEqual([]);
   });
 
-  it('logs the open years, the due ones and how many checks it queued, and queues none for a year with no Season to read', async () => {
-    const { scheduler, queued, logger } = build({ findOpenYears: async () => [2026, 2030], readSettleSeasons: async () => new Map() });
+  it('logs the years not SETTLED, the due ones and how many checks it queued, and queues none for a year with no Season to read', async () => {
+    const { scheduler, queued, logger } = build({ findUnsettledYears: async () => [2026, 2030], readSettleSeasons: async () => new Map() });
 
     await expect(scheduler.checkYears()).resolves.toEqual([]);
     expect(queued).toEqual([]);
-    expect(logger.info).toHaveBeenCalledWith({ action: 'championship.yearCheck.ran', data: { openYears: [2026, 2030], dueYears: [], queuedCount: 0 } }, 'Championship year check finished');
+    expect(logger.info).toHaveBeenCalledWith({ action: 'championship.yearCheck.ran', data: { unsettledYears: [2026, 2030], dueYears: [], queuedCount: 0 } }, 'Championship year check finished');
   });
 
   it('checks against the clock when no time is given: a year whose last slot ended long ago is due', async () => {
     const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       years: {
-        findOpenYears: async () => [2020],
+        findUnsettledYears: async () => [2020],
         readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
       },
       jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
@@ -101,7 +101,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
   });
 
   it('runs on the timer only on the task holding its lock, and starts and stops cleanly', async () => {
-    const { scheduler } = build({ findOpenYears: async () => [] });
+    const { scheduler } = build({ findUnsettledYears: async () => [] });
 
     await expect(scheduler.runSweep()).resolves.toBeUndefined();
     scheduler.start();

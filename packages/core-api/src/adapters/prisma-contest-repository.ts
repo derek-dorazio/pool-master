@@ -375,15 +375,6 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]> {
-    const rows = await this.prisma.contest.findMany({
-      where: currentOfLeagueWhere(leagueId, now),
-      orderBy: { createdAt: 'desc' },
-      include: CONTEST_WITH_PRESET_INCLUDE,
-    });
-    return rows.map(mapToContestWithPreset);
-  }
-
   async findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]> {
     const rows = await this.prisma.contest.findMany({
       where: { leagueId, status: ContestStatus.COMPLETED, championshipYear },
@@ -582,6 +573,20 @@ export class PrismaContestRepository implements ContestRepository {
       include: CONTEST_INCLUDE,
     });
     return rows.map(mapToContest);
+  }
+
+  async findLeagueCompletedOneEventContests(leagueId: string, sportEventIds: readonly string[]): Promise<Array<Pick<Contest, 'id' | 'name'>>> {
+    if (sportEventIds.length === 0) return [];
+    return this.prisma.contest.findMany({
+      where: {
+        leagueId,
+        status: ContestStatus.COMPLETED,
+        // Every covered slot on one of the events, and at least one: a contest on that event alone.
+        OR: [...new Set(sportEventIds)].map((sportEventId) => ({ seasonSlots: { some: { seasonSlot: { eventSlot: { sportEventId } } }, every: { seasonSlot: { eventSlot: { sportEventId } } } } })),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true },
+    });
   }
 
   async findDraftsLockingBy(query: DraftsLockingByQuery): Promise<Contest[]> {

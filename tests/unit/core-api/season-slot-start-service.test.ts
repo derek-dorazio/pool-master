@@ -22,6 +22,7 @@ import { fedSlotStarts, SeasonSlotStartService } from '../../../packages/core-ap
 import { recordingDerivations } from '../../support/event-derivations';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's start for a Season slot whose feed sent none, or a day only, and which has no Game
 // to carry a kickoff (#3498): written through the slot's start writer, with an AdminOverride on the
@@ -75,6 +76,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
   const derivations = recordingDerivations();
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
   const service = calledVia(new SeasonSlotStartService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     seasons: {
       findSlotStartTargets: async () => { reads += 1; return slot === null ? [] : [slot]; },
       writeSlotStart: async ({ jobs, ...write }) => { writes.push(write); writtenJobs.push(jobs.map((job) => job.type)); },
@@ -82,7 +84,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
     },
     sportEvents: { countContests },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     scopeLocks: overrides,
     derivations,
     domainEvents,
