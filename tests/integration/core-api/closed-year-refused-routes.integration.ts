@@ -163,6 +163,20 @@ const OFFERS: ReadonlyArray<{ change: string; url: (world: World) => string; off
     offered: ({ moves }: { moves: unknown[] }) => moves.length > 0, open: true, closed: false,
   },
   {
+    change: 'a slot\'s status, as its event\'s own read lists the moves', url: ({ week }) => `/api/v1/events/${week.id}`,
+    offered: ({ event }: { event: { slots: Array<{ allowedStatusMoves: string[] }> } }) => event.slots.map(({ allowedStatusMoves }) => allowedStatusMoves.length > 0), open: [true], closed: [false],
+  },
+  {
+    change: 'a slot\'s tiers and prices', url: ({ golf }) => `/api/v1/events/${golf.id}`,
+    offered: ({ event }: { event: { tiersLocked: boolean; tierSets: Array<{ tiersLocked: boolean }> } }) => [event.tiersLocked, ...event.tierSets.map(({ tiersLocked }) => tiersLocked)],
+    open: [false, false], closed: [true, true],
+  },
+  {
+    change: 'a slot\'s seats and its seed groups\' names', url: ({ week }) => `/api/v1/events/season-slots/${week.seasonSlotId}/bracket-seats`,
+    // The week's event is released, so its seats are closed already: only the names were still open.
+    offered: ({ slot }: { slot: { editable: boolean; namesEditable: boolean } }) => [slot.editable, slot.namesEditable], open: [false, true], closed: [false, false],
+  },
+  {
     change: 'the status of a slot no event plays', url: ({ emptySlot }) => `/api/v1/sport-leagues/${emptySlot.sportLeagueId}/seasons/${emptySlot.sportLeagueSeasonId}/slots/${emptySlot.seasonSlotId}/status-moves`,
     offered: ({ moves }: { moves: unknown[] }) => moves.length > 0, open: true, closed: false,
   },

@@ -94,14 +94,14 @@ export function mapSportEventListItemToDto({
     readinessStatus: operationalState.readinessStatus,
     contestEligible: operationalState.contestEligible,
     contestOpenings: eventContestOpenings({ ...event, participantCount, slots }, offeredContestTypes, now),
-    // An event covering no slot has no set to edit.
-    tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot, now),
+    // An event covering no slot has no set to edit; a closed championship year takes no tier or price write (#4017).
+    tiersLocked: yearClosed === true || tierSetSlot === null || !isTierSetEditable(event, tierSetSlot, now),
     tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes }) => ({
       seasonSlotId: slot.seasonSlotId,
       setKind,
       // The event's tier-set slot is its first team set's (#2044); a player set is never it.
       isTierSetSlot: setKind === TierSetKind.FIELD && slot.isTierSetSlot,
-      tiersLocked: !isSlotSetEditable(event, slot, setKind, now),
+      tiersLocked: yearClosed === true || !isSlotSetEditable(event, slot, setKind, now),
       tierCount: count,
       pricing: slot.pricing,
       tierLayout: slot.tierLayout,
@@ -115,7 +115,7 @@ export function mapSportEventListItemToDto({
     scoringFamily: event.scoringFamily,
     playsMatches: eventPlaysMatches(event),
     isTestData: isTestEvent(slots),
-    slots: slots.map(mapSportLeagueSeasonSlotToDto),
+    slots: slots.map((slot) => mapSportLeagueSeasonSlotToDto(slot, { yearClosed })),
     autoLifecycleEnabled: event.autoLifecycleEnabled,
     tierCount,
     tieredRosterChoices: tieredRosterChoices(tierSizes),

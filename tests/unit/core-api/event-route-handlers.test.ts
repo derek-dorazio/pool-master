@@ -151,6 +151,7 @@ const contest: SportEventContest = { id: 'c1', name: 'Sentry pick 6', status: Co
 const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   seasonSlotId: 'slot-1',
   editable: true,
+  namesEditable: true,
   sportEventId: EVENT_ID,
   groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],

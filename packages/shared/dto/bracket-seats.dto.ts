@@ -50,6 +50,7 @@ const PlayInLinkDtoSchema = z.object({
 const SeasonSlotBracketSeatsDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   editable: z.boolean().describe('Whether a root admin can set its seats now: until the event playing the slot is released, and never once the Season\'s championship year is closing or settled.'),
+  namesEditable: z.boolean().describe('Whether a root admin can name its seed groups for the Season now (PUT .../bracket-seats, seedGroupNames): even after the event playing the slot is released, and never once the Season\'s championship year is closing or settled.'),
   groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('The seed groups of its seats, in bracket order: every group of the competition where a seat\'s group is set each Season, since such a seat can take any of them.'),
   teams: z.array(SeasonSlotSeatTeamDtoSchema).describe('Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).'),
   seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed; a seat with no seed line (a play-in seat, an unseeded place) by its match and side.'),

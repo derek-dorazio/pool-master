@@ -4,9 +4,10 @@
  * finishes: the close takes the league's row `FOR UPDATE` before its first read and a Re-settle
  * takes it by key share before it reads whether the year is open, so whichever comes first ends
  * first and the closed rows always say what the contest's finishes say. The hourly check's move to
- * CLOSING takes no lock a result write takes, and needs none: a result written while the move is not
- * yet committed is saved before any league's close reads. A holder on its own connection fixes
- * which comes first.
+ * CLOSING takes no lock a result write takes, and needs none: a score write that read the year OPEN
+ * can commit after a league's close has read, and does no harm, because the close copies the
+ * contests' finishes, only a Re-settle rewrites those, and that Re-settle is refused and reported.
+ * A holder on its own connection fixes which comes first.
  */
 import { ChampionshipYearStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-league-championship-year-repository';

@@ -321,6 +321,7 @@ describe('BracketSeatService', () => {
     expect(await service.seasonSlotSeats('SF')).toEqual({
       seasonSlotId: 'SF',
       editable: true,
+      namesEditable: true,
       sportEventId: null,
       groups: [{ id: 'LEAGUE', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),

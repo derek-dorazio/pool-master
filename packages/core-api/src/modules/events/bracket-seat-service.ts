@@ -85,6 +85,8 @@ export interface SeasonSlotSeats {
   seasonSlotId: string;
   /** Whether a root admin can set them now: until the event playing the slot is released. */
   editable: boolean;
+  /** Whether a root admin can name its seed groups now: even after release, until the Season's championship year begins to close (#4017). */
+  namesEditable: boolean;
   /** The event playing the slot, whose field a write changes; null while none does. */
   sportEventId: string | null;
   /**
@@ -174,13 +176,13 @@ export class BracketSeatService {
   /**
    * A Season slot's seats with the Season's teams each seed group's seats can take (#2053): set
    * before the postseason's event exists, so a league whose feed sends no seeds can start, and a
-   * bye seat can take a team before it plays. Not editable once the Season's championship year is
-   * closing or settled (#4017). 404 SEASON_SLOT_NOT_FOUND.
+   * bye seat can take a team before it plays. Neither its seats nor its groups' names are editable
+   * once the Season's championship year is closing or settled (#4017). 404 SEASON_SLOT_NOT_FOUND.
    */
   async seasonSlotSeats(seasonSlotId: string): Promise<SeasonSlotSeats> {
     const [data, yearClosed] = await Promise.all([this.readSeasonSlot(seasonSlotId), this.deps.years.isFrozen({ seasonSlotId })]);
     const view = seasonViewOf(data);
-    return { ...view, editable: view.editable && !yearClosed };
+    return yearClosed ? { ...view, editable: false, namesEditable: false } : view;
   }
 
   /**
@@ -473,6 +475,7 @@ function seedGroupNameProblem(groups: readonly SeasonSeedGroup[], names: readonl
 /** A team as a seat's choices name it. */
 const seatTeamOf = (team: { participantId: string; name: string }) => ({ participantId: team.participantId, name: team.name });
 
+/** The slot's seats while its championship year is open, as a write that was taken finds it; the read closes both once it is not. */
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const groupOrder = new Map(data.seedGroups.map((group, index) => [group.id, index]));
   // A seat with no seed line (a First Four seat) sorts by its match and side.
@@ -487,6 +490,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   return {
     seasonSlotId: data.seasonSlotId,
     editable: data.event === null || data.event.isDraft,
+    namesEditable: true,
     sportEventId: data.event?.id ?? null,
     groups: anyGroup ? data.seedGroups : data.seedGroups.filter((group) => groupIds.has(group.id)),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
