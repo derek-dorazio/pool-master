@@ -315,7 +315,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const planEntitlements = createPlanEntitlements(adapters, () => appSettings.get(PLAN_SETTINGS));
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
-    ports: ports,
+    ports,
     unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,

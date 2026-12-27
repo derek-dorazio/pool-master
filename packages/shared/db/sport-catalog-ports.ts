@@ -574,6 +574,7 @@ export interface SportEventRepository {
    * one under way first, then the soonest to start. One list per definition asked for, in the
    * order asked; a Season slot no event owns yet is left out.
    * Called by: `EventPageService`, for the slot each offer is shown with.
+   * Don't use for: the events themselves by id (`findByIds`).
    */
   findSlotsNotOver(sportLeagueCompetitionSlotIds: readonly string[], now: Date): Promise<EventPageNextSlot[][]>;
   /** The events with these ids, id, name, sport league and provider only, in one read; an unknown id is left out. */

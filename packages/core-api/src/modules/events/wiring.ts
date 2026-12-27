@@ -110,16 +110,16 @@ export interface EventPorts {
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contests: ContestRepository;
   /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
-  readonly emailMessages: EmailMessageRepository;
+  readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
   readonly participants: SportLeagueParticipantRepository;
-  readonly platformPricingProfiles: PlatformPricingProfileRepository;
-  readonly platformRatingProfiles: PlatformRatingProfileRepository;
-  readonly platformLockProfiles: PlatformLockProfileRepository;
-  readonly platformScoringProfiles: PlatformScoringProfileRepository;
-  readonly platformTierProfiles: PlatformTierProfileRepository;
+  readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'exists' | 'findById' | 'findBySportLeague'>;
+  readonly platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
+  readonly platformLockProfiles: Pick<PlatformLockProfileRepository, 'findById'>;
+  readonly platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
+  readonly platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById' | 'findBySportLeague'>;
   readonly playerRatings: PlayerRatingRepository;
   readonly playerTierSets: PlayerTierSetRepository;
   /** How many teams a league's weekly poll ranks (#3975), joined from the sport catalog's and the providers' answers. */
