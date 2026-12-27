@@ -64,7 +64,10 @@ ranked by how many distinct argument shapes production sends (`port-calls.mjs`);
 whose callers read different parts of its answer, every list a caller picks one row from, and
 every answer a caller only counts or tests for (`answer-uses.mjs`; `--show <Name>` prints each
 caller of one call and what it reads); port and public service methods with no doc comment, and
-look-alike reads with no `Don't use for:` (`purpose-notes.mjs`); each
+look-alike reads with no `Don't use for:` (`purpose-notes.mjs`); every adapter class whose
+queries start on more than one owner's tables, and every query whose `include`, `select` or
+`_count` follows a relation into another owner's model, with the owners read from the
+composition root's owner table (`foreign-joins.mjs`); each
 `findFirst` with no `orderBy` (`find-first.mjs`); each service or job function with two or more
 repository writes, marked when they commit outside the request's or job's unit of work
 (`multi-writes.mjs`); and the `--list` output of the query-case, query-caller and due-read checks.
@@ -79,10 +82,10 @@ Then:
   the call's stated purpose the caller's need, and does the caller use every relation and row
   list it returns? Read the call's doc comment beside its callers; a comment that names one
   purpose over callers with three is item 8.
-- For each adapter, list the models its queries reach through `include` and `select`, and
-  check each against the owner the model has in the composition root's owner table:
-  `rg -n "include:|select:" packages/core-api/src/adapters -g '!*.test.*'`. A model with no
-  owner in the table is reported once, as "no owner yet", with its ticket.
+- Read the foreign-joins section owner by owner. For each relation followed into another
+  owner's model, ask what the caller reads of it: a fact the owner has a named function for is
+  item 7, and the fix asks the owner by ids. A model the owner table does not name shows as
+  "(no owner)"; report it once. Read the queries it could not follow by hand.
 - For item 9, list what holds a database client or a writing port outside its owner:
   `rg -n "PrismaClient|\$transaction|\$executeRaw" packages scripts .github -g '!*.test.*' -g '!**/adapters/**'`.
 - Read each `Review holds it` and `Pending:` row of the rules page against the code it covers.
