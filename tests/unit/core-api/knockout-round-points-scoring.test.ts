@@ -348,6 +348,18 @@ describe('knockout round points — a bye counts as a win', () => {
     expect(detailsOf(field, knockout())).toMatchObject({ Duke: { wins: 0 }, Houston: { wins: 0 } });
   });
 
+  // No team of such a game is known, so it is on no field row; its round is still to be played (#3985).
+  it('counts a round as not decided, giving no bye its credit, while one of its games has neither side drawn', () => {
+    const field = bracketField(BYES, [
+      ...ROUND_ONE,
+      { matchNumber: 6, round: 1, home: null, away: null },
+      { matchNumber: 3, round: 2, home: 'Duke', away: 'Texas', advancesTo: 5 },
+      { matchNumber: 4, round: 2, home: 'Houston', away: 'Utah', advancesTo: 5 },
+    ]);
+
+    expect(scores(field, knockout())).toMatchObject({ Duke: 0, Houston: 0, Texas: 1, Utah: 1 });
+  });
+
   it('leaves a team on a bye unscored, like every team, until the bracket has a result', () => {
     const field = bracketField(BYES, [
       { matchNumber: 1, round: 1, home: 'Texas', away: 'Iowa', advancesTo: 3 },

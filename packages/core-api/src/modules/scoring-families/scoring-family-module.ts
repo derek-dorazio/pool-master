@@ -149,7 +149,9 @@ export interface ScoringFamilyModule {
 
   /**
    * Whether `scoreField` scores from the event's head-to-head matches (`FieldScoringEvent.matches`).
-   * A family that does not is never read them.
+   * A family that does not is never read them. Read in one place, `loadScoredMatches`.
+   *
+   * Don't use for: whether an event plays head to head (use its slots' `matchFormat`).
    */
   scoresFromMatches: boolean;
 
