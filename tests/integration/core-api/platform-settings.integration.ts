@@ -6,7 +6,6 @@
  * its own `AppSettingsService` on the shared Prisma client; the refresh that would run on its
  * 30-second timer is called directly.
  */
-import { PrismaPlatformRuntimeConfigRepository } from '../../../packages/core-api/src/adapters';
 import {
   AppSettingsService,
   SettingsConflictError,
@@ -29,12 +28,11 @@ import {
   cleanupTestData,
   createTestUser,
   getApp,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
-import { rowLocksOver } from '../../support/lock-code';
 
 /** Resolves once some backend in the test database is waiting on a lock another one holds. */
 async function waitForBlockedBackend(): Promise<void> {
@@ -49,7 +47,7 @@ async function waitForBlockedBackend(): Promise<void> {
 
 function coreApiTask(): AppSettingsService {
   return new AppSettingsService({
-    repository: new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    repository: integrationOwners().platform.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
     env: process.env,
   });
@@ -150,7 +148,7 @@ describe('settings registry on Postgres', () => {
 
   it('a first save that loses the race to another first save answers with a conflict naming the winner, and writes nothing', async () => {
     const admin = await createTestUser({ displayName: 'Settings Race Admin', isRootAdmin: true });
-    const repository = new PrismaPlatformRuntimeConfigRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = integrationOwners().platform.platformRuntimeConfig;
     // The other task's first save inserts the row and holds its transaction open, so this
     // save finds no row to lock and meets that insert at the unique key once it commits.
     let release!: () => void;

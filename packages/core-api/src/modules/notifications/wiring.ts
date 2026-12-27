@@ -64,7 +64,7 @@ export interface NotificationPorts {
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
   readonly contestEntryStandings: ContestEntryStandingRepository;
   readonly contests: ContestRepository;
-  readonly emailMessages: EmailMessageRepository;
+  readonly emailMessages: Pick<EmailMessageRepository, 'findLastToldLockOfContest' | 'findLastToldStartOfContest'>;
   readonly leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository;
   readonly leagueMemberships: LeagueMembershipRepository;
   readonly leagues: LeagueRepository;

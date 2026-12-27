@@ -16,6 +16,7 @@ import {
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
+import { withSportLeagueCounts, type ProfileUse } from './profile-use';
 
 export class ProfileError extends Error {
   constructor(
@@ -49,15 +50,13 @@ export const PLATFORM_PRICING_PROFILE_KIND: ProfileKind<PlatformPricingProfileWr
   findProblem: findBudgetPricingProblem,
 };
 
-/** A profile, with how many sport leagues name it. */
-export interface ProfileUse<TProfile> {
-  profile: TProfile;
-  sportLeagueCount: number;
-}
-
 export interface ProfileServiceDeps<TProfile, TWrite> {
   profiles: ProfileRepository<TProfile, TWrite>;
   kind: ProfileKind<TWrite>;
+  /** How many sport leagues name each of these profiles, by id: the sport catalog's answer for the kind. */
+  countSportLeagues: (profileIds: readonly string[]) => Promise<ReadonlyMap<string, number>>;
+  /** How many event slots' tier sets record the profile (#2044): the events' answer for the kind. */
+  countEventSlots: (profileId: string) => Promise<number>;
   logger?: FastifyBaseLogger;
 }
 
@@ -70,8 +69,7 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
 
   /** Every profile, by name, each with its sport league count: two reads, however many. */
   async list(): Promise<Array<ProfileUse<TProfile>>> {
-    const [profiles, counts] = await Promise.all([this.deps.profiles.findAll(), this.deps.profiles.countSportLeagues()]);
-    return profiles.map((profile) => ({ profile, sportLeagueCount: counts.get(profile.id) ?? 0 }));
+    return withSportLeagueCounts(await this.deps.profiles.findAll(), this.deps.countSportLeagues);
   }
 
   /** 422 when the values contradict each other; 409 when another profile of the kind has the code or the name. */
@@ -85,9 +83,12 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
 
   /** 404 when no such profile exists; 409 while any sport league, or any event's tier set (#2044), names it. */
   async delete(id: string): Promise<void> {
-    const used = await this.deps.profiles.deleteUnlessUsed(id);
-    if (used === null) throw this.notFound(id);
-    if (used > 0) {
+    const deletion = await this.deps.profiles.deleteUnlessUsed(id);
+    if (deletion === 'NOT_FOUND') throw this.notFound(id);
+    if (deletion === 'IN_USE') {
+      // The delete was refused by the database; the count only says how many to the root admin.
+      const [sportLeagues, eventSlots] = await Promise.all([this.deps.countSportLeagues([id]), this.deps.countEventSlots(id)]);
+      const used = (sportLeagues.get(id) ?? 0) + eventSlots;
       this.deps.logger?.warn({ profileId: id, useCount: used, kind: this.deps.kind.label }, 'Refused to delete a profile a sport league or tier set names');
       throw new ProfileError(
         `${this.deps.kind.label} ${id} is named by ${used} sport league${used === 1 ? '' : 's'} or event tier set${used === 1 ? '' : 's'}, so it cannot be deleted.`,

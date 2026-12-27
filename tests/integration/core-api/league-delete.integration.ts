@@ -7,10 +7,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
-  PrismaChampionshipProfileRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaPointsProfileRepository,
   PrismaSquadMembershipRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
@@ -18,7 +16,7 @@ import {
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters } from '../helpers';
+import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters, integrationOwners } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 import { rowLocksOver } from '../../support/lock-code';
@@ -35,8 +33,8 @@ function leagueService(): LeagueService {
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
     squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
-    championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
+    pointsProfiles: integrationOwners().profiles.pointsProfiles,
+    championshipProfiles: integrationOwners().profiles.championshipProfiles,
     contests: integrationAdapters().contests,
   });
 }

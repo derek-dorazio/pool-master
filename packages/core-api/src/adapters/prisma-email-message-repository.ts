@@ -37,7 +37,7 @@ import {
   type TypedEmailSubjectKind,
 } from './prisma-email-subjects';
 import type { WithoutStatus } from './without-status';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { DueRowClaims } from './due-row-claims';
 
 const CLEARED_CONTENT = { subject: null, textBody: null, htmlBody: null, listUnsubscribeUrl: null };
@@ -71,7 +71,7 @@ const FAIL: EmailMessageStatusMove<typeof EmailMessageStatus.FAILED> = { from: [
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
 
 export class PrismaEmailMessageRepository implements EmailMessageRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly claims: DueRowClaims) {}
+  constructor(private readonly prisma: ClientFor<'email'>, private readonly claims: DueRowClaims) {}
 
   async findById(id: string): Promise<EmailMessage | undefined> {
     const row = await this.prisma.emailMessage.findUnique({ where: { id } });
@@ -352,15 +352,15 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
  * the same transaction, and the email recorded before answers for it.
  */
 async function recordEmailMessages(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: ClientFor<'email'>,
   inputs: readonly EmailMessageRecord[],
 ): Promise<EmailMessageRecordState[]> {
   if (inputs.length === 0) return [];
-  const states = (tx: RepositoryTransactionClient) => recordIn(tx, inputs, {
+  const states = (tx: TransactionClientFor<'email'>) => recordIn(tx, inputs, {
     write: (data) => tx.emailMessage.createManyAndReturn({ data, select: STATE }),
     read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } }, select: STATE }),
   });
-  const recorded = await ('$transaction' in db ? db.$transaction(states) : states(db));
+  const recorded = await db.$transaction(states);
   return recorded.map(({ id, status, skipReason, created }) => ({ id, status, skipReason, created }));
 }
 
@@ -377,7 +377,7 @@ interface RecordRows<Row extends StateRow> {
 }
 
 async function recordIn<Row extends StateRow>(
-  db: RepositoryTransactionClient,
+  db: TransactionClientFor<'email'>,
   inputs: readonly EmailMessageRecord[],
   rows: RecordRows<Row>,
 ): Promise<(EmailMessageRecordState & { row: Row })[]> {

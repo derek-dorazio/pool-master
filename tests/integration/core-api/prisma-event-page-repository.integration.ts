@@ -5,8 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { PrismaEventPageRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { keyedSlotDefinitionId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -24,7 +23,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const pages = () => new PrismaEventPageRepository(getAppPrisma());
+const pages = () => integrationOwners().eventPages.eventPages;
 
 /** An active golf page in a golf league of its own, and a retired page on the seeded Championship Weekend's slot. */
 async function seedPages() {
@@ -67,6 +66,32 @@ describe('PrismaEventPageRepository.findActive', () => {
     expect(found.map((page) => page.id)).toContain(weekend.id);
     expect(found.map((page) => page.id)).not.toContain(golf.id);
     expect(found.map((page) => page.id)).not.toContain(retired.id);
-    expect(found.every((page) => page.sport === Sport.FOOTBALL)).toBe(true);
+    const leagues = await getPrisma().sportLeague.findMany({ where: { id: { in: found.map((page) => page.sportLeagueId) } }, select: { sport: { select: { sport: true } } } });
+    expect(new Set(leagues.map((league) => league.sport.sport))).toEqual(new Set([Sport.FOOTBALL]));
+  });
+});
+
+describe('PrismaEventPageRepository.findByUrlSegments', () => {
+  /** The stored URL segments of a page's sport and sport league, which its address is made of. */
+  async function segmentsOf(sportLeagueId: string) {
+    const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { urlSegment: true, sport: { select: { urlSegment: true } } } });
+    return { sportUrlSegment: league.sport.urlSegment, sportLeagueUrlSegment: league.urlSegment };
+  }
+
+  it('[with-league] finds a page, retired or not, only when its sport and sport league match too', async () => {
+    const { golf, retired } = await seedPages();
+    const [golfAt, retiredAt] = [await segmentsOf(golf.sportLeagueId), await segmentsOf(retired.sportLeagueId)];
+
+    await expect(pages().findByUrlSegments({ ...golfAt, urlSegment: golf.urlSegment })).resolves.toMatchObject({ id: golf.id, sportLeagueId: golf.sportLeagueId });
+    await expect(pages().findByUrlSegments({ ...retiredAt, urlSegment: retired.urlSegment })).resolves.toMatchObject({ id: retired.id, isActive: false });
+    await expect(pages().findByUrlSegments({ ...golfAt, sportLeagueUrlSegment: retiredAt.sportLeagueUrlSegment, urlSegment: golf.urlSegment })).resolves.toBeNull();
+  });
+
+  it('[without-league] finds a page by its sport and its own segment, and none under another sport', async () => {
+    const { golf, weekend } = await seedPages();
+    const [golfAt, footballAt] = [await segmentsOf(golf.sportLeagueId), await segmentsOf(weekend.sportLeagueId)];
+
+    await expect(pages().findByUrlSegments({ ...golfAt, sportLeagueUrlSegment: null, urlSegment: golf.urlSegment })).resolves.toMatchObject({ id: golf.id });
+    await expect(pages().findByUrlSegments({ ...footballAt, sportLeagueUrlSegment: null, urlSegment: golf.urlSegment })).resolves.toBeNull();
   });
 });

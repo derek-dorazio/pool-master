@@ -7,12 +7,11 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ProviderCode, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaPlatformScoringProfileRepository } from '../../../packages/core-api/src/adapters';
 import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
@@ -161,7 +160,7 @@ describe('PrismaPlatformScoringProfileRepository.findBySportLeague (#2507)', () 
       select: { weights: { select: { stat: true, points: true, perUnits: true, orderIndex: true }, orderBy: { orderIndex: 'asc' } } },
     });
 
-    const profiles = await new PrismaPlatformScoringProfileRepository(getAppPrisma()).findBySportLeague([named, unnamed, named]);
+    const profiles = await integrationOwners().profiles.platformScoringProfiles.findBySportLeague([named, unnamed, named]);
 
     expect([...profiles.keys()]).toEqual([named]);
     expect(profiles.get(named)).toEqual({ code: 'REDZONE', weights: redzone.weights.map(({ stat, points, perUnits }) => ({ stat, points, perUnits })) });
@@ -169,6 +168,6 @@ describe('PrismaPlatformScoringProfileRepository.findBySportLeague (#2507)', () 
   });
 
   it('reads nothing for no league', async () => {
-    expect(await new PrismaPlatformScoringProfileRepository(getAppPrisma()).findBySportLeague([])).toEqual(new Map());
+    expect(await integrationOwners().profiles.platformScoringProfiles.findBySportLeague([])).toEqual(new Map());
   });
 });

@@ -3,14 +3,18 @@
  * the app edits them, so the list is all there is.
  */
 
-import type { PlatformScoringProfileRepository, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
+import type { PlatformScoringProfile, PlatformScoringProfileRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import { withSportLeagueCounts, type ProfileUse } from '../profiles/profile-use';
 
 /** Reads the scoring profiles a migration seeds; nothing edits them. */
 export class PlatformScoringProfileService {
-  constructor(private readonly deps: { profiles: PlatformScoringProfileRepository }) {}
+  constructor(private readonly deps: {
+    profiles: Pick<PlatformScoringProfileRepository, 'findAll'>;
+    sportLeagues: Pick<SportLeagueRepository, 'countNamingScoringProfiles'>;
+  }) {}
 
   /** Every profile, by code, each with its weights and how many sport leagues name it. */
-  list(): Promise<PlatformScoringProfileSummary[]> {
-    return this.deps.profiles.findAll();
+  async list(): Promise<ProfileUse<PlatformScoringProfile>[]> {
+    return withSportLeagueCounts(await this.deps.profiles.findAll(), (ids) => this.deps.sportLeagues.countNamingScoringProfiles(ids));
   }
 }
