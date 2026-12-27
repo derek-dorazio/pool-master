@@ -295,7 +295,7 @@ export class PrismaContestRepository implements ContestRepository {
 
   async findWithDrawById(id: string): Promise<ContestWithDraw | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestWithDraw}${id}`, async () => {
-      const row = await this.prisma.contest.findUnique({ where: { id }, select: CONTEST_WITH_DRAW_SELECT });
+      const row = await this.prisma.contest.findUnique({ relationLoadStrategy: 'join', where: { id }, select: CONTEST_WITH_DRAW_SELECT });
       return row === null ? null : toContestWithDraw(row);
     });
   }
