@@ -1,4 +1,5 @@
 import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
+import type { ProfileDeletion } from './sport-catalog-ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -444,8 +445,11 @@ export interface PointsProfileRepository {
    * (`findForLeague`).
    */
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
-  /** Deletes a league's own profile nothing names any more: 0 once deleted, how many name it when it stays, null when no league owns that id (a platform profile, or gone). */
-  deleteUnlessUsed(id: string): Promise<number | null>;
+  /**
+   * Deletes a league's own profile nothing names any more: `IN_USE` when a league, a crowned cup or
+   * a closed year still names it, and `NOT_FOUND` when no league owns that id (a platform profile, or gone).
+   */
+  deleteUnlessUsed(id: string): Promise<ProfileDeletion>;
 }
 
 /** Championship profiles (#2035): seeded by migration, select-only. */

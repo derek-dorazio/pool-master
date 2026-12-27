@@ -105,20 +105,23 @@ export interface GamePlayerScoreRepository {
   }): Promise<boolean>;
 }
 
-/** A scoring profile as the root admin's list shows it, with how many sport leagues name it. */
-export interface PlatformScoringProfileSummary {
+/** A scoring profile as the root admin's list reads it. */
+export interface PlatformScoringProfile {
   id: string;
   code: string;
   description: string;
   /** In the profile's order. */
   weights: ScoringProfileWeight[];
-  sportLeagueCount: number;
 }
 
 /** The scoring profiles, which a migration seeds and nothing in the app edits. */
 export interface PlatformScoringProfileRepository {
-  /** Every profile, by code, each with its weights and its sport league count. Two reads, however many. */
-  findAll(): Promise<PlatformScoringProfileSummary[]>;
+  /**
+   * Every profile, by code, each with its weights, for the root admin's list. One read.
+   * Called by: `PlatformScoringProfileService.list`, which asks the sport catalog how many leagues name each.
+   * Don't use for: the profile a sport league names (`findBySportLeague`).
+   */
+  findAll(): Promise<PlatformScoringProfile[]>;
   /** Whether a profile with this id exists. */
   exists(id: string): Promise<boolean>;
   /**

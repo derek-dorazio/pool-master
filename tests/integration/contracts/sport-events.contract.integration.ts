@@ -107,13 +107,13 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ProfileRepository.findById of pricing profiles', () => {
-      it('answers the pricing profile by its id, and null for an id no profile has', async () => {
+    describe('PlatformPricingProfileRepository.exists', () => {
+      it('says a stored pricing profile exists, and that an id no profile has does not', async () => {
         const w = world();
         const league = await w.sportLeague();
         const named = (await w.sportLeagues.findById(league.id))?.platformPricingProfileId ?? '';
-        expect((await w.pricingProfiles.findById(named))?.id).toBe(named);
-        expect(await w.pricingProfiles.findById(randomUUID())).toBeNull();
+        expect(await w.pricingProfiles.exists(named)).toBe(true);
+        expect(await w.pricingProfiles.exists(randomUUID())).toBe(false);
       });
     });
 

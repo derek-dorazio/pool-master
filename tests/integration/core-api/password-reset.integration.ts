@@ -19,6 +19,7 @@ import {
   teardownIntegrationTests,
   getPrisma,
   createTestUser,
+  integrationOwners,
 } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver, TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -29,11 +30,6 @@ import {
   hashResetToken,
 } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import {
-  PrismaEmailMessageRepository,
-  PrismaEmailOptOutRepository,
-  PrismaEmailSuppressionRepository,
-  } from '../../../packages/core-api/src/adapters';
-import {
   EMAIL_SETTINGS,
   EmailSender,
   EmailService,
@@ -42,7 +38,6 @@ import {
   type MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 const APP_BASE_URL = 'https://app.example.test';
 const MINUTE_MS = 60_000;
@@ -105,7 +100,7 @@ class DeliveringPasswordResetService extends PasswordResetService {
 function buildService(options: { now?: () => Date } = {}) {
   const mail = new RecordingMailDelivery();
   const adapters = integrationAdapters();
-  const messages = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+  const messages = integrationOwners().email.emailMessages;
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig });
   const service = new DeliveringPasswordResetService({
@@ -115,8 +110,8 @@ function buildService(options: { now?: () => Date } = {}) {
     refreshTokens: adapters.refreshTokens,
     email: new EmailService({ now: () => new Date(),
       messages,
-      suppressions: new PrismaEmailSuppressionRepository(getAppPrisma()),
-      optOuts: new PrismaEmailOptOutRepository(getAppPrisma()),
+      suppressions: integrationOwners().email.emailSuppressions,
+      optOuts: integrationOwners().email.emailOptOuts,
       unsubscribe: TEST_UNSUBSCRIBE,
       providerName: mail.providerName,
       readConfig,
