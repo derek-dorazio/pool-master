@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus } from '@poolmaster/contract';
+import { ContestStatus, type ContestType } from '@poolmaster/contract';
 import type { ContestDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
@@ -137,6 +137,26 @@ export function buildLeagueAdminContestsPath(leagueCode: string) {
 
 export function buildLeagueAdminContestCreatePath(leagueCode: string) {
   return `/league/${leagueCode}/admin/contests/new`;
+}
+
+/** What a Set up link starts on (#3960): a format, a template (preset) and the slot it starts at. */
+export interface ContestSetupStart {
+  format?: ContestType;
+  templateId?: string;
+  startingSlotId?: string;
+}
+
+/**
+ * Create contest's Set up page for one event (#3960): what event emails, event pages and the
+ * event list link to, with the format, template and starting slot chosen when the link names them.
+ */
+export function buildLeagueAdminContestSetupPath(leagueCode: string, sportEventId: string, start: ContestSetupStart = {}) {
+  const query = new URLSearchParams();
+  if (start.format !== undefined) query.set('format', start.format);
+  if (start.templateId !== undefined) query.set('template', start.templateId);
+  if (start.startingSlotId !== undefined) query.set('slot', start.startingSlotId);
+  const search = query.toString();
+  return `${buildLeagueAdminContestCreatePath(leagueCode)}/${encodeURIComponent(sportEventId)}${search === '' ? '' : `?${search}`}`;
 }
 
 /**

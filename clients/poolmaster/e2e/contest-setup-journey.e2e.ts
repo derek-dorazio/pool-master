@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestOfferingListResponse, LeagueFavoriteSportLeaguesResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestEventListResponse, ContestOfferingListResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
@@ -25,9 +25,9 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * The events are the stack's loaded test data (#3224): the CI job loads synced leagues' test data
  * files through the admin API before the suite (`rules/architecture-rules.md` §6 *Manual-testing
  * seed data goes through the admin API*), so each contest runs on a real league's field with its
- * template's own counts. Which event each type plays on is the league's own offerings read, the
- * one the Create contest page reads: each type on the sport league offering the most served types,
- * and on the next one only for a type the first does not offer. A served type no loaded event
+ * template's own counts. Which event each type plays on is the league's own reads, the ones
+ * Create contest reads (each sport league's event list, then each ready event's offerings):
+ * each type on the sport league offering the most served types, and on the next one only for a type the first does not offer. A served type no loaded event
  * offers fails the run. Serial acts share module state; every name carries the run id, assertions
  * are about this run's rows only, and `afterAll` removes the league and users the run made. It writes
  * data, so it runs before merge only, never in the deploy gate.
@@ -37,14 +37,14 @@ const CONTEST_TYPES = Object.values(ContestType);
 
 type Offering = ContestOfferingListResponse['offerings'][number];
 
-type Row = { contestType: string; offering: Offering; templateKey: string; sport: string; contestName: string; contestId?: string };
+type Row = { contestType: string; offering: Offering; templateKey: string; contestName: string; contestId?: string };
 
 type SetupWorld = {
   runId: string;
   /** Each served template by id, for the template choice on Create contest. */
   templateKeys: Map<string, string>;
-  /** Each sport league's sport, for the sport choice on Create contest. */
-  sports: Map<string, string>;
+  /** Each sport league's id, whose event list Create contest reads. */
+  sportLeagueIds: string[];
   servedTypes: string[];
   rows: Row[];
   commissioner: FreshUser;
@@ -98,7 +98,7 @@ function freshUser(tag: string, role: string, runId: string): FreshUser {
  * league already holds. A served type no loaded event offers fails the run.
  */
 function rowsFromOfferings(state: SetupWorld, offerings: readonly Offering[]): Row[] {
-  const open = offerings.filter((offering) => offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateKeys.has(offering.templateId));
+  const open = offerings.filter((offering) => offering.opening === 'OPEN' && offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateKeys.has(offering.templateId));
   const typesBySportLeague = new Map<string, Set<string>>();
   for (const offering of open) {
     const types = typesBySportLeague.get(offering.sportLeagueId) ?? new Set<string>();
@@ -111,20 +111,17 @@ function rowsFromOfferings(state: SetupWorld, offerings: readonly Offering[]): R
     const sportLeagueId = sportLeagues.find((candidate) => typesBySportLeague.get(candidate)?.has(contestType));
     const offering = open.find((candidate) => candidate.sportLeagueId === sportLeagueId && candidate.contestType === contestType);
     if (!offering) throw new Error(`${contestType} is served, but no loaded test event offers it: load a test data file whose events do in the e2e job`);
-    const sport = state.sports.get(offering.sportLeagueId);
-    if (!sport) throw new Error(`sport league ${offering.sportLeagueId} is not in the root admin's list`);
     return {
       contestType,
       offering,
       templateKey: state.templateKeys.get(offering.templateId) ?? '',
-      sport,
       // Named in words: the contest's own screens are checked for enum codes shown as text.
       contestName: e2eName(`Setup ${contestType.toLowerCase().replaceAll('_', ' ')}`, state.runId),
     };
   });
 }
 
-test('act 1: the root admin\'s API serves the contest types and names each sport league\'s sport', async ({ playwright }, testInfo) => {
+test('act 1: the root admin\'s API serves every contest type and lists the sport leagues', async ({ playwright }, testInfo) => {
   test.setTimeout(60_000);
   admin = readAdminCredentials();
   const runId = newRunId();
@@ -141,12 +138,12 @@ test('act 1: the root admin\'s API serves the contest types and names each sport
     const unserved = CONTEST_TYPES.filter((contestType) => !templates.some((template) => template.contestType === contestType));
     expect(unserved, 'contest types the API serves no template for on this stack: load the test data files the CI job loads').toEqual([]);
     const servedTypes = CONTEST_TYPES;
-    const { sportLeagues } = await call<{ sportLeagues: Array<{ id: string; sport: string }> }>('get', '/api/v1/sport-leagues');
+    const { sportLeagues } = await call<{ sportLeagues: Array<{ id: string; isActive: boolean }> }>('get', '/api/v1/sport-leagues');
 
     world = {
       runId,
       templateKeys: new Map(templates.map((template) => [template.id, template.templateKey])),
-      sports: new Map(sportLeagues.map((sportLeague) => [sportLeague.id, sportLeague.sport])),
+      sportLeagueIds: sportLeagues.filter((sportLeague) => sportLeague.isActive).map((sportLeague) => sportLeague.id),
       servedTypes,
       rows: [],
       commissioner: freshUser('sc', 'Commissioner', runId),
@@ -178,34 +175,33 @@ test('act 2: a new commissioner creates a contest of every served type through C
   });
 
   await test.step('the league\'s offerings name an event for each served type', async () => {
-    // The commissioner's own read, signed by the page's session: the one Create contest reads.
-    // Offerings are one sport's (#3953): read them in each sport the league's favorites read lists, as Create contest's chips do.
-    const favorites = await page.request.get(`/api/v1/leagues/${state.leagueId ?? ''}/favorite-sport-leagues`);
-    expect(favorites.ok(), `GET favorite sports answered ${favorites.status()}`).toBe(true);
+    // The commissioner's own reads, signed by the page's session: the ones Create contest reads.
+    // Each sport league's event list, then the offerings on each event ready for contests (#3960).
+    const management = `/api/v1/leagues/${state.leagueId ?? ''}/contest-management`;
     const offerings: ContestOfferingListResponse['offerings'] = [];
-    for (const sport of ((await favorites.json()) as LeagueFavoriteSportLeaguesResponse).sports) {
-      const answer = await page.request.get(`/api/v1/leagues/${state.leagueId ?? ''}/contest-management/offerings?sport=${sport}`);
-      expect(answer.ok(), `GET ${sport} offerings answered ${answer.status()}`).toBe(true);
-      offerings.push(...((await answer.json()) as ContestOfferingListResponse).offerings);
+    for (const sportLeagueId of state.sportLeagueIds) {
+      const list = await page.request.get(`${management}/sport-leagues/${sportLeagueId}/events`);
+      expect(list.ok(), `GET ${sportLeagueId} events answered ${list.status()}`).toBe(true);
+      const ready = ((await list.json()) as ContestEventListResponse).groups.find((group) => group.group === 'READY')?.events ?? [];
+      for (const event of ready) {
+        const answer = await page.request.get(`${management}/offerings?sportEventId=${event.sportEventId}`);
+        expect(answer.ok(), `GET ${event.sportEventId} offerings answered ${answer.status()}`).toBe(true);
+        offerings.push(...((await answer.json()) as ContestOfferingListResponse).offerings);
+      }
     }
     state.rows = rowsFromOfferings(state, offerings);
     console.log(`[contest setup ${state.runId}] rows ${state.rows.map((row) => `${row.contestType} on ${row.offering.label}`).join('; ')}`);
   });
 
   for (const row of state.rows) {
-    await test.step(`${row.contestType}: choose the event, the format and its template, name it, and create it`, async () => {
+    await test.step(`${row.contestType}: choose the event's contest type on the list, its template, name it, and create it`, async () => {
       const { offering } = row;
-      await page.goto(`/league/${state.leagueCode}/admin/contests/new`);
+      // The event list for the offering's sport league, as a contest types link opens it; the
+      // event's contest type picture opens its Set up page on that format.
+      await page.goto(`/league/${state.leagueCode}/admin/contests/new?sportLeague=${offering.sportLeagueId}`);
+      await expect(page.getByTestId('create-contest-list-page')).toBeVisible();
+      await page.getByTestId(`create-contest-event-${offering.sportEventId}-${row.contestType}`).click();
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
-      // The sport choice shows only when events of two sports are open; once the events have
-      // loaded, either it or this event's choice is on the page.
-      const sport = page.getByTestId(`contest-sport-${row.sport}`);
-      const event = page.getByTestId(`contest-event-${offering.sportEventId}`);
-      await expect(sport.or(event).first()).toBeVisible();
-      if (await sport.isVisible()) await sport.click();
-      await event.click();
-      await expect(event).toBeChecked();
-      await page.getByTestId(`contest-format-${row.contestType}`).click();
       await expect(page.getByTestId(`contest-format-${row.contestType}`)).toBeChecked();
       const template = page.getByTestId(`contest-template-${row.templateKey}`);
       if ((await template.count()) > 0) await template.click();

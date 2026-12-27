@@ -4,9 +4,11 @@ import { Notice } from "./notice";
 import { Button, LinkButton } from "./button";
 import { Tile } from "./tile";
 import { HelpTip } from "./help-tip";
-import { PageHeader } from "./page-header";
+import { PageHeader, type PageHeaderProps } from "./page-header";
 
 type FormPageProps = {
+  /** The trail up to this page, on the header's first line (`PageHeader`'s). */
+  breadcrumbs?: PageHeaderProps['breadcrumbs'];
   /** Shown above the footer when the save fails. */
   errorMessage?: string | null;
   cancelTo: string;
@@ -38,6 +40,7 @@ type FormPageProps = {
  * uses it claims the heading, so the Manage header shows only its breadcrumbs.
  */
 export function FormPage({
+  breadcrumbs,
   cancelTo,
   children,
   errorMessage,
@@ -57,6 +60,7 @@ export function FormPage({
   return (
     <form className="space-y-5" data-testid={testId} noValidate onSubmit={onSubmit}>
       <PageHeader
+        breadcrumbs={breadcrumbs}
         meta={meta}
         title={title}
         titleAside={help ? (

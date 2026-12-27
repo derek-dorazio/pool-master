@@ -2,8 +2,8 @@ import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
-import type { ContestConfigTemplateDto, SportEventListItemDto, CreateContestRequest } from '@/lib/api';
-import { ContestType, Sport, type SportNoun, TierSetKind } from '@poolmaster/contract';
+import type { ContestConfigTemplateDto, SportEventDto, CreateContestRequest } from '@/lib/api';
+import { ContestType, type SportNoun, TierSetKind } from '@poolmaster/contract';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
 import { SCORING_SETTINGS_FORM_SHAPE } from '../contest-scoring-settings';
@@ -71,7 +71,7 @@ export function formatChoicesFor(contestTypes: readonly ContestType[]) {
  * the slot it starts at, with that set's picks per tier; any other type's are the event's own
  * tier-set slot's. None until the set is listed.
  */
-export function pickSetOf(event: SportEventListItemDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventListItemDto['tieredRosterChoices'] } {
+export function pickSetOf(event: SportEventDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventDto['tieredRosterChoices'] } {
   const opening = event.contestOpenings.find((row) => row.contestType === contestType);
   if (opening?.tierSetKind !== TierSetKind.PLAYER) {
     return { tierCount: event.tierCount, tieredRosterChoices: event.tieredRosterChoices };
@@ -95,8 +95,6 @@ export const createContestFormSchema = z.object({
   contestName: formText().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
-  /** The sport the commissioner chose; null until they choose one, when the first sport on offer stands. */
-  sport: z.enum(Sport).nullable(),
   sportEventId: z.string().min(1, { error: () => displayString('page.contests.createChooseEvent') }),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
@@ -112,22 +110,4 @@ export type CreateContestFormValues = z.infer<typeof createContestFormSchema>;
  */
 export function defaultPresetOf<Preset extends Pick<ContestConfigTemplateDto, 'isDefault'>>(presets: Preset[]) {
   return presets.find((template) => template.isDefault) ?? presets.at(0);
-}
-
-/**
- * The format an event's sport league starts on: the format of its first default among the ones the
- * page creates and the event can take (#802: a league has a default for each format, and sorts the
- * one to start on first, such as Formula 1's budget contest, #625). The API lists templates defaults
- * first, by sort order (#3140), so the first listed is it. Null when the league has no default, and
- * the format chosen stays.
- */
-export function leagueStartingFormatOf(
-  templates: ContestConfigTemplateDto[],
-  isAvailable: (format: CreatableContestType) => boolean,
-): CreatableContestType | null {
-  const formats = templates
-    .filter((template) => template.isDefault)
-    .map((template) => template.contestType)
-    .filter((format): format is CreatableContestType => hasWebEntryScreen(format) && isAvailable(format));
-  return formats.at(0) ?? null;
 }

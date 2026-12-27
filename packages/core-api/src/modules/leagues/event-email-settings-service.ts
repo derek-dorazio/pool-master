@@ -13,7 +13,7 @@ import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/d
 import { LeagueNotFoundError, LeagueOperationError } from './service';
 import { isActiveLeague } from '@poolmaster/shared/domain';
 import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
-import { favoriteSportsOf, sportsInPickerOrder } from './favorite-sports';
+import { sportsInPickerOrder } from './favorite-sports';
 
 /** A league's favorites and the sports Create contest lists for it (#3953). */
 export interface LeaguePickerSports {
@@ -21,8 +21,8 @@ export interface LeaguePickerSports {
   favorites: { sportLeagueId: string; sport: Sport }[];
   /** The sports a contest can be made in now, the favorites' sports first, then the rest in display order. */
   sports: Sport[];
-  /** The sport of the first favorite whose sport is offered; null with none. Always one of `sports`. */
-  preferredSport: Sport | null;
+  /** The first favorite whose sport is offered: the sport league Create contest opens on. Null with none. */
+  preferredSportLeagueId: string | null;
 }
 
 export interface LeagueEventEmailSettingsServiceDeps {
@@ -41,13 +41,15 @@ export class LeagueEventEmailSettingsService {
   /**
    * The league's favorites, in the platform's sport league order, and the sports Create contest lists for it as chips (#2722, #3953): the
    * offered sports (`sportContestTypesOf`'s, one of whose sport leagues is on) in picker order
-   * (`sportsInPickerOrder`: the favorites' sports first), and the sport it opens on.
+   * (`sportsInPickerOrder`: the favorites' sports first), and the favorite it opens on: the first
+   * whose sport is offered.
    */
   async pickerSportsOf(leagueId: string): Promise<LeaguePickerSports> {
     const [favorites, sportLeagues] = await Promise.all([this.deps.favorites.findByLeague(leagueId), this.deps.sportLeagueSummaries.listSportLeagues()]);
     const offered = sportContestTypesOf(sportLeagues).filter((entry) => entry.isOffered).map((entry) => entry.sport);
     const sports = sportsInPickerOrder(favorites, offered).filter((sport) => offered.includes(sport));
-    return { favorites, sports, preferredSport: favoriteSportsOf(favorites).find((sport) => sports.includes(sport)) ?? null };
+    const preferred = favorites.find((favorite) => sports.includes(favorite.sport)) ?? null;
+    return { favorites, sports, preferredSportLeagueId: preferred?.sportLeagueId ?? null };
   }
 
   /** Replaces the league's favorite sport leagues and delivery. Each id must be a sport league; repeats count once. */

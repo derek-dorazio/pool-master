@@ -137,14 +137,10 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose American football, the bowls and the Pick\'em format, straight up, and create it', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open the bowls\' Set up page, choose the Pick\'em format, straight up, and create it', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-FOOTBALL').click();
-    const bowls = page.getByTestId(`contest-event-${state.eventId}`);
-    await expect(bowls).toContainText(state.eventName);
-    await bowls.click();
-    await expect(bowls).toBeChecked();
+    await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
     await page.getByTestId('contest-format-PICK_EM').click();
     await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
     await page.getByTestId('contest-name').fill(run.contestName);
@@ -158,14 +154,9 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await expect(page.getByTestId('manage-contest-page')).toBeVisible();
   });
 
-  await test.step('choose the bowls, the Squares format and the first bowl game, and create it', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open the bowls\' Set up page, choose the Squares format and the first bowl game, and create it', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-FOOTBALL').click();
-    // The event first: choosing one sets the format to its first, so the format follows it.
-    const bowls = page.getByTestId(`contest-event-${state.eventId}`);
-    await bowls.click();
-    await expect(bowls).toBeChecked();
     await page.getByTestId('contest-format-SQUARES').click();
     const game = page.getByTestId('contest-squares-game');
     await game.selectOption(state.gameId);

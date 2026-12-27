@@ -178,6 +178,10 @@ export const router = createBrowserRouter([
                   },
                   {
                     path: 'contests/new',
+                    lazy: () => import('@/features/contests/create-contest/create-contest-list-page').then((module) => ({ Component: module.CreateContestListPage })),
+                  },
+                  {
+                    path: 'contests/new/:sportEventId',
                     lazy: () => import('@/features/contests/create-contest/create-contest-page').then((module) => ({ Component: module.CreateContestPage })),
                   },
                   {
