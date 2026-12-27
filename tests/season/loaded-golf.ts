@@ -40,6 +40,8 @@ export interface LoadedTournament {
 export interface LoadedGolfLeague {
   league: SyncedLeague;
   year: number;
+  /** The provider the league's documents are loaded through, whose ids name its events. */
+  providerCode: DocumentBody['providerCode'];
   /** Loads the document as the root admin and waits for every job it queues. */
   load: (document: DocumentBody, what: string) => Promise<void>;
   /** The Season's EVENTS document: each tournament starting at its start, of the rounds stated. */
@@ -81,6 +83,7 @@ export async function loadedGolfLeague(run: SeasonRun, providerLeagueCode: strin
   return {
     league,
     year,
+    providerCode: source.providerCode,
     load: async (document, what) => {
       const since = new Date();
       await must(loadProviderDocument({ client: admin, body: document }), what);

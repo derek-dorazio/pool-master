@@ -150,14 +150,14 @@ describe('events routes', () => {
 
     try {
       type EventList = { events: Array<{ id: string; status: string; readinessStatus: string }> };
-      // A draft can take no contest yet, so it is in its sport league's list, not the sport's offerable one.
-      const draftLeagueId = (await prisma.sportEvent.findUniqueOrThrow({ where: { id: notReleasedEventId }, select: { sportLeagueId: true } })).sportLeagueId;
-      const adminLeagueRes = await getApp().inject({
+      // A draft can take no contest yet, so it is not in the sport's offerable list: a root admin
+      // reads it as one event (#3974).
+      const adminDraftRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/events/?sportLeagueId=${draftLeagueId}`,
+        url: `/api/v1/events/${notReleasedEventId}`,
         headers: admin.headers,
       });
-      expect(adminLeagueRes.statusCode).toBe(200);
+      expect(adminDraftRes.statusCode).toBe(200);
       const adminRes = await getApp().inject({
         method: 'GET',
         url: '/api/v1/events/?sport=GOLF',
@@ -166,7 +166,7 @@ describe('events routes', () => {
       expect(adminRes.statusCode).toBe(200);
       const adminEvents = adminRes.json<EventList>().events;
       expect(adminEvents.map((event) => event.id)).not.toContain(notReleasedEventId);
-      expect(adminLeagueRes.json<EventList>().events.find((event) => event.id === notReleasedEventId)).toMatchObject({
+      expect(adminDraftRes.json<{ event: EventList['events'][number] }>().event).toMatchObject({
         status: 'DRAFT',
         readinessStatus: 'NOT_RELEASED',
       });

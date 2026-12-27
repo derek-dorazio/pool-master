@@ -2,7 +2,7 @@ import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router';
 import type { Sport } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, SportEventListItemDto } from '@/lib/api';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import {
   buildLeagueAdminContestCreateFromTemplatePath,
@@ -66,7 +66,7 @@ export function LeagueContestTypesPage() {
   // says so instead of linking.
   const sports = useMemo(() => catalog.map(({ sport }) => sport), [catalog]);
   const eventQueries = useSportEventsQueries(sports);
-  const eventsBySport = new Map<Sport, SportEventDto[] | undefined>(sports.map((sport, index) => [sport, eventQueries[index]?.data]));
+  const eventsBySport = new Map<Sport, SportEventListItemDto[] | undefined>(sports.map((sport, index) => [sport, eventQueries[index]?.data]));
 
   const isError = templatesQuery.isError || sportLeaguesQuery.isError;
   useEffect(() => {
