@@ -60,6 +60,8 @@ export type OpenApiParameter = z.infer<typeof ParameterSchema>;
 const OperationSchema = z.object({
   // `/health` names none.
   operationId: z.string().optional(),
+  // #4017 — the refusals a route states in words (its championship year is closing or settled).
+  description: z.string().optional(),
   parameters: z.array(ParameterSchema).optional(),
   requestBody: z.object({ content: ContentSchema.optional() }).optional(),
   responses: z.record(z.string(), z.object({ content: ContentSchema.optional() })).optional(),

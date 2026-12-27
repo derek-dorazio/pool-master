@@ -14,9 +14,11 @@
 
 import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { AdminOverrideLockScope, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
+import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
+import { summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWrite, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 
@@ -28,6 +30,8 @@ export interface GameBoxScoreSyncOptions {
   stats: GamePlayerStatRepository;
   /** The event's lock, taken by the write before it reads the Games it decides on: score writers and an admin's corrections write those Game facts under it. */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
+  /** Whether the event's championship year takes no change any more (#4017), read under that lock. */
+  years: ChampionshipYearFrozenRead;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfProvider' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The event's standing stat overrides, which the feed's write decides its held rows by (#3284). */
   overrides: GamePlayerStatWriterOptions['overrides'];
@@ -66,6 +70,21 @@ class GameBoxScoreSyncError extends Error {
     super(message);
     this.name = 'GameBoxScoreSyncError';
   }
+}
+
+/** What a closed championship year's box scores answer (#4017): nothing written, one row for each Game the provider sent lines for. */
+function unwrittenOfClosedYear(provider: ProviderRowRef, lines: readonly ProviderPlayerGameStats[]): GamePlayerStatWrite {
+  const providerGameIds = [...new Set(lines.map((line) => line.providerGameId))];
+  return {
+    gamesRead: providerGameIds.length,
+    playersNotInGame: 0,
+    playersNotInGameTeamUnmapped: 0,
+    playersUnmapped: 0,
+    gamesChangedAfterSettlement: 0,
+    writeDiagnostics: summarizeSyncWriteRows(providerGameIds.map((externalId) => ({
+      entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: provider.code, externalId,
+    }))),
+  };
 }
 
 /**
@@ -110,7 +129,8 @@ export class GameBoxScoreSync {
    * Writes what `read` answered, in the caller's unit of work: the stat rows, their scores and the
    * findings land together or not at all. `read` hands over the provider's answer and ids only;
    * every row of ours the write decides on is read here, after the event's lock. A plan without stats raises its one finding; lines
-   * resolve it.
+   * resolve it. An event whose championship year is closing or settled has no stat written (#4017): each
+   * Game the provider sent lines for is a YEAR_CLOSED row of the run.
    */
   async write(read: GameBoxScoreRead): Promise<GameBoxScoreSyncResult> {
     if (!read.planHasStats) {
@@ -123,6 +143,7 @@ export class GameBoxScoreSync {
     // those. Their writers hold the event's lock, so the Games are read after it and stay as read
     // until this unit of work ends. It comes before the per-Game stat lock the stat write takes.
     await this.options.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    if (await this.options.years.isFrozen({ sportEventId })) return { planHasStats: true, ...unwrittenOfClosedYear(provider, lines) };
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: provider.code, sportEventRoundMatchGameIds });
     await this.options.findings.resolveOfLeagueOfProvider(provider, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const written = await this.writer.write({ sportLeagueId, providerCode: provider.code, providerRowId: provider.id, games, lines, readStartedAt });

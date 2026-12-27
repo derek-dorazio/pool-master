@@ -1160,8 +1160,8 @@ export const ProviderSyncKindOrder = explicitOrder<ProviderSyncKind>({
 });
 
 /**
- * What a sync did with one row it read (#3283 slice 3a), as its run's change rows record it. The
- * last three are about a value a root admin entered (#3281): HELD, the feed's differing value was
+ * What a sync did with one row it read (#3283 slice 3a), as its run's change rows record it. Three
+ * are about a value a root admin entered (#3281): HELD, the feed's differing value was
  * kept out by a standing correction; ENTRY_REPLACED, the feed's value replaced a fill;
  * ENTRY_AGREED, the feed sent the admin's value and the override closed. A record for the run's
  * reader: nothing reads a disposition to decide anything.
@@ -1178,6 +1178,8 @@ export const SyncWriteDisposition = {
   HELD: 'HELD',
   ENTRY_REPLACED: 'ENTRY_REPLACED',
   ENTRY_AGREED: 'ENTRY_AGREED',
+  /** A row the provider sent that was not written: its championship year is closing or settled, so nothing in it changes (#4017). Its row names what the provider sent. */
+  YEAR_CLOSED: 'YEAR_CLOSED',
 } as const;
 export type SyncWriteDisposition = (typeof SyncWriteDisposition)[keyof typeof SyncWriteDisposition];
 /** The order the values are declared in. */
@@ -1191,6 +1193,7 @@ export const SyncWriteDispositionOrder = explicitOrder<SyncWriteDisposition>({
   [SyncWriteDisposition.HELD]: 6,
   [SyncWriteDisposition.ENTRY_REPLACED]: 7,
   [SyncWriteDisposition.ENTRY_AGREED]: 8,
+  [SyncWriteDisposition.YEAR_CLOSED]: 9,
 });
 
 /**
@@ -1453,6 +1456,8 @@ export const ProviderSyncFindingReason = {
    * by the first events sync after the team is mapped.
    */
   WEEK_POLL_WAITING: 'WEEK_POLL_WAITING',
+  /** Results the feed sent for an event whose championship year takes no change any more (#4017); the finding's `reasonCount` says how many differ from the stored ones. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1480,6 +1485,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.MATCH_SIDES_NOT_SET]: 20,
   [ProviderSyncFindingReason.MATCH_RESULT_INVALID]: 21,
   [ProviderSyncFindingReason.WEEK_POLL_WAITING]: 22,
+  [ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED]: 23,
 });
 
 /**
@@ -2077,7 +2083,10 @@ export const ProviderSyncFindingKind = {
    *   differ (a side's final, or a side's periods of play, or a round or a finishing place). Raised
    *   where the publisher refuses the batch, for pushed and on-load providers; a later refused batch
    *   that agrees resolves it, and so does a root admin's correction (taken past the window,
-   *   `eventTakesAdminResults`).
+   *   `eventTakesAdminResults`);
+   * - a batch for an event whose championship year takes no change any more (#4017), on the event
+   *   alone, reason CHAMPIONSHIP_YEAR_CLOSED and reasonCount as above. The stored result is final, so
+   *   its one action is to waive it; a later batch that agrees resolves it.
    * A resend of what is stored raises none. It offers no correction: a result whose winner has
    * played on is refused to the admin's entry too, and is not re-run; a root admin who keeps the
    * stored result waives it.
@@ -4178,17 +4187,21 @@ export const ClosedYearFinishOutcomeOrder = explicitOrder<ClosedYearFinishOutcom
 
 /**
  * A championship year's state (#2666): OPEN while its contests and slots still play, or it waits
- * out its settle date; SETTLED once the daily check has run every league's year end. Never reopened.
+ * out its settle date; CLOSING once the hourly year check has queued every league's year end, from
+ * when nothing changes the year's events, slots or results (#4017); SETTLED once every league has
+ * closed it. Never reopened.
  */
 export const ChampionshipYearStatus = {
   OPEN: 'OPEN',
+  CLOSING: 'CLOSING',
   SETTLED: 'SETTLED',
 } as const;
 export type ChampionshipYearStatus = (typeof ChampionshipYearStatus)[keyof typeof ChampionshipYearStatus];
 /** The order the values are declared in. */
 export const ChampionshipYearStatusOrder = explicitOrder<ChampionshipYearStatus>({
   [ChampionshipYearStatus.OPEN]: 0,
-  [ChampionshipYearStatus.SETTLED]: 1,
+  [ChampionshipYearStatus.CLOSING]: 1,
+  [ChampionshipYearStatus.SETTLED]: 2,
 });
 
 /**

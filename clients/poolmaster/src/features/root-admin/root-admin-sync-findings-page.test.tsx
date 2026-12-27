@@ -106,10 +106,10 @@ const RESULT_CHANGED = finding({
   sportEvent: { id: 'event-1', name: 'NFL Week 3', weekName: null }, provider: null, providerValue: null, providerValueName: null,
   seasonSlot: { id: 'slot-3', name: null, slotKind: 'WEEK', weekNumber: 3 }, actions: ['RESETTLE', 'RESOLVE', 'WAIVE'],
 });
-/** What a Re-settle of week 3 does, in the API's counts: contests settled again, and those whose closed year stands. */
-function resettlePreview(resettles: number, standsYearClosed = 0, canResettle = true) {
+/** What a Re-settle of week 3 does, in the API's counts: the contests settled again. */
+function resettlePreview(resettles: number, canResettle = true) {
   const reach = (contests: number) => ({ contests, leagues: contests === 0 ? 0 : 1 });
-  return { seasonSlotId: 'slot-3', canResettle, consequence: { resettles: reach(resettles), standsYearClosed: reach(standsYearClosed), undoable: false } };
+  return { seasonSlotId: 'slot-3', canResettle, consequence: { resettles: reach(resettles), undoable: false } };
 }
 const KICKOFF_MISSING = finding({
   id: 'finding-8', kind: 'GAME_KICKOFF_MISSING', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
@@ -471,9 +471,9 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
   });
 
-  it('reads what a Re-settle will do only once its confirm opens, says it in the API\'s counts with the closed year\'s contests standing, and queues it on confirm', async () => {
+  it('reads what a Re-settle will do only once its confirm opens, says it in the API\'s counts, and queues it on confirm', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    const preview = resettlePreview(2, 1);
+    const preview = resettlePreview(2);
     mocks.previewEventSlotResettle.mockResolvedValue({ data: preview });
     mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', consequence: preview.consequence } });
     renderPage();
@@ -484,7 +484,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
     await waitFor(() => expect(screen.getByTestId(`${DIALOG}-resettle-consequence`)).toHaveTextContent(
-      'Re-settling settles 2 contests in 1 league again from the results stored now: where a result changed, standings, totals and finishes are rewritten and each league\'s commissioners are told. 1 contest in 1 league stand as they are: their leagues have closed the year. This cannot be undone.',
+      'Re-settling settles 2 contests in 1 league again from the results stored now: where a result changed, standings, totals and finishes are rewritten and each league\'s commissioners are told. This cannot be undone.',
     ));
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
     expect(mocks.previewEventSlotResettle).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-3' } }));
@@ -563,15 +563,15 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(mocks.resettleEventSlot).not.toHaveBeenCalled();
   });
 
-  it('keeps Re-settle off, and says why, when every contest on the slot is in a closed year', async () => {
+  it('keeps Re-settle off, and says why, when its championship year is over', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(0, 1, false) });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(0, false) });
     renderPage();
 
     await openFinding('finding-7');
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
 
-    expect(await screen.findByTestId(`${DIALOG}-resettle-all-closed`)).toBeInTheDocument();
+    expect(await screen.findByTestId(`${DIALOG}-resettle-cannot`)).toBeInTheDocument();
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
   });
 
@@ -626,7 +626,7 @@ describe('RootAdminSyncFindingsPage', () => {
     it('offers only the override\'s own actions, and keeps a correction only after the confirm shows the feed value it is kept over and a reason is typed', async () => {
       const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
-      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }, keep] }) });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 } } }, keep] }) });
       mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, consequence: keep, resettleQueued: null } });
       renderPage();
 
@@ -648,7 +648,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
     it('says a removal of a correction asks the feed now and settles the slot again, as the API answered', async () => {
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
-      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }] }) });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 } } }] }) });
       renderPage();
 
       await openFinding('finding-9');

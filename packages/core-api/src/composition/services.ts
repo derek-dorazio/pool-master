@@ -53,11 +53,12 @@ import { createAdminOverrideFactReads } from '../modules/events/admin-override-f
 import { createEventGamesReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
+    years: adapters.championshipYears,
     overrides: adapters.adminOverrides,
-    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
+    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }),
     overrideFindings: new OverrideFindings({ repository: adapters.providerSyncFindings, now: deps.now }),
     sportEvents: adapters.sportEvents,
     tiers: adapters.sportEventSlotTiers,
@@ -151,11 +152,12 @@ export function buildChampionshipService(adapters: Adapters, deps: Omit<Champion
   });
 }
 
-export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'queued' | 'sportEvents'>): SlotResettleService {
+export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
     resettles: adapters.contestResettles,
+    years: adapters.championshipYears,
     queued: adapters.backgroundJobs,
     sportEvents: adapters.sportEvents,
   });
@@ -169,9 +171,10 @@ export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatus
   });
 }
 
-export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
+export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'years' | 'slots' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
   return new AdminSlotStatusService({
     ...deps,
+    years: adapters.championshipYears,
     scopeLocks: adapters.scopeLocks,
     slots: adapters.slotStatuses,
     sportEvents: adapters.sportEvents,
@@ -249,11 +252,11 @@ export function buildParticipantService(adapters: Adapters, deps: { domainEvents
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
 export function buildParticipantFactEntries(adapters: Adapters, domainEvents: Pick<DomainEvents, 'collect'>, now: Clock): ParticipantFactEntries {
-  return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), domainEvents, now });
+  return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }), domainEvents, now });
 }
 
-export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons' | 'schedule' | 'locks'>): LockTimeService {
-  return new LockTimeService({ ...deps, seasons: adapters.sportLeagueSeasons, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
+export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'schedule' | 'locks'>): LockTimeService {
+  return new LockTimeService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
 }
 
 export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
@@ -279,15 +282,15 @@ export function buildAdminOverrideOffers(adapters: Adapters, owners: Owners, now
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
     facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: owners.events.weekPolls, rankedContests: adapters.contests, now })),
-    resettles: adapters.contestResettles,
+    years: adapters.championshipYears,
     startGames: adapters.upcomingStarts,
     slots: adapters.sportLeagueSeasons,
     now,
   });
 }
 
-export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {
-  return new SeasonSlotGamesService({ ...deps, seasons: adapters.sportLeagueSeasons, findings: adapters.providerSyncFindings });
+export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'years' | 'seasons' | 'findings'>): SeasonSlotGamesService {
+  return new SeasonSlotGamesService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, findings: adapters.providerSyncFindings });
 }
 
 /** A root admin's read of an event's unplaced provider games (#3737). */
@@ -301,8 +304,8 @@ export function buildUnplacedGamesRead(adapters: Adapters, deps: Pick<UnplacedGa
   });
 }
 
-export function buildSeasonSlotWindowService(adapters: Adapters, deps: Omit<SeasonSlotWindowServiceDeps, 'seasons'>): SeasonSlotWindowService {
-  return new SeasonSlotWindowService({ ...deps, seasons: adapters.sportLeagueSeasons });
+export function buildSeasonSlotWindowService(adapters: Adapters, deps: Omit<SeasonSlotWindowServiceDeps, 'years' | 'seasons'>): SeasonSlotWindowService {
+  return new SeasonSlotWindowService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons });
 }
 
 /** The ledger of provider sync runs; `findings` are the checks each run's outcome makes. */

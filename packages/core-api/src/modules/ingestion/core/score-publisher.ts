@@ -24,10 +24,11 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
-import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
+import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from './sync-write-diagnostics';
+import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import type { DomainEvents } from '../../domain-events';
 import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWritePorts, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
@@ -49,6 +50,8 @@ export class LiveScoreValidationError extends Error {
 export interface LiveScorePublisherDeps {
   /** What the event's scoring family writes through (#3004); the publisher reads its event through `sportEvents`. */
   ports: LiveScoreWritePorts;
+  /** Whether the event's championship year takes no change any more (#4017), read under the event's lock. */
+  years: ChampionshipYearFrozenRead;
   providerCode: ProviderCode;
   /** The Provider row the event's feed scope joined (#3406): what its findings are raised against. */
   providerRowId: string;
@@ -190,6 +193,23 @@ export async function publishLiveScoreUpdate(
     };
   }
 
+  // A championship year that is closing or settled takes no result (#4017), whatever the event's own
+  // window says: nothing is written, the run's row says why, and a result that differs is raised.
+  if (await deps.years.isFrozen({ sportEventId: sportEvent.id })) {
+    deps.logger?.warn(
+      { action: 'liveScore.publish.championshipYearClosed', data: { providerCode: deps.providerCode, sportEventId: sportEvent.id, updatesReturned } },
+      'Skipping live-score persistence — the event\'s championship year is closing or settled',
+    );
+    await raiseUnwrittenResults(deps, sportEvent, validated, ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED);
+    return {
+      updatesReturned,
+      updatesPersisted: 0,
+      updatesSkipped: updatesReturned,
+      writeDiagnostics: summarizeSyncWriteRows([{ entityType: SyncWriteSubject.SPORT_EVENT, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: deps.providerCode, internalId: sportEvent.id }]),
+      changed: [],
+    };
+  }
+
   // A live score is accepted while its event takes scores (`eventTakesScores`): scheduled, since the
   // feed's first score starts it (#2013); in progress; completed within its provider's correction
   // window (#2640), where the writers store a correction and raise it on a settled slot; and a draft
@@ -203,7 +223,7 @@ export async function publishLiveScoreUpdate(
       },
       'Skipping live-score persistence — the event takes no scores now',
     );
-    await raiseLateCorrection(deps, sportEvent, validated);
+    if (sportEvent.status === SportEventStatus.COMPLETED) await raiseUnwrittenResults(deps, sportEvent, validated, ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED);
     return {
       updatesReturned,
       updatesPersisted: 0,
@@ -339,18 +359,24 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
  * pair is narrowed together, so a writer is only ever handed the result it is typed for.
  */
 /**
- * A batch refused for a completed event past its correction window is a late correction (#3798):
- * nothing of it is written (#2640), and where its scoring family finds a result that differs from
+ * A batch refused for a completed event past its correction window (#3798, RESULTS_DIFFER_FROM_STORED),
+ * or for an event whose championship year is closing or settled (#4017, CHAMPIONSHIP_YEAR_CLOSED), is
+ * a late correction: nothing of it is written (#2640), and where its scoring family finds a result that differs from
  * the stored one (`differsFromStored`, the writer's own comparison) it is raised as
  * FEED_RESULT_NOT_APPLIED on the event alone (a match's refused final is raised on its match by
  * the write, #3833), with how many differ; one that agrees resolves it, so
  * a root admin's correction to the feed's values ends it at the feed's next send. A cancelled
  * event's or an unreleased draft's batch is no correction and raises nothing. Only a pushed or
  * on-load provider's batch gets here: a pulled sync fetches no scores past the window. The read is
- * on this refused path alone.
+ * on these refused paths alone.
  */
-async function raiseLateCorrection(deps: LiveScorePublisherDeps, sportEvent: LiveScoreTargetRead, result: LiveScoreResult): Promise<void> {
-  if (sportEvent.status !== SportEventStatus.COMPLETED) return;
+async function raiseUnwrittenResults(
+  deps: LiveScorePublisherDeps,
+  sportEvent: LiveScoreTargetRead,
+  result: LiveScoreResult,
+  reason: typeof ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED | typeof ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED,
+): Promise<void> {
+  if (sportEvent.status === SportEventStatus.DRAFT || sportEvent.status === SportEventStatus.CANCELLED) return;
   const writer = deps.scoringFamilyForEvent({ sport: sportEvent.sport, scoringFamily: sportEvent.scoringFamily }).liveScores;
   const differs = writer === null ? null : differsFor(writer, deps, { id: sportEvent.id, fieldSource: sportEvent.fieldSource }, result);
   if (differs === null) return;
@@ -361,10 +387,10 @@ async function raiseLateCorrection(deps: LiveScorePublisherDeps, sportEvent: Liv
     return;
   }
   deps.logger?.warn(
-    { action: 'liveScore.publish.lateCorrection', data: { providerCode: deps.providerCode, sportEventId: sportEvent.id, differing: count } },
-    'Raised a feed correction past the event\'s correction window: its results differ from the stored ones, and none is written',
+    { action: 'liveScore.publish.lateCorrection', data: { providerCode: deps.providerCode, sportEventId: sportEvent.id, reason, differing: count } },
+    'Raised a feed correction the event takes no more: its results differ from the stored ones, and none is written',
   );
-  await deps.findings.raiseOfProvider(providerRowOf(deps), [{ ...at, severity: ProviderSyncFindingSeverity.WARNING, providerValue: null, providerValueName: null, reason: ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED, reasonCount: count }]);
+  await deps.findings.raiseOfProvider(providerRowOf(deps), [{ ...at, severity: ProviderSyncFindingSeverity.WARNING, providerValue: null, providerValueName: null, reason, reasonCount: count }]);
 }
 
 /** The family's count of a refused batch's results that differ, for a batch of the category it accepts; null for any other. */

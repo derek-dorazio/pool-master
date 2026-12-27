@@ -59,7 +59,7 @@ function record(overrides: OverrideFixture<AdminOverrideRecord> = {}): AdminOver
   };
 }
 
-const RESETTLE = { seasonSlotId: '55555555-5555-4555-8555-555555555555', resettles: { contests: 3, leagues: 2 }, standsYearClosed: { contests: 1, leagues: 1 } };
+const RESETTLE = { seasonSlotId: '55555555-5555-4555-8555-555555555555', resettles: { contests: 3, leagues: 2 } };
 const DUE = new Date('2027-01-12T12:30:00.000Z');
 
 describe('toAdminOverrideResponse', () => {

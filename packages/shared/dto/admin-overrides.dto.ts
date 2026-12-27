@@ -316,7 +316,7 @@ const AdminOverrideDtoSchema = z.object({
   closeReason: z.enum(AdminOverrideCloseReason).nullable().describe('Why it closed; null while it stands.'),
   closedValue: AdminOverrideValueDtoSchema.nullable().describe('What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree.'),
   actions: z.array(AdminOverrideConsequenceDtoSchema).describe('Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with.'),
-  yearClosed: z.boolean().describe('Whether its value can no longer be changed because every contest its settled slot reaches is in a championship year its league has closed: REMOVE_OVERRIDE and PUT_VALUE_BACK are then not offered, and refused 409 ADMIN_OVERRIDE_YEAR_CLOSED.'),
+  yearClosed: z.boolean().describe('Whether its value can no longer be changed because the championship year of its event or Season is closing or settled: REMOVE_OVERRIDE and PUT_VALUE_BACK are then not offered, and refused 409 CHAMPIONSHIP_YEAR_CLOSED.'),
 }).describe('One root admin override of a fact the feed also writes.');
 
 const AdminOverrideResponseSchema = z.object({

@@ -9,6 +9,7 @@ import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrec
 import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { DomainEventType, type ContestLocksMoved, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The follow-up job the fake domain events give for CONTEST_LOCKS_MOVED, written with the locks. */
 const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: TEST_JOB_START };
@@ -46,6 +47,7 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
   const told: ContestLocksMoved[] = [];
   const logged: object[] = [];
   const service = new LockTimeService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     locks: {
       lock: async (scope) => { steps.push(`lock ${scope.kind}`); },
       lockEach: async (kind, ids) => { steps.push(`lock each ${kind} ${ids.join(',')}`); },
