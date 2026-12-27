@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { COMING_SOON_WITHIN_DAYS, ContestEventGroup, ContestOpening, contestEventGroup } from '@poolmaster/shared/domain';
+import { ContestEventGroup, ContestOpening, contestEventGroup } from '@poolmaster/shared/domain';
 
 const NOW = new Date('2026-12-26T12:00:00.000Z');
 const DAY = 86_400_000;
@@ -11,13 +11,12 @@ describe('contestEventGroup', () => {
   });
 
   it('puts an event none of whose setups opens yet in Coming soon while it starts within the 4-week window, its last day included', () => {
-    expect(COMING_SOON_WITHIN_DAYS).toBe(28);
     expect(contestEventGroup([ContestOpening.NOT_YET], inDays(3), NOW)).toBe(ContestEventGroup.COMING_SOON);
-    expect(contestEventGroup([ContestOpening.NOT_YET], inDays(COMING_SOON_WITHIN_DAYS), NOW)).toBe(ContestEventGroup.COMING_SOON);
+    expect(contestEventGroup([ContestOpening.NOT_YET], inDays(28), NOW)).toBe(ContestEventGroup.COMING_SOON);
   });
 
   it('lists an event none of whose setups opens yet nowhere once it starts past the window', () => {
-    expect(contestEventGroup([ContestOpening.NOT_YET], new Date(inDays(COMING_SOON_WITHIN_DAYS).getTime() + 1), NOW)).toBeNull();
+    expect(contestEventGroup([ContestOpening.NOT_YET], new Date(inDays(28).getTime() + 1), NOW)).toBeNull();
   });
 
   it('lists an event every setup of which is closed, or that no setup is offered on, nowhere', () => {

@@ -59,7 +59,9 @@ export function ContestEventTile({ event, leagueCode, templateId }: { event: Con
               >
                 <FormatIllustration className="h-8 w-12" contestType={type.contestType} />
                 {running === 0 ? null : (
-                  <CircleCheck aria-hidden className="absolute right-0.5 top-0.5 rounded-full bg-background text-selected" data-testid={`${testId}-${type.contestType}-running`} size={12} />
+                  <Text asChild tone="primary">
+                    <CircleCheck aria-hidden className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`} size={12} />
+                  </Text>
                 )}
               </Link>
             </li>

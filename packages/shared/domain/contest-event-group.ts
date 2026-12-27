@@ -9,7 +9,7 @@ import { DAY_MS } from './lock-time';
  * How soon an event that cannot take a contest yet must start to be listed as Coming soon (owner,
  * 2026-12-26: "coming soon means 4 weeks or less"). One value for every league.
  */
-export const COMING_SOON_WITHIN_DAYS = 28;
+const COMING_SOON_WITHIN_DAYS = 28;
 
 /**
  * An event's group from the openings of the league's setups on it (`eventOpening`, the event-level

@@ -148,9 +148,11 @@ export function CreateContestFormatSection({
                 )}
               />
               {runningContestId === undefined ? null : (
-                <Link className="text-sm underline" data-testid={`contest-format-${choice.contestType}-running`} onClick={(event) => event.stopPropagation()} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
-                  {displayString('page.contests.createSetupRunning')}
-                </Link>
+                <Text asChild size="sm">
+                  <Link className="underline" data-testid={`contest-format-${choice.contestType}-running`} onClick={(event) => event.stopPropagation()} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
+                    {displayString('page.contests.createSetupRunning')}
+                  </Link>
+                </Text>
               )}
             </ChoiceCard>
           );

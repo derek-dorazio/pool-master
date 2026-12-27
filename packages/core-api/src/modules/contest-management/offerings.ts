@@ -188,32 +188,21 @@ function coverableSlots(template: ContestConfigTemplate, seasonSlots: readonly O
   });
 }
 
-/**
- * Every offering of the templates on the slots, leaving out any that can no longer open: under
- * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
- * not finished, under FROM_SLOT one per listed slot not locked, under SEASON one per Season while
- * its first listed slot has not locked (#2971; coverage refuses any other start). Ordered by start, then by the
- * templates' own order (the order they are given in), then by the starting slots' play order.
- */
-export function offeringsOf(
-  templates: readonly ContestConfigTemplate[],
-  seasonSlots: readonly OfferableSeasonSlot[],
-  events: ReadonlyMap<string, OfferableEvent>,
-  teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>,
-  now: Date,
-): ContestOffering[] {
-  return withTeams(eventLevelOfferingsOf(templates, seasonSlots, events, now), teamsBySlot);
-}
-
 /** The offerings with the teams seated in their covered slots' games. */
 export function withTeams(offerings: readonly EventLevelOffering[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): ContestOffering[] {
   return offerings.map((offering) => ({ ...offering, teams: teamsOf(offering.seasonSlotIds, teamsBySlot) }));
 }
 
 /**
- * The offerings by the event-level step alone (#3960): `offeringsOf` without the teams, from the
- * templates, the Season slots and the events' rows, reading no game. Create contest's event list
- * lists each event's contest types from it; the detail adds the teams and the event checks.
+ * Every offering of the templates on the slots, leaving out any that can no longer open: under
+ * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
+ * not finished, under FROM_SLOT one per listed slot not locked, under SEASON one per Season while
+ * its first listed slot has not locked (#2971; coverage refuses any other start). Ordered by start, then by the
+ * templates' own order (the order they are given in), then by the starting slots' play order.
+ *
+ * The event-level step alone (#3960), from the templates, the Season slots and the events' rows,
+ * reading no game: Create contest's event list lists each event's contest types from it; the
+ * offerings reader adds the teams (`withTeams`) and the event checks.
  */
 export function eventLevelOfferingsOf(
   templates: readonly ContestConfigTemplate[],

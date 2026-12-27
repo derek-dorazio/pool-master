@@ -31,8 +31,9 @@ import {
   StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
+  eventLevelOfferingsOf,
   offeringAtSlot,
-  offeringsOf,
+  withTeams,
   type OfferableEvent,
   type OfferableSeasonSlot,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
@@ -141,7 +142,7 @@ const SLOTS = [seasonSlot(WILD_CARD, 5), seasonSlot(CHAMPIONSHIP, 19), seasonSlo
 const PLAYOFF_EVENT: OfferableEvent = { id: PLAYOFFS, status: SportEventStatus.SCHEDULED, startDate: SLOTS[0].slot.startsAt as Date, participantCount: 14, playsMatches: true };
 
 function offerings(templates: ContestConfigTemplate[]) {
-  return offeringsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), new Map(), NOW);
+  return withTeams(eventLevelOfferingsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), NOW), new Map());
 }
 
 function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): ContestWithPreset {

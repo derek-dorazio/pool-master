@@ -25,8 +25,9 @@ import {
   type ContestTemplateSlot,
 } from '@poolmaster/shared/domain';
 import {
+  eventLevelOfferingsOf,
   offeringEventsOf,
-  offeringsOf,
+  withTeams,
   type OfferableEvent,
   type OfferableSeasonSlot,
   type ContestOffering,
@@ -136,7 +137,18 @@ function event(id: string, daysAhead: number, overrides: Partial<OfferableEvent>
 const eventsOf = (...events: OfferableEvent[]) => new Map(events.map((each) => [each.id, each]));
 const NO_TEAMS: ReadonlyMap<string, readonly SeasonSlotTeam[]> = new Map();
 
-describe('offeringsOf', () => {
+/** The offerings with their slots' teams, as the offerings reader builds them: the event-level step, then the teams. */
+function offeringsOf(
+  templates: readonly ContestConfigTemplate[],
+  seasonSlots: readonly OfferableSeasonSlot[],
+  events: ReadonlyMap<string, OfferableEvent>,
+  teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>,
+  now: Date,
+): ContestOffering[] {
+  return withTeams(eventLevelOfferingsOf(templates, seasonSlots, events, now), teamsBySlot);
+}
+
+describe('the event-level step with teams', () => {
   it('offers a one-slot template once per listed slot not finished, each covering that slot alone, soonest first', () => {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2, WEEK_3]);
     const offerings = offeringsOf([pickEm], [

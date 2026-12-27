@@ -10,6 +10,7 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueAdminContestCreatePath, buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
+import { sportLeaguesUsedReads } from '@/features/plans/use-sport-leagues-used';
 import { describeCountsToward } from '@/features/championships/championship-year';
 import { ErrorState, FormPage, LoadingState, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatEventStartsIn } from '../contest-readiness';
@@ -150,7 +151,7 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id)] : []),
+      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id), ...sportLeaguesUsedReads(league.id)] : []),
       ...contestReads(savedContestId),
       ...managedContestReads(savedContestId),
       // Start asks the league's offerings whether it already has the contest (#2693): its offerings above.

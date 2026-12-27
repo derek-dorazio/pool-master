@@ -1,21 +1,13 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChoiceChips } from '@/features/shared/ui';
-import { sportLeagueChoiceLabel, sportLeagueChoiceSearch, type FilterableSport, type SportLeagueChoice } from './sport-league-choice';
+import { sportLeagueChoiceLabel, sportLeagueChoiceSearch, type SportLeaguePickerProps } from './sport-league-choice';
 
 /**
  * The sport switch on a phone (#1701): every sport on one scrolling row of chips. A chosen league
  * (picked in the "Every league you can run" card) stands in its sport's place as one chip, "NHL",
  * whose × goes back to the sport.
  */
-export function SportChipRow({ choice, className, onPick, sports, testId, withAllSports = true }: {
-  choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
-  className?: string;
-  onPick?: () => void;
-  /** Whether the row offers "All sports" first: not where a page always shows one league (Create contest's event list). */
-  withAllSports?: boolean;
-  sports: readonly FilterableSport[];
-  testId: string;
-}) {
+export function SportChipRow({ choice, className, onPick, sports, testId, withAllSports = true }: SportLeaguePickerProps) {
   const label = sportLeagueChoiceLabel(choice);
   return (
     <div className={className}>

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { refreshAfterWrite } from '@/lib/mutation-hooks';
-import { sportLeaguesUsedReads, useSportLeaguesUsed, useSportLeaguesUsedQuery } from './use-sport-leagues-used';
+import { sportLeaguesUsedReads, useSportLeaguesUsedQuery } from './use-sport-leagues-used';
 
 const listSportLeaguesUsedMock = vi.fn();
 bindApiMocks({ listSportLeaguesUsed: listSportLeaguesUsedMock });
@@ -14,33 +14,6 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 const NFL = '00000000-0000-4000-8000-000000000001';
-
-describe('useSportLeaguesUsed', () => {
-  beforeEach(() => {
-    listSportLeaguesUsedMock.mockReset();
-  });
-
-  it('keys each offered championship year\'s answer by its year', async () => {
-    listSportLeaguesUsedMock.mockImplementation(({ query }: { query: { championshipYear: number } }) => Promise.resolve({
-      data: { championshipYear: query.championshipYear, sportLeagueIds: [NFL], overCapSportLeagueIds: [] },
-    }));
-
-    const { result } = renderHook(() => useSportLeaguesUsed('league-1', [
-      { championshipYear: 2026, sportLeagueIds: [NFL] },
-      { championshipYear: 2027, sportLeagueIds: [NFL] },
-    ], true), { wrapper });
-
-    await waitFor(() => expect(result.current.size).toBe(2));
-    expect(result.current.get(2027)?.sportLeagueIds).toEqual([NFL]);
-  });
-
-  it('asks about no year when the plan has no sports leagues cap', () => {
-    const { result } = renderHook(() => useSportLeaguesUsed('league-1', [{ championshipYear: 2026, sportLeagueIds: [NFL] }], false), { wrapper });
-
-    expect(result.current.size).toBe(0);
-    expect(listSportLeaguesUsedMock).not.toHaveBeenCalled();
-  });
-});
 
 describe('useSportLeaguesUsedQuery', () => {
   beforeEach(() => {
@@ -74,9 +47,9 @@ describe('useSportLeaguesUsedQuery', () => {
     }));
     const queryClient = new QueryClient();
     const shared = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-    const offerings = [{ championshipYear: 2026, sportLeagueIds: [NFL] }, { championshipYear: 2027, sportLeagueIds: [NFL] }];
-    renderHook(() => useSportLeaguesUsed('league-1', offerings, true), { wrapper: shared });
-    renderHook(() => useSportLeaguesUsed('league-2', offerings.slice(0, 1), true), { wrapper: shared });
+    renderHook(() => useSportLeaguesUsedQuery('league-1', 2026, [NFL], true), { wrapper: shared });
+    renderHook(() => useSportLeaguesUsedQuery('league-1', 2027, [NFL], true), { wrapper: shared });
+    renderHook(() => useSportLeaguesUsedQuery('league-2', 2026, [NFL], true), { wrapper: shared });
     await waitFor(() => expect(listSportLeaguesUsedMock).toHaveBeenCalledTimes(3));
 
     await refreshAfterWrite(queryClient, sportLeaguesUsedReads('league-1'));

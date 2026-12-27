@@ -420,7 +420,7 @@ const ContestSquadYetToEnterDtoSchema = z.object({
   hasUnsubmittedEntry: z.boolean().describe('Whether the team holds an entry in the contest with nothing submitted yet: started, not entered.'),
 }).describe('A team of the contest\'s league that has not entered it (#3437).');
 
-export const ContestManagementDetailDtoSchema = z.object({
+const ContestManagementDetailDtoSchema = z.object({
   id: z.string().describe('Contest identifier.'),
   leagueId: z.string().describe('League that owns the contest.'),
   sportEvents: z.array(ContestManagementSportEventDtoSchema).min(1).describe('The events the contest covers, in sequence order (#713), each with its inherited tiers.'),

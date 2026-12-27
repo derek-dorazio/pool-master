@@ -17,7 +17,7 @@ export function offerableEventReads() {
  * (#803). One query per sport, shared by both; none while no sport is on offer (the list of every
  * sport's events is no read of the web's, so the waiting key reads nothing it could share).
  */
-export function sportEventsQueryOptions(sport: Sport | null, enabled: boolean) {
+function sportEventsQueryOptions(sport: Sport | null, enabled: boolean) {
   return {
     ...listEventsOptions({ query: { sport: sport ?? undefined } }),
     select: (answer: SportEventListResponse) => answer.events,
