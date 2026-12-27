@@ -17,7 +17,7 @@ import type {
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
-import { MatchStatus, PickOutcome, atMostOne, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -40,6 +40,7 @@ import {
   loadContestScoringConfiguration,
   type ContestLeaderboardReadDeps,
 } from './contest-leaderboard-reads';
+import { countedForContest, requireSavedStandings } from './settled-contest-checks';
 
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
@@ -133,19 +134,26 @@ export interface SettledBracketReadDeps {
 
 /**
  * A completed bracket contest as its settle saved it (#4052): places, points, correct picks,
- * champion picks, the games counted and the final's total. No game of the event is read. Null when
- * the settle ranked nobody: every slot was cancelled (#743), or no entry was submitted.
+ * champion picks, the games counted and the final's total. No game of the event is read. Where no
+ * slot counted (#743) its settle ranked nobody, and every submitted entry shows unscored, level.
+ * A saved row that is missing is refused, never worked out again.
  *
  * Don't use for: a contest still in play, or settling one (use `loadBracketStandings`).
  */
-export async function loadSettledBracket(deps: SettledBracketReadDeps, contestId: string): Promise<SettledBracket | null> {
-  const standings = await deps.standings.findByContest(contestId);
-  if (standings.length === 0) return null;
-  const [entries, champions, slots] = await Promise.all([
-    deps.entries.findByContestWithSquad(contestId),
+export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>): Promise<SettledBracket> {
+  const contestId = contest.id;
+  const entrySlotId = entryOnlySlotOf(contest);
+  const entries = entrySlotId === null ? [] : await deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId });
+  if (!countedForContest(contest)) {
+    const level = scoreRankOf(1, entries.length > 1);
+    return { gameCount: 0, tiebreakerActual: null, entries: entries.map((entry) => ({ entry, ...level, points: 0, correctPickCount: 0, champion: null })) };
+  }
+  const [standings, champions, slots] = await Promise.all([
+    deps.standings.findByContest(contestId),
     deps.standings.findSettledChampions(contestId),
     deps.slotStandings.findSettledGameSlots([contestId]),
   ]);
+  requireSavedStandings(contestId, entries.map((entry) => entry.id), standings);
   const rows = await deps.fieldRows.findByIds([...new Set(champions.map((champion) => champion.sportEventParticipantId))]);
   const participants = await deps.participants.findByIds([...new Set(rows.map((row) => row.participantId))]);
   const nameOf = new Map(participants.map((participant) => [participant.id, participant.name]));

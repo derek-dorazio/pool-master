@@ -632,7 +632,7 @@ describeRepositoryContract<EntriesWorld>(
 
         const weeks = new Map([[alive, [{ slot: first, saved: survived }, { slot: second, saved: survived }]], [out, [{ slot: first, saved: missed }]]]);
         expect(await w.slotStandings.findSettledSurvivorWeeks([out, alive, alive]))
-          .toEqual([alive, out].sort(byText).flatMap((contestEntryId) => (weeks.get(contestEntryId) ?? []).map(({ slot, saved }) => ({ contestEntryId, contestSeasonSlotId: slot, ...saved }))));
+          .toEqual([alive, out].sort(byText).flatMap((contestEntryId) => (weeks.get(contestEntryId) ?? []).map(({ slot, saved }) => ({ contestEntryId, contestSeasonSlotId: slot, outcome: saved.outcome, cause: saved.cause }))));
         expect(await w.slotStandings.findSettledSurvivorWeeks([])).toEqual([]);
       });
     });

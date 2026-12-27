@@ -16,7 +16,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntryWithSquad,
   SportEventRepository,
-  SurvivorSettledWeek,
 } from '@poolmaster/shared/db';
 import {
   ContestEntryStatus,
@@ -34,7 +33,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { contestWeeksOf } from './contest-weeks';
-import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
+import { survivorRun, type SurvivorRun, type SurvivorSavedWeek, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
 import { weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 
 /** What an entry's season is read from: its picks, and what its settled weeks saved. */
@@ -171,7 +170,7 @@ export function survivorWeeksOf(
   entry: Pick<ContestEntry, 'slots'>,
   weeks: readonly SurvivorSeasonWeek[],
   picks: ReadonlyMap<string, SurvivorSeasonPick>,
-  saved: ReadonlyMap<string, SurvivorSettledWeek>,
+  saved: ReadonlyMap<string, SurvivorSavedWeek>,
 ): SurvivorWeek[] {
   return weeks.map(({ contestSeasonSlotId, event, entrySlotId, started, cancelled, settled, games }) => {
     const pick = picks.get(contestSeasonSlotId) ?? null;
@@ -222,7 +221,7 @@ export interface SurvivorRecords<Game extends SportEventRoundMatchStructure = Sp
   /** The entries' picks as read, for a caller that places them again under an entry's lock. */
   predictions: ContestEntrySeasonPrediction[];
   picksByEntry: Map<string, Map<string, SurvivorSeasonPick>>;
-  savedByEntry: Map<string, Map<string, SurvivorSettledWeek>>;
+  savedByEntry: Map<string, Map<string, SurvivorSavedWeek>>;
 }
 
 /**
@@ -251,7 +250,7 @@ export async function loadSurvivorRecords<Game extends SportEventRoundMatchStruc
   ]);
   const savedByEntry: SurvivorRecords['savedByEntry'] = new Map();
   for (const { contestEntryId, contestSeasonSlotId, ...week } of saved) {
-    savedByEntry.set(contestEntryId, (savedByEntry.get(contestEntryId) ?? new Map<string, SurvivorSettledWeek>()).set(contestSeasonSlotId, week));
+    savedByEntry.set(contestEntryId, (savedByEntry.get(contestEntryId) ?? new Map<string, SurvivorSavedWeek>()).set(contestSeasonSlotId, week));
   }
   return { weeks, predictions, picksByEntry: survivorPicksByEntry(predictions, weeks), savedByEntry };
 }
@@ -259,7 +258,7 @@ export async function loadSurvivorRecords<Game extends SportEventRoundMatchStruc
 /** An entry's run through the contest's weeks, from the records read for it: the one way its season is worked out. */
 export function survivorRunOf(entry: Pick<ContestEntry, 'id' | 'slots'>, records: SurvivorRecords, lives: number): SurvivorRun {
   const { weeks, picksByEntry, savedByEntry } = records;
-  return survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>(), savedByEntry.get(entry.id) ?? new Map<string, SurvivorSettledWeek>()), lives);
+  return survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>(), savedByEntry.get(entry.id) ?? new Map<string, SurvivorSavedWeek>()), lives);
 }
 
 /**

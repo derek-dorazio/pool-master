@@ -54,7 +54,7 @@ function ports() {
     },
     slotStandings: { ...world.slotStandingRepo(), findByContests: jest.fn(async (_ids: readonly string[]) => [STANDING]),
       findSettledGameSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestSeasonSlotId: `slot-${contestId}`, tiebreakerActual: null, countedGameCount: 3 }))),
-      findSettledSurvivorWeeks: jest.fn(async (ids: readonly string[]) => ids.map((contestEntryId) => ({ contestEntryId, contestSeasonSlotId: 'week-1', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0 }))),
+      findSettledSurvivorWeeks: jest.fn(async (ids: readonly string[]) => ids.map((contestEntryId) => ({ contestEntryId, contestSeasonSlotId: 'week-1', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK }))),
       findSettledPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `event-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
       findSettledSeasonTeamPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `season-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
     },

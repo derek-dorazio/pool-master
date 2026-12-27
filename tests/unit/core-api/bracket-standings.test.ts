@@ -623,14 +623,30 @@ describe('ContestService.getBracketLeaderboard', () => {
 
     context.world.settledSlots.clear();
     expect(await board()).toEqual(new Error(`Settled bracket contest ${context.contest.id} saved no count of its games.`));
+
+    context.world.standings.clear();
+    expect(await board()).toEqual(new Error(`Completed contest ${context.contest.id} saved no standing for entry entry-alice.`));
   });
 
-  it('answers a bracket whose event was cancelled with every entry unscored, since a cancelled event counts for nothing', async () => {
+  it('shows every entry unscored on a bracket whose event was just cancelled, before the contest has settled', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
+
+    const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
+
+    expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
+    expect(leaderboard).toMatchObject({ eventCancelled: true, gameCount: 0, finalTotalPoints: null });
+    expect(leaderboard.entries.map((row) => [row.entryName, row.displayPosition, row.points, row.champion])).toEqual([['Alice', 'T1', 0, null], ['Bob', 'T1', 0, null], ['Cara', 'T1', 0, null]]);
+  });
+
+  it('answers a bracket whose event was cancelled with every entry unscored and level, reading none of its games, since a cancelled event counts for nothing', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
     await context.settle();
 
+    const shapeReads = jest.spyOn(context.deps.eventGames, 'eventShapes');
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
     expect(leaderboard).toMatchObject({ eventCancelled: true, gameCount: 0, finalTotalPoints: null });
@@ -639,6 +655,8 @@ describe('ContestService.getBracketLeaderboard', () => {
       ['Bob', 0, 0, 0],
       ['Cara', 0, 0, 0],
     ]);
+    expect(leaderboard.entries.map((row) => row.displayPosition)).toEqual(['T1', 'T1', 'T1']);
+    expect(shapeReads).not.toHaveBeenCalled();
   });
 });
 

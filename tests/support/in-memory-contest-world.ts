@@ -1145,7 +1145,7 @@ export class InMemoryContestWorld {
         .sort(([, left], [, right]) => compareIds(left.contestEntryId, right.contestEntryId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId))
         .flatMap(([key, { contestEntryId, contestSeasonSlotId }]) => {
           const week = this.survivorWeeks.get(key);
-          return week === undefined ? [] : [{ contestEntryId, contestSeasonSlotId, ...week }];
+          return week === undefined ? [] : [{ contestEntryId, contestSeasonSlotId, outcome: week.outcome, cause: week.cause }];
         }),
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),

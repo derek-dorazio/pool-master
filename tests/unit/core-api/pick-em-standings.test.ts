@@ -30,7 +30,9 @@ import {
 } from '@poolmaster/shared/domain';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError, type PickEmScoring } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestOperationError, ContestService, type ComputedLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
+import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { DEFAULT_BOARD, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -120,6 +122,7 @@ function setup() {
   ]);
 
   let now = DURING_WEEK_1;
+  const leaderboardStore = new InMemoryLeaderboardStore<ComputedLeaderboard>(10);
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
@@ -127,6 +130,7 @@ function setup() {
     eventField: games.fieldService(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
+    leaderboardStore,
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
@@ -141,7 +145,7 @@ function setup() {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
   return {
-    world, games, contest, week1, week2, viewer, contestService, settlement, slotOf, week1Slot,
+    world, games, leaderboardStore, contest, week1, week2, viewer, contestService, settlement, slotOf, week1Slot,
     week1Games: { g1, g2, g3 },
     week2Games: { g4, g5, g6 },
     setNow: (when: Date) => { now = when; },
@@ -574,6 +578,32 @@ describe('ContestService.getPickEmLeaderboard', () => {
       ['Cara', 1, '3'],
     ]);
     expect(leaderboard.weeks.map((week) => week.winnerEntryIds)).toEqual([['entry-alice'], ['entry-bob']]);
+  });
+
+  it('keeps its board no longer than to the next week\'s own lock, when that is before the week\'s first kickoff, since the lock starts the week', async () => {
+    const context = setup();
+    await settleWeek1(context);
+    const contest = expectDefined(context.world.contests.get(context.contest.id));
+    const lock = new Date(WEEK_2.getTime() - 2 * HOUR);
+    context.world.contests.set(contest.id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.sportEventId === context.week2.id ? { ...slot, locksAt: lock } : slot)) });
+    context.setNow(new Date(lock.getTime() - HOUR));
+
+    expect((await context.leaderboard()).weeks.map((week) => week.started)).toEqual([true, false]);
+
+    const kept = await context.leaderboardStore.find({ contestId: contest.id, kind: LeaderboardKind.PICK_EM, shownSlot: DEFAULT_BOARD });
+    expect(kept?.validUntil).toEqual(lock);
+  });
+
+  it('refuses the board of a COMPLETED contest whose settle saved no season standing for an entry it scored, or nothing for a week, rather than working either out', async () => {
+    const context = setup();
+    await settleWeek1(context);
+    await settleWeek2(context);
+    context.world.standings.clear();
+
+    await expect(context.leaderboard()).rejects.toThrow(`Completed contest ${context.contest.id} saved no standing for entry entry-alice.`);
+
+    context.world.settledSlots.clear();
+    await expect(context.leaderboard()).rejects.toThrow(`Completed contest ${context.contest.id} saved nothing for its week ${context.slotOf(context.week1.id)}.`);
   });
 
   it('moves nothing on a settled week\'s board when its scores are corrected after it settled, and shows its games won or lost with no score', async () => {

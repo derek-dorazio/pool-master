@@ -218,7 +218,7 @@ describe('loadSurvivorSeason', () => {
     ];
     const world = deps(events, matches, [entry('winner', 1, ['week-1', 'week-2'])], picks, [{
       sportEventId: 'week-1',
-      entries: [{ contestEntryId: 'winner', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0 }],
+      entries: [{ contestEntryId: 'winner', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK }],
     }]);
 
     const settled = await seasonOf(world, survivorContest(['week-1', 'week-2']), 2);

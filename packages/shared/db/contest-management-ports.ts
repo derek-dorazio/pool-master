@@ -496,8 +496,8 @@ export interface SettledGameSlot {
   countedGameCount: number;
 }
 
-/** A survivor entry's settled week, with whose and which it is. */
-export interface EntrySettledSurvivorWeek extends SurvivorSettledWeek {
+/** How a survivor entry's settled week went and why, with whose and which it is: what a season's run reads. */
+export interface EntrySettledSurvivorWeek extends Pick<SurvivorSettledWeek, 'outcome' | 'cause'> {
   contestEntryId: string;
   contestSeasonSlotId: string;
 }
@@ -532,9 +532,9 @@ export interface ContestEntrySlotStandingRepository {
    */
   findSettledGameSlots(contestIds: readonly string[]): Promise<SettledGameSlot[]>;
   /**
-   * The entries' settled survivor weeks (#3969, #4052), by entry: how each week went, why, and the lives lost
-   * by its end. A week the entry was already out for, or not settled, has none. One statement
-   * however many entries. For every reading of a survivor season: its board, its settlement, the
+   * The entries' settled survivor weeks (#3969, #4052), by entry: how each week went and why. The
+   * lives lost follow from them. A week not settled has none, nor one the entry was out for, or had
+   * not yet entered a pick by, when it settled. One statement however many entries. For every reading of a survivor season: its board, its settlement, the
    * pick sheet and the reminders.
    * Don't use for: the week's place or the entry's total (`findByContest`), or a week under way.
    */

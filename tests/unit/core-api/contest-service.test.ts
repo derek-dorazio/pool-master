@@ -20,6 +20,7 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   ContestEntryRepository,
+  ContestEntrySlotStandingResult,
   LeagueMembershipRepository,
   SquadMembershipRepository,
   SquadRepository,
@@ -2467,7 +2468,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       totalScore: score,
     });
     const service = buildService({
-      contests: contestRepoFor({ status: ContestStatus.COMPLETED }),
+      contests: contestRepoFor({ status: ContestStatus.COMPLETED, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status: SeasonSlotStatus.COMPLETED }] }),
       memberships: member(),
       configurations: configuration(),
       entries: entryRepo,
@@ -2538,7 +2539,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     }) {
       return buildService({
         // Each event's covered slot locks at its start (#3706).
-        contests: contestRepoFor({ sportEventIds: options.events.map(({ id }) => id), coveredSlots: options.events.map((event) => coveredSlotOfEvent(event.id, event.startDate)), status: options.status ?? ContestStatus.ACTIVE }),
+        contests: contestRepoFor({ sportEventIds: options.events.map(({ id }) => id), coveredSlots: options.events.map((event) => ({ ...coveredSlotOfEvent(event.id, event.startDate), status: event.status === SportEventStatus.CANCELLED ? SeasonSlotStatus.CANCELLED : event.status === SportEventStatus.COMPLETED ? SeasonSlotStatus.COMPLETED : SeasonSlotStatus.SCHEDULED })), status: options.status ?? ContestStatus.ACTIVE }),
         memberships: member(),
         configurations: configuration(),
         sportEvents: fakeSportEventRepo({
@@ -2659,19 +2660,30 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       .rejects.toThrow('A squares contest\'s entries claim boxes, not a lineup: its grid is its leaderboard.');
   });
 
-  it('computes a COMPLETED contest live when it has no frozen standings, such as one force-closed by its commissioner', async () => {
-    const service = buildService({
-      contests: contestRepoFor({ status: ContestStatus.COMPLETED }),
+  describe('a COMPLETED contest with a saved row missing', () => {
+    const settledAt = new Date('2026-05-31T22:00:00.000Z');
+    const row = { id: 'standing-1', contestId: 'contest-1', contestEntryId: 'entry-1', position: 1, displayPosition: '1', scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: -4 };
+    const completed = (status: SeasonSlotStatus, slotRows: ContestEntrySlotStandingResult[]) => buildService({
+      contests: contestRepoFor({ status: ContestStatus.COMPLETED, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status }] }),
       memberships: member(),
       configurations: configuration(),
       standings: fakeContestEntryStandingRepo({ findByContest: jest.fn().mockResolvedValue([]) }),
+      slotStandings: fakeContestEntrySlotStandingRepo({ findByContest: jest.fn().mockResolvedValue(slotRows) }),
     });
 
-    const { board: result } = await service.getLeaderboard('contest-1', 'user-1');
+    it('is refused when a submitted entry has no standing for an event that counted, or none for the contest, rather than ranked live', async () => {
+      const missing = 'Completed contest contest-1 saved no standing for entry entry-1.';
 
-    expect(result.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: null });
-    expect(result.entries).toHaveLength(1);
-    expect(result.entries[0]).toMatchObject({ totalScoreText: null, position: null });
+      await expect(completed(SeasonSlotStatus.COMPLETED, []).getLeaderboard('contest-1', 'user-1')).rejects.toThrow(missing);
+      await expect(completed(SeasonSlotStatus.COMPLETED, [{ ...row, correctPickCount: null, contestSeasonSlotId: 'slot-of-event-1' }]).getLeaderboard('contest-1', 'user-1')).rejects.toThrow(missing);
+    });
+
+    it('shows its entries unscored and unplaced when its slot was cancelled, though the event\'s field holds scores', async () => {
+      const { board } = await completed(SeasonSlotStatus.CANCELLED, []).getLeaderboard('contest-1', 'user-1');
+
+      expect(board.entries).toHaveLength(1);
+      expect(board.entries[0]).toMatchObject({ totalScoreText: null, position: null });
+    });
   });
 });
 

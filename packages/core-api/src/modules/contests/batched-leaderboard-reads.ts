@@ -51,7 +51,14 @@ function batchedByEntriesAndSlots<Row>(
 ): BatchedRead<{ entryIds: readonly string[]; slotIds: readonly string[] }, Row[]> {
   return new BatchedRead(async (asks) => {
     const rows = await readMany([...new Set(asks.flatMap((ask) => ask.entryIds))], [...new Set(asks.flatMap((ask) => ask.slotIds))]);
-    return asks.map((ask) => rows.filter((row) => ask.entryIds.includes(keysOf(row).entryId) && ask.slotIds.includes(keysOf(row).slotId)));
+    return asks.map((ask) => {
+      const entryIds = new Set(ask.entryIds);
+      const slotIds = new Set(ask.slotIds);
+      return rows.filter((row) => {
+        const { entryId, slotId } = keysOf(row);
+        return entryIds.has(entryId) && slotIds.has(slotId);
+      });
+    });
   });
 }
 

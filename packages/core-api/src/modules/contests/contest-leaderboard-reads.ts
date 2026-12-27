@@ -88,7 +88,7 @@ export async function loadLeaderboardField(
  * players' stored Game scores). For the leaderboard and settlement, each once per event it scores.
  *
  * Don't use for: a bracket's or a pick'em's games (`loadBracketStandings` and the pick'em standings
- * read their own), or any question that reads no score.
+ * read their own), or a game's score, which these matches never carry.
  */
 export async function loadScoredMatches(
   deps: ScoredMatchesReadDeps,

@@ -181,7 +181,7 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     if (contestEntryIds.length === 0) return [];
     const rows = await this.prisma.contestEntrySlotSurvivorStanding.findMany({
       where: { slotStanding: { contestEntryId: { in: [...new Set(contestEntryIds)] } } },
-      select: { outcome: true, cause: true, livesLost: true, slotStanding: { select: { contestEntryId: true, contestSeasonSlotId: true } } },
+      select: { outcome: true, cause: true, slotStanding: { select: { contestEntryId: true, contestSeasonSlotId: true } } },
       orderBy: [{ slotStanding: { contestEntryId: 'asc' } }, { slotStanding: { contestSeasonSlotId: 'asc' } }],
     });
     return rows.map(({ slotStanding, ...week }) => ({ ...slotStanding, ...week }));
