@@ -13,6 +13,7 @@ import type {
   SportEventsAtProviderIdQuery,
   SportEventsAtProviderIdResponse,
   SportEventListResponse,
+  EventBracketTeamListResponse,
   EventFieldTeamListResponse,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
@@ -49,6 +50,7 @@ import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffR
 import { ProviderSyncKind, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapSportEventRoundMatchToDto,
+  mapBracketTeamsToResponse,
   mapFieldTeamsToResponse,
   mapSportEventParticipantToDto,
   mapSportEventContestsToResponse,
@@ -252,7 +254,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { rounds: (await rounds.listRoundViews(request.params.eventId)).map(mapSportEventRoundToDto) };
     },
 
-    /** The whole field, for the root admin's screens. */
+    /** The whole field, for the root admin's field tab. */
     listEventParticipants: async (request: FastifyRequest<EventParams>): Promise<SportEventParticipantListResponse> => {
       return { participants: (await field.adminField(request.params.eventId)).map(mapSportEventParticipantToDto) };
     },
@@ -260,6 +262,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     /** Who is on the field, for a member's screen that names its teams (#3985). */
     listEventFieldTeams: async (request: FastifyRequest<EventParams>): Promise<EventFieldTeamListResponse> => {
       return mapFieldTeamsToResponse(await field.fieldTeams(request.params.eventId));
+    },
+
+    /** The teams of the event's matches, for the root admin's match labels (#3985). */
+    listEventBracketTeams: async (request: FastifyRequest<EventParams>): Promise<EventBracketTeamListResponse> => {
+      return mapBracketTeamsToResponse(await field.bracketTeams(request.params.eventId));
     },
 
     updateEventParticipants: async (

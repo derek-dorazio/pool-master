@@ -227,14 +227,14 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventParticipantRepository.findFieldTeams', () => {
-      it('answers who is on the event\'s field by name, each with its status, and null for an unknown event', async () => {
+      it('answers who is on the event\'s field by name, one that is out of it included, and null for an unknown event', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, [{ name: 'Zed', seedNumber: 1 }, { name: 'Amy', status: SportEventParticipantStatus.ELIMINATED }]);
         await fieldOf(w, league, ['Elsewhere'], 12);
-        expect((await w.field.findFieldTeams(event))?.map((team) => [team.id, team.participant.name, team.status])).toEqual([
-          [rowOf('Amy'), 'Amy', SportEventParticipantStatus.ELIMINATED],
-          [rowOf('Zed'), 'Zed', SportEventParticipantStatus.ACTIVE],
+        expect((await w.field.findFieldTeams(event))?.map((team) => [team.id, team.participant.name])).toEqual([
+          [rowOf('Amy'), 'Amy'],
+          [rowOf('Zed'), 'Zed'],
         ]);
         expect(await w.field.findFieldTeams(randomUUID())).toBeNull();
       });

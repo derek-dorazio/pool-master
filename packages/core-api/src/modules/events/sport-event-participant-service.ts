@@ -1,8 +1,8 @@
 /**
  * SportEventParticipantService — an event's field: who is competing, each field row's
  * event-scoped state, and what the event screens show of it (plans/124 §4.7, #236), each
- * screen's question its own read (#3985): `adminField`, `slotField`, `fieldTeams` and one row's
- * `getEventParticipant`.
+ * screen's question its own read (#3985): `adminField`, `slotField`, `fieldTeams`,
+ * `bracketTeams` and one row's `getEventParticipant`.
  *
  * `addParticipants` adds anyone to the field (a LIV golfer at a PGA event): a field is never
  * constrained to its sport league's roster.
@@ -23,6 +23,7 @@ import type {
   SportLeagueParticipantRepository,
   SportEventParticipantPatch,
   SportEventParticipantRepository,
+  BracketTeam,
   FieldTeam,
   SportEventParticipantView,
   SportEventSlotParticipantValuationRepository,
@@ -195,14 +196,13 @@ export class SportEventParticipantService {
   }
 
   /**
-   * The event's whole field for the root admin's screens (field tab, slot dialog, matches card), in
-   * seed order, each row valued in the event's tier-set slot. Answered from this container's copy
+   * The event's whole field for the root admin's field tab, in seed order, each row valued in the event's tier-set slot. Answered from this container's copy
    * while nothing the field shows has changed (#3688: the event's results and field versions and its
    * participants' versions, one statement), else read now and kept. 404 EVENT_NOT_FOUND for an unknown
    * event.
    *
-   * Don't use for: a member's screen that names teams (use `fieldTeams`), a slot's pick page (use
-   * `slotField`), or any score (use `EventFieldReader.scoringField`).
+   * Don't use for: a member's screen that names teams (use `fieldTeams`), labelling the event's
+   * matches (use `bracketTeams`), a slot's pick page (use `slotField`), or any score (use `EventFieldReader.scoringField`).
    */
   async adminField(sportEventId: string): Promise<SportEventParticipantView[]> {
     const key = await this.deps.sportEvents.findFieldKey(sportEventId);
@@ -229,16 +229,30 @@ export class SportEventParticipantService {
   }
 
   /**
-   * Who is on the event's field and whether each is still in it, by name: for a member's screen that
+   * Who is on the event's field, by name: for a member's screen that
    * names an event's teams (the survivor pick, the squares game choices). 404 EVENT_NOT_FOUND for an
    * unknown event.
    *
-   * Don't use for: a seed, price, tier or result (use `slotField` for a pick page, `adminField` for the
-   * root admin).
+   * Don't use for: a price, tier or result (use `slotField` for a pick page, `adminField` for the root
+   * admin), or a root admin's match labels, which show seeds (use `bracketTeams`).
    */
   async fieldTeams(sportEventId: string): Promise<FieldTeam[]> {
     const teams = await this.deps.field.findFieldTeams(sportEventId);
     if (teams === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    return teams;
+  }
+
+  /**
+   * The teams of the event's matches with their seeds, in seed order: what the root admin's matches
+   * card and slot dialog label each match with. 404 EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: scoring a bracket's picks (use `EventFieldReader.bracketTeams`), the field with its
+   * prices and results (use `adminField`), or a member's screen (use `fieldTeams`).
+   */
+  async bracketTeams(sportEventId: string): Promise<BracketTeam[]> {
+    const teams = await this.deps.field.findBracketTeams([sportEventId]);
+    // An event with no teams yet answers none; only an unknown one is refused.
+    if (teams.length === 0) await this.requireEvent(sportEventId);
     return teams;
   }
 

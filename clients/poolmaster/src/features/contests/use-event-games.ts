@@ -65,7 +65,7 @@ export function eventFieldTeamsQueryOptions(eventId: string) {
 }
 
 /**
- * One event's whole field, the read the root admin's event pages share: one cache entry per event.
+ * One event's whole field, for the root admin's field tab: one cache entry per event.
  * An empty `eventId` reads nothing. Root admin only.
  *
  * Don't use for: naming an event's teams on a member's screen (use `eventFieldTeamsQueryOptions`).

@@ -1198,8 +1198,8 @@ export class InMemorySportEvents {
         if (!this.events.some((event) => event.id === sportEventId)) return null;
         return bySeed(sportEventId)
           .map((row) => {
-            const { entry: { id, status }, participant } = this.fieldRow(row, '');
-            return { id, status, participant: { id: participant.id, name: participant.name, shortName: participant.shortName } };
+            const { entry: { id }, participant } = this.fieldRow(row, '');
+            return { id, participant: { id: participant.id, name: participant.name, shortName: participant.shortName } };
           })
           .sort((left, right) => compareText(left.participant.name, right.participant.name));
       },

@@ -454,7 +454,6 @@ export type SportEventParticipantListResponse = z.infer<typeof SportEventPartici
 
 const EventFieldTeamDtoSchema = z.object({
   id: z.uuid().describe('Field row identifier: what a pick or a game side names the team by.'),
-  status: SportEventParticipantStatusDtoSchema,
   participant: z.object({
     id: z.uuid(),
     name: z.string(),
@@ -466,6 +465,17 @@ const EventFieldTeamListResponseSchema = z.object({
   teams: z.array(EventFieldTeamDtoSchema).describe('By name.'),
 }).describe('Who is on an event\'s field.');
 export type EventFieldTeamListResponse = z.infer<typeof EventFieldTeamListResponseSchema>;
+
+const EventBracketTeamDtoSchema = z.object({
+  id: z.uuid().describe('Field row identifier: what a match side names the team by.'),
+  name: z.string(),
+  seedNumber: z.number().int().nullable().describe('A seated event\'s seed is its Season seat\'s. Null for a team with none.'),
+}).describe('One team of an event\'s matches as the root admin\'s screens label it. Not for a price, tier or result: those are SportEventParticipantDto\'s.');
+
+const EventBracketTeamListResponseSchema = z.object({
+  teams: z.array(EventBracketTeamDtoSchema).describe('In seed order, unseeded last.'),
+}).describe('The teams an event\'s matches are played between.');
+export type EventBracketTeamListResponse = z.infer<typeof EventBracketTeamListResponseSchema>;
 
 /** The largest value a 32-bit integer column (a ranking, a seed, a round number) can hold (#437). */
 export const MAX_INT32 = 2147483647;
@@ -573,6 +583,8 @@ registerSchema('SportEventParticipantDto', SportEventParticipantDtoSchema);
 registerSchema('SportEventParticipantListResponse', SportEventParticipantListResponseSchema);
 registerSchema('EventFieldTeamDto', EventFieldTeamDtoSchema);
 registerSchema('EventFieldTeamListResponse', EventFieldTeamListResponseSchema);
+registerSchema('EventBracketTeamDto', EventBracketTeamDtoSchema);
+registerSchema('EventBracketTeamListResponse', EventBracketTeamListResponseSchema);
 registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipantsRequestSchema);
 registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);

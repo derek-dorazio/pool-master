@@ -188,13 +188,23 @@ describe('SportEventParticipantService — a slot\'s field and who is on the fie
     await expect(service.slotField('missing', slot.seasonSlotId)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('names each team on the field by its field row and says whether it is still in, and refuses an unknown event with 404', async () => {
+  it('names each team on the field by its field row, a withdrawn one included, and refuses an unknown event with 404', async () => {
     const { store, service, sport, event } = setup();
     const ana = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { seedNumber: 2, status: 'WITHDRAWN' });
     const bea = store.addToField(event.id, store.addParticipant(sport.id, 'Bea').id, { seedNumber: 1 });
 
-    expect((await service.fieldTeams(event.id)).map((team) => [team.id, team.participant.name, team.status])).toEqual([[ana.id, 'Ana', 'WITHDRAWN'], [bea.id, 'Bea', 'ACTIVE']]);
+    expect((await service.fieldTeams(event.id)).map((team) => [team.id, team.participant.name])).toEqual([[ana.id, 'Ana'], [bea.id, 'Bea']]);
     await expect(service.fieldTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('labels an event\'s matches with each team\'s name and seed, in seed order, answers none for an event with no teams yet, and refuses an unknown event with 404', async () => {
+    const { store, service, sport, event } = setup();
+    expect(await service.bracketTeams(event.id)).toEqual([]);
+    store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id);
+    store.addToField(event.id, store.addParticipant(sport.id, 'Bea').id, { seedNumber: 1 });
+
+    expect((await service.bracketTeams(event.id)).map((team) => [team.name, team.seedNumber])).toEqual([['Bea', 1], ['Ana', undefined]]);
+    await expect(service.bracketTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 });
 

@@ -967,7 +967,8 @@ export interface RoundProgressRow {
 }
 
 /**
- * One team of a bracket as its picks are scored: its name, its seed and whether it withdrew.
+ * One team of a bracket as its picks are scored and a root admin's match labels name it: its name, its
+ * seed and whether it withdrew.
  *
  * Don't use for: what a team scored or won, which its event's Games say (use
  * `SportEventRoundMatchRepository.findResultsBySportEvent`).
@@ -975,14 +976,12 @@ export interface RoundProgressRow {
 export type BracketTeam = Pick<SportEventParticipant, 'id' | 'sportEventId' | 'participantId' | 'status' | 'seedNumber'> & { name: string };
 
 /**
- * One team or competitor of an event's field as a member's screen names it: the field row, who it is
- * and whether it is still in the field.
+ * One team or competitor of an event's field as a member's screen names it: the field row and who it is.
  *
  * Don't use for: a seed, a price, a tier or a result (use `SportEventParticipantView`).
  */
 export interface FieldTeam {
   id: string;
-  status: SportEventParticipantStatus;
   participant: Pick<SportLeagueParticipant, 'id' | 'name' | 'shortName'>;
 }
 
@@ -1130,15 +1129,16 @@ export interface SportEventParticipantRepository {
   /**
    * The teams of the events' brackets, in the same few statements however many events: name, seed
    * (a seated event's from its Season seats) and status, by event in id order, then by seed, unseeded
-   * last. What a bracket contest's picks are scored against, with the event's Games.
+   * last. What a bracket contest's picks are scored against, with the event's Games, and what the root
+   * admin's screens label an event's matches with.
    *
    * Don't use for: a field a contest picks a roster from (use `findScoringFields`); the names a
    * member's screen shows (use `findFieldTeams`).
    */
   findBracketTeams(sportEventIds: readonly string[]): Promise<BracketTeam[]>;
   /**
-   * Who is on one event's field and whether each is still in it, by name; null for an unknown event.
-   * For a member's screen that names an event's teams.
+   * Who is on one event's field, by name; null for an unknown event. For a member's screen that names
+   * an event's teams.
    *
    * Don't use for: anything a team is worth or has scored (use `findFieldForEvent` or
    * `findScoringFields`), or a bracket's seeds (use `findBracketTeams`).

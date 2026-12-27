@@ -1877,7 +1877,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async findFieldTeams(sportEventId: string): Promise<FieldTeam[] | null> {
     const event = await this.prisma.sportEvent.findUnique({
       where: { id: sportEventId },
-      select: { sportEventParticipants: { where: FIELD_ROWS, select: { id: true, status: true, participant: { select: { id: true, name: true, shortName: true } } }, orderBy: { participant: { name: 'asc' } } } },
+      select: { sportEventParticipants: { where: FIELD_ROWS, select: { id: true, participant: { select: { id: true, name: true, shortName: true } } }, orderBy: { participant: { name: 'asc' } } } },
     });
     return event === null ? null : event.sportEventParticipants.map(({ participant, ...row }) => ({ ...row, participant: { ...participant, shortName: participant.shortName ?? undefined } }));
   }

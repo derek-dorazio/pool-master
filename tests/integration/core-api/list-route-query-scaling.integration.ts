@@ -5,7 +5,7 @@
  * Each case seeds one fresh league (or event) holding `rows` child rows and reads it through the
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
-import { zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
+import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
 import { randomUUID } from 'crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
@@ -360,6 +360,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       seed: async (golfers) => ({ ...(await seedEventWithField(golfers)), viewer: await createTestUser() }),
       call: ({ event, viewer }) => get(`/api/v1/events/${event.id}/field-teams`, viewer),
       rowsShown: (response) => okBody(response, zEventFieldTeamListResponse).teams.length,
+    });
+  });
+
+  it("GET the teams of an event's matches: the same statements for 2 teams as for 20 (#3985)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/bracket-teams',
+      seed: async (teams) => ({ ...(await seedEventWithField(teams)), viewer: await createTestUser({ isRootAdmin: true }) }),
+      call: ({ event, viewer }) => get(`/api/v1/events/${event.id}/bracket-teams`, viewer),
+      rowsShown: (response) => okBody(response, zEventBracketTeamListResponse).teams.length,
     });
   });
 

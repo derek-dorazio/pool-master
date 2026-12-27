@@ -6,8 +6,8 @@
  */
 
 import { isInField, latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
-import type { EventFieldTeamListResponse, SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
-import type { FieldTeam, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { EventBracketTeamListResponse, EventFieldTeamListResponse, SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
+import type { BracketTeam, FieldTeam, SportEventParticipantView } from '@poolmaster/shared/db';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
 import { scoredRoundsOf } from '../modules/scoring-families/stroke-play/scored-rounds';
 import { mapSportLeagueParticipantToDto } from './participants.mapper';
@@ -80,8 +80,13 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
 /** Who is on an event's field, as a member's screen names its teams (#3985). */
 export function mapFieldTeamsToResponse(teams: readonly FieldTeam[]): EventFieldTeamListResponse {
   return {
-    teams: teams.map(({ id, status, participant }) => ({ id, status, participant: { id: participant.id, name: participant.name, shortName: participant.shortName ?? null } })),
+    teams: teams.map(({ id, participant }) => ({ id, participant: { id: participant.id, name: participant.name, shortName: participant.shortName ?? null } })),
   };
+}
+
+/** The teams of an event's matches, as the root admin's screens label them (#3985). */
+export function mapBracketTeamsToResponse(teams: readonly BracketTeam[]): EventBracketTeamListResponse {
+  return { teams: teams.map(({ id, name, seedNumber }) => ({ id, name, seedNumber: seedNumber ?? null })) };
 }
 
 /** The runner's race result (#2008): its side result in the race's one FIELD Game, and its rider. */

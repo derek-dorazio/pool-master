@@ -187,7 +187,11 @@ function fakes() {
     field: {
       adminField: fn([fieldRow]),
       slotField: fn([fieldRow]),
-      fieldTeams: fn([{ id: 'sep-1', status: 'ACTIVE' as const, participant: { id: 'p-1', name: 'Ana Park' } }]),
+      fieldTeams: fn([{ id: 'sep-1', participant: { id: 'p-1', name: 'Ana Park' } }]),
+      bracketTeams: fn([
+        { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p-1', status: 'ACTIVE' as const, seedNumber: 1, name: 'Ana Park' },
+        { id: 'sep-2', sportEventId: EVENT_ID, participantId: 'p-2', status: 'ACTIVE' as const, name: 'Bea Lind' },
+      ]),
       getEventParticipant: fn(fieldRow),
       updateParticipants: fn([fieldRow]),
       adminActions: fn<{ noteRequired: boolean; moves: FieldRowStatusConsequence[]; entries: FieldRowEntryOffers }>({ noteRequired: true, moves: [WITHDRAW_CONSEQUENCE], entries: ROW_ENTRIES }),
@@ -496,7 +500,16 @@ describe('rounds, field and tiers', () => {
 
     const listed = await callHandler(handlers.listEventFieldTeams, stubRequest({ params }));
 
-    expect(listed.body).toEqual({ teams: [{ id: 'sep-1', status: 'ACTIVE', participant: { id: 'p-1', name: 'Ana Park', shortName: null } }] });
+    expect(listed.body).toEqual({ teams: [{ id: 'sep-1', participant: { id: 'p-1', name: 'Ana Park', shortName: null } }] });
+    expect(services.field.adminField).not.toHaveBeenCalled();
+  });
+
+  it('answers a match label\'s teams with their names and seeds, no seed as null, and reads no whole field for it (#3985)', async () => {
+    const { services, handlers } = fakes();
+
+    const listed = await callHandler(handlers.listEventBracketTeams, stubRequest({ params }));
+
+    expect(listed.body).toEqual({ teams: [{ id: 'sep-1', name: 'Ana Park', seedNumber: 1 }, { id: 'sep-2', name: 'Bea Lind', seedNumber: null }] });
     expect(services.field.adminField).not.toHaveBeenCalled();
   });
 

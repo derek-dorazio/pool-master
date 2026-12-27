@@ -423,7 +423,6 @@ export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse
 export function eventFieldTeamsFixture(): EventFieldTeamDto[] {
   return Object.values(NFL_TEAMS).map((team) => ({
     id: team.sportEventParticipantId,
-    status: 'ACTIVE',
     participant: { id: team.participantId, name: team.name, shortName: team.shortName },
   }));
 }

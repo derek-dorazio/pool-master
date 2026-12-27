@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { getEventBracketQueryKey, getEventQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
+import { getEventBracketQueryKey, getEventQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
 import { useProvidersQuery } from './use-providers-query';
 import { useUpdateSportLeague } from './use-update-sport-league';
 import {
@@ -135,6 +135,16 @@ describe('a root admin\'s event writes reach the commissioner\'s and member\'s c
 
   it('marks the shared event, field, slot field and slot tier reads stale after a field save, so readiness shows the new field without a reload', async () => {
     expect(await staleAfter(fieldWriteKeys(EVENT))).toEqual(sharedReads().map(() => true));
+  });
+
+  it('marks the teams labelling the root admin\'s matches stale after a field save, so a changed seed shows without a reload', async () => {
+    const queryClient = newClient();
+    const key = listEventBracketTeamsQueryKey({ path: { eventId: EVENT } });
+    queryClient.setQueryData(key, { teams: [] });
+
+    await Promise.all(fieldWriteKeys(EVENT).map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })));
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it('marks them stale after a tier or price auto-assign', async () => {
