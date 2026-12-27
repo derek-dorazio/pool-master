@@ -7,7 +7,6 @@ import {
   LeaguePhase,
   MatchFormat,
   ContestType,
-  SeasonSlotStatus,
   SlotKind,
   TemplateCoverageMode,
   TemplateCoverageProblem,
@@ -17,7 +16,6 @@ import {
   playsKnockoutRounds,
   coveredRoundPoints,
   coversMatchRound,
-  firstWeekSlotIds,
   resolveCoveredSeasonSlots,
   ContestCoverageProblem,
   type CoverableSeasonSlot,
@@ -108,29 +106,6 @@ describe('templateCoverageProblem', () => {
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.WEEK })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
     expect(templateCoverageProblem(bracket, [regular({ slotKind: SlotKind.TOURNAMENT })])).toBeNull();
-  });
-});
-
-describe('firstWeekSlotIds', () => {
-  type WeekSlotCandidate = Parameters<typeof firstWeekSlotIds>[0][number];
-  const week = (id: string, weekNumber: number, overrides: Partial<WeekSlotCandidate> = {}): WeekSlotCandidate => ({
-    id, seasonCompetitionId: 'regular-season', slotKind: SlotKind.WEEK, weekNumber, key: `week-${weekNumber}`, status: SeasonSlotStatus.SCHEDULED, ...overrides,
-  });
-
-  it('names each competition\'s lowest-numbered week, whatever order the slots come in, and no slot of another kind', () => {
-    const slots = [
-      week('week-3', 3),
-      week('week-1', 1),
-      week('week-2', 2),
-      week('other-week-2', 2, { seasonCompetitionId: 'other-season' }),
-      { ...week('final', 0), slotKind: SlotKind.FINAL, seasonCompetitionId: 'playoffs' },
-    ];
-
-    expect(firstWeekSlotIds(slots)).toEqual(new Set(['week-1', 'other-week-2']));
-  });
-
-  it('passes over a cancelled first week to the next one', () => {
-    expect(firstWeekSlotIds([week('week-1', 1, { status: SeasonSlotStatus.CANCELLED }), week('week-2', 2)])).toEqual(new Set(['week-2']));
   });
 });
 

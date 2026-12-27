@@ -416,7 +416,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       select: {
         slots: {
           where: { status: { not: SeasonSlotStatus.CANCELLED }, definition: { slotKind: SlotKind.WEEK, templateSlots: { some: { template: { active: true } } } } },
-          // `firstWeekSlotIds`' order among weeks: week number, then key.
+          // The first week: lowest week number, then key.
           orderBy: [{ definition: { weekNumber: 'asc' } }, { definition: { key: 'asc' } }],
           take: 1,
           select: { id: true },

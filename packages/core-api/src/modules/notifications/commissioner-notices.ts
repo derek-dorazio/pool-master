@@ -12,7 +12,7 @@
  * active commissioner of every active league, for the slot sets of every sport league the league
  * favors, or every one while it favors none (#851, #2709); each league sends its own, so a commissioner of two leagues gets one from
  * each. C2 skips a league that already has a contest on that slot set. A set of week slots is told
- * of only when it holds its competition's first week (`firstWeekSlotIds`), not every week. C4 goes
+ * of only when it holds its competition's first week (`NoticeSetupsRead.firstWeekSlotIds`), not every week. C4 goes
  * to the contest's league's commissioners.
  *
  * A league whose commissioners chose the weekly digest (#851) gets neither C1 nor C2. Instead its

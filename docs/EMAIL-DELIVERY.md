@@ -778,7 +778,7 @@ sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
 `PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League settings ›
 Favorite sports) hears only about its favorites; a league with none, the default, hears about
 every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
-holds its competition's first week (`firstWeekSlotIds`, on the slot's kind), so a weekly league
+holds its competition's first week (`findFirstSetUpWeekSlotIds`, on the slot's kind), so a weekly league
 hears of its season's first week only. Its subject (the slot set and league, per person; for C4,
 the contest, per person) sends each once, and a league or contest already told is skipped before its
 email is built. The slot set is its Season slot ids, sorted and without repeats (`emailSlotSet`),

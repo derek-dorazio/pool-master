@@ -305,8 +305,7 @@ const OFFERED_TEMPLATE_INCLUDE = {
 
 /** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
 export const TEMPLATE_INCLUDE = {
-  slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
-  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+  ...OFFERED_TEMPLATE_INCLUDE,
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
 
@@ -323,7 +322,23 @@ function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
 }
 
 /** A template row as the offerings read it (#3955): every column but its rules. */
-function mapOfferedTemplate(row: Omit<Parameters<typeof mapContestConfigTemplate>[0], 'rulesConfiguration'>): OfferedTemplate {
+function mapOfferedTemplate(row: {
+  id: string;
+  sportLeagueId: string;
+  coverageMode: TemplateCoverageMode;
+  slots: readonly { definition: TemplateSlotDefinitionRow }[];
+  contestType: ContestType;
+  templateKey: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  isDefault: boolean;
+  active: boolean;
+  maxEntriesPerSquad: number | null;
+  scoringConfiguration: ScoringConfigurationRow;
+  createdAt: Date;
+  updatedAt: Date;
+}): OfferedTemplate {
   return {
     id: row.id,
     sportLeagueId: row.sportLeagueId,
@@ -344,42 +359,7 @@ function mapOfferedTemplate(row: Omit<Parameters<typeof mapContestConfigTemplate
   };
 }
 
-/** A template row as the domain reads it. */
-export function mapContestConfigTemplate(row: {
-  id: string;
-  sportLeagueId: string;
-  coverageMode: TemplateCoverageMode;
-  slots: readonly { definition: TemplateSlotDefinitionRow }[];
-  contestType: ContestType;
-  templateKey: string;
-  name: string;
-  description: string;
-  sortOrder: number;
-  isDefault: boolean;
-  active: boolean;
-  maxEntriesPerSquad: number | null;
-  scoringConfiguration: ScoringConfigurationRow;
-  rulesConfiguration: RulesConfigurationRow;
-  createdAt: Date;
-  updatedAt: Date;
-}): ContestConfigTemplate {
-  return {
-    id: row.id,
-    sportLeagueId: row.sportLeagueId,
-    coverageMode: row.coverageMode,
-    slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots),
-    contestType: row.contestType,
-    templateKey: row.templateKey,
-    name: row.name,
-    description: row.description,
-    sortOrder: row.sortOrder,
-    isDefault: row.isDefault,
-    active: row.active,
-    rules: toContestRules(row.rulesConfiguration),
-    maxEntriesPerSquad: row.maxEntriesPerSquad,
-    scoring: mapScoring(row.scoringConfiguration),
-    tiebreaker: mapTiebreaker(row.scoringConfiguration),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
+/** A template row as the domain reads it: the offered template's columns and its rules. */
+export function mapContestConfigTemplate(row: Parameters<typeof mapOfferedTemplate>[0] & { rulesConfiguration: RulesConfigurationRow }): ContestConfigTemplate {
+  return { ...mapOfferedTemplate(row), rules: toContestRules(row.rulesConfiguration) };
 }

@@ -18,7 +18,6 @@ import { LeagueStatus,
   ContestType,
   SlotKind,
   Sport,
-  firstWeekSlotIds,
   SeasonSlotStatus,
   SportEventStatus,
   TemplateCoverageMode,
@@ -257,16 +256,21 @@ describe('CommissionerNotices', () => {
         }];
       });
     });
-    // The week slots any active setup lists, default or not, as the real read finds a first week among.
-    const setUpWeekSlots = seasonSlots.filter((row) => row.slot.slotKind === SlotKind.WEEK
-      && templates.some((candidate) => candidate.active && candidate.slots.some((listed) => listed.id === row.slot.slotDefinitionId)));
+    // Each competition's first week among the week slots any active setup lists, default or not, not cancelled: what the database answers (`findFirstSetUpWeekSlotIds`).
+    const firstWeeks = new Map<string, (typeof seasonSlots)[number]>();
+    for (const row of seasonSlots) {
+      if (row.slot.slotKind !== SlotKind.WEEK || row.slot.status === SeasonSlotStatus.CANCELLED) continue;
+      if (!templates.some((candidate) => candidate.active && candidate.slots.some((listed) => listed.id === row.slot.slotDefinitionId))) continue;
+      const first = firstWeeks.get(row.seasonCompetitionId);
+      if (first === undefined || (row.slot.weekNumber ?? 0) < (first.slot.weekNumber ?? 0)) firstWeeks.set(row.seasonCompetitionId, row);
+    }
     // Each setup offered stands for its offering, as the real read's do.
     const offeringOf = new Map<OfferedNoticeSetup, ContestOffering>(offerings.map((offering) => [{ ...offering }, offering]));
     return {
       offered: [...offeringOf.keys()],
       templates: defaults,
       seasonSlots,
-      firstWeekSlotIds: firstWeekSlotIds(setUpWeekSlots.map((row) => ({ ...row.slot, seasonCompetitionId: row.seasonCompetitionId }))),
+      firstWeekSlotIds: new Set([...firstWeeks.values()].map((row) => row.slot.id)),
       checked: async (setups) => {
         checksAsked.push(setups.map((setup) => setup.label));
         return setups.flatMap((setup) => {

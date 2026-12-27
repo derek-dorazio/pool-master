@@ -340,7 +340,9 @@ export class CommissionerNoticesDue {
     const digests = await this.digests(run);
     const leagueIds = new Set([
       ...eventNotices.flatMap(({ untold }) => untold.map((league) => league.id)),
-      // A league hearing of nothing coming up sends no digest, so it is queued no job for one.
+      // A league hearing of no set coming up is queued no job for a digest. The sets are the offered
+      // ones, not yet checked: a league whose only coming set is one Create contest refuses (a
+      // knockout setup on an event playing none) is still queued a job, which checks it and sends nothing.
       ...(digests === null ? [] : digests.due
         .filter((league) => digests.upcoming.some((set) => hearsAbout(digests.favorites, league.id, set.sportLeagueId)))
         .map((league) => league.id)),

@@ -1721,7 +1721,7 @@ export interface SportLeagueSeasonRepository {
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlot[]>;
   /**
    * Each of these Season competitions' first week slot that an active setup lists and that is not
-   * cancelled (#2020, #3955), by week number then key, as `firstWeekSlotIds` orders them: the week a
+   * cancelled (#2020, #3955), the lowest by week number then key: the week a
    * set of weeks must hold for the commissioner notices to tell of it. One read; a competition with
    * no such week answers none. Don't use for: the slots an offering is built on
    * (`findCurrentSeasonSlots`).
