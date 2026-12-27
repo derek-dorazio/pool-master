@@ -748,10 +748,6 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // (#3111) with its phase's id; it does not move here, so its phase is not locked or read again.
   ['SELECT sport_league_season_competitions', 2],
   ['SELECT sport_league_season_phases', 1],
-  // The contests' sport through their Season and league (#2042, #2004).
-  ['SELECT sport_league_seasons', 1],
-  ['SELECT sport_leagues', 1],
-  ['SELECT sports', 1],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
   ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE provider_sync_findings', 1],
