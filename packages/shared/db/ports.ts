@@ -1025,6 +1025,13 @@ export interface ContestLeaderboardInputVersions {
   events: { sportEventId: string; resultsVersion: number; scheduleVersion: number; fieldVersion: number }[];
 }
 
+/** A ranked pick'em contest of a sport league not yet final (set up, open or live), as the provider switch gate names it (#2567). */
+export interface UnfinishedRankedContest {
+  id: string;
+  name: string;
+  rankedTopN: number;
+}
+
 export interface ContestRepository {
   /**
    * The whole contest with every shared join (Season, league status, covered slots and events, draw,
@@ -1284,6 +1291,34 @@ export interface ContestRepository {
    * Due: retention: a draft whose last covered slot started before the cutoff can no longer open and is deleted.
    */
   deleteAbandonedDraftsBatch(lastSlotStartedBefore: Date, limit: number): Promise<DeletedDraftContest[]>;
+  /**
+   * The sport league's pick'em contests not yet final (set up, open or live) that count only ranked
+   * games (`rankedTopN` set), each with its top N, by name (#2567): the contests whose weeks wait on
+   * the league's poll. A set up one counts too: opening it does not check its top N again. One read.
+   * Called by: the provider switch gate, which refuses a switch to a feed whose poll ranks fewer
+   * teams than one of these asks for.
+   * Don't use for: any other list of a league's contests; it answers only ranked pick'ems, and
+   * only their id, name and top N.
+   */
+  findUnfinishedRankedContests(sportLeagueId: string): Promise<UnfinishedRankedContest[]>;
+  /**
+   * Which of these Season slots a ranked pick'em (`rankedTopN` set) runs on that has locked by
+   * `now` or holds an entry (#3898): a week whose poll its contests have been played or picked on.
+   * One read, by each week's Season and slot, the keys a contest's covered slot is indexed by.
+   * Called by: a root admin's poll fill, which can no longer be removed on such a week.
+   * Don't use for: whether a week has a poll (`WeekPollReader.findPolledSeasonSlotIds`), or which
+   * contests run on a slot (`findRunningOnSlots`).
+   * Due: a ranked contest's covered slot lock passes (#3078): the lock is a time no status holds, and the week's poll fill stops being removable then.
+   */
+  findRankedWeeksPastRemoval(weeks: ReadonlyArray<{ sportLeagueSeasonId: string; seasonSlotId: string }>, now: Date): Promise<Set<string>>;
+  /**
+   * Takes the rows of the ranked pick'ems (`rankedTopN` set) the week runs on, in id order (#3908):
+   * the lock a new entry takes on its contest, so a removed poll fill's clear and a first entry on
+   * the week wait for each other. Taken after the Season's, in the lock order (`architecture-rules.md` §5).
+   * Called by: a root admin's poll fill removal, before it reads `findRankedWeeksPastRemoval`.
+   * Don't use for: locking one contest for a write of its own; its writer takes that lock itself.
+   */
+  lockRankedContestsOfWeek(week: { sportLeagueSeasonId: string; seasonSlotId: string }): Promise<void>;
 }
 
 /** When the entry reminder sweep next looks at a contest (#1170); null when no reminder is left. */

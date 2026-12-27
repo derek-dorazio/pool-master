@@ -4,7 +4,7 @@
  * tiebreaker. One read for the live leaderboard and for settlement, so the two cannot drift
  * apart, as bracket-standings.ts is for brackets. The scoring rules are in game-picks.ts.
  */
-import type { ContestEntryWithSquad, PollRankReader } from '@poolmaster/shared/db';
+import type { ContestEntryWithSquad, WeekPollReader } from '@poolmaster/shared/db';
 import {
   ContestType,
   SeasonSlotStatus,
@@ -29,7 +29,7 @@ import type { BracketStandingsReadDeps } from './bracket-standings';
 
 export type PickEmStandingsReadDeps = Pick<BracketStandingsReadDeps, 'configurations' | 'entries' | 'predictions' | 'matches'> & {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
-  polls: Pick<PollRankReader, 'findForEvents'>;
+  polls: Pick<WeekPollReader, 'findForEvents'>;
 };
 
 export interface PickEmEntryStanding {

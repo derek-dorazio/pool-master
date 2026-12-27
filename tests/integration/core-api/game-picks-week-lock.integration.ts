@@ -6,7 +6,6 @@
  * waits until the first has committed, so the interleaving is the same on every run.
  */
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
-import { PrismaPollRankReader } from '../../../packages/core-api/src/adapters/prisma-poll-rank-reader';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
@@ -31,7 +30,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
@@ -80,7 +79,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
   return calledVia(new PredictionService({ eventResults: integrationEventResults(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     now: () => new Date(),
     seats: new PrismaBracketSeatRepository(getAppPrisma()),
-    polls: new PrismaPollRankReader(getAppPrisma()),
+    polls: integrationOwners(getAppPrisma()).events.weekPolls,
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),

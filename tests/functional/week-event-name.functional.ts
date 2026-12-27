@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { getEvent, listEvents } from '@poolmaster/contract/sdk';
-import { SportEventListResponseSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
+import { getEvent, listSportLeagueEventOverviews } from '@poolmaster/contract/sdk';
+import { SportEventResponseSchema, SportLeagueEventOverviewListResponseSchema } from '@poolmaster/shared/dto';
 import { dateSyncedSlot, deleteTestSportLeagues } from '../support/test-slots';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../support/league-sync';
@@ -59,7 +59,8 @@ describe('SDK Functional: a week event\'s name', () => {
     const { league, week5, kickoff } = await weekEvents();
 
     const read = expectMatchesSchema(SportEventResponseSchema, (await getEvent({ client: admin.client, path: { eventId: week5 } })).data);
-    const listed = expectMatchesSchema(SportEventListResponseSchema, (await listEvents({ client: admin.client, query: { sportLeagueId: league.id } })).data);
+    // The list is the sport league page's own, the one list of a league's events (#3974).
+    const listed = expectMatchesSchema(SportLeagueEventOverviewListResponseSchema, (await listSportLeagueEventOverviews({ client: admin.client, path: { sportLeagueId: league.id } })).data);
 
     expect(read.event).toMatchObject({ id: week5, name: null, weekName: { league: league.name, weekNumber: 5 } });
     expect(listed.events.map(({ id, name, weekName }) => ({ id, name, weekName }))).toEqual([

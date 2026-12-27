@@ -176,4 +176,14 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     const rows = await this.prisma.provider.findMany({ where: { code: { in: [...new Set(codes)] } }, select: { id: true, code: true } });
     return new Map(rows.map((row) => [row.code, row.id]));
   }
+
+  async findPollRankCounts(providerLeagueIds: readonly string[]): Promise<Map<string, number>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    // A provider league that sends no poll holds null, and is left out by the filter.
+    const leagues = await this.prisma.providerLeague.findMany({
+      where: { id: { in: [...new Set(providerLeagueIds)] }, pollRankCount: { not: null } },
+      select: { id: true, pollRankCount: true },
+    });
+    return new Map(leagues.flatMap((league) => (league.pollRankCount === null ? [] : [[league.id, league.pollRankCount] as const])));
+  }
 }

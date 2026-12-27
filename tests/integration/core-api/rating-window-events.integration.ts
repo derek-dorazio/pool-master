@@ -49,7 +49,7 @@ import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import type { FastifyBaseLogger } from 'fastify';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { NO_WEEK_POLLS } from '../../support/week-polls';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
