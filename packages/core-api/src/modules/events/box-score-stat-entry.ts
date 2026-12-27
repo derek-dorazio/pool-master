@@ -70,8 +70,8 @@ export class BoxScoreStatEntry {
    * stats are then the admin's (see the file comment), which needs the admin's note: 422
    * ADMIN_OVERRIDE_NOTE_REQUIRED without one; 409 ADMIN_OVERRIDE_SAME_AS_FEED for a stat the
    * player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed's value
-   * a standing correction holds out; 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only
-   * contests of a closed championship year. Answers the player's line as stored after, and what the
+   * a standing correction holds out; 409 CHAMPIONSHIP_YEAR_CLOSED once the event's championship
+   * year is closing or settled. Answers the player's line as stored after, and what the
    * entry did to a settled slot (null where it reached none).
    */
   async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence; stats: PlayerStatValue[] }> {

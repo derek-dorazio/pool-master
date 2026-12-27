@@ -5,6 +5,7 @@ import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/e
 import { reg } from '../../support/provider-places';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's confirmed games on a Season slot (#2349), with the slot and the provider's feed as
 // test fakes: what is refused, and what the answer shows.
@@ -31,6 +32,7 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
   let reads = 0;
   const findingReads: Array<readonly ProviderSyncFindingLeagueValues[]> = [];
   const service = new SeasonSlotGamesService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     // Each finding with no action: which actions a finding offers is the findings service's own test.
     findingViews: { viewsOf: async (rows) => rows.map((finding) => ({ finding, actions: [], kickoffGame: null, slotStart: null, resettleQueuedAt: null })) },
     findings: {

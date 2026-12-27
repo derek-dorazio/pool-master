@@ -45,7 +45,7 @@ describe('League favorite sport leagues (#2709)', () => {
     const read = okBody(await get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner), LeagueFavoriteSportLeaguesResponseSchema);
 
     expect(read.favoriteSportLeagueIds).toEqual(sportsInOrder);
-    expect(read.preferredSport).toBe(sportsInOrder[0] === football.id ? Sport.FOOTBALL : Sport.GOLF);
+    expect(read.preferredSportLeagueId).toBe(sportsInOrder[0]);
   });
 
   it('reads each league\'s favorites in one statement, leaving out a league that favors none', async () => {

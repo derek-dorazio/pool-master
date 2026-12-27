@@ -94,6 +94,7 @@ import type {
   ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { sportRowKeys } from './sport-rows';
+import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -210,6 +211,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
         return row;
   };
   const entries = new AdminOverrideEntries({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     overrides: {
       open,
       openMany: async (many) => { for (const entry of many) await open(entry); },

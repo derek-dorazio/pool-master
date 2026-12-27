@@ -23,7 +23,7 @@ function recordingMap<Value>(value: (id: string) => Value) {
 
 function event(id: string): ContestCreateSportEventState {
   return {
-    id, status: SportEventStatus.SCHEDULED, startDate: new Date('2027-01-10T18:00:00Z'), sport: Sport.FOOTBALL, sportLeagueId: 'nfl', sportLeagueSeasonId: 'season-2026',
+    id, name: 'NFL Playoffs', weekName: null, status: SportEventStatus.SCHEDULED, startDate: new Date('2027-01-10T18:00:00Z'), sport: Sport.FOOTBALL, sportLeagueId: 'nfl', sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026, playsMatches: true, participantCount: 14, slotDefinitionIds: [], participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
   };
 }

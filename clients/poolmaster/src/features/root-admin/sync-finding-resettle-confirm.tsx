@@ -52,7 +52,7 @@ export function SyncFindingResettleConfirm({
     >
       {queuedAt === null ? null : <Notice tone="info"><ResettleQueuedAt at={queuedAt} testId={`${testId}-due`} /></Notice>}
       {preview.data?.canResettle === false
-        ? <Notice data-testid={`${testId}-all-closed`} tone="warning">{SLOT_RESETTLE_WORDS.cannot}</Notice>
+        ? <Notice data-testid={`${testId}-cannot`} tone="warning">{SLOT_RESETTLE_WORDS.cannot}</Notice>
         : null}
     </ConfirmDialog>
   );

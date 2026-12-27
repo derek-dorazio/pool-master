@@ -23,7 +23,7 @@ const SeasonSlotGameDtoSchema = z.object({
 const SeasonSlotGamesDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   confirmable: z.boolean().describe('Whether the league\'s provider places the slot by confirmed games: only such a slot takes them.'),
-  editable: z.boolean().describe('Whether a root admin can set its games now: a confirmable slot, until the event playing it is released.'),
+  editable: z.boolean().describe('Whether a root admin can set its games now: a confirmable slot, until the event playing it is released, and never once the Season\'s championship year is closing or settled.'),
   windowStartsAt: z.iso.datetime().nullable().describe('The start of the slot\'s window, which proposes games; null while it has none.'),
   windowEndsAt: z.iso.datetime().nullable().describe('The end of the slot\'s window, exclusive; null while it has none.'),
   games: z.array(SeasonSlotGameDtoSchema).describe('The Season\'s feed games with no place of their own, by start, read from the provider now; empty for a slot that is not confirmable.'),

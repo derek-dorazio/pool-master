@@ -210,7 +210,8 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_slots', 1],
-      ['SELECT sport_events', 1],
+      // The event, and whether its championship year still takes a change (#4017).
+      ['SELECT sport_events', 2],
       ['SELECT sport_league_season_competition_slots', 1],
       ['SELECT sport_leagues', 1],
     ]);
@@ -231,7 +232,8 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_slots', 3],
-      ['SELECT sport_events', 3],
+      // One is whether the event's championship year still takes a change (#4017).
+      ['SELECT sport_events', 4],
       ['SELECT sport_league_competition_slots', 2],
       ['SELECT sport_league_competitions', 2],
       ['SELECT sport_league_phases', 2],

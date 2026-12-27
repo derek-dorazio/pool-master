@@ -63,6 +63,7 @@ import { NO_POLLS } from '../../support/week-polls';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const MASTERS = 'event-masters';
 /** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */
@@ -125,6 +126,7 @@ function world({
   goneWithItsLeague = false,
   tiebreaker = null,
   now,
+  years = OPEN_CHAMPIONSHIP_YEARS,
 }: {
   rules?: Record<string, unknown>;
   scoring?: ContestScoring;
@@ -144,6 +146,8 @@ function world({
   leagueIsActive?: boolean;
   /** When the settle runs; the service's own clock when left out. */
   now?: () => Date;
+  /** Whether the contest's championship year takes no change any more (#4017); open when left out. */
+  years?: typeof OPEN_CHAMPIONSHIP_YEARS;
   /** The contest's tiebreaker (#368); none when left out. */
   tiebreaker?: ContestTiebreaker | null;
 } = {}) {
@@ -216,6 +220,7 @@ function world({
   const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
   // Contests settle in the settlement jobs (#3414).
   const service = calledVia(new ContestSettlementService({
+    years,
     now: () => new Date(),
     ...(now !== undefined && { now }),
     finalBoxScores,
@@ -795,6 +800,21 @@ describe('ContestSettlementService.resettleContest — a slot settled again afte
     expect(w.recorded.map((row) => row.positions)).not.toContainEqual([2, 1]);
     await expect(w.service.resettleContest('gone', { seasonSlotId: SLOT, settleAt: CORRECTED_AT })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
   });
+
+  it('settles a slot for the first time in a championship year that has begun to close, and refuses to settle it again there, its standings and finishes left as they were (#4017)', async () => {
+    const w = world({ years: FROZEN_CHAMPIONSHIP_YEARS });
+    w.finish(SLOT);
+    await settle(w);
+    const settledRows = structuredClone(w.slotStandings);
+    expect(frozenRows(settledRows)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    w.fields.set(MASTERS, [golfer('sep-m1', -1), golfer('sep-m2', -6)]);
+
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: CORRECTED_AT })).resolves.toEqual({ yearClosed: true });
+
+    expect(w.slotStandings).toEqual(settledRows);
+    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.recorded).toHaveLength(1);
+  });
 });
 
 describe('ContestSettlementService.settleContest — a cancelled slot counts for nothing (#743)', () => {
@@ -865,7 +885,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     w.contests.set('majors', { ...w.contest(), status: ContestStatus.DRAFT });
     w.finish(SLOT);
 
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
   });
 
@@ -874,7 +894,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     w.finish(SLOT);
 
     await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });

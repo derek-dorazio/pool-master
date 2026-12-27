@@ -10,9 +10,11 @@ import {
 } from './contest-scoring.dto';
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
+import { EVENT_NAME_FIELDS } from './common.dto';
 import {
   BracketContestRulesSchema,
   BudgetContestRulesSchema,
+  ContestEventGroup,
   ContestOpening,
   ContestOpeningReason,
   ContestRulesEditRequestSchema,
@@ -419,7 +421,7 @@ const ContestSquadYetToEnterDtoSchema = z.object({
   hasUnsubmittedEntry: z.boolean().describe('Whether the team holds an entry in the contest with nothing submitted yet: started, not entered.'),
 }).describe('A team of the contest\'s league that has not entered it (#3437).');
 
-export const ContestManagementDetailDtoSchema = z.object({
+const ContestManagementDetailDtoSchema = z.object({
   id: z.string().describe('Contest identifier.'),
   leagueId: z.string().describe('League that owns the contest.'),
   sportEvents: z.array(ContestManagementSportEventDtoSchema).min(1).describe('The events the contest covers, in sequence order (#713), each with its inherited tiers.'),
@@ -467,8 +469,13 @@ const ContestOfferingTeamDtoSchema = z.object({
 
 const ContestOfferingEventDtoSchema = z.object({
   sportEventId: z.uuid().describe('The event (SportEventDto.id) an offering is made on.'),
+  ...EVENT_NAME_FIELDS,
+  sport: z.enum(Sport).describe('Its sport, whose words the page uses ("golfer", "team").'),
+  startDate: z.iso.datetime().describe('When the event starts.'),
+  championshipYear: z.number().int().describe('The championship year a contest on it counts toward.'),
+  hasStarted: z.boolean().describe('Whether its play has begun: the header then says it is under way, and names the next slot to start. False for an event not released or waiting for its field, which has not started.'),
   nextSlotName: z.string().nullable().describe('The name of its next slot still to start ("Divisional round"); null when none is ahead.'),
-}).describe('An event the offerings are made on, as its card reads it.');
+}).describe('The event the offerings are made on, as its Set up page\'s header shows it (#3960). Answered for an event not yet released too, whose full read (getEvent) refuses a commissioner, so Set up shows what its formats wait for.');
 
 const SameFormatRunningContestDtoSchema = z.object({
   contestId: z.uuid().describe('The league\'s contest (ContestDto.id).'),
@@ -488,6 +495,7 @@ const ContestOfferingDtoSchema = z.object({
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (422 CONTEST_EVENT_NOT_A_BRACKET, #3836). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
+  openingReason: z.enum(ContestOpeningReason).nullable().describe('For a NOT_YET offering, what it waits for (#3960), which Set up shows beside it: the same reason an event page\'s Start gives, always a wait (an offering that can no longer open is left out, so never EVENT_STARTED or NO_GAME_LEFT). Null for an OPEN one, and for a NOT_YET one whose wait has no reason.'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
@@ -495,15 +503,38 @@ const ContestOfferingDtoSchema = z.object({
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 
 export const ContestOfferingListResponseSchema = z.object({
-  offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
-  events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, with its next slot still to start: the league\'s favorite sport leagues\' events first (#2722), then the rest, each group in the offerings\' order. Create contest lists events in this order.'),
-}).describe('What a commissioner can make a contest of in one sport (#2020, #3953). The sports Create contest lists, and their order, are the league\'s favorites read\'s (LeagueFavoriteSportLeaguesResponse.sports).');
+  offerings: z.array(ContestOfferingDtoSchema).describe('Every offering on the event that can open now or later, soonest first, then in the template order: what Create contest\'s Set up page offers. Empty when none can.'),
+  event: ContestOfferingEventDtoSchema.describe('The event, with its next slot still to start.'),
+}).describe('What a commissioner can make a contest of on one event (#2020, #3960): Create contest\'s Set up page. Which events to choose from is listContestEvents\'.');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 
 const ListContestOfferingsQuerySchema = z.object({
-  sport: z.enum(Sport).describe('The sport whose sport leagues\' offerings are read (#3953): Create contest\'s chosen sport chip. Required, so no request builds every sport\'s offerings.'),
-}).describe('Names the sport a league\'s offerings are read for.');
+  sportEventId: z.uuid().describe('The event (SportEventDto.id) whose offerings are read (#3960): Create contest\'s Set up page\'s event. Required, so no request builds a whole sport\'s or league\'s offerings and their games.'),
+}).describe('Names the event a league\'s offerings are read for.');
 export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuerySchema>;
+
+const ContestEventContestTypeDtoSchema = z.object({
+  contestType: z.enum(ContestType).describe('A contest type the league\'s setups (contest templates) offer for the event by the event-level rule (released, field loaded, not locked): never an offering. A type can still be waiting on the event\'s games (a bracket not set, a week with no games, spreads not in); the Set up page gives the reason.'),
+  runningContestIds: z.array(z.uuid()).describe('The league\'s current contests (ContestDto.id) of this contest type already on the slots of one of its offerings on the event, any preset, by the rule ContestOfferingDto.existingContestId and sameFormatRunning give (#3460, #3468), each once. Only on a READY event; empty otherwise. One: the tile\'s icon links to it. More: to the league\'s contests.'),
+}).describe('A contest type on an event of Create contest\'s event list (#3960).');
+
+const ContestEventDtoSchema = z.object({
+  sportEventId: z.uuid().describe('The event (SportEventDto.id): its Set up page is Create contest\'s for it.'),
+  ...EVENT_NAME_FIELDS,
+  startDate: z.iso.datetime().describe('When the event starts.'),
+  contestTypes: z.array(ContestEventContestTypeDtoSchema).describe('The contest types the league\'s setups offer on it, in the order the offerings name them. Never empty.'),
+}).describe('An event of Create contest\'s event list (#3960).');
+
+const ContestEventGroupDtoSchema = z.object({
+  group: z.enum(ContestEventGroup).describe('READY: a contest can be set up on these events now. COMING_SOON: none can yet, and each starts within the coming-soon window (4 weeks, one rule for every league).'),
+  events: z.array(ContestEventDtoSchema).min(1).describe('Its events, soonest first.'),
+}).describe('One group of Create contest\'s event list (#3960).');
+
+export const ContestEventListResponseSchema = z.object({
+  groups: z.array(ContestEventGroupDtoSchema).describe('The groups that hold an event, READY first, then COMING_SOON. An event in neither (closed, further off, or offered no setup) is not listed. Empty when the sport league has none. A client shows the groups and their order as given and sorts or filters nothing.'),
+}).describe('Create contest\'s event list for one sport league (#3960): the events a contest can be set up on now or soon, each with its contest types.');
+export type ContestEventListResponse = z.infer<typeof ContestEventListResponseSchema>;
+export type ContestEventDto = z.infer<typeof ContestEventDtoSchema>;
 
 const GetContestOfferingAtSlotQuerySchema = z.object({
   templateId: z.uuid().describe('The template (ContestConfigTemplateDto.id), as an event page offer names it.'),
@@ -537,6 +568,10 @@ registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
 registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
 registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
+registerSchema('ContestEventContestTypeDto', ContestEventContestTypeDtoSchema);
+registerSchema('ContestEventDto', ContestEventDtoSchema);
+registerSchema('ContestEventGroupDto', ContestEventGroupDtoSchema);
+registerSchema('ContestEventListResponse', ContestEventListResponseSchema);
 registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
 registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);
 registerSchema('ContestStartDto', ContestStartDtoSchema);

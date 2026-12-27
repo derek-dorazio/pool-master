@@ -15,6 +15,7 @@ import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/adm
 import { ParticipantFactEntries, ParticipantFactEntryError } from '../../../packages/core-api/src/modules/participants/participant-fact-entries';
 import { buildParticipant } from '../../factories';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's correction of a participant's own facts (#3285): its name, nationality and status,
 // each recorded as an override on the participant, under the participant row's lock, beside the
@@ -35,6 +36,7 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
   const writeFacts = jest.fn(async (_write: ParticipantFactsWrite) => undefined);
   const standingOverridesOf = jest.fn(async (..._keys: unknown[]) => options.standing ?? []);
   const entries = new AdminOverrideEntries({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     overrides: {
       open: async (entry) => { opened.push(entry); return standingOverrideOn('unused'); },
       closeByAdmin: closed,

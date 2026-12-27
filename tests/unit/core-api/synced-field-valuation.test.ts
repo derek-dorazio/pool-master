@@ -8,6 +8,7 @@ import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../.
 import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // Tiers and prices made from the feed after each field sync (#1822), in the VALUE_SYNCED_FIELD job
 // (#3061), against an in-memory store:
@@ -38,6 +39,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
   }
   const deps = overrideDepsOf(store);
   const tiers = new SportEventTierService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     ...deps.wiring,
     now: () => new Date(),
     sportEvents: store.sportEventRepo(),
@@ -98,6 +100,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     const assignTiers = jest.spyOn(valuations, 'assignSlotTiers');
     const assignEventPrices = jest.spyOn(valuations, 'assignSlotPrices');
     const watched = new SportEventTierService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     ...overrideDepsOf(store).wiring,
       now: () => new Date(),
       sportEvents: store.sportEventRepo(),

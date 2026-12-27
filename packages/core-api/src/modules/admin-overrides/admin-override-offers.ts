@@ -2,13 +2,12 @@
  * Which actions a root admin override offers now (#3281, #3349): the one rule, for the override's
  * own read and every action on it (`AdminOverrideActions`) and for the rows of the Findings page
  * (`ProviderSyncFindingService`), so a finding row never offers what the override's read refuses.
- * It holds the whole rule, the closed championship year that refuses a change of the value
- * included (#3346); what each action would do is the override read's
+ * It holds the whole rule, the championship year that takes no change any more included (#4017); what each action would do is the override read's
  * (`AdminOverrideActions.consequencesOf`). Many overrides are answered in a fixed number of reads,
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ContestResettleRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ChampionshipYearRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -31,7 +30,6 @@ import {
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { yearClosedSlotsOf } from '../events/slot-resettle-service';
 import type { AdminOverrideAction, StoredFactReadsByFact } from './admin-override-actions';
 import { eachFactRead } from './each-fact-read';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy } from './fact-policies';
@@ -56,8 +54,8 @@ export interface OverrideOffer {
   /** The actions it offers now, in the order to offer them. */
   actions: AdminOverrideAction[];
   /**
-   * Whether a change to its value is refused because every contest its settled slot reaches is in
-   * a championship year its league closed (#3346): it then offers no action that changes the value.
+   * Whether a change to its value is refused because the championship year of its event or Season
+   * takes no change any more (#4017): it then offers no action that changes the value.
    */
   yearClosed: boolean;
   /** The settled slot a change to its value leaves behind; null where none is, or no offered action changes the value. */
@@ -74,8 +72,8 @@ export interface AdminOverrideOffersDeps {
   now: Clock;
   /** Each fact's reads in stored form, exhaustively. */
   facts: StoredFactReadsByFact;
-  /** The Re-settle candidates of settled slots: whether a closed year refuses a change (`yearClosedSlotsOf`). */
-  resettles: Pick<ContestResettleRepository, 'countCandidatesOfSlots'>;
+  /** Which of the overrides' events and Seasons are in a championship year that takes no change any more (#4017). */
+  years: Pick<ChampionshipYearRepository, 'findFrozenPlaces'>;
 }
 
 /** The Game a start finding's kickoff entry fills (#3497), while it can be filled now. */
@@ -110,14 +108,21 @@ export interface FindingOffer {
 }
 
 /** A finding as its offer reads it. */
-export type FindingOfferInput = Pick<ProviderSyncFinding, 'id' | 'kind' | 'status' | 'provider' | 'adminOverride' | 'providerValue'> & {
+export type FindingOfferInput = Pick<ProviderSyncFinding, 'id' | 'kind' | 'status' | 'provider' | 'reason' | 'adminOverride' | 'providerValue'> & {
   sportLeague: Pick<ProviderSyncFinding['sportLeague'], 'id'>;
   sportEvent: Pick<NonNullable<ProviderSyncFinding['sportEvent']>, 'id'> | null;
   seasonSlot: Pick<NonNullable<ProviderSyncFinding['seasonSlot']>, 'id'> | null;
 };
 
-/** The actions that change the override's value: refused in a closed championship year (#3346). */
+/** The actions that change the override's value: refused in a championship year that takes no change any more (#4017). */
 export const VALUE_CHANGING_ACTIONS: ReadonlySet<AdminOverrideAction> = new Set([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.PUT_VALUE_BACK]);
+
+/**
+ * The finding actions that change an event, a slot or its results, beside an override's own (#4017):
+ * none is offered on a finding of a championship year that takes no change any more, as the write
+ * behind each refuses it.
+ */
+const FINDING_CHANGES: ReadonlySet<ProviderSyncFindingAction> = new Set([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.ENTER_SLOT_START]);
 
 /** Whether a closed override is a fill the feed replaced, which offers Put back or Acknowledge while its finding is open. */
 export function isReplacedFill(override: AdminOverrideRecord): override is AdminOverrideRecord & { closedValue: AdminOverrideStoredValue } {
@@ -137,24 +142,23 @@ export class AdminOverrideOffers {
    * standing override its removal, and keeping while it is an open correction the feed disagrees
    * with; a fill the feed replaced, while its finding is open, Put back (only for a fact an admin
    * may correct, while nothing stands on the value and the value differs) and Acknowledge. An action
-   * that changes the value is left out when its settled slot's year is closed (#3346), and Remove
+   * that changes the value is left out when its championship year takes no change any more (#4017), and Remove
    * where the fact says removing could no longer undo what the entry did (`removalsEndedOf`, #3284). A fixed
    * number of reads however many: the standing overrides of the replaced fills' subjects in one, the
-   * settled slots in a few per fact asked, and the closed years in a few.
+   * settled slots in a few per fact asked, and the championship years in two.
    */
   async offeredOf(rows: readonly OverrideOfferInput[]): Promise<ReadonlyMap<string, OverrideOffer>> {
     const putBackAsked = rows.filter(({ override, value, fillReplacedOpen }) => fillReplacedOpen && asksValue(override) && !this.sameAsReplaced(override, value));
     const standing = putBackAsked.length === 0 ? [] : await this.deps.overrides.standingOverridesOf(putBackAsked.map(({ override }) => adminOverrideKeyOf(override)));
     const isStanding = (override: AdminOverrideRecord) => standing.some((each) => each.fact === override.fact && each.subjectId === override.subjectId);
     const offered = rows.map(({ override, value, fillReplacedOpen, settledSlot }) => ({ override, settledSlot, actions: this.actionsOf(override, value, fillReplacedOpen, isStanding) }));
-    // The settled slot of each override offering a change of its value, one fact at a time, and whether its year is closed.
+    // The settled slot of each override offering a change of its value, one fact at a time.
     const changing = offered.filter(({ actions }) => actions.some((action) => VALUE_CHANGING_ACTIONS.has(action)));
     const settled = new Map<string, EventSlotState | null>();
     for (const { override, settledSlot } of changing) if (settledSlot !== undefined) settled.set(override.id, await settledSlot());
     const asked = changing.flatMap(({ override, settledSlot }) => (settledSlot === undefined ? [override] : []));
     for (const [id, slot] of await eachFactRead(asked, (fact, ofFact) => this.deps.facts[fact].settledSlotsOf(ofFact))) settled.set(id, slot);
-    const slots = [...settled.values()].filter((slot): slot is EventSlotState => slot !== null);
-    const closed = await yearClosedSlotsOf(this.deps.resettles, slots.filter((slot, index) => slots.findIndex((each) => each.seasonSlotId === slot.seasonSlotId) === index));
+    const isYearClosed = await this.yearClosedOf(changing.map(({ override }) => override));
     // The overrides whose removal could no longer undo what the entry did (a cancelled game that ended a contest, #3284), one read per fact asked.
     const removing = offered.flatMap(({ override, actions }) => (actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? [override] : []));
     const ended = await eachFactRead(removing, async (fact, ofFact) => {
@@ -163,10 +167,25 @@ export class AdminOverrideOffers {
     });
     return new Map(offered.map(({ override, actions }): [string, OverrideOffer] => {
       const settledSlot = settled.get(override.id) ?? null;
-      const yearClosed = settledSlot !== null && closed.has(settledSlot.seasonSlotId);
+      const yearClosed = isYearClosed(override);
       const open = ended.get(override.id) === true ? actions.filter((action) => action !== ProviderSyncFindingAction.REMOVE_OVERRIDE) : actions;
       return [override.id, { actions: yearClosed ? open.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : open, yearClosed, settledSlot }];
     }));
+  }
+
+  /**
+   * Whether each of the overrides is in a championship year that takes no change any more (#4017),
+   * read together: by its event, or its Season. A participant's own facts belong to no year.
+   */
+  private async yearClosedOf(overrides: readonly AdminOverrideRecord[]): Promise<(override: AdminOverrideRecord) => boolean> {
+    if (overrides.length === 0) return () => false;
+    const frozen = await this.deps.years.findFrozenPlaces({
+      sportEventIds: [...new Set(overrides.flatMap(({ where }) => ('sportEventId' in where ? [where.sportEventId] : [])))],
+      seasonSlotIds: [],
+      sportLeagueSeasonIds: [...new Set(overrides.flatMap(({ where }) => ('sportLeagueSeasonId' in where ? [where.sportLeagueSeasonId] : [])))],
+    });
+    return ({ where }) => ('sportEventId' in where && frozen.sportEventIds.has(where.sportEventId))
+      || ('sportLeagueSeasonId' in where && frozen.sportLeagueSeasonIds.has(where.sportLeagueSeasonId));
   }
 
   /** The actions the override offers now before its year is asked, in the order to offer them. */
@@ -184,18 +203,21 @@ export class AdminOverrideOffers {
    * What each finding offers now, by finding id (#3349, #3497): a finding about an override offers
    * only what the override offers now (`offeredOf`), among the actions of its kind; a start finding
    * offers its kickoff entry only while the Game it names can be filled (`kickoffGamesOf`); every
-   * other finding its kind's actions (`providerSyncFindingActions`). A fixed number of reads for a
-   * whole page: the overrides in one, their facts' values in one per fact asked, the standing
+   * other finding its kind's actions (`providerSyncFindingActions`); and none offers a change of an
+   * event or slot whose championship year takes no change any more (`FINDING_CHANGES`, #4017). A
+   * fixed number of reads for a whole page: the championship years in two, the overrides in one, their facts' values in one per fact asked, the standing
    * overrides in one, and the start findings' Games in a few.
    */
   async findingOffersOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingOffer>> {
     const kickoffGames = await this.kickoffGamesOf(findings);
     const slotStarts = await this.slotStartsOf(findings);
     const overrideActions = await this.overrideFindingActionsOf(findings);
+    const isYearClosed = await this.findingYearClosedOf(findings);
     return new Map(findings.map((finding): [string, FindingOffer] => {
       const kickoffGame = kickoffGames.get(finding.id) ?? null;
       const slotStart = slotStarts.get(finding.id) ?? null;
       const actions = (overrideActions.get(finding.id) ?? providerSyncFindingActions(finding))
+        .filter((action) => !FINDING_CHANGES.has(action) || !isYearClosed(finding))
         .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null)
         .filter((action) => action !== ProviderSyncFindingAction.ENTER_SLOT_START || slotStart !== null);
       return [finding.id, {
@@ -204,6 +226,18 @@ export class AdminOverrideOffers {
         slotStart: actions.includes(ProviderSyncFindingAction.ENTER_SLOT_START) ? slotStart : null,
       }];
     }));
+  }
+
+  /** Whether the event or slot each finding offering a change of one is about is in a championship year that takes no change any more (#4017), read together. */
+  private async findingYearClosedOf(findings: readonly FindingOfferInput[]): Promise<(finding: FindingOfferInput) => boolean> {
+    const changing = findings.filter((finding) => providerSyncFindingActions(finding).some((action) => FINDING_CHANGES.has(action)));
+    if (changing.length === 0) return () => false;
+    const frozen = await this.deps.years.findFrozenPlaces({
+      sportEventIds: [...new Set(changing.flatMap(({ sportEvent }) => (sportEvent === null ? [] : [sportEvent.id])))],
+      seasonSlotIds: [...new Set(changing.flatMap(({ seasonSlot }) => (seasonSlot === null ? [] : [seasonSlot.id])))],
+      sportLeagueSeasonIds: [],
+    });
+    return ({ sportEvent, seasonSlot }) => (sportEvent !== null && frozen.sportEventIds.has(sportEvent.id)) || (seasonSlot !== null && frozen.seasonSlotIds.has(seasonSlot.id));
   }
 
   /** The actions of each open finding about an override, by finding id: only what the override offers now, among its kind's. */

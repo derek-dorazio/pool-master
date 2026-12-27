@@ -7,6 +7,7 @@ import { DomainEventType } from '../../../packages/core-api/src/modules/domain-e
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's date window on a Season slot, with the slot as a test fake: what is refused, and
 // what is written.
@@ -24,6 +25,7 @@ function serviceOver(target: SeasonSlotWindowTarget | null) {
   const jobs: BackgroundJobRequest[][] = [];
   // A root admin's request sets a window in the app (#3152).
   const service = calledVia(new SeasonSlotWindowService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     derivations,
     domainEvents,
     seasons: {

@@ -21,6 +21,11 @@ export function reopenChampionshipYears(prisma: PrismaClient, years: readonly nu
   return prisma.championshipYear.updateMany({ where: { id: { in: [...years] } }, data: { status: 'OPEN', settledAt: null } });
 }
 
+/** Opens every championship year a test closed again (#4017), so the next test's writes to its events are taken. */
+export function reopenEveryChampionshipYear(prisma: PrismaClient) {
+  return prisma.championshipYear.updateMany({ where: { status: { not: 'OPEN' } }, data: { status: 'OPEN', settledAt: null } });
+}
+
 /** Puts a seeded Season slot's window back as it was before the test changed it. */
 export function restoreSeededSlotWindow(
   prisma: PrismaClient | Prisma.TransactionClient,

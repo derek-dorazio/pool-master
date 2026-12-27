@@ -71,6 +71,9 @@ export interface ContestOffering {
   teams: SeasonSlotTeam[];
 }
 
+/** An offering by the event-level step alone: everything but the teams, which need the games read. */
+export type EventLevelOffering = Omit<ContestOffering, 'teams'>;
+
 /** A league's contest of an offering's format from another preset, on the same slots (#3468). */
 export interface SameFormatRunningContest {
   contestId: string;
@@ -185,27 +188,36 @@ function coverableSlots(template: OfferedTemplate, seasonSlots: readonly Offerab
   });
 }
 
+/** The offerings with the teams seated in their covered slots' games. */
+export function withTeams(offerings: readonly EventLevelOffering[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): ContestOffering[] {
+  return offerings.map((offering) => ({ ...offering, teams: teamsOf(offering.seasonSlotIds, teamsBySlot) }));
+}
+
 /**
  * Every offering of the templates on the slots, leaving out any that can no longer open: under
  * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
  * not finished, under FROM_SLOT one per listed slot not locked, under SEASON one per Season while
  * its first listed slot has not locked (#2971; coverage refuses any other start). Ordered by start, then by the
  * templates' own order (the order they are given in), then by the starting slots' play order.
+ *
+ * The event-level step alone (#3960), from the templates, the Season slots and the events' rows,
+ * reading no game: Create contest's event list lists each event's contest types from it; the
+ * offerings reader adds the teams (`withTeams`) and the event checks.
  */
-export function offeringsOf(
+export function eventLevelOfferingsOf(
   templates: readonly OfferedTemplate[],
   seasonSlots: readonly OfferableSeasonSlot[],
   events: ReadonlyMap<string, OfferableEvent>,
-  teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>,
   now: Date,
-): ContestOffering[] {
+): EventLevelOffering[] {
   const slotsById = new Map(seasonSlots.map((row) => [row.slot.id, row]));
   const offerings = templates.filter((template) => template.active).flatMap((template, templateIndex) => {
     const coverable = coverableSlots(template, seasonSlots);
+    // Every coverable slot an event holds counts toward the starts (a Season's first slot is its
+    // start whichever events were read); an offering is made only on a start whose event was read.
     const timed = coverable.flatMap((slot) => {
       const row = slotsById.get(slot.id);
-      const event = slot.sportEventId === null ? undefined : events.get(slot.sportEventId);
-      return row === undefined || event === undefined ? [] : [{ ...slot, status: row.slot.status, locksAt: row.slot.locksAt }];
+      return row === undefined || slot.sportEventId === null ? [] : [{ ...slot, status: row.slot.status, locksAt: row.slot.locksAt }];
     });
     return startSlotsOf(template.coverageMode, timed, now).flatMap((start) => {
       const sportEventId = start.sportEventId;
@@ -228,7 +240,7 @@ export function offeringsOf(
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
       const label = offeringLabel(covered.map((row) => row.slot));
-      const offering: ContestOffering = {
+      const offering: EventLevelOffering = {
         templateId: template.id,
         contestType: template.contestType,
         sportLeagueId: template.sportLeagueId,
@@ -242,7 +254,6 @@ export function offeringsOf(
         endsAt: latest(covered.map((row) => row.slot.endsAt)),
         opening: opening.opening,
         openingReason: opening.reason,
-        teams: teamsOf(resolved.seasonSlotIds, teamsBySlot),
       };
       return [{ offering, templateIndex, startSlot: startRow.slot }];
     });

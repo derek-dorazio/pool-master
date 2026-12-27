@@ -16,12 +16,12 @@ const live: ChampionshipYearUnfinishedContest = {
 };
 
 describe('ChampionshipYearAdminService (#2666)', () => {
-  it('lists every year newest first, an open year with its settle date and the contests holding it, a settled one with when, and an undated year with no settle date', async () => {
+  it('lists every year newest first, a year not SETTLED, CLOSING included, with its settle date and the contests holding it, a settled one with when, and an undated year with no settle date', async () => {
     const asked: { seasons: number[][]; unfinished: number[][] } = { seasons: [], unfinished: [] };
     const years: Pick<ChampionshipYearRepository, 'findAll' | 'readSettleSeasons' | 'findUnfinishedContests'> = {
       findAll: async () => [
         { year: 2027, status: ChampionshipYearStatus.OPEN, settledAt: null },
-        { year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null },
+        { year: 2026, status: ChampionshipYearStatus.CLOSING, settledAt: null },
         { year: 2025, status: ChampionshipYearStatus.SETTLED, settledAt: SETTLED_AT },
       ],
       readSettleSeasons: async (requested) => {
@@ -43,10 +43,10 @@ describe('ChampionshipYearAdminService (#2666)', () => {
 
     expect(listed).toEqual([
       { year: 2027, status: ChampionshipYearStatus.OPEN, settledAt: null, settlesAt: null, waitingOn: [] },
-      { year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null, settlesAt: new Date('2027-02-17T04:00:00.000Z'), waitingOn: [live] },
+      { year: 2026, status: ChampionshipYearStatus.CLOSING, settledAt: null, settlesAt: new Date('2027-02-17T04:00:00.000Z'), waitingOn: [live] },
       { year: 2025, status: ChampionshipYearStatus.SETTLED, settledAt: SETTLED_AT, settlesAt: null, waitingOn: [] },
     ]);
-    // One read of each kind, the contests asked for the open years only.
+    // One read of each kind, the contests asked for the years not SETTLED only.
     expect(asked).toEqual({ seasons: [[2027, 2026, 2025]], unfinished: [[2027, 2026]] });
   });
 

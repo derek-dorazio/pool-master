@@ -704,6 +704,8 @@ enum PrismaLeaguePaymentKind {
 /// A championship year's state (#2666). Mirrors the domain `ChampionshipYearStatus`.
 enum PrismaChampionshipYearStatus {
   OPEN
+  /// The year check has queued every league's year end: nothing changes the year from here on (#4017).
+  CLOSING
   SETTLED
 }
 
@@ -820,6 +822,7 @@ enum PrismaProviderSyncFindingReason {
   MATCH_SIDES_NOT_SET
   MATCH_RESULT_INVALID
   WEEK_POLL_WAITING
+  CHAMPIONSHIP_YEAR_CLOSED
 }
 
 /// Where a sync finding stands (#1999).
@@ -3718,9 +3721,10 @@ model CupStanding {
   trophy          PrismaCupTrophy?
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
 
-  // The squad delete guard keeps a squad with results; the cascades let a league go whole.
+  // A squad with a crowned cup's standing is never deleted alone (#4017): the squad delete refuses
+  // it, and a league's delete removes its cups before its squads.
   cup      Cup                  @relation(fields: [cupId], references: [id], onDelete: Cascade)
-  squad    Squad                @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  squad    Squad                @relation(fields: [squadId], references: [id], onDelete: Restrict)
   contests CupStandingContest[]
 
   @@unique([cupId, squadId])
@@ -3858,11 +3862,14 @@ model ChampionshipYear {
   /// The year itself, e.g. 2026.
   /// Source: MIGRATION | ADMIN (with the first Season that names it, #1995). Write: ONCE.
   id        Int                          @id
-  /// OPEN until the hourly check settles it: past its settle date (`championshipYearSettlesAt`) and
-  /// every league with contests in it closed (#2666). SETTLED is never reopened.
-  /// Source: COMPUTED (`ChampionshipYearSettleScheduler.checkYear`). Write: UPDATED.
+  /// OPEN until the hourly check finds the year past its settle date (`championshipYearSettlesAt`)
+  /// with every contest it counts final; CLOSING from then, written with the leagues' year-end jobs;
+  /// SETTLED once every league with contests in it has closed it (#2666). Never moved back.
+  /// From CLOSING on nothing changes the year's Seasons, slots, events or results
+  /// (`isChampionshipYearFrozen`, #4017), read through `ChampionshipYearRepository.isFrozen`.
+  /// Source: COMPUTED (`ChampionshipYearCheck.checkYear`). Write: UPDATED.
   status    PrismaChampionshipYearStatus @default(OPEN)
-  /// When the hourly check settled the year; null while OPEN.
+  /// When the hourly check settled the year; null while OPEN or CLOSING.
   /// Source: SYSTEM. Write: ONCE.
   settledAt DateTime?                    @map("settled_at") @db.Timestamptz
   createdAt DateTime                     @default(now()) @map("created_at") @db.Timestamptz
@@ -3947,9 +3954,10 @@ model LeagueChampionshipYearStanding {
   played                   Int
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  // The squad delete guard keeps a squad with results; the cascades let a league go whole.
+  // A squad a closed year ranked is never deleted alone (#4017): the squad delete refuses it, and a
+  // league's delete removes its closed years before its squads.
   leagueChampionshipYear LeagueChampionshipYear @relation(fields: [leagueChampionshipYearId], references: [id], onDelete: Cascade)
-  squad                  Squad                  @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  squad                  Squad                  @relation(fields: [squadId], references: [id], onDelete: Restrict)
 
   @@unique([leagueChampionshipYearId, squadId])
   @@index([squadId])
@@ -4099,8 +4107,9 @@ model LeagueChampionshipYearContestFinish {
   createdAt                       DateTime                      @default(now()) @map("created_at") @db.Timestamptz
 
   yearContest LeagueChampionshipYearContest @relation(fields: [leagueChampionshipYearContestId], references: [id], onDelete: Cascade)
-  // The squad delete guard keeps a squad with a place; the cascades let a league go whole.
-  squad       Squad                         @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  // A squad that entered a closed year's contest is never deleted alone (#4017): the squad delete
+  // refuses it, and a league's delete removes its closed years before its squads.
+  squad       Squad                         @relation(fields: [squadId], references: [id], onDelete: Restrict)
 
   @@unique([leagueChampionshipYearContestId, squadId])
   @@index([squadId])

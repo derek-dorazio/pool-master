@@ -249,6 +249,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findPage: many(),
     findByUser: many(),
     create: echoCreate('league'),
+    lockForYearClose: jest.fn().mockResolvedValue(true),
     deleteLeagueCascade: jest.fn().mockResolvedValue(true),
     replaceDetails: echoUpdate(),
     replaceCupSettings: echoUpdate(),
@@ -565,7 +566,7 @@ export function fakeParticipantProviderMappingRepo(
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds' | 'findWithCoverageById' | 'findRunningShapesByLeague'> & Partial<ContestRepository> = {
+  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds' | 'findWithCoverageById'> & Partial<ContestRepository> = {
     findById: one(),
     findSquadsYetToEnter: many(),
     // Each contest asked about, with results newer on every read: a fake service computes every
@@ -577,7 +578,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findByLeague: many(),
     findByLeagues: many(),
     findCurrentByLeague: many(),
-    findCurrentWithPresetByLeague: many(),
+    findRunningShapesByLeague: many(),
     findFinishedByLeague: many(),
     findFinishedYearsByLeague: many(),
     findOpenByLeague: many(),
@@ -620,7 +621,6 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findHeadById: async (id: string) => headOf(await repo.findById(id)),
     // The narrow reads answer from the stubbed whole contests unless a test stubs them.
     findWithCoverageById: async (id: string) => withCoverageOf(await repo.findById(id)),
-    findRunningShapesByLeague: async (leagueId: string, now: Date) => (await repo.findCurrentWithPresetByLeague(leagueId, now)).map(runningShapeOf),
     // The contests `findById` answers, as a batched read of them does (#3114: a board's computation reads its contest that way).
     ...repo,
     findByIds: repo.findByIds ?? jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map((id) => repo.findById(id)))).flatMap((contest) => (contest ? [contest] : []))),

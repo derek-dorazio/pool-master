@@ -7,7 +7,7 @@ import { FormField, FormSection, Input } from '@/features/shared/ui';
  */
 export function CreateContestNameSection({ onChange, value }: { onChange: (name: string) => void; value: string }) {
   return (
-    <FormSection help={displayString('page.contests.createNameHelp')} step={4} testId="create-contest-name" title={displayString('page.contests.createNameTitle')}>
+    <FormSection help={displayString('page.contests.createNameHelp')} step={3} testId="create-contest-name" title={displayString('page.contests.createNameTitle')}>
       <FormField label={displayString('page.contests.createNameLabel')}>
         <Input data-testid="contest-name" onChange={(event) => onChange(event.target.value)} type="text" value={value} />
       </FormField>

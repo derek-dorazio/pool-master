@@ -12,6 +12,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRoundCreate, SportEventRoundRepository, SportEventRoundSchedule } from '@poolmaster/shared/db';
 import { MatchFormat, NO_ROUND_RESULTS, SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -62,6 +63,8 @@ export function slotRoundsOf(rounds: ReadonlyArray<Pick<SportEventRound, 'roundN
 export type SportEventRoundView = SportEventRound & { progress: RoundProgress };
 
 export interface SportEventRoundServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   rounds: SportEventRoundRepository;
   logger?: FastifyBaseLogger;
 }
@@ -127,15 +130,25 @@ export class SportEventRoundService {
     if (existing.length === 0) {
       return existing;
     }
-    return this.reschedule(sportEventId, existing.map((round) => ({
+    return this.writeSchedule(sportEventId, existing.map((round) => ({
       roundNumber: round.roundNumber,
       scheduledDate: new Date(round.scheduledDate.getTime() + shiftMs),
       scheduledEndAt: round.scheduledEndAt ? new Date(round.scheduledEndAt.getTime() + shiftMs) : null,
     })));
   }
 
-  /** How a rain delay or an irregular schedule is recorded. 404 ROUND_NOT_FOUND for a round the event lacks. */
+  /**
+   * A root admin records a rain delay or an irregular schedule. 404 ROUND_NOT_FOUND for a round the
+   * event lacks; 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
+   * Don't use for: a schedule that moves with its event (`shiftSchedule`).
+   */
   async reschedule(sportEventId: string, schedule: readonly SportEventRoundSchedule[]): Promise<SportEventRound[]> {
+    await requireYearOpen(this.deps.years, { sportEventId });
+    return this.writeSchedule(sportEventId, schedule);
+  }
+
+  /** Writes the rounds' dates and answers the event's rounds, for both ways a schedule moves. */
+  private async writeSchedule(sportEventId: string, schedule: readonly SportEventRoundSchedule[]): Promise<SportEventRound[]> {
     const existing = new Set((await this.deps.rounds.findBySportEvent(sportEventId)).map((round) => round.roundNumber));
     const unknown = schedule.find((round) => !existing.has(round.roundNumber));
     if (unknown) {

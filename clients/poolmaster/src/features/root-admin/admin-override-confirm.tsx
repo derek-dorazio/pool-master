@@ -215,7 +215,7 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, sport,
               </Text>
             </div>
             {consequence === undefined
-              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">{loaded.yearClosed ? errorCodeMessage('ADMIN_OVERRIDE_YEAR_CLOSED') : ADMIN_OVERRIDE_WORDS.notOffered}</Notice>
+              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">{loaded.yearClosed ? errorCodeMessage('CHAMPIONSHIP_YEAR_CLOSED') : ADMIN_OVERRIDE_WORDS.notOffered}</Notice>
               : <Notice data-testid={`${testId}-consequence`} tone="warning">{consequenceText(consequence, sport)}</Notice>}
             {noteLabel === undefined || consequence === undefined ? null : (
               <FormField label={noteLabel}>

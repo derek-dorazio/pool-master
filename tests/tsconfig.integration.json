@@ -1,0 +1,15 @@
+{
+  // One of the three parts `npm run typecheck:tests` checks tests/ in, each its own process,
+  // because the whole of tsconfig.json passed 6 GB. docs/CI-AND-QUALITY-GATES.md has the sizes.
+  // Everything else (ts-jest, ESLint, the scan scripts) reads tsconfig.json, not this file.
+  "extends": "./tsconfig.json",
+  "include": [
+    "./integration/**/*.ts",
+    // `types/` and all of `packages/` stay in every part: they add to the types of Fastify and
+    // the tests, and without them the check reports errors that are not there.
+    "./types/**/*.ts",
+    "../packages/*/src/**/*.ts",
+    "../packages/shared/**/*.ts",
+    "../packages/contract/**/*.ts"
+  ]
+}

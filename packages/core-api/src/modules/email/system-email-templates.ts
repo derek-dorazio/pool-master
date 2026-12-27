@@ -670,19 +670,21 @@ export interface EventStillDraftEmailData {
 
 /** How an automatic Re-settle of a slot ended (#3060). */
 export type SlotResettleOutcome =
-  /** Every contest on the slot in an open year was settled again. */
+  /** Every contest on the slot was settled again. */
   | 'RESETTLED'
   /** Some contests were never settled again within a day: their jobs failed. */
   | 'CONTESTS_NOT_RESETTLED'
   /** The slot's games stopped completing it and did not complete it again within a day. */
-  | 'SLOT_NOT_COMPLETE';
+  | 'SLOT_NOT_COMPLETE'
+  /** The slot's championship year took no change any more when the Re-settle ran, so its settled results stand (#4017). */
+  | 'YEAR_CLOSED';
 
 /** One contest on the slot, and what the Re-settle did with it (#3060). */
 export interface SlotResettleContestLine {
   contestName: string;
   leagueName: string;
-  /** Settled again; standing because its league closed that year; or not settled again. */
-  state: 'RESETTLED' | 'YEAR_CLOSED' | 'NOT_RESETTLED';
+  /** Settled again, or not. */
+  state: 'RESETTLED' | 'NOT_RESETTLED';
 }
 
 /**
@@ -694,7 +696,7 @@ export interface SlotResettledAutomaticallyEmailData {
   eventName: string;
   slotName: string;
   outcome: SlotResettleOutcome;
-  /** The contests covering the slot; empty when the slot's games never completed it again. */
+  /** The contests covering the slot; empty when the slot's games never completed it again, and when its championship year was over before any was settled again. */
   contests: SlotResettleContestLine[];
   eventAdminUrl: string;
 }
@@ -2562,7 +2564,6 @@ function renderEventStillDraftEmail(
 
 const CONTEST_STATE_WORDS: Readonly<Record<SlotResettleContestLine['state'], string>> = {
   RESETTLED: 'settled again',
-  YEAR_CLOSED: 'its league closed that year, so its results stand',
   NOT_RESETTLED: 'not settled again',
 };
 
@@ -2586,6 +2587,11 @@ function renderSlotResettledAutomaticallyEmail(
       subject: `Re-settle needs you: ${what}`,
       title: 'Automatic Re-settle waiting',
       intro: `A correction to ${what} started an automatic Re-settle, but the slot's games have not completed it again for a day, so nothing was settled again. Its findings stay open.`,
+    },
+    YEAR_CLOSED: {
+      subject: `Not re-settled: ${what}`,
+      title: 'Automatic Re-settle not made',
+      intro: `A result or a player's stats in ${what} changed after its contests settled, but its championship year closed before the slot could be settled again. The results its contests settled on stand.`,
     },
   }[data.outcome];
   const contestsTitle = 'Contests on the slot';

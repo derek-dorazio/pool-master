@@ -114,6 +114,8 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
     const loaded = await sportEvents.countParticipants(events.map((event) => event.id));
     return events.map((event) => ({
       id: event.id,
+      name: event.name,
+      weekName: event.weekName,
       status: event.status,
       startDate: event.startDate,
       sport: event.sport,
