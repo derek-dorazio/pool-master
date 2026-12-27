@@ -8,7 +8,6 @@ import {
   ScoringFamily,
   type FactSource,
   type SportEvent,
-  type SportEventRound,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import type { AdminOverrideKey, ContestReach, ContestStatus } from '@poolmaster/shared/domain';
@@ -67,7 +66,7 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
       findById: async (id) => (event && id === EVENT_ID ? { ...scoringEvent } as SportEvent : null),
       findHandEntryState: async () => ({ testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }),
     },
-    rounds: { findBySportEvent: async () => [1, 2].map((roundNumber) => ({ roundNumber }) as SportEventRound) },
+    rounds: { findIdByNumber: async (_sportEventId, roundNumber) => ([1, 2].includes(roundNumber) ? `round-${String(roundNumber)}` : null) },
     owners: { [ScoringFamily.HEAD_TO_HEAD]: owner, [ScoringFamily.STROKE_PLAY]: owner, [ScoringFamily.FINISH_POSITION]: null },
     contests: { countOnEvent },
     overrides: { standingOverridesOf: async (keys) => standing.filter((each) => keys.some((key) => key.subjectId === each.subjectId)) },

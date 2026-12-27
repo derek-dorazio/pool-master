@@ -51,6 +51,10 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
     findByBackgroundJobIds: (jobIds) => Promise.resolve(created
       .filter((row) => row.backgroundJobId !== null && jobIds.includes(row.backgroundJobId))
       .map((row) => ({ ...row, status: statusById.get(row.id) ?? row.status }))),
+    findSubmittedOfJob: (jobId, kind) => Promise.resolve(created.find((row) => row.backgroundJobId === jobId && row.kind === kind && (statusById.get(row.id) ?? row.status) === 'SUBMITTED') ?? null),
+    findInProgressOfJob: (jobId) => Promise.resolve(created
+      .filter((row) => row.backgroundJobId === jobId && (statusById.get(row.id) ?? row.status) === 'IN_PROGRESS')
+      .map((row) => ({ ...row, status: 'IN_PROGRESS' as const }))),
     failInterrupted: () => Promise.resolve([]),
     createWithJob: unused,
     findById: unused,
