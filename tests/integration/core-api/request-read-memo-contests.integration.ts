@@ -6,11 +6,13 @@ import {
   LeagueRole,
   ContestType,
   LockSource,
+  ParticipantType,
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
+  PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
   PrismaSquadMembershipRepository,
@@ -32,6 +34,7 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 
 // The request read memo over the contest, configuration, team membership, sport event and sport
 // league reads against Postgres (#1200): within one request each row is read once and shared, a
@@ -119,6 +122,32 @@ describe('request read memo over contests, teams and events (#1200)', () => {
 
     expect(batch.map((row) => row.id)).toEqual([event.id]);
     expect(point).toBe(batch[0]);
+  });
+
+  it('counts an event\'s field once per request, and counts it again after the request adds to or removes from the field', async () => {
+    const { event } = await seed();
+    const { sportEvents } = repos();
+    const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const golfer = await getPrisma().sportLeagueParticipant.create({
+      data: { sportLeagueId: event.sportLeagueId, name: `Memo Golfer ${randomUUID().slice(0, 6)}`, participantType: ParticipantType.INDIVIDUAL },
+    });
+    const count = async () => (await sportEvents.countParticipants([event.id])).get(event.id);
+
+    const { statements } = await recordStatements(() => runWithReadMemo(async () => {
+      expect(await count()).toBe(0);
+      expect(await count()).toBe(0);
+    }));
+    const counts = await runWithReadMemo(async () => {
+      const before = await count();
+      await asWriteRoute(() => field.createMany(event.id, [{ participantId: golfer.id }]));
+      const added = await count();
+      const row = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id } });
+      await asWriteRoute(() => field.delete(row.id));
+      return { before, added, removed: await count() };
+    });
+
+    expectAtMostStatements(statements, 1);
+    expect(counts).toEqual({ before: 0, added: 1, removed: 0 });
   });
 
   it('sees writes made earlier in the same request through the repositories', async () => {

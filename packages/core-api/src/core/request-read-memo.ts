@@ -207,6 +207,8 @@ export const ReadMemoKey = {
   sportEventSeatSeeds: 'sport-event:seat-seeds:',
   /** An event's field rows (#2371), by the event: under the event's prefix too; every field-row write forgets them. */
   sportEventFieldRows: 'sport-event:field-rows:',
+  /** How many rows an event's field has (#3986), by the event: under the event's prefix too; every field-row write forgets them. */
+  sportEventFieldCount: 'sport-event:field-count:',
   /** An event's FIELD Games' results, a golf round's or a race's (#2371), by the event: under the event's prefix too; every result write forgets them. */
   sportEventFieldResults: 'sport-event:field-results:',
   /** A week event's league and week number (#2314), by the event: under the event's prefix too; both are set once, so nothing forgets them sooner. */
