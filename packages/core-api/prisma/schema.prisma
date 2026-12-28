@@ -5539,7 +5539,7 @@ model SportEvent {
 /// (`SportEventRepository.createMany`) writes its events provider's id, under the league's provider
 /// mapping it read, when that id names this one event (a tournament, a race), and in the same unit of
 /// work our own event id at every provider a sync of the league reads that names our keys (#3288);
-/// the identity action (`ProviderDefinitionMappingRepository.addMissing`) writes our own id for events
+/// the identity action (`SportEventRepository.addMissingProviderIds`) writes our own id for events
 /// made before at each such provider; a provider switch's re-map writes the new provider's id. A test
 /// event a provider naming our keys loaded on its test slot has its row like any synced event (#3290).
 /// A test event's ids are written by its load alone: neither the create's our-keys rows nor the

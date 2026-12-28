@@ -833,6 +833,8 @@ export class InMemorySportEvents {
       countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
       countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
+      findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
+      findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
     };
   }
 
@@ -866,6 +868,8 @@ export class InMemorySportEvents {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
+      findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
+      addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
@@ -894,6 +898,10 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findPickTiming: unexercised('SportEventRepository.findPickTiming'),
       findLinks: unexercised('SportEventRepository.findLinks'),
+      findIdsOfSportLeague: unexercised('SportEventRepository.findIdsOfSportLeague'),
+      findIdsNamedByEventsProvider: unexercised('SportEventRepository.findIdsNamedByEventsProvider'),
+      findReadBy: unexercised('SportEventRepository.findReadBy'),
+      addMissingProviderIds: unexercised('SportEventRepository.addMissingProviderIds'),
       findSlotsNotOver: unexercised('SportEventRepository.findSlotsNotOver'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
@@ -1492,6 +1500,9 @@ export class InMemorySportEvents {
       // In memory a Provider is named by its code alone, which stands for its id.
       // In memory a side result has no id of its own: nothing here hangs an override on one.
       findSideResultId: unexercised('SportEventRoundMatchGameRepository.findSideResultId'),
+      findNamedAtProviderLeague: unexercised('SportEventRoundMatchGameRepository.findNamedAtProviderLeague'),
+      findIdsOfSportLeague: unexercised('SportEventRoundMatchGameRepository.findIdsOfSportLeague'),
+      addMissingProviderIds: unexercised('SportEventRoundMatchGameRepository.addMissingProviderIds'),
       // As the Prisma adapter answers them (#4035): the event's Games' ids at the provider, and the asked ids a Game of another event of its league holds.
       findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
         const games = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));

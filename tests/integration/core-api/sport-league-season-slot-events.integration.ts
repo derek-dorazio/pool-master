@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { SportLeagueSeasonListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -16,7 +16,6 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 
 beforeAll(() => setupIntegrationTests());
@@ -88,7 +87,7 @@ describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and
     await openFinding({ sportLeagueId: league.id, seasonSlotId: second, sportEventId: null, severity: ProviderSyncFindingSeverity.INFO });
     await openFinding({ sportLeagueId: other.id, seasonSlotId: otherSlot, sportEventId: null });
 
-    const counts = await new PrismaProviderSyncFindingRepository(getAppPrisma())
+    const counts = await integrationOwners().ingestion.providerSyncFindings
       .countOpenOfSeveritiesBySubject(league.id, [ProviderSyncFindingSeverity.ERROR, ProviderSyncFindingSeverity.WARNING]);
 
     expect([...counts.bySeasonSlot.entries()]).toEqual([[first, 2]]);

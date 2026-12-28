@@ -222,7 +222,7 @@ describe('PrismaSportLeagueSeasonRepository.writeScheduleState (#2644)', () => {
 });
 
 describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#2644)', () => {
-  it('reads the league\'s standing Season override named by its Season, leaving out another league\'s', async () => {
+  it('reads the league\'s standing Season override, which its places name by its Season, leaving out another league\'s', async () => {
     const { sportLeagueId, sportLeagueSeasonId, admin } = await seasonWithCup();
     const other = await seasonWithCup();
     const row = (seasonId: string) => ({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, sportLeagueSeasonId: seasonId, enteredByUserId: admin.user.id, enteredAt: new Date(), note: NOTE });
@@ -230,7 +230,8 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#
     await getPrisma().adminOverride.create({ data: row(other.sportLeagueSeasonId) });
     const { name } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { name: true } });
 
-    const standing = await integrationAdapters().adminOverrides.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SCHEDULE_STATE]);
+    const { adminOverrides, adminOverridePlaces } = integrationAdapters();
+    const standing = await adminOverridePlaces.named(await adminOverrides.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SCHEDULE_STATE]));
 
     expect(standing.map(({ id, named }) => ({ id, named }))).toEqual([{
       id: mine.id,

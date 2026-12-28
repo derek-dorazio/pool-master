@@ -14,6 +14,7 @@ import type {
   SeasonSlotWindowTarget,
   SeasonSlotStartTarget,
   SeasonSlotStartWrite,
+  SeasonSlotName,
   SeasonSlotWithEvent,
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
@@ -32,12 +33,14 @@ import type {
   NextSeasonFacts,
   SeasonProviderIdAdd,
   SeasonProviderIdAddOutcome,
+  SeasonNamedAtProvider,
+  SeasonProviderIdRow,
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
-import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
+import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT, syncingFrom } from './prisma-sync-provider';
 import { EventGrouping, SlotKind, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, type SportLeagueSeason, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
@@ -387,6 +390,20 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     };
   }
 
+  async findNamedAtProviderLeague(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<SeasonNamedAtProvider[]> {
+    return this.prisma.sportLeagueSeasonProviderMapping.findMany({
+      where: { providerSeasonId, sportLeagueProviderMapping: syncingFrom(providerLeagueId, kind) },
+      select: { sportLeagueId: true, sportLeagueSeasonId: true },
+      orderBy: { sportLeagueSeasonId: 'asc' },
+    });
+  }
+
+  async addMissingProviderIds(sportLeagueId: string, rows: readonly SeasonProviderIdRow[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const { count } = await this.prisma.sportLeagueSeasonProviderMapping.createMany({ data: rows.map((row) => ({ ...row, sportLeagueId })), skipDuplicates: true });
+    return count;
+  }
+
   async addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome> {
     try {
       const row = await mayFailOnConstraint(() => this.prisma.sportLeagueSeasonProviderMapping.create({ data: { ...input }, select: { id: true } }));
@@ -485,6 +502,22 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (seasonSlotIds.length === 0) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...seasonSlotIds] } }, select: SLOT_WITH_EVENT_SELECT });
     return rows.map(toSlotWithEvent);
+  }
+
+  async findSlotNames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotName>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: [...new Set(seasonSlotIds)] } },
+      select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.map(({ id, label, definition }) => [id, { name: label ?? definition.name, slotKind: definition.slotKind, weekNumber: definition.weekNumber }] as const));
+  }
+
+  async findSeasonNames(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (sportLeagueSeasonIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...new Set(sportLeagueSeasonIds)] } }, select: { id: true, name: true } });
+    return new Map(rows.map(({ id, name }) => [id, name] as const));
   }
 
   async createTestSlot(input: TestSeasonSlotCreate): Promise<TestSlotCreateResult> {

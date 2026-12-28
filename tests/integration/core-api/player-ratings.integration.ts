@@ -23,7 +23,7 @@ import {
   Sport,
   SportStat,
 } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository, PrismaPlayerRatingRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaPlayerRatingRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { syncLeagueTo } from '../../support/league-sync';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { jobDeferredUntilOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
@@ -45,10 +45,10 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
-import { asJobUnit, cleanupTestData, createTestUser, endJobAnswer, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationEventResults, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, viaRootAdminWriteRoute } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, endJobAnswer, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationEventResults, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, viaRootAdminWriteRoute, integrationOwners } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
@@ -410,7 +410,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const asked: string[][] = [];
   const leaseRenewals: number[] = [];
-  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())), currentStart: testCurrentJobStart });
+  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart });
   const deps: RatingBoxScoreBackfillDeps = {
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -420,7 +420,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
       findSeasonSpans: async () => [],
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } }, seasonLeadDays: 0 }) },
-    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+    jobHistory: integrationOwners().jobQueue.backgroundJobs,
     boxScores: boxScoresAnswering(async (_sportLeagueId, _sportEventId, gameIds) => {
       asked.push([...gameIds]);
       const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;

@@ -64,7 +64,7 @@ export type FieldScoringEvent = FieldScoringEventRead & {
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
-  readonly adminOverrides: AdminOverrideRepository;
+  readonly adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   readonly contests: ContestRepository;
   readonly fieldGames: FieldGameRepository;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;

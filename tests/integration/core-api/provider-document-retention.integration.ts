@@ -5,9 +5,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { ProviderDocumentRetention } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-document-retention';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 
 const NOW = new Date('2026-10-29T08:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -61,7 +60,7 @@ async function keptLabels(): Promise<string[]> {
   return rows.map((row) => labelOf.get(row.id) ?? row.id).sort();
 }
 
-const repository = () => new PrismaProviderDocumentRepository(getAppPrisma());
+const repository = () => integrationOwners().ingestion.providerDocuments;
 const purge = () => asWriteRoute(() => new ProviderDocumentRetention(repository()).purge(NOW));
 const SEASON: Scope = { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: '2026' };
 const ROUND: Scope = { syncKind: ProviderSyncKind.SCORES, eventReadId: 'round-1' };

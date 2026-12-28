@@ -7,11 +7,10 @@
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { bracketFromSeats, CompetitionFieldSource, LeaguePhase, ProviderCode, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport, type ProviderLeagueWithProvider } from '@poolmaster/shared/domain';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
-import { asRootAdminRequest, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asRootAdminRequest, cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { okBody } from '../list-route-seeds';
 import { selectSyncProvider } from '../../support/league-sync';
 
@@ -282,7 +281,7 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
     try {
       const group = await prisma.sportLeagueCompetitionSeedGroup.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueCompetitionId: other.id, code: 'GROUP_Q', name: 'Group Q', description: 'The other competition\'s group.', orderIndex: 1, namedPerSeason: false }, select: { id: true } });
       await prisma.sportLeagueCompetitionSeedGroupProviderMapping.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueCompetitionId: other.id, seedGroupId: group.id, sportLeagueProviderMappingId: mapping.id, providerValue: 'Q' } });
-      const raise = (sportLeagueCompetitionId: string, providerValue: string) => new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{
+      const raise = (sportLeagueCompetitionId: string, providerValue: string) => integrationOwners().ingestion.providerSyncFindings.raise([{
         kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: WORLD_CUP, sportEventId: null, providerId: mapping.providerLeague.providerId,
         providerValue, providerValueName: null, sportLeagueCompetitionId,
       }], new Date('2026-06-01T00:00:00.000Z'));

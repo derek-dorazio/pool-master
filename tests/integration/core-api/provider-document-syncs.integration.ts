@@ -7,8 +7,6 @@ import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStat
 import { SportLeagueParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSportEventResponse, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
-import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { syncMayWrite } from '../../../packages/core-api/src/adapters/prisma-synced-event';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
@@ -42,6 +40,7 @@ import {
   withoutJsonBodyHeaders,
   teardownIntegrationTests,
   eachCallAsWriteRoute,
+  integrationOwners, sportIdOf,
 } from '../helpers';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
@@ -67,7 +66,7 @@ const providerIds: string[] = [];
 beforeAll(async () => {
   await setupIntegrationTests();
   // The adapters the app's start builds with no secret set: those whose reads return loaded documents.
-  for (const provider of buildProviderAdapters(new PrismaProviderDocumentRepository(getAppPrisma()), {})) getProviderRegistry().register(provider);
+  for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, {})) getProviderRegistry().register(provider);
 });
 afterEach(async () => {
   const prisma = getPrisma();
@@ -1306,12 +1305,12 @@ describe('a provider and a provider league written after the app started (#3383)
   it('are served at once, with no restart and nothing read again on a timer: the league is offered for sync, sync turns on with it, its loaded document is taken and the job that names the new provider makes the event', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
-    const rows = eachCallAsWriteRoute(new PrismaProviderSettingsRepository(getAppPrisma()), ['createIfMissing', 'createLeague']);
+    const rows = eachCallAsWriteRoute(integrationOwners().ingestion.providerSettings, ['createIfMissing', 'createLeague']);
     // Written by the repository alone, as another task's save reaches this one: only the database has the rows.
     const provider = await rows.createIfMissing({ code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, hasPlayerStats: true });
     providerIds.push(provider.id);
     const code = `late-${randomUUID().slice(0, 12)}`;
-    const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sportId: await sportIdOf(Sport.GOLF), quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
     if (providerLeague === 'CODE_TAKEN') throw new Error('The test league was not made');
     providerLeagueIds.push(providerLeague.id);
     const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Late ${randomUUID()}`, seasonHolds: seasonHolds() });

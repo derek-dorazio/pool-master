@@ -107,7 +107,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // it, and one an API-only task queued is found by its poll.
   const backgroundJobRunner = new BackgroundJobRunner({ now: systemClock,
     starts: jobStarts,
-    jobs: adapters.backgroundJobs,
+    jobs: owners.jobQueue.backgroundJobs,
     unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
@@ -116,7 +116,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
-  registerProviderAdapters(registry, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+  registerProviderAdapters(registry, owners.ingestion.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
@@ -138,9 +138,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     appSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
     // No task starts where a test data provider row exists and the environment allows no test data (#3282).
-    requireNoTestDataProvider(await adapters.providerSettings.findByCode(ProviderCode.TEST_DATA), process.env, app.log);
+    requireNoTestDataProvider(await owners.ingestion.providerSettings.findRowByCode(ProviderCode.TEST_DATA), process.env, app.log);
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
-    requireEnabledProvidersBuilt(registry, await adapters.providerSettings.findEnabled(), process.env, app.log);
+    requireEnabledProvidersBuilt(registry, await owners.ingestion.providerSettings.findEnabled(), process.env, app.log);
     // No task starts on a platform with no root admin unless it is given the first one to make (#3293).
     await jobUnitOfWork.run(() => authService.makeFirstRootAdmin(readFirstRootAdmin(process.env)));
     await providerWebhooks.warnFlagsWithoutSecret(app.log);

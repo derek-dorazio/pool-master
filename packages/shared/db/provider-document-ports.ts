@@ -35,24 +35,6 @@ export interface StoredProviderDocument {
   loadedAt: Date;
 }
 
-/** One of our Seasons a Season-scoped document is for: a league syncing from the provider league. */
-export interface ProviderDocumentSeasonTarget {
-  sportLeagueId: string;
-  sportLeagueSeasonId: string;
-}
-
-/** One of our events an event-scoped document is for. */
-export interface ProviderDocumentEventTarget {
-  sportLeagueId: string;
-  sportEventId: string;
-}
-
-/** One of our Games a box score or game scores document names, with its event and the id it is named by. */
-export interface ProviderDocumentGameTarget extends ProviderDocumentEventTarget {
-  sportEventRoundMatchGameId: string;
-  providerGameId: string;
-}
-
 /** A document scope at one provider league. */
 export interface ProviderDocumentScopeAt {
   providerLeagueId: string;
@@ -110,24 +92,4 @@ export interface ProviderDocumentRepository {
    * Syncs row's offer of a download is decided by. One read, however many scopes; none asked, none read.
    */
   findLoadedScopes(scopes: readonly ProviderDocumentScopeAt[]): Promise<ProviderDocumentScopeAt[]>;
-  /**
-   * The Seasons the provider league names `providerSeasonId`, of leagues whose sync of `kind`
-   * reads a mapping to it (#3288): what a Season-scoped document's load syncs. Empty when no syncing league has
-   * that Season id.
-   */
-  findSeasonTargets(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]>;
-  /**
-   * The events read by `eventReadId` at the provider league, of leagues whose sync of `kind` reads
-   * a mapping to it (#3288): the event the provider league names by that id, and every event of a Season
-   * it names by that id that has no id of its own there (an event found by its Season slots is
-   * read by its Season's id, `feedEventIdOf`). No test event. Empty when the events sync has made
-   * none. Bounded by one Season's events.
-   */
-  findEventTargets(providerLeagueId: string, kind: ProviderSyncKind, eventReadId: string): Promise<ProviderDocumentEventTarget[]>;
-  /**
-   * The Games the provider league names by these ids, of leagues whose sync of `kind` reads a
-   * mapping to it (#3288), each with its event: what a box score or game scores document's load syncs.
-   * A moved Game's place is its newer one's.
-   */
-  findGameTargets(providerLeagueId: string, kind: typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]>;
 }

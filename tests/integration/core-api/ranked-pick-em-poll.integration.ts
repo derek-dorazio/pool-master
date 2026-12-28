@@ -9,7 +9,6 @@ import {
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
-import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
@@ -178,7 +177,7 @@ describe('PrismaSportLeagueSeasonRepository.findEventsProviderLeagueIdOfSeason',
 describe('PrismaProviderSettingsRepository.findPollRankCounts', () => {
   it('reads the poll size of each provider league that sends a poll, and leaves out a feed that sends none, a provider league that does not exist and one not asked about', async () => {
     const nfl = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'nfl' }, select: { id: true } });
-    const providers = new PrismaProviderSettingsRepository(getAppPrisma());
+    const providers = integrationOwners().ingestion.providerSettings;
 
     expect(await providers.findPollRankCounts([NCAAF_PROVIDER_LEAGUE_ID, nfl.id, randomUUID()])).toEqual(new Map([[NCAAF_PROVIDER_LEAGUE_ID, 25]]));
     expect(await providers.findPollRankCounts([nfl.id])).toEqual(new Map());
