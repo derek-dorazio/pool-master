@@ -101,10 +101,9 @@ export interface GamePickScoring {
 /**
  * The team a completed game's result says covered its spread (#720); null for a push, and for a
  * game without both scores and a spread to measure them by. The winner of a game ended early (#825).
- * Undefined for a game still to be decided.
+ * Its one caller asks only of a completed game.
  */
-function coverOf(game: SportEventRoundMatchResults): string | null | undefined {
-  if (game.status !== MatchStatus.COMPLETED) return undefined;
+function coverOf(game: SportEventRoundMatchResults): string | null {
   const winner = winnerParticipantId(game);
   if (game.ending !== MatchEnding.PLAYED && winner !== null) return winner;
   const spread = matchSpread(game);

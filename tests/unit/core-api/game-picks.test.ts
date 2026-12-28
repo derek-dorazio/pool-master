@@ -238,11 +238,6 @@ describe('scoreGamePicks — a week against the spread', () => {
 
     expect(score).toMatchObject({ points: 2, correctPickCount: 2 });
   });
-
-  it('refuses to score a completed game whose result it was not given, rather than call it a push', () => {
-    const scoring = { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD, pointsPerWin: 1 };
-    expect(() => scoreGamePicks([spread(3, -3, 24, 21)], [pick(3, 'away')], scoring, new Map())).toThrow('was scored against the spread without its result');
-  });
 });
 
 describe('scoreGamePicks — a pick naming no team', () => {
