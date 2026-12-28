@@ -1207,9 +1207,9 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 27, 20)] });
-    const sportEvents = context.world.sportEventRepo();
-    jest.spyOn(sportEvents, 'findById').mockResolvedValue(null);
-    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+    const { gameResults, ...gameReaders } = context.games.gameReaders();
+    jest.spyOn(gameResults, 'gameResult').mockResolvedValue(null);
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), ...gameReaders, gameResults, contests: context.world.contestRepo(), squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
     await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
