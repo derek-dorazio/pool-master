@@ -3,7 +3,6 @@ import { SlotKind } from '@poolmaster/contract';
 import type {
   ContestDto,
   LeagueContextResponse,
-  SportEventRoundMatchDto,
   SportEventRoundMatchGameDto,
   SquaresBoardResponse,
 } from '@/lib/api';
@@ -31,9 +30,9 @@ export function squaresContestFixture(overrides: Partial<ContestDto> = {}): Cont
   });
 }
 
-/** One game of the event as the contract carries it: the Chiefs on side 1, the Eagles on side 2. */
-export function squaresGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchDto {
-  return homeAwayMatchFixture({
+/** The one Game a board is played on: Game 1 of the Super Bowl, the Chiefs on side 1 and the Eagles on side 2. */
+export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchGameDto {
+  const [game] = homeAwayMatchFixture({
     id: 'game-1',
     sportEventId: 'event-1',
     roundNumber: 4,
@@ -44,13 +43,7 @@ export function squaresGameFixture(overrides: HomeAwayMatchFixture = {}): SportE
     isNeutralSite: true,
     scheduledDate: SQUARES_KICKOFF,
     ...overrides,
-  });
-}
-
-/** The one Game a board is played on: `squaresGameFixture`'s Game 1. */
-export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchGameDto {
-  const game = squaresGameFixture(overrides).games.find((candidate) => candidate.gameNumber === 1);
-  if (game === undefined) throw new Error('The squares match fixture has no Game 1.');
+  }).games;
   return game;
 }
 
