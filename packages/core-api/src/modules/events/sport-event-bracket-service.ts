@@ -38,6 +38,7 @@ import type {
   HeldBracket,
   SlotTiebreakerRepository,
   ScopeLocks,
+  SportEventPlay,
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
@@ -57,8 +58,8 @@ import {
   playsKnockoutRounds,
   type ProviderCode,
   SlotPairing,
-  type SportEvent,
   type SportEventParticipant,
+  type SportEvent,
   type SportEventRound,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchScheduledGame,
@@ -253,7 +254,7 @@ function gameOneOf(match: ReloadedMatch): ReloadedMatch['games'][number] {
 export interface SportEventBracketServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findPlay' | 'findSyncDetail'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
   /** Every write of the bracket, and the reads being retired (#3964). */
@@ -344,7 +345,7 @@ export class SportEventBracketService {
     const held = await this.heldOf(sportEventId, load, stored);
     const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
     const writes = this.bracketWrite(load, lockRule, held.idOf);
-    const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
+    const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(sportEventId, load, lockRule.timeZone));
     await this.deps.matches.replaceBracket(sportEventId, writes, followUps.jobs, held.bracket);
     followUps.queued();
     await this.resultsChanged(sportEventId);
@@ -446,7 +447,7 @@ export class SportEventBracketService {
     // New matches only: every one takes a new id.
     const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
     const writes = this.bracketWrite(load, lockRule, () => undefined);
-    const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
+    const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(sportEventId, load, lockRule.timeZone));
     await this.deps.matches.addMatches(sportEventId, writes, followUps.jobs);
     followUps.queued();
     await this.resultsChanged(sportEventId);
@@ -741,7 +742,7 @@ export class SportEventBracketService {
   }
 
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */
-  private async reseeds(event: SportEvent): Promise<boolean> {
+  private async reseeds(event: SportEventPlay): Promise<boolean> {
     return reseedsOf(await this.deps.rounds.findBySportEvent(event.id));
   }
 
@@ -750,7 +751,7 @@ export class SportEventBracketService {
    * spread when it took the week and never checks again, so a cleared spread would score every
    * pick on the game as a push. 422 MATCH_SPREAD_REQUIRED.
    */
-  private assertSpreadKept(event: SportEvent, match: SportEventRoundMatchResults, spread: number | null | undefined): void {
+  private assertSpreadKept(event: SportEventPlay, match: SportEventRoundMatchResults, spread: number | null | undefined): void {
     if (spread === null) {
       this.deps.logger?.warn({ sportEventId: event.id, ...matchPlaceOf(match) }, 'Refused clearing a released game\'s spread');
       throw new SportEventError(
@@ -765,7 +766,7 @@ export class SportEventBracketService {
    * A released game's spread is corrected only while nobody has picked the game (#720, design
    * Q5.9): a correction then changes no pick already made. 409 MATCH_SPREAD_LOCKED after that.
    */
-  private async assertSpreadUnpicked(event: SportEvent, match: SportEventRoundMatchResults): Promise<void> {
+  private async assertSpreadUnpicked(event: SportEventPlay, match: SportEventRoundMatchResults): Promise<void> {
     if (await this.deps.predictions.hasAnyOnMatch(match.id)) {
       this.deps.logger?.warn({ sportEventId: event.id, ...matchPlaceOf(match) }, 'Refused a spread change on a game that has picks');
       throw new SportEventError(
@@ -777,7 +778,7 @@ export class SportEventBracketService {
   }
 
   /** Pairings are the admin's until release, as tiers and prices are. */
-  private assertPairingsEditable(event: SportEvent): void {
+  private assertPairingsEditable(event: SportEventPlay): void {
     if (event.status !== SportEventStatus.DRAFT) {
       this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a bracket change on a released sport event');
       throw new SportEventError(
@@ -811,20 +812,21 @@ export class SportEventBracketService {
    * sync, when some match it writes kicks off past the window (`isGamePastScoresWindow`) and the
    * event takes scores (`eventTakesScores`). An event with no scores provider says nothing.
    */
-  private async placedPastScoresWindow(event: SportEvent, load: FeedBracketLoad, timeZone: string): Promise<JobsForWrite> {
-    const scoresProvider = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.SCORES);
+  private async placedPastScoresWindow(sportEventId: string, load: FeedBracketLoad, timeZone: string): Promise<JobsForWrite> {
     const now = this.deps.now();
-    if (scoresProvider === undefined || !eventTakesScores(event, now)) return NO_JOBS_FOR_WRITE;
     const placedLate = load.matches.some((match) => {
       const kickoff = kickoffOfInput(match);
       return kickoff !== null && isGamePastScoresWindow(kickoff, timeZone, now);
     });
     if (!placedLate) return NO_JOBS_FOR_WRITE;
-    return this.deps.domainEvents.collect({ type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId: event.id, scoresSyncStart: scoresProvider.syncStart });
+    const event = await this.deps.sportEvents.findSyncDetail(sportEventId);
+    const scoresProvider = event?.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.SCORES);
+    if (event === null || scoresProvider === undefined || !eventTakesScores(event, now)) return NO_JOBS_FOR_WRITE;
+    return this.deps.domainEvents.collect({ type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId, scoresSyncStart: scoresProvider.syncStart });
   }
 
-  private async requireBracketEvent(sportEventId: string): Promise<SportEvent> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+  private async requireBracketEvent(sportEventId: string): Promise<SportEventPlay> {
+    const event = await this.deps.sportEvents.findPlay(sportEventId);
     if (!event) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }

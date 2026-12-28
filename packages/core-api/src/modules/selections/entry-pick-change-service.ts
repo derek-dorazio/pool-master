@@ -38,7 +38,7 @@ import {
   type RosterContestType,
 } from '@poolmaster/shared/domain';
 import {
-  type SportEventPickTiming,
+  type SportEventRow,
   rosterPickPoolOf,
   type RosterPickPool,
   type ContestConfigurationRepository,
@@ -88,7 +88,7 @@ export interface EntryPickChangeServiceDeps {
   /** Whether the actor has a seat on that entry's squad, never every squad's memberships. */
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser'>;
   /** The one event the field row belongs to: its start times close its pick changes. */
-  sportEvents: Pick<SportEventRepository, 'findPickTiming'>;
+  sportEvents: Pick<SportEventRepository, 'findRowById'>;
   /** The field row picked: which event it is in, and nothing more (its status and values are on the sheet). */
   field: Pick<SportEventParticipantRepository, 'findSportEventIdOf'>;
   /**
@@ -121,7 +121,7 @@ interface PickChange {
   /** Which table holds the entry's picks (`rosterPickPoolOf`, #3075). */
   pool: RosterPickPool;
   /** The event the field row is in, and the only event the change touches (#713), as far as its window check reads it. */
-  sportEvent: SportEventPickTiming;
+  sportEvent: SportEventRow;
   /** The covered slot whose entry rows hold the entry's status (`entryOnlySlotOf`, #2016). */
   entrySlotId: string;
   configuration: ContestConfiguration | null;
@@ -273,7 +273,7 @@ export class EntryPickChangeService {
     // reads the contest's current event and is refused below.
     const coveredRowEventId = rowEventId !== null && contest.sportEventIds.includes(rowEventId) ? rowEventId : undefined;
     const sportEventId = roomEventIdOf(contest, { requestedSportEventId: coveredRowEventId, now });
-    const sportEvent = sportEventId === undefined ? undefined : await this.deps.sportEvents.findPickTiming(sportEventId);
+    const sportEvent = sportEventId === undefined ? undefined : await this.deps.sportEvents.findRowById(sportEventId);
     const entrySlotId = entryOnlySlotOf(contest);
     if (!sportEvent || entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
 

@@ -4,13 +4,13 @@
  * built with this alone. The events module's own screens read through `SportEventParticipantService`.
  */
 
-import type { BracketTeam, FieldReadEvent, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository } from '@poolmaster/shared/db';
-import { eventPlaysField, type SportEvent } from '@poolmaster/shared/domain';
+import type { BracketTeam, FieldReadEvent, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventWithMatchFormats } from '@poolmaster/shared/db';
+import { eventPlaysField, } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByKey } from '../../core/batched-read';
 import { SportEventError } from './errors';
 
 /** The event as a field read takes it (#2227): whether it plays FIELD is read from its slot definitions. */
-export function fieldReadEventOf(event: Pick<SportEvent, 'id' | 'sportLeagueId' | 'slotDefinitions'>): FieldReadEvent {
+export function fieldReadEventOf(event: SportEventWithMatchFormats): FieldReadEvent {
   return { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: eventPlaysField(event) };
 }
 
@@ -71,7 +71,7 @@ export interface LeaderboardFieldReads extends SettlementFieldReads {
 }
 
 export interface EventFieldReaderDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findWithMatchFormats' | 'findAllWithMatchFormats'>;
   field: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
 }
 
@@ -127,7 +127,7 @@ export class EventFieldReader implements LeaderboardFieldReads {
   /** One read of the rows of every event asked for together, with their events; 404 EVENT_NOT_FOUND when one is unknown. */
   private batchedByEvent<Row extends { entry: { sportEventId: string } }>(readRows: (events: readonly FieldReadEvent[]) => Promise<Row[]>): BatchedRead<string, Row[]> {
     return new BatchedRead(async (sportEventIds) => {
-      const events = new Map((await this.deps.sportEvents.findByIds([...new Set(sportEventIds)])).map((event) => [event.id, event]));
+      const events = new Map((await this.deps.sportEvents.findAllWithMatchFormats([...new Set(sportEventIds)])).map((event) => [event.id, event]));
       const missing = sportEventIds.find((sportEventId) => !events.has(sportEventId));
       if (missing !== undefined) throw eventNotFound(missing);
       const rows = await readRows([...events.values()].map(fieldReadEventOf));
@@ -136,7 +136,7 @@ export class EventFieldReader implements LeaderboardFieldReads {
   }
 
   private async eventToRead(sportEventId: string): Promise<FieldReadEvent> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findWithMatchFormats(sportEventId);
     if (!event) throw eventNotFound(sportEventId);
     return fieldReadEventOf(event);
   }

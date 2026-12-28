@@ -73,7 +73,7 @@ export interface ResolvedProviderDocumentScope {
 export interface ProviderDocumentScopesDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
+  sportEvents: Pick<SportEventRepository, 'findSyncDetail' | 'findFeedScope'>;
   documents: Pick<ProviderDocumentRepository, 'findLoadedScopes'>;
 }
 
@@ -131,7 +131,7 @@ export class ProviderDocumentScopes {
     if (sportEventId === null) {
       throw new ProviderDocumentReadError(`A ${syncKind} document covers one event, and none was named.`, 'PROVIDER_DOCUMENT_EVENT_REQUIRED');
     }
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findSyncDetail(sportEventId);
     if (event === null || event.sportLeagueId !== league.id) {
       throw new ProviderDocumentReadError(`Sport event ${sportEventId} was not found in ${league.name}.`, 'SPORT_EVENT_NOT_FOUND');
     }

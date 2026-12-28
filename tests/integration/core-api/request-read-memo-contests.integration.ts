@@ -84,7 +84,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { contests, squadMemberships, sportEvents, sportLeagues } = repos();
 
     const read = () => runWithReadMemo(async () => {
-      const firstEvent = expectDefined(await sportEvents.findById(event.id));
+      const firstEvent = expectDefined(await sportEvents.findContestEvent(event.id));
       const first = {
         contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
@@ -94,7 +94,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       const again = {
         contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
-        event: await sportEvents.findById(event.id),
+        event: await sportEvents.findContestEvent(event.id),
         sportLeague: await sportLeagues.findById(firstEvent.sportLeagueId),
       };
       return { first, again };
@@ -116,8 +116,8 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { sportEvents } = repos();
 
     const { batch, point } = await runWithReadMemo(async () => {
-      const batch = await sportEvents.findByIds([event.id, randomUUID()]);
-      return { batch, point: await sportEvents.findById(event.id) };
+      const batch = await sportEvents.findContestEvents([event.id, randomUUID()]);
+      return { batch, point: await sportEvents.findContestEvent(event.id) };
     });
 
     expect(batch.map((row) => row.id)).toEqual([event.id]);
@@ -156,7 +156,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const renamed = `Renamed Open ${randomUUID().slice(0, 4)}`;
 
     const after = await runWithReadMemo(async () => {
-      const before = expectDefined(await sportEvents.findById(event.id));
+      const before = expectDefined(await sportEvents.findContestEvent(event.id));
       await contests.findWithDrawById(contest.id);
       await sportLeagues.findById(before.sportLeagueId);
       await asWriteRoute(() => contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() }));
@@ -164,7 +164,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       await asWriteRoute(() => sportLeagues.setActive(before.sportLeagueId, false));
       return {
         contest: await contests.findWithDrawById(contest.id),
-        event: await sportEvents.findById(event.id),
+        event: await sportEvents.findContestEvent(event.id),
         sportLeague: await sportLeagues.findById(before.sportLeagueId),
       };
     });

@@ -35,7 +35,6 @@ import { AdminOverrideLockScope, type ProviderCode,
   ParticipantStandingStatus,
   rankSortedScores,
   scoreRankOf,
-  type SportEvent,
   type SportEventRound,
   SyncWriteSubject,
   type AdminOverrideSyncEffect,
@@ -127,7 +126,7 @@ export interface GolfRoundScorePatch {
 
 export interface StrokePlayResultServiceDeps {
   /** The event its scoring family is checked on. */
-  events: Pick<SportEventRepository, 'findById'>;
+  events: Pick<SportEventRepository, 'findScoringFamily'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
   mappings: SportLeagueParticipantProviderMappingRepository;
@@ -585,7 +584,7 @@ export class StrokePlayResultService {
     // The results step gives the event its new results version (#3113), which its boards read;
     // the place as it stands, written again, changes no result and the event keeps its version.
     const moved = standing.position !== (place?.position ?? null) || standing.displayPosition !== (place?.displayPosition ?? null);
-    await this.deps.derivations.afterWrite([sportEventId], [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
+    await this.deps.derivations.afterWrite([sportEventId], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
   }
 
   /**
@@ -633,7 +632,7 @@ export class StrokePlayResultService {
       missedCut: patch.missedCut ?? null,
       completedAt: patch.completedAt ? new Date(patch.completedAt) : null,
     }], { direct: { source, at: this.deps.now() }, settled: read?.settled ?? null });
-    await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
+    await this.deps.derivations.afterWrite([sportEventId], wrote, results);
     const written = sideResults.find((each) => each.sportEventParticipantId === sportEventParticipantId && each.roundNumber === roundNumber);
     return { sideResultId: written?.sideResultId ?? null };
   }
@@ -665,7 +664,7 @@ export class StrokePlayResultService {
       missedCut: null,
       completedAt: null,
     }], { direct: { source, at: when } });
-    await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
+    await this.deps.derivations.afterWrite([sportEventId], wrote, results);
   }
 
   /**
@@ -721,7 +720,7 @@ export class StrokePlayResultService {
 
   private async writeRoundStatus(sportEventId: string, roundNumber: number, status: MatchStatus, source: FactSource, at: Date): Promise<void> {
     const { wrote, results } = await this.writeRounds(sportEventId, [], { roundStatus: { roundNumber, status }, direct: { source, at } });
-    await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
+    await this.deps.derivations.afterWrite([sportEventId], wrote, results);
   }
 
   /** The event's round of this number; an admin cannot score a round the event does not have (#375). */
@@ -738,8 +737,8 @@ export class StrokePlayResultService {
    * handler has already answered 404 for that. A root admin's entry asks it first, before it
    * reads or locks anything for a round (#3284).
    */
-  async requireGolfScoredEvent(sportEventId: string): Promise<SportEvent | null> {
-    const event = await this.deps.events.findById(sportEventId);
+  async requireGolfScoredEvent(sportEventId: string): Promise<void> {
+    const event = await this.deps.events.findScoringFamily(sportEventId);
     if (event && !this.deps.storesGolfRoundScores(event)) {
       this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused golf round scores for an event whose scoring family does not keep them');
       throw new StrokePlayResultError(
@@ -748,7 +747,6 @@ export class StrokePlayResultService {
         422,
       );
     }
-    return event;
   }
 }
 

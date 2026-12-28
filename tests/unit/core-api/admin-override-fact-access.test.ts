@@ -44,6 +44,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { buildParticipant, buildProviderMapping, buildSportLeague } from '../../factories';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
+import { sportEventPlayOf } from '../../support/sport-event-reads';
 
 // Where each fact a root admin may override lives, on a Game (#3281) or an Event Field row (#3286): read from its owner's rows, and
 // written through the fact's own owner writer, the one the admin's entry uses.
@@ -131,7 +132,7 @@ function setup() {
   const findByIds = jest.fn(async (ids: readonly string[]) => fieldRows.filter((row) => ids.includes(row.id)));
   const writeNumberValue = jest.fn(async () => undefined);
   const writeStatus = jest.fn(async () => undefined);
-  const event = new InMemorySportEvents().addEvent({ id: EVENT_ID });
+  const event = sportEventPlayOf(new InMemorySportEvents().addEvent({ id: EVENT_ID }));
   const requireEvent = jest.fn(async (_sportEventId: string) => event);
   // Season season-1 is stated complete; any other Season is unstated.
   const findScheduleStates = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, id === 'season-1' ? SeasonScheduleState.COMPLETE : null] as const)));
@@ -188,7 +189,7 @@ function setup() {
     seasonSchedule: { writeByAdmin },
     participants: { findByIds: findParticipants },
     participantFacts: { writeFacts },
-    events: { findByIds: findEvents },
+    events: { findRowsByIds: findEvents, findScoringFamily: async (id) => (id === ownEvent.id ? ownEvent : null) },
     eventFacts: { writeFacts: writeEventFacts },
     leagueEventsSync: { seasonSyncOf },
     jobs: { enqueueAll },

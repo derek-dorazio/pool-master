@@ -30,6 +30,7 @@ import {
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 
 // Selection use cases, played through SelectionService against a small stateful world.
 //
@@ -231,7 +232,7 @@ function buildWorld(options: WorldOptions = {}) {
     return { picksChanged, status: next, submittedAt: next === ContestEntryStatus.SUBMITTED ? at : null, statusChanged: true };
   };
   const deps = {
-    sportEvents: { findByIds: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
+    sportEvents: { findContestEvents: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
     seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,
     contests: fakeContestRepo({ findWithSportById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
@@ -303,7 +304,7 @@ function buildWorld(options: WorldOptions = {}) {
     entries: { findById: async (id: string) => entries.find((row) => row.id === id) ?? null },
     squadMemberships: { findBySquadAndUser: async (squadId: string, userId: string) =>
       squadMemberships.find((m) => m.squadId === squadId && m.userId === userId) ?? null },
-    sportEvents: { findPickTiming: async (id: string) => (id === EVENT_ID ? { id, status: sportEvent.status, startDate: sportEvent.startDate } : null) },
+    sportEvents: { findRowById: async (id: string) => (id === EVENT_ID ? sportEventRowOf(sportEvent) : null) },
     field: { findSportEventIdOf: async (id: string) => fieldRowById.get(id)?.sportEventId ?? null },
     tiers: fakePickSheet({
       rows: () => field.map((row) => {

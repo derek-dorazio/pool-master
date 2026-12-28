@@ -133,7 +133,7 @@ export interface PredictionServiceDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findMovedToSlots'>;
   /** The games of a survivor contest's other open weeks (#4052): who won decides a week, so no score is read. */
   eventGames: Pick<EventGamesReads, 'slotShapes'>;
@@ -1102,7 +1102,7 @@ export class PredictionService {
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
 
     const [sportEvents, configuration, matches, predictions, memberships, field, fedPlaces] = await Promise.all([
-      this.deps.sportEvents.findByIds([sportEventId]),
+      this.deps.sportEvents.findContestEvents([sportEventId]),
       this.deps.configurations.findByContest(contestId),
       this.deps.matches.findBySportEvent(sportEventId),
       this.deps.predictions.findByEntryAndEvent(entryId, sportEventId),
@@ -1353,7 +1353,7 @@ export class PredictionService {
    * or a trial pick on a game the setup does not pick.
    */
   async previewGames(input: PreviewGamesInput): Promise<GamesPreview> {
-    const sportEvent = (await this.deps.sportEvents.findByIds([input.sportEventId])).at(0);
+    const sportEvent = (await this.deps.sportEvents.findContestEvents([input.sportEventId])).at(0);
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const [matches, field, fedPlaces, polls] = await Promise.all([

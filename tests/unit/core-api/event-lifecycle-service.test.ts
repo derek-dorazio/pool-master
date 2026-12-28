@@ -277,8 +277,8 @@ describe('EventLifecycleService release guard (#431)', () => {
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT });
     const repo = store.sportEventRepo();
-    const held = structuredClone(expectDefined(await repo.findById('sport-event-1')));
-    const findById = jest.spyOn(repo, 'findById');
+    const held = structuredClone(expectDefined(await repo.findRowById('sport-event-1')));
+    const findById = jest.spyOn(repo, 'findRowById');
     const service = lifecycleService(contestDeps(), repo, fakeLogger());
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
@@ -298,8 +298,8 @@ describe('EventLifecycleService release guard (#431)', () => {
     const jobs = startedJobs();
     // The other release lands between this one's read and its write; the read is a copy, as a
     // database read is, so the release still sees the draft it read.
-    const findById = repo.findById.bind(repo);
-    jest.spyOn(repo, 'findById').mockImplementationOnce(async (id) => {
+    const findById = repo.findRowById.bind(repo);
+    jest.spyOn(repo, 'findRowById').mockImplementationOnce(async (id) => {
       const seen = structuredClone(await findById(id));
       await repo.moveStatus([id], { from: [SportEventStatus.DRAFT], to: SportEventStatus.SCHEDULED });
       return seen;
@@ -458,8 +458,8 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
     const repo = store.sportEventRepo();
     const jobs = startedJobs();
     // The other caller's move lands between this one's read and its write.
-    const findById = repo.findById.bind(repo);
-    jest.spyOn(repo, 'findById').mockImplementationOnce(async (id) => {
+    const findById = repo.findRowById.bind(repo);
+    jest.spyOn(repo, 'findRowById').mockImplementationOnce(async (id) => {
       const seen = await findById(id);
       await repo.moveStatus([id], { from: [SportEventStatus.IN_PROGRESS], to: SportEventStatus.COMPLETED });
       return seen;
@@ -1148,8 +1148,8 @@ describe('EventLifecycleService — leaderboards (#1466, #3114)', () => {
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', status: SportEventStatus.SCHEDULED });
     const repo = store.sportEventRepo();
-    const findById = repo.findById.bind(repo);
-    jest.spyOn(repo, 'findById').mockImplementationOnce(async (id) => {
+    const findById = repo.findRowById.bind(repo);
+    jest.spyOn(repo, 'findRowById').mockImplementationOnce(async (id) => {
       const seen = await findById(id);
       await repo.moveStatus([id], { from: [SportEventStatus.SCHEDULED], to: SportEventStatus.IN_PROGRESS });
       return seen;

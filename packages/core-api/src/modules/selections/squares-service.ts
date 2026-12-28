@@ -81,7 +81,7 @@ export interface SquaresServiceDeps {
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findByGameId'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
@@ -351,7 +351,7 @@ export class SquaresService {
     const sportEventId = contest.sportEventIds.at(0);
     const [configuration, sportEvent, matched, entries, squares, draw] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
-      sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findById(sportEventId),
+      sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findContestEvent(sportEventId),
       // The grid's one Game and its match, not its event's every match (#1201, #2019).
       contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.matches.findByGameId(contest.squaresGame.sportEventRoundMatchGameId),
       this.deps.entries.findByContestWithSquad(contestId),

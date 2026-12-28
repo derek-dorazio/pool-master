@@ -27,7 +27,6 @@ import {
   SportEventStatus,
   SurvivorWeekOutcome,
   type Contest,
-  type SportEvent,
   type SportEventRound,
   type SportEventRoundMatchResults,
   firstCoveredSlotOfEvent,
@@ -55,6 +54,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { buildCoveredSlot, buildSportLeague, buildSportEventParticipantView } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -394,7 +394,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   }
 
   /** A live golf contest on a 4-round event whose whole field finished round 1 at ROUND_1_DONE. */
-  function liveMasters(overrides: Partial<SportEvent> = {}) {
+  function liveMasters(overrides: Partial<WholeSportEvent> = {}) {
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
     const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.IN_PROGRESS, roundCount: 4, ...overrides });
     const contest = world.addContest(league.id, { name: 'Masters Pick 6', status: ContestStatus.ACTIVE, sportEventIds: [masters.id] });

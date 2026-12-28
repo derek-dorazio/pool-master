@@ -8,7 +8,7 @@ import { sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
@@ -51,6 +51,7 @@ import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/r
 import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
 import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
 import { stubInstance } from '../../support/stub-instance';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
 /** What entering a slot's start does, as the entry service answers it (#3498). */
@@ -85,7 +86,7 @@ const boom = new Error('feed down');
 const admin = authUser('admin', { isRootAdmin: true, email: 'admin@example.test' });
 const member = authUser('member');
 
-function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
+function sportEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
   return {
     id: EVENT_ID,
     holdsUndecidedGame: false,
@@ -110,7 +111,7 @@ function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     ...overrides,
   };
 }
-const summary: SportEventSummary = { event: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
+const summary: SportEventSummary = { event: sportEvent(), sync: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
 /** The summary an admin read or write answers with: the same event with the root admin's counts. */
 const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 } };
 const fieldRow: SportEventParticipantView = {
@@ -177,8 +178,8 @@ function fakes() {
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
-      requireEvent: fn(sportEvent()),
-      requireReleasedEvent: fn(sportEvent()),
+      requireEvent: fn(undefined),
+      requireReleasedEvent: fn(undefined),
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
       releaseEvent: fn({ sportEventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE }),

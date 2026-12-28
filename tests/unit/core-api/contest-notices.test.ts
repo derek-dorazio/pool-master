@@ -17,7 +17,6 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
-  type SportEvent,
   type SportEventRoundMatchResults,
   UserStatus,
   ContestEventChangeKind,
@@ -35,6 +34,7 @@ import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-se
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { buildSportLeague } from '../../factories';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const STARTS_AT = new Date('2026-04-09T11:40:00.000Z');
 /** A start an event moved from, before `STARTS_AT`. */
@@ -93,9 +93,9 @@ describe('ContestNotices', () => {
       configurations: world.configurationRepo(),
       sportEvents: {
         ...world.sportEventRepo(),
-        findByIds: async (ids) => {
+        findContestEvents: async (ids) => {
           eventReads.push(...ids.map((id) => `event:${id}`));
-          return world.sportEventRepo().findByIds(ids);
+          return world.sportEventRepo().findContestEvents(ids);
         },
       },
       sportLeagues: {
@@ -175,12 +175,12 @@ describe('ContestNotices', () => {
   }
 
   /** The jobs C6 or C7 answers for a change, written in one write as the change's own write carries them. */
-  async function writeChangedJobs(sportEvent: SportEvent, change: SportEventChange, overrides: Partial<ContestNoticeDeps> = {}): Promise<void> {
+  async function writeChangedJobs(sportEvent: WholeSportEvent, change: SportEventChange, overrides: Partial<ContestNoticeDeps> = {}): Promise<void> {
     await jobRows.enqueueAll(await notices(overrides).sportEventChangedJobs(sportEvent.id, change));
   }
 
   /** C6 or C7 as an event change tells it: the event takes the change, its write carries each contest's job, and the jobs run. */
-  async function tellChanged(sportEvent: SportEvent, change: SportEventChange): Promise<void> {
+  async function tellChanged(sportEvent: WholeSportEvent, change: SportEventChange): Promise<void> {
     world.sportEvents.set(sportEvent.id, sportEvent);
     await writeChangedJobs(sportEvent, change);
     await runEventChangedJobs();

@@ -30,7 +30,7 @@ import type {
 
 export interface ContestEmailJobDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvent' | 'findWithRoundCounts'>;
   finalStandings: FinalStandingsReadDeps;
   /** The event's games, where they decide a contest's pick windows (`pickWindowsReadMatches`). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -65,7 +65,7 @@ export class ContestEmailJobs {
   async contestStarted(payload: ContestStartedEmailsJobPayload): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
       this.deps.contests.findWithDrawById(payload.contestId),
-      this.deps.sportEvents.findById(payload.sportEventId),
+      this.deps.sportEvents.findWithRoundCounts([payload.sportEventId]).then((found) => found.at(0)),
     ]);
     if (!contest || !sportEvent) {
       this.skipped('email.contestStarted.skipped', payload.contestId, 'Skipped the contest is live email because its contest or event is gone');
@@ -116,7 +116,7 @@ export class ContestEmailJobs {
   async contestEventChanged(payload: ContestEventChangedEmailsJobPayload, context: Pick<BackgroundJobContext, 'jobId'>): Promise<BackgroundJobEnd> {
     const [contest, sportEvent] = await Promise.all([
       this.deps.contests.findWithDrawById(payload.contestId),
-      this.deps.sportEvents.findById(payload.sportEventId),
+      this.deps.sportEvents.findContestEvent(payload.sportEventId),
     ]);
     if (!contest || !sportEvent) {
       this.skipped('email.sportEventChanged.skipped', payload.contestId, 'Skipped the event changed email because its contest or event is gone');

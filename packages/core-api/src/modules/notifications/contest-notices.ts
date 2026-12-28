@@ -14,7 +14,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository, SportEventRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
@@ -34,6 +34,7 @@ import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   PickWindowScope,
   type ContestReach,
+  type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
 import { easternDateOf } from './overnight-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
@@ -69,6 +70,7 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps {
+  sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findNoticeEvents' | 'findRowsByIds'>;
   /** How many games an event has, for the email that says how it plays. */
   eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
@@ -218,7 +220,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * event, the rules and how many entries are in. No entry list: the leaderboard has it. A
    * failure to queue throws, for its job to retry. Answers how many it queued (#1861).
    */
-  async contestStarted(contest: ContestWithDraw, sportEvent: SportEvent): Promise<number> {
+  async contestStarted(contest: ContestWithDraw, sportEvent: SportEventWithRoundCount): Promise<number> {
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     // A contest goes live as its first covered slot starts (#2016): its entries are those that
     // submitted that slot, the one entry slot of a contest picked once.
@@ -278,7 +280,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
     if (final.entries.length === 0) {
       const [sportEvents, recipients] = await Promise.all([
-        this.deps.sportEvents.findByIds(contest.sportEventIds),
+        this.deps.sportEvents.findNoticeEvents(contest.sportEventIds),
         this.commissionersAndEntrants(contest),
       ]);
       const allCancelled = sportEvents.length > 0 && sportEvents.every((sportEvent) => sportEvent.status === SportEventStatus.CANCELLED);
@@ -385,7 +387,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   private async lockMovedWindows(moved: ContestLocksMoved): Promise<Array<{ contest: ContestRow; window: LockMovedWindow }>> {
     const [contests, sportEvents] = await Promise.all([
       this.deps.contests.findBySportEvent(moved.sportEventId, TOLD_OF_EVENT_CHANGES),
-      this.deps.sportEvents.findByIds([moved.sportEventId]),
+      this.deps.sportEvents.findContestEvents([moved.sportEventId]),
     ]);
     const sportEvent = sportEvents.at(0);
     if (contests.length === 0 || sportEvent === undefined) return [];
@@ -525,7 +527,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   /** The contests with an event besides `sportEventId` that isn't cancelled, so they go on. */
   private async stillToPlay(contests: ContestWithCoverage[], sportEventId: string): Promise<ContestRow[]> {
     const others = [...new Set(contests.flatMap((contest) => contest.sportEventIds))].filter((id) => id !== sportEventId);
-    const playable = new Set((await this.deps.sportEvents.findByIds(others))
+    const playable = new Set((await this.deps.sportEvents.findRowsByIds(others))
       .filter((other) => other.status !== SportEventStatus.CANCELLED)
       .map((other) => other.id));
     return contests.filter((contest) => contest.sportEventIds.some((id) => playable.has(id)));

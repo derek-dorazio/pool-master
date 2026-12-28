@@ -197,6 +197,22 @@ export const ReadMemoKey = {
   squad: 'squad:',
   squadMembership: 'squad-membership:',
   sportEvent: 'sport-event:',
+  /** An event's own row (#3981): under the event's prefix, as every read of it below is, so every write that forgets the event forgets it. */
+  sportEventRow: 'sport-event:row:',
+  /** Which family scores an event, and its sport (#3981). */
+  sportEventScoringFamily: 'sport-event:scoring-family:',
+  /** An event's row and its slots' match formats (#3981). */
+  sportEventMatchFormats: 'sport-event:match-formats:',
+  /** An event as its play moves it (#3981). */
+  sportEventPlay: 'sport-event:play:',
+  /** An event as a contest on it is shown and settled by (#3981). */
+  sportEventContest: 'sport-event:contest:',
+  /** An event with its round count (#3981). */
+  sportEventRoundCount: 'sport-event:round-count:',
+  /** How an event is fed (#3981): a Game's status moves it too, so it is read under the event's lock or before a write. */
+  sportEventSyncDetail: 'sport-event:sync-detail:',
+  /** How an event is fed, with its round count (#3981). */
+  sportEventBracketTarget: 'sport-event:bracket-target:',
   /** An event's tier slots (#2044): under the event's prefix, so every write that forgets the event forgets them. */
   sportEventTierSlots: 'sport-event:tier-slots:',
   /** A slot's tier rows, by the slot: under the event's prefix, so every write that forgets the event forgets them too. */

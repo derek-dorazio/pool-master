@@ -427,7 +427,7 @@ export class ContestService {
   /** The contests' sport events, by id, read once each (#577); every event of each contest (#713). */
   async findEventsForContests(contests: readonly ContestWithCoverage[]): Promise<Map<string, SportEvent>> {
     const eventIds = [...new Set(contests.flatMap((contest) => contest.sportEventIds))];
-    const events = await this.deps.sportEvents.findByIds(eventIds);
+    const events = await this.deps.sportEvents.findContestEvents(eventIds);
     return new Map(events.map((event) => [event.id, event]));
   }
 

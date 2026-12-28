@@ -113,9 +113,9 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     return new EntryReminders({
       contests: world.contestRepo(),
       sportEvents: {
-        findByIds: async (ids) => {
+        findContestEvents: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
-          return world.sportEventRepo().findByIds(ids);
+          return world.sportEventRepo().findContestEvents(ids);
         },
       },
       configurations: {

@@ -30,6 +30,7 @@ import {
   SlotKind,
   type ProviderSyncFindingRaise,
   type SportEvent,
+  type SportEventSlotDefinition,
 } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { refreshStatusesAtClose, type StatusMoves } from '../../core/unit-of-work';
@@ -50,7 +51,7 @@ export class SeasonCompetitionStatusService {
    * no slot moving. The events as their writer read them say whether any plays a FINAL at all, so a
    * set that plays none, and moved no slot, asks for nothing.
    */
-  refreshOfEvents(events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, movedCompetitionIds: readonly string[]): Promise<void> {
+  refreshOfEvents(events: ReadonlyArray<Pick<SportEvent, 'id'> & { slotDefinitions: ReadonlyArray<Pick<SportEventSlotDefinition, 'slotKind'>> }>, movedCompetitionIds: readonly string[]): Promise<void> {
     const finalEventIds = events.filter((event) => event.slotDefinitions.some((definition) => definition.slotKind === SlotKind.FINAL)).map((event) => event.id);
     if (movedCompetitionIds.length === 0 && finalEventIds.length === 0) return Promise.resolve();
     return this.refreshAtClose({ movedCompetitionIds, finalEventIds });

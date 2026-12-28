@@ -1221,7 +1221,7 @@ describe('MatchResultService.writeFedGameStatuses', () => {
     const sportEvents = store.sportEventRepo();
     const matches = store.matchRepo();
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents, matches, now: () => AS_OF });
-    jest.spyOn(sportEvents, 'findById').mockRejectedValueOnce(new Error('connection lost'));
+    jest.spyOn(sportEvents, 'findBracketSyncTarget').mockRejectedValueOnce(new Error('connection lost'));
     await expect(service.writeFedGameStatuses(event.id, [{ place: { roundNumber: 1, matchNumber: 1 }, status: MatchStatus.CANCELLED }])).rejects.toThrow('connection lost');
 
     jest.spyOn(matches, 'applyResults').mockRejectedValueOnce(new Error('connection lost'));

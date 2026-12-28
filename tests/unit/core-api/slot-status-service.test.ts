@@ -16,13 +16,13 @@ import {
   type BackgroundJobRequest,
   type ContestStatus,
   type ProviderSyncFindingRaise,
-  type SportEvent,
 } from '@poolmaster/shared/domain';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { sportEventPlayOf, type WholeSportEvent } from '../../support/sport-event-reads';
 
 const EVENT_ID = 'event-1';
 /** What the contest counts answer: a start takes 2 contests of 1 league live; a finish settles 5 in 3 leagues and finishes 4 in 2. */
@@ -73,11 +73,11 @@ function slotStore(slots: SlotStatusState[]) {
 
 const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ sportEventId: EVENT_ID, seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
 
-function eventOf(overrides: Partial<SportEvent> = {}) {
-  return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as SportEvent;
+function eventOf(overrides: Partial<WholeSportEvent> = {}) {
+  return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as WholeSportEvent;
 }
 
-function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(), now: () => Date = () => new Date(), otherEvents: readonly SportEvent[] = []) {
+function service(slots: SlotStatusState[], event: WholeSportEvent | null = eventOf(), now: () => Date = () => new Date(), otherEvents: readonly WholeSportEvent[] = []) {
   const store = slotStore(slots);
   const transitions: Array<{ fromStatus?: SportEventStatus; toStatus: SportEventStatus }> = [];
   let current = event;
@@ -85,7 +85,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     applySportEventStatusTransition: jest.fn(async (input: { sportEventId: string; toStatus: SportEventStatus; fromStatus?: SportEventStatus }) => {
       transitions.push({ fromStatus: input.fromStatus, toStatus: input.toStatus });
       current = current && { ...current, status: input.toStatus };
-      return { sportEvent: current as SportEvent, fromStatus: input.fromStatus ?? SportEventStatus.SCHEDULED, toStatus: input.toStatus };
+      return { sportEvent: current as WholeSportEvent, fromStatus: input.fromStatus ?? SportEventStatus.SCHEDULED, toStatus: input.toStatus };
     }),
   };
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
@@ -102,7 +102,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   const slotStatuses = calledVia(new SlotStatusService({
     now,
     slots: store.repo,
-    sportEvents: { findByIds: async (ids) => [...(current === null ? [] : [current]), ...otherEvents].filter((each) => ids.includes(each.id)) },
+    sportEvents: { findPlays: async (ids) => [...(current === null ? [] : [current]), ...otherEvents].filter((each) => ids.includes(each.id)).map(sportEventPlayOf) },
     eventLifecycle,
     domainEvents: testDomainEvents(),
     findings,
@@ -127,7 +127,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     now,
     slots: store.repo,
     contests,
-    sportEvents: { findById: async () => current },
+    sportEvents: { findPlay: async () => (current === null ? null : sportEventPlayOf(current)) },
     domainEvents: testDomainEvents(),
     derivations,
     competitions,
@@ -159,7 +159,7 @@ describe('SlotStatusService.refreshSlots', () => {
     const other = eventOf({ id: 'event-other' });
     const { slotStatuses, store } = service([slot('slot-started', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS])], null, () => new Date(), [other]);
 
-    const refreshed = await slotStatuses.refreshSlots([EVENT_ID, other.id], [held]);
+    const refreshed = await slotStatuses.refreshSlots([EVENT_ID, other.id], [sportEventPlayOf(held)]);
 
     expect(refreshed.events.map((event) => event.id)).toEqual([EVENT_ID, other.id]);
     expect(store.written.map((write) => write.seasonSlotId)).toEqual(['slot-started']);

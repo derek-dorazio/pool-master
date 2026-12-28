@@ -7,9 +7,9 @@ import type { SportEventRepository } from '../../packages/shared/db';
 import { ProviderCode } from '../../packages/shared/domain';
 import { buildSportEvent } from '../factories';
 
-export function eventsReadBy(eventReadId: string, providerCode: ProviderCode = ProviderCode.BALLDONTLIE): Pick<SportEventRepository, 'findById' | 'findFeedScope'> {
+export function eventsReadBy(eventReadId: string, providerCode: ProviderCode = ProviderCode.BALLDONTLIE): Pick<SportEventRepository, 'findSyncDetail' | 'findFeedScope'> {
   return {
-    findById: (id) => Promise.resolve(buildSportEvent({
+    findSyncDetail: (id) => Promise.resolve(buildSportEvent({
       id,
       syncProviderCode: providerCode,
       providerMappings: [{ providerCode, providerName: providerCode, externalId: eventReadId }],

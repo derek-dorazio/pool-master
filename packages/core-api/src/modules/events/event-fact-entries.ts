@@ -10,8 +10,8 @@
  * alone, written as sent. The event edit's one path for these facts, and the one writer the
  * override actions write through.
  */
-import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type AdminFactEntryOffer, type AdminFactEntryRefusalCode, type EnterableFactsWrite, type EventFactEntryOffers, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository, SportEventRow } from '@poolmaster/shared/db';
+import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type AdminFactEntryOffer, type AdminFactEntryRefusalCode, type EnterableFactsWrite, type EventFactEntryOffers, type EventNameSource, type FactSource, } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
@@ -33,7 +33,7 @@ export interface EventFactAdmin {
 }
 
 export interface EventFactEntriesDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts' | 'markScheduleChanged'>;
+  sportEvents: Pick<SportEventRepository, 'findRowById' | 'findNameShape' | 'writeFacts' | 'markScheduleChanged'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** What follows the facts changing (#3884): an event page shows the event's name. */
@@ -77,7 +77,7 @@ export class EventFactEntries {
     // An edit of neither fact takes no lock and enters nothing.
     if (entry.name === undefined && entry.venue === undefined && entry.location === undefined) return;
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION], { sportEventId });
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const nameSource = await this.nameSourceOf(sportEventId);
     if (nameSource === null) throw new Error(`Sport event ${sportEventId} covers no slot, so who sets its name is unknown.`);
@@ -148,12 +148,12 @@ export class EventFactEntries {
 }
 
 /** The facts an edit changes, as sent: a fact sent as the event holds it is left out. */
-function changedValuesOf(event: SportEvent, entry: EventFactEntry): SportEventFactValues {
+function changedValuesOf(event: Pick<SportEventRow, 'name' | 'venue' | 'location'>, entry: EventFactEntry): SportEventFactValues {
   return {
     // Each fact's one equality (its policy's), never a comparison of its own.
     ...(entry.name !== undefined && !(event.name !== null && ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME].equal(entry.name, event.name)) && { name: entry.name }),
-    ...(entry.venue !== undefined && !sameText(AdminOverrideFact.EVENT_VENUE, entry.venue, event.venue ?? null) && { venue: entry.venue }),
-    ...(entry.location !== undefined && !sameText(AdminOverrideFact.EVENT_LOCATION, entry.location, event.location ?? null) && { location: entry.location }),
+    ...(entry.venue !== undefined && !sameText(AdminOverrideFact.EVENT_VENUE, entry.venue, event.venue) && { venue: entry.venue }),
+    ...(entry.location !== undefined && !sameText(AdminOverrideFact.EVENT_LOCATION, entry.location, event.location) && { location: entry.location }),
   };
 }
 
@@ -185,7 +185,7 @@ const OFFER_OF = {
 } as const satisfies { readonly [Fact in EventFact]: keyof EventFactEntryOffers };
 
 /** The facts an edit of an event the sync keeps changes, each with what the event holds; a change its entry offers refuse throws. */
-function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntry, nameSource: EventNameSource, offers: EventFactEntryOffers): Entered[] {
+function enteredOf(sportEventId: string, event: Pick<SportEventRow, 'name' | 'venue' | 'location'>, entry: EventFactEntry, nameSource: EventNameSource, offers: EventFactEntryOffers): Entered[] {
   const changed = changedValuesOf(event, entry);
   const nameRefusal = nameRefusalOf(nameSource);
   if (changed.name !== undefined && nameRefusal !== null) throw nameRefusalError(sportEventId, nameRefusal);
@@ -194,8 +194,8 @@ function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntr
   if (changed.location === null) throw clearRefused(sportEventId, 'location', offers.location);
   return [
     ...(changed.name !== undefined ? [{ fact: AdminOverrideFact.EVENT_NAME, entered: changed.name, stored: event.name }] : []),
-    ...(changed.venue !== undefined ? [{ fact: AdminOverrideFact.EVENT_VENUE, entered: changed.venue, stored: event.venue ?? null }] : []),
-    ...(changed.location !== undefined ? [{ fact: AdminOverrideFact.EVENT_LOCATION, entered: changed.location, stored: event.location ?? null }] : []),
+    ...(changed.venue !== undefined ? [{ fact: AdminOverrideFact.EVENT_VENUE, entered: changed.venue, stored: event.venue }] : []),
+    ...(changed.location !== undefined ? [{ fact: AdminOverrideFact.EVENT_LOCATION, entered: changed.location, stored: event.location }] : []),
   ];
 }
 

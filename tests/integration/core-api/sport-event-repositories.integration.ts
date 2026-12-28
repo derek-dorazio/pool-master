@@ -173,14 +173,14 @@ describe('SportEventRepository — writes', () => {
     const externalId = `repo-${randomUUID()}`;
     await mapEventToProvider(getPrisma(), event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId });
 
-    await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
-    await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, randomUUID(), [externalId])).resolves.toEqual([]);
-    await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
+    await expect(events.findIdsByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, [externalId])).resolves.toEqual([{ id: event.id, externalId }]);
+    await expect(events.findIdsByProviderRefs(ProviderCode.BALLDONTLIE, randomUUID(), [externalId])).resolves.toEqual([]);
+    await expect(events.findIdsByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
+    expect(expectDefined(await events.findSyncDetail(event.id)).providerMappings).toEqual([expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId })]);
 
-    const updated = await events.edit(event.id, { venue: null, end: null, name: 'Renamed Open', location: undefined });
+    await events.edit(event.id, { venue: null, end: null, name: 'Renamed Open', location: undefined });
 
-    expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, roundCount: 0 });
-    expect(updated.endDate).toBeUndefined();
+    await expect(events.findRowById(event.id)).resolves.toMatchObject({ name: 'Renamed Open', venue: null, endDate: null });
   });
 
   it('writes an event\'s day-only end with its precision and reads it back over by the end of that day in its league\'s zone; a timed end over at its instant; clearing the end clears both (#3570)', async () => {
@@ -189,14 +189,18 @@ describe('SportEventRepository — writes', () => {
     const { timeZone } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: event.sportLeagueId }, select: { timeZone: true } });
     const lastDay = new Date('2026-06-07T00:00:00.000Z');
 
-    const dayOnly = await events.edit(event.id, { end: { at: lastDay, precision: StartPrecision.DATE } });
+    const edited = async (edit: Parameters<typeof events.edit>[1]) => {
+      await events.edit(event.id, edit);
+      return expectDefined(await events.findContestEvent(event.id));
+    };
+    const dayOnly = await edited({ end: { at: lastDay, precision: StartPrecision.DATE } });
     expect(dayOnly).toMatchObject({ endDate: lastDay, endDatePrecision: StartPrecision.DATE, endsBy: sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, timeZone) });
     expect(dayOnly.endsBy?.getTime()).toBeGreaterThan(lastDay.getTime());
 
     const timed = new Date('2026-06-07T22:30:00.000Z');
-    await expect(events.edit(event.id, { end: { at: timed, precision: StartPrecision.DATE_TIME } })).resolves.toMatchObject({ endDate: timed, endDatePrecision: StartPrecision.DATE_TIME, endsBy: timed });
+    await expect(edited({ end: { at: timed, precision: StartPrecision.DATE_TIME } })).resolves.toMatchObject({ endDate: timed, endDatePrecision: StartPrecision.DATE_TIME, endsBy: timed });
 
-    const cleared = await events.edit(event.id, { end: null });
+    const cleared = await edited({ end: null });
     expect([cleared.endDate, cleared.endDatePrecision, cleared.endsBy]).toEqual([undefined, undefined, undefined]);
   });
 
@@ -214,7 +218,7 @@ describe('SportEventRepository — writes', () => {
     await events.delete(event.id, []);
 
     const prisma = getPrisma();
-    await expect(events.findById(event.id)).resolves.toBeNull();
+    await expect(events.findRowById(event.id)).resolves.toBeNull();
     await expect(prisma.sportEventRound.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
     await expect(prisma.sportEventSlotTier.count({ where: { slot: { sportEventId: event.id } } })).resolves.toBe(0);
     await expect(prisma.sportEventSlotParticipantValuation.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
@@ -257,7 +261,7 @@ describe('SportEventRepository — writes', () => {
 
     await events.delete(event.id, []);
 
-    await expect(events.findById(event.id)).resolves.toBeNull();
+    await expect(events.findRowById(event.id)).resolves.toBeNull();
     await expect(getPrisma().adminOverride.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
   });
 
@@ -1234,7 +1238,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     await repos().events.edit(event.id, { format: CompetitionFormat.TEAM_SCORE });
 
-    expect(await repos().events.findById(event.id)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
+    expect(await repos().events.findRowById(event.id)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
   });
 
   it('counts an event\'s rounds, the active setups its league offers, the active tiered or budget ones over its own slot and its bracket seats, in three statements (the setups and their slot counts read together)', async () => {

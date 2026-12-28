@@ -216,7 +216,7 @@ describe('EntryReceipts', () => {
   async function submitted(picks: GamePicksView, sent: EntryReceipts = receipts()): Promise<void> {
     const [entry, sportEvent] = await Promise.all([
       world.entryRepo().findByIdWithSquad(picks.entryId),
-      world.sportEventRepo().findById(picks.sportEventId),
+      world.sportEventRepo().findContestEvent(picks.sportEventId),
     ]);
     const contest = world.contests.get(picks.contestId);
     if (!contest || !entry || !sportEvent) throw new Error('week missing');
@@ -228,7 +228,7 @@ describe('EntryReceipts', () => {
   async function drawn(board: DrawnSquaresBoard, sent: EntryReceipts = receipts()): Promise<void> {
     const [entries, sportEvent] = await Promise.all([
       world.entryRepo().findByContestWithSquad(board.contest.id),
-      world.sportEventRepo().findById(world.contests.get(board.contest.id)?.sportEventIds[0] ?? ''),
+      world.sportEventRepo().findContestEvent(world.contests.get(board.contest.id)?.sportEventIds[0] ?? ''),
     ]);
     if (!sportEvent) throw new Error('event missing');
     return sent.squaresDrawn({ board, entries, sportEvent });

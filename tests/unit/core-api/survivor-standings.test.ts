@@ -65,7 +65,7 @@ interface SettledWeek { sportEventId: string; entries: Array<Omit<EntrySettledSu
 function deps(events: SportEvent[], matches: SportEventRoundMatchResults[], entries: ContestEntryWithSquad[] = [], predictions: ContestEntrySeasonPrediction[] = [], settledWeeks: SettledWeek[] = []) {
   const shapeReads: string[][] = [];
   const reads: SurvivorStandingsReadDeps = {
-    sportEvents: { findByIds: async (ids) => events.filter((event) => ids.includes(event.id)) },
+    sportEvents: { findContestEvents: async (ids) => events.filter((event) => ids.includes(event.id)) },
     entries: { findByContestWithSquad: async () => entries },
     predictions: { findByEntriesAndEvents: async () => predictions },
     slotStandings: {
@@ -146,7 +146,7 @@ describe('a survivor contest\'s weeks', () => {
     const findByIds = jest.fn(async () => []);
 
     const weeks = await weeksOf(
-      { ...world, reads: { ...world.reads, sportEvents: { findByIds } } },
+      { ...world, reads: { ...world.reads, sportEvents: { findContestEvents } } },
       survivorContest(['week-a']),
       { sportEvent: week('week-a', NOW, { status: SportEventStatus.COMPLETED }) },
     );

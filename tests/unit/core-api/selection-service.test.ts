@@ -45,6 +45,7 @@ import {
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 
 // #324 — SelectionService over port fakes.
 //
@@ -368,7 +369,7 @@ function setup(options: SetupOptions = {}) {
     }),
     // An event that starts long after every test's clock, so only contest status gates picks.
     sportEvents: {
-      findByIds: jest.fn().mockResolvedValue([options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
+      findContestEvents: jest.fn().mockResolvedValue([options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
     },
     drawSeed: () => 'seed-1',
     domainEvents: testDomainEvents({ queue: jobQueue }),
@@ -376,7 +377,7 @@ function setup(options: SetupOptions = {}) {
 
   // The events as the test has them now, read without counting as a read of the service's.
   async function currentEvents(): Promise<readonly SportEvent[]> {
-    const read: SelectionServiceDeps['sportEvents']['findByIds'] | undefined = jest.mocked(deps.sportEvents.findByIds).getMockImplementation();
+    const read: SelectionServiceDeps['sportEvents']['findContestEvents'] | undefined = jest.mocked(deps.sportEvents.findContestEvents).getMockImplementation();
     return read === undefined ? [] : read([EVENT_ID]);
   }
 
@@ -395,9 +396,9 @@ function setup(options: SetupOptions = {}) {
     },
     // The event's status and start, as the room's event read has it now (tests move its start there).
     sportEvents: {
-      findPickTiming: jest.fn(async (id: string) => {
+      findRowById: jest.fn(async (id: string) => {
         const found = (await currentEvents()).find((event) => event.id === id);
-        return found ? { id: found.id, status: found.status, startDate: found.startDate } : null;
+        return found ? sportEventRowOf(found) : null;
       }),
     },
     // Which event a row is in, as the room's field row read has it (a test that moves a row moves it here too).
@@ -531,7 +532,7 @@ describe('#324 SelectionService.getSelectionState', () => {
     const revealed = { status: ContestStatus.ACTIVE };
     const liveRoom = () => {
       const room = setup({ contest: revealed, entries, squadMemberships });
-      (room.deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+      (room.deps.sportEvents.findContestEvents as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
       return room.service;
     };
     const selected = await liveRoom().getSelectionState({
@@ -582,7 +583,7 @@ describe('#324 SelectionService.getSelectionState', () => {
       squadMemberships: [squadMembership(SQUAD_ID, OWNER_USER_ID), squadMembership('squad-2', 'user-challenger')],
       picks: [pick('pick-a', 'p-a', 'sep-a'), pick('pick-b', 'p-b', 'sep-b', { entryId: OTHER_ENTRY_ID })],
     });
-    (room.deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+    (room.deps.sportEvents.findContestEvents as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
 
     const view = await room.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
@@ -843,7 +844,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
   it('refuses 409 CONTEST_ENTRY_LOCKED for an unselect once the event has started, removing nothing', async () => {
     const { pickChanges, deps, removePick } = setup({ picks: [pick('pick-a', 'p-a', 'sep-a')] });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+    (deps.sportEvents.findContestEvents as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
     await expect(pickChanges.unselectPick(pickChange())).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED', statusCode: 409 });
     expect(removePick).not.toHaveBeenCalled();
@@ -1260,7 +1261,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
   it('refuses 409 CONTEST_ENTRY_LOCKED once the event has teed off, even while the contest still says OPEN', async () => {
     const { service, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+    (deps.sportEvents.findContestEvents as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
 
     await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
@@ -1635,7 +1636,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
   it('refuses 409 CONTEST_EVENT_ALREADY_STARTED once the event has teed off, dealing nothing', async () => {
     const { service, deps, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries] });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+    (deps.sportEvents.findContestEvents as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
     await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_EVENT_ALREADY_STARTED', statusCode: 409 });
     expect(recordDraw).not.toHaveBeenCalled();
@@ -1664,7 +1665,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
   it('reports the draw closed in the room once the event has teed off', async () => {
     const { service, deps } = setup({ ...DRAW, entries: [...DRAW.entries] });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+    (deps.sportEvents.findContestEvents as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID });
 
@@ -1857,7 +1858,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
 
   it('sends the receipts of the event the draw recorded, with its picks, when the sweep runs after that event started and a later event is next', async () => {
     const { service, deps } = setup({ ...DRAWN, contest: { ...DRAWN.contest, sportEventIds: [EVENT_ID, 'event-2'] } });
-    deps.sportEvents.findByIds = jest.fn().mockResolvedValue([
+    deps.sportEvents.findContestEvents = jest.fn().mockResolvedValue([
       // The drawn event started just after the draw, before the sweep's clock.
       { ...eventStarting(new Date('2026-04-01T12:01:00.000Z')), status: 'IN_PROGRESS' },
       { ...eventStarting(new Date('2099-01-01T00:00:00.000Z')), id: 'event-2' },
@@ -1920,8 +1921,8 @@ describe('EntryPickChangeService — what one pick reads (#1196, #3973)', () => 
     expect(deps.participants.findByIds).not.toHaveBeenCalled();
     expect(deps.entries.findByContest).not.toHaveBeenCalled();
     // The event's status and start alone, never the whole event read.
-    expect(pickChangeDeps.sportEvents.findPickTiming).toHaveBeenCalledWith(EVENT_ID);
-    expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
+    expect(pickChangeDeps.sportEvents.findRowById).toHaveBeenCalledWith(EVENT_ID);
+    expect(deps.sportEvents.findContestEvents).not.toHaveBeenCalled();
   });
 
   it('asks for only the event\'s picks on every pick read, so other events\' picks are filtered in the query', async () => {
@@ -2034,7 +2035,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
 
   it('answers 404 SPORT_EVENT_NOT_FOUND for an unknown event', async () => {
     const { service, deps } = previewSetup();
-    deps.sportEvents.findByIds = jest.fn().mockResolvedValue([]);
+    deps.sportEvents.findContestEvents = jest.fn().mockResolvedValue([]);
 
     await expect(service.previewLineup({ sportEventId: 'missing', rules: TIERED_ONE_EACH, sportEventParticipantIds: [] }))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });

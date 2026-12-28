@@ -184,7 +184,7 @@ async function shownNames(sportLeagueId: string) {
   const ids = await getPrisma().sportEvent.findMany({ where: { sportLeagueId }, select: { id: true }, orderBy: { startDate: 'asc' } });
   const events = new PrismaSportEventRepository(getAppPrisma());
   return Promise.all(ids.map(async ({ id }) => {
-    const { name, weekName } = expectDefined(await events.findById(id));
+    const { name, weekName } = expectDefined(await events.findContestEvent(id));
     return { name, weekName };
   }));
 }

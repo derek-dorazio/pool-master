@@ -14,8 +14,8 @@
 
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
-import type { SportEventRepository, SportLeagueRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, nextSlotToStart, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import type { DraftEventToWarn, SportEventRepository, UserRepository } from '@poolmaster/shared/db';
+import { EmailSubjectKind, nextSlotToStart, } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { SportEventService } from '../events/service';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -23,8 +23,14 @@ import { errorMessage } from '../../core/error-message';
 
 const DAY_MS = 24 * 60 * 60_000;
 
+/** A draft due a warning, with the start of its next slot. */
+export interface DraftDue {
+  sportEvent: DraftEventToWarn;
+  nextStart: Date;
+}
+
 /** The subject of a draft's warning today: the event, its next slot's start and the whole days left. */
-export function warningAbout({ sportEvent, nextStart }: { sportEvent: SportEvent; nextStart: Date }, now: Date) {
+export function warningAbout({ sportEvent, nextStart }: DraftDue, now: Date) {
   const daysLeft = Math.ceil((nextStart.getTime() - now.getTime()) / DAY_MS);
   return { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId: sportEvent.id, startsAt: nextStart, daysLeft } as const;
 }
@@ -33,30 +39,22 @@ const WARN_DAYS = 7;
 
 /** The reads that find the drafts due a warning: the sweep's for every draft, a job's for its own. */
 export interface DraftsDueDeps {
-  sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findByIds' | 'findSlots'>;
-  /** Each draft's sport league's time zone, which a day-only start's day is read in (#3097). */
-  sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findDraftToWarn' | 'findSlots'>;
 }
 
 /**
  * The drafts whose next slot to start is within the warning window at `now`, each with that
  * start: every one for the sweep, or the one event a job is about.
  */
-export async function draftsDue(deps: DraftsDueDeps, now: Date, of: { sportEventId?: string }): Promise<Array<{ sportEvent: SportEvent; nextStart: Date }>> {
+export async function draftsDue(deps: DraftsDueDeps, now: Date, of: { sportEventId?: string }): Promise<DraftDue[]> {
   const warnUntil = new Date(now.getTime() + WARN_DAYS * DAY_MS);
   const candidates = of.sportEventId === undefined
     ? await deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil)
-    : (await deps.sportEvents.findByIds([of.sportEventId])).filter((sportEvent) => sportEvent.status === SportEventStatus.DRAFT);
+    : await deps.sportEvents.findDraftToWarn(of.sportEventId).then((draft) => (draft === null ? [] : [draft]));
   if (candidates.length === 0) return [];
-  const [slotsByEvent, sportLeagues] = await Promise.all([
-    deps.sportEvents.findSlots(candidates.map((event) => event.id)),
-    deps.sportLeagues.findByIds([...new Set(candidates.map((event) => event.sportLeagueId))]),
-  ]);
-  const timeZoneOf = new Map(sportLeagues.map((league) => [league.id, league.timeZone]));
+  const slotsByEvent = await deps.sportEvents.findSlots(candidates.map((event) => event.id));
   return candidates.flatMap((sportEvent) => {
-    const timeZone = timeZoneOf.get(sportEvent.sportLeagueId);
-    if (timeZone === undefined) return [];
-    const nextStart = nextSlotToStart(slotsByEvent.get(sportEvent.id) ?? [], sportEvent, timeZone, now);
+    const nextStart = nextSlotToStart(slotsByEvent.get(sportEvent.id) ?? [], sportEvent, sportEvent.timeZone, now);
     return nextStart !== null && nextStart.getTime() <= warnUntil.getTime() ? [{ sportEvent, nextStart }] : [];
   });
 }

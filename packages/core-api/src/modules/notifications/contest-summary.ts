@@ -26,6 +26,7 @@ import {
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
+  type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestCutoffKind, contestCutoff, cutoffTiming } from '../contests/entry-window';
@@ -35,7 +36,7 @@ import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** The first event's sport league, for its name. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
@@ -78,7 +79,7 @@ export function shareSummaryReads(
 export async function summarizeContest(deps: ContestSummaryDeps, contest: ContestWithDraw): Promise<ContestSummary | null> {
   const [configuration, found] = await Promise.all([
     deps.configurations.findByContest(contest.id),
-    deps.sportEvents.findByIds(contest.sportEventIds),
+    deps.sportEvents.findContestEvents(contest.sportEventIds),
   ]);
   const byId = new Map(found.map((sportEvent) => [sportEvent.id, sportEvent]));
   const sportEvents = contest.sportEventIds
@@ -134,7 +135,7 @@ export function closesOnAGame(contest: ContestWithDraw, rules: ContestRules): bo
 export function contestClosesAtGiven(
   contest: ContestWithDraw,
   rules: ContestRules,
-  first: SportEvent,
+  first: Pick<SportEvent, 'id' | 'startDate' | 'status'>,
   games: readonly SportEventRoundMatchResults[],
 ): Date | null {
   return cutoffTiming(contestCutoff(rules, contest), first, games).startDate;
@@ -146,7 +147,7 @@ export function contestClosesAtGiven(
  */
 export async function describeEventFormat(
   deps: { eventGames: Pick<EventGamesReads, 'gameCounts'> },
-  sportEvent: SportEvent,
+  sportEvent: Pick<SportEventWithRoundCount, 'id' | 'roundCount'>,
 ): Promise<((locale?: string | null) => string) | null> {
   const games = (await deps.eventGames.gameCounts([sportEvent.id])).get(sportEvent.id)?.games ?? 0;
   if (games > 0) return (locale) => displayString('word.gameCount', { count: games }, locale);

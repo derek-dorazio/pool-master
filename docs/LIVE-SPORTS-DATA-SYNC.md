@@ -50,7 +50,7 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   Season seat (#1926). Every read
   names its league: an event is read only under the league its feed scope names, and a league's
   schedule only for a Season, never a date range (#2182). The import links an id only to the league's own events
-  (`findByProviderRefs` takes the sport league).
+  (`findIdsByProviderRefs` and `findSyncedByProviderRefs` take the sport league).
 - **An event covers Season slots by `sport_event_slots` rows** (#2004): each slot at most one
   event's, in the event's own Season, and an event with slots takes its dates from them. Only a
   test event and the migration backfill write them until slice 8 makes the sync write them. A

@@ -50,7 +50,6 @@ import type {
   ContestEntry,
   League,
   LeagueMembership,
-  SportEvent,
   SportLeague,
   SportLeagueSeasonSlot,
   Squad,
@@ -97,6 +96,7 @@ import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../p
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
+import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
 import { takenKeyError } from './unique-key-taken';
 import { UniqueKey } from '../../packages/core-api/src/core/unique-key-taken';
 
@@ -171,7 +171,7 @@ export class InMemoryContestWorld {
   readonly squadMemberships = new Map<string, SquadMembership>();
   /** Loaded field size per sport event — what `countParticipants` answers. */
   readonly fieldSizes = new Map<string, number>();
-  readonly sportEvents = new Map<string, SportEvent>();
+  readonly sportEvents = new Map<string, WholeSportEvent>();
   /** The sport leagues switched off (#1812); every other is on. */
   readonly switchedOffSportLeagueIds = new Set<string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
@@ -369,7 +369,7 @@ export class InMemoryContestWorld {
   }
 
   /** Seeds the contest's sport event with a loaded field. Only what the entry rules read matters. */
-  addSportEvent(overrides: Partial<SportEvent> & { startDate: Date }): SportEvent {
+  addSportEvent(overrides: Partial<WholeSportEvent> & { startDate: Date }): WholeSportEvent {
     const event = {
       id: this.nextId('event'),
       name: 'The Masters',
@@ -383,7 +383,7 @@ export class InMemoryContestWorld {
       kindSyncProviders: [],
       ...sportPlay(overrides.sport ?? Sport.GOLF),
       ...overrides,
-    } as SportEvent;
+    } as WholeSportEvent;
     this.sportEvents.set(event.id, event);
     for (const definition of event.slotDefinitions) {
       this.seasonSlots.set(this.nextId('season-slot'), { sportEventId: event.id, slotDefinitionId: definition.id, status: SEASON_SLOT_STATUS_OF_EVENT[event.status] });
@@ -1035,21 +1035,20 @@ export class InMemoryContestWorld {
   }
 
   /** The events that pass, by start date as the database orders them. */
-  private eventsWhere(passes: (event: SportEvent) => boolean): SportEvent[] {
+  private eventsWhere(passes: (event: WholeSportEvent) => boolean): WholeSportEvent[] {
     return [...this.sportEvents.values()].filter(passes).sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
   }
 
   sportEventRepo(): SportEventRepository {
     return fakeSportEventRepo({
-      findById: async (id) => this.sportEvents.get(id) ?? null,
-      findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
+      ...sportEventReadsOf(() => [...this.sportEvents.values()]),
       // Each read ordered by start, as the database orders them.
       findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
       findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
         && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
-        && this.hasSlotStillToStartWithin(event.id, { after, by })),
+        && this.hasSlotStillToStartWithin(event.id, { after, by })).map((event) => ({ ...event, timeZone: 'UTC' })),
       findPreviousEditionIds: async (id) => previousEditionIdsAmong([...this.sportEvents.values()], id),
       findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>

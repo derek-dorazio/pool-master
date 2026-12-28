@@ -18,7 +18,6 @@ import {
   ProviderSyncRunStatus,
   Sport,
   SportEventStatus,
-  type SportEvent,
   EventGrouping,
   type ProviderEventScope,
   ProviderSeasonType,
@@ -51,11 +50,12 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
 /** One of our events, linked to its league's provider under `golf-open-2026`. */
-function linkedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
+function linkedEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
   return buildSportEvent({
     id: EVENT_ID,
     sportLeagueId: 'pga-tour',
@@ -76,7 +76,7 @@ const COMPLETED_FEED: IngestionJobRecord = {
 /** The jobs, the Sync now that submits them, and the runner, as the app wires them. */
 function setup(options: {
   runEventSync?: jest.Mock;
-  event?: SportEvent | null;
+  event?: WholeSportEvent | null;
   scoresOn?: boolean;
   running?: boolean;
   syncRuns?: InMemorySyncRuns;
@@ -93,7 +93,7 @@ function setup(options: {
   const scoresFeed: (request: EventSyncRequest) => Promise<IngestionJobRecord[]> = runEventSync;
   const registry = registryWith(options.running === false ? null : fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
   const sportEvents = fakeSportEventRepo({
-    findById: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
+    findSyncDetail: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
     // An event read by its own id under its league, unless the test says otherwise (null: its league no longer syncs from the provider).
     findFeedScope: async () => (options.feedScope === undefined ? feedScope('nfl', null) : options.feedScope),
   });

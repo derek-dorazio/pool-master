@@ -139,7 +139,7 @@ export interface SelectionServiceDeps {
    */
   entryReceipts?: Pick<ContestService, 'sendEntrySubmittedEmails'>;
   /** Read for the one event an operation is about: its start times close its picks. */
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   now: Clock;
   /** A Season's teams: what the draw of a contest covering a whole Season deals (#2971). */
   seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamIds'>;
@@ -233,7 +233,7 @@ export class SelectionService {
    * CONTEST_EVENT_NOT_PRICED; a trial pick outside the event's field answers 400.
    */
   async previewLineup(input: PreviewLineupInput): Promise<LineupPreview> {
-    const sportEvent = (await this.deps.sportEvents.findByIds([input.sportEventId])).at(0);
+    const sportEvent = (await this.deps.sportEvents.findContestEvents([input.sportEventId])).at(0);
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
@@ -732,7 +732,7 @@ export class SelectionService {
 
   /** The one contest event `sportEventId` names, read alone (never the contest's every event); 409 when there is none. */
   private async findContestEvent(contest: Pick<Contest, 'id'>, sportEventId: string | undefined): Promise<SportEvent> {
-    const sportEvent = sportEventId === undefined ? undefined : (await this.deps.sportEvents.findByIds([sportEventId])).at(0);
+    const sportEvent = sportEventId === undefined ? undefined : (await this.deps.sportEvents.findContestEvents([sportEventId])).at(0);
     if (!sportEvent) throw selectionErrors.contestHasNoEvent(contest.id);
     return sportEvent;
   }

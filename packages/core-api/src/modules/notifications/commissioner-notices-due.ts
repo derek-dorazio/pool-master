@@ -67,7 +67,7 @@ export interface CommissionerNoticesDueDeps {
   /** A draft contest's first event's games, for a contest whose picks close at one of them. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>;
   /** A draft contest's first event. */
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findRowsByIds'>;
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
   contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findLeagueCompletedOneEventContests' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
   /** A draft contest's rules, for when its picks close. */
@@ -465,7 +465,7 @@ export class CommissionerNoticesDue {
       ? await this.deps.contests.findDraftsLockingBy(query)
       : await this.deps.contests.findLeagueDraftsLockingBy(run.leagueId, query);
     if (drafts.length === 0) return [];
-    const sportEvents = new Map((await this.deps.sportEvents.findByIds(
+    const sportEvents = new Map((await this.deps.sportEvents.findRowsByIds(
       [...new Set(drafts.flatMap((contest) => contest.sportEventIds.slice(0, 1)))],
     )).map((sportEvent) => [sportEvent.id, sportEvent]));
     // The draft closes on its first covered slot (#2694), whose event is its first; the close

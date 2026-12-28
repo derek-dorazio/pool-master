@@ -107,7 +107,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
    * counts, however many events (#1355): a contest's events are all asked about at once.
    */
   const findByIds = async (sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => {
-    const events = await sportEvents.findByIds(sportEventIds);
+    const events = await sportEvents.findContestEvents(sportEventIds);
     if (events.length === 0) {
       return [];
     }
@@ -191,7 +191,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   seats: Pick<BracketSeatRepository, 'findForEvents'>;
   eventGames: Pick<EventGamesReads, 'eventShapes'>;
 }): ContestOpeningReader {
-  const eventsById = batchedByIds((ids) => sportEvents.findByIds(ids), (event) => event.id);
+  const eventsById = batchedByIds((ids) => sportEvents.findContestEvents(ids), (event) => event.id);
   const participantCounts = new BatchedRead<string, number>(async (sportEventIds) => {
     const counts = await sportEvents.countParticipants([...new Set(sportEventIds)]);
     return sportEventIds.map((sportEventId) => counts.get(sportEventId) ?? 0);
@@ -206,7 +206,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   const matches = withReads(eventMatches, { findBySportEvent: (sportEventId) => gamesOf.load(sportEventId) });
   const reader = createContestSportEventReader({
     sportEvents: withReads(sportEvents, {
-      findByIds: (ids) => eventsById.load(ids),
+      findContestEvents: (ids) => eventsById.load(ids),
       countParticipants: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await participantCounts.load(sportEventId)] as const))),
       findSlots: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await slotsOf.load(sportEventId)] as const))),
     }),

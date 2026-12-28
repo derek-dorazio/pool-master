@@ -36,6 +36,7 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
   UserRepository,
+  SportEventNotice,
 } from '@poolmaster/shared/db';
 import {
   formatPersonName,
@@ -47,7 +48,6 @@ import {
   eventSportDefinition,
   formatContestTypeName,
   type League,
-  type SportEvent,
   sportVocabulary,
   EmailSubjectKind,
   emailDay,
@@ -93,7 +93,7 @@ export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps {
   /** The league's commissioners, whom each notice goes to. */
   users: Pick<UserRepository, 'findActiveCommissioners'>;
   /** The due draft's event, and C1 and C2's event, field and last edition. */
-  sportEvents: Pick<SportEventRepository, 'findByIds' | 'countParticipants' | 'findPreviousEditionIds'>;
+  sportEvents: Pick<SportEventRepository, 'findRowsByIds' | 'findNoticeEvents' | 'countParticipants' | 'findPreviousEditionIds'>;
   /** C1, C2 and the digest name each slot set's sport league. */
   sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
   /** The event page offering each slot set's event, which C1, C2 and the digest link to. */
@@ -110,7 +110,7 @@ export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps {
 /** A slot set an email is about, with its event and its sport league's name. */
 interface SlotSetAbout {
   set: SlotSet;
-  sportEvent: SportEvent;
+  sportEvent: SportEventNotice;
   sportLeagueName: string;
 }
 
@@ -223,11 +223,11 @@ export class CommissionerNotices {
   }
 
   /** The events the slot sets are on and their sport leagues' names, one read of each. */
-  private async eventsOf(sets: readonly SlotSet[]): Promise<{ sportEvents: Map<string, SportEvent>; sportLeagueNames: Map<string, string> }> {
+  private async eventsOf(sets: readonly SlotSet[]): Promise<{ sportEvents: Map<string, SportEventNotice>; sportLeagueNames: Map<string, string> }> {
     const sportEventIds = [...new Set(sets.map((set) => set.sportEventId))];
     const sportLeagueIds = [...new Set(sets.map((set) => set.sportLeagueId))];
     const [sportEvents, sportLeagues] = await Promise.all([
-      sportEventIds.length === 0 ? [] : this.deps.sportEvents.findByIds(sportEventIds),
+      sportEventIds.length === 0 ? [] : this.deps.sportEvents.findNoticeEvents(sportEventIds),
       sportLeagueIds.length === 0 ? [] : this.deps.sportLeagues.findByIds(sportLeagueIds),
     ]);
     return {
@@ -356,11 +356,11 @@ export class CommissionerNotices {
   }
 
   /** The top of an email about a slot set: its sport's picture, sport league, the slots' name and start. */
-  private slotSetHeader(set: SlotSet, sportEvent: SportEvent, sportLeagueName: string): EmailEventHeader {
+  private slotSetHeader(set: SlotSet, sportEvent: SportEventNotice, sportLeagueName: string): EmailEventHeader {
     return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, weekName: null, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
   }
 
-  private eventPageUrl(pages: Map<string, EventPage>, sportEvent: SportEvent): string | null {
+  private eventPageUrl(pages: Map<string, EventPage>, sportEvent: SportEventNotice): string | null {
     const page = pages.get(sportEvent.id);
     return page ? buildEventPageUrl(this.deps.appBaseUrl, page) : null;
   }
@@ -376,7 +376,7 @@ export class CommissionerNotices {
   }
 
   /** The league's settled one-event contests on the event's previous edition, with their winners. */
-  private async lastYearWinners(sportEvent: SportEvent, leagueId: string): Promise<PreviousContestWinners[]> {
+  private async lastYearWinners(sportEvent: SportEventNotice, leagueId: string): Promise<PreviousContestWinners[]> {
     // The events on its slot definitions in its league's previous Season (#2975): last Season's, or
     // the last World Cup's, never the latest that started before it. None without one.
     const previous = await this.deps.sportEvents.findPreviousEditionIds(sportEvent.id);

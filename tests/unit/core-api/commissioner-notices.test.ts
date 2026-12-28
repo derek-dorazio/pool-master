@@ -25,7 +25,6 @@ import { LeagueStatus,
   type ContestTemplateSlot,
   type EventPage,
   type League,
-  type SportEvent,
   type SportLeague,
   type SportLeagueSeasonSlot,
 } from '@poolmaster/shared/domain';
@@ -44,6 +43,7 @@ import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions,
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 /** The tests' clock, a day after the world's contests were created. */
 const NOW = new Date('2026-04-02T12:00:00.000Z');
@@ -282,7 +282,7 @@ describe('CommissionerNotices', () => {
   }
 
   /** The event's one Season slot, where a contest made from an email starts. */
-  function seasonSlotOf(sportEvent: SportEvent): string {
+  function seasonSlotOf(sportEvent: WholeSportEvent): string {
     return [...world.seasonSlots].find(([, row]) => row.sportEventId === sportEvent.id)?.[0] ?? '';
   }
 
@@ -313,7 +313,7 @@ describe('CommissionerNotices', () => {
   }
 
   /** An event in its own tournament slot, a definition per name: last year's edition of a name shares it (#2010). */
-  function event(overrides: Partial<SportEvent> & { startDate: Date }): SportEvent {
+  function event(overrides: Partial<WholeSportEvent> & { startDate: Date }): WholeSportEvent {
     return world.addSportEvent({
       slotDefinitions: [{ id: slotOf(overrides.name ?? 'Open'), slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: null, matchFormat: MatchFormat.FIELD }],
       sportLeagueId: 'pga-tour',
@@ -324,7 +324,7 @@ describe('CommissionerNotices', () => {
   }
 
   /** A week of an NFL season, its own event on its own WEEK slot, numbered as its definition is. */
-  function weekEvent(weekNumber: number, startDate: Date): SportEvent {
+  function weekEvent(weekNumber: number, startDate: Date): WholeSportEvent {
     const name = `Week ${String(weekNumber)}`;
     weekNumbers.set(slotOf(name), weekNumber);
     return event({

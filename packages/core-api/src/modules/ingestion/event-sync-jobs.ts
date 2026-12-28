@@ -37,7 +37,7 @@ import { EventSyncOf, type EventSyncJobPayload } from './event-sync-job-requests
 import { type FetchingJobRunMarks, type MarkedFeedRun, type ProviderSyncRunLedger, type SubmissionInput } from './persistence/provider-sync-run-ledger';
 
 export interface EventSyncJobsDependencies {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
+  sportEvents: Pick<SportEventRepository, 'findSyncDetail' | 'findFeedScope'>;
   feeds: Pick<EventFeedSync, 'fetchEventScores' | 'fetchEventField'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds'>;
   syncRunLedger: Pick<ProviderSyncRunLedger, 'recordFeedRun'>;
@@ -177,7 +177,7 @@ export class EventSyncJobs {
 
   /** The event as its `kind`'s provider reads it: its own id there, or its Season's provider id and its slots' codes (#2338, #3288). */
   private async eventAtItsProvider(kind: EventSyncKind, sportEventId: string) {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findSyncDetail(sportEventId);
     if (!event) throw new PermanentBackgroundJobError(`Sport event ${sportEventId} no longer exists`);
     const feedRef = eventFeedRef(event, kind);
     if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id}'s ${kind} is synced by no provider any more`);

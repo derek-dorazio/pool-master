@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind, ProviderCode, ProviderSyncKind, ProviderSyncStart, StartPrecision } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEventTierSlot, TierSetKind, ProviderCode, ProviderSyncKind, ProviderSyncStart, StartPrecision } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -10,8 +10,9 @@ import {
 import type { SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { roundSlot } from '../../support/round-slots';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
-function event(overrides: Partial<SportEvent> = {}): SportEvent {
+function event(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
   return {
     id: '11111111-1111-4111-8111-111111111111',
     holdsUndecidedGame: false,
@@ -38,16 +39,17 @@ function event(overrides: Partial<SportEvent> = {}): SportEvent {
 }
 
 /** The event's first slot (#2044), its set tiered and priced as given. */
-function firstSlot(sportEvent: SportEvent, set: Partial<Pick<SportEventTierSlot, 'pricing' | 'tierLayout'>> = {}): SportEventTierSlot {
+function firstSlot(sportEvent: WholeSportEvent, set: Partial<Pick<SportEventTierSlot, 'pricing' | 'tierLayout'>> = {}): SportEventTierSlot {
   return { id: 'event-slot-1', sportEventId: sportEvent.id, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null, ...set };
 }
 
 /** A root admin's summary, with the admin counts; `adminCounts: null` is everyone else's. */
-function summary(sportEvent: SportEvent, participantCount: number, untieredParticipantCount = 0, tierSetSlot: SportEventTierSlot | null = firstSlot(sportEvent)): SportEventSummary {
+function summary(sportEvent: WholeSportEvent, participantCount: number, untieredParticipantCount = 0, tierSetSlot: SportEventTierSlot | null = firstSlot(sportEvent)): SportEventSummary {
   return {
     event: sportEvent,
     participantCount,
     tierCount: 0,
+    sync: sportEvent,
     tierSizes: [],
     tierSetSlot,
     tierSets: tierSetSlot === null ? [] : [{ slot: tierSetSlot, setKind: TierSetKind.FIELD, tierCount: 0, tierSizes: null }],
@@ -224,7 +226,7 @@ describe('SportEvent tiered roster choices on the wire (#2107)', () => {
 
 describe('SportEvent admin counts on the wire (#1198)', () => {
   it('carries null admin counts for a read that did not count them, keeping the field size and tier count', () => {
-    expect(mapSportEventToDto({ event: event(), participantCount: 72, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] }, new Date())).toMatchObject({
+    expect(mapSportEventToDto({ event: event(), sync: event(), participantCount: 72, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] }, new Date())).toMatchObject({
       participantCount: 72,
       tierCount: 6,
       adminCounts: null,
@@ -236,7 +238,7 @@ describe('SportEvent admin counts on the wire (#1198)', () => {
 describe('SportEvent admin facts on the wire', () => {
   it('carries the event\'s tier count and admin counts', () => {
     const adminCounts = { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [6], contestCount: 2 };
-    expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [], offeredContestTypes: [] }, new Date())).toMatchObject({
+    expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), sync: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [], offeredContestTypes: [] }, new Date())).toMatchObject({
       tierCount: 6,
       adminCounts,
     });
