@@ -616,7 +616,7 @@
     "TrophyContest": "epic #3971: #4015: HistoryContest",
     "findEnteredContestIds": "epic #3971: #4015: findFinalContestsEntered",
     "findFrozenProfiles": "epic #3971: #4015: a closed year is read from its saved points, never scored again",
-    "scoringOn": "epic #3971: #4015: scoringOf, for open years",
+    "scoringOn": "epic #3971: #4015: OpenChampionshipReader.readScoring, for open years",
     "HistorySquadRequiredError": "epic #3971: #4015: the squad is in the path",
     "squadEntered": "epic #3971: #4015: listSquadEnteredContests lists what the squad entered",
     "enteredOnly": "epic #3971: #4015: listSquadEnteredContests",

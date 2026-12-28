@@ -16,7 +16,7 @@ import type {
 import { type BackgroundJobRequest, type ChampionshipCalendarInput, closingDayOf, type CurrentChampionshipYearInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, seasonSlotDueAt, seasonSlotEndsBy, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
-import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
+import { previousSeasonsOf, TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** A Season slot still to play: neither finished nor called off. */
@@ -221,7 +221,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         squadFinishes: { select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true }, orderBy: [{ place: 'asc' }, { squadId: 'asc' }] },
       },
     });
-    const parts = await trophyContestPartsOf(this.prisma, rows);
+    const [parts, previousSeasons] = await Promise.all([trophyContestPartsOf(this.prisma, rows), previousSeasonsOf(this.prisma, rows)]);
     return rows.map((row): YearCloseContest => {
       // A contest is completed by settlement, which sets the time: one without it is a broken row.
       if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
@@ -234,6 +234,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         contestType: row.contestType,
         ...rest,
         season: { id: season.id, name: season.name },
+        previousSeasonId: previousSeasons.get(season.id) ?? null,
         endedAt: row.endsAt,
         settledAt: row.settledAt,
         entryCount: row.entries.length,

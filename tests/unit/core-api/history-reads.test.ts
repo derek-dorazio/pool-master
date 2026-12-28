@@ -133,7 +133,7 @@ async function leagueWithSeasons(seasonCount: number) {
         const ranked = places.map(([squadId, position]) => ({ squadId, position }));
         cups.rankedEntries.push(...ranked.map((entry) => ({ ...entry, contestId: id })));
         // Its Season slot is made and finished: a cup whose slots are not made never crowns.
-        cups.seasonSlots.push({ id: `season-slot-${id}`, sportLeagueId, championshipYear, slotDefinitionId: `slot-${String(day)}`, status: SeasonSlotStatus.COMPLETED, endsAt: completedAt, event: null });
+        cups.seasonSlots.push({ id: `season-slot-${id}`, sportLeagueId, championshipYear, slotDefinitionId: `slot-${String(day)}`, status: SeasonSlotStatus.COMPLETED, endsAt: completedAt, lastDay: null, event: null });
         cups.settle(id);
         finishes.contestSettledAt.set(id, completedAt);
         await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
@@ -159,7 +159,7 @@ async function leagueWithSeasons(seasonCount: number) {
     firstEventStartsAt: new Date(quietAt.getTime() - 86_400_000),
     completedAt: quietAt,
   });
-  cups.seasonSlots.push({ id: `season-slot-fun-${String(quietYear)}`, sportLeagueId: 'pga', championshipYear: quietYear, slotDefinitionId: 'slot-fun', status: SeasonSlotStatus.COMPLETED, endsAt: quietAt, event: null });
+  cups.seasonSlots.push({ id: `season-slot-fun-${String(quietYear)}`, sportLeagueId: 'pga', championshipYear: quietYear, slotDefinitionId: 'slot-fun', status: SeasonSlotStatus.COMPLETED, endsAt: quietAt, lastDay: null, event: null });
   cups.settle(`fun-${String(quietYear)}`);
   finishes.contestSettledAt.set(`fun-${String(quietYear)}`, quietAt);
   await championship.recordContestFinishes({ id: `fun-${String(quietYear)}`, leagueId: LEAGUE, championshipYear: quietYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, []);

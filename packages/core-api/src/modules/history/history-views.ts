@@ -2,7 +2,7 @@
  * What a league's history looks like to the pages that show it, whichever reader it came from: a
  * closed year's saved rows (`ClosedHistoryReader`) or an open one's contests (`OpenHistoryReader`).
  */
-import type { FinishedContest } from '@poolmaster/shared/db';
+import type { FinishedContest, TrophyRun } from '@poolmaster/shared/db';
 import { type ContestResultCount, ContestType, type CupTrophy, type Medals, type RecordType, type Squad, type SummaryTile, type TrophyKind } from '@poolmaster/shared/domain';
 import type { SquadChampionshipView } from '../championship/championship-views';
 import type { CupIdentityView, CupPlaceView } from '../cups/cup-views';
@@ -124,7 +124,7 @@ export interface RecordView {
 }
 
 /** A plate of a perpetual trophy (#874, #2024): a Season's contests on it and their winners, none for no result. */
-export interface PerpetualPlateView extends Pick<PerpetualPlate, 'seasonId' | 'seasonName' | 'year'> {
+export interface PerpetualPlateView extends Pick<PerpetualPlate<TrophyRun>, 'seasonId' | 'seasonName' | 'year'> {
   /** In name order. */
   winners: Squad[];
 }
@@ -136,7 +136,7 @@ export interface SquadPlateView {
 }
 
 /** One perpetual trophy (#874, #2024): a contest setup the league runs Season after Season, with a plate per Season. */
-export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
+export interface PerpetualTrophyView extends Omit<PerpetualTrophy<TrophyRun>, 'plates'> {
   plates: PerpetualPlateView[];
 }
 

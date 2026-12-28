@@ -117,7 +117,10 @@ export class ChampionshipService {
     return this.deps.open.loadYears(await this.requireLeague(leagueId, null), closedYears, leagueSquads);
   }
 
-  /** What one open year is worked out from: a year still running on a squad's page. */
+  /**
+   * What one open year is worked out from: a year still running on a squad's page.
+   * Don't use for: every open year (`loadOpenYears`).
+   */
   async loadOpenYear(leagueId: string, year: number): Promise<OpenYears> {
     const [league, leagueSquads] = await Promise.all([this.requireLeague(leagueId, year), this.deps.squads.findAllOfLeague(leagueId)]);
     return this.deps.open.loadYear(league, year, leagueSquads);

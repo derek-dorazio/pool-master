@@ -5,12 +5,12 @@
  * read from its own record*). Only the squads' names are read as they are now, and the caller hands
  * them in. A read of one year answers null when the league has not closed it.
  */
-import type { ClosedYearContest, ClosedYearReader, HistoryContest } from '@poolmaster/shared/db';
+import type { ClosedYearContest, ClosedYearReader, HistoryContest, TrophyRun } from '@poolmaster/shared/db';
 import type { Squad } from '@poolmaster/shared/domain';
 import { type ContestResultSquadFinishView, type ContestResultView, entriesShown, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
 
 export interface ClosedHistoryReaderDeps {
-  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findFinishedContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests'>;
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findFinishedContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests' | 'findTrophyRuns'>;
 }
 
 type SquadsById = ReadonlyMap<string, Squad>;
@@ -31,7 +31,15 @@ export class ClosedHistoryReader {
     return this.deps.closedYears.findYearsWithContests(leagueId);
   }
 
-  /** What the trophies, records and recurring contests are worked out from, of the closed years named. */
+  /** Who won each run of the trophies in the closed years named: the trophies page and a team's plates. */
+  async readTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
+    return this.deps.closedYears.findTrophyRuns(leagueId, closedYears);
+  }
+
+  /**
+   * Every finish the records and recurring contests are worked out from, of the closed years named.
+   * Don't use for: who won each trophy (`readTrophyRuns`).
+   */
   async readHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     return this.deps.closedYears.findHistoryContests(leagueId, closedYears);
   }

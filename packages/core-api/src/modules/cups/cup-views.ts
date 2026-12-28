@@ -64,6 +64,8 @@ export interface CupContestView {
 /** When an open cup is expected to crown: the end of the last slot it covers. */
 export interface CupExpectedCrowning {
   at: Date;
+  /** The day that slot is played until, when its end states a day alone: shown as that day in every time zone; null when it states a time. */
+  lastDay: string | null;
   /** The name of the event that plays that slot ("Tour Championship"), a week event's by its parts (#2314); null before one is made. */
   event: EventNameFields | null;
 }

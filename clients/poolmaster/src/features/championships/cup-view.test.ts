@@ -62,6 +62,15 @@ describe('cup view', () => {
     expect(describeCupCrowning(buildCup({ expectedCrowningAt: null }), preferences)).toBeNull();
   });
 
+  it('dates the crowning after a slot known by its last day alone with that day, for a member east of the league and one west of it', () => {
+    // 8 February in New York ends at midnight there, which is the 9th for everybody east of it.
+    const cup = buildCup({ expectedCrowningAt: '2026-02-09T05:00:00.000Z', expectedCrowningDay: '2026-02-08', expectedCrowningEvent: { name: 'Super Bowl', weekName: null } });
+
+    for (const timeZone of ['Pacific/Auckland', 'America/New_York', 'Pacific/Honolulu']) {
+      expect(describeCupCrowning(cup, { locale: 'en-US', timeZone, hour12: undefined })).toBe('Crowned after the Super Bowl (2/8/2026)');
+    }
+  });
+
   it('names no leader while every squad is still at 0, and every squad sharing 1st once points are in', () => {
     expect(cupLeaders(buildCup({ standings: [buildCupStanding()] }))).toEqual([]);
     const shared = buildCup({

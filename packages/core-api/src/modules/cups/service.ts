@@ -98,7 +98,11 @@ export class CupService {
     return views;
   }
 
-  /** One squad's row of each of the league's cups of one open season, some of them crowned, in `compareCupViews` order: a year still running on its squad page. */
+  /**
+   * One squad's row of each of the league's cups of one open season, some of them crowned, in
+   * `compareCupViews` order: a year still running on its squad page.
+   * Don't use for: a closed season (`listSquadCupsOfClosedYear`).
+   */
   async listSquadCupsOfYear(openYear: OpenYears, squad: Squad, championshipYear: number): Promise<SquadCupView[]> {
     // The open cups first, as `listSeasonCups` reads them.
     const open = await this.deps.cups.findOpenByLeagueYear(openYear.leagueId, championshipYear);

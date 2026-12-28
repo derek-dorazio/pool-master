@@ -3,9 +3,9 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, HistoryContestTrophy, TrophyRun } from '@poolmaster/shared/db';
 import { contestCountsInCup, ContestStatus, ContestType, soleItem, trophyKeyOf, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
-import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf, type TrophyContestParts } from './trophy-contest-parts';
+import { previousSeasonsOf, TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf, type TrophyContestParts } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
 
 const FINISH_SELECT = {
@@ -221,38 +221,70 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
 
   async findOpenHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     const rows = await this.prisma.contest.findMany({
-      where: { leagueId, status: ContestStatus.COMPLETED, contestType: { not: ContestType.SQUARES }, championshipYear: { notIn: [...closedYears] } },
-      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      ...openHistoryContests(leagueId, closedYears),
       select: {
-        ...TROPHY_CONTEST_PARTS_SELECT,
-        name: true,
-        endsAt: true,
-        settledAt: true,
+        ...OPEN_RUN_SELECT,
         squadFinishes: { orderBy: [{ place: 'asc' }, { squadId: 'asc' }], select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true } },
       },
     });
-    const parts = await trophyContestPartsOf(this.prisma, rows);
+    const [parts, previousSeasons] = await Promise.all([trophyContestPartsOf(this.prisma, rows), previousSeasonsOf(this.prisma, rows)]);
     return rows.flatMap((row): HistoryContest[] => {
       const part = parts.get(row.id);
       if (part === undefined) return [];
-      if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
       return [{
-        id: row.id,
+        ...openRunOf(row, part),
         contestId: row.id,
-        name: row.name,
-        contestType: row.contestType,
-        sportLeagueId: part.sportLeagueId,
-        sportLeagueName: part.sportLeagueName,
-        season: part.season,
-        previousSeasonId: part.previousSeasonId,
-        completedAt: row.endsAt,
-        settledAt: row.settledAt,
+        previousSeasonId: previousSeasons.get(part.season.id) ?? null,
         rankedEntryCount: row.squadFinishes.at(0)?.rankedEntryCount ?? 0,
         trophy: trophyOf(row.contestType, part),
         finishes: row.squadFinishes.map(({ squadId, place, tiedCount }) => ({ squadId, place, tiedCount })),
       }];
     });
   }
+
+  async findOpenTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
+    const rows = await this.prisma.contest.findMany({ ...openHistoryContests(leagueId, closedYears), select: OPEN_RUN_SELECT });
+    const parts = await trophyContestPartsOf(this.prisma, rows);
+    // Whether a contest earns a trophy is `trophyKeyOf`'s to say, so the winners are read only of those that do.
+    const runs = rows.flatMap((row) => {
+      const part = parts.get(row.id);
+      const trophy = part === undefined ? null : trophyOf(row.contestType, part);
+      return part === undefined || trophy === null ? [] : [{ ...openRunOf(row, part), trophy }];
+    });
+    const winners = runs.length === 0 ? [] : await this.prisma.contestSquadFinish.findMany({
+      where: { contestId: { in: runs.map((run) => run.id) }, place: 1 },
+      orderBy: { squadId: 'asc' },
+      select: { contestId: true, squadId: true },
+    });
+    const winnerIds = new Map(runs.map((run): [string, string[]] => [run.id, []]));
+    for (const { contestId, squadId } of winners) winnerIds.get(contestId)?.push(squadId);
+    return runs.map((run) => ({ ...run, winnerSquadIds: winnerIds.get(run.id) ?? [] }));
+  }
+}
+
+/** The league's completed contests History works from, squares aside, of every year but the closed ones named, in the order they settled. */
+function openHistoryContests(leagueId: string, closedYears: readonly number[]) {
+  return {
+    where: { leagueId, status: ContestStatus.COMPLETED, contestType: { not: ContestType.SQUARES }, championshipYear: { notIn: [...closedYears] } },
+    orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+  } satisfies Prisma.ContestFindManyArgs;
+}
+
+/** What names, dates and orders an open year's contest in History. */
+const OPEN_RUN_SELECT = { ...TROPHY_CONTEST_PARTS_SELECT, name: true, endsAt: true, settledAt: true } as const satisfies Prisma.ContestSelect;
+
+function openRunOf(row: Prisma.ContestGetPayload<{ select: typeof OPEN_RUN_SELECT }>, part: TrophyContestParts): Omit<TrophyRun, 'trophy' | 'winnerSquadIds'> {
+  if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
+  return {
+    id: row.id,
+    name: row.name,
+    contestType: row.contestType,
+    sportLeagueId: part.sportLeagueId,
+    sportLeagueName: part.sportLeagueName,
+    season: part.season,
+    completedAt: row.endsAt,
+    settledAt: row.settledAt,
+  };
 }
 
 /** The perpetual trophy a contest is a run of, by `trophyKeyOf`; null for none, as for a contest made from no setup. */

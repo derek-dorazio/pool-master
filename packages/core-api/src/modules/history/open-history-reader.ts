@@ -4,14 +4,14 @@
  * Don't use for: a closed year, which is read from what its close saved (`ClosedHistoryReader`). A
  * read that spans years takes the closed ones to leave out.
  */
-import type { ChampionshipRepository, FinalContest, HistoryContest, LeagueRepository } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, HistoryContest, LeagueRepository, TrophyRun } from '@poolmaster/shared/db';
 import { ContestResultCount, contestResultCountOf, ContestType, countsInChampionship, pointsOf, type SettledContestSquadFinish, type Squad } from '@poolmaster/shared/domain';
 import { ChampionshipLeagueNotFoundError } from '../championship/championship-views';
 import type { OpenChampionshipReader } from '../championship/open-championship-reader';
 import { type ContestResultView, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
 
 export interface OpenHistoryReaderDeps {
-  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinishedContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests'>;
+  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinishedContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests' | 'findOpenTrophyRuns'>;
   /** The profiles the finishes score on are named by the league's row (#1176: read once per request). */
   leagues: Pick<LeagueRepository, 'findById'>;
   /** How the finishes are scored and which contests count, the championship's own answer. */
@@ -28,7 +28,15 @@ export class OpenHistoryReader {
     return this.deps.finishes.findOpenFinalYears(leagueId, closedYears);
   }
 
-  /** What the trophies, records and recurring contests are worked out from, of the open years. */
+  /** Who won each run of the trophies in the open years: the trophies page and a team's plates. */
+  async readTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
+    return this.deps.finishes.findOpenTrophyRuns(leagueId, closedYears);
+  }
+
+  /**
+   * Every finish the records and recurring contests are worked out from, of the open years.
+   * Don't use for: who won each trophy (`readTrophyRuns`).
+   */
   async readHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     return this.deps.finishes.findOpenHistoryContests(leagueId, closedYears);
   }

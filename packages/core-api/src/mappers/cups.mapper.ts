@@ -45,6 +45,7 @@ export function toCupDto(view: CupView): CupDto {
     isShown: view.isShown,
     isOver: view.isOver,
     expectedCrowningAt: view.expectedCrowning?.at.toISOString() ?? null,
+    expectedCrowningDay: view.expectedCrowning?.lastDay ?? null,
     expectedCrowningEvent: view.expectedCrowning?.event == null ? null : { name: view.expectedCrowning.event.name, weekName: view.expectedCrowning.event.weekName },
     isRecentlyCrowned: view.isRecentlyCrowned,
     standings: view.standings.map(toCupStandingRowDto),

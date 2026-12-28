@@ -93,7 +93,11 @@ export function currentChampionshipYear({ openContestYears, liveContestYears, cl
  * its start's. A day-only date is stored at 00:00 UTC of its day, so the UTC day is the one stated.
  */
 export function closingDayOf(slot: Pick<SportLeagueSeasonSlot, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>): string | null {
-  const [date, precision] = slot.endsAt === null ? [slot.startsAt, slot.startsAtPrecision] : [slot.endsAt, slot.endsAtPrecision];
+  return slot.endsAt === null ? statedDayOf(slot.startsAt, slot.startsAtPrecision) : statedDayOf(slot.endsAt, slot.endsAtPrecision);
+}
+
+/** The calendar day a date states when it states that alone; null when it states a time, or there is none. */
+export function statedDayOf(date: Date | null, precision: StartPrecision | null): string | null {
   return date === null || precision !== StartPrecision.DATE ? null : date.toISOString().slice(0, 10);
 }
 

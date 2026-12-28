@@ -3,7 +3,7 @@
  * points profile as it stands (#2036), and what crowning a due one writes.
  * Don't use for: a crowned cup, which is read from what its crowning saved (`CrownedCupHistory`).
  */
-import type { CrownedCupContestRecord, CupContestFinish, CupCrowningRecord, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, PointsProfileRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { CountableCupContest, CrownedCupContestRecord, CupContestFinish, CupCrowningRecord, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, PointsProfileRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import {
   ContestStatus,
   contestCountsInCup,
@@ -26,7 +26,7 @@ import {
   trophyForPlace,
 } from '@poolmaster/shared/domain';
 import type { OpenYears } from '../championship/open-championship-reader';
-import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupStandingView, type CupView, type SquadCupView } from './cup-views';
+import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
 
 /**
  * What crowning a due cup writes: its frozen standings, the points profile they were scored on,
@@ -49,7 +49,7 @@ export interface CupLivePositions {
 }
 
 export interface OpenCupReaderDeps {
-  cups: Pick<CupRepository, 'findDefinitions' | 'findContestsOfSeasons' | 'findFinishes' | 'findSeasons'>;
+  cups: Pick<CupRepository, 'findDefinitions' | 'findContestsOfSeasons' | 'findCountableContestsOfSeasons' | 'findFinishes' | 'findSeasons'>;
   /** The league's points profile comes from its row, read once per request (#1176). */
   leagues: Pick<LeagueRepository, 'findById'>;
   /** The points profile an open cup scores on (#2035): the league's. */
@@ -59,25 +59,25 @@ export interface OpenCupReaderDeps {
 }
 
 /** A final contest of a cup with each squad's finish in it. */
-interface SettledContest {
-  contest: OpenCupContest;
+interface SettledContest<Contest extends CountableCupContest = CountableCupContest> {
+  contest: Contest;
   finishes: SquadContestFinish[];
 }
 
 /** What an open cup's standings are worked out from: its points profile, every contest it counts, and the settled ones that count. */
-interface CupStandingsSeason {
+interface CupStandingsSeason<Contest extends CountableCupContest> {
   profile: PointsProfile;
-  contests: OpenCupContest[];
-  settled: Map<string, SettledContest>;
+  contests: Contest[];
+  settled: Map<string, SettledContest<Contest>>;
   /** In the order they went final. */
-  counted: SettledContest[];
+  counted: SettledContest<Contest>[];
 }
 
 /** An open cup with its definition and the contests its definition counts, as the views read it. */
-interface ListedCup {
+interface ListedCup<Contest extends CountableCupContest = OpenCupContest> {
   cup: Cup;
   definition: CupDefinition;
-  contests: OpenCupContest[];
+  contests: Contest[];
 }
 
 export class OpenCupReader {
@@ -89,7 +89,7 @@ export class OpenCupReader {
    * leagues, contests, Seasons' slots and their final contests' finishes once each.
    */
   async readCups(leagueId: string, cups: readonly Cup[], leagueSquads: readonly Squad[]): Promise<CupView[]> {
-    const listed = cups.length === 0 ? [] : await this.listedCups(leagueId, cups);
+    const listed = cups.length === 0 ? [] : await this.listedCups(cups, this.deps.cups.findContestsOfSeasons(leagueId, cups));
     if (listed.length === 0) return [];
     const league = await this.deps.leagues.findById(leagueId);
     if (league === null) {
@@ -109,12 +109,13 @@ export class OpenCupReader {
     return listed.map((row): CupView => {
       const { contests, settled, counted } = seasonOf(profile, row.contests, byContest);
       const squads = cupSquads(leagueSquads, counted);
+      const pointsAfter = runningPoints(profile, squads, counted);
       const covered = coveredSlots(row, seasons);
       return {
         leagueId,
         cup: openIdentity(row, requireName(row.cup, sportLeagueNames)),
         crownedAt: null,
-        standings: openStandings(profile, squads, counted, runningPoints(profile, squads, counted)),
+        standings: openPlaces(profile, squads, counted).map((place) => ({ ...place, pointsAfter: pointsAfter.get(place.squad.id) ?? [] })),
         contests: contests.map((contest): CupContestView => {
           const settledRow = settled.get(contest.id);
           return {
@@ -162,12 +163,13 @@ export class OpenCupReader {
   }
 
   /**
-   * Each open cup's places without its contests or its season's slots: what a page of many cups
-   * shows. It reads the cups' definitions, contests and sports league names; the finishes, points
-   * profile and squads are the page's own.
+   * Each open cup's places without its contests, its season's slots or the race chart's line: what a
+   * page of many cups shows. It reads the cups' definitions, which contests they count and the sports
+   * league names; the finishes, points profile and squads are the page's own, its finishes read
+   * first, so a contest completed since shows no result until the page is next read.
    */
-  private async readPlaces(cups: readonly Cup[], { leagueId, profiles, finishes, leagueSquads }: OpenYears): Promise<Array<Pick<CupChampionsView, 'cup' | 'isShown' | 'contestsCounted'> & { standings: CupStandingView[] }>> {
-    const listed = cups.length === 0 ? [] : await this.listedCups(leagueId, cups);
+  private async readPlaces(cups: readonly Cup[], { leagueId, profiles, finishes, leagueSquads }: OpenYears): Promise<Array<Pick<CupChampionsView, 'cup' | 'isShown' | 'contestsCounted'> & { standings: CupPlaceView[] }>> {
+    const listed = cups.length === 0 ? [] : await this.listedCups(cups, this.deps.cups.findCountableContestsOfSeasons(leagueId, cups));
     if (listed.length === 0) return [];
     const names = await this.deps.sportLeagues.findNames([...new Set(listed.map(({ cup }) => cup.sportLeagueId))]);
     const byContest = groupByContest(finishes);
@@ -178,7 +180,7 @@ export class OpenCupReader {
         cup: openIdentity(row, requireName(row.cup, names)),
         isShown: counted.length > 0,
         contestsCounted: counted.length,
-        standings: openStandings(profiles.points, squads, counted, runningPoints(profiles.points, squads, counted)),
+        standings: openPlaces(profiles.points, squads, counted),
       };
     });
   }
@@ -260,7 +262,7 @@ export class OpenCupReader {
     // Every contest the cup counts is final here, so each is in the record, in the order they went
     // final; one nobody placed in has no finishes.
     const contests = [...season.settled.values()]
-      .sort((left, right) => (left.contest.completedAt?.getTime() ?? 0) - (right.contest.completedAt?.getTime() ?? 0) || left.contest.id.localeCompare(right.contest.id))
+      .sort(inFinalOrder)
       .map(({ contest, finishes }): CrownedCupContestRecord => ({
         contestId: contest.id,
         contestName: contest.name,
@@ -298,14 +300,14 @@ export class OpenCupReader {
 
   /**
    * The open cups that count a listed contest, each with its definition and the contests its
-   * definition counts, from the league's contests of their Seasons read once. A cup none of whose
+   * definition counts, from the league's contests of their Seasons, read by the caller's one call. A cup none of whose
    * contests is listed (its only contest still a draft, or moved to another Season) is left out.
    */
-  private async listedCups(leagueId: string, cups: readonly Cup[]): Promise<ListedCup[]> {
-    const [rows, contests] = await Promise.all([
-      this.deps.cups.findDefinitions(cups.map((cup) => cup.sportLeagueId)),
-      this.deps.cups.findContestsOfSeasons(leagueId, cups),
-    ]);
+  private async listedCups<Contest extends CountableCupContest>(
+    cups: readonly Cup[],
+    contestsRead: Promise<ReadonlyArray<Pick<Cup, 'championshipYear' | 'sportLeagueId'> & { contest: Contest }>>,
+  ): Promise<ListedCup<Contest>[]> {
+    const [rows, contests] = await Promise.all([this.deps.cups.findDefinitions(cups.map((cup) => cup.sportLeagueId)), contestsRead]);
     const definitions = new Map(rows.map((definition) => [definition.id, definition]));
     return cups.flatMap((cup) => {
       const definition = definitions.get(cup.cupDefinitionId);
@@ -321,7 +323,7 @@ export class OpenCupReader {
    * An open cup's contests and the final ones that count, each scored from its settled finishes,
    * x1 (#2023), on the league's points profile as it stands.
    */
-  private async loadSeason({ cup, contests }: ListedCup): Promise<CupStandingsSeason> {
+  private async loadSeason({ cup, contests }: ListedCup): Promise<CupStandingsSeason<OpenCupContest>> {
     const league = await this.deps.leagues.findById(cup.leagueId);
     if (league === null) {
       throw new CupNotFoundError(`Cup ${cup.id}'s league no longer exists.`);
@@ -401,7 +403,7 @@ function expectedCrowningOf(covered: CoveredSlots): CupExpectedCrowning | null {
     if (slot.endsAt === null) return null;
     if (last?.endsAt == null || slot.endsAt.getTime() > last.endsAt.getTime()) last = slot;
   }
-  return last?.endsAt == null ? null : { at: last.endsAt, event: last.event };
+  return last?.endsAt == null ? null : { at: last.endsAt, lastDay: last.lastDay, event: last.event };
 }
 
 function finalContestIds(contests: readonly OpenCupContest[]): string[] {
@@ -416,14 +418,22 @@ function profileOf(profiles: readonly PointsProfile[], league: Pick<League, 'id'
 }
 
 /** A cup's season from its contests and the settled finishes of the league's contests, scored on `profile`. */
-function seasonOf(profile: PointsProfile, contests: readonly OpenCupContest[], finishesByContest: ReadonlyMap<string, CupContestFinish[]>): CupStandingsSeason {
+function seasonOf<Contest extends CountableCupContest>(profile: PointsProfile, contests: readonly Contest[], finishesByContest: ReadonlyMap<string, CupContestFinish[]>): CupStandingsSeason<Contest> {
   const settled = new Map(contests
     .filter((contest) => contest.status === ContestStatus.COMPLETED)
-    .map((contest): [string, SettledContest] => [contest.id, { contest, finishes: finishesByContest.get(contest.id) ?? [] }]));
+    .map((contest): [string, SettledContest<Contest>] => [contest.id, { contest, finishes: finishesByContest.get(contest.id) ?? [] }]));
   const counted = [...settled.values()]
     .filter((row) => contestCount(row) === CupContestCount.COUNTED)
-    .sort((left, right) => (left.contest.completedAt?.getTime() ?? 0) - (right.contest.completedAt?.getTime() ?? 0));
+    .sort(inFinalOrder);
   return { profile, contests: [...contests], settled, counted };
+}
+
+/**
+ * In the order they went final, two that ended together by id: the one order an open cup's movement
+ * and race chart run in, on every page, and the order its crowning saves.
+ */
+function inFinalOrder(left: SettledContest, right: SettledContest): number {
+  return (left.contest.completedAt?.getTime() ?? 0) - (right.contest.completedAt?.getTime() ?? 0) || left.contest.id.localeCompare(right.contest.id);
 }
 
 /** The squads a cup shows: every active squad, at 0 until it places, and an inactive one once it has placed. */
@@ -434,13 +444,8 @@ function cupSquads(leagueSquads: readonly Squad[], counted: readonly SettledCont
     .sort((left, right) => left.name.localeCompare(right.name));
 }
 
-/** An open cup's standings, ranked now, with each squad's movement since before the latest counted contest. */
-function openStandings(
-  profile: PointsProfile,
-  squads: readonly Squad[],
-  counted: readonly SettledContest[],
-  pointsAfter: ReadonlyMap<string, number[]>,
-): CupStandingView[] {
+/** An open cup's places, ranked now, with each squad's movement since before the latest counted contest. */
+function openPlaces(profile: PointsProfile, squads: readonly Squad[], counted: readonly SettledContest[]): CupPlaceView[] {
   const before = counted.length >= 2 ? rankCupTallies(tallyCup(profile, squads, counted.slice(0, -1))) : null;
   return rankCupTallies(tallyCup(profile, squads, counted)).map((row) => {
     const previous = before?.find((candidate) => candidate.squadId === row.squadId);
@@ -454,7 +459,6 @@ function openStandings(
       podiums: row.podiums,
       contestsCounted: row.contestsCounted,
       movement: previous === undefined ? null : previous.position - row.position,
-      pointsAfter: pointsAfter.get(row.squadId) ?? [],
       trophy: null,
     };
   });
