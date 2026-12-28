@@ -558,6 +558,13 @@ describe('the championship calendar\'s reads against Postgres (#2021)', () => {
     await slot('WEEK_9', SlotKind.WEEK, 9);
     expect(await read()).toEqual([[tenth, SlotKind.WEEK, 10]]);
 
+    // The answer is the same however much is read, so the statement says it: one slot a Season,
+    // picked by the database, beside the read of the slots at that place.
+    const { statements } = await recordStatements(read);
+    const lastPlaces = statementsOn(statements, StatementVerb.SELECT, 'sport_league_seasons').map(({ sql }) => sql).filter((sql) => sql.includes('"week_number"'));
+    expect(lastPlaces).toHaveLength(1);
+    expect(lastPlaces[0]).toMatch(/LATERAL[^]*"week_number"\s*DESC NULLS LAST LIMIT/);
+
     await slot('SEMIFINAL', SlotKind.SEMIFINAL, null);
     const final = await slot('FINAL', SlotKind.FINAL, null);
     expect(await read()).toEqual([[final, SlotKind.FINAL, null]]);

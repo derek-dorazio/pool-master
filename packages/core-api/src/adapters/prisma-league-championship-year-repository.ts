@@ -118,6 +118,9 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
    */
   private async seasonEnds(unfinished: Prisma.SportLeagueSeasonCompetitionSlotWhereInput): Promise<ReadonlyMap<string, SeasonEnd>> {
     const seasons = await this.prisma.sportLeagueSeason.findMany({
+      // Joined, so the database stops at one slot a Season: loaded apart, every slot would be read
+      // and all but one dropped.
+      relationLoadStrategy: 'join',
       where: { slots: { some: unfinished } },
       select: {
         id: true,
