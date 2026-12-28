@@ -940,6 +940,15 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a league's plan usage reads each open contest's covered slots for their locks alone, and no slot definition, round or game (#3978)", async () => {
+    const { league, viewer } = await seedContestsInSportLeagues(2, { status: ContestStatus.OPEN, startsInDays: 2 });
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/plan-usage`, viewer));
+
+    expect(okBody(result, LeaguePlanUsageResponseSchema).openContests).toHaveLength(2);
+    expect(statements.filter(({ sql }) => /"sport_league_competition_slots"|"sport_event_rounds"|"sport_event_round_matches"/.test(sql))).toEqual([]);
+  });
+
   it("GET a league's plan usage: the same statements for 2 open contests in 2 sports leagues as for 20 in 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/plan-usage',

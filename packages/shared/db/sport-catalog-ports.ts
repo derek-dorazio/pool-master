@@ -732,7 +732,8 @@ export interface SportEventRepository {
    * These events' own rows, as `findRowById` reads one, in no particular order; an unknown id is
    * left out. One statement.
    * Called by: the Overrides list, for the event facts overridden; the commissioner notices' check
-   * of what is due; the contest notices' check that an event is still to be played.
+   * of what is due; the contest notices' check that an event is still to be played; whether a
+   * contest takes entries now, for its status and start (`ContestService.filterEntriesOpen`).
    * Don't use for: shown names (`findNoticeEvents`, `findLinks`).
    */
   findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]>;

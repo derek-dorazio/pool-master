@@ -78,6 +78,7 @@ import { GameSideStatus, type ParticipantStandingStatus } from '../../../package
 import { stubInstance } from '../../support/stub-instance';
 import { EmailService } from '../../../packages/core-api/src/modules/email';
 import { z } from 'zod';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 import { flatMyEntries } from '../../support/my-entries';
 import { scoreOfText } from '../../support/score-text';
 
@@ -255,6 +256,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     }),
     sportEvents: fakeSportEventRepo({
       findContestEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [STARTED_EVENT] : [])),
+      findRowsByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [sportEventRowOf(STARTED_EVENT)] : [])),
       findNoticeEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [{ ...STARTED_EVENT, sportLeagueName: 'PGA Tour' }] : [])),
       countParticipants: jest.fn().mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 1]))),
     }),
@@ -2843,7 +2845,7 @@ describe('ContestService boards read for emails and my entries', () => {
     it('gives no place in a live contest whose picks are not revealed yet', async () => {
       const notStarted = { ...STARTED_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
+        contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockResolvedValue([notStarted]) }),
       });
 
@@ -2860,7 +2862,7 @@ describe('ContestService boards read for emails and my entries', () => {
       const logger = fakeLogger();
       const live = activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] });
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([live]), findWithSportById: jest.fn().mockResolvedValue(live) }),
+        contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([live]), findWithSportById: jest.fn().mockResolvedValue(live) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
         configurations: createMockContestConfigurationRepo({
           findForEditByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
@@ -2877,7 +2879,7 @@ describe('ContestService boards read for emails and my entries', () => {
 
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
       const service = myEntriesService({
-        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
+        contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockRejectedValue(new Error('connection reset')) }),
       });
 
@@ -2911,15 +2913,17 @@ describe('ContestService boards read for emails and my entries', () => {
 
 describe('ContestService list reads', () => {
   const FUTURE_EVENT = { ...STARTED_EVENT, id: 'event-later', status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
+  /** The events' own rows: whether a contest takes entries now asks for no more of them (#3978). */
   const eventsRepo = (events: readonly SportEvent[]) => fakeSportEventRepo({
-    findContestEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => events.filter((event) => ids.includes(event.id))),
+    findRowsByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => events.filter((event) => ids.includes(event.id)).map(sportEventRowOf)),
+    findContestEvents: jest.fn().mockRejectedValue(new Error('a whole event was read')),
   });
 
   it('lists an open contest no one has entered with an entry count of 0', async () => {
     const entered = buildContest({ id: 'contest-entered', name: 'Entered', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] });
     const empty = buildContest({ id: 'contest-empty', name: 'Empty', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] });
     const service = buildService({
-      contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([entered, empty]) }),
+      contests: createMockContestRepo({ findOpenWindowsByLeague: jest.fn().mockResolvedValue([entered, empty]) }),
       entries: createMockEntryRepo({ countByContests: jest.fn().mockResolvedValue(new Map([['contest-entered', 3]])) }),
       sportEvents: eventsRepo([FUTURE_EVENT]),
     });
@@ -3034,7 +3038,7 @@ describe('ContestService list reads', () => {
   it('lists my entries only in the contests it was asked about, leaving out a row of any other contest', async () => {
     const listed = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: ['event-1'] });
     const service = buildService({
-      contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([listed]) }),
+      contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([listed]) }),
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
       entries: createMockEntryRepo({
         findBySquadAndContests: jest.fn().mockResolvedValue([
@@ -3132,7 +3136,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       legacyMatch({ id: 'game-2', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: new Date(KICKOFF.getTime() + 3 * 60 * 60_000) }),
     ]);
     const service = buildService({
-      contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([squares, later]) }),
+      contests: createMockContestRepo({ findOpenWindowsByLeague: jest.fn().mockResolvedValue([squares, later]) }),
       configurations: createMockContestConfigurationRepo({ findRulesByContests }),
       matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents },
       entries: createMockEntryRepo({ countByContests: jest.fn().mockResolvedValue(new Map()) }),

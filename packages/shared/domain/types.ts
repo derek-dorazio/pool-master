@@ -376,6 +376,26 @@ export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus'
 export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
 
 /**
+ * What decides whether a contest takes entries now, and nothing more (#3978): its status, its
+ * league's, its draw, its events, and what its window closes on, its covered slots' locks or a
+ * squares grid's Game. Every deeper read holds it, so `ContestService.filterEntriesOpen` takes any.
+ * Don't use for: its picks or its pages (`ContestWithDraw`).
+ */
+export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' | 'leagueStatus' | 'drawnAt' | 'squaresGame' | 'sportEventIds'>
+  & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt'>[] };
+
+/** An open contest as the plan usage names it (#3978): its entry window and its name. */
+export type OpenContestWindow = ContestEntryWindow & Pick<Contest, 'name'>;
+
+/**
+ * A contest the viewer's team is in, as their entries in it are listed (#3978): its status, its type
+ * and its covered slots' own rows in play order, which order each entry's.
+ * Don't use for: the contest itself, which a screen reads from the contest list.
+ */
+export type EnteredContest = Pick<Contest, 'id' | 'status' | 'contestType'>
+  & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId'>[] };
+
+/**
  * One Season slot a contest covers (#2014), with what a screen names and orders it by. Its status
  * is the Season slot's own; its event is the event that plays it, absent until one does.
  */

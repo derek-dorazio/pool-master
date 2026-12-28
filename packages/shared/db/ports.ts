@@ -44,6 +44,8 @@ import type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
+  EnteredContest,
+  OpenContestWindow,
   RunningContestShape,
 } from '../domain';
 
@@ -1223,15 +1225,30 @@ export interface ContestRepository {
    */
   findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]>;
   /**
-   * The league's contests in one of `statuses`, with their draws, newest first: for which of them
-   * take entries now and the viewer's entries in them.
-   * Don't use for: the league's contest pages (`findCurrentByLeague`).
+   * The league's OPEN contests, newest first, each with its name and what decides whether it still
+   * takes entries (#3978). Called by the plan usage (`ContestService.listOpenContestUsage`).
+   * Returns: the contest's own name, type and status, its league's status and its draw time; no
+   * preset, Season or event.
+   * Loads: its covered slots' statuses and locks, and a squares contest's Game, because entries
+   * close at the first of those locks and no status says so.
+   * Don't use for: their names alone (`findOpenByLeague`), or the league's contest list
+   * (`findCurrentByLeague`).
    */
-  findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
+  findOpenWindowsByLeague(leagueId: string): Promise<OpenContestWindow[]>;
+  /**
+   * The OPEN and ACTIVE contests the team holds an entry in, newest first, each with its covered
+   * slots' own rows in play order (#3978). Called by the viewer's entries
+   * (`ContestService.listMyLeagueEntries`).
+   * Returns: the contest's own type and status; no name, lock, draw or event.
+   * Loads: its covered slots' ids and what puts them in play order, because each entry's slots are
+   * listed in that order.
+   * Don't use for: the contests a league runs, entered or not (`findCurrentByLeague`).
+   */
+  findCurrentEnteredBySquad(squadId: string): Promise<EnteredContest[]>;
   /**
    * The contests of any of these leagues in any of these statuses, with their draws, in one read,
    * oldest first (#3169): for how many of each league's contests take entries now.
-   * Don't use for: one league's contests (`findByLeague`).
+   * Don't use for: one league's contests (`findOpenWindowsByLeague`).
    */
   findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
   /**

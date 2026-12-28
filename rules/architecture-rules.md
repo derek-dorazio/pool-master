@@ -1160,8 +1160,8 @@ picked the read that was nearest, nothing on the read said what it was for, and 
 - **Two things always fail the second question**, whatever else is true of the call:
   1. **It loads rows it does not need.** The caller uses a call that returns a list, a whole
      season or a whole event, then picks out one row or filters the list in code. It has to
-     call one that asks the database for exactly those rows. Example: `ContestRepository.findByLeague`
-     for every contest of a league, then `.find(...)` for the one to show, where
+     call one that asks the database for exactly those rows. Example: `ContestRepository.findOpenWindowsByLeague`
+     for every open contest of a league, then `.find(...)` for the one to show, where
      `ContestRepository.findWithDrawById` asks for that one; or
      `SportLeagueSeasonRepository.findForSync` for all of a league's Seasons, then `.find((season) => season.id === id)`. Regrouping the answer of a read that
      was asked by exactly the ids needed (one batched read for several events, grouped back per

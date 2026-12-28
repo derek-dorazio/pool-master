@@ -650,15 +650,64 @@ describe('ContestRepository', () => {
     expect(current.map((contest) => contest.id)).toEqual([kept.id]);
   });
 
-  it("lists only a league's contests in the given statuses", async () => {
+  /** The SQL of a read's own SELECT statements. */
+  async function selectsOf<Result>(read: () => Promise<Result>): Promise<{ result: Result; sql: string[] }> {
+    const { result, statements } = await recordStatements(read);
+    return { result, sql: statements.map(({ sql }) => sql).filter((sql) => sql.startsWith('SELECT "')) };
+  }
+
+  it("lists only a league's open contests with their entry windows, reading no slot definition, Season or configuration (#3978)", async () => {
     const { league, event } = await createLeagueAndEvent();
+    const elsewhere = await createLeagueAndEvent();
     const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
     await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
     await createContest(league.id, event.id, 'Live', ContestStatus.ACTIVE);
+    await createContest(league.id, event.id, 'Finished', ContestStatus.COMPLETED);
+    await createContest(elsewhere.league.id, elsewhere.event.id, 'Elsewhere', ContestStatus.OPEN);
+    const whole = expectDefined(await repos().contests.findWithDrawById(open.id));
 
-    const found = await repos().contests.findByLeague(league.id, [ContestStatus.OPEN]);
+    const { result, sql } = await selectsOf(() => repos().contests.findOpenWindowsByLeague(league.id));
 
-    expect(found.map((contest) => contest.id)).toEqual([open.id]);
+    expect(result).toEqual([{
+      id: open.id, name: 'Open', status: ContestStatus.OPEN, contestType: whole.contestType,
+      leagueStatus: whole.leagueStatus, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id],
+      coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })),
+    }]);
+    expect(sql.join()).not.toMatch(/"sport_league_competition_slots"|"sport_league_seasons"|"contest_configurations"/);
+  });
+
+  it('gives an open squares contest its game and its digits\' draw time in its entry window (#3978)', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const { withGame } = await createLateCutoffDrafts(league.id, event.id);
+    await getPrisma().contest.update({ where: { id: withGame.id }, data: { status: ContestStatus.OPEN, openedAt: new Date('2026-05-01T12:00:00.000Z') } });
+    const drawnAt = new Date('2026-05-02T12:00:00.000Z');
+    await getPrisma().contestSquaresDraw.create({ data: { contestId: withGame.id, seed: 'window', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawnAt } });
+
+    const [window] = await repos().contests.findOpenWindowsByLeague(league.id);
+
+    expect(window).toEqual(expect.objectContaining({ id: withGame.id, drawnAt, squaresGame: withGame.squaresGame }));
+  });
+
+  it("lists only the open and live contests a team has an entry in, newest first and once each, reading no lock, draw or Season (#3978)", async () => {
+    const { league, event, squads } = await createLeagueAndEvent();
+    const [mine, theirs] = [expectDefined(squads[0]), expectDefined(squads[1])];
+    const inContest = async (name: string, status: ContestStatus, squadId: string) => {
+      const contest = await createContest(league.id, event.id, name, status);
+      await createEntry(contest.id, squadId, 1, name);
+      return contest;
+    };
+    const open = await inContest('Open', ContestStatus.OPEN, mine.id);
+    await createEntry(open.id, mine.id, 2, 'Second');
+    const live = await inContest('Live', ContestStatus.ACTIVE, mine.id);
+    await inContest('Finished', ContestStatus.COMPLETED, mine.id);
+    await inContest('Theirs', ContestStatus.OPEN, theirs.id);
+    await createContest(league.id, event.id, 'Not Entered', ContestStatus.OPEN);
+
+    const { result, sql } = await selectsOf(() => repos().contests.findCurrentEnteredBySquad(mine.id));
+
+    expect(result.map((contest) => contest.id)).toEqual([live.id, open.id]);
+    expect(result[1]).toEqual({ id: open.id, status: ContestStatus.OPEN, contestType: open.contestType, coveredSlots: open.coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })) });
+    expect(sql.join()).not.toMatch(/"locks_at"|"contest_draws"|"contest_squares_draws"|"sport_league_seasons"/);
   });
 
   it("lists the contests of several leagues in the given statuses in one read, oldest first, and leaves other leagues' and statuses' out", async () => {

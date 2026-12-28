@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   ContestEntryPickRepository,
   ContestEntryRepository,
+  ContestRepository,
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   ContestEntrySlotStandingWrite,
@@ -54,6 +55,7 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { rowLocksOver } from '../../support/lock-code';
 
 interface EntriesWorld {
+  contests: Pick<ContestRepository, 'findCurrentEnteredBySquad'>;
   entries: ContestEntryRepository;
   picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant' | 'findByEntriesInEvent'>;
   standings: ContestEntryStandingRepository;
@@ -95,6 +97,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
   const app = getAppPrisma();
   const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
   return {
+    contests,
     entries: asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app))),
     picks: asWriteRouteCalls(new PrismaContestEntryPickRepository(app)),
     standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(app)),
@@ -152,6 +155,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
 function inMemoryWorld(): EntriesWorld {
   const world = new InMemoryContestWorld();
   return {
+    contests: world.contestRepo(),
     entries: world.entryRepo(),
     picks: world.pickRepo(),
     standings: world.standingRepo(),
@@ -170,7 +174,9 @@ function inMemoryWorld(): EntriesWorld {
     contest: async (leagueId) => {
       const first = world.addSportEvent({ startDate: day(400) });
       const second = world.addSportEvent({ startDate: day(407) });
-      return { contest: world.addContest(leagueId, { sportEventIds: [first.id, second.id], contestType: ContestType.PICK_EM }), eventIds: [first.id, second.id] };
+      // Each made later than the last, as the database stamps each row's createdAt.
+      await tick();
+      return { contest: world.addContest(leagueId, { sportEventIds: [first.id, second.id], contestType: ContestType.PICK_EM, createdAt: new Date() }), eventIds: [first.id, second.id] };
     },
     submit: async (entryId, contestSeasonSlotId) => {
       world.setEntrySlotStatus(entryId, contestSeasonSlotId, ContestEntryStatus.SUBMITTED, JOINED);
@@ -414,6 +420,32 @@ describeRepositoryContract<EntriesWorld>(
         await enter(w, contest, await w.squad(league));
         const second = await enter(w, contest, squad);
         expect(await w.entries.findIdsByContestAndSquad(contest.id, squad)).toEqual([first, second]);
+      });
+    });
+
+    describe('ContestRepository.findCurrentEnteredBySquad', () => {
+      it('answers the current contests the team is in, newest first and once each however many entries, with their covered slots in play order, not one only another team is in', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest: older } = await w.contest(league);
+        const { contest: newer } = await w.contest(league);
+        const { contest: othersOnly } = await w.contest(league);
+        await w.contest(league);
+        const [squad, other] = [await w.squad(league), await w.squad(league)];
+        await enter(w, older, squad);
+        await enter(w, older, squad);
+        await enter(w, newer, squad);
+        await enter(w, newer, other);
+        await enter(w, othersOnly, other);
+
+        const answered = await w.contests.findCurrentEnteredBySquad(squad);
+
+        const entered = (contest: ContestWithDraw) => ({
+          id: contest.id, status: ContestStatus.OPEN, contestType: ContestType.PICK_EM,
+          coveredSlots: contest.coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })),
+        });
+        expect(answered).toEqual([entered(newer), entered(older)]);
+        expect(expectDefined(answered[0]).coveredSlots).toHaveLength(2);
       });
     });
 

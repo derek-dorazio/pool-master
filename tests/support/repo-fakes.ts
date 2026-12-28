@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, EnteredContest, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -606,7 +606,8 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
       contestId, contestUpdatedAt: FAKE_LEADERBOARD_TIME, entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null, latestTeamUpdatedAt: null, sportLeagueUpdatedAt: FAKE_LEADERBOARD_TIME,
       latestStandingUpdatedAt: new Date((leaderboardKeyReads += 1)), events: [],
     }))),
-    findByLeague: many(),
+    findOpenWindowsByLeague: many(),
+    findCurrentEnteredBySquad: many(),
     findByLeagues: many(),
     findCurrentByLeague: many(),
     findRunningShapesByLeague: many(),
@@ -682,6 +683,21 @@ export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | n
   if (contest === null || covered === null) return null;
   const { leagueStatus, drawnAt, squaresGame } = contest;
   return { ...covered, leagueStatus, drawnAt, squaresGame };
+}
+
+/** The contest as `findOpenWindowsByLeague` reads it: its name, and what decides whether it takes entries now. */
+export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
+  const { id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds, coveredSlots } = contest;
+  return {
+    id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds,
+    coveredSlots: coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt })),
+  };
+}
+
+/** The contest as `findCurrentEnteredBySquad` reads it: its covered slots' own rows in play order. */
+export function enteredContestOf(contest: ContestWithCoverage): EnteredContest {
+  const { id, status, contestType, coveredSlots } = contest;
+  return { id, status, contestType, coveredSlots: coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })) };
 }
 
 export function fakeContestEntryRepo(

@@ -62,6 +62,7 @@ import { LeagueStatus,
   hasSportEventStarted,
   contestEntrySlotTiebreaker,
   ContestEntryStatus,
+  ACTIVE_LEAGUE_CONTEST_STATUSES,
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
@@ -85,6 +86,8 @@ import {
   rowOf,
   withCoverageOf,
   withDrawOf,
+  openWindowOf,
+  enteredContestOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -556,8 +559,12 @@ export class InMemoryContestWorld {
       }),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
-      findByLeague: async (leagueId, statuses) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)).sort(newestFirst),
+      findOpenWindowsByLeague: async (leagueId) =>
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
+          .sort(newestFirst).map(openWindowOf),
+      findCurrentEnteredBySquad: async (squadId) =>
+        [...this.contests.values()].filter((contest) => ACTIVE_LEAGUE_CONTEST_STATUSES.includes(contest.status)
+          && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).map(enteredContestOf),
       findByLeagues: async (leagueIds, statuses) =>
         [...this.contests.values()].filter((contest) => leagueIds.includes(contest.leagueId) && statuses.includes(contest.status))
           .sort(oldestFirst),

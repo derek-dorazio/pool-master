@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type EnteredContest, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -171,6 +171,39 @@ const CONTEST_WITH_DRAW_SELECT = {
   draw: { select: { drawnAt: true } },
   squaresGame: { select: { sportEventRoundMatchGameId: true } },
   squaresDraw: { select: { drawnAt: true } },
+} as const satisfies Prisma.ContestSelect;
+
+/** What decides whether an open contest takes entries now, and its name (`OpenContestWindow`). */
+const OPEN_CONTEST_WINDOW_SELECT = {
+  id: true,
+  name: true,
+  status: true,
+  contestType: true,
+  league: CONTEST_WITH_DRAW_SELECT.league,
+  draw: CONTEST_WITH_DRAW_SELECT.draw,
+  squaresGame: CONTEST_WITH_DRAW_SELECT.squaresGame,
+  squaresDraw: CONTEST_WITH_DRAW_SELECT.squaresDraw,
+  seasonSlots: {
+    select: {
+      seasonSlot: {
+        select: {
+          id: true,
+          status: true,
+          startsAt: true,
+          locksAt: true,
+          eventSlot: COVERED_SLOT_PLAY_ORDER_SELECT.eventSlot,
+        },
+      },
+    },
+  },
+} as const satisfies Prisma.ContestSelect;
+
+/** A contest a team is in, with its covered slots' own rows and what puts them in play order (`EnteredContest`). */
+const ENTERED_CONTEST_SELECT = {
+  id: true,
+  status: true,
+  contestType: true,
+  seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER },
 } as const satisfies Prisma.ContestSelect;
 
 /** The contest with its draw, and its Season's sport (#2014) (`ContestWithSport`). */
@@ -322,13 +355,24 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]> {
+  async findOpenWindowsByLeague(leagueId: string): Promise<OpenContestWindow[]> {
     const rows = await this.prisma.contest.findMany({
-      where: { leagueId, status: { in: [...statuses] } },
+      where: { leagueId, status: ContestStatus.OPEN },
       orderBy: { createdAt: 'desc' },
-      select: CONTEST_WITH_DRAW_SELECT,
+      select: OPEN_CONTEST_WINDOW_SELECT,
     });
-    return rows.map(toContestWithDraw);
+    return rows.map(toOpenContestWindow);
+  }
+
+  async findCurrentEnteredBySquad(squadId: string): Promise<EnteredContest[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] }, entries: { some: { squadId } } },
+      orderBy: { createdAt: 'desc' },
+      select: ENTERED_CONTEST_SELECT,
+    });
+    return rows.map(({ id, status, contestType, seasonSlots }) => ({
+      id, status, contestType, coveredSlots: inPlayOrder(seasonSlots).map((covered) => ({ contestSeasonSlotId: covered.id })),
+    }));
   }
 
   async findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]> {
@@ -995,12 +1039,37 @@ function toContestWithCoverage(row: ContestWithCoverageRow): ContestWithCoverage
   };
 }
 
+/** When a contest was drawn: a contest has at most one of the two draws, a random draw's deal or squares' digits. */
+function drawnAtOf(row: { draw: { drawnAt: Date } | null; squaresDraw: { drawnAt: Date } | null }): Date | undefined {
+  return row.draw?.drawnAt ?? row.squaresDraw?.drawnAt ?? undefined;
+}
+
+function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN_CONTEST_WINDOW_SELECT }>): OpenContestWindow {
+  const coveredSlots = row.seasonSlots.map(({ seasonSlot }) => ({
+    seasonSlotId: seasonSlot.id,
+    sportEventId: seasonSlot.eventSlot?.sportEventId ?? null,
+    status: seasonSlot.status,
+    startsAt: seasonSlot.startsAt,
+    locksAt: seasonSlot.locksAt,
+  }));
+  return {
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    contestType: row.contestType,
+    leagueStatus: row.league.status,
+    drawnAt: drawnAtOf(row),
+    squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
+    sportEventIds: [...new Set(coveredSlots.flatMap(({ sportEventId }) => (sportEventId === null ? [] : [sportEventId])))],
+    coveredSlots,
+  };
+}
+
 function toContestWithDraw(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_DRAW_SELECT }>): ContestWithDraw {
   return {
     ...toContestWithCoverage(row),
     leagueStatus: row.league.status,
-    // A contest has at most one of the two draws: a random draw's deal or squares' digits.
-    drawnAt: row.draw?.drawnAt ?? row.squaresDraw?.drawnAt ?? undefined,
+    drawnAt: drawnAtOf(row),
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
   };
 }
