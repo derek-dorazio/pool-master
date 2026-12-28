@@ -335,6 +335,7 @@ export interface SportEventRoundMatchRepository {
    * (`squaresEligible`: a two-legged tie or a short series says no), still to be played, its lock
    * after `now` (#3078; one with no lock yet is left out), and no period of play scored, which the
    * database checks, so no score is read. For the event games reader's `squaresGameChoices`. One statement.
+   * Due: a Game's lock passes: the lock is a time no status holds, and no squares contest can be made on the Game from then.
    *
    * Don't use for: only when the next one locks (use `findNextSquaresLocks`); the Game a squares
    * contest is on (use `findGameLocks` or `findResultsByGameIds`).
@@ -344,6 +345,7 @@ export interface SportEventRoundMatchRepository {
    * The soonest lock among each event's `findSquaresGames` Games (#4064), worked out by the
    * database, by event id; an event with no such Game leaves nothing. For the event games reader's
    * `nextSquaresLocks` (when a squares contest made now would close). One statement however many events.
+   * Due: a Game's lock passes, as in `findSquaresGames`, and the next one's is the soonest.
    *
    * Don't use for: the Games to choose from (use `findSquaresGames`); a contest's own Game's lock
    * (use `findGameLocks`).
