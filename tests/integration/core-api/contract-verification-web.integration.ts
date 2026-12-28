@@ -16,6 +16,7 @@ import {
   ContestConfigTemplateListResponseSchema,
   ContestFinishedYearsResponseSchema,
   ContestResultListResponseSchema,
+  FinishedContestListResponseSchema,
   ContestListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
@@ -689,6 +690,15 @@ describe('Contract verification (web)', () => {
     const finishedParsed = ContestResultListResponseSchema.safeParse(finishedRes.json());
     expect(finishedParsed.success).toBe(true);
     expect(finishedParsed.data?.contests.map((contest) => contest.contestId)).toEqual([contestId]);
+    const namedRes = await getApp().inject({
+      method: 'GET',
+      url: `/api/v1/leagues/${leagueId}/history/finished-contests?year=${String(championshipYear)}`,
+      headers: withoutJsonBodyHeaders(owner.headers),
+    });
+    expect(namedRes.statusCode).toBe(200);
+    const namedParsed = FinishedContestListResponseSchema.safeParse(namedRes.json());
+    expect(namedParsed.success).toBe(true);
+    expect(namedParsed.data?.contests.map((contest) => contest.contestId)).toEqual([contestId]);
   });
 
   it('account lifecycle routes match their shared response DTOs', async () => {

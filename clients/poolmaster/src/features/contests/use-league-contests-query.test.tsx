@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { useLeagueFinishedContestsQuery } from './use-league-contests-query';
 
-const listYearContestsMock = vi.fn();
-bindApiMocks({ listYearContests: listYearContestsMock });
+const listYearFinishedContestsMock = vi.fn();
+bindApiMocks({ listYearFinishedContests: listYearFinishedContestsMock });
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
@@ -14,18 +14,18 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe('useLeagueFinishedContestsQuery', () => {
   it('reads the contests that went final in the chosen championship year', async () => {
-    listYearContestsMock.mockResolvedValue({ data: { contests: [{ id: 'contest-1' }] } });
+    listYearFinishedContestsMock.mockResolvedValue({ data: { contests: [{ id: 'contest-1' }] } });
 
     const { result } = renderHook(() => useLeagueFinishedContestsQuery('league-1', 2026), { wrapper });
 
     await waitFor(() => expect(result.current.data).toEqual([{ id: 'contest-1' }]));
-    expect(listYearContestsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: 2026 } }));
+    expect(listYearFinishedContestsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: 2026 } }));
   });
 
   it('asks for nothing until a year is chosen', () => {
     const { result } = renderHook(() => useLeagueFinishedContestsQuery('league-1', null), { wrapper });
 
     expect(result.current.fetchStatus).toBe('idle');
-    expect(listYearContestsMock).not.toHaveBeenCalled();
+    expect(listYearFinishedContestsMock).not.toHaveBeenCalled();
   });
 });

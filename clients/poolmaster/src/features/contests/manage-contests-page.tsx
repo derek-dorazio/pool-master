@@ -3,7 +3,7 @@ import { ContestStatus, formatContestTypeName, LeagueStatus } from '@poolmaster/
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
+import type { ContestDto, FinishedContestDto } from '@/lib/api';
 import {
   buildLeagueAdminContestCreatePath,
   buildLeagueAdminContestPath,
@@ -46,7 +46,7 @@ interface CurrentRow {
 /** A finished contest, as its championship year lists it. */
 interface FinishedRow {
   view: 'history';
-  contest: ContestResultSummaryDto;
+  contest: FinishedContestDto;
 }
 
 type ContestRow = CurrentRow | FinishedRow;

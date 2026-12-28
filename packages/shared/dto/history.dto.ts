@@ -42,7 +42,8 @@ export const ContestResultSquadFinishDtoSchema = z.object({
 }).describe('A squad\'s finish in one contest: the squad the list is for.');
 export type ContestResultSquadFinishDto = z.infer<typeof ContestResultSquadFinishDtoSchema>;
 
-export const ContestResultSummaryDtoSchema = z.object({
+/** What every list of final contests names one by. */
+const FINISHED_CONTEST_FIELDS = {
   id: z.uuid().describe('The row\'s own id, unique in the list: the contest\'s in an open year, the closed year\'s saved record of it in a closed one.'),
   contestId: z.uuid().nullable().describe('The contest, for the link to its page; null once a closed year\'s contest no longer exists.'),
   name: z.string(),
@@ -50,6 +51,17 @@ export const ContestResultSummaryDtoSchema = z.object({
   contestType: z.enum(ContestType),
   completedAt: DateTimeSchema.describe('When it went final (instant).'),
   rankedEntryCount: z.number().int().describe('Entries ranked in it; for a squares contest, every entry in it. 0 when nobody placed.'),
+};
+
+export const FinishedContestDtoSchema = z.object(FINISHED_CONTEST_FIELDS)
+  .describe('One finished contest, named with its entries and not who won it.');
+
+export const FinishedContestListResponseSchema = z.object({
+  contests: z.array(FinishedContestDtoSchema).describe('Newest final first, then by name.'),
+}).describe('A year\'s finished contests, for Manage contests\' History.');
+
+export const ContestResultSummaryDtoSchema = z.object({
+  ...FINISHED_CONTEST_FIELDS,
   count: z.enum(ContestResultCount).describe('COUNTED: squads placed and earned championship points. NOT_COUNTED: its places earn nothing, as the championship profile decides (#2035); not written since cup weights went (#2023). NO_RESULT: nobody placed, every event cancelled. NOT_IN_CHAMPIONSHIP: a squares contest, which never counts; its own page shows the winning boxes.'),
   winners: z.array(ChampionshipSquadDtoSchema).describe('The squads that finished 1st, several on a tie, in name order; empty when nobody placed, and for a squares contest.'),
   squadFinish: ContestResultSquadFinishDtoSchema.nullable().describe('The finish of the squad the list is for; null when it did not place, for a squares contest, and on a list for no squad.'),
@@ -279,6 +291,8 @@ registerSchema('RecurringContestHistoryDto', RecurringContestHistoryDtoSchema);
 registerSchema('RecurringSportLeagueDto', RecurringSportLeagueDtoSchema);
 registerSchema('SquadRecurringContestsResponse', SquadRecurringContestsResponseSchema);
 registerSchema('ContestResultSquadFinishDto', ContestResultSquadFinishDtoSchema);
+registerSchema('FinishedContestDto', FinishedContestDtoSchema);
+registerSchema('FinishedContestListResponse', FinishedContestListResponseSchema);
 registerSchema('ContestResultSummaryDto', ContestResultSummaryDtoSchema);
 registerSchema('ContestResultListResponse', ContestResultListResponseSchema);
 registerSchema('ContestFinishedYearsResponse', ContestFinishedYearsResponseSchema);

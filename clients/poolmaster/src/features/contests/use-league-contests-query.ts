@@ -4,8 +4,8 @@ import {
   listContestFinishedYearsQueryKey,
   listContestsOptions,
   listContestsQueryKey,
-  listYearContestsOptions,
-  listYearContestsQueryKey,
+  listYearFinishedContestsOptions,
+  listYearFinishedContestsQueryKey,
 } from '@/lib/api';
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
@@ -17,7 +17,7 @@ export function leagueContestReads(leagueId: string) {
   return [
     readsOf(listContestsQueryKey, { path: { id: leagueId } }),
     readsOf(listContestFinishedYearsQueryKey, { path: { id: leagueId } }),
-    readsOf(listYearContestsQueryKey, { path: { id: leagueId } }),
+    readsOf(listYearFinishedContestsQueryKey, { path: { id: leagueId } }),
   ];
 }
 
@@ -36,11 +36,11 @@ export function useLeagueContestsQuery(leagueId: string) {
 
 /**
  * Every contest that went final in one championship year, newest first, a closed year's as its
- * close saved them. Asks for nothing until a year is chosen.
+ * close saved them, without who won: Manage contests' History. Asks for nothing until a year is chosen.
  */
 export function useLeagueFinishedContestsQuery(leagueId: string, year: number | null) {
   return useQuery({
-    ...readWhenKnown(listYearContestsOptions, year === null ? null : { path: { id: leagueId }, query: { year } }),
+    ...readWhenKnown(listYearFinishedContestsOptions, year === null ? null : { path: { id: leagueId }, query: { year } }),
     select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,

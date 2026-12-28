@@ -125,6 +125,9 @@ describe('history handlers', () => {
     listSquadEnteredContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     listContestYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listYearFinishedContests: jest.fn((..._args: unknown[]) => Promise.resolve([
+      { id: 'saved-1', contestId: null, name: 'Gone Tiers', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: new Date('2026-04-13T22:00:00.000Z'), rankedEntryCount: 9 },
+    ])),
     listSquadLatestContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [], hasMore: true })),
     listRecentlyFinal: jest.fn((..._args: unknown[]) => Promise.resolve([])),
   } satisfies Partial<HistoryService>;
@@ -210,6 +213,15 @@ describe('history handlers', () => {
     expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026);
     expect(service.listSquadCountedContests.mock.calls).toEqual([['league-1', 's1', 2026, 1], ['league-1', 's1', 2026, null]]);
     expect(service.listSquadEnteredContests).toHaveBeenCalledWith('league-1', 's1', 2026);
+  });
+
+  it('lists a year\'s finished contests with no winners, one that is gone with no contest to link to', async () => {
+    const answer = await callHandler(handlers.listYearFinishedContests, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
+
+    expect(service.listYearFinishedContests).toHaveBeenCalledWith('league-1', 2026);
+    expect(answer.body).toEqual({ contests: [
+      { id: 'saved-1', contestId: null, name: 'Gone Tiers', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: '2026-04-13T22:00:00.000Z', rankedEntryCount: 9 },
+    ] });
   });
 
   it('answers a team\'s latest past contests and whether All shows more, and the recently final contests with finishOf\'s finish', async () => {

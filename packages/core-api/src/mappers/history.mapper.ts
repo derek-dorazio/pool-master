@@ -1,11 +1,11 @@
 import type { z } from 'zod';
 import { TrophyKind, isHallOfLameRecord, scoreRankOf } from '@poolmaster/shared/domain';
-import type { ContestFinishedYearsResponseSchema, ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
-import type { ContestResultView, HistorySummaryView, PerpetualPlateView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
+import type { ContestFinishedYearsResponseSchema, ContestResultSummaryDto, FinishedContestDtoSchema, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
+import type { ContestResultView, FinishedContestView, HistorySummaryView, PerpetualPlateView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
 import { cupName, toCupPlaceDto } from './cups.mapper';
 
-export function toContestResultSummaryDto(view: ContestResultView): ContestResultSummaryDto {
+export function toFinishedContestDto(view: FinishedContestView): z.infer<typeof FinishedContestDtoSchema> {
   return {
     id: view.id,
     contestId: view.contestId,
@@ -14,6 +14,12 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
     contestType: view.contestType,
     completedAt: view.completedAt.toISOString(),
     rankedEntryCount: view.rankedEntryCount,
+  };
+}
+
+export function toContestResultSummaryDto(view: ContestResultView): ContestResultSummaryDto {
+  return {
+    ...toFinishedContestDto(view),
     count: view.count,
     winners: view.winners.map(toChampionshipSquadDto),
     squadFinish: view.squadFinish === null ? null : {

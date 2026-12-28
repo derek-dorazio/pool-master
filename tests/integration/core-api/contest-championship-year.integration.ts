@@ -5,7 +5,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
  */
 import { beforeEach, expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { ChampionshipYearAdminListResponse } from '@poolmaster/shared/dto';
 import { PrismaChampionshipYearRepository, PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
@@ -531,6 +531,36 @@ describe('the championship calendar\'s reads against Postgres (#2021)', () => {
     expect(await slotIds()).toEqual([year.superBowl.seasonSlotId]);
     await setSlotStatusByHand(prisma, [year.superBowl.seasonSlotId], SeasonSlotStatus.COMPLETED, year.rootAdmin.user.id);
     expect(await slotIds()).toEqual([year.divisional.seasonSlotId]);
+  });
+
+  it('reads of a Season\'s last competition only its latest unfinished week, then only the later kind of slot once it has one, so a long season\'s schedule is never loaded', async () => {
+    const year = await footballYear();
+    const prisma = getPrisma();
+    await year.contest('Pool', 'ACTIVE', year.superBowl.seasonSlotId);
+    const { seasonCompetition: { competition: { orderIndex, sportLeaguePhaseId, ...kind } }, definition } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+      where: { id: year.superBowl.seasonSlotId },
+      select: {
+        seasonCompetition: { select: { competition: { select: { orderIndex: true, sportLeaguePhaseId: true, leaguePhase: true, eventGrouping: true, fieldSource: true } } } },
+        definition: { select: { awardsTrophy: true, isNeutralSite: true, seriesFormat: true, seriesGames: true, pairing: true, matchFormat: true, canEndTied: true } },
+      },
+    });
+    const place = { sportLeagueId: year.sportLeague.id, sportLeagueSeasonId: year.sportLeagueSeasonId };
+    const competition = await prisma.sportLeagueCompetition.create({ data: { sportLeagueId: year.sportLeague.id, sportLeaguePhaseId, code: 'LAST_ROUND', name: 'Last round', orderIndex: orderIndex + 1, ...kind } });
+    const seasonCompetition = await prisma.sportLeagueSeasonCompetition.create({ data: { ...place, sportLeaguePhaseId, sportLeagueCompetitionId: competition.id } });
+    const slot = async (key: string, slotKind: SlotKind, weekNumber: number | null) => {
+      const { id: sportLeagueCompetitionSlotId } = await prisma.sportLeagueCompetitionSlot.create({ data: { sportLeagueId: year.sportLeague.id, sportLeagueCompetitionId: competition.id, key, slotKind, weekNumber, squaresEligible: false, ...definition } });
+      return (await prisma.sportLeagueSeasonCompetitionSlot.create({ data: { ...place, sportLeagueSeasonCompetitionId: seasonCompetition.id, sportLeagueCompetitionSlotId, seriesFormat: definition.seriesFormat, seriesGames: definition.seriesGames, pairing: definition.pairing } })).id;
+    };
+    const repo = new PrismaLeagueChampionshipYearRepository(getAppPrisma());
+    const read = async () => (await repo.readCalendarInput(year.league.id, BEFORE_SUPER_BOWL)).unfinishedSlots.map((row) => [row.id, row.slotKind, row.weekNumber]);
+
+    const tenth = await slot('WEEK_10', SlotKind.WEEK, 10);
+    await slot('WEEK_9', SlotKind.WEEK, 9);
+    expect(await read()).toEqual([[tenth, SlotKind.WEEK, 10]]);
+
+    await slot('SEMIFINAL', SlotKind.SEMIFINAL, null);
+    const final = await slot('FINAL', SlotKind.FINAL, null);
+    expect(await read()).toEqual([[final, SlotKind.FINAL, null]]);
   });
 
   it('reads for the current year alone the league\'s years with a contest, with a live one and closed, and every active sport league\'s current Season year, no draft that can never open', async () => {

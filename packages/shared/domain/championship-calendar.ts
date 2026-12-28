@@ -61,7 +61,7 @@ export interface ChampionshipCalendarInput {
   /** Those years' counted contests not yet final, oldest first. */
   unfinishedContests: readonly UnfinishedContest[];
   closedYears: readonly number[];
-  /** The unfinished slots of the league's open years, in the sport leagues of their contests: of each Season, its last competition with one, which holds its last slot. */
+  /** The unfinished slots of the league's open years, in the sport leagues of their contests: of each Season, only those that can be its last in play. */
   unfinishedSlots: readonly UnfinishedYearSlot[];
   /** The championship year of each sport league's current Season. */
   currentSeasonYears: readonly number[];

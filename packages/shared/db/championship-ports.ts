@@ -1,5 +1,5 @@
 import type { BackgroundJobRequest, ChampionshipCalendarInput, CurrentChampionshipYearInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
-import type { HistoryContest } from './history-contest';
+import type { FinishedContest, HistoryContest } from './history-contest';
 import type { ProfileDeletion } from './sport-catalog-ports';
 
 /** A contest of an open year that went final, as a contest list names it (#837). */
@@ -76,12 +76,21 @@ export interface ChampionshipRepository {
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /**
    * The league's completed contests of one open championship year, however late they went final
-   * (#837, #2021): the year's contest list, and what each championship profile would count.
-   * Don't use for: a closed year (`ClosedYearReader.findContests`), one squad's contests
+   * (#837, #2021): the Championship page's contest list, and what each championship
+   * profile would count.
+   * Don't use for: a closed year (`ClosedYearReader.findContests`), a list that shows no winners
+   * (`findFinishedContestsOfYear`), one squad's contests
    * (`findFinalContestsPlacedIn`, `findFinalContestsEntered`), or League Home's recent finals
    * (`findFinalContestsSince`).
    */
   findFinalContestsOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]>;
+  /**
+   * The league's completed contests of one open championship year, each named with its entry counts
+   * and not who won it, in no order: Manage contests' History (#4066).
+   * Don't use for: a closed year (`ClosedYearReader.findFinishedContests`), or a list that shows
+   * winners or what counted (`findFinalContestsOfYear`).
+   */
+  findFinishedContestsOfYear(leagueId: string, championshipYear: number): Promise<FinishedContest[]>;
   /**
    * The completed contests of one open championship year the squad placed in, with `place` only
    * those it finished in that place: a row, or one cell, of the finish matrix, before the league's
@@ -173,9 +182,9 @@ export interface LeagueChampionshipYearRepository {
   readYearState(key: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState>;
   /**
    * What the league's championship calendar is read from: its closed years, its counted contests
-   * of the other years by year (drafts that can never open aside), the slots still to finish in the
-   * last competition of each of its open years' Seasons that has one (the Season's last slot is
-   * among them) and the current Season year of every active sport league, not
+   * of the other years by year (drafts that can never open aside), of each of its open years'
+   * Seasons the slots still to finish that can be its last in play (its last competition's last
+   * kind of slot, and of weeks the latest) and the current Season year of every active sport league, not
    * only the league's own: a league with no contests has none of its own.
    * Don't use for: the year the league is in now alone (`readCurrentYearInput`), which needs no slot or contest.
    *

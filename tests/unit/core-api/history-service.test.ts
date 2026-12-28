@@ -67,13 +67,15 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
   const finishes = new InMemoryChampionship();
   const closedYears = new InMemoryClosedYears();
   const scoringOf = jest.fn().mockResolvedValue(scoring);
+  const leagues = fakeLeagueRepo({ findById: jest.fn().mockResolvedValue(buildLeague({ id: LEAGUE, hallOfLameVisible })) });
+  const squads = fakeSquadRepo({
+    findById: jest.fn((id: string) => Promise.resolve([...SQUADS, squad('elsewhere', 'Elsewhere', 'league-2')].find((row) => row.id === id) ?? null)),
+    findAllOfLeague: jest.fn().mockResolvedValue(SQUADS),
+  });
   const service = new HistoryService({
     finishes,
-    leagues: fakeLeagueRepo({ findById: jest.fn().mockResolvedValue(buildLeague({ id: LEAGUE, hallOfLameVisible })) }),
-    squads: fakeSquadRepo({
-      findById: jest.fn((id: string) => Promise.resolve([...SQUADS, squad('elsewhere', 'Elsewhere', 'league-2')].find((row) => row.id === id) ?? null)),
-      findAllOfLeague: jest.fn().mockResolvedValue(SQUADS),
-    }),
+    leagues,
+    squads,
     championship: { scoringOf, getSquadYear: jest.fn(), getSquadYears: jest.fn().mockResolvedValue([]), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue([]) },
     cups: noCups(),
     closedYears,
@@ -113,7 +115,7 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
   /** Closes the year on the finishes it holds, each contest as `contests` describes it. */
   const close = (championshipYear: number, contests: Readonly<Record<string, Partial<YearCloseContest>>> = {}) =>
     closeInMemoryYear(closedYears, finishes, { leagueId: LEAGUE, championshipYear }, { squads: SQUADS, contests });
-  return { close, contest, finish, finishes, past, scoringOf, service };
+  return { close, contest, finish, finishes, leagues, past, scoringOf, service, squads };
 }
 
 describe('HistoryService (#837)', () => {
@@ -352,6 +354,26 @@ describe('HistoryService (#837)', () => {
     expect(await entered('bogeys')).toEqual([]);
   });
 
+  it('names a year\'s finished contests newest first and level ones by name, squares by its whole field and the rest by the entries ranked, reading no squad, league or profile for winners it does not answer', async () => {
+    const { contest, finish, finishes, leagues, scoringOf, service, squads } = build();
+    contest('masters', '2026-04-13T22:00:00.000Z');
+    finish('masters', 2026, [['eagles', 1, 1]]);
+    contest('squares', '2026-04-13T22:00:00.000Z', { contestType: ContestType.SQUARES });
+    finishes.entrySquads.push({ contestId: 'squares', squadId: 'eagles' }, { contestId: 'squares', squadId: 'birdies' });
+    contest('rained-out', '2026-08-02T22:00:00.000Z');
+    contest('last-year', '2025-11-01T22:00:00.000Z');
+
+    const contests = await service.listYearFinishedContests(LEAGUE, 2026);
+
+    expect(contests.map((row) => [row.contestId, row.rankedEntryCount])).toEqual([['rained-out', 0], ['masters', 6], ['squares', 2]]);
+    expect(contests[1]).toEqual({
+      id: 'masters', contestId: 'masters', name: 'masters', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: new Date('2026-04-13T22:00:00.000Z'), rankedEntryCount: 6,
+    });
+    expect(squads.findAllOfLeague).not.toHaveBeenCalled();
+    expect(leagues.findById).not.toHaveBeenCalled();
+    expect(scoringOf).not.toHaveBeenCalled();
+  });
+
   it('lists a contest under its championship year however late it went final, so a 2025 Super Bowl pool settled in February 2026 is in 2025 and the drill-through matches the board (#2021)', async () => {
     const { contest, finish, service } = build();
     contest('super-bowl', '2026-02-09T04:00:00.000Z', { championshipYear: 2025 });
@@ -583,6 +605,14 @@ describe('HistoryService (#837)', () => {
         ['masters', 'Masters Pick 6', ContestResultCount.COUNTED, ['Bogeys', 'Eagles'], 6, null],
       ]);
       expect(scoringOf).not.toHaveBeenCalled();
+    });
+
+    it('names the finished contests its close saved, newest first, whatever the contests say since', async () => {
+      const { service } = closedYear();
+
+      const contests = await service.listYearFinishedContests(LEAGUE, 2025);
+
+      expect(contests.map((row) => [row.contestId, row.name, row.rankedEntryCount])).toEqual([['open', 'Open Pick 6', 6], ['masters', 'Masters Pick 6', 6]]);
     });
 
     it('lists a squad\'s counted contests, every one or one place\'s, with the place and points its close saved', async () => {

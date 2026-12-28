@@ -142,7 +142,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     schema: {
       tags: ['History'],
       summary: 'List the years a league has finished contests in',
-      description: `Each championship year the league has a completed contest in (its Season's year), newest first: the years a picker of finished contests offers, each listed with \`listYearContests\` or \`listSquadEnteredContests\`. A closed year answers what its close saved. Don't use for the years a championship is shown for (\`getChampionshipCalendar\`). ${MEMBERS_ONLY}`,
+      description: `Each championship year the league has a completed contest in (its Season's year), newest first: the years a picker of finished contests offers, each listed with \`listYearFinishedContests\` or \`listSquadEnteredContests\`. A closed year answers what its close saved. Don't use for the years a championship is shown for (\`getChampionshipCalendar\`). ${MEMBERS_ONLY}`,
       operationId: 'listContestFinishedYears',
       response: {
         200: schemaRef('ContestFinishedYearsResponse'),
@@ -158,7 +158,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     schema: {
       tags: ['History'],
       summary: 'List a year\'s final contests',
-      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted: the Championship page's list and Manage contests' History. A closed year answers what its close saved. Don't use for one squad's contests (\`listSquadCountedContests\`, \`listSquadEnteredContests\`) or League Home's last few days of finals (\`listRecentlyFinalContests\`). No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
+      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, with its winners and whether it counted: the Championship page's list. A closed year answers what its close saved. Don't use for a list that shows no winners (\`listYearFinishedContests\`), one squad's contests (\`listSquadCountedContests\`, \`listSquadEnteredContests\`) or League Home's last few days of finals (\`listRecentlyFinalContests\`). No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
       operationId: 'listYearContests',
       querystring: schemaRef('ListYearContestsQuery'),
       response: {
@@ -171,6 +171,25 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.listYearContests,
+  });
+
+  fastify.get('/finished-contests', {
+    schema: {
+      tags: ['History'],
+      summary: 'List a year\'s finished contests without their winners',
+      description: `Every completed contest of the league in the championship year (its Season's year, however late it went final), newest first, named with its sports league, when it went final and its entries: Manage contests' History (#4066). A closed year answers what its close saved, so \`contestId\` is null for a contest that is gone. Don't use for a list that shows who won or whether it counted (\`listYearContests\`), or one squad's contests (\`listSquadEnteredContests\`). No paging: a league finishes a few hundred contests a year at most. ${MEMBERS_ONLY}`,
+      operationId: 'listYearFinishedContests',
+      querystring: schemaRef('ListYearContestsQuery'),
+      response: {
+        200: schemaRef('FinishedContestListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    handler: handlers.listYearFinishedContests,
   });
 
   fastify.get('/squads/:squadId/counted-contests', {

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus } from '@poolmaster/contract';
 import { useState } from 'react';
-import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
+import type { ContestDto, FinishedContestDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { RowActionsMenu, type RowAction } from '@/features/shared/ui';
 import { DeleteContestDialog } from './delete-contest-dialog';
@@ -61,7 +61,7 @@ export function ManageContestsRowActions({
 }
 
 /** The "⋯" on a finished contest's row: the page members see, or none once its contest is gone. */
-export function FinishedContestRowActions({ leagueCode, result }: { leagueCode: string; result: ContestResultSummaryDto }) {
+export function FinishedContestRowActions({ leagueCode, result }: { leagueCode: string; result: FinishedContestDto }) {
   if (result.contestId === null) return null;
   const testPrefix = `manage-contests-actions-${result.id}`;
   return (

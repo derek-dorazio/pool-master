@@ -18,9 +18,8 @@ import {
 } from '@/features/leagues/test/fixtures';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { ManageContestsPage } from './manage-contests-page';
-import type { ContestDto, ContestResultSummaryDto, SportEventDto } from '@/lib/api';
-import { buildContestResult } from '@/features/championships/test/fixtures';
-import { buildContest, buildManagedContest, buildSportEvent } from './test/contest-admin-fixtures';
+import type { ContestDto, FinishedContestDto, SportEventDto } from '@/lib/api';
+import { buildContest, buildFinishedContest, buildManagedContest, buildSportEvent } from './test/contest-admin-fixtures';
 
 const deleteContestMock = vi.fn();
 const getContestConfigurationMock = vi.fn();
@@ -29,7 +28,7 @@ const getEventMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const listContestFinishedYearsMock = vi.fn();
 const listContestsMock = vi.fn();
-const listYearContestsMock = vi.fn();
+const listYearFinishedContestsMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
 const openContestMock = vi.fn();
 const refreshTokenMock = vi.fn();
@@ -42,7 +41,7 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   listContestFinishedYears: listContestFinishedYearsMock,
   listContests: listContestsMock,
-  listYearContests: listYearContestsMock,
+  listYearFinishedContests: listYearFinishedContestsMock,
   listLeagueSquads: listLeagueSquadsMock,
   openContest: openContestMock,
   refreshToken: refreshTokenMock,
@@ -106,9 +105,9 @@ function primeCommonMocks({
 }
 
 /** The server's current contests, and its finished ones by the year they went final in. */
-function primeContests(current: ContestDto[], finishedByYear: Record<number, ContestResultSummaryDto[]> = {}) {
+function primeContests(current: ContestDto[], finishedByYear: Record<number, FinishedContestDto[]> = {}) {
   listContestsMock.mockResolvedValue(apiSuccess({ contests: current }));
-  listYearContestsMock.mockImplementation(({ query }: { query: { year: number } }) => Promise.resolve(apiSuccess({ contests: finishedByYear[query.year] ?? [] })));
+  listYearFinishedContestsMock.mockImplementation(({ query }: { query: { year: number } }) => Promise.resolve(apiSuccess({ contests: finishedByYear[query.year] ?? [] })));
   listContestFinishedYearsMock.mockResolvedValue(apiSuccess({
     years: Object.keys(finishedByYear).map(Number).sort((left, right) => right - left),
   }));
@@ -123,7 +122,7 @@ function rowOrder() {
 
 describe('ManageContestsPage', () => {
   afterEach(() => {
-    for (const mock of [deleteContestMock, openContestMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock, listContestFinishedYearsMock, listContestsMock, listLeagueSquadsMock, listYearContestsMock, refreshTokenMock]) {
+    for (const mock of [deleteContestMock, openContestMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock, listContestFinishedYearsMock, listContestsMock, listLeagueSquadsMock, listYearFinishedContestsMock, refreshTokenMock]) {
       mock.mockReset();
     }
   });
@@ -198,7 +197,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'draft-heritage', status: 'DRAFT', ...onEvent(heritage) })],
-      { 2099: [buildContestResult({ contestId: 'final-players' })] },
+      { 2099: [buildFinishedContest({ contestId: 'final-players' })] },
     );
 
     renderManageContestsPage();
@@ -229,7 +228,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'contest-open', name: 'Heritage Tiers', status: 'OPEN', ...onEvent(heritage) })],
-      { 2099: [buildContestResult({ contestId: 'contest-final', name: 'Players Pick 6' })] },
+      { 2099: [buildFinishedContest({ contestId: 'contest-final', name: 'Players Pick 6' })] },
     );
 
     renderManageContestsPage();
@@ -238,20 +237,20 @@ describe('ManageContestsPage', () => {
     expect(screen.queryByTestId('manage-contests-row-contest-final')).not.toBeInTheDocument();
     expect(screen.getByTestId('manage-contests-filter-active')).toHaveTextContent('Active 1');
     expect(listContestsMock.mock.calls.map(([options]) => z.object({ query: z.unknown().optional() }).parse(options).query)).toEqual([undefined]);
-    expect(listYearContestsMock).not.toHaveBeenCalled();
+    expect(listYearFinishedContestsMock).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
 
     expect(await screen.findByTestId('manage-contests-row-contest-final')).toHaveTextContent('Final');
     expect(screen.queryByTestId('manage-contests-row-contest-open')).not.toBeInTheDocument();
-    expect(listYearContestsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: 2099 } }));
+    expect(listYearFinishedContestsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: 2099 } }));
   });
 
   it('opens a finished contest from its row, and shows one whose contest is gone with no link and no actions', async () => {
     primeCommonMocks();
     primeContests([], { 2099: [
-      buildContestResult({ contestId: 'contest-kept', name: 'Kept Pool' }),
-      buildContestResult({ id: 'saved-row', contestId: null, name: 'Gone Pool' }),
+      buildFinishedContest({ contestId: 'contest-kept', name: 'Kept Pool' }),
+      buildFinishedContest({ id: 'saved-row', contestId: null, name: 'Gone Pool' }),
     ] });
 
     renderManageContestsPage();
@@ -269,8 +268,8 @@ describe('ManageContestsPage', () => {
   it('opens History on the newest year with finished contests and shows another year when it is picked', async () => {
     primeCommonMocks();
     primeContests([], {
-      2098: [buildContestResult({ contestId: 'contest-older', name: 'Older Pool' })],
-      2099: [buildContestResult({ contestId: 'contest-newer', name: 'Newer Pool' })],
+      2098: [buildFinishedContest({ contestId: 'contest-older', name: 'Older Pool' })],
+      2099: [buildFinishedContest({ contestId: 'contest-newer', name: 'Newer Pool' })],
     });
 
     renderManageContestsPage();
@@ -291,7 +290,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })],
-      { 2099: [buildContestResult({ contestId: 'contest-final' })] },
+      { 2099: [buildFinishedContest({ contestId: 'contest-final' })] },
     );
 
     renderManageContestsPage();
@@ -309,7 +308,7 @@ describe('ManageContestsPage', () => {
   it('says a year\'s finished contests could not be loaded rather than showing none, keeping the views and search above it', async () => {
     primeCommonMocks();
     primeContests([buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })], { 2099: [] });
-    listYearContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listYearFinishedContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
 
     renderManageContestsPage();
 
@@ -326,7 +325,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'contest-open', name: 'Heritage Tiers', status: 'OPEN', ...onEvent(heritage) })],
-      { 2099: [buildContestResult({ contestId: 'contest-final', name: 'Players Pick 6' })] },
+      { 2099: [buildFinishedContest({ contestId: 'contest-final', name: 'Players Pick 6' })] },
     );
 
     renderManageContestsPage();

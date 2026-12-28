@@ -8,7 +8,7 @@
 
 import type { ContestResultCount, ContestType, CupName, CupStanding } from '../domain';
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearStandingRecord } from './championship-ports';
-import type { HistoryContest } from './history-contest';
+import type { FinishedContest, HistoryContest } from './history-contest';
 
 /** A closed championship year as its page shows it. */
 export interface ClosedYearChampionship {
@@ -49,21 +49,8 @@ export interface ClosedYearSquadRow {
   standing: ClosedYearSquadStanding | null;
 }
 
-/** A final contest of a closed year, as a contest list shows it. */
-export interface ClosedYearContest {
-  /** The saved row's id, which tells rows apart. */
-  id: string;
-  /** The contest itself, for the link to its page; null once the contest is gone. */
-  contestId: string | null;
-  name: string;
-  contestType: ContestType;
-  sportLeagueName: string;
-  /** When it went final: its end, or for a contest with no end the time it settled. */
-  completedAt: Date;
-  /** How many entries it had, placed or not: a squares contest's field. */
-  entryCount: number;
-  /** Entries ranked in it; 0 when nobody placed. */
-  rankedEntryCount: number;
+/** A final contest of a closed year, as a contest list that names its winners shows it. */
+export interface ClosedYearContest extends FinishedContest {
   championshipCount: ContestResultCount;
   /** The squads that finished 1st, several on a tie; none when nobody placed. */
   winnerSquadIds: string[];
@@ -122,11 +109,19 @@ export interface ClosedYearReader {
   findSquadPlaces(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<number[]>;
   /**
    * Every final contest of one closed year with its winners, in no order, or null when the league
-   * has not closed that year: the year's contest list.
-   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsOfYear`), or one squad's
-   * contests (`findSquadCountedContests`, `findSquadEnteredContests`).
+   * has not closed that year: the Championship page's contest list.
+   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsOfYear`), a list that
+   * shows no winners (`findFinishedContests`), or one squad's contests (`findSquadCountedContests`,
+   * `findSquadEnteredContests`).
    */
   findContests(key: LeagueChampionshipYearKey): Promise<ClosedYearContest[] | null>;
+  /**
+   * Every final contest of one closed year, each named with its entry counts and not who won it, in
+   * no order, or null when the league has not closed that year: Manage contests' History (#4066).
+   * Don't use for: an open year (`ChampionshipRepository.findFinishedContestsOfYear`), or a list
+   * that shows winners or what counted (`findContests`).
+   */
+  findFinishedContests(key: LeagueChampionshipYearKey): Promise<FinishedContest[] | null>;
   /**
    * The contests of one closed year that counted in the championship and the squad placed in, with
    * `place` only those it finished in that place, in no order, each with its finish; null when the

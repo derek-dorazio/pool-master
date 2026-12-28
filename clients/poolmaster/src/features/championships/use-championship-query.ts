@@ -30,6 +30,7 @@ import {
   listSquadEnteredContestsQueryKey,
   listYearContestsOptions,
   listYearContestsQueryKey,
+  listYearFinishedContestsQueryKey,
   type LeagueDto,
 } from '@/lib/api';
 import { readWhenKnown, readsOf } from '@/lib/api-reads';
@@ -48,6 +49,7 @@ export function championshipReads(leagueId: string) {
     readsOf(getChampionshipQueryKey, ofLeague),
     readsOf(listChampionshipProfilesQueryKey, ofLeague),
     readsOf(listYearContestsQueryKey, ofLeague),
+    readsOf(listYearFinishedContestsQueryKey, ofLeague),
     readsOf(listSquadCountedContestsQueryKey, ofLeague),
     readsOf(listSquadEnteredContestsQueryKey, ofLeague),
     readsOf(listRecentlyFinalContestsQueryKey, ofLeague),

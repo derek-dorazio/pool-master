@@ -16,6 +16,7 @@ import {
   ContestListResponseSchema,
   ContestFinishedYearsResponseSchema,
   ContestResultListResponseSchema,
+  FinishedContestListResponseSchema,
   SquadLatestContestsResponseSchema,
   CupListResponseSchema,
   CupSquadPointsResponseSchema,
@@ -433,6 +434,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/contests?year=${String(LAST_SEEDED_YEAR)}`, commissioner),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.length,
+    });
+  });
+
+  it.each([['an open', false], ['a closed', true]] as const)("GET %s year's finished contests without their winners: the same statements for 2 contests as for 20 (#4066)", async (_name, closed) => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/finished-contests',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, closed }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/finished-contests?year=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, FinishedContestListResponseSchema).contests.filter((contest) => contest.rankedEntryCount > 0).length,
     });
   });
 

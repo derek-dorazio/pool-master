@@ -7,6 +7,28 @@
 
 import type { ContestType, EventNameFields, TrophyKey } from '../domain';
 
+/**
+ * A final contest named with its entry counts and nothing about who won it: a row of a year's
+ * finished contests, for an open year (`ChampionshipRepository.findFinishedContestsOfYear`) and a
+ * closed one (`ClosedYearReader.findFinishedContests`) alike.
+ */
+export interface FinishedContest {
+  /** Its row's id: the contest's in an open year, the closed year's saved row's in a closed one. Never a link (`contestId` is). */
+  id: string;
+  /** The contest itself, for the link to its page; null once a closed year's contest is gone. */
+  contestId: string | null;
+  name: string;
+  contestType: ContestType;
+  /** The sports league its events are in, such as "PGA Tour". */
+  sportLeagueName: string;
+  /** When it went final: its end, or for a contest with no end the time it settled. */
+  completedAt: Date;
+  /** How many entries it had, placed or not: a squares contest's field. */
+  entryCount: number;
+  /** Entries ranked in it; 0 when nobody placed. */
+  rankedEntryCount: number;
+}
+
 /** The perpetual trophy a contest is a run of: its key and what the trophy is named from. */
 export interface HistoryContestTrophy {
   key: TrophyKey;

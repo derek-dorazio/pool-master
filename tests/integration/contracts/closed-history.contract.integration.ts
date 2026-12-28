@@ -256,6 +256,21 @@ describeRepositoryContract<ClosedYearsWorld>(
       });
     });
 
+    describe('ClosedYearReader.findFinishedContests', () => {
+      it('answers every contest the close saved, counted or not, as the winners\' list names it but with no winners, none for a year with none and null for a year the league has not closed', async () => {
+        const w = world();
+        await closedLeague(w);
+        const key = { leagueId: w.leagueId, championshipYear: 2025 };
+        const byId = (left: { id: string }, right: { id: string }) => left.id.localeCompare(right.id);
+        const contests = [...await w.closedYears.findFinishedContests(key) ?? []].sort(byId);
+        expect(contests).toHaveLength(3);
+        expect(contests).toEqual([...await w.closedYears.findContests(key) ?? []].sort(byId).map(({ championshipCount: _count, winnerSquadIds: _winners, ...contest }) => contest));
+        expect(await w.closedYears.findFinishedContests({ leagueId: w.leagueId, championshipYear: 2024 })).toEqual([]);
+        expect(await w.closedYears.findFinishedContests({ leagueId: w.leagueId, championshipYear: 2022 })).toBeNull();
+        expect(await w.closedYears.findFinishedContests({ leagueId: w.otherLeagueId, championshipYear: 2025 })).toEqual([]);
+      });
+    });
+
     describe('ClosedYearReader.findSquadCountedContests', () => {
       it('[every-place] answers the counted contests the squad placed in with its saved finish, not one left uncounted, one it only entered or another year\'s', async () => {
         const w = world();

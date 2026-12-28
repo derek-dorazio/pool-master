@@ -13,11 +13,9 @@ import type {
   YearCloseContest,
   YearCloseSquad,
 } from '@poolmaster/shared/db';
-import { type BackgroundJobRequest, type ChampionshipCalendarInput, compareSlotPlaces, type CurrentChampionshipYearInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, type SlotPlace } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type ChampionshipCalendarInput, type CurrentChampionshipYearInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, seasonSlotEndsBy, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
-import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
-import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -35,6 +33,12 @@ function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Pri
     season,
     OR: [{ isTestData: false }, { contestSlots: { some: { contest: counted } } }],
   };
+}
+
+/** A Season with a slot still to play: whose it is, and where in its play the last of them is. */
+interface SeasonEnd {
+  seasonCompetitionId: string;
+  place: Pick<UnfinishedYearSlot, 'championshipYear' | 'sportLeagueId' | 'sportLeagueName' | 'phase' | 'competitionOrderIndex' | 'slotKind' | 'weekNumber'>;
 }
 
 export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshipYearRepository {
@@ -64,43 +68,24 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       }),
       this.currentSeasonYears(),
     ]);
-    // The slots still to play in the last competition of every open year's Seasons at once (none for
-    // no open year): a Season's last slot is in it, so its whole schedule is never read.
+    // Only the slots that can be a Season's last still to play (none for no open year): a Season
+    // has dozens before them.
     const unfinishedOfOpenYears = unfinishedYearSlotsWhere(counted, { id: { in: seasons.map((row) => row.sportLeagueSeasonId) } });
+    const ends = await this.seasonEnds(unfinishedOfOpenYears);
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { ...unfinishedOfOpenYears, sportLeagueSeasonCompetitionId: { in: await this.lastUnfinishedCompetitionIds(unfinishedOfOpenYears) } },
-      select: {
-        id: true,
-        startsAt: true,
-        ...SLOT_END_SELECT,
-        isTestData: true,
-        label: true,
-        season: { select: { championshipYear: true, sportLeague: { select: { id: true, name: true } } } },
-        definition: { select: { key: true, name: true, slotKind: true, weekNumber: true, ...SLOT_PLACE_SELECT } },
-      },
+      where: { ...unfinishedOfOpenYears, AND: { OR: [...ends.values()].map(({ seasonCompetitionId, place: { slotKind, weekNumber } }) => ({ sportLeagueSeasonCompetitionId: seasonCompetitionId, definition: { slotKind, weekNumber } })) } },
+      select: { id: true, sportLeagueSeasonId: true, startsAt: true, endsAt: true, endsAtPrecision: true, isTestData: true, label: true, definition: { select: { key: true, name: true } } },
     });
     return {
       openContestYears: [...new Set(seasons.map((row) => row.championshipYear))],
       unfinishedContests: unfinished,
       closedYears,
-      unfinishedSlots: slots.map((slot) => {
-        const place = slotPlaceOf(slot.definition);
-        return {
-          id: slot.id,
-          championshipYear: slot.season.championshipYear,
-          sportLeagueId: slot.season.sportLeague.id,
-          sportLeagueName: slot.season.sportLeague.name,
-          phase: place.phase,
-          competitionOrderIndex: place.competitionOrderIndex,
-          key: slot.definition.key,
-          slotKind: slot.definition.slotKind,
-          weekNumber: slot.definition.weekNumber,
-          name: slot.definition.name,
-          startsAt: slot.startsAt,
-          endsAt: slotEndsByOf(slot),
-          isTestData: slot.isTestData,
-          label: slot.label,
-        };
+      unfinishedSlots: slots.flatMap(({ sportLeagueSeasonId, definition, ...slot }) => {
+        const end = ends.get(sportLeagueSeasonId);
+        if (end === undefined) return [];
+        // A day-only end is the end of its day in UTC, as the calendar has always answered it, until
+        // the screen can print the day itself (#4073).
+        return [{ ...end.place, id: slot.id, key: definition.key, name: definition.name, startsAt: slot.startsAt, endsAt: seasonSlotEndsBy(slot, 'UTC'), isTestData: slot.isTestData, label: slot.label }];
       }),
       currentSeasonYears,
     };
@@ -125,19 +110,48 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     };
   }
 
-  /** Of each Season the slots are in, its last competition in play order that holds one of them. */
-  private async lastUnfinishedCompetitionIds(unfinished: Prisma.SportLeagueSeasonCompetitionSlotWhereInput): Promise<string[]> {
-    const rows = await this.prisma.sportLeagueSeasonCompetition.findMany({
+  /**
+   * Of each Season with one of the slots, by its id: its sport league, its year, and the place its
+   * last one has in play, by phase, competition, kind of slot and week. Both enums are declared in
+   * play order. The slots that share the place (tournaments, a test slot beside its synced one)
+   * are put in order by `compareInPlayOrder`.
+   */
+  private async seasonEnds(unfinished: Prisma.SportLeagueSeasonCompetitionSlotWhereInput): Promise<ReadonlyMap<string, SeasonEnd>> {
+    const seasons = await this.prisma.sportLeagueSeason.findMany({
       where: { slots: { some: unfinished } },
-      select: { id: true, sportLeagueSeasonId: true, competition: { select: { orderIndex: true, phase: { select: { phase: true } } } } },
+      select: {
+        id: true,
+        championshipYear: true,
+        sportLeague: { select: { id: true, name: true } },
+        slots: {
+          where: unfinished,
+          orderBy: [
+            { seasonCompetition: { competition: { phase: { phase: 'desc' } } } },
+            { seasonCompetition: { competition: { orderIndex: 'desc' } } },
+            { definition: { slotKind: 'desc' } },
+            { definition: { weekNumber: { sort: 'desc', nulls: 'last' } } },
+          ],
+          take: 1,
+          select: {
+            sportLeagueSeasonCompetitionId: true,
+            seasonCompetition: { select: { competition: { select: { orderIndex: true, phase: { select: { phase: true } } } } } },
+            definition: { select: { slotKind: true, weekNumber: true } },
+          },
+        },
+      },
     });
-    const lastBySeason = new Map<string, { id: string; place: SlotPlace }>();
-    for (const { id, sportLeagueSeasonId, competition } of rows) {
-      const place = { phase: competition.phase.phase, competitionOrderIndex: competition.orderIndex };
-      const last = lastBySeason.get(sportLeagueSeasonId);
-      if (last === undefined || compareSlotPlaces(place, last.place) > 0) lastBySeason.set(sportLeagueSeasonId, { id, place });
-    }
-    return [...lastBySeason.values()].map((competition) => competition.id);
+    return new Map(seasons.flatMap(({ id, championshipYear, sportLeague, slots }) => slots.map((last) => [id, {
+      seasonCompetitionId: last.sportLeagueSeasonCompetitionId,
+      place: {
+        championshipYear,
+        sportLeagueId: sportLeague.id,
+        sportLeagueName: sportLeague.name,
+        phase: last.seasonCompetition.competition.phase.phase,
+        competitionOrderIndex: last.seasonCompetition.competition.orderIndex,
+        slotKind: last.definition.slotKind,
+        weekNumber: last.definition.weekNumber,
+      },
+    }] as const)));
   }
 
   /** The league's closed years, newest first. */
