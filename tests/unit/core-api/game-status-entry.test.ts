@@ -17,6 +17,7 @@ import {
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/game-status-entry';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { expectDefined } from '../../support/expect-defined';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { recordingEntryConsequences } from '../../support/admin-entry-consequences';
@@ -35,7 +36,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
   const bracket: SportEventRoundMatchResults[] = eightTeamBracket(EVENT_ID).map((match) => (match.roundNumber === 1 && match.matchNumber === 1 ? { ...match, status } : match));
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
-  const enterGameStatus = jest.fn(async (_sportEventId: string, _gameId: string, _status: MatchStatus) => bracket);
+  const enterGameStatus = jest.fn(async (_sportEventId: string, _gameId: string, _status: MatchStatus) => undefined);
   const countCancellationReach = jest.fn(async (_input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly ContestStatus[] }) => ({ pickContestCount: 2, pickCount: 7, squaresContestCount: 1 }));
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
@@ -59,7 +60,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
   const statusEntry = calledVia(new GameStatusEntry({
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }) },
     results: { enterGameStatus },
-    matches: { findBySportEvent: async () => bracket },
+    ...gameReadersOver(inMemoryMatchReads(async () => bracket)),
     contests: { countCancellationReach },
     overrides,
     entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
@@ -80,18 +81,25 @@ describe('GameStatusEntry', () => {
     expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID }, readsBefore: 0 }]);
   });
 
-  it('cancels a game through the status owner, on the matches the entry read, opens a CORRECTION on the Game with the note, resolves the event\'s feed correction past the window (#3798), and answers the picks and contests the cancellation reaches', async () => {
-    const { statusEntry, bracket, match, gameOneId, enterGameStatus, countCancellationReach, opened, feedCorrectionsResolved } = entry();
+  it('cancels a game through the status owner, opens a CORRECTION on the Game with the note, resolves the event\'s feed correction past the window (#3798), and answers the match with the picks and contests the cancellation reaches', async () => {
+    const { statusEntry, match, gameOneId, enterGameStatus, countCancellationReach, opened, feedCorrectionsResolved } = entry();
 
     const answer = await statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN);
 
-    expect(answer).toEqual({ matches: bracket, entry: CANCELLED_REACH });
-    // The write takes the matches the entry read under the event's lock, reading them no second time (#3870).
-    expect(enterGameStatus).toHaveBeenCalledWith(EVENT_ID, gameOneId, MatchStatus.CANCELLED, bracket);
+    expect(answer).toEqual({ match, entry: CANCELLED_REACH });
+    expect(enterGameStatus).toHaveBeenCalledWith(EVENT_ID, gameOneId, MatchStatus.CANCELLED);
     // One read of the reach: the match's picks, and only the squares contests on its Game 1 not yet ended.
     expect(countCancellationReach).toHaveBeenCalledWith({ sportEventRoundMatchId: match.id, gameOneId, squaresStatuses: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] });
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_STATUS, subjectId: gameOneId }, kind: AdminOverrideKind.CORRECTION, note: ADMIN.note }]);
     expect(feedCorrectionsResolved).toEqual([EVENT_ID]);
+  });
+
+  it('refuses a Game of another event with 404 BRACKET_MATCH_NOT_FOUND, writing nothing', async () => {
+    const { statusEntry, gameOneId, enterGameStatus, opened } = entry();
+
+    await expect(statusEntry.enter('event-other', gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+
+    expect([enterGameStatus.mock.calls.length, opened.length]).toEqual([0, 0]);
   });
 
   it('refuses every status but cancelled with 422 GAME_STATUS_INVALID before it reads or writes: in progress and completed follow from scores', async () => {

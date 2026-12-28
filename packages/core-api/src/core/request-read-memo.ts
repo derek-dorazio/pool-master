@@ -212,7 +212,22 @@ export const ReadMemoKey = {
   contestRow: 'contest:row:',
   /** A contest with its coverage and draw (#3986): under the contest's prefix too, so the same writes forget it. */
   contestWithDraw: 'contest:with-draw:',
+  /** Every remembered part of a contest's configuration (#3987): what a write of it forgets. */
   contestConfiguration: 'contest-configuration:',
+  /** A contest's rules: under its configuration's prefix, so every write that forgets the configuration forgets them. */
+  contestConfigurationRules: 'contest-configuration:rules:',
+  /** What a roster contest's picks are checked and dealt by (`ContestRosterRules`): under the configuration's prefix too. */
+  contestConfigurationRosterRules: 'contest-configuration:roster-rules:',
+  /** What a roster contest's room shows (`ContestPickSetup`): under the configuration's prefix too. */
+  contestConfigurationPickSetup: 'contest-configuration:pick-setup:',
+  /** What a pick'em's picks are scored by (`ContestScoringSetup`): under the configuration's prefix too. */
+  contestConfigurationScoringSetup: 'contest-configuration:scoring-setup:',
+  /** What a roster contest's picks are scored by (`ContestRosterScoring`): under the configuration's prefix too. */
+  contestConfigurationRosterScoring: 'contest-configuration:roster-scoring:',
+  /** What a bracket's picks are scored by (`ContestBracketScoring`): under the configuration's prefix too. */
+  contestConfigurationBracketScoring: 'contest-configuration:bracket-scoring:',
+  /** A contest's whole configuration, for the commissioner's edit page: under the configuration's prefix too. */
+  contestConfigurationForEdit: 'contest-configuration:for-edit:',
   squad: 'squad:',
   squadMembership: 'squad-membership:',
   sportEvent: 'sport-event:',
@@ -234,6 +249,8 @@ export const ReadMemoKey = {
   sportEventBracketTarget: 'sport-event:bracket-target:',
   /** An event's tier slots (#2044): under the event's prefix, so every write that forgets the event forgets them. */
   sportEventTierSlots: 'sport-event:tier-slots:',
+  /** An event's slots as a contest's set is chosen from them (#3988): under the event's prefix, as its tier slots are. */
+  sportEventPickSetSlots: 'sport-event:pick-set-slots:',
   /** A slot's tier rows, by the slot: under the event's prefix, so every write that forgets the event forgets them too. */
   sportEventSlotTiers: 'sport-event:slot-tiers:',
   /** A slot's player tier rows (#2030), by the slot: under the slot tiers' prefix, so every write that forgets a slot's tiers forgets them too. */

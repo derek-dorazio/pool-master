@@ -42,7 +42,15 @@ import { PredictionService, type PredictionServiceDeps } from '../modules/select
 import { SquaresService, type SquaresServiceDeps } from '../modules/selections/squares-service';
 import { SelectionService, type SelectionServiceDeps } from '../modules/selections/service';
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../modules/selections/entry-pick-change-service';
+import { ClosedChampionshipReader, type ClosedChampionshipReaderDeps } from '../modules/championship/closed-championship-reader';
+import { OpenChampionshipReader, type OpenChampionshipReaderDeps } from '../modules/championship/open-championship-reader';
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
+import { CrownedCupHistory, type CrownedCupHistoryDeps } from '../modules/cups/crowned-cup-history';
+import { OpenCupReader, type OpenCupReaderDeps } from '../modules/cups/open-cup-reader';
+import { CupService, type CupServiceDeps } from '../modules/cups/service';
+import { ClosedHistoryReader, type ClosedHistoryReaderDeps } from '../modules/history/closed-history-reader';
+import { OpenHistoryReader, type OpenHistoryReaderDeps } from '../modules/history/open-history-reader';
+import { HistoryService, type HistoryServiceDeps } from '../modules/history/service';
 import { SlotResettleService, type SlotResettleServiceDeps } from '../modules/events/slot-resettle-service';
 import { SlotStatusService, type SlotStatusServiceDeps } from '../modules/events/slot-status-service';
 import { AdminSlotStatusService, type AdminSlotStatusServiceDeps } from '../modules/events/admin-slot-status-service';
@@ -52,7 +60,7 @@ import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
 import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
-import { createEventGamesReader } from '../modules/events/wiring';
+import { createEventGamesReader, createGameResultsReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
 export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
@@ -75,7 +83,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -88,6 +96,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
     eventGames: createEventGamesReader(adapters),
+    gameResults: createGameResultsReader(adapters),
     slotStandings: adapters.contestEntrySlotStandings,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
@@ -97,7 +106,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
   });
 }
 
-export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'matches' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
+export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
   return new SquaresService({
     ...deps,
     contests: adapters.contests,
@@ -105,7 +114,7 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
     entries: adapters.contestEntries,
     memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
-    matches: adapters.sportEventRoundMatches,
+    gameResults: createGameResultsReader(adapters),
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     squares: adapters.squares,
@@ -143,15 +152,60 @@ export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<Entry
   });
 }
 
-export function buildChampionshipService(adapters: ModulePorts, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
+/** What reading and writing a league's championship takes, whichever year it is (#863). */
+type ChampionshipPorts = ClosedChampionshipReaderDeps & Pick<ChampionshipServiceDeps, 'leagues' | 'squads'> & {
+  championships: ChampionshipServiceDeps['finishes'] & OpenChampionshipReaderDeps['finishes'];
+  pointsProfiles: ChampionshipServiceDeps['pointsProfiles'] & OpenChampionshipReaderDeps['pointsProfiles'];
+  championshipProfiles: ChampionshipServiceDeps['championshipProfiles'] & OpenChampionshipReaderDeps['championshipProfiles'];
+};
+
+/** A league's championship, read by one reader for its closed years and another for its open ones (#4016). */
+export function buildChampionshipService(ports: ChampionshipPorts, deps: Pick<ChampionshipServiceDeps, 'logger'>): ChampionshipService {
   return new ChampionshipService({
     ...deps,
-    finishes: adapters.championships,
-    leagues: adapters.leagues,
-    squads: adapters.squads,
-    closedYears: adapters.closedYears,
-    pointsProfiles: adapters.pointsProfiles,
-    championshipProfiles: adapters.championshipProfiles,
+    closed: new ClosedChampionshipReader({ closedYears: ports.closedYears }),
+    open: buildOpenChampionshipReader(ports),
+    finishes: ports.championships,
+    leagues: ports.leagues,
+    squads: ports.squads,
+    pointsProfiles: ports.pointsProfiles,
+    championshipProfiles: ports.championshipProfiles,
+  });
+}
+
+function buildOpenChampionshipReader(ports: Omit<OpenChampionshipReaderDeps, 'finishes'> & { championships: OpenChampionshipReaderDeps['finishes'] }): OpenChampionshipReader {
+  return new OpenChampionshipReader({ finishes: ports.championships, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles });
+}
+
+/** What reading and making a league's cups takes, open or crowned (#841). */
+type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Omit<OpenCupReaderDeps, 'cups' | 'liveContests'> & Pick<CupServiceDeps, 'squads'> & {
+  cups: CupServiceDeps['cups'] & OpenCupReaderDeps['cups'];
+};
+
+/** A league's cups, read by one reader once crowned and another while open (#4016). */
+export function buildCupService(ports: CupPorts, deps: Pick<CrownedCupHistoryDeps, 'now'> & Pick<OpenCupReaderDeps, 'liveContests'> & Pick<CupServiceDeps, 'logger'>): CupService {
+  return new CupService({
+    logger: deps.logger,
+    crowned: new CrownedCupHistory({ crownedCups: ports.crownedCups, now: deps.now }),
+    open: new OpenCupReader({ cups: ports.cups, leagues: ports.leagues, pointsProfiles: ports.pointsProfiles, liveContests: deps.liveContests, sportLeagues: ports.sportLeagues }),
+    cups: ports.cups,
+    squads: ports.squads,
+  });
+}
+
+/** What reading a league's history takes, whichever year it is (#837). */
+type HistoryPorts = ClosedHistoryReaderDeps & Pick<HistoryServiceDeps, 'leagues' | 'squads'> & Omit<OpenChampionshipReaderDeps, 'finishes'> & {
+  championships: OpenHistoryReaderDeps['finishes'] & OpenChampionshipReaderDeps['finishes'];
+};
+
+/** A league's history, read by one reader for its closed years and another for its open ones (#4016). */
+export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServiceDeps, 'championship' | 'cups' | 'now' | 'logger'>): HistoryService {
+  return new HistoryService({
+    ...deps,
+    closed: new ClosedHistoryReader({ closedYears: ports.closedYears }),
+    open: new OpenHistoryReader({ finishes: ports.championships, leagues: ports.leagues, championship: buildOpenChampionshipReader(ports) }),
+    squads: ports.squads,
+    leagues: ports.leagues,
   });
 }
 
@@ -284,7 +338,7 @@ export function buildProviderDocumentScopes(adapters: ModulePorts): ProviderDocu
 export function buildAdminOverrideOffers(adapters: ModulePorts, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
+    facts: storedFactReads(createAdminOverrideFactReads({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
     years: adapters.championshipYears,
     startGames: adapters.upcomingStarts,
     slots: adapters.sportLeagueSeasons,

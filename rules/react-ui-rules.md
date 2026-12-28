@@ -116,7 +116,9 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   in the API's order, with no sort or filter applied by the screen; a grid's default sort is
   the API's order. A user choosing a view of the rows is not the screen deciding for them.
 - **Still allowed:** user-driven view state (which tab is open, which row is expanded, the
-  search text typed into a `DataGrid`); formatting a value for display (dates, numbers, money, display strings
+  search text typed into a `DataGrid`); printing how many rows a list on the page has, its length
+  as the API sent it, and on a manage list's view tab how many of those same rows the view holds
+  (`architecture-rules.md` §5 *Every data call says what it is for*); formatting a value for display (dates, numbers, money, display strings
   through the shared formatters and the display-strings module) and pure layout (which
   columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
   an enum marked `alphabeticalOrder` by its display strings in the reader's language
@@ -125,7 +127,7 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 - **Not allowed, for example:** re-sorting a list by date, position or name; finding a
   team's next game or the round it went out in by scanning a bracket; working out a plan
   change's effects, whether a contest is full, or which years have a championship from
-  several lists; counting rows; filtering a list by status before
+  several lists; counting rows to state a fact (how many are overdue, whether a contest is full); filtering a list by status before
   showing it; sending the API a list of statuses so the browser chooses the question.
 - **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
   contests can reach thousands of rows in a large league, so a commissioner screen listing
@@ -138,7 +140,8 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 - **Read models per resource, not per screen.** The API answers in display order with the
   facts a screen shows, shaped per resource (a contest's leaderboard, a league's members),
   so two screens showing the same resource read the same answer rather than each getting an
-  endpoint of its own.
+  endpoint of its own. A list of a thing and one of it by id are the two shapes a resource has
+  (`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
 - **Review:** `rules/review-triggers.md` §9 item 13 reads every web diff for this.
 
 ### Low-Level Transport Exceptions
@@ -217,6 +220,23 @@ that folder: the contract package's build leaves it out, it has its own entry
 - **One key per read.** A read cached under a hand-written key and a generated key at once
   is two keys for one fact, so there is no hand-written key: no query-key factory and no
   key array.
+
+### A list page reads its list once
+
+A list route answers summary rows; what a row leaves out is the by-id read
+(`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
+
+- **The page calls the list read once** and draws every row from it.
+- **A row's detail is read when the row is opened**: the click, hover, expand or navigation that
+  shows it, for that one id (`readWhenKnown` with the open row's id, or the detail page's own
+  read). Never for every row: no `useQueries` over the rows, no read in a row component that runs
+  on mount, no prefetch of rows nobody opened.
+- **Children of the opened thing are their own list read**, asked for when they are shown. A tab
+  or a week that is not open is not read.
+- **Pick the call by its description.** The generated SDK comment says what each returns, which
+  operation gives the detail and what it is not for.
+- **A row that needs a fact the summary does not carry** is a question for the plan, not a second
+  read per row and not a field added in passing.
 
 ### Generated Types, Not Copies
 

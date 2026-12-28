@@ -40,6 +40,7 @@ export {
   dateTimeLocalValueToIso,
   displayPreferencesOf,
   formatDateDisplay,
+  formatDayDisplay,
   formatDateTimeDisplay,
   formatMonthYearDisplay,
   localeDisplayName,

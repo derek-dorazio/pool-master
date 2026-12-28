@@ -122,9 +122,9 @@ describe('ContestNotices', () => {
         },
       },
       tiers: {
-        listTiers: async (sportEventId) => {
+        countTiersOfSet: async (sportEventId) => {
           eventReads.push(`tiers:${sportEventId}`);
-          return world.addEventTiers(sportEventId, tierCount);
+          return world.addEventTiers(sportEventId, tierCount).length;
         },
         salaryCaps: async (sportEventIds) => {
           eventReads.push(...sportEventIds.map((sportEventId) => `salaryCap:${sportEventId}`));
@@ -150,6 +150,7 @@ describe('ContestNotices', () => {
     return new ContestEmailJobs({ now,
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
+      configurations: world.configurationRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
       slots: { findTiebreakerGame: async (_sportEventId, seasonSlotId) => {

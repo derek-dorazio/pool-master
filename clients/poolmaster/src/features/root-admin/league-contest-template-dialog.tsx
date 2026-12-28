@@ -5,7 +5,7 @@ import { DetailEditModal, FormField, Select, showToast, type Fact } from '@/feat
 import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/lib/api';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { contestTemplateReads } from '@/features/contests/use-active-contest-templates-query';
+import { contestTemplateReads } from '@/features/contests/contest-template-reads';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import { templateCoversLabel } from './league-contest-template-covers';
 import { contestTemplateUpdateBody, contestTemplateValuesOf, type TemplateValues } from './league-contest-template-form';

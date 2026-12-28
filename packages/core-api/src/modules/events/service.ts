@@ -1,7 +1,8 @@
 /**
- * SportEventService — the SportEvent operation set (#236): list, read, create, update and
- * delete one event. Before #236 this was split between `listEvents` here and eleven
- * golf-named operations over the same rows in `GolfTournamentService`.
+ * SportEventService — the SportEvent operation set (#236): read, create, update and delete one
+ * event. Before #236 this was split between an event list here and eleven golf-named operations
+ * over the same rows in `GolfTournamentService`. The per-sport list went with #3977: Create
+ * contest lists a sport league's events itself (`listContestEvents`).
  *
  * An event is one sport league's, in one of its Seasons (#2003, #2010). Its sport comes from
  * the sport league, never from the caller. Creation is where the sport matters: golf seeds four rounds (or the rounds its
@@ -217,11 +218,6 @@ type CreatedEventSummary = Omit<SportEventAdminSummary, 'sync'>;
 
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
-
-/** Who reads the event list, for which events they may see (#3974): a root admin sees switched-off sport leagues' too. */
-export interface SportEventListViewer {
-  isRootAdmin: boolean;
-}
 
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
 export interface CreateSportEventInput {
@@ -527,27 +523,6 @@ export type SportEventAdminUpdate = Omit<SportEventEdit, 'startDate' | 'end'>;
  */
 export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
-
-  /**
-   * A sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
-   * the caller), never paged (§16): what Create contest and the contest types page choose from
-   * (`listEvents`). What the viewer may see is decided here from their access (#3974): anyone sees
-   * released events of sport leagues switched on (#431, #1812); a root admin also sees switched-off
-   * sport leagues' events. Each event carries what every reader of an event needs (`summarize`),
-   * never a root admin's readiness counts, which no list shows (#3974).
-   *
-   * Don't use for: one sport league's whole list of events (the sport league page's `listEvents`);
-   * one event's readiness (`requireAdminSummaryWithReleaseChecks`); finding the event a provider
-   * names by its id (`findSportLeagueEventsAtProviderId`).
-   */
-  async listOfferableEvents(sport: Sport, viewer: SportEventListViewer): Promise<SportEventSummary[]> {
-    const events = viewer.isRootAdmin
-      ? await this.deps.sportEvents.findOfferableBySport(sport)
-      : await this.deps.sportEvents.findReleasedOfferableBySport(sport);
-    const summaries = await this.summarize(events);
-    this.deps.logger?.info({ action: 'events.list.success', data: { sport, isRootAdmin: viewer.isRootAdmin, count: summaries.length } }, 'Listed sport events');
-    return summaries;
-  }
 
   /**
    * The sport league's events a provider names by one id, each its id and status, by start (#3974):

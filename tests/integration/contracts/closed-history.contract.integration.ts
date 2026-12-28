@@ -42,7 +42,7 @@ interface ClosedYearSeed {
   /** Each squad's [id, position, points, contests played]. */
   standings: ReadonlyArray<readonly [squadId: string, position: number, points: number, played: number]>;
   /** Each contest: whether it counted, and who entered, with the place each took or null for none; its name and when it ended when a case orders by them. */
-  contests?: ReadonlyArray<{ name?: string; ended?: Date; counted: boolean; entered: ReadonlyArray<readonly [squadId: string, place: number | null]> }>;
+  contests?: ReadonlyArray<{ name?: string; ended?: Date; /** Whether its close keyed it to a perpetual trophy; not when left out. */ earnsTrophy?: boolean; counted: boolean; entered: ReadonlyArray<readonly [squadId: string, place: number | null]> }>;
 }
 
 interface ClosedYearsWorld extends HistoryWorld {
@@ -52,10 +52,10 @@ interface ClosedYearsWorld extends HistoryWorld {
 }
 
 /** A contest as a year's close writes it, on the Season and with the finishes given. */
-function closedContest(contestId: string, season: { sportLeagueId: string; sportLeagueSeasonId: string }, seed: NonNullable<ClosedYearSeed['contests']>[number]) {
+function closedContest(contestId: string, season: { sportLeagueId: string; sportLeagueSeasonId: string }, seed: NonNullable<ClosedYearSeed['contests']>[number], templateId: string) {
   const placed = seed.entered.filter(([, place]) => place !== null).length;
   return {
-    contestId, contestName: seed.name ?? `Contest ${contestId}`, contestType: ContestType.TIERED, setupName: null, trophyTemplateId: null, trophySlotDefinitionIds: [],
+    contestId, contestName: seed.name ?? `Contest ${contestId}`, contestType: ContestType.TIERED, setupName: seed.earnsTrophy ? 'Tiered' : null, trophyTemplateId: seed.earnsTrophy ? templateId : null, trophySlotDefinitionIds: [],
     ...season, sportLeagueName: TOUR, seasonName: 'Season', previousSeasonId: null, eventName: null, eventWeekNumber: null, soleSlotName: null,
     endedAt: seed.ended ?? ENDED, settledAt: seed.ended ?? ENDED, entryCount: seed.entered.length, rankedEntryCount: placed,
     championshipCount: seed.counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED,
@@ -104,6 +104,7 @@ function inMemoryLeague(): HistoryWorld {
 async function postgresClosedYears(): Promise<ClosedYearsWorld> {
   const league = await postgresLeague();
   const years = asWriteRouteCalls(new PrismaLeagueChampionshipYearRepository(getAppPrisma()));
+  const { id: templateId } = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED }, orderBy: { id: 'asc' }, select: { id: true } });
   return {
     ...league,
     closedYears: integrationAdapters().closedYears,
@@ -112,7 +113,7 @@ async function postgresClosedYears(): Promise<ClosedYearsWorld> {
       const contests = [];
       for (const row of seed.contests ?? []) {
         const { contestId, ...season } = await league.contest(leagueId, championshipYear);
-        contests.push(closedContest(contestId, season, row));
+        contests.push(closedContest(contestId, season, row, templateId));
       }
       await expect(years.close({ leagueId, championshipYear }, CROWNED_AT, { ...CLOSED_ON_DEFAULTS, standings: yearStandings(seed), contests }, [])).resolves.toBe('closed');
     },
@@ -133,7 +134,7 @@ function inMemoryClosedYears(): ClosedYearsWorld {
         record: {
           ...CLOSED_ON_DEFAULTS,
           standings: yearStandings(seed),
-          contests: (seed.contests ?? []).map((row) => closedContest(randomUUID(), { sportLeagueId: 'tour', sportLeagueSeasonId: `season-${String(championshipYear)}` }, row)),
+          contests: (seed.contests ?? []).map((row) => closedContest(randomUUID(), { sportLeagueId: 'tour', sportLeagueSeasonId: `season-${String(championshipYear)}` }, row, 'tiered')),
         },
       });
     },
@@ -360,6 +361,30 @@ describeRepositoryContract<ClosedYearsWorld>(
         expect(await w.closedYears.findHistoryContests(w.leagueId, [2025, 2023])).toHaveLength(4);
         expect(await w.closedYears.findHistoryContests(w.leagueId, [])).toEqual([]);
         expect(await w.closedYears.findHistoryContests(w.otherLeagueId, [2025])).toEqual([]);
+      });
+    });
+
+    describe('ClosedYearReader.findTrophyRuns', () => {
+      it('answers the runs of trophies in the closed years named in the order they settled with their 1st places alone, one nobody placed in still there, and no contest that earned none', async () => {
+        const w = world();
+        const [ann, bo] = await w.squads(2) as [string, string];
+        const day = (year: number, month: number) => new Date(Date.UTC(year, month, 1));
+        await w.close(2024, { standings: [], contests: [{ name: 'Earlier year', earnsTrophy: true, ended: day(2024, 5), counted: true, entered: [[bo, 1]] }] });
+        await w.close(2025, {
+          standings: [],
+          contests: [
+            { name: 'Shared', earnsTrophy: true, ended: day(2025, 8), counted: true, entered: [[bo, 1], [ann, 1]] },
+            { name: 'Won', earnsTrophy: true, ended: day(2025, 3), counted: true, entered: [[ann, 1], [bo, 2]] },
+            { name: 'Unplaced', earnsTrophy: true, ended: day(2025, 5), counted: false, entered: [[ann, null]] },
+            { name: 'No trophy', ended: day(2025, 6), counted: true, entered: [[ann, 1]] },
+          ],
+        });
+        const runs = async (years: number[]) => (await w.closedYears.findTrophyRuns(w.leagueId, years)).map((run) => [run.name, run.season.championshipYear, run.trophy.setupName, run.winnerSquadIds]);
+
+        expect(await runs([2025])).toEqual([['Won', 2025, 'Tiered', [ann]], ['Unplaced', 2025, 'Tiered', []], ['Shared', 2025, 'Tiered', [ann, bo]]]);
+        expect((await runs([2024, 2025])).at(0)).toEqual(['Earlier year', 2024, 'Tiered', [bo]]);
+        expect(await runs([])).toEqual([]);
+        expect(await w.closedYears.findTrophyRuns(w.otherLeagueId, [2025])).toEqual([]);
       });
     });
   },

@@ -4,9 +4,12 @@
  * a plate per Season naming its winners. An open and a closed year's contests arrive in one shape.
  */
 import { ContestType, TemplateCoverageMode, trophyKeyOf, type TrophyKeySource } from '@poolmaster/shared/domain';
-import type { HistoryContestTrophy } from '@poolmaster/shared/db';
-import { buildPerpetualTrophies } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
+import type { HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
+import { buildPerpetualTrophies as buildFrom, firstPlacesOf } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { buildHistoryContest as contest } from '../../support/in-memory-championship';
+
+/** The trophies of contests read with every finish: their winners are the 1st places. */
+const buildPerpetualTrophies = (contests: readonly HistoryContest[]) => buildFrom(contests, firstPlacesOf);
 
 /** A trophy as `[name, [seasonName, contest ids, winners][]]`. */
 function shape(trophies: ReturnType<typeof buildPerpetualTrophies>) {
@@ -118,17 +121,5 @@ describe('perpetual trophies', () => {
 
   it('leaves out a contest that earns no trophy', () => {
     expect(buildPerpetualTrophies([contest('week', 2025, [['eagles', 1]], { trophy: null })])).toEqual([]);
-  });
-
-  it('carries the Season before each plate from the model, so a skipped Season is not assumed', () => {
-    const trophies = buildPerpetualTrophies([
-      contest('masters-2021', 2021, [], { previousSeasonId: 'season-2019' }),
-      contest('masters-2019', 2019),
-    ]);
-
-    expect(trophies[0]?.plates.map((plate) => [plate.seasonId, plate.previousSeasonId])).toEqual([
-      ['season-2021', 'season-2019'],
-      ['season-2019', 'season-2018'],
-    ]);
   });
 });

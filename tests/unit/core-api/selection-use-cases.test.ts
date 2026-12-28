@@ -236,7 +236,7 @@ function buildWorld(options: WorldOptions = {}) {
     seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,
     contests: fakeContestRepo({ findWithSportById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
-    configurations: fakeContestConfigurationRepo({ findByContest: async () => configuration }),
+    configurations: fakeContestConfigurationRepo({ findForEditByContest: async () => configuration }),
     entries: fakeContestEntryRepo({ findByContest: async () => entries }),
     memberships: fakeLeagueMembershipRepo({
       findByLeagueAndUser: async (leagueId: string, userId: string) =>
@@ -291,7 +291,7 @@ function buildWorld(options: WorldOptions = {}) {
         settleStatus(entryId, contestSeasonSlotId, at, false, (status) => settle({ picks: lockedPicks(entryId, sportEventId), status })),
     }),
     tiers: stubInstance(SportEventTierService, {
-      getEffectiveTiersAndValuations: async () => ({ tiers: tierGroups, valuations, salaryCap: null }),
+      roomPickSet: async () => ({ tiers: tierGroups, valuations, salaryCap: null }),
     }),
     domainEvents: testDomainEvents(),
   };

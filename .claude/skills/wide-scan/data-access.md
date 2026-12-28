@@ -45,7 +45,13 @@ can judge:
 9. **A second way in.** Anything that writes business data without going through its owner's
    service: a script, a job or another module writing the owner's rows
    (`rules/architecture-principles.md` §4 *The target shape*).
-10. **A rule with no check.** A data-access decision written in a rule, a plan or a review that
+10. **A list that carries more than its rows.** A list answering a by-id shape, a list read that
+   joins what its schema does not declare, a page that reads a detail per row, and every declared
+   load beyond the row: list each `loadedFromElsewhere` entry with its reason or its decision,
+   and check each decision is in the decisions log (`rules/architecture-rules.md` §2 *A list
+   answers summaries; an id answers the detail*). The lists the *In transition* table of
+   `rules/architecture-principles.md` §5 leaves for later are reported as known, not as new.
+11. **A rule with no check.** A data-access decision written in a rule, a plan or a review that
    has no row on the rules page, or a row whose `Review holds it` reason a check could now hold.
 
 A finding is a **Logic/API** question unless it shows the model itself is wrong (a missing key
@@ -88,6 +94,7 @@ Then:
   "(no owner)"; report it once. Read the queries it could not follow by hand.
 - For item 9, list what holds a database client or a writing port outside its owner:
   `rg -n "PrismaClient|\$transaction|\$executeRaw" packages scripts .github -g '!*.test.*' -g '!**/adapters/**'`.
+- For item 10, list the declared loads: `rg -n "loadedFromElsewhere|kind: '?(CHILD_JOIN|AGGREGATE|BRANCH)" packages/shared/dto`.
 - Read each `Review holds it` and `Pending:` row of the rules page against the code it covers.
 - Search for wheres built in one file and passed to a query in another, which the checks read as
   given: `rg -n "where: \w+[,}]" packages/core-api/src/adapters`.

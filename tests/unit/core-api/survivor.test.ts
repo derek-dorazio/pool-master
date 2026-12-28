@@ -508,14 +508,14 @@ describe('PredictionService — a survivor week', () => {
   it('reads the week once and only the season\'s other weeks for the teams used, never the week again', async () => {
     const context = beforeWeek3();
     const eventReads = jest.spyOn(context.seasonReads.sportEvents, 'findContestEvents');
-    const weekMatchReads = jest.spyOn(context.seasonReads.matches, 'findBySportEvent');
+    const weekMatchReads = jest.spyOn(context.seasonReads.matches, 'findSchedulesInSeasonSlots');
     const openWeekReads = jest.spyOn(context.seasonReads.matches, 'findShapesInSeasonSlots');
     const scoreReads = jest.spyOn(context.seasonReads.matches, 'findResultsInSeasonSlot');
     const view = await context.predictions.getGamePicks(context.input('Alice'));
 
     expect(view.survivor?.usedTeams).toHaveLength(2);
     expect(eventReads.mock.calls).toEqual([[[context.week3.id]], [[context.week1.id, context.week2.id]]]);
-    expect(weekMatchReads.mock.calls).toEqual([[context.week3.id]]);
+    expect(weekMatchReads.mock.calls.map(([sportEventIds]) => sportEventIds)).toEqual([[context.week3.id]]);
     // Who won the two weeks not settled yet, in one read; no score.
     expect(openWeekReads.mock.calls.map(([sportEventIds]) => sportEventIds)).toEqual([[context.week1.id, context.week2.id]]);
     expect(scoreReads).not.toHaveBeenCalled();
@@ -888,7 +888,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
 
   it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
     const context = setup();
-    const service = calledVia(new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findByContest: async () => null } }), viaMemberRequest);
+    const service = calledVia(new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findRulesByContest: async () => null } }), viaMemberRequest);
     await expect(service.getSurvivorLeaderboard(context.contest.id, context.userOf('Alice'))).rejects.toThrow('has no survivor rules');
   });
 });

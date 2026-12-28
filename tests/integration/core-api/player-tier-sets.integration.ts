@@ -260,7 +260,7 @@ describe('Player tier sets (#2030)', () => {
 
     const players = await fieldRows.findPlayersBySportEvent(playoff.event.id);
     const teams = await fieldRows.findBySportEvent(playoff.event.id);
-    const { tiers, valuations } = await integrationTiers().getEffectiveTiersAndValuations(playoff.event.id, players, {
+    const { tiers, valuations } = await integrationTiers().roomPickSet(playoff.event.id, players, {
       coveredSlotDefinitionIds: [semifinalDefinition.seasonSlot.sportLeagueCompetitionSlotId], setKind: TierSetKind.PLAYER,
     });
 
@@ -295,12 +295,17 @@ describe('Player tier sets (#2030)', () => {
     const services = integrationSportEventServices(getAppPrisma());
 
     const summary = await services.sportEvents.requireReleasedSummary(playoff.event.id);
+    const semifinalDefinition = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.semifinalSlotId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
+    const covering = { coveredSlotDefinitionIds: [semifinalDefinition.seasonSlot.sportLeagueCompetitionSlotId] };
+    const counts = await Promise.all([TierSetKind.PLAYER, TierSetKind.FIELD].map((setKind) => services.tiers.countTiersOfSet(playoff.event.id, { ...covering, setKind })));
     const playerSets = summary.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
     const playerTiers = await services.tiers.listTiers(playoff.event.id, { seasonSlotId: playoff.semifinalSeasonSlotId, setKind: TierSetKind.PLAYER });
     const teamTiers = await services.tiers.listTiers(playoff.event.id, { seasonSlotId: playoff.semifinalSeasonSlotId });
 
     expect(playerSets.map((set) => [set.slot.id, set.tierCount])).toEqual([[playoff.semifinalSlotId, playerTiers.length], [playoff.finalSlotId, 0]]);
     expect(playerTiers.length).toBeGreaterThan(0);
+    // A contest's tier count is of its own kind of set (#3988).
+    expect(counts).toEqual([playerTiers.length, teamTiers.length]);
     expect(playerTiers.some((tier) => teamTiers.some((team) => team.id === tier.id))).toBe(false);
     const dto = mapSportEventToDto(summary, new Date());
     const playerDtos = dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);

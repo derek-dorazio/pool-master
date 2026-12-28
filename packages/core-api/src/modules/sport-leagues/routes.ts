@@ -3,7 +3,7 @@
  * ranks (#236, #1853), and its Seasons (#2003). A sport league's events are reached through the
  * event list, filtered by sport league and Season. Before #236 the same operations were reachable
  * only as `adminGetGolfLeagueRoster` and siblings, golf-named doors onto cross-sport
- * services. Reads need a signed-in user, except the list, which the public How to Play page reads;
+ * services. Reads need a signed-in user, except the list, which is platform reference data;
  * writes need the root-admin claim (A10).
  */
 import { systemClock } from '../../core/clock';
@@ -18,7 +18,6 @@ import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-com
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { ReadCache } from '../../core/read-cache';
-import type { EventFieldCache } from '../events/event-field-cache';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import { buildSportLeagueHandlers } from './handler';
 import type { SportLeagueService } from '../sport-catalog/sport-league-service';
@@ -55,10 +54,13 @@ const SEASON_SLOT_PARAMS = {
 
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
-  /** The app's one event field cache (#1163): a write here forgets what it changed. */
-  eventFieldCache: EventFieldCache;
   /** The public list this container read lately, by its filters (#1181), built by the composition root (#3244). */
   sportLeagueListCache: ReadCache<SportLeagueListResponse>;
+  /**
+   * The contest types pages' grouping (#3977), which lists only switched-on sport leagues, by
+   * their names and URL segments: a sport league save that lands clears it.
+   */
+  contestTypesCatalogCache: Pick<ReadCache<unknown>, 'clear'>;
   /** The app's one sport league, overview, page and Season admin services (#3004). */
   sportLeagueService: SportLeagueService;
   sportLeagueOverviewService: SportLeagueOverviewService;
@@ -79,26 +81,26 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, opts.seasonScheduleStateService, opts.adminSlotStatusService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
-  // A ranking write changes the participants every event of the sport league shows on its field
-  // (#1163, #1853). Rare enough to forget every event field this container read. A write that
-  // lands also changes the public list, and the event pages that name the sport league (#1181).
+  // A write that lands changes the public list, the event pages that name the sport league (#1181),
+  // and the contest types pages, which list only switched-on leagues by name (#3977): their own copy
+  // here first, so CloudFront cannot refill from a stale one.
   fastify.addHook('onSend', async (request, reply, payload) => {
     if (request.method === 'GET' || request.method === 'HEAD') return payload;
-    opts.eventFieldCache.clear();
     if (reply.statusCode < 400) {
       lists.clear();
-      opts.cdn.invalidate([PublicReadPath.SPORT_LEAGUES, PublicReadPath.EVENT_PAGES]);
+      opts.contestTypesCatalogCache.clear();
+      opts.cdn.invalidate([PublicReadPath.SPORT_LEAGUES, PublicReadPath.EVENT_PAGES, PublicReadPath.CONTEST_CONFIG_TEMPLATES]);
     }
     return payload;
   });
 
   fastify.get('/', {
-    // Platform reference data read by How to Play, identical for every viewer; one sport league needs a session.
+    // Platform reference data, identical for every viewer; one sport league needs a session.
     access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'List sport leagues',
-      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: the public How to Play page names each sport\'s leagues from it. `sports` covers only the sport leagues listed, so a list filtered by sport answers only that sport\'s types, not the full catalog. Don\'t use for: one sport league\'s settings (getSportLeague), or the root admin\'s Sports page (listSportLeagueOverviews).',
+      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: it is platform reference data, read by the root admin screens that pick a sport league. Don\'t use for: the contest types pages\' sports and leagues (getHowToPlayCatalog, getContestTypesCatalog), one sport league\'s settings (getSportLeague), or the root admin\'s Sports page (listSportLeagueOverviews).',
       operationId: 'listSportLeagues',
       querystring: schemaRef('SportLeagueListQuery'),
       response: { 200: schemaRef('SportLeagueListResponse'), ...errors(404) },
@@ -498,7 +500,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'The League page\'s Events grid (#1865): every event of the sport league, every year, never paged, by start. '
         + 'Each carries its release mode and date, its latest automatic release check, its field size, its own issues (SYNC, RELEASE) and when a sync last ran on it. '
         + 'Read from a fixed number of grouped queries, however many events. Root admin only. '
-        + 'Don\'t use for: the events a contest can be set up on (listEvents, by sport); one event\'s readiness counts and release checks (getEvent), or its header and syncs (getEventOverview).',
+        + 'Don\'t use for: the events a contest can be set up on (listContestEvents, one office league\'s Create contest list); one event\'s readiness counts and release checks (getEvent), or its header and syncs (getEventOverview).',
       operationId: 'listSportLeagueEventOverviews',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueEventOverviewListResponse'), ...errors(401, 403, 404) },

@@ -161,6 +161,7 @@ const PAST_PGA_CUP = buildCup({
   name: '2025 PGA Tour Cup',
   isOver: true,
   expectedCrowningAt: null,
+  expectedCrowningDay: null,
   expectedCrowningEvent: null,
   contests: buildRunningCup().contests.filter((contest) => contest.count !== 'NOT_FINAL'),
 });

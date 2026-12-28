@@ -47,7 +47,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestRepository,
   LeagueRepository,
-  SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -64,6 +63,7 @@ import {
   PARTICIPANT_SCORING_DEFINITIONS,
   ContestType,
   finalRoundsOfMatches,
+  type SportEventRoundMatchStructure,
   SportEventStatus,
   type Contest,
   type ContestRow,
@@ -105,6 +105,7 @@ import { contestLiveStandingsJob, contestStandingsMomentJob, sameStandingsAbout,
 import type { EventFieldReader } from '../events/event-field-reader';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
 import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
+import type { EventGamesReads } from '../events/event-games-reader';
 import { lastFinishedMatchRound } from '../scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../scoring-families/stroke-play/finished-rounds';
 import { holesPerRound } from '../scoring-families/stroke-play/unplayed-rounds';
@@ -128,8 +129,8 @@ export interface LiveStandingsDeps {
   /** When each covered slot of a contest settled: a season contest's events, a pick'em or survivor contest's weeks. */
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest'>;
   leaderboards: Pick<ContestService, 'leaderboardOf' | 'pickEmLeaderboardOf' | 'survivorLeaderboardOf' | 'bracketStandingsOf'>;
-  /** A bracket's games, for when a round finished and when the next one starts. */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** A bracket under way: which round is finished, and when its last result went in (#4064). */
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'roundCompletedAt'>;
   /** An event's rounds, for the round a round's standings email is about (#2418). */
   rounds: Pick<SportEventRoundRepository, 'findIdByNumber'>;
   /** The event's sport league: named on the email, and a bracket's round names in its words. */
@@ -427,12 +428,11 @@ export class LiveStandings {
   ): Promise<DueStandings[]> {
     const sportEvent = contestEvents.at(0);
     if (sportEvent?.status !== SportEventStatus.IN_PROGRESS) return [];
-    const matches = await this.deps.matches.findBySportEvent(sportEvent.id);
-    const finished = lastFinishedMatchRound(matches);
+    const matches = await this.deps.eventGames.eventShapes([sportEvent.id]);
+    const roundNumber = lastFinishedMatchRound(matches);
     // A finished final ends the bracket, so it sends no round email.
-    const playedFinal = finished !== null && finalRoundsOfMatches(matches, sportEvent.roundCount).has(finished.roundNumber);
-    if (!finished || playedFinal || !isDue(finished.finishedAt)) return [];
-    const roundNumber = finished.roundNumber;
+    if (roundNumber === null || finalRoundsOfMatches(matches, sportEvent.roundCount).has(roundNumber)) return [];
+    if (!isDue(await this.roundFinishedAt(sportEvent.id, roundNumber, matches))) return [];
     const sportEventRoundId = await this.roundIdOf(sportEvent.id, roundNumber);
     const roundName = roundLabels(matches);
     const nextStart = matches
@@ -451,6 +451,16 @@ export class LiveStandings {
       about: { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId },
       board: (lastPositions) => this.bracketBoard(contest, moment, lastPositions),
     }];
+  }
+
+  /**
+   * When a finished round finished: when its last result went in. A round whose every match was
+   * cancelled has no result, so it finished when the last of them was written off.
+   */
+  private async roundFinishedAt(sportEventId: string, roundNumber: number, matches: readonly SportEventRoundMatchStructure[]): Promise<Date> {
+    const completedAt = await this.deps.eventGames.roundCompletedAt(sportEventId, roundNumber);
+    if (completedAt !== null) return completedAt;
+    return new Date(Math.max(...matches.filter((match) => match.roundNumber === roundNumber).map((match) => match.updatedAt.getTime())));
   }
 
   /**

@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -290,7 +290,6 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findById: one(),
     findByIds: many(),
     findAllOfLeague: many(),
-    findActiveOfLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
@@ -414,6 +413,7 @@ export function fakeSportRepo(overrides: Partial<SportRepository> = {}): SportRe
 export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = {}): SportLeagueRepository {
   return {
     findById: one(),
+    findNames: jest.fn().mockResolvedValue(new Map()),
     findByIds: many(),
     findAll: many(),
     findEventSynced: many(),
@@ -434,6 +434,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findAddresses: jest.fn().mockResolvedValue(new Map()),
     findMappingIdsSyncing: many(),
     findMappingDefinitions: one(),
+    findExistingIds: many(),
     ...overrides,
   };
 }
@@ -476,8 +477,6 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findFieldFeedIds: async () => new Map(),
     findFeedScope: async () => null,
     findPlacedGames: async () => [],
-    findOfferableBySport: many(),
-    findReleasedOfferableBySport: many(),
     findPlayerSetDue: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
@@ -494,7 +493,6 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findSlotStartTiming: jest.fn().mockResolvedValue(null),
     findHandEntryState: jest.fn().mockResolvedValue(null),
     markResultsChanged: jest.fn().mockResolvedValue(undefined),
-    findFieldKey: jest.fn().mockResolvedValue(null),
     markFieldChanged: jest.fn().mockResolvedValue(undefined),
     markScheduleChanged: jest.fn().mockResolvedValue(undefined),
     findIdsFielding: jest.fn().mockResolvedValue([]),
@@ -785,14 +783,62 @@ export function fakeContestEntrySlotStandingRepo(
 export function fakeContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
-  const repo: Omit<ContestConfigurationRepository, 'findForEditByContest'> & Partial<ContestConfigurationRepository> = {
-    findByContest: one(),
-    findByContests: many(),
+  const findForEditByContest: ContestConfigurationRepository['findForEditByContest'] = overrides.findForEditByContest ?? one();
+  return {
+    // Each part is that of the configuration `findForEditByContest` answers, unless a test stubs the part's own read.
+    ...configurationPartsOf((contestId) => findForEditByContest(contestId)),
     editSettings: echoUpdate(),
     ...overrides,
+    findForEditByContest,
   };
-  // The same configuration `findByContest` answers, unless a test stubs it.
-  return { findForEditByContest: (contestId: string) => repo.findByContest(contestId), ...repo };
+}
+
+/**
+ * The reads of a configuration's parts (#3987), each answering its part of the whole configuration
+ * `whole` gives and nothing beside it, so a caller given a part it did not ask for fails its test.
+ */
+export function configurationPartsOf(
+  whole: (contestId: string) => Promise<ContestConfiguration | null>,
+): Omit<ContestConfigurationRepository, 'findForEditByContest' | 'editSettings'> {
+  const eachOf = async (contestIds: readonly string[]) => (await Promise.all([...new Set(contestIds)].map(async (contestId) => ({ contestId, configuration: await whole(contestId) }))))
+    .flatMap(({ contestId, configuration }) => (configuration === null ? [] : [{ ...configuration, contestId }]));
+  /** One part of the whole, read for one contest and for several by contest id. */
+  const partOf = <Part>(part: (configuration: ContestConfiguration) => Part) => ({
+    one: async (contestId: string): Promise<Part | null> => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : part(configuration);
+    },
+    several: async (contestIds: readonly string[]): Promise<Map<string, Part>> => new Map((await eachOf(contestIds)).map((configuration) => [configuration.contestId, part(configuration)])),
+  });
+  const scoringSetup = partOf(({ rules, scoring, tiebreaker }) => ({ rules, scoring, tiebreaker }));
+  const rosterScoring = partOf(({ rules, coverageMode, scoring, tiebreaker }) => ({ rules, coverageMode, scoring, tiebreaker }));
+  const bracketScoring = partOf(({ scoring, tiebreaker }) => ({ scoring, tiebreaker }));
+  return {
+    findRulesByContest: async (contestId) => (await whole(contestId))?.rules ?? null,
+    findRulesByContests: async (contestIds) => new Map((await eachOf(contestIds)).map(({ contestId, rules }) => [contestId, rules])),
+    findPickSetupByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : { rules: configuration.rules, coverageMode: configuration.coverageMode, tiebreaker: configuration.tiebreaker };
+    },
+    findRosterRulesByContest: partOf(({ rules, coverageMode }) => ({ rules, coverageMode })).one,
+    findScoringSetupByContest: scoringSetup.one,
+    findScoringSetupByContests: scoringSetup.several,
+    findRosterScoringByContest: rosterScoring.one,
+    findRosterScoringByContests: rosterScoring.several,
+    findBracketScoringByContest: bracketScoring.one,
+    findBracketScoringByContests: bracketScoring.several,
+    findScoringDefinitionByContest: async (contestId) => (await whole(contestId))?.scoring.scoringDefinition ?? null,
+    findTiebreakerByContest: async (contestId) => (await whole(contestId))?.tiebreaker ?? null,
+    findEntryLimitByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : { maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };
+    },
+    findSummarySettingsByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : { rules: configuration.rules, scoring: configuration.scoring, maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };
+    },
+    findEntryLimitsByContests: async (contestIds) => new Map((await eachOf(contestIds)).map(({ contestId, maxEntriesPerSquad }) => [contestId, { maxEntriesPerSquad: maxEntriesPerSquad ?? null }])),
+  };
 }
 
 export function fakeContestConfigTemplateRepo(
@@ -803,7 +849,7 @@ export function fakeContestConfigTemplateRepo(
     findByIds: many(),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: many(),
-    findActive: many(),
+    findCatalogEntries: many(),
     findActiveOfLeagues: many(),
     findActiveDefaultsListing: many(),
     findActiveCoveringSlotDefinitions: many(),

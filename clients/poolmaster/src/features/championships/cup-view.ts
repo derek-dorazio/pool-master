@@ -1,7 +1,7 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
-import { formatCupPoints, formatDateDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
+import { formatCupPoints, formatDateDisplay, formatDayDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
 
 /** How many squads the race chart draws. */
 export const RACE_CHART_SQUADS = 5;
@@ -102,7 +102,7 @@ export function describeCupCrowning(cup: CupDto, preferences: DisplayPreferences
   if (!cup.expectedCrowningAt) {
     return null;
   }
-  const date = formatDateDisplay(cup.expectedCrowningAt, preferences);
+  const date = cup.expectedCrowningDay === null ? formatDateDisplay(cup.expectedCrowningAt, preferences) : formatDayDisplay(cup.expectedCrowningDay, preferences);
   return cup.expectedCrowningEvent === null ? displayString('page.championships.cupCrownedOn', { date }) : displayString('page.championships.cupCrownedAfter', { event: eventNameLabel(cup.expectedCrowningEvent), date });
 }
 

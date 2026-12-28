@@ -246,7 +246,7 @@ function world({
       })),
     }),
     configurations: fakeContestConfigurationRepo({
-      findByContest: configurationReadFails ? jest.fn().mockRejectedValue(new Error('database unavailable')) : jest.fn().mockResolvedValue({
+      findForEditByContest: configurationReadFails ? jest.fn().mockRejectedValue(new Error('database unavailable')) : jest.fn().mockResolvedValue({
         id: 'config-majors',
         contestId: 'majors',
         contestType: 'TIERED',

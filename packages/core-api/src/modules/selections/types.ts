@@ -7,7 +7,7 @@
 import type {
   ContestWithDraw,
   RosterContestType,
-  ContestConfiguration,
+  ContestPickSetup,
   ContestTiebreaker,
   ContestEntryStatus,
   SelectionStatus,
@@ -77,7 +77,7 @@ export interface SelectionContext {
   sportEvent: SportEventWithMatchFormats;
   /** The covered slot whose entry rows hold each entry's status and tiebreaker (`entryOnlySlotOf`, #2016). */
   entrySlotId: string;
-  configuration: ContestConfiguration | null;
+  configuration: ContestPickSetup | null;
   /**
    * The contest's salary cap (#2050): the pricing of the slot whose set it picks from, its first
    * covered slot holding one, read with that set. Null when the slot is not priced; only a budget

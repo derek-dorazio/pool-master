@@ -690,7 +690,7 @@ describe('EventLifecycleService taking contests live', () => {
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findRulesByContests: jest.fn().mockResolvedValue(new Map([[squares.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }]])),
     });
     contests.eventGames = {
       slotShapes: jest.fn().mockResolvedValue([]),
@@ -728,7 +728,7 @@ describe('EventLifecycleService taking contests live', () => {
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findRulesByContests: jest.fn().mockResolvedValue(new Map([[squares.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }]])),
     });
     contests.eventGames = {
       slotShapes: jest.fn().mockResolvedValue([]),
@@ -759,7 +759,7 @@ describe('EventLifecycleService taking contests live', () => {
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findRulesByContests: jest.fn().mockResolvedValue(new Map([[squares.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }]])),
     });
     contests.eventGames = {
       slotShapes: jest.fn().mockResolvedValue([]),

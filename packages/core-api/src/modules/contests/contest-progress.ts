@@ -1,5 +1,6 @@
-import { ContestStatus, ContestType, isPredictionContestType, MatchStatus, SeasonSlotStatus, SlotKind, soleItem } from '@poolmaster/shared/domain';
-import type { Contest, ContestCoveredSlot, SportEventRoundMatchResults, SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, isPredictionContestType, SeasonSlotStatus, SlotKind, soleItem } from '@poolmaster/shared/domain';
+import type { Contest, ContestCoveredSlot } from '@poolmaster/shared/domain';
+import type { SlotGamesPlayed } from '@poolmaster/shared/db';
 
 /** What a live contest's progress counts: its one slot's games, or its covered slots as weeks, rounds or events. */
 export type ContestProgressUnit = 'GAMES' | 'WEEKS' | 'ROUNDS' | 'EVENTS';
@@ -50,9 +51,10 @@ export function slotCountedByGames(contest: ProgressContest): Pick<ContestCovere
  * ACTIVE, when every covered slot is cancelled, when its slots count in different units, when it
  * is one slot of a roster or squares contest (its board says more), or when its one slot has fewer
  * than two games to count.
- * `games` are the event games the caller read for `slotCountedByGames`; only that slot's are counted.
+ * `count` is that one slot's games and those played (`EventGamesReads.slotGamesPlayed`); null when
+ * it has none, or the contest counts no games.
  */
-export function describeContestProgress(contest: ProgressContest, games: readonly (Pick<SportEventRoundMatchResults, 'status'> & { slot: Pick<SportEventRoundSlot, 'seasonSlotId'> })[]): ContestProgress | null {
+export function describeContestProgress(contest: ProgressContest, count: Pick<SlotGamesPlayed, 'games' | 'played'> | null): ContestProgress | null {
   if (contest.status !== ContestStatus.ACTIVE) return null;
   const counted = countedSlots(contest);
   if (counted.length > 1) {
@@ -62,9 +64,6 @@ export function describeContestProgress(contest: ProgressContest, games: readonl
     if (unit === undefined) return null;
     return { played: counted.filter((slot) => slot.status === SeasonSlotStatus.COMPLETED).length, total: counted.length, unit };
   }
-  const slot = slotCountedByGames(contest);
-  if (!slot) return null;
-  const slotGames = games.filter((game) => game.slot.seasonSlotId === slot.seasonSlotId && game.status !== MatchStatus.CANCELLED);
-  if (slotGames.length < 2) return null;
-  return { played: slotGames.filter((game) => game.status === MatchStatus.COMPLETED).length, total: slotGames.length, unit: 'GAMES' };
+  if (slotCountedByGames(contest) === null || count === null || count.games < 2) return null;
+  return { played: count.played, total: count.games, unit: 'GAMES' };
 }

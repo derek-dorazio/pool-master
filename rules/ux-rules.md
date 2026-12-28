@@ -280,7 +280,7 @@ Form rules (#1598), for every member and signed-out form:
 - If commissioner-visible inactive leagues need special treatment in the
   compact selector, start with subtle row styling rather than another status
   icon.
-- Richer per-league status (active/inactive indicator, counts) belongs on
+- Richer per-league status (an active/inactive indicator) belongs on
   **League Home** (`/league/:leagueCode`), the league's landing page; the
   league's settings and lifecycle actions belong in Commissioner tools. See §12
   and `requirements/product-requirements/navigation-and-entry-points.md`.
@@ -366,7 +366,8 @@ administration area (root admin included), reusing the same shared components.
    need: they join by invite link) is not shown. Every page opens with the same
    `PageHeader`: an optional breadcrumb line, the title straight on the page with no card, an optional icon, one short fact line, and at most
    two small actions or the page's search at the right. Its status slot holds one
-   compact chip (a contest's Live or Final, "12 entries", "3 members") at the far
+   compact chip (a contest's Live or Final; a count only on the page that lists
+   those rows, §15 item 8) at the far
    right of the header's first line, beside the breadcrumb or at the end of the
    title row, and stays on that line on a phone, so it adds no height. No sentence says what
    the page is; a helper line stays only when it states a rule the reader needs.
@@ -551,7 +552,13 @@ administration area (root admin included), reusing the same shared components.
     section per active sport league listing every contest type a contest in it
     can start from: its own templates, each format led by its default, and no
     "every event" section, since a contest is always created in a sport league;
-    Create from a section starts on that league (#1716). Every template is one
+    Create from a section starts on that league (#1716). It shows a league's
+    full set of contest types all year, whatever events are open now, says so
+    in one line ("This is the full set of contests available throughout the
+    year."), and every tile links to Create contest on that setup; Create
+    contest says which events can take it. Each page has its own read
+    (`getHowToPlayCatalog`, `getContestTypesCatalog`), both built by one grouping
+    in the API, and shows it as sent (#3977). Every template is one
     sport league's (#1825), seeded by migration: a setup two leagues share, such
     as golf's on the PGA TOUR and the LPGA Tour, is a copy per league, and there
     is no create or copy-from in the UI. An open card
@@ -726,7 +733,11 @@ administration area (root admin included), reusing the same shared components.
     The tile opens Set up with no format chosen; a picture opens it on that
     format, or, marked with a check, the league's contest already running it
     (the Contests list when it runs more than one). Every league sees every
-    sport, league and event: nothing is hidden or locked for its plan. Set up
+    sport, league and event: nothing is hidden or locked for its plan. A league
+    with no event in either group says so with the window, "No <league> events
+    are ready for contests or start in the next N weeks.", and, when the API
+    names one, "The next <league> event is scheduled for <date>.", both from
+    the list's own answer, never a second read. Set up
     (`contests/new/<event>`, taking `?format`, `?template` and `?slot`) is a
     `FormPage` titled with the event's name, a breadcrumb back to Contests and
     Create contest, and one fact line (date, how soon or "Under way · <slot>
@@ -892,8 +903,12 @@ extra text answers:
 7. **Detail a viewer opens is loaded when it is opened.** A list, board or grid row shows a
    summary from the list's own answer. What a `DetailsPeek` or an `ExpandableRow` adds about
    one thing (one game's score, one entry's picks) is read by that thing's id when it opens,
-   never sent ahead for every row (`architecture-rules.md` §2 *Contract-First API
-   Architecture*).
+   never sent ahead for every row (`architecture-rules.md` §2 *A list answers summaries; an id
+   answers the detail*).
+8. **A count shows where its list shows.** "14 entries" is printed above the entries, by the grid
+   or the list's heading, and not on a card, row or menu that leads there
+   (`architecture-rules.md` §5 *Every data call says what it is for*, **A list's count belongs to
+   the page that lists it**).
 
 The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 `InfoPopover` or sets a `title=` attribute on a DOM element.

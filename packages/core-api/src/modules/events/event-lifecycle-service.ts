@@ -137,7 +137,7 @@ export class EventLifecycleError extends Error {
 export interface EventLifecycleContestDeps {
   contests: ContestRepository;
   /** A squares contest's rules and games: it goes live at its game's kickoff, not the event's start (#711). */
-  configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
+  configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   /** The event's games: a squares contest goes live at its Game's lock, and a slot's teams are known from its matches. */
   eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes'>;
   /** Where a draft field contest that can never open is raised (#2015). */
@@ -485,10 +485,7 @@ export class EventLifecycleService {
     const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
     const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);
-    const rulesByContest = new Map(
-      (cutoffConfigured.length === 0 ? [] : await this.contestDeps.configurations.findByContests(cutoffConfigured.map((contest) => contest.id)))
-        .map((configuration) => [configuration.contestId, configuration.rules]),
-    );
+    const rulesByContest = await this.contestDeps.configurations.findRulesByContests(cutoffConfigured.map((contest) => contest.id));
 
     // Each contest past its cutoff, by the moment it went live: one guarded write per moment
     // (#1199), since an NFL Sunday can start hundreds of contests on one event.

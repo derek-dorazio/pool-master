@@ -2,45 +2,174 @@ import type {
   BackgroundJobRequest,
   ContestConfigTemplate,
   OfferedTemplate,
+  TemplateChoice,
   ContestConfiguration,
   ContestConfigurationWrite,
+  ContestBracketScoring,
+  ContestPickSetup,
+  ContestRosterRules,
+  ContestRosterScoring,
+  ContestRules,
+  ContestScoringSetup,
+  ContestSummarySettings,
+  ContestTiebreaker,
   ContestEntryPick,
   ContestEntryStatus,
   ContestEntryStatusMove,
   ContestTemplateSlot,
   ContestType,
+  ScoringDefinition,
   SportEventParticipantStatus,
   SettledPickResult,
   SettledRosterPick,
   SettledSurvivorWeekOutcome,
+  Sport,
   SurvivorWeekCause,
 } from '../domain';
 import { TemplateCoverageMode } from '../domain';
+
+/**
+ * One active contest setup as the contest types pages show it (#3977): its own texts and format,
+ * with the switched-on sport league it belongs to and that league's sport, as their links name them.
+ * No slots, rules or scoring: no catalog shows them.
+ */
+export interface ContestCatalogEntry {
+  id: string;
+  templateKey: string;
+  name: string;
+  description: string;
+  contestType: ContestType;
+  sportLeagueId: string;
+  sportLeagueName: string;
+  sportLeagueUrlSegment: string;
+  sport: Sport;
+  sportUrlSegment: string;
+}
 
 /** What Edit contest changes on a configuration. */
 export type ContestConfigurationEdit = Pick<ContestConfigurationWrite, 'rules' | 'maxEntriesPerSquad'>
   & Partial<Pick<ContestConfigurationWrite, 'scoring'>>
   & { contestName?: string };
 
+/** How many entries one team may have in a contest; null is no limit. */
+export type ContestEntryLimit = Pick<Required<ContestConfiguration>, 'maxEntriesPerSquad'>;
+
+/**
+ * A contest's configuration, read by the part each caller works from (#3987): no read here serves
+ * two questions, and only the edit page's answers the whole.
+ */
 export interface ContestConfigurationRepository {
   /**
-   * The contest's whole configuration, every per-type rules table and every scoring table joined.
-   * Being retired (#3987), and gains no caller: #3987 adds a named read per part and each use moves to
-   * the one for its part, the
-   * rules (`findRulesByContest`), the scoring setup (`findScoringSetupByContest`), the tiebreaker
-   * (`findTiebreakerByContest`), the entry limit (`findEntryLimitByContest`), or the commissioner's
-   * edit page (`findForEditByContest`).
+   * The contest's rules, and nothing else of its configuration: when its picks close, a survivor's
+   * lives, a squares grid's box limit. Null when it has no configuration.
+   * Don't use for: a roster pick, which also needs the table the picks are in
+   * (`findRosterRulesByContest`), a board or settlement that scores (the scoring reads below), or
+   * the commissioner's edit page (`findForEditByContest`).
    */
-  findByContest(contestId: string): Promise<ContestConfiguration | null>;
+  findRulesByContest(contestId: string): Promise<ContestRules | null>;
   /**
-   * The contest's whole configuration with its template id and coverage mode (#3987): for the
+   * Several contests' rules in one read, by contest id, for a job or list that works out when each
+   * one's picks close, and for survivor boards built side by side; a contest with no configuration
+   * is left out.
+   * Don't use for: one contest, whose read a request remembers (`findRulesByContest`).
+   */
+  findRulesByContests(contestIds: readonly string[]): Promise<Map<string, ContestRules>>;
+  /**
+   * What a roster contest's picks are checked, dealt and counted by (`ContestRosterRules`): for a
+   * pick change, a draw, and the reminders of entries still to pick. Null when it has no
+   * configuration.
+   * Don't use for: a room or receipt that shows the tiebreaker (`findPickSetupByContest`), or what
+   * a pick is worth (`findRosterScoringByContest`).
+   */
+  findRosterRulesByContest(contestId: string): Promise<ContestRosterRules | null>;
+  /**
+   * What a roster contest's room and its entry receipts show (`ContestPickSetup`), the tiebreaker
+   * with the rules. Null when it has no configuration.
+   * Don't use for: a pick change, a draw or a reminder, which read no tiebreaker
+   * (`findRosterRulesByContest`).
+   */
+  findPickSetupByContest(contestId: string): Promise<ContestPickSetup | null>;
+  /**
+   * What a pick'em's game picks are taken, scored and ranked by (`ContestScoringSetup`): for a
+   * pick'em board, its settlement, and a game pick week. Null when it has no configuration.
+   * Don't use for: a roster board (`findRosterScoringByContest`), a bracket's
+   * (`findBracketScoringByContest`), or an email's summary (`findSummarySettingsByContest`).
+   */
+  findScoringSetupByContest(contestId: string): Promise<ContestScoringSetup | null>;
+  /**
+   * Several contests' scoring setups in one read, by contest id, for pick'em boards built side by
+   * side (a cup's); a contest with no configuration is left out.
+   * Don't use for: one contest's board (`findScoringSetupByContest`).
+   */
+  findScoringSetupByContests(contestIds: readonly string[]): Promise<Map<string, ContestScoringSetup>>;
+  /**
+   * What a roster contest's picks are scored and ranked by (`ContestRosterScoring`): for its board
+   * and its settlement. Null when it has no configuration.
+   * Don't use for: taking a pick (`findRosterRulesByContest`), or a game pick contest's board
+   * (`findScoringSetupByContest`, `findBracketScoringByContest`).
+   */
+  findRosterScoringByContest(contestId: string): Promise<ContestRosterScoring | null>;
+  /**
+   * Several contests' roster scoring in one read, by contest id, for roster boards built side by
+   * side (a cup's); a contest with no configuration is left out.
+   * Don't use for: one contest's board (`findRosterScoringByContest`).
+   */
+  findRosterScoringByContests(contestIds: readonly string[]): Promise<Map<string, ContestRosterScoring>>;
+  /**
+   * What a bracket contest's picks are scored and ranked by (`ContestBracketScoring`), with none of
+   * its rules: for its board and its settlement. Null when it has no configuration.
+   * Don't use for: a pick'em's or roster contest's board (`findScoringSetupByContest`,
+   * `findRosterScoringByContest`).
+   */
+  findBracketScoringByContest(contestId: string): Promise<ContestBracketScoring | null>;
+  /**
+   * Several contests' bracket scoring in one read, by contest id, for bracket boards built side by
+   * side (a cup's); a contest with no configuration is left out.
+   * Don't use for: one contest's board (`findBracketScoringByContest`).
+   */
+  findBracketScoringByContests(contestIds: readonly string[]): Promise<Map<string, ContestBracketScoring>>;
+  /**
+   * Which scoring definition the contest scores by, and none of its settings: for the final results
+   * email, which writes saved totals in that definition's format. Null when it has no configuration.
+   * Don't use for: scoring or ranking anything (the scoring reads above).
+   */
+  findScoringDefinitionByContest(contestId: string): Promise<ScoringDefinition | null>;
+  /**
+   * The tiebreaker the contest's entries guess, with its lowest and highest guess: for checking one
+   * entry's guess. Null when the contest has none.
+   * Don't use for: ranking by the guesses (a board's scoring read), or a room that shows the
+   * tiebreaker beside the picks (`findPickSetupByContest`).
+   */
+  findTiebreakerByContest(contestId: string): Promise<ContestTiebreaker | null>;
+  /**
+   * How many entries one team may have in the contest, null for no limit: for the check before an
+   * entry is made. The answer itself is null when the contest has no configuration.
+   * Don't use for: how many entries the whole contest takes, which its league's plan and expansion
+   * decide (`ContestService.findEntryCaps`), or an email that words the limit beside the rules
+   * (`findSummarySettingsByContest`).
+   */
+  findEntryLimitByContest(contestId: string): Promise<ContestEntryLimit | null>;
+  /**
+   * Several contests' entry limits in one read, by contest id, for a list that says where the
+   * viewer can still enter; a contest with no configuration is left out.
+   * Don't use for: one contest's check (`findEntryLimitByContest`).
+   */
+  findEntryLimitsByContests(contestIds: readonly string[]): Promise<Map<string, ContestEntryLimit>>;
+  /**
+   * What an email's summary of the contest words, its rules with their scoring and its entries per
+   * member (`ContestSummarySettings`): for `summarizeContest`, in the opened, reminder and expanded
+   * emails. Null when the contest has no configuration.
+   * Don't use for: a rule, a check or a board. The rules, each board's scoring and the entry limit
+   * have their own reads.
+   */
+  findSummarySettingsByContest(contestId: string): Promise<ContestSummarySettings | null>;
+  /**
+   * The contest's whole configuration with its template id and coverage mode: for the
    * commissioner's edit page and a check or write of the contest's coverage, such as the starts
-   * Change event lists (#3960). Null when there is none. Don't use for a read of the rules,
-   * scoring or entry limit alone.
+   * Change event lists (#3960). Null when there is none.
+   * Don't use for: reading a part. Each part a caller works from has its own read above.
    */
   findForEditByContest(contestId: string): Promise<ContestConfiguration | null>;
-  /** Several contests' configurations in one read; a contest with none is left out. */
-  findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
   /**
    * Edit contest's one write (#2626): the rules and entry limit as sent; a `scoring` replaces the
    * contest's scoring settings in the same transaction (#2018), and a `contestName` renames its
@@ -54,7 +183,7 @@ export interface ContestConfigTemplateRepository {
    * One contest setup (template) with its settings, for creating a contest from it, an event page's
    * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
    * against it, and the root admin's template edit.
-   * Don't use for: what a sport league or league offers (`findOfferedContestTypes`, `findActive`).
+   * Don't use for: what a sport league or league offers (`findOfferedContestTypes`, `findActiveOfLeagues`), or the contest types pages (`findCatalogEntries`).
    */
   findById(id: string): Promise<ContestConfigTemplate | null>;
   /**
@@ -83,15 +212,16 @@ export interface ContestConfigTemplateRepository {
    */
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
   /**
-   * Every active template of every sport league: the How to Play and Contest types catalog.
-   * Don't use for: one sport's or league's offerings (`findActiveOfLeagues`), the commissioner
-   * notices (`findActiveDefaultsListing`), or Create contest's choices for one event
-   * (`findActiveCoveringSlotDefinitions`).
+   * The contest types pages' entries (#3977): every active setup of every switched-on sport league,
+   * in the catalog order, with only what a catalog shows (`ContestCatalogEntry`). One read.
+   * Called by: `ContestConfigTemplateService.contestTypeCatalog`.
+   * Don't use for: what a contest is made from (`findById`), one league's offerings
+   * (`findActiveOfLeagues`), or Create contest's choices for one event (`findActiveCoveringSlotDefinitions`).
    */
-  findActive(): Promise<ContestConfigTemplate[]>;
+  findCatalogEntries(): Promise<ContestCatalogEntry[]>;
   /**
    * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues.
-   * Don't use for: every sport league (`findActive`), the root admin's list with switched-off
+   * Don't use for: the contest types pages (`findCatalogEntries`), the root admin's list with switched-off
    * templates (`findOfLeague`), one event's choices (`findActiveCoveringSlotDefinitions`), or the
    * commissioner notices' setups (`findActiveDefaultsListing`).
    */
@@ -101,16 +231,18 @@ export interface ContestConfigTemplateRepository {
    * commissioner notices tell of, on the slots coming up or on one notice's slot set. None for no
    * definitions. Don't use for: Create contest's choices on an event
    * (`findActiveCoveringSlotDefinitions`, every active template), or How to Play's catalog
-   * (`findActive`). Answers each without its rules, which no offering reads.
+   * (`findCatalogEntries`). Answers each without its rules, which no offering reads.
    */
   findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
-   * Don't use for: a league's whole offering (`findActiveOfLeagues`), every sport league
-   * (`findActive`), or one template (`findById`).
+   * Answers each without its slots (`TemplateChoice`), which Set up never reads.
+   * Don't use for: a league's whole offering (`findActiveOfLeagues`), the contest types pages
+   * (`findCatalogEntries`), the root admin's list with each setup's slots (`findOfLeague`), or one
+   * template (`findById`).
    */
-  findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
+  findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]>;
   /**
    * Updates the template in one transaction. `slotDefinitionIds` replaces the slots it covers;
    * `isDefault: true` first unsets the default of its sport league and contest type (#2010).

@@ -4,6 +4,7 @@
  * fakes*). Each event covers one synced Season slot starting with it. Reads that span every league
  * (drafts due, reminders due, abandoned drafts, a sport's events) are asserted on this case's rows.
  */
+import { expectDefined } from '../../support/expect-defined';
 import { randomUUID } from 'node:crypto';
 import type { ContestConfigurationRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, LeagueStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
@@ -497,56 +498,231 @@ describeRepositoryContract<ContestsWorld>(
         const forEdit = await w.configurations.findForEditByContest(configured);
 
         expect(forEdit?.id).toBe(configuration);
-        expect(forEdit).toEqual(await w.configurations.findByContest(configured));
+        expect(forEdit && Object.keys(forEdit)).toEqual(expect.arrayContaining(['templateId', 'coverageMode', 'rules', 'scoring', 'tiebreaker', 'maxEntriesPerSquad']));
         expect(await w.configurations.findForEditByContest(bare)).toBeNull();
       });
     });
 
-    describe('ContestConfigurationRepository.findByContest', () => {
-      it('answers the contest\'s configuration, and null for a contest with none', async () => {
+    describe('ContestConfigurationRepository.findRulesByContest', () => {
+      it('answers the contest\'s rules alone, and null for a contest with no configuration', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
         const configured = await w.contest(league, [event.id]);
         const bare = await w.contest(league, [event.id]);
-        const configuration = await w.configure(configured);
-        expect((await w.configurations.findByContest(configured))?.id).toBe(configuration);
-        expect(await w.configurations.findByContest(bare)).toBeNull();
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findRulesByContest(configured)).toEqual(whole.rules);
+        expect(await w.configurations.findRulesByContest(bare)).toEqual(null);
       });
     });
 
-    describe('ContestConfigurationRepository.findByContests', () => {
-      it('answers the configurations of the contests named only', async () => {
+    describe('ContestConfigurationRepository.findRosterRulesByContest', () => {
+      it('answers the contest\'s rules and coverage mode, with no tiebreaker or scoring, and null for a contest with no configuration', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
-        const [one, two, three] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
-        const configured = [await w.configure(one), await w.configure(two)];
-        await w.configure(three);
-        expect(ids(await w.configurations.findByContests([one, two])).sort(byText)).toEqual([...configured].sort(byText));
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findRosterRulesByContest(configured)).toEqual({ rules: whole.rules, coverageMode: whole.coverageMode });
+        expect(await w.configurations.findRosterRulesByContest(bare)).toEqual(null);
       });
     });
 
-    describe('SportEventRepository.findOfferableBySport', () => {
-      it('answers the sport\'s events a contest can be made on, by start, leaving out a finished one', async () => {
+    describe('ContestConfigurationRepository.findPickSetupByContest', () => {
+      it('answers the contest\'s rules, coverage mode and tiebreaker and nothing of its scoring, and null for a contest with no configuration', async () => {
         const w = world();
-        const late = await w.event({ startDate: at(72) });
-        const early = await w.event({ startDate: at(24) });
-        const done = await w.event({ startDate: at(12), status: SportEventStatus.COMPLETED });
-        const answered = ids(await w.events.findOfferableBySport(Sport.GOLF));
-        expect(among(answered, [late.id, early.id, done.id])).toEqual([early.id, late.id]);
-        expect(among(ids(await w.events.findOfferableBySport(Sport.FOOTBALL)), [late.id, early.id])).toEqual([]);
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findPickSetupByContest(configured)).toEqual({ rules: whole.rules, coverageMode: whole.coverageMode, tiebreaker: whole.tiebreaker });
+        expect(await w.configurations.findPickSetupByContest(bare)).toEqual(null);
       });
     });
 
-    describe('SportEventRepository.findReleasedOfferableBySport', () => {
-      it('answers the sport\'s released events a contest can be made on, by start, leaving out a draft', async () => {
+    describe('ContestConfigurationRepository.findScoringSetupByContest', () => {
+      it('answers the contest\'s rules, scoring and tiebreaker, with no coverage mode, and null for a contest with no configuration', async () => {
         const w = world();
-        const late = await w.event({ startDate: at(72) });
-        const early = await w.event({ startDate: at(24) });
-        const draft = await w.event({ startDate: at(48), status: SportEventStatus.DRAFT });
-        const answered = ids(await w.events.findReleasedOfferableBySport(Sport.GOLF));
-        expect(among(answered, [late.id, early.id, draft.id])).toEqual([early.id, late.id]);
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findScoringSetupByContest(configured)).toEqual({ rules: whole.rules, scoring: whole.scoring, tiebreaker: whole.tiebreaker });
+        expect(await w.configurations.findScoringSetupByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findRosterScoringByContest', () => {
+      it('answers the contest\'s rules, coverage mode, scoring and tiebreaker, without its template id or entry limit, and null for a contest with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findRosterScoringByContest(configured)).toEqual({ rules: whole.rules, coverageMode: whole.coverageMode, scoring: whole.scoring, tiebreaker: whole.tiebreaker });
+        expect(await w.configurations.findRosterScoringByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findBracketScoringByContest', () => {
+      it('answers the contest\'s scoring and tiebreaker, and none of its rules, and null for a contest with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findBracketScoringByContest(configured)).toEqual({ scoring: whole.scoring, tiebreaker: whole.tiebreaker });
+        expect(await w.configurations.findBracketScoringByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findScoringDefinitionByContest', () => {
+      it('answers which definition the contest scores by, and none of its settings, and null for a contest with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findScoringDefinitionByContest(configured)).toEqual(whole.scoring.scoringDefinition);
+        expect(await w.configurations.findScoringDefinitionByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findSummarySettingsByContest', () => {
+      it('answers the contest\'s rules, scoring and entry limit, no limit as null, and null for a contest with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findSummarySettingsByContest(configured)).toEqual({ rules: whole.rules, scoring: whole.scoring, maxEntriesPerSquad: null });
+        expect(await w.configurations.findSummarySettingsByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findTiebreakerByContest', () => {
+      it('answers null for a contest whose configuration has no tiebreaker, and for one with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+
+        expect(await w.configurations.findTiebreakerByContest(configured)).toEqual(null);
+        expect(await w.configurations.findTiebreakerByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findEntryLimitByContest', () => {
+      it('answers no limit as a null limit, and null itself for a contest with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+
+        expect(await w.configurations.findEntryLimitByContest(configured)).toEqual({ maxEntriesPerSquad: null });
+        expect(await w.configurations.findEntryLimitByContest(bare)).toEqual(null);
+      });
+    });
+
+    describe('ContestConfigurationRepository.findRulesByContests', () => {
+      it('answers each named contest\'s rules by its id, leaving out a contest with no configuration and one not asked for', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [first, second, bare, notAsked] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        for (const contestId of [first, second, notAsked]) await w.configure(contestId);
+
+        const read = await w.configurations.findRulesByContests([first, second, bare]);
+
+        expect(read).toEqual(new Map([[first, await w.configurations.findRulesByContest(first)], [second, await w.configurations.findRulesByContest(second)]]));
+        expect(await w.configurations.findRulesByContests([])).toEqual(new Map());
+      });
+    });
+
+    describe('ContestConfigurationRepository.findScoringSetupByContests', () => {
+      it('answers each named contest\'s scoring setup by its id, as the read of one does, leaving out a contest with no configuration and one not asked for', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [first, second, bare, notAsked] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        for (const contestId of [first, second, notAsked]) await w.configure(contestId);
+
+        const read = await w.configurations.findScoringSetupByContests([first, second, bare]);
+
+        expect(read).toEqual(new Map([[first, await w.configurations.findScoringSetupByContest(first)], [second, await w.configurations.findScoringSetupByContest(second)]]));
+        expect(await w.configurations.findScoringSetupByContests([])).toEqual(new Map());
+      });
+    });
+
+    describe('ContestConfigurationRepository.findRosterScoringByContests', () => {
+      it('answers each named contest\'s roster scoring by its id, as the read of one does, leaving out a contest with no configuration and one not asked for', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [first, second, bare, notAsked] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        for (const contestId of [first, second, notAsked]) await w.configure(contestId);
+
+        const read = await w.configurations.findRosterScoringByContests([first, second, bare]);
+
+        expect(read).toEqual(new Map([[first, await w.configurations.findRosterScoringByContest(first)], [second, await w.configurations.findRosterScoringByContest(second)]]));
+        expect(await w.configurations.findRosterScoringByContests([])).toEqual(new Map());
+      });
+    });
+
+    describe('ContestConfigurationRepository.findBracketScoringByContests', () => {
+      it('answers each named contest\'s bracket scoring by its id, as the read of one does, leaving out a contest with no configuration and one not asked for', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [first, second, bare, notAsked] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        for (const contestId of [first, second, notAsked]) await w.configure(contestId);
+
+        const read = await w.configurations.findBracketScoringByContests([first, second, bare]);
+
+        expect(read).toEqual(new Map([[first, await w.configurations.findBracketScoringByContest(first)], [second, await w.configurations.findBracketScoringByContest(second)]]));
+        expect(await w.configurations.findBracketScoringByContests([])).toEqual(new Map());
+      });
+    });
+
+    describe('ContestConfigurationRepository.findEntryLimitsByContests', () => {
+      it('answers each named contest\'s entry limit by its id, leaving out a contest with no configuration and one not asked for', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const [first, second, bare, notAsked] = [await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id]), await w.contest(league, [event.id])];
+        for (const contestId of [first, second, notAsked]) await w.configure(contestId);
+
+        const read = await w.configurations.findEntryLimitsByContests([first, second, bare]);
+
+        expect(read).toEqual(new Map([[first, { maxEntriesPerSquad: null }], [second, { maxEntriesPerSquad: null }]]));
+        expect(await w.configurations.findEntryLimitsByContests([])).toEqual(new Map());
       });
     });
 

@@ -60,6 +60,7 @@ import { SeriesFormat, type ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingReason,
   type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   type SportEventRoundMatchGame,
   matchIsNeutralSite,
   sidesSetAt,
@@ -105,8 +106,8 @@ import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 export interface GameScoreWriterDeps {
   providerCode: ProviderCode;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findResultsBySportEvent' | 'applyStatuses'>;
-  games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent' | 'applyStatuses'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResults' | 'writeFedGameStatuses'>;
@@ -291,7 +292,7 @@ async function writeGameScoresOnce(
   const { standings: series, unfit: unfitSeries, fitMatchIds: fitSeriesMatchIds } = seriesStandings(placed, placement.overLength, storedGames, scored);
   const finals: FinalResult[] = [
     ...placed.flatMap(({ feed, match }) => (match.slot.seriesGames === 1 && feed.state === ProviderGameState.FINAL
-      ? [{ match, externalId: feed.providerGameId, resultOn: (current: SportEventRoundMatchResults) => resultFromGame(feed, current, sidesOf, teamsOf, 1) }]
+      ? [{ match, externalId: feed.providerGameId, resultOn: (current: SportEventRoundMatchResults) => resultFromGame(feed, current, sidesOf, teamsOf, 1, matchIsNeutralSite(current)) }]
       : [])),
     ...series.flatMap((each) => {
       if (each.winnerSideNumber === null) return [];
@@ -658,8 +659,8 @@ function sideScoreDiffers(stored: Pick<SportEventRoundMatchGame, 'sideResults'>,
  * feed maps to one of the event's Games, by each side's score and each side's periods of play,
  * through the same comparisons the writer decides by (`sideScoreDiffers`, `sidePeriodsDiffer`). It
  * writes nothing. A game the feed maps to no Game of the event, or whose teams are not its match's,
- * is not counted: the writer would not write it either. Four statements at most: the event's
- * matches and its Games as the provider maps them, then its matches' sides and the feed's teams.
+ * is not counted: the writer would not write it either. Four statements at most: the ids
+ * of the Games the finals name and those Games' results, then their matches' sides and the feed's teams.
  */
 export async function countGameResultsDiffering(
   deps: Pick<GameScoreWriterDeps, 'providerCode' | 'matches' | 'games' | 'eventParticipants' | 'mappings'>,
@@ -668,19 +669,20 @@ export async function countGameResultsDiffering(
 ): Promise<number> {
   const finals = games.filter((game) => game.state === ProviderGameState.FINAL);
   if (finals.length === 0) return 0;
-  const [loaded, storedGames] = await Promise.all([deps.matches.findBySportEvent(event.id), deps.games.findBySportEvent(event.id, deps.providerCode)]);
-  const matchById = new Map(loaded.map((match) => [match.id, match]));
-  const storedByExternalId = new Map(storedGames.flatMap((each) => (each.externalId === null ? [] : [[each.externalId, each.game] as const])));
-  const placed = finals.flatMap((feed) => {
-    const stored = storedByExternalId.get(feed.providerGameId);
-    const match = stored === undefined ? undefined : matchById.get(stored.sportEventRoundMatchId);
-    return stored === undefined || match === undefined ? [] : [{ feed, stored, match }];
+  const feedByExternalId = new Map(finals.map((feed) => [feed.providerGameId, feed] as const));
+  const feedByGameId = new Map((await deps.games.findGameIdsByProviderExternalIds(event.id, deps.providerCode, [...feedByExternalId.keys()])).flatMap(({ gameId, externalId }) => {
+    const feed = feedByExternalId.get(externalId);
+    return feed === undefined ? [] : [[gameId, feed] as const];
+  }));
+  const placed = (await deps.matches.findResultsByGameIds([...feedByGameId.keys()])).flatMap(({ match, game: stored }) => {
+    const feed = feedByGameId.get(stored.id);
+    return feed === undefined ? [] : [{ feed, stored, match }];
   });
   if (placed.length === 0) return 0;
   const sidesOf = await participantsOfSides(deps, placed.map(({ match }) => match));
   const teamsOf = await participantsOfTeams(deps, event.id, placed.map(({ feed }) => feed));
   return placed.reduce((count, { feed, stored, match }) => {
-    const result = resultFromGame(feed, match, sidesOf, teamsOf, stored.gameNumber);
+    const result = resultFromGame(feed, match, sidesOf, teamsOf, stored.gameNumber, stored.isNeutralSite);
     if (result === null) return count;
     const scores = result.sides.filter((side) => sideScoreDiffers(stored, side)).length;
     const { periodScores: feedPeriods } = feed;
@@ -1031,7 +1033,7 @@ function hasBothSides(match: SportEventRoundMatchResults): match is SidedMatch {
 }
 
 /** The participant behind each match side, by event-participant id. */
-async function participantsOfSides(deps: Pick<GameScoreWriterDeps, 'eventParticipants'>, matches: readonly SportEventRoundMatchResults[]): Promise<Map<string, string>> {
+async function participantsOfSides(deps: Pick<GameScoreWriterDeps, 'eventParticipants'>, matches: readonly SportEventRoundMatchStructure[]): Promise<Map<string, string>> {
   const ids = [...new Set(matches.flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))))];
   if (ids.length === 0) return new Map();
   const rows = await deps.eventParticipants.findByIds(ids);
@@ -1053,13 +1055,13 @@ async function participantsOfTeams(deps: Pick<GameScoreWriterDeps, 'providerCode
  */
 function feedSidesOf(
   game: GameScoreUpdate,
-  match: SportEventRoundMatchResults,
+  match: SportEventRoundMatchStructure,
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
 ): { home: number; away: number } | null {
   const gameHome = teamsOf.get(game.homeTeamExternalId);
   const gameAway = teamsOf.get(game.awayTeamExternalId);
-  const teamOf = (side: SportEventRoundMatchResults['sides'][number]) => (side.sportEventParticipantId === null ? undefined : sidesOf.get(side.sportEventParticipantId));
+  const teamOf = (side: SportEventRoundMatchStructure['sides'][number]) => (side.sportEventParticipantId === null ? undefined : sidesOf.get(side.sportEventParticipantId));
   const homeSide = match.sides.find((side) => gameHome !== undefined && teamOf(side) === gameHome);
   const awaySide = match.sides.find((side) => gameAway !== undefined && teamOf(side) === gameAway);
   if (homeSide === undefined || awaySide === undefined || homeSide.sideNumber === awaySide.sideNumber) return null;
@@ -1071,7 +1073,7 @@ function feedSidesOf(
  * its own, or a tie over legs, whose shoot-out follows its last leg when the aggregate is level,
  * whatever that leg's own score. A provider's shoot-out beside anything else is ignored.
  */
-function shootoutDecides(match: Pick<SportEventRoundMatchResults, 'slot'>, game: Pick<GameScoreUpdate, 'homeScore' | 'awayScore'>, gameNumber: number): boolean {
+function shootoutDecides(match: Pick<SportEventRoundMatchStructure, 'slot'>, game: Pick<GameScoreUpdate, 'homeScore' | 'awayScore'>, gameNumber: number): boolean {
   const format: SeriesFormat = match.slot.seriesFormat;
   switch (format) {
     case SeriesFormat.SINGLE_GAME:
@@ -1091,11 +1093,12 @@ function shootoutDecides(match: Pick<SportEventRoundMatchResults, 'slot'>, game:
  */
 function resultFromGame(
   game: GameScoreUpdate,
-  match: SportEventRoundMatchResults,
+  match: SportEventRoundMatchStructure,
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
   /** The Game's number in its match, as the game is placed at it. */
   gameNumber: number,
+  isNeutralSite: boolean,
 ): MatchResultFromGame | null {
   if (game.homeScore === null || game.awayScore === null) return null;
   const feedSides = feedSidesOf(game, match, sidesOf, teamsOf);
@@ -1108,8 +1111,8 @@ function resultFromGame(
   const home: ScoredSide = { sideNumber: feedSides.home, score: game.homeScore, shootoutScore: kept?.home ?? null };
   const away: ScoredSide = { sideNumber: feedSides.away, score: game.awayScore, shootoutScore: kept?.away ?? null };
   const sides: FeedSideScore[] = [
-    { ...home, homeAway: matchIsNeutralSite(match) ? HomeAway.NONE : HomeAway.HOME },
-    { ...away, homeAway: matchIsNeutralSite(match) ? HomeAway.NONE : HomeAway.AWAY },
+    { ...home, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.HOME },
+    { ...away, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.AWAY },
   ].sort((left, right) => left.sideNumber - right.sideNumber);
   return { winnerSideNumber: winnerOfSides([home, away]), sides };
 }
@@ -1149,7 +1152,7 @@ function gameScoreOf(
   // and a match with a result, or cancelled, takes no live score.
   if (match.slot.seriesGames === 1 && (status === MatchStatus.COMPLETED || (!isMatchUnplayed(match.status) && match.status !== MatchStatus.IN_PROGRESS))) return null;
   const played = status === MatchStatus.IN_PROGRESS || status === MatchStatus.COMPLETED;
-  const score = played ? resultFromGame(game, match, sidesOf, teamsOf, gameNumber) : null;
+  const score = played ? resultFromGame(game, match, sidesOf, teamsOf, gameNumber, matchIsNeutralSite(match)) : null;
   if (played && score === null) return null;
   // A game not under way keeps where its sides play, and has no score.
   const sides = decideSides(score?.sides ?? match.sides.map(({ sideNumber }) => ({
@@ -1242,6 +1245,6 @@ function liveStatusOf(
       || (match.status === MatchStatus.POSTPONED && game.state === ProviderGameState.SCHEDULED);
     return backToScheduled ? MatchStatus.SCHEDULED : null;
   }
-  if (resultFromGame(game, match, sidesOf, teamsOf, gameNumber) === null) return null;
+  if (resultFromGame(game, match, sidesOf, teamsOf, gameNumber, matchIsNeutralSite(match)) === null) return null;
   return match.status === MatchStatus.IN_PROGRESS ? null : MatchStatus.IN_PROGRESS;
 }

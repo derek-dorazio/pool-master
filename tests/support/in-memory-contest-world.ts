@@ -73,11 +73,12 @@ import { LeagueStatus,
   SportEventStatus,
   SquadMembershipStatus,
   SquadStatus,
-  TeamIconKey, SportEventParticipantStatus, OFFERABLE_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
+  TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
 import {
+  configurationPartsOf,
   fakeLeagueRepo,
   fakeSportEventRepo,
   fakeUserRepo,
@@ -174,12 +175,10 @@ export class InMemoryContestWorld {
   readonly sportEvents = new Map<string, WholeSportEvent>();
   /** The sport leagues' names by id; a league left out is named by its id. */
   readonly sportLeagueNames = new Map<string, string>();
-  /** The sport leagues switched off (#1812); every other is on. */
-  readonly switchedOffSportLeagueIds = new Set<string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
   readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date; locksAt?: Date | null }>();
-  /** The event's tiers, per sport event — what `listTiers` answers. */
+  /** The event's tiers, per sport event — what `countTiersOfSet` counts. */
   readonly eventTiers = new Map<string, SetTier[]>();
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
   readonly contestExpansions = new Map<string, number[]>();
@@ -434,10 +433,6 @@ export class InMemoryContestWorld {
     }) as SportLeagueSeasonSlot);
   }
 
-  private isSportLeagueOn(sportLeagueId: string): boolean {
-    return !this.switchedOffSportLeagueIds.has(sportLeagueId);
-  }
-
   /** Whether a slot of the event, not cancelled, has a posted start after `after` and by `by` (#3010): the adapter's filter. */
   private hasSlotStillToStartWithin(sportEventId: string, { after, by }: { after: Date; by: Date }): boolean {
     return this.seasonSlotsOf(sportEventId).some((slot) => (
@@ -665,13 +660,11 @@ export class InMemoryContestWorld {
   }
 
   configurationRepo(): ContestConfigurationRepository {
+    const findForEditByContest = async (contestId: string) =>
+      [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null;
     return {
-      findByContest: async (contestId) =>
-        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
-      findByContests: async (contestIds) =>
-        [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
-      findForEditByContest: async (contestId) =>
-        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
+      ...configurationPartsOf(findForEditByContest),
+      findForEditByContest,
       editSettings: async (id, { contestName, ...edit }) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);
@@ -944,7 +937,6 @@ export class InMemoryContestWorld {
       findById: async (id) => this.squads.get(id) ?? null,
       findByIds: unexercised('SquadRepository.findByIds'),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
-      findActiveOfLeague: unexercised('SquadRepository.findActiveOfLeague'),
       findDetailsById: unexercised('SquadRepository.findDetailsById'),
       findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
       countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
@@ -1049,10 +1041,6 @@ export class InMemoryContestWorld {
   sportEventRepo(): SportEventRepository {
     return fakeSportEventRepo({
       ...sportEventReadsOf(() => [...this.sportEvents.values()], undefined, (sportLeagueId) => this.sportLeagueNameOf(sportLeagueId)),
-      // Each read ordered by start, as the database orders them.
-      findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
-      findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
-        && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
         && this.hasSlotStillToStartWithin(event.id, { after, by })).map((event) => ({ ...event, timeZone: 'UTC', sportLeagueName: this.sportLeagueNameOf(event.sportLeagueId) })),
@@ -1164,8 +1152,10 @@ export class InMemoryContestWorld {
         }),
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
-      saveSettledSlots: async (_contestId, slots) => {
+      saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
+        const contest = this.contests.get(contestId);
+        if (contest !== undefined) this.contests.set(contestId, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, gamesSettled: (this.settledSlots.get(slot.contestSeasonSlotId)?.countedGameCount ?? null) !== null })) });
       },
       upsertMany: async (contestId, contestSeasonSlotIds, writes) => {
         const slots = new Set(contestSeasonSlotIds);

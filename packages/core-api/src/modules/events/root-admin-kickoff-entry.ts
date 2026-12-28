@@ -10,20 +10,25 @@
  * the feed's, so it is refused. A test event takes the same entry (#3870).
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, SportEventRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { SportEventError } from './errors';
 import { handEntryStateOf } from './admin-entry-source';
+import type { EventGamesReads } from './event-games-reader';
+import type { GameResultsReads } from './game-results-reader';
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 
 export interface RootAdminKickoffEntryDeps extends GameKickoffWriterDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The one Game entered, as it is scheduled. */
+  eventGames: Pick<EventGamesReads, 'scheduledGames'>;
+  /** The match the entry changed, which it answers. */
+  gameResults: Pick<GameResultsReads, 'matchResults'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   now: Clock;
@@ -37,17 +42,16 @@ export class RootAdminKickoffEntry {
    * Sets the Game's kickoff to `kickoff`, a time of day (DATE_TIME), as the admin's fill. Entering
    * another kickoff replaces the standing entry with a new one. 404 EVENT_NOT_FOUND for no such
    * event, 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in it; 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time; 409
-   * ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket.
+   * ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the match the entry changed.
    */
-  async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatchResults[]> {
+  async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatchResults> {
     // The same entry on every event, a test event loaded as documents too (#3290, #3870).
     await handEntryStateOf(this.deps.sportEvents, sportEventId);
     // The event's lock first, before the kickoff is read (#3501): the field sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId });
-    const matches = await this.deps.matches.findBySportEvent(sportEventId);
-    const match = matches.find((each) => each.games.some((game) => game.id === gameId));
-    const game = match?.games.find((each) => each.id === gameId);
-    if (match === undefined || game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'GAME_KICKOFF_GAME_NOT_FOUND', 404);
+    const found = atMostOne(await this.deps.eventGames.scheduledGames([gameId]), `Game ${gameId}`);
+    if (found === undefined || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'GAME_KICKOFF_GAME_NOT_FOUND', 404);
+    const { match, game } = found;
     const subject = { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId } as const;
     const entered = { at: kickoff, precision: StartPrecision.DATE_TIME };
     const decision = decideAdminEntry(KICKOFF, await this.deps.overrides.standingOverride(subject), gameKickoffWithPrecisionOf(game, match), entered, null);
@@ -63,6 +67,6 @@ export class RootAdminKickoffEntry {
     await writeAdminGameKickoff(this.deps, { sportEventId, match, game }, entered, source, at);
     const override = await this.deps.entries.record(lock, subject, decision, source, at);
     this.deps.logger?.info({ sportEventId, gameId, adminOverrideId: override.id, kind: override.kind }, 'A root admin entered a synced Game\'s kickoff; the sync keeps it until the feed sends a timed one');
-    return this.deps.matches.findBySportEvent(sportEventId);
+    return this.deps.gameResults.matchResults(match.id);
   }
 }

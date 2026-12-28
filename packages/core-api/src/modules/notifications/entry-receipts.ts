@@ -31,7 +31,7 @@ import {
   PickEmMode,
   ContestType,
   type SportEvent,
-  type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   sportVocabulary,
   type SquadMembership,
   type User,
@@ -335,7 +335,7 @@ function describePick(game: GamePickGame, againstTheSpread: boolean): string | n
 }
 
 /** The spread the team plays the game at: side 1's spread for side 1's team, its opposite for the other (#2046). */
-function teamSpread(match: SportEventRoundMatchResults, team: GamePickTeam): number | null {
+function teamSpread(match: SportEventRoundMatchStructure, team: GamePickTeam): number | null {
   const spread = matchSpread(match);
   if (spread === null) return null;
   return sideOfParticipant(match, team.sportEventParticipantId)?.spread === spread ? spread : 0 - spread;

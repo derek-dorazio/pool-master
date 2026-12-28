@@ -8,10 +8,9 @@ import { sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEventOverview, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SquaresGameChoice } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
-import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { SlotResettlePreview } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
@@ -123,12 +122,6 @@ const round: SportEventRoundView = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),
   progress: { status: RoundStatus.COMPLETED, resultCount: 4, completedAt: AT },
 };
-/** A sport's event coming up, its set-up opening a week before its first slot (#3458). */
-const UPCOMING: UpcomingSportEvent = {
-  id: 'upcoming-masters', name: 'The Masters', weekName: null, sportLeagueId: 'pga',
-  startsAt: new Date('2027-04-09T12:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, setupOpensAt: new Date('2027-04-02T12:00:00.000Z'),
-};
-
 const PLAYER_ROW: SportEventPlayerFieldRow = {
   sportEventParticipantId: 'sep-player', participantId: 'p-player', name: 'Pat Passer', status: SportEventParticipantStatus.ACTIVE,
   teamSportEventParticipantId: 'sep-team', teamName: 'Chiefs', positionCode: 'QB', tierNumber: 2,
@@ -174,7 +167,6 @@ function fakes() {
   };
   const services = {
     sportEvents: {
-      listOfferableEvents: fn([summary]),
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
@@ -183,6 +175,7 @@ function fakes() {
       updateEvent: fn(adminSummary),
       deleteEvent: fn(undefined),
       releaseEvent: fn({ sportEventId: EVENT_ID, consequence: RELEASE_CONSEQUENCE }),
+      findSportLeagueEventsAtProviderId: fn([{ id: EVENT_ID, status: SportEventStatus.SCHEDULED }]),
     },
     rounds: { listRoundViews: fn([round]), reschedule: fn([round]) },
     contests: { listContests: fn([contest]) },
@@ -202,20 +195,21 @@ function fakes() {
     },
     tiers: {
       listTiers: fn([]),
-      replaceTiers: fn([]),
-      autoAssignTiers: fn([]),
-      replaceTierAssignments: fn([]),
-      autoAssignPrices: fn([]),
+      requirePlayedInSlot: fn('event-slot-1'),
+      replaceTiers: fn(undefined),
+      autoAssignTiers: fn(undefined),
+      replaceTierAssignments: fn(undefined),
+      autoAssignPrices: fn(undefined),
       previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
       replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
     strokePlayResults: { updateRoundScore: fn({ sideResultId: null }) },
     raceResults: { correctResult: fn({ sideResultId: 'side-result-1' }) },
     matchResults: {},
-    sideLineEntries: { enter: fn({ matches: [], entry: SETTLED_RESULT_ENTRY }) },
-    kickoffEntries: { enter: fn([]) },
+    sideLineEntries: { enter: fn({ match: legacyMatch({ id: 'm1', slot: weekRoundSlot() }), entry: SETTLED_RESULT_ENTRY }) },
+    kickoffEntries: { enter: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })) },
     seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
-    gameStatusEntries: { enter: fn({ matches: [], entry: GAME_CANCELLED_ENTRY }) },
+    gameStatusEntries: { enter: fn({ match: legacyMatch({ id: 'm1', slot: weekRoundSlot() }), entry: GAME_CANCELLED_ENTRY }) },
     roundCallOffs: {
       read: fn({ roundNumber: 4, refusal: null, noteRequired: true, consequence: ROUND_CALLED_OFF }),
       callOff: fn(ROUND_CALLED_OFF),
@@ -234,7 +228,7 @@ function fakes() {
       setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn(undefined),
-      listSquaresGameChoices: fn<Array<{ game: SportEventRoundMatchResults['games'][number]; match: SportEventRoundMatchResults }>>([]),
+      listSquaresGameChoices: fn<SquaresGameChoice[]>([]),
     },
     seats: {
       seasonSlotSeats: fn(SEASON_SLOT_SEATS),
@@ -244,7 +238,7 @@ function fakes() {
       setPlayInLinks: fn({ ...SEASON_SLOT_SEATS, playInLinks: [{ slotId: 'slot-1', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-1' } }] }),
     },
   };
-  const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]), listUpcomingEvents: fn<UpcomingSportEvent[]>([UPCOMING]) };
+  const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
   const resettleJob: BackgroundJobRequest = { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload: {}, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' } };
@@ -279,7 +273,6 @@ function fakes() {
   };
   const handlers = createEventHandlers({
     now: () => new Date(),
-    fieldCache: createEventFieldCache(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,
@@ -300,34 +293,6 @@ const LOCK_AT = new Date('2099-10-04T16:55:00.000Z');
 const LOCK_OPTIONS = { lock: { locksAt: LOCK_AT, lockSource: LockSource.START_TIME }, adjustRefusal: null, latestLocksAt: LOCK_AT, clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN' as const, consequence: null } };
 
 describe('event reads: drafts and admin counts are a root admin\'s', () => {
-  it('lists a sport\'s offerable events for a root admin by telling the service the viewer is a root admin, each without admin counts', async () => {
-    const { services, handlers } = fakes();
-
-    const reply = await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: admin }));
-
-    expect(services.sportEvents.listOfferableEvents.mock.calls).toEqual([['GOLF', { isRootAdmin: true }]]);
-    expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
-    // Not even a null: the list item has no such field (#3974).
-    expect(JSON.stringify(reply.body)).not.toContain('"adminCounts"');
-  });
-
-  it('lets a member list a sport\'s events open for contests by telling the service the viewer is not a root admin', async () => {
-    const { services, handlers } = fakes();
-
-    await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: member }));
-
-    expect(services.sportEvents.listOfferableEvents.mock.calls).toEqual([['GOLF', { isRootAdmin: false }]]);
-  });
-
-  it('adds the sport\'s events coming up but not yet open to its list (#3458)', async () => {
-    const { eventOverviews, handlers } = fakes();
-
-    const sport = await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: member }));
-
-    expect(eventOverviews.listUpcomingEvents.mock.calls).toEqual([['GOLF']]);
-    expect(sport.body).toMatchObject({ upcoming: [{ id: UPCOMING.id, startsAt: '2027-04-09T12:00:00.000Z', startsAtPrecision: 'DATE_TIME', setupOpensAt: '2027-04-02T12:00:00.000Z' }] });
-  });
-
   it('reads an event and its bracket released only for a member, and with drafts for a root admin', async () => {
     const { services, handlers } = fakes();
 
@@ -342,6 +307,17 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(bracket.body).toEqual({ matches: [] });
+  });
+});
+
+describe('events at a provider id', () => {
+  it('answers the sport league\'s events the provider names by the id asked, from the query as sent', async () => {
+    const { services, handlers } = fakes();
+
+    const answer = await callHandler(handlers.findSportLeagueEventsAtProviderId, stubRequest({ query: { sportLeagueId: 'league-1', providerCode: ProviderCode.POOLMASTER, externalId: 'masters-2027' } }));
+
+    expect(answer.body).toEqual({ events: [{ id: EVENT_ID, status: SportEventStatus.SCHEDULED }] });
+    expect(services.sportEvents.findSportLeagueEventsAtProviderId.mock.calls).toEqual([['league-1', ProviderCode.POOLMASTER, 'masters-2027']]);
   });
 });
 
@@ -529,7 +505,9 @@ describe('rounds, field and tiers', () => {
     ] as const) {
       expect((await callHandler(handler, stubRequest({ params: slotParams, body, authUser: admin }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
-    expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32' });
+    // Read for the tier list and the tier list's save alone: the field read checks its slot without it (#3988).
+    expect(services.tiers.listTiers.mock.calls).toEqual([[EVENT_ID, { seasonSlotId: 'season-slot-r32' }], [EVENT_ID, { seasonSlotId: 'season-slot-r32' }]]);
+    expect(services.tiers.requirePlayedInSlot.mock.calls).toEqual([[EVENT_ID, 'season-slot-r32']]);
     expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [], admin: { userId: admin.userId } });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
     expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
@@ -612,7 +590,7 @@ describe('bracket', () => {
     const listed = await callHandler(handlers.listEventSquaresGames, stubRequest({ params, authUser: admin }));
     const none = await callHandler(handlers.listEventSquaresGames, stubRequest({ params, authUser: admin }));
 
-    expect(listed.body).toMatchObject({ games: [{ sportEventRoundMatchGameId: game.id, gameNumber: game.gameNumber, match: { id: 'm1' } }], defaultSportEventRoundMatchGameId: game.id });
+    expect(listed.body).toMatchObject({ games: [{ sportEventRoundMatchGameId: game.id, gameNumber: game.gameNumber, roundNumber: match.roundNumber }], defaultSportEventRoundMatchGameId: game.id });
     expect(none.body).toEqual({ games: [], defaultSportEventRoundMatchGameId: null });
   });
 
@@ -635,7 +613,7 @@ describe('bracket', () => {
     expect(set.body).toMatchObject({ match: { id: 'm1' } });
   });
 
-  it('saves a side\'s line and enters a game\'s status, each answering with the bracket and what the entry reached', async () => {
+  it('saves a side\'s line and enters a game\'s status, each answering the match changed and what the entry reached', async () => {
     const { services, handlers } = fakes();
     const lineParams = { eventId: EVENT_ID, gameId: 'game-1', sideNumber: 2 };
     const line = sideLineBody({ periods: [7, 3], final: { score: 17 }, note: 'The scoreboard showed it.' });
@@ -645,7 +623,7 @@ describe('bracket', () => {
       [handlers.enterGameStatus, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { status: MatchStatus.CANCELLED, note: 'Called off for weather.' }, authUser: admin }), GAME_CANCELLED_ENTRY],
     ] as const) {
       // The side's line and the game status answer what the entry did as well, on every event (#3870).
-      expect((await callHandler(handler, request)).body).toEqual({ matches: [], entry });
+      expect((await callHandler(handler, request)).body).toEqual({ match: expect.objectContaining({ id: 'm1' }), entry });
     }
     // The line reaches the side's line entry as sent, with the root admin and the note: on a
     // synced event each value sent is an override of that side's fact (#3284).
@@ -676,13 +654,13 @@ describe('bracket', () => {
     expect(services.sideLineEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', 1, { periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }] }, { userId: admin.userId, note: null });
   });
 
-  it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the bracket', async () => {
+  it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the match changed', async () => {
     const { handlers, services } = fakes();
     const kickoff = '2027-01-12T01:30:00.000Z';
 
     const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff, note: 'The league published it.' }, authUser: admin }));
 
-    expect(response.body).toEqual({ matches: [] });
+    expect(response.body).toEqual({ match: expect.objectContaining({ id: 'm1' }) });
     expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), { kind: 'ADMIN', userId: admin.userId, note: 'The league published it.' });
   });
 

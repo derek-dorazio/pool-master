@@ -17,7 +17,7 @@ import type {
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
-import { MatchStatus, PickOutcome, atMostOne, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -35,11 +35,8 @@ import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head
 import type { EventGamesReads } from '../events/event-games-reader';
 import type { LeaderboardResultsReads } from '../events/game-results-reader';
 import { reseedByesOf } from '../events/seeded-bracket';
-import { resolveContestScoringDefinition, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
-import {
-  loadContestScoringConfiguration,
-  type ContestLeaderboardReadDeps,
-} from './contest-leaderboard-reads';
+import { resolveParticipantScoring, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
+import type { ContestLeaderboardReadDeps } from './contest-leaderboard-reads';
 import { countedForContest, requireSavedStandings } from './settled-contest-checks';
 
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
@@ -201,13 +198,13 @@ export async function loadBracketStandings(
   const entrySlotId = entryOnlySlotOf(contest);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
   const [configuration, entries, matches, teams, eventSeats] = await Promise.all([
-    loadContestScoringConfiguration(deps, contest),
+    deps.configurations.findBracketScoringByContest(contestId),
     entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId }),
     deps.eventGames.eventShapes([sportEventId]),
     deps.eventField.bracketTeams(sportEventId),
     deps.seats.findForEvent(sportEventId),
   ]);
-  const scoring = resolveContestScoringDefinition(configuration);
+  const scoring = resolveParticipantScoring(configuration);
   if (!scoring.ok) {
     throw new BracketScoringUnavailableError(contestId, scoring.reason);
   }
@@ -215,7 +212,7 @@ export async function loadBracketStandings(
     throw new BracketScoringUnavailableError(contestId, 'NOT_KNOCKOUT_ROUND_POINTS');
   }
   const settings = scoring.scoring.settings;
-  const games = eventCancelled ? [] : contestCoveredGames(matches, scoring.coverage);
+  const games = eventCancelled ? [] : contestCoveredGames(matches, contestRoundCoverage(contest));
   const seedOf = knockoutSeeds(teams);
   const withdrawn = withdrawnRowIds(teams, matches);
   const fedSeats = fedSeatsOf(eventSeats, matches);

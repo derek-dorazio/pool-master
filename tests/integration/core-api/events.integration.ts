@@ -44,7 +44,7 @@ async function releaseWithFirstSetMade(admin: { headers: Record<string, string>;
 }
 
 describe('events routes', () => {
-  it('filters events by status and returns contest-eligible readiness for loaded fields', async () => {
+  it('reads a released event with a loaded field as contest-eligible', async () => {
     const prisma = getPrisma();
     const viewer = await createTestUser({ displayName: 'Events Route Viewer' });
     const participantId = randomUUID();
@@ -61,7 +61,6 @@ describe('events routes', () => {
 
     const slots = [{ startsAt: new Date('2099-04-20T15:00:00.000Z'), endsAt: new Date('2099-04-23T23:00:00.000Z') }] as const;
     const { id: eligibleEventId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Eligible Golf Event', status: 'SCHEDULED', slots });
-    const { id: filteredOutEventId } = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: 'Filtered Out Event', status: 'COMPLETED', slots });
 
     await prisma.sportLeagueParticipant.create({
       data: {
@@ -81,22 +80,18 @@ describe('events routes', () => {
     try {
       const res = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF',
+        url: `/api/v1/events/${eligibleEventId}`,
         headers: viewer.headers,
       });
 
       expect(res.statusCode).toBe(200);
-      const events = res.json<{ events: Array<{ id: string }> }>().events;
-      expect(events).toContainEqual(
-        expect.objectContaining({
-          id: eligibleEventId,
-          providerMappings: [],
-          sport: Sport.GOLF,
-          readinessStatus: 'CONTEST_ELIGIBLE',
-          contestEligible: true,
-        }),
-      );
-      expect(events.map((event) => event.id)).not.toContain(filteredOutEventId);
+      expect(res.json<{ event: { id: string } }>().event).toMatchObject({
+        id: eligibleEventId,
+        providerMappings: [],
+        sport: Sport.GOLF,
+        readinessStatus: 'CONTEST_ELIGIBLE',
+        contestEligible: true,
+      });
     } finally {
       await prisma.sportEventParticipantStanding.deleteMany({
         where: {
@@ -108,12 +103,12 @@ describe('events routes', () => {
       });
       await prisma.sportLeagueParticipant.deleteMany({ where: { id: participantId } });
       await prisma.sportEvent.deleteMany({
-        where: { id: { in: [eligibleEventId, filteredOutEventId] } },
+        where: { id: { in: [eligibleEventId] } },
       });
     }
   });
 
-  it('lists a draft event, as not released, to a root admin only, and a released event whose start has passed as started', async () => {
+  it('reads a draft event, as not released, to a root admin only, and a released event whose start has passed as started', async () => {
     const prisma = getPrisma();
     const viewer = await createTestUser({ displayName: 'Events Readiness Viewer' });
     const admin = await createTestUser({ displayName: 'Events Readiness Admin', isRootAdmin: true });
@@ -149,40 +144,16 @@ describe('events routes', () => {
     });
 
     try {
-      type EventList = { events: Array<{ id: string; status: string; readinessStatus: string }> };
-      // A draft can take no contest yet, so it is not in the sport's offerable list: a root admin
-      // reads it as one event (#3974).
-      const adminDraftRes = await getApp().inject({
-        method: 'GET',
-        url: `/api/v1/events/${notReleasedEventId}`,
-        headers: admin.headers,
-      });
+      type EventRead = { event: { id: string; status: string; readinessStatus: string } };
+      const read = (eventId: string, headers: Record<string, string>) => getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers });
+      const adminDraftRes = await read(notReleasedEventId, admin.headers);
       expect(adminDraftRes.statusCode).toBe(200);
-      const adminRes = await getApp().inject({
-        method: 'GET',
-        url: '/api/v1/events/?sport=GOLF',
-        headers: admin.headers,
-      });
-      expect(adminRes.statusCode).toBe(200);
-      const adminEvents = adminRes.json<EventList>().events;
-      expect(adminEvents.map((event) => event.id)).not.toContain(notReleasedEventId);
-      expect(adminDraftRes.json<{ event: EventList['events'][number] }>().event).toMatchObject({
-        status: 'DRAFT',
-        readinessStatus: 'NOT_RELEASED',
-      });
-      expect(adminEvents.find((event) => event.id === lockedEventId)).toMatchObject({
-        readinessStatus: 'EVENT_STARTED',
-      });
+      expect(adminDraftRes.json<EventRead>().event).toMatchObject({ status: 'DRAFT', readinessStatus: 'NOT_RELEASED' });
+      expect((await read(lockedEventId, admin.headers)).json<EventRead>().event).toMatchObject({ readinessStatus: 'EVENT_STARTED' });
 
-      const viewerRes = await getApp().inject({
-        method: 'GET',
-        url: '/api/v1/events/?sport=GOLF',
-        headers: viewer.headers,
-      });
-      expect(viewerRes.statusCode).toBe(200);
-      const viewerIds = viewerRes.json<EventList>().events.map((event) => event.id);
-      expect(viewerIds).toContain(lockedEventId);
-      expect(viewerIds).not.toContain(notReleasedEventId);
+      const viewerStarted = await read(lockedEventId, viewer.headers);
+      expect(viewerStarted.statusCode).toBe(200);
+      expect((await read(notReleasedEventId, viewer.headers)).statusCode).toBe(404);
     } finally {
       await prisma.sportEventParticipantStanding.deleteMany({
         where: {
@@ -535,6 +506,9 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       const unknown = await inject('GET', slotUrl(randomUUID(), 'tiers'));
       expect(unknown.statusCode).toBe(404);
       expect(unknown.json()).toMatchObject({ error: { code: 'SPORT_EVENT_SLOT_NOT_FOUND' } });
+      const unknownField = await inject('GET', slotUrl(randomUUID(), 'participants'));
+      expect(unknownField.statusCode).toBe(404);
+      expect(unknownField.json()).toMatchObject({ error: { code: 'SPORT_EVENT_SLOT_NOT_FOUND' } });
       const noSet = await inject('PUT', slotUrl(playIn.sportLeagueSeasonCompetitionSlotId, 'tiers'), { tiers: [{ tierKey: 'A', tierNumber: 1 }] });
       expect(noSet.statusCode).toBe(409);
       expect(noSet.json()).toMatchObject({ error: { code: 'SLOT_HOLDS_NO_TIER_SET' } });

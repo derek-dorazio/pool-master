@@ -327,7 +327,7 @@ function setup(options: SetupOptions = {}) {
       )),
     }),
     configurations: fakeContestConfigurationRepo({
-      findByContest: jest.fn().mockResolvedValue(
+      findForEditByContest: jest.fn().mockResolvedValue(
         options.configuration === null ? null : configuration({ ...(options.coverageMode !== undefined && { coverageMode: options.coverageMode }), ...options.configuration }),
       ),
     }),
@@ -365,9 +365,8 @@ function setup(options: SetupOptions = {}) {
     tiers: stubInstance(SportEventTierService, {
       // The receipts read the set's tiers and the dealt rows by id, as a pick change does.
       ...spiedPickSheet(pickSheetOf(options)),
-      getEffectiveTiersAndValuations: jest
-        .fn()
-        .mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
+      roomPickSet: jest.fn().mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
+      previewPickSet: jest.fn().mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
     }),
     // An event that starts long after every test's clock, so only contest status gates picks.
     sportEvents: {
@@ -1894,7 +1893,7 @@ describe('SelectionService Clutch Card rooms (#2030): one player per tier of the
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
-    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
+    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
     expect(view.rosterSize).toBe(2);
     expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
   });

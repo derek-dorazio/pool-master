@@ -43,7 +43,7 @@ import {
   type BudgetContestRules,
   type ContestWithDraw,
   type ContestEntry,
-  type ContestConfiguration,
+  type ContestRosterRules,
   type RosterContestType,
   type SportLeagueParticipant,
   type SportEventParticipant,
@@ -77,7 +77,7 @@ import {
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
-import type { SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
+import type { PickSet, SportEventTierService } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
   buildAvailableParticipantIds,
@@ -117,7 +117,7 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
-  configurations: ContestConfigurationRepository;
+  configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
   entries: ContestEntryRepository;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: LeagueMembershipRepository;
@@ -202,7 +202,7 @@ interface DrawContext {
   pool: RosterPickPool;
   sportEvent: SportEventRow;
   entrySlotId: string;
-  configuration: ContestConfiguration | null;
+  configuration: ContestRosterRules | null;
   entries: ContestEntry[];
   pickWindow: SelectionContext['pickWindow'];
   acceptsPicks: boolean;
@@ -237,7 +237,7 @@ export class SelectionService {
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
-    const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field);
+    const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field, this.deps.tiers.previewPickSet(sportEvent.id, field));
     // A budget setup picks under the cap of the set it reads, so an event never priced has none to preview under.
     if (rules.contestType === ContestType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
     const configuration: EngineRules = { rules };
@@ -661,7 +661,7 @@ export class SelectionService {
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, sheet] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
       this.deps.tiers.getPickSheet(drawnEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
@@ -702,7 +702,7 @@ export class SelectionService {
     if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findRosterRulesByContest(contestId),
       // The entries it deals to and submits, with their slot rows and no squad.
       this.deps.entries.findToDeal(contestId),
       // The rows it deals from: ids, participant and status, no seeds or names.
@@ -750,7 +750,7 @@ export class SelectionService {
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const now = this.now();
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       tierSetKindOf(contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
@@ -767,7 +767,7 @@ export class SelectionService {
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds)),
+      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds))),
     ]);
 
     return {
@@ -793,14 +793,14 @@ export class SelectionService {
 
   /**
    * An event's field as members pick from it: each row with its participant, price and ranking,
-   * and the set's tiers and valuations (`choice`: a contest's, else the event's tier-set slot's,
-   * #2044). The room and a setup's preview both read it here, in
-   * two parallel batches whatever the field's size; the field is read once and handed in (#1196).
+   * and the set's tiers and valuations. The room and a setup's preview both build it here, each
+   * with its own `pickSet` read (`roomPickSet`, `previewPickSet`) under way beside the
+   * participants'; the field is read once and handed in (#1196).
    */
-  private async readEventField(sportEvent: SportEventWithMatchFormats, field: readonly SportEventParticipant[], choice?: TierSetChoice) {
+  private async readEventField(sportEvent: SportEventWithMatchFormats, field: readonly SportEventParticipant[], pickSet: Promise<PickSet>) {
     const [participants, { tiers: tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.participants.findByIds(field.map((entry) => entry.participantId)),
-      this.deps.tiers.getEffectiveTiersAndValuations(sportEvent.id, field, choice),
+      pickSet,
     ]);
     return {
       tierGroups,

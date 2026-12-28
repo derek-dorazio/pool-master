@@ -30,7 +30,8 @@ import { activeLeagueMembers } from '../notifications/league-members';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { squadYearInPlan } from './plan-visibility';
 import type { YearInReviewEmailsJobPayload } from './year-review-job-requests';
-import type { HistoryService, SquadYearView } from './service';
+import type { SquadYearView } from './history-views';
+import type { HistoryService } from './service';
 
 export interface YearReviewServiceDeps {
   /** The league's members, whom the email goes to. */

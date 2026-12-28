@@ -1,6 +1,6 @@
 /**
- * The boards of settled contests on the real settle path (#4052): each answers from what its settle
- * saved, so its reads name no score and a result corrected afterwards moves nothing on it until the
+ * The boards and pick sheets of settled contests on the real settle path (#4052, #4064): each answers
+ * from what its settle saved, so its reads name no score and a result corrected afterwards moves nothing on it until the
  * slot's Re-settle saves the facts again (`domain-model-concepts.md` *settle*). The roster boards'
  * cases are in `roster-pick-results.integration.ts`, beside the picks they settle.
  */
@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
 } from '@poolmaster/shared/domain';
+import { GamePicksResponseSchema } from '@poolmaster/shared/dto';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -21,7 +22,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import {
-  asJobUnit, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests,
+  asJobUnit, authHeaders, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
@@ -53,6 +54,7 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
     data: { contestId: created.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await newRulesConfigurationId(prisma, rules) },
   });
   const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(created.id));
+  const entries: { id: string; ownerId: string }[] = [];
   for (const [index, picks] of entryPicks.entries()) {
     const squad = expectDefined(squads[index]);
     const entry = await prisma.contestEntry.create({
@@ -61,6 +63,7 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
         slots: { create: contest.coveredSlots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, status: ContestEntryStatus.SUBMITTED, submittedAt: new Date(), tiebreakerValue: 37 })) },
       },
     });
+    entries.push({ id: entry.id, ownerId: squad.createdBy });
     await prisma.contestEntryRoundMatchPrediction.createMany({
       data: picks.map(([game, side]) => ({ contestEntryId: entry.id, sportEventRoundMatchId: game.id, sportEventRoundMatchSideId: rowSideId(game, side), sportEventParticipantId: rowSideTeam(game, side), pickedAt: new Date() })),
     });
@@ -72,7 +75,32 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
     await setSlotStatusByHand(prisma, [...seasonSlotIds], SeasonSlotStatus.COMPLETED, admin);
     await asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
   };
-  return { contest, viewerId: commissioner.user.id, settle };
+  /** An entry's own pick sheet for one of the contest's slots, first to last, as its team is sent it: what the picks came to. */
+  const pickSheet = async (entryNumber: number, slotNumber: number) => {
+    const entry = expectDefined(entries[entryNumber - 1]);
+    const { contestSeasonSlotId } = expectDefined(contest.coveredSlots[slotNumber - 1]);
+    const response = await getApp().inject({
+      method: 'GET', url: `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${contestSeasonSlotId}/game-picks`, headers: authHeaders(entry.ownerId, `test-${entry.ownerId}@integration.test`),
+    });
+    expect(response.statusCode).toBe(200);
+    const { points, maxPossiblePoints, games } = GamePicksResponseSchema.parse(response.json());
+    return { points, maxPossiblePoints, picks: games.map(({ pick }) => (pick === null ? null : [pick.outcome, pick.points, pick.survivorOutcome])) };
+  };
+  return { contest, viewerId: commissioner.user.id, settle, pickSheet };
+}
+
+/** A two-round bracket whose semifinals' home teams reach the final: the first's on side 2, the second's on side 1. */
+async function seedBracketOfTwoRounds() {
+  const prisma = getPrisma();
+  const { event, games, final: loadedFinal } = await seedFootballWeek({ games: 2, rounds: 2, final: true, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED });
+  const loaded = expectDefined(loadedFinal);
+  const finalists = [rowSideTeam(expectDefined(games[1]), HOME_SIDE), rowSideTeam(expectDefined(games[0]), HOME_SIDE)];
+  for (const [index, sportEventParticipantId] of finalists.entries()) {
+    await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: loaded.id, sideNumber: index + 1 }, data: { sportEventParticipantId } });
+  }
+  const final = { ...loaded, sides: loaded.sides.map((side) => ({ ...side, sportEventParticipantId: expectDefined(finalists[side.sideNumber - 1]) })) };
+  const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+  return { event, games, final, seasonSlotIds: slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) };
 }
 
 /** The game's result corrected by a root admin, the away team now winning 24-20, with no Re-settle run. */
@@ -151,23 +179,14 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
 
   it('shows a COMPLETED bracket\'s points, places, champions and final total with no game read, and the same after its final is corrected with no Re-settle', async () => {
     const prisma = getPrisma();
-    const { event, games, final: loadedFinal } = await seedFootballWeek({ games: 2, rounds: 2, final: true, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED });
-    const final = expectDefined(loadedFinal);
+    const { event, games, final: played, seasonSlotIds } = await seedBracketOfTwoRounds();
     const [first, second] = [expectDefined(games[0]), expectDefined(games[1])];
-    // Both semifinals' home teams reach the final: the first's on side 2, the second's on side 1.
-    const finalists = [rowSideTeam(second, HOME_SIDE), rowSideTeam(first, HOME_SIDE)];
-    for (const [index, sportEventParticipantId] of finalists.entries()) {
-      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: final.id, sideNumber: index + 1 }, data: { sportEventParticipantId } });
-    }
-    const played = { ...final, sides: final.sides.map((side) => ({ ...side, sportEventParticipantId: expectDefined(finalists[side.sideNumber - 1]) })) };
     const { contest, viewerId, settle } = await contestWithPicks(event.id, { contestType: ContestType.BRACKET }, [
       [[first, HOME_SIDE], [second, HOME_SIDE], [played, HOME_SIDE]],
       [[first, HOME_SIDE], [second, HOME_SIDE], [played, AWAY_SIDE]],
     ]);
-    const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    const seasonSlotIds = slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
     for (const slotId of seasonSlotIds) await passSlotKickoffs(prisma, event.id, slotId);
-    await playGames(event.id, [first.id, second.id, final.id]);
+    await playGames(event.id, [first.id, second.id, played.id]);
     await settle(seasonSlotIds);
     expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
 
@@ -177,5 +196,66 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
       ['Entry 1', 1, 3, 'CORRECT'],
       ['Entry 2', 2, 2, 'BUSTED'],
     ]]);
+  });
+});
+
+describe('a settled week\'s pick sheet shows what its settle saved (#4064)', () => {
+  it('shows a settled pick\'em week\'s picks and points with no score read, and the same after a game is corrected with no Re-settle', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const games = [...week1.games, ...week2.games];
+    const { contest, settle, pickSheet } = await contestWithPicks(event.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, [
+      games.map((game, index) => [game, index === games.length - 1 ? AWAY_SIDE : HOME_SIDE] as const),
+    ]);
+    const seasonSlotIds = contest.coveredSlots.map((slot) => slot.seasonSlotId);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(getPrisma(), event.id, slotId);
+    await playGames(event.id, games.map((game) => game.id));
+    await settle(seasonSlotIds);
+
+    expect(await expectCorrectionMovesNothing(() => pickSheet(1, 2), event.id, expectDefined(week2.games.at(-1)))).toEqual({
+      points: 1, maxPossiblePoints: 1, picks: [['CORRECT', 1, null], ['BUSTED', 0, null]],
+    });
+  });
+
+  it('shows a settled survivor week\'s pick as it was saved with no score read, and the same after its game is corrected with no Re-settle', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
+    const { contest, settle, pickSheet } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+    ]);
+    const week1SlotId = expectDefined(contest.coveredSlots[0]).seasonSlotId;
+    await passSlotKickoffs(getPrisma(), event.id, week1SlotId);
+    await playGames(event.id, week1.games.map((game) => game.id));
+    await settle([week1SlotId]);
+
+    expect(await expectCorrectionMovesNothing(() => pickSheet(1, 1), event.id, first)).toEqual({
+      points: null, maxPossiblePoints: null, picks: [['CORRECT', null, SurvivorWeekOutcome.SURVIVED], null],
+    });
+  });
+
+  it('gives a survivor week completed by hand before its picked game was played no points, not zero, with the pick still undecided', async () => {
+    const { event, week1 } = await seedSeasonOfTwoWeeks();
+    const { contest, settle, pickSheet } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [[[expectDefined(week1.games[0]), HOME_SIDE]]]);
+    const week1SlotId = expectDefined(contest.coveredSlots[0]).seasonSlotId;
+    await passSlotKickoffs(getPrisma(), event.id, week1SlotId);
+    await settle([week1SlotId]);
+
+    const sheet = await pickSheet(1, 1);
+
+    expect([sheet.points, sheet.maxPossiblePoints]).toEqual([null, null]);
+    expect(expectDefined(sheet.picks[0]).slice(0, 2)).toEqual(['PENDING', null]);
+  });
+
+  it('shows a COMPLETED bracket\'s picks and points with no score read, and the same after its final is corrected with no Re-settle', async () => {
+    const { event, games, final, seasonSlotIds } = await seedBracketOfTwoRounds();
+    const { settle, pickSheet } = await contestWithPicks(event.id, { contestType: ContestType.BRACKET }, [[...games.map((game) => [game, HOME_SIDE] as const), [final, HOME_SIDE]]]);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(getPrisma(), event.id, slotId);
+    await playGames(event.id, [...games, final].map((game) => game.id));
+    await settle(seasonSlotIds);
+
+    const sheet = await expectCorrectionMovesNothing(() => pickSheet(1, 1), event.id, final);
+
+    expect(sheet.picks.map((pick) => pick?.[0])).toEqual(['CORRECT', 'CORRECT', 'CORRECT']);
+    expect(sheet.points).toBeGreaterThan(0);
+    expect(sheet.maxPossiblePoints).toBe(sheet.points);
   });
 });

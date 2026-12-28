@@ -88,35 +88,6 @@ export interface SportLeagueSummary extends SportLeague {
   contestTypes: ContestType[];
 }
 
-/** The contest types a sport offers (#2020): every type any of its active sport leagues offers. */
-export interface SportContestTypes {
-  sport: Sport;
-  contestTypes: ContestType[];
-  /** Whether a contest can be made in the sport: one of its sport leagues is on (#1812, #2169). */
-  isOffered: boolean;
-}
-
-/**
- * Each sport among `sportLeagues`, with the contest types its active sport leagues offer, read in
- * the order they come in: `listSportLeagues` answers them in the platform's sport league order
- * (sport, then league place, then name), so the sports come in their display order and each
- * sport's types in its leagues' order, each league's types in its own template order, each type
- * once (#2020, #3222). A sport whose leagues offer
- * none, or are all switched off, has an empty list; a sport is offered while any of its leagues is on.
- */
-export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
-  const bySport = new Map<Sport, { contestTypes: Set<ContestType>; isOffered: boolean }>();
-  for (const sportLeague of sportLeagues) {
-    const offer = bySport.get(sportLeague.sport) ?? { contestTypes: new Set<ContestType>(), isOffered: false };
-    if (sportLeague.isActive) {
-      sportLeague.contestTypes.forEach((contestType) => offer.contestTypes.add(contestType));
-      offer.isOffered = true;
-    }
-    bySport.set(sportLeague.sport, offer);
-  }
-  return [...bySport.entries()].map(([sport, offer]) => ({ sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered }));
-}
-
 /** A provider league with its provider, as far as choosing a sport league's sync needs them. */
 export interface SyncProviderLeagueCandidate {
   provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled' | 'hasPlayerStats'>;

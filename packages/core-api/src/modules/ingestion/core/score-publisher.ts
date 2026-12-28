@@ -35,7 +35,6 @@ import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWritePorts, Liv
 import { countLiveScoreUpdates } from './live-score-count';
 
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import type { EventFieldCache } from '../../events/event-field-cache';
 
 export class LiveScoreValidationError extends Error {
   /** Activity's Error column (#1861). */
@@ -60,8 +59,6 @@ export interface LiveScorePublisherDeps {
   logger?: FastifyBaseLogger;
   /** Which scoring family scores an event, by its sport league's definition: the composition root passes the registry's. */
   scoringFamilyForEvent: (event: ScoringFamilyEvent) => ScoringFamilyModule;
-  /** The event fields this container read lately: an event's is forgotten once its scores are written (#1163). */
-  fieldCache?: Pick<EventFieldCache, 'forget'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfProvider' | 'resolveOfEvent' | 'resolveOfEventValuesOfProvider' | 'resolveOfEventMatchesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
@@ -264,20 +261,16 @@ export async function publishLiveScoreUpdate(
       changed: [],
     };
   }
-  try {
-    // What the batch changed is derived once per event it reached (#3111), never once per game it
-    // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
-    // and the next tick writes both. The event's write step is that one unit (#3501): the
-    // overrides read under the event's lock, the values, and the overrides closed or flagged with
-    // their findings, so no root admin's action comes between them. The provider's fetch is done.
-    return await deps.derivations.writeAndDerive(async () => {
-      const written = await write();
-      await raiseFindingsOfWrite(deps, sportEvent, written);
-      return written;
-    });
-  } finally {
-    deps.fieldCache?.forget(sportEvent.id);
-  }
+  // What the batch changed is derived once per event it reached (#3111), never once per game it
+  // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
+  // and the next tick writes both. The event's write step is that one unit (#3501): the
+  // overrides read under the event's lock, the values, and the overrides closed or flagged with
+  // their findings, so no root admin's action comes between them. The provider's fetch is done.
+  return deps.derivations.writeAndDerive(async () => {
+    const written = await write();
+    await raiseFindingsOfWrite(deps, sportEvent, written);
+    return written;
+  });
 }
 
 /**

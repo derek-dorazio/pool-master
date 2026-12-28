@@ -2,8 +2,8 @@ import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, AdminOverrideRemoval, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject, UnplacedProviderGameReason, ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
+import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, AdminOverrideRemoval, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject, UnplacedProviderGameReason, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
@@ -1553,7 +1553,7 @@ describe('Provider game slate (#1728)', () => {
       await integrationLockTimes().refreshEventLocks([event.id]);
       const [finalGame] = (await finalOf(event.id)).games;
       expect(finalGame.locksAt).not.toBeNull();
-      const choices = squaresGameChoices(await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id), new Date());
+      const choices = await integrationEventGames(getAppPrisma()).squaresGameChoices(event.id, new Date());
       expect(choices[0]?.game.id).toBe(finalGame.id);
 
       // The event is released and its semifinals played: seeds 1 and 3 take the final's sides, and the feed names them, an hour later.

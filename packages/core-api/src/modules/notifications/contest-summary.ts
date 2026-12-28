@@ -35,12 +35,12 @@ import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findSummarySettingsByContest'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** The first event's sport league, for its name. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>;
+  tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
 }
 
 export interface ContestSummary {
@@ -77,8 +77,8 @@ export function shareSummaryReads(
 
 /** The contest's summary, or null when its configuration or events are gone. */
 export async function summarizeContest(deps: ContestSummaryDeps, contest: ContestWithDraw): Promise<ContestSummary | null> {
-  const [configuration, found] = await Promise.all([
-    deps.configurations.findByContest(contest.id),
+  const [settings, found] = await Promise.all([
+    deps.configurations.findSummarySettingsByContest(contest.id),
     deps.sportEvents.findContestEvents(contest.sportEventIds),
   ]);
   const byId = new Map(found.map((sportEvent) => [sportEvent.id, sportEvent]));
@@ -86,17 +86,16 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     .map((id) => byId.get(id))
     .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
   const first = sportEvents.at(0);
-  const rules = configuration?.rules;
-  if (!first || !rules) return null;
+  if (!first || settings === null) return null;
+  const { rules, scoring, maxEntriesPerSquad } = settings;
 
   const [closesAt, sportLeague] = await Promise.all([
     contestClosesAt(deps, contest, rules, first),
     deps.sportLeagues.findById(first.sportLeagueId),
   ]);
   const tierCount = picksByTier(rules.contestType)
-    // The set the contest picks from: the first slot it covers holding one (#2044, #2030). Only
-    // its tiers are counted, so only its tier rows are read, never who is placed in them.
-    ? (await deps.tiers.listTiers(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
+    // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
+    ? await deps.tiers.countTiersOfSet(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))
     : 0;
   const sportDefinition = eventSportDefinition(first);
   // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
@@ -107,8 +106,8 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportEvents,
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
-    rules: (locale) => formatContestRules(withScoringOfType(rules, configuration.scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
-    entriesPerMember: (locale) => formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad, locale),
+    rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
+    entriesPerMember: (locale) => formatEntriesPerTeamSentence(maxEntriesPerSquad, locale),
     closesAt,
   };
 }

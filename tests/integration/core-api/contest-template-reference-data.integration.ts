@@ -1462,8 +1462,14 @@ describe('Every seeded sport league\'s test data', () => {
   });
 });
 
+/** The switched-on sport leagues' ids: whose active templates Create contest can offer. */
+async function switchedOnSportLeagueIds(): Promise<string[]> {
+  return (await getPrisma().sportLeague.findMany({ where: { isActive: true }, select: { id: true } })).map((league) => league.id);
+}
+
 describe('Seeded template coverage (#2010)', () => {
-  const templates = () => new PrismaContestConfigTemplateRepository(getAppPrisma()).findActive();
+  /** Every active template of the switched-on sport leagues, whole: what Create contest can offer. */
+  const templates = async () => new PrismaContestConfigTemplateRepository(getAppPrisma()).findActiveOfLeagues(await switchedOnSportLeagueIds());
   /** Every seeded template, switched off or in a switched-off league too: each is held to the same checks (#2153). */
   const everyTemplate = everySeededTemplate;
 
@@ -1853,7 +1859,7 @@ describe('Seeded knockout round points cover every round a template lists', () =
 
 describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
   it('offers no against-the-spread template on any league, an NFL week included, keeping each of them stored but switched off', async () => {
-    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActive();
+    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActiveOfLeagues(await switchedOnSportLeagueIds());
     const nfl = expectDefined(await getPrisma().sportLeague.findFirst({ where: { sport: { sport: Sport.FOOTBALL }, name: 'NFL' }, select: { id: true } }));
     const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && seededRulesOf(template.id).contestType === ContestType.PICK_EM);
 

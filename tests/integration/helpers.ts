@@ -68,7 +68,6 @@ import { buildAdminOverrideOffers,
 import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../packages/core-api/src/core/league-membership-cache';
-import { createEventFieldCache } from '../../packages/core-api/src/modules/events/event-field-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
 import { createContestOpeningReader, createNoticeOfferingsReader } from '../../packages/core-api/src/modules/contest-management/wiring';
@@ -117,7 +116,7 @@ import {
 } from '../../packages/core-api/src/modules/background-jobs';
 import {
   } from '../../packages/core-api/src/adapters';
-import { type ChampionshipService } from '../../packages/core-api/src/modules/championship/service';
+import type { ChampionshipService } from '../../packages/core-api/src/modules/championship/service';
 import { type SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { writePlayerFieldRows } from '../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
 import { type SelectionService } from '../../packages/core-api/src/modules/selections/service';
@@ -224,8 +223,6 @@ let backgroundJobsHeld = false;
 /** Every adapter, as the app's composition root builds them, over the test client. */
 /** The test process's one league membership cache, as index.ts builds the app's: the test app and every adapter a test builds share it. */
 export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), () => new Date());
-/** The event field cache every integration service and route reads through, as index.ts builds one for the app. */
-export const integrationEventFieldCache = createEventFieldCache();
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {
@@ -704,7 +701,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
 }
 
 /** The event games reader as the app builds it (#3964): what the feed's placement reads an event's stored games through. */
@@ -718,7 +715,7 @@ export function integrationEventGames(prisma: AppDatabase = getAppPrisma()): Eve
  * the slate where a test needs its games step to fail.
  */
 export function integrationEventDetailWrite(prisma: AppDatabase = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
-  const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, undefined, integrationSyncFindings(prisma));
+  const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, integrationSyncFindings(prisma));
   const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
   return calledVia(new EventDetailWrite({ years: integrationAdapters(prisma).championshipYears, scopeLocks: integrationAdapters(prisma).scopeLocks, unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
 }
@@ -780,7 +777,7 @@ export function integrationProviderSettings(prisma: AppDatabase, registry: Provi
 
 /** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
 export function integrationSeasonTeams(prisma: AppDatabase = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
-  return calledVia(new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaJobHandler);
+  return calledVia(new IngestionPersistence(integrationAdapters(prisma), testDomainEvents(), () => new Date(), undefined, findings), viaJobHandler);
 }
 
 /** The seeded Provider row's id (`providers.id`) for a provider code: what a sync's findings are raised under (#3406). */
@@ -934,7 +931,6 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
         return Promise.resolve(new Response(null, { status: 200 }));
       }),
     },
-    eventFieldCache: integrationEventFieldCache,
     leagueMembershipCache,
   });
   // Settings are read before the app serves, as the app reads them when it is ready, with no

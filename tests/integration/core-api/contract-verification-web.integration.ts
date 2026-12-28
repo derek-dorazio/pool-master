@@ -23,7 +23,7 @@ import {
   MyContestEntriesResponseSchema,
   SelectionStateResponseSchema,
   GamePicksResponseSchema,
-  SportEventListResponseSchema,
+  SportEventResponseSchema,
   SportLeagueSeasonListResponseSchema,
   GenerateInviteLinkResponseSchema,
   ListLeagueInvitationsResponseSchema,
@@ -298,7 +298,7 @@ describe('Contract verification (web)', () => {
     expect(SuccessResponseSchema.safeParse(deleteRes.json()).success).toBe(true);
   });
 
-  it('event list route matches SportEventListResponseSchema, with the loaded field and readiness, on the happy path', async () => {
+  it('event read route matches SportEventResponseSchema, with the loaded field and readiness, and no admin counts for a member, on the happy path', async () => {
     const prisma = getPrisma();
     const participantId = randomUUID();
     const viewer = await createTestUser({ displayName: 'Contract Events Viewer' });
@@ -335,23 +335,22 @@ describe('Contract verification (web)', () => {
     try {
       const res = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF',
+        url: `/api/v1/events/${eventId}`,
         headers: viewer.headers,
       });
 
       expect(res.statusCode).toBe(200);
-      const parsed = SportEventListResponseSchema.safeParse(res.json());
+      const parsed = SportEventResponseSchema.safeParse(res.json());
       expect(parsed.success).toBe(true);
-      const event = parsed.data?.events.find((item) => item.id === eventId);
+      const event = parsed.data?.event;
       expect(event).toMatchObject({
         id: eventId,
         contestEligible: true,
         readinessStatus: 'CONTEST_ELIGIBLE',
         participantCount: 1,
       });
-      // The list carries no admin counts for anyone (#1198, #3974).
-      // Read off the raw answer: the schema's parse would drop a field it does not name.
-      expect(res.json<{ events: Array<Record<string, unknown>> }>().events.filter((item) => 'adminCounts' in item)).toEqual([]);
+      // A member's read carries no admin counts (#1198).
+      expect(event?.adminCounts).toBeNull();
 
       const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({
         where: { id: eventId },
@@ -379,7 +378,7 @@ describe('Contract verification (web)', () => {
     }
   });
 
-  it('event list route keeps shallow imported events pending until field detail is hydrated', async () => {
+  it('event read route keeps a shallow imported event pending until field detail is hydrated', async () => {
     const prisma = getPrisma();
     const viewer = await createTestUser({ displayName: 'Contract Shallow Events Viewer' });
     const eventTiming = buildContestEligibleEventTiming();
@@ -395,14 +394,14 @@ describe('Contract verification (web)', () => {
     try {
       const res = await getApp().inject({
         method: 'GET',
-        url: '/api/v1/events/?sport=GOLF',
+        url: `/api/v1/events/${eventId}`,
         headers: viewer.headers,
       });
 
       expect(res.statusCode).toBe(200);
-      const parsed = SportEventListResponseSchema.safeParse(res.json());
+      const parsed = SportEventResponseSchema.safeParse(res.json());
       expect(parsed.success).toBe(true);
-      const event = parsed.data?.events.find((item) => item.id === eventId);
+      const event = parsed.data?.event;
       expect(event).toMatchObject({
         id: eventId,
         contestEligible: false,
@@ -581,7 +580,7 @@ describe('Contract verification (web)', () => {
 
     const templateRes = await getApp().inject({
       method: 'GET',
-      url: `/api/v1/contest-config-templates/?sport=GOLF&sportLeagueId=${pgaTour.id}`,
+      url: `/api/v1/contest-config-templates/?sportLeagueId=${pgaTour.id}`,
       headers: owner.headers,
     });
 

@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { SportEventListItemDto } from '@/lib/api';
+import type { SportEventDto } from '@/lib/api';
 import { ErrorState, FormField, LoadingState, Notice, Select, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatSquaresGameTeams } from './squares-board';
 import { useEventRoundNames } from './use-bracket-round-label';
@@ -13,7 +13,7 @@ export function SquaresGamePicker({
   value,
 }: {
   choices: ReturnType<typeof useSquaresGameChoices>;
-  event: SportEventListItemDto;
+  event: SportEventDto;
   onChange: (sportEventRoundMatchGameId: string) => void;
   value: string;
 }) {
@@ -40,8 +40,8 @@ export function SquaresGamePicker({
         {choices.games.map((choice) => (
           <option key={choice.sportEventRoundMatchGameId} value={choice.sportEventRoundMatchGameId}>
             {[
-              nameOfRound(choice.match.roundNumber),
-              formatSquaresGameTeams(choice.match, choices.namesById),
+              nameOfRound(choice.roundNumber),
+              formatSquaresGameTeams(choice, choices.namesById),
               formatDateTimeDisplay(choice.scheduledDate, displayPreferences, displayString('page.contests.squaresKickoffTba')),
             ].join(' · ')}
           </option>

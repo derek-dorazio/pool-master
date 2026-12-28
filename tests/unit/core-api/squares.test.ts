@@ -132,7 +132,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     entries: repos.entries,
     memberships: world.membershipRepo(),
     squadMemberships: world.squadMembershipRepo(),
-    matches: repos.matches,
+    gameResults: gameReadersOver(repos.matches).gameResults,
     field: repos.field,
     participants: games.participantRepo(),
     squares: repos.squares,
@@ -399,7 +399,7 @@ describe('SquaresService reading the board', () => {
   it('reads the grid\'s one Game by its id and only its two teams\' field rows, naming the teams, however many games the event has', async () => {
     const context = setup();
     context.games.addGame(context.superBowl.id, 2, KICKOFF);
-    const gameReads = jest.spyOn(context.repos.matches, 'findByGameId');
+    const gameReads = jest.spyOn(context.repos.matches, 'findResultsByGameIds');
     const fieldReads = jest.spyOn(context.repos.field, 'findByIds');
     const board = await context.service.getBoard(context.contest.id, context.actor('Alice'));
 
@@ -407,7 +407,7 @@ describe('SquaresService reading the board', () => {
     expect(board.game.id).toBe(context.gameId);
     // Side 1, the away team, runs down the side; side 2, the home team, across the top.
     expect([board.rowTeamName, board.columnTeamName]).toEqual(['Away 1', 'Home 1']);
-    expect(gameReads.mock.calls).toEqual([[context.gameId]]);
+    expect(gameReads.mock.calls).toEqual([[[context.gameId]]]);
     const teams = homeAwayOf(context.game);
     // Its two sides' field rows, side 1 (away) first.
     expect(fieldReads.mock.calls).toEqual([[[teams.awaySportEventParticipantId, teams.homeSportEventParticipantId]]]);

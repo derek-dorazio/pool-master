@@ -20,7 +20,7 @@ import type { DomainEvents } from '../domain-events';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import { batchedCoverageReads, type CoverageCheckReads } from './coverage-check-reads';
-import { contestEventListingsOf, type ContestEventListing, type ListedEvent } from './event-list';
+import { contestEventListOf, type ContestEventList, type ListedEvent } from './event-list';
 import type { ReadCache } from '../../core/read-cache';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
@@ -83,7 +83,6 @@ import type {
   OneEventContestType,
   CoverableSeasonSlot,
   SportLeagueSeasonSlot,
-  SquaresGameChoice,
   ContestTiebreaker,
   ContestRulesInput,
   RunningContestShape,
@@ -97,6 +96,7 @@ import {
   ContestCoverageProblem,
   compareSeasonSlots,
   compareSlotStarts,
+  COMING_SOON_WITHIN_WEEKS,
   ContestEventGroup,
   ContestOpeningReason,
   isRosterContestType,
@@ -250,8 +250,8 @@ export interface ContestCreateSportEventReader {
    * (`findMatchStructures`); a check asked alone, which reads them itself.
    */
   findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
-  /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
-  findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
+  /** The Season slot of the Game a squares contest names, or null when none can be played on it at `now` (the event games reader's `squaresGameSlot`, #2050, #4064). */
+  findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
   /**
    * When a contest with this cutoff closes on each event, in the order given (#721): at its start,
    * or at its squares game's kickoff. One read of the events' games however many (#3738), and none
@@ -299,6 +299,18 @@ export interface LeagueContestEventListing {
   contestTypes: Array<{ contestType: ContestType; runningContestIds: string[] }>;
 }
 
+/**
+ * Create contest's event list as one league sees it (#3960, #3977): its events, and for an empty
+ * list's message the window Coming soon covers and the next event further off.
+ */
+export interface LeagueContestEventList {
+  listings: LeagueContestEventListing[];
+  /** The soonest start of an event left off for being further off; null when the Season has none. */
+  nextLaterStartDate: Date | null;
+  /** How soon an event must start to be listed as Coming soon (`COMING_SOON_WITHIN_WEEKS`). */
+  comingSoonWithinWeeks: number;
+}
+
 /** A start a contest in Set up can move to (#3960): an offering of its template, as Change event lists it. */
 export interface ContestStart {
   sportEventId: string;
@@ -320,7 +332,7 @@ export interface ContestManagementServiceDeps {
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Create contest's event list per sport league (#3960), the same for every office league: kept for the public reads' lifetime. */
-  eventLists: ReadCache<ContestEventListing[]>;
+  eventLists: ReadCache<ContestEventList>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCups'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -474,7 +486,7 @@ export class ContestManagementService {
   private readonly contestLifecycle: ContestLifecycle;
   /** The one read of a league's offerings (#2020), which the commissioner notices also make. */
   private readonly offeringsReader: ContestOfferingsReader;
-  private readonly eventLists: ReadCache<ContestEventListing[]>;
+  private readonly eventLists: ReadCache<ContestEventList>;
   private readonly now: Clock;
   /** The reads a coverage change's checks make, each made as asked (`coverageChangeChecked`). */
   private readonly coverageReads: CoverageCheckReads;
@@ -512,13 +524,13 @@ export class ContestManagementService {
    * request and never kept: on each Ready event's contest type, the league's current contests of
    * that type on the slots of one of its offerings (`contestsRunningOnSlots`, #3460, #3468).
    */
-  async listContestEvents(leagueId: string, sportLeagueId: string): Promise<LeagueContestEventListing[]> {
+  async listContestEvents(leagueId: string, sportLeagueId: string): Promise<LeagueContestEventList> {
     const now = this.now();
-    const [listings, contests] = await Promise.all([
-      this.eventLists.get(sportLeagueId, now, () => this.eventListingsOf(sportLeagueId, now)),
+    const [list, contests] = await Promise.all([
+      this.eventLists.get(sportLeagueId, now, () => this.eventListOf(sportLeagueId, now)),
       this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
-    const listed = listings.map((listing) => ({
+    const listed = list.listings.map((listing) => ({
       group: listing.group,
       event: listing.event,
       contestTypes: listing.contestTypes.map((type) => ({
@@ -527,13 +539,13 @@ export class ContestManagementService {
       })),
     }));
     this.logger.debug({ leagueId, sportLeagueId, eventCount: listed.length, runningCount: listed.flatMap((listing) => listing.contestTypes).filter((type) => type.runningContestIds.length > 0).length }, 'contest management event list read');
-    return listed;
+    return { listings: listed, nextLaterStartDate: list.nextLaterStartDate, comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS };
   }
 
-  /** The cached part of the event list: the sport league's offerings by the event-level step, grouped by event. */
-  private async eventListingsOf(sportLeagueId: string, now: Date): Promise<ContestEventListing[]> {
+  /** The cached part of the event list: the sport league's offerings by the event-level step, grouped by event, and the next later event's start. */
+  private async eventListOf(sportLeagueId: string, now: Date): Promise<ContestEventList> {
     const { offerings, events } = await this.offeringsReader.readEventLevel(sportLeagueId, now);
-    return contestEventListingsOf(offerings, events, now);
+    return contestEventListOf(offerings, events, now);
   }
 
   /**
@@ -645,11 +657,7 @@ export class ContestManagementService {
       this.logger.debug({ contestId, status: contest.status, contestType: contest.contestType }, 'contest management list starts: coverage cannot change');
       return [];
     }
-    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
-    if (!configuration) {
-      this.logger.error({ contestId }, 'contest management found a contest with no configuration');
-      throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
-    }
+    const configuration = await this.configurationOf(contestId);
     const template = await this.templateOf(contestId, configuration);
     const now = this.now();
     const [running, coverable] = await Promise.all([
@@ -880,11 +888,11 @@ export class ContestManagementService {
   }
 
   /**
-   * The contest's configuration. A contest is created with its configuration in one transaction
+   * The contest's whole configuration, for the edit page, an edit, opening or a coverage change. A contest is created with its configuration in one transaction
    * (#2626), so a contest without one is a broken invariant, answered as an internal error.
    */
   private async configurationOf(contestId: string): Promise<ContestConfiguration> {
-    const configuration = await this.contestConfigurationRepo.findByContest(contestId);
+    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
     if (!configuration) {
       this.logger.error({ contestId }, 'contest management found a contest with no configuration');
       throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
@@ -1355,7 +1363,7 @@ export class ContestManagementService {
   /** Refuses a squares game the contest cannot be played on; answers the Season slot of its game, or undefined for a contest that is not squares. */
   /**
    * A squares contest's Game (#711, #2050): required, and one of its event's squares Game choices
-   * (`squaresGameChoices`), the rule Create contest lists them by. Answers the Season slot the
+   * (`squaresGameSlot`), the rule Create contest lists them by. Answers the Season slot the
    * Game is played in, which the contest's coverage starts at, so the Game is in a covered slot.
    */
   private async assertSquaresGame(input: CreateContestRequest, sportEvents: readonly ContestCreateSportEventState[]): Promise<string | undefined> {
@@ -1371,17 +1379,15 @@ export class ContestManagementService {
       this.logger.warn({ sportEventIds: input.sportEventIds }, 'contest management create refused a squares contest without its game');
       throw new ContestManagementError('Choose the game the squares contest is played on.', CONTEST_SQUARES_GAME_REQUIRED);
     }
-    const now = this.now();
-    const choices = (await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findSquaresGameChoices(sportEvent.id, now)))).flat();
-    const choice = choices.find(({ game }) => game.id === gameId);
-    if (choice === undefined) {
-      this.logger.warn({ sportEventIds: input.sportEventIds, sportEventRoundMatchGameId: gameId, choiceCount: choices.length }, 'contest management create refused a squares game that is not one of the event\'s squares game choices');
+    const seasonSlotId = await this.sportEventReader.findSquaresGameSlot(sportEvents.map((sportEvent) => sportEvent.id), gameId, this.now());
+    if (seasonSlotId === null) {
+      this.logger.warn({ sportEventIds: input.sportEventIds, sportEventRoundMatchGameId: gameId }, 'contest management create refused a squares game that is not one of the event\'s squares game choices');
       throw new ContestManagementError(
         'A squares contest can\'t be played on that game: choose one of the event\'s games still to kick off.',
         CONTEST_SQUARES_GAME_INVALID,
       );
     }
-    return choice.match.slot.seasonSlotId;
+    return seasonSlotId;
   }
 
 

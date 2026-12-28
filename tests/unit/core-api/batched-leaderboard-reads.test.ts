@@ -50,7 +50,10 @@ function ports() {
     contests: { ...world.contestRepo(), findWithDrawByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
     configurations: {
       ...world.configurationRepo(),
-      findByContests: jest.fn(async (ids: readonly string[]) => ids.filter((id) => id === 'c1').map((contestId) => buildContestConfiguration({ contestId }))),
+      findScoringSetupByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId })]))),
+      findRosterScoringByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId })]))),
+      findBracketScoringByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId })]))),
+      findRulesByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId }).rules]))),
     },
     slotStandings: { ...world.slotStandingRepo(), findByContests: jest.fn(async (_ids: readonly string[]) => [STANDING]),
       findSettledGameSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestSeasonSlotId: `slot-${contestId}`, tiebreakerActual: null, countedGameCount: 3 }))),
@@ -72,21 +75,39 @@ function ports() {
 }
 
 describe('batchedLeaderboardDeps', () => {
-  it('reads the contests, configurations and standings asked for together once each, and answers a contest or configuration not found with null', async () => {
+  it('reads the contests, scoring setups, rules and standings asked for together once each, and answers a contest, scoring setup or rules not found with null', async () => {
     const { reads, deps } = ports();
 
-    const [one, missing, rulesOne, rulesNone, standings] = await Promise.all([
+    const [one, missing, setupOne, setupNone, rulesOne, rulesNone, standings] = await Promise.all([
       deps.contests.findWithDrawById('c1'),
       deps.contests.findWithDrawById('gone'),
-      deps.configurations.findByContest('c1'),
-      deps.configurations.findByContest('c2'),
+      deps.configurations.findScoringSetupByContest('c1'),
+      deps.configurations.findScoringSetupByContest('c2'),
+      deps.configurations.findRulesByContest('c1'),
+      deps.configurations.findRulesByContest('c2'),
       deps.slotStandings.findByContest('c2'),
     ]);
 
-    expect([one?.id ?? null, missing, rulesOne?.contestId ?? null, rulesNone]).toEqual(['c1', null, 'c1', null]);
+    const whole = buildContestConfiguration({ contestId: 'c1' });
+    expect([one?.id ?? null, missing, setupOne?.scoring, setupNone, rulesOne, rulesNone]).toEqual(['c1', null, whole.scoring, null, whole.rules, null]);
     expect(standings).toEqual([STANDING]);
     expect(reads.contests.findWithDrawByIds).toHaveBeenCalledTimes(1);
-    expect(reads.configurations.findByContests).toHaveBeenCalledTimes(1);
+    expect(reads.configurations.findScoringSetupByContests).toHaveBeenCalledTimes(1);
+    expect(reads.configurations.findRulesByContests).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the roster and bracket scoring asked for together once each, answering a contest with none with null', async () => {
+    const { reads, deps } = ports();
+
+    const answers = await Promise.all([
+      deps.configurations.findRosterScoringByContest('c1'), deps.configurations.findRosterScoringByContest('c2'),
+      deps.configurations.findBracketScoringByContest('c1'), deps.configurations.findBracketScoringByContest('c2'),
+    ]);
+
+    const { scoring } = buildContestConfiguration({ contestId: 'c1' });
+    expect(answers.map((answer) => answer?.scoring ?? null)).toEqual([scoring, null, scoring, null]);
+    expect(reads.configurations.findRosterScoringByContests).toHaveBeenCalledTimes(1);
+    expect(reads.configurations.findBracketScoringByContests).toHaveBeenCalledTimes(1);
   });
 
   it('gives each contest its entries, only those submitted for a slot when asked, in one read', async () => {

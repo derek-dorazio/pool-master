@@ -66,6 +66,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
     matches: store.matchRepo(),
+    ...store.gameReaders(),
     contests: { recheckReminders: reminderRechecks },
     ...picks,
     domainEvents,
@@ -547,6 +548,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
       matches: store.matchRepo(),
+      ...store.gameReaders(),
       contests: { recheckReminders: async () => undefined },
       ...NO_PICKS_ON_EVENT,
     }), viaAdmin());

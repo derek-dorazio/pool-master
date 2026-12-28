@@ -28,7 +28,7 @@ import {
   PrismaSportEventRepository,
   PrismaSquadMembershipRepository,
 } from '../../../packages/core-api/src/adapters';
-import { createEventGamesReader } from '../../../packages/core-api/src/modules/events/wiring';
+import { createEventGamesReader, createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -94,6 +94,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     participants: new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     predictions,
     eventGames: createEventGamesReader(integrationAdapters(getAppPrisma())),
+    gameResults: createGameResultsReader(integrationAdapters(getAppPrisma())),
     slotStandings: integrationAdapters(getAppPrisma()).contestEntrySlotStandings,
   }), viaMemberRequest);
 }

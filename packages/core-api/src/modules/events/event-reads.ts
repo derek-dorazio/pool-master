@@ -11,7 +11,7 @@
 
 import type { SportEventRoundMatchRepository, SportEventRepository } from '@poolmaster/shared/db';
 import type { SportEvent, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import type { SetTier, SportEventTierService, TierSetChoice } from './sport-event-tier-service';
+import type { ContestSetChoice, SportEventTierService } from './sport-event-tier-service';
 
 /** `load`, read once per key: later calls for the key share the first call's answer. */
 export function readOncePerKey<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {
@@ -84,26 +84,24 @@ function readTogether<T>(
 }
 
 /**
- * A set's tiers (#2044), read once per event and set a contest picks from: the contests on an event
- * covering the same slots share one read. The memo key lists the slot definitions covered; it is
- * only ever compared, never read back.
+ * How many tiers a contest's set has and its salary cap (#2044), each read once per event and set a
+ * contest picks from: the contests on an event covering the same slots share one read. The memo key
+ * lists the slot definitions covered; it is only ever compared, never read back.
  */
 export function readTiersOnce(
-  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>,
-): Pick<SportEventTierService, 'listTiers' | 'salaryCaps'> {
-  const answers = new Map<string, Promise<SetTier[]>>();
+  tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>,
+): Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'> {
+  const counts = new Map<string, Promise<number>>();
   const caps = new Map<string, Promise<Map<string, number>>>();
   return {
-    listTiers: (sportEventId, choice) =>
-      remember(answers, `${sportEventId} ${tierSetKey(choice)}`, () => tiers.listTiers(sportEventId, choice)),
+    countTiersOfSet: (sportEventId, choice) =>
+      remember(counts, `${sportEventId} ${tierSetKey(choice)}`, () => tiers.countTiersOfSet(sportEventId, choice)),
     salaryCaps: (sportEventIds, choice) =>
       remember(caps, `${[...sportEventIds].sort().join(',')} ${tierSetKey(choice)}`, () => tiers.salaryCaps(sportEventIds, choice)),
   };
 }
 
-/** Which set a tier read asks for, as a memo key. */
-function tierSetKey(choice: TierSetChoice | undefined): string {
-  if (choice !== undefined && 'seasonSlotId' in choice) return `slot ${choice.seasonSlotId}`;
-  if (choice !== undefined && 'coveredSlotDefinitionIds' in choice) return `${choice.setKind} covering ${[...choice.coveredSlotDefinitionIds].sort().join(',')}`;
-  return 'tier-set slot';
+/** Which set a contest picks from, as a memo key. */
+function tierSetKey(choice: ContestSetChoice): string {
+  return `${choice.setKind} covering ${[...choice.coveredSlotDefinitionIds].sort().join(',')}`;
 }

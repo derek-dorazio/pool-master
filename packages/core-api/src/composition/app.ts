@@ -57,12 +57,11 @@ import { raiseParticipantEventVersionsJobHandler } from '../modules/events/parti
 import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
-import { HistoryService } from '../modules/history/service';
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { readPublicReadCacheTtlMs } from '../core/public-cache';
 import { ReadCache } from '../core/read-cache';
-import type { ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
@@ -75,7 +74,6 @@ import { ChampionshipYearSettleScheduler } from '../modules/championship/year-se
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
 import { CupCrowningService } from '../modules/cups/cup-crowning-service';
 import { ProviderRemapService } from '../modules/ingestion/remap/provider-remap-service';
-import { CupService } from '../modules/cups/service';
 import { createEventPageService } from '../modules/event-pages/wiring';
 import { ChampionshipCalendarService } from '../modules/championship/calendar-service';
 import { sportsModule } from '../modules/sports/routes';
@@ -120,7 +118,7 @@ import { writePlayerFieldRows } from '../modules/ingestion/persistence/player-fi
 // Ingestion module
 import { type ProviderRegistry, type IngestionCallbacks, type SportEventDetail, EventFeedSync, publishLiveScoreUpdate } from '../modules/ingestion/core';
 import { IngestionPersistence } from '../modules/ingestion/persistence/ingestion-persistence';
-import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices } from '../modules/events/wiring';
+import { createEventGamesReader, createEventLifecycleService, createGameResultsReader, createPlayerTierSetService, createSportEventServices } from '../modules/events/wiring';
 import { DomainEvents } from '../modules/domain-events';
 import { EventLifecycleScheduler } from '../modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from '../modules/selections/squares-auto-draw-scheduler';
@@ -182,8 +180,8 @@ import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
-import type { ContestEventListing } from '../modules/contest-management/event-list';
-import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
+import type { ContestEventList } from '../modules/contest-management/event-list';
+import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
@@ -219,7 +217,6 @@ import type { JobLock } from '../core/job-lock';
 import type { CdnInvalidator } from '../core/cdn-invalidator';
 import type { JobStarts } from '../core/job-start';
 import type { TaskRolePlan } from '../core/task-role';
-import type { EventFieldCache } from '../modules/events/event-field-cache';
 import type { EmailEventsModuleOptions } from '../modules/email/email-events-routes';
 import type { Adapters } from './adapters';
 import type { Owners } from './owners';
@@ -228,6 +225,8 @@ import {
   buildBackgroundJobQueue,
   buildContestEntryPickService,
   buildChampionshipService,
+  buildCupService,
+  buildHistoryService,
   buildDrawReceipts,
   buildEventSyncJobs,
   buildLockTimeService,
@@ -283,12 +282,11 @@ export interface AppEdges {
   /** How email delivery events from SNS are verified, which topic they come from and how a subscription is confirmed. */
   readonly emailEvents: Pick<EmailEventsModuleOptions, 'verifier' | 'topicArn' | 'confirmSubscription'>;
   /** The caches the adapters were built with, shared with the services and routes that forget them. */
-  readonly eventFieldCache: EventFieldCache;
   readonly leagueMembershipCache: LeagueMembershipCache;
 }
 
 export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Owners, edges: AppEdges) {
-  const { prisma, now, eventFieldCache, leagueMembershipCache } = edges;
+  const { prisma, now, leagueMembershipCache } = edges;
   // What a module factory that reads ports by name is handed (#3975).
   const ports = modulePorts(adapters, owners);
   // How many teams a league's weekly poll ranks: one reader, joined from two owners' answers (#3975).
@@ -488,28 +486,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
   const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
-  const cupService = new CupService({
-    now: now,
-    cups: adapters.cups,
-    crownedCups: ports.crownedCups,
-    leagues: adapters.leagues,
-    pointsProfiles: ports.pointsProfiles,
-    liveContests: contestService,
-    squads: adapters.squads,
-    sportLeagues: adapters.sportLeagues,
-    logger: app.log,
-  });
+  const cupService = buildCupService(ports, { now, liveContests: contestService, logger: app.log });
   // A league's past (#837), for its routes and the year's review.
-  const historyService = new HistoryService({
-    finishes: adapters.championships,
-    squads: adapters.squads,
-    leagues: adapters.leagues,
-    championship: championshipService,
-    cups: cupService,
-    closedYears: ports.closedYears,
-    now: now,
-    logger: app.log,
-  });
+  const historyService = buildHistoryService(ports, { championship: championshipService, cups: cupService, now, logger: app.log });
   // A closed year's review goes out by itself (#2666), on its own job.
   const yearReviews = new YearReviewService({
     history: historyService,
@@ -544,9 +523,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Admin saves, and the clear job of a change an event page shows (#3884), clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
+  const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
-  const ingestionPersistence = new IngestionPersistence(ports, domainEvents, now, app.log, eventFieldCache, syncFindings);
+  const ingestionPersistence = new IngestionPersistence(ports, domainEvents, now, app.log, syncFindings);
   const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, scopeLocks: ports.scopeLocks, years: ports.championshipYears, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
   const eventLifecycleScheduler = new EventLifecycleScheduler({
@@ -808,7 +787,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
         findings: syncFindings,
         logger: app.log,
         scoringFamilyForEvent,
-        fieldCache: eventFieldCache,
         derivations: eventDerivations,
       });
     },
@@ -1150,7 +1128,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     tiers,
     contestOpened: contestNotices,
     // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
-    eventLists: new ReadCache<ContestEventListing[]>(publicReadTtlMs),
+    eventLists: new ReadCache<ContestEventList>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1189,10 +1167,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
+  // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
+  // league save clears it, since it lists only switched-on leagues.
+  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,
-    contestConfigTemplateListCache: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs),
+    contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(publicReadTtlMs), catalog: contestTypesCatalogCache },
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, leaguePollSizes, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
@@ -1200,7 +1181,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
-    eventFieldCache,
     sportEventServices,
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(ports, {
@@ -1225,8 +1205,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,
-    eventFieldCache,
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
+    contestTypesCatalogCache,
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
     sportLeaguePageService,
@@ -1246,7 +1226,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<EventPageView[]>(publicReadTtlMs), pages: new ReadCache<EventPageReadView>(publicReadTtlMs) } });
-  app.register(participantsModule, { prefix: '/api/v1/participants', participantService, eventFieldCache });
+  app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
@@ -1272,7 +1252,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       overrides: ports.adminOverrides,
       places: ports.adminOverridePlaces,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

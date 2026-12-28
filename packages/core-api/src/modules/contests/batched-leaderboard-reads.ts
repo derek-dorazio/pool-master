@@ -65,7 +65,11 @@ function batchedByEntriesAndSlots<Row>(
 /** `deps` with every per-contest leaderboard read batched across the contests read together. */
 export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestServiceDeps {
   const contests = batchedByIds((ids) => deps.contests.findWithDrawByIds(ids), (contest) => contest.id);
-  const configurations = batchedByIds((contestIds) => deps.configurations.findByContests(contestIds), (configuration) => configuration.contestId);
+  // Each board type scores by its own part of the configuration, so each part is its own batch.
+  const scoringSetups = batchedByIds(async (contestIds) => [...await deps.configurations.findScoringSetupByContests(contestIds)], ([contestId]) => contestId);
+  const rosterScoring = batchedByIds(async (contestIds) => [...await deps.configurations.findRosterScoringByContests(contestIds)], ([contestId]) => contestId);
+  const bracketScoring = batchedByIds(async (contestIds) => [...await deps.configurations.findBracketScoringByContests(contestIds)], ([contestId]) => contestId);
+  const rules = batchedByIds(async (contestIds) => [...await deps.configurations.findRulesByContests(contestIds)], ([contestId]) => contestId);
   const slotStandings = batchedByKey((contestIds) => deps.slotStandings.findByContests(contestIds), (standing) => standing.contestId);
   const settledGameSlots = batchedByKey((contestIds) => deps.slotStandings.findSettledGameSlots(contestIds), (slot) => slot.contestId);
   const settledSurvivorWeeks = batchedByKey((entryIds) => deps.slotStandings.findSettledSurvivorWeeks(entryIds), (week) => week.contestEntryId);
@@ -89,7 +93,13 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   return {
     ...deps,
     contests: withReads(deps.contests, { findWithDrawById: async (id) => (await contests.load([id])).at(0) ?? null }),
-    configurations: withReads(deps.configurations, { findByContest: async (contestId) => (await configurations.load([contestId])).at(0) ?? null }),
+    configurations: withReads(deps.configurations, {
+      findScoringSetupByContest: async (contestId) => (await scoringSetups.load([contestId])).at(0)?.[1] ?? null,
+      findRosterScoringByContest: async (contestId) => (await rosterScoring.load([contestId])).at(0)?.[1] ?? null,
+      findBracketScoringByContest: async (contestId) => (await bracketScoring.load([contestId])).at(0)?.[1] ?? null,
+      // A survivor board works its season out by the rules alone.
+      findRulesByContest: async (contestId) => (await rules.load([contestId])).at(0)?.[1] ?? null,
+    }),
     slotStandings: withReads(deps.slotStandings, {
       findByContest: (contestId) => slotStandings.load(contestId),
       findSettledGameSlots: (contestIds) => loadEach(settledGameSlots, contestIds),

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminOverrideResponse, ProviderSyncFindingDto } from '@/lib/api';
 import { dateTimeLocalValueToIso } from '@/features/shared/ui';
+import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminMapFindingParticipantPage } from './root-admin-map-finding-participant-page';
 import { RootAdminSyncFindingsPage } from './root-admin-sync-findings-page';
@@ -224,7 +225,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('enters a missing kickoff from its finding\'s row for the Game the API names, with a note, and reads the findings again', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [KICKOFF_MISSING] } });
-    mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
+    mocks.enterGameKickoff.mockResolvedValue({ data: { match: homeAwayMatchFixture() } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-8-action-ENTER_KICKOFF'));

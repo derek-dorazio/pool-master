@@ -5,9 +5,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ChampionshipRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, type ContestSquadFinish } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, TemplateCoverageMode, type ContestSquadFinish } from '@poolmaster/shared/domain';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
 import { anySeason } from '../../support/contest-rows';
+import { writeSquadFinishes } from '../../support/settled-standings';
+import { templateRulesConfigurationId } from '../../support/rules-configuration';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { buildHistoryContest, InMemoryChampionship } from '../../support/in-memory-championship';
 import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -24,6 +27,8 @@ interface ContestSeed {
   /** Its name, for a case that orders by it; one of its own when left out. */
   name?: string;
   inOtherLeague?: boolean;
+  /** Each squad's place in it, for a contest that is a run of a perpetual trophy; one that earns none when left out. */
+  trophyPlaces?: ReadonlyArray<readonly [squadId: string, place: number]>;
 }
 
 interface ChampionshipWorld {
@@ -69,8 +74,14 @@ async function postgresWorld(): Promise<ChampionshipWorld> {
           endsAt: seed.endsAt === undefined ? at(`${String(seed.championshipYear)}-06-01`) : seed.endsAt,
           settledAt: seed.settledAt ?? null,
         },
-        select: { id: true },
+        select: { id: true, leagueId: true },
       });
+      if (seed.trophyPlaces) {
+        // A contest over more than one slot is a run of its setup's trophy whatever slots it covers.
+        const { id: templateId } = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED, coverageMode: { not: TemplateCoverageMode.ONE_SLOT } }, orderBy: { id: 'asc' }, select: { id: true } });
+        await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
+        await writeSquadFinishes(prisma, contest.id, seed.trophyPlaces.map(([squadId, place]) => ({ leagueId: contest.leagueId, championshipYear: seed.championshipYear, contestId: contest.id, squadId, place, tiedCount: 1, rankedEntryCount: 3 })));
+      }
       return contest.id;
     },
     squad: async () => (await prisma.squad.create({ data: { leagueId, name: `Contract Squad ${randomUUID().slice(0, 8)}`, createdBy: commissionerId }, select: { id: true } })).id,
@@ -102,7 +113,7 @@ function inMemoryWorld(): ChampionshipWorld {
         championship.historyContests.push({
           leagueId: league,
           status: seed.status ?? ContestStatus.COMPLETED,
-          contest: buildHistoryContest(id, seed.championshipYear, [], { completedAt, ...(seed.settledAt && { settledAt: seed.settledAt }) }),
+          contest: buildHistoryContest(id, seed.championshipYear, seed.trophyPlaces ?? [], { completedAt, ...(seed.settledAt && { settledAt: seed.settledAt }), ...(!seed.trophyPlaces && { trophy: null }) }),
         });
       }
       if (seed.settledAt) championship.contestSettledAt.set(id, seed.settledAt);
@@ -194,20 +205,6 @@ describeRepositoryContract<ChampionshipWorld>(
         await w.championship.replaceContestFinishes(lastYear, [finish(w, lastYear, squad, 1, 2025)]);
         expect((await w.championship.findByLeagueYear(w.leagueId, 2026)).map((row) => row.contestId)).toEqual([thisYear]);
         expect(await w.championship.findByLeagueYear(w.otherLeagueId, 2026)).toEqual([]);
-      });
-    });
-
-    describe('ChampionshipRepository.findSquadPlaces', () => {
-      it('answers the squad\'s places in the league outside the closed years named, not another squad\'s', async () => {
-        const w = world();
-        const contest = await w.contest({ championshipYear: 2026, settledAt: at('2026-04-01') });
-        const [eagles, birdies] = [await w.squad(), await w.squad()];
-        await w.championship.replaceContestFinishes(contest, [finish(w, contest, eagles, 1), finish(w, contest, birdies, 2)]);
-        const lastYear = await w.contest({ championshipYear: 2025, settledAt: at('2025-04-01') });
-        await w.championship.replaceContestFinishes(lastYear, [finish(w, lastYear, birdies, 3, 2025)]);
-        expect(await w.championship.findSquadPlaces(w.leagueId, birdies, [2025])).toEqual([2]);
-        expect((await w.championship.findSquadPlaces(w.leagueId, birdies, [])).sort((left, right) => left - right)).toEqual([2, 3]);
-        expect(await w.championship.findSquadPlaces(w.otherLeagueId, birdies, [])).toEqual([]);
       });
     });
 
@@ -366,6 +363,24 @@ describeRepositoryContract<ChampionshipWorld>(
         await w.contest({ championshipYear: 2026, settledAt: at('2026-05-01'), inOtherLeague: true });
         expect((await w.championship.findOpenHistoryContests(w.leagueId, [2024])).map((contest) => [contest.id, contest.contestId, contest.season.championshipYear])).toEqual([[early, early, 2025], [late, late, 2026]]);
         expect((await w.championship.findOpenHistoryContests(w.leagueId, [])).map((contest) => contest.id)).toEqual([closed, early, late]);
+      });
+    });
+
+    describe('ChampionshipRepository.findOpenTrophyRuns', () => {
+      it('answers each trophy\'s runs in the order they settled with its 1st places alone, one nobody placed in still there, and none of a closed year, a live contest, one that earns no trophy or another league', async () => {
+        const w = world();
+        const [ann, bo] = [await w.squad(), await w.squad()].sort() as [string, string];
+        const shared = await w.contest({ championshipYear: 2026, settledAt: at('2026-08-01'), trophyPlaces: [[bo, 1], [ann, 1]] });
+        const won = await w.contest({ championshipYear: 2025, settledAt: at('2025-04-01'), trophyPlaces: [[ann, 1], [bo, 2]] });
+        const unplaced = await w.contest({ championshipYear: 2026, settledAt: at('2026-05-01'), trophyPlaces: [] });
+        const closed = await w.contest({ championshipYear: 2024, settledAt: at('2024-04-01'), trophyPlaces: [[bo, 1]] });
+        await w.contest({ championshipYear: 2026, settledAt: at('2026-03-01') });
+        await w.contest({ championshipYear: 2026, status: ContestStatus.ACTIVE, endsAt: null, trophyPlaces: [] });
+        await w.contest({ championshipYear: 2026, settledAt: at('2026-06-01'), inOtherLeague: true, trophyPlaces: [] });
+        const runs = async (closedYears: number[]) => (await w.championship.findOpenTrophyRuns(w.leagueId, closedYears)).map((run) => [run.id, run.season.championshipYear, run.winnerSquadIds]);
+
+        expect(await runs([2024])).toEqual([[won, 2025, [ann]], [unplaced, 2026, []], [shared, 2026, [ann, bo]]]);
+        expect((await runs([])).at(0)).toEqual([closed, 2024, [bo]]);
       });
     });
   },

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { apiMockResult, bindApiMocks } from '@/test/msw-api';
+import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
@@ -14,7 +14,7 @@ import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
-import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
+import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture } from '../test/contest-admin-fixtures';
 
 /** Every sport the API offers, as the sport league list's `sports` answers them. */
 const EVERY_SPORT = Object.values(Sport);
@@ -102,21 +102,20 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getLeaguePlanUsage: getLeaguePlanUsageMock,
   getSportLeague: getSportLeagueMock,
-  listContestConfigTemplates: listContestConfigTemplatesMock,
+  listContestConfigTemplateChoices: listContestConfigTemplatesMock,
   listContestOfferings: listContestOfferingsMock,
   listEventFieldTeams: listEventFieldTeamsMock,
   listEventRounds: listEventRoundsMock,
   listEventSquaresGames: listEventSquaresGamesMock,
-  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
 });
 
 beforeEach(() => {
   // The event the page is on (#3960), as the event read answers it for the events served.
-  getEventMock.mockImplementation((asked: unknown) => eventServedFrom({ asked, listEvents: listEventsMock.getMockImplementation(), sports: EVERY_SPORT }));
+  getEventMock.mockImplementation((asked: unknown) => eventServedFrom({ asked, eventSource: listEventsMock.getMockImplementation(), sports: EVERY_SPORT }));
   // The league's offerings on it (#2020), as the API answers them for the events and templates served.
   listContestOfferingsMock.mockImplementation((asked: unknown) => offeringsServedFrom({
     asked,
-    listEvents: listEventsMock.getMockImplementation(),
+    eventSource: listEventsMock.getMockImplementation(),
     listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
     sports: EVERY_SPORT,
   }));
@@ -1362,7 +1361,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     // The offerings are worked out from the templates up front, as the API answers them at once.
     listContestOfferingsMock.mockResolvedValue(await offeringsServedFrom({
       asked: { query: { sportEventId: 'event-1' } },
-      listEvents: listEventsMock.getMockImplementation(),
+      eventSource: listEventsMock.getMockImplementation(),
       listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
       sports: EVERY_SPORT,
     }));
@@ -1718,7 +1717,8 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       ? Promise.resolve({ data: { templates: [NFL_SQUARES_TEMPLATE] } })
       : golfTemplates?.(options) ?? Promise.resolve({ data: { templates: [] } })));
     // The API's squares Game choices (#2050), the Super Bowl's first and the default; a played game is not one.
-    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, match });
+    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber,
+      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sideResults.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
     listEventSquaresGamesMock.mockResolvedValue({
       data: {
         games: [

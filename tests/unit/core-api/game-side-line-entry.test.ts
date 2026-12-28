@@ -6,6 +6,7 @@ import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SideLineWrite } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { expectDefined } from '../../support/expect-defined';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
@@ -57,7 +58,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   refusal?: Error;
 } = {}) {
   const written = bracketWith({ firstPeriod: 3, score: 17 });
-  const saveSideLine = jest.fn(async () => written);
+  const saveSideLine = jest.fn(async () => { stored = written; });
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
   // Each lock taken, and how many values the entry had read when it was: an entry reads under the lock (#3501).
@@ -83,19 +84,22 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     ? recording
     : { consequences: { ...recording.consequences, beforeWrite: async () => { throw refusal; } } };
   const bracketBefore = completed ? completeMatchOne(bracketWith(before)) : bracketWith(before);
+  // The event's games as stored: the line's write leaves `written`.
+  let stored = bracketBefore;
   const lineEntry = new GameSideLineEntry({
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }) },
     results: { saveSideLine },
-    matches: { findBySportEvent: async () => bracketBefore },
+    gameResults: gameReadersOver(inMemoryMatchReads(async () => stored)).gameResults,
     games: { findSideResultId },
     overrides,
     entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });
-  const gameId = expectDefined(gameNumbered(expectDefined(written.find((match) => match.matchNumber === 1 && match.roundNumber === 1), 'match 1'), 1), 'game 1').id;
+  const writtenMatch = expectDefined(written.find((match) => match.matchNumber === 1 && match.roundNumber === 1), 'match 1');
+  const gameId = expectDefined(gameNumbered(writtenMatch, 1), 'game 1').id;
   const enter = (line: SideLineWrite, admin: { userId: string; note: string | null } = ADMIN, game = gameId) => lineEntry.enter(EVENT_ID, game, SIDE, line, admin);
-  return { enter, written, saveSideLine, findSideResultId, opened, closed, gameId, locked, asked: recording.asked, bracketBefore };
+  return { enter, writtenMatch, saveSideLine, findSideResultId, opened, closed, gameId, locked, asked: recording.asked, bracketBefore };
 }
 
 const subjectOf = (fact: AdminOverrideFact) => ({ fact, subjectId: 'side-result-1' });
@@ -136,9 +140,9 @@ describe('GameSideLineEntry', () => {
   });
 
   it('saves a synced side\'s periods and final in one request and opens two FILLs on its result, one per fact, with the one note, the admin and the moment', async () => {
-    const { enter, written, saveSideLine, opened, closed, gameId } = entry();
+    const { enter, writtenMatch, saveSideLine, opened, closed, gameId } = entry();
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ matches: written, entry: NOTHING_SETTLED });
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: writtenMatch, entry: NOTHING_SETTLED });
 
     expect(saveSideLine).toHaveBeenCalledTimes(1);
     expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'ADMIN', ...ADMIN });
@@ -184,13 +188,13 @@ describe('GameSideLineEntry', () => {
     expect(saveSideLine).not.toHaveBeenCalled();
   });
 
-  it('asks the settled-slot step about the change each value sent makes to a completed Game, before it writes, and answers what it did with the bracket (#3284)', async () => {
-    const { enter, written, asked, gameId, bracketBefore } = entry({ completed: true, consequence: RESETTLE });
+  it('asks the settled-slot step about the change each value sent makes to a completed Game, before it writes, and answers what it did with the match changed (#3284)', async () => {
+    const { enter, writtenMatch, asked, bracketBefore } = entry({ completed: true, consequence: RESETTLE });
     const match = expectDefined(bracketBefore.find((each) => each.matchNumber === 1 && each.roundNumber === 1), 'match 1');
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ matches: written, entry: RESETTLE });
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: writtenMatch, entry: RESETTLE });
 
-    expect(asked).toEqual([[sidePeriodScoresChangeOf(match, gameId), sideFinalChangeOf(match, gameId)]]);
+    expect(asked).toEqual([[sidePeriodScoresChangeOf(match, expectDefined(gameNumbered(match, 1))), sideFinalChangeOf(match, expectDefined(gameNumbered(match, 1)))]]);
   });
 
   it('refuses a synced line the settled-slot step refuses (a closed championship year), saving nothing and opening no override', async () => {

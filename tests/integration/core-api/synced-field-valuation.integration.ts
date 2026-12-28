@@ -9,7 +9,6 @@ import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, createTestUser, integrationParticipantService, integrationEventDerivations, integrationPlayerFieldRows, integrationOwners } from '../helpers';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
-import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -141,15 +140,15 @@ describe('Synced field valuation (#1822)', () => {
     expect(tierOfRow(await valuationsOf(event.id))).toEqual(tierOfRow(made));
   });
 
-  it('shows another task the hand placement gone once a re-sync agrees with it and closes it, since the close moves the event\'s field version (#3688)', async () => {
+  it('shows the hand placement gone once a re-sync agrees with it and closes it (#3688)', async () => {
     const { event, ref } = await syncedEvent(4);
     const service = valuationService();
     await service.value(ref.sportEventId);
     const row = expectDefined((await valuationsOf(event.id))[0]);
     // A tier held by hand where the calculation places it anyway.
     const held = await getPrisma().adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: row.id }, select: { id: true } });
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const handTier = async () => (await otherTask.adminField(event.id)).find((each) => each.entry.id === row.sportEventParticipantId)?.handValues.tierOverrideId;
+    const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
+    const handTier = async () => (await fieldService.adminField(event.id)).find((each) => each.entry.id === row.sportEventParticipantId)?.handValues.tierOverrideId;
 
     expect(await handTier()).toBe(held.id);
     await service.value(ref.sportEventId);
@@ -294,7 +293,7 @@ describe('a synced field valuation and another writer of the event at once (#350
     expect(jobWaited).toBe(true);
     expect(saveWaited).toBe(true);
     await expect(valued).resolves.toMatchObject({ outcome: 'VALUED' });
-    await expect(saved).resolves.toBeDefined();
+    await expect(saved).resolves.toBeUndefined();
   });
 
   it.each([

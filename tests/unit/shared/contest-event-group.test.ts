@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { ContestEventGroup, ContestOpening, contestEventGroup } from '@poolmaster/shared/domain';
+import { ContestEventGroup, ContestOpening, contestEventGroup, isLaterContestEvent } from '@poolmaster/shared/domain';
 
 const NOW = new Date('2026-12-26T12:00:00.000Z');
 const DAY = 86_400_000;
@@ -22,5 +22,14 @@ describe('contestEventGroup', () => {
   it('lists an event every setup of which is closed, or that no setup is offered on, nowhere', () => {
     expect(contestEventGroup([ContestOpening.CLOSED], inDays(1), NOW)).toBeNull();
     expect(contestEventGroup([], inDays(1), NOW)).toBeNull();
+  });
+});
+
+describe('isLaterContestEvent', () => {
+  it('counts an event as later only when a setup waits on it, none opens, and it starts past the window', () => {
+    expect(isLaterContestEvent([ContestOpening.NOT_YET], inDays(29), NOW)).toBe(true);
+    expect(isLaterContestEvent([ContestOpening.NOT_YET], inDays(28), NOW)).toBe(false);
+    expect(isLaterContestEvent([ContestOpening.NOT_YET, ContestOpening.OPEN], inDays(90), NOW)).toBe(false);
+    expect(isLaterContestEvent([ContestOpening.CLOSED], inDays(90), NOW)).toBe(false);
   });
 });

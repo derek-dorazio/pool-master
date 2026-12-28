@@ -11,7 +11,7 @@
  */
 import { handFactSourceOf } from './admin-entry-source';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -19,6 +19,7 @@ import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../a
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService, type SideLineWrite } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
+import type { GameResultsReads } from './game-results-reader';
 
 const PERIOD_SCORES = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 const SIDE_SCORE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
@@ -26,8 +27,8 @@ const SIDE_SCORE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCOR
 export interface GameSideLineEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<MatchResultService, 'saveSideLine'>;
-  /** The bracket as it stands before the entry: what the side's values were. */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The Game before the entry, which says what the side's values were, and the match the entry changed, which it answers. */
+  gameResults: Pick<GameResultsReads, 'gameResult' | 'matchResults'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findSideResultId'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
@@ -50,17 +51,17 @@ export class GameSideLineEntry {
    * sent is the one the side holds. 404 EVENT_NOT_FOUND for no such event; 404
    * BRACKET_MATCH_NOT_FOUND for no such Game; 400 BAD_REQUEST for a line that sends neither value;
    * 409 CHAMPIONSHIP_YEAR_CLOSED once the event's championship year is closing or settled
-   * (`AdminOverrideEntries.lockFor`). Returns the bracket, and what the entry did to a settled slot
+   * (`AdminOverrideEntries.lockFor`). Returns the match the entry changed, and what the entry did to a settled slot
    * (null where it reached none).
    */
-  async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatchResults[]; entry: SettledResultEntryConsequence }> {
+  async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ match: SportEventRoundMatchResults; entry: SettledResultEntryConsequence }> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
     // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
-    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.games.some((candidate) => candidate.id === gameId));
-    const game = match?.games.find((each) => each.id === gameId);
-    if (match === undefined || game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    const found = await this.deps.gameResults.gameResult(gameId);
+    if (found === null || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    const { match, game } = found;
     // A side with no result row yet holds no value and no override: the line's write makes the row.
     const sideResultBefore = await this.deps.games.findSideResultId(gameId, sideNumber);
     const standingOf = (fact: AdminOverrideFact) => (sideResultBefore === null ? Promise.resolve(null) : this.deps.overrides.standingOverride({ fact, subjectId: sideResultBefore }));
@@ -75,12 +76,12 @@ export class GameSideLineEntry {
 
     // What the line's change leaves settled behind, by the writer's own rule for each value it sends.
     const changes = [
-      ...(line.periodScores === undefined ? [] : [sidePeriodScoresChangeOf(match, gameId)]),
-      ...(line.final === undefined ? [] : [sideFinalChangeOf(match, gameId)]),
+      ...(line.periodScores === undefined ? [] : [sidePeriodScoresChangeOf(match, game)]),
+      ...(line.final === undefined ? [] : [sideFinalChangeOf(match, game)]),
     ].filter((change) => change !== null);
     const prepared = await this.deps.consequences.beforeWrite(changes);
 
-    const matches = await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
+    await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
     const sideResult = sideResultBefore ?? await this.deps.games.findSideResultId(gameId, sideNumber);
     // The line's write refused a side the Game does not have and made the side's result row, so a side without one is a broken write, not a request to refuse.
     if (sideResult === null) throw new Error(`Game ${gameId} has no result row for side ${String(sideNumber)} after its line was saved.`);
@@ -92,7 +93,8 @@ export class GameSideLineEntry {
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, facts: decided.map((each) => each.fact) }, 'A root admin entered a side\'s line on a synced Game; the feed leaves those values to the admin');
     // The admin's entry is their decision on a feed correction the window refused (#3798).
     await this.deps.consequences.resolveFeedCorrection(sportEventId, match.id);
-    return { matches, entry: await this.deps.consequences.afterWrite(prepared) };
+    const entry = await this.deps.consequences.afterWrite(prepared);
+    return { match: await this.deps.gameResults.matchResults(match.id), entry };
   }
 }
 

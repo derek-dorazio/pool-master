@@ -25,6 +25,7 @@ import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/
 import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
+import { createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { asWriteRouteCalls, asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf, integrationOwners } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
@@ -1475,7 +1476,7 @@ describe('period scores from the feed (#2476)', () => {
         entries: new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)),
         memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
         squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
-        matches: new PrismaSportEventRoundMatchRepository(prisma),
+        gameResults: createGameResultsReader(integrationAdapters(prisma)),
         field: new PrismaSportEventParticipantRepository(prisma),
         participants: new PrismaSportLeagueParticipantRepository(prisma, rowLocksOver(prisma)),
         squares: new PrismaSquaresRepository(prisma, rowLocksOver(prisma)),

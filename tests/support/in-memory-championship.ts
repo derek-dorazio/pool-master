@@ -5,7 +5,7 @@
  * Its reads pass the same contract cases as the Prisma adapter (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, TrophyRun } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
@@ -52,12 +52,6 @@ export class InMemoryChampionship implements ChampionshipRepository {
 
   async findOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<SettledContestSquadFinish[]> {
     return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && !closedYears.includes(finish.championshipYear)));
-  }
-
-  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
-    return this.finishes
-      .filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId && !closedYears.includes(finish.championshipYear))
-      .map((finish) => finish.place);
   }
 
   /** Every cup contest the test names, whatever year is asked: which contests a cup counts is the database's question. */
@@ -137,6 +131,15 @@ export class InMemoryChampionship implements ChampionshipRepository {
       .map((row) => row.contest)
       .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || compareIds(left.id, right.id));
   }
+
+  async findOpenTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
+    return (await this.findOpenHistoryContests(leagueId, closedYears)).flatMap(trophyRunOf);
+  }
+}
+
+/** A history contest as a run of its trophy, with who won it; none when it earns no trophy. */
+export function trophyRunOf({ contestId: _contestId, previousSeasonId: _previousSeasonId, rankedEntryCount: _rankedEntryCount, finishes, trophy, ...run }: HistoryContest): TrophyRun[] {
+  return trophy === null ? [] : [{ ...run, trophy, winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId).sort(compareIds) }];
 }
 
 /** Went final at or after `since`: its end, or for a contest with no end the time it settled, as the adapter dates it. */
