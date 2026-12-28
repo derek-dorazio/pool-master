@@ -95,7 +95,7 @@ function build(options: {
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfProviderExceptValues: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
-    playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
+    playersHeldForMapping: jest.fn(async (input: { sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }) => new Set(input.providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
   const collectAll = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
