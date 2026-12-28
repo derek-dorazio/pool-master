@@ -1510,6 +1510,12 @@ export class InMemorySportEvents {
           .map((mapping) => ({ gameId: mapping.sportEventRoundMatchGameId, externalId: mapping.externalId }))
           .sort((left, right) => left.gameId.localeCompare(right.gameId));
       },
+      findGameIdsByProviderExternalIds: async (sportEventId, providerCode, externalIds) => {
+        const games = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
+        return this.gameMappings.filter((mapping) => mapping.providerCode === providerCode && externalIds.includes(mapping.externalId) && games.has(mapping.sportEventRoundMatchGameId))
+          .map((mapping) => ({ gameId: mapping.sportEventRoundMatchGameId, externalId: mapping.externalId }))
+          .sort((left, right) => left.gameId.localeCompare(right.gameId));
+      },
       findProviderIdsHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
         const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
         const elsewhere = new Set(this.gameRows.filter((game) => game.sportEventId !== sportEventId && leagueOf(game.sportEventId) === leagueOf(sportEventId)).map((game) => game.id));

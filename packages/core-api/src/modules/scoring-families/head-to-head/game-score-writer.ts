@@ -107,7 +107,7 @@ import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 export interface GameScoreWriterDeps {
   providerCode: ProviderCode;
   matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent' | 'applyStatuses'>;
-  games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findProviderIdsBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResults' | 'writeFedGameStatuses'>;
@@ -659,8 +659,8 @@ function sideScoreDiffers(stored: Pick<SportEventRoundMatchGame, 'sideResults'>,
  * feed maps to one of the event's Games, by each side's score and each side's periods of play,
  * through the same comparisons the writer decides by (`sideScoreDiffers`, `sidePeriodsDiffer`). It
  * writes nothing. A game the feed maps to no Game of the event, or whose teams are not its match's,
- * is not counted: the writer would not write it either. Four statements at most: the event's
- * Games' ids at the provider and the Games the finals map to, then their matches' sides and the feed's teams.
+ * is not counted: the writer would not write it either. Four statements at most: the ids
+ * of the Games the finals name and those Games' results, then their matches' sides and the feed's teams.
  */
 export async function countGameResultsDiffering(
   deps: Pick<GameScoreWriterDeps, 'providerCode' | 'matches' | 'games' | 'eventParticipants' | 'mappings'>,
@@ -670,7 +670,7 @@ export async function countGameResultsDiffering(
   const finals = games.filter((game) => game.state === ProviderGameState.FINAL);
   if (finals.length === 0) return 0;
   const feedByExternalId = new Map(finals.map((feed) => [feed.providerGameId, feed] as const));
-  const feedByGameId = new Map((await deps.games.findProviderIdsBySportEvent(event.id, deps.providerCode)).flatMap(({ gameId, externalId }) => {
+  const feedByGameId = new Map((await deps.games.findGameIdsByProviderExternalIds(event.id, deps.providerCode, [...feedByExternalId.keys()])).flatMap(({ gameId, externalId }) => {
     const feed = feedByExternalId.get(externalId);
     return feed === undefined ? [] : [[gameId, feed] as const];
   }));

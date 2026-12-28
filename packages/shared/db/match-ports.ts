@@ -682,6 +682,16 @@ export interface SportEventRoundMatchGameRepository {
    */
   findProviderIdsBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<GameProviderId[]>;
   /**
+   * The event's Games that hold one of these provider game ids, each with its id there, by Game
+   * (#4052): at the mapping of the event's league its syncs read, and no other column of a Game. An
+   * id no Game of the event holds is left out. Called by a refused batch's count of the results that
+   * differ, which has the feed's ids in hand. One statement however many ids.
+   *
+   * Don't use for: every Game's id (use `findProviderIdsBySportEvent`); a Game with its scores (use
+   * `findByProviderExternalIds`); an id another event's Game holds (use `findProviderIdsHeldElsewhere`).
+   */
+  findGameIdsByProviderExternalIds(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<GameProviderId[]>;
+  /**
    * Which of these provider game ids a Game of another event in the same league holds (#4035), at the
    * mapping of the event's league its syncs read, each once in id order: a game the feed moved here
    * from another event. The ids are ones no Game of this event holds. For the feed's placement,

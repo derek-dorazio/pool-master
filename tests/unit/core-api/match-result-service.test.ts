@@ -978,6 +978,14 @@ describe('MatchResultService.enterGameStatus', () => {
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
   });
 
+  it('refuses (404 BRACKET_MATCH_NOT_FOUND) a status written back to a Game the event does not hold, and changes none of its games', async () => {
+    const { store, event } = await week();
+    const results = resultService({ ...NO_SETTLED_SLOTS, games: NO_GAME_SCORE_WRITES, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: gameSettlement().domainEvents, now: () => AS_OF });
+
+    await expect(results.writeGameStatus(event.id, 'no-such-game', MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    expect((await store.matchRepo().findBySportEvent(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
+  });
+
   it('takes a root admin\'s game status on a completed event past its correction window, which bounds only the feed (#3798)', async () => {
     const { service, event } = await week();
     event.status = SportEventStatus.COMPLETED;

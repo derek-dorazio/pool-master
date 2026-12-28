@@ -235,6 +235,21 @@ describe('PrismaSportEventRoundMatchGameRepository provider ids', () => {
     expect(expectDefined(statements[0]).sql).not.toContain('side_result');
   });
 
+  it('reads only the Games that hold the asked ids, in one statement for one id or all of them, naming no score', async () => {
+    const { eventIds, gameIds } = await seedWeeks(1);
+    const sportEventId = expectDefined(eventIds[0]);
+    await mapGames(sportEventId, gameIds);
+    const [asked] = gameIds;
+
+    const one = await recordStatements(() => games().findGameIdsByProviderExternalIds(sportEventId, ProviderCode.BALLDONTLIE, [`feed-${asked}`]));
+    const all = await recordStatements(() => games().findGameIdsByProviderExternalIds(sportEventId, ProviderCode.BALLDONTLIE, gameIds.map((gameId) => `feed-${gameId}`)));
+
+    expect(one.result).toEqual([{ gameId: asked, externalId: `feed-${asked}` }]);
+    expect(all.result).toHaveLength(gameIds.length);
+    expect([one.statements.length, all.statements.length]).toEqual([1, 1]);
+    expect(expectDefined(one.statements[0]).sql).not.toContain('side_result');
+  });
+
   it('asks which of twenty ids another event holds in the same one statement as for two', async () => {
     const { eventIds, gameIds } = await seedWeeks(10);
     const asking = expectDefined(eventIds[0]);
