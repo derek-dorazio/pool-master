@@ -156,15 +156,15 @@ describe('pick\'em engine — resolvePicks, scorePicks and the tiebreaker', () =
   });
 
   it('scores a week by its pool\'s mode and pick\'em settings, and cannot score one whose rules are not pick\'em rules', () => {
-    expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: PICK_EM_SCORING }))
+    expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: PICK_EM_SCORING, spreadResults: new Map() }))
       .toMatchObject({ points: 0, maxPossiblePoints: 0 });
-    expect(pickEmPredictionEngine.scorePicks({ configuration: undefined, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: PICK_EM_SCORING })).toBeNull();
+    expect(pickEmPredictionEngine.scorePicks({ configuration: undefined, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: PICK_EM_SCORING, spreadResults: new Map() })).toBeNull();
   });
 
   it('refuses to score pick\'em rules whose scoring has no pick\'em settings, rather than scoring nothing', () => {
-    expect(() => pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null }))
+    expect(() => pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null, spreadResults: new Map() }))
       .toThrow('with no pick\'em settings');
-    expect(() => pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: CORRECT_PICK_SCORING }))
+    expect(() => pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: CORRECT_PICK_SCORING, spreadResults: new Map() }))
       .toThrow('scores by CORRECT_PICK with no pick\'em settings');
   });
 
@@ -231,7 +231,7 @@ describe('bracket engine', () => {
 
   it('scores the picks with the contest\'s knockout round values', () => {
     const played = withResults(eightTeamBracket(), new Map([[1, { winner: MatchSide.HOME }], [2, { winner: MatchSide.AWAY }]]));
-    const score = expectDefined(bracketPredictionEngine.scorePicks({ configuration: undefined, games: played, predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: KNOCKOUT }));
+    const score = expectDefined(bracketPredictionEngine.scorePicks({ configuration: undefined, games: played, predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: KNOCKOUT, spreadResults: new Map() }));
 
     expect(score.picks.get('m1')).toEqual({ outcome: PickOutcome.CORRECT, points: 1 });
     expect(score.picks.get('m2')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
@@ -240,7 +240,7 @@ describe('bracket engine', () => {
   });
 
   it('scores nothing when the contest has no knockout round-points scoring', () => {
-    expect(bracketPredictionEngine.scorePicks({ configuration: undefined, games: eightTeamBracket(), predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null })).toBeNull();
+    expect(bracketPredictionEngine.scorePicks({ configuration: undefined, games: eightTeamBracket(), predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null, spreadResults: new Map() })).toBeNull();
     expect(bracketPredictionEngine.scorePicks({
       configuration: undefined,
       games: eightTeamBracket(),
@@ -248,6 +248,7 @@ describe('bracket engine', () => {
       seedOf: EIGHT_SEEDS,
       withdrawn: NONE_WITHDRAWN, fedSeats: [],
       scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
+      spreadResults: new Map(),
     })).toBeNull();
   });
 

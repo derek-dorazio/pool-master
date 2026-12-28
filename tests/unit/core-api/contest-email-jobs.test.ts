@@ -44,6 +44,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contestEventChanged: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestEventChanged']>>(async () => 2),
     contestResultsCorrected: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestResultsCorrected']>>(async () => 2),
   };
+  const configurations = fakeContestConfigurationRepo({ findForEditByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: TIERED_RULES })) });
   const at = new Date('2026-04-13T00:00:00.000Z');
   const standing = (contestEntryId: string, position: number, totalScore: number): ContestEntryStandingResult => ({
     id: `standing-${contestEntryId}`, contestId: 'contest-1', contestEntryId, position, displayPosition: String(position), scoredPickCount: 1, correctPickCount: null, totalScore, asOf: at, settledAt: at,
@@ -59,8 +60,9 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
   const jobs = calledVia(new ContestEmailJobs({
     contests: { findWithCoverageById: jest.fn(async () => contest), findWithDrawById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
+    configurations,
     finalStandings: {
-      configurations: fakeContestConfigurationRepo({ findByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: TIERED_RULES })) }),
+      configurations,
       standings: { findByContest: jest.fn(async () => standings) },
       entries: {
         findByContestWithSquad: jest.fn(async () => [

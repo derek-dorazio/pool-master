@@ -78,7 +78,6 @@ function game(options: {
         sideNumber: AWAY_SIDE,
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.AWAY,
         team: away,
-        score: null,
         outcome: MatchSideOutcome.PENDING,
         predictedTeam: options.seatPick !== undefined
           ? (options.seatPick.cameThrough === undefined ? null : team(options.seatPick.cameThrough))
@@ -91,7 +90,6 @@ function game(options: {
         sideNumber: HOME_SIDE,
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.HOME,
         team: home,
-        score: null,
         outcome: MatchSideOutcome.PENDING,
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
         predictedFedSeat: null,

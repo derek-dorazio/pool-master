@@ -71,7 +71,7 @@ export interface CommissionerNoticesDueDeps {
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
   contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findLeagueCompletedOneEventContests' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
   /** A draft contest's rules, for when its picks close. */
-  configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
+  configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   /**
    * The default setups' offerings, which C1, C2 and the digest are about (#2020): built by the
    * steps Create contest's offerings are, for only the slot sets starting soon enough to be told
@@ -475,8 +475,7 @@ export class CommissionerNoticesDue {
       return first ? [{ contest, first }] : [];
     });
     if (starting.length === 0) return [];
-    const rulesByContest = new Map((await this.deps.configurations.findByContests(starting.map(({ contest }) => contest.id)))
-      .map((configuration) => [configuration.contestId, configuration.rules]));
+    const rulesByContest = await this.deps.configurations.findRulesByContests(starting.map(({ contest }) => contest.id));
     const ruled = starting.flatMap(({ contest, first }) => {
       const rules = rulesByContest.get(contest.id);
       return rules ? [{ contest, first, rules }] : [];

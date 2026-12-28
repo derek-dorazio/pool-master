@@ -814,8 +814,9 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   result, leaderboard, history page, trophy or cup reads the saved standings, pick results,
   points and tiebreaker actuals; it never reads a game, match, score, odds or spread to work one
   out again, and no read fills in a saved value that is missing. A settled board may still name
-  the games its picks were on (who played, when, who won), never their scores (#4052). The in-season model (games,
-  scores, open picks) serves live boards and pick sheets only. A changed score reaches a settled
+  the games its picks were on (who played, when, who won), never their scores (#4052), and a settled
+  week's pick sheet shows each pick's saved outcome and points, not one worked out again (#4064). The in-season model (games,
+  scores, open picks) serves live boards and the pick sheets of weeks still being played only. A changed score reaches a settled
   result only by a rescore and the slot's Re-settle, which writes the saved facts again.
 - **A correction after settlement re-settles the slot by itself, and the root admins are told
   (#3060).** The feed's new value is always stored and settled results stay frozen until the

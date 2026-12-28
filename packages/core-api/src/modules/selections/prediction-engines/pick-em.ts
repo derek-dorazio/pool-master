@@ -55,11 +55,11 @@ export const pickEmPredictionEngine: PredictionEngine = {
     };
   },
 
-  scorePicks({ configuration, games, predictions, scoring }) {
+  scorePicks({ configuration, games, predictions, scoring, spreadResults }) {
     // A pick'em pool scores by its mode (#717), against the spread or not (#720), and its points
     // per correct pick (#2018).
     const gameScoring = pickEmScoring(configuration, scoring);
-    return gameScoring === undefined ? null : scoreGamePicks(games, predictions, gameScoring);
+    return gameScoring === undefined ? null : scoreGamePicks(games, predictions, gameScoring, spreadResults);
   },
 
   // The range is confidenceValues' alone; values held by voided picks are the week check's (findWeekIssues).

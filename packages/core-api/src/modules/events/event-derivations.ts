@@ -244,7 +244,7 @@ export class EventResults {
 /**
  * The field step (#3688): the one writer of `SportEvent.fieldVersion`. It gives each event whose
  * valuation or hand values a write changed a new field version, in the writer's unit of work, so
- * the field cache on every API task reads the field afresh. A valuation moves no date, lock,
+ * every API task's kept leaderboards of its contests are worked out again (#3910). A valuation moves no date, lock,
  * tiebreaker, status or result, so no other step follows it. Held by the tier service, the
  * valuations' one writer, which is built before the derivations' status steps (they read tiers),
  * as settlement holds `EventResults`, and by the field rows' service for a grid save that writes a
@@ -255,8 +255,7 @@ export class EventResults {
  * since the removal closed a hand value either way; a feed sync's close of an override it agrees
  * with rides on the valuation write that carries the close, which records. A route records once:
  * the tier list save records for its replace and placing together. A field row joining or leaving the field is a results change and moves
- * `resultsVersion` instead, which the same key reads; the field cache's collision test holds that
- * for the admin's and the feed's field writes both.
+ * `resultsVersion` instead, which the same key reads.
  */
 export class EventFieldVersions {
   constructor(private readonly deps: { sportEvents: Pick<SportEventRepository, 'markFieldChanged'> }) {}

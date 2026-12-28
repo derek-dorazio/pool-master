@@ -157,12 +157,13 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
   const statusJobs: BackgroundJobRequest[][] = [];
   const games = {
     findBySportEvent: jest.fn(async (): Promise<ProviderMappedGame[]> => matches.flatMap((match) => match.games.map((each) => ({ game: each, externalId: each.gameNumber === 1 ? LINKS.get(match.id) ?? null : null })))),
+    findGameIdsByProviderExternalIds: jest.fn(async (_sportEventId: string, _code: string, ids: readonly string[]) => matches.flatMap((match) => match.games.flatMap((each) => { const externalId = each.gameNumber === 1 ? LINKS.get(match.id) ?? null : null; return externalId === null || !ids.includes(externalId) ? [] : [{ gameId: each.id, externalId }]; }))),
     findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
     applySync,
   };
   const deps: GameScoreWriterDeps = {
     providerCode: ProviderCode.BALLDONTLIE,
-    matches: { findBySportEvent: jest.fn(async () => matches), findResultsBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
+    matches: { findResultsByGameIds: jest.fn(async (gameIds: readonly string[]) => matches.flatMap(({ games: played, ...match }) => played.filter((each) => gameIds.includes(each.id)).map((each) => ({ match, game: each })))), findResultsBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },

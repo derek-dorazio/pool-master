@@ -34,7 +34,6 @@ import type {
 } from '../core/provider-interface';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
-import type { EventFieldCache } from '../../events/event-field-cache';
 import { combineJobsForWrite, type JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -68,8 +67,7 @@ interface PersistenceDiagnosticsResult<T> {
 
 export class IngestionPersistence {
   /**
-   * `fieldCache`: the event fields this container read lately, an event's forgotten once its field
-   * is written (#1163). `domainEvents`: what follows a field sync, written with the field (#1946):
+   * `domainEvents`: what follows a field sync, written with the field (#1946):
    * the public event pages cleared, since a loaded field is what turns an offer from NOT_YET to
    * OPEN (#1181, #3884), the event's games and then its tiers and prices
    * (#1952), and, when a row changed, the event's contests' stored leaderboards computed again
@@ -80,7 +78,6 @@ export class IngestionPersistence {
     private readonly domainEvents: Pick<DomainEvents, 'collect'> & EventResultsDeps['domainEvents'],
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
-    private readonly fieldCache?: Pick<EventFieldCache, 'forget'>,
     /**
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
@@ -347,40 +344,35 @@ export class IngestionPersistence {
     // such team is a finding (#2223).
     const unlisted = !feed.fromPlacedGames ? UnlistedTeams.KEEP
       : persistedEvent.status === SportEventStatus.DRAFT ? UnlistedTeams.WITHDRAW : UnlistedTeams.REPORT;
-    let sportEventParticipantsPersisted: number;
-    try {
-      const written = await this.persistEventField(
-        { ...detail, participants: feed.participants },
-        persistedEvent.id,
-        { seedsLocked, fieldFromFeed: feed.fieldFromFeed, unlisted },
-        participantIdByKey,
-        detailRows,
-        followUps,
-        standing,
-      );
-      sportEventParticipantsPersisted = written.count;
-      // What the field's values did to the overrides they met (#3286): flagged, or their findings resolved.
-      await this.findings?.raiseOverrideFlags({ sportLeagueId: sportLeague.id, sportEventId: persistedEvent.id, flags: written.overrideFlags });
-      await this.findings?.resolveOfClosedOverrides(written.closedOverrideIds);
-      // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
-      if (persistedEvent.status === SportEventStatus.DRAFT) {
-        await writePlayerFieldRows(this.ports, {
-          sportEventId: persistedEvent.id,
-          sportLeagueId: sportLeague.id,
-          sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
-        }, this.domainEvents);
-      }
-      if (unlisted === UnlistedTeams.REPORT) {
-        await this.findings?.checkEventParticipantsOfProvider({
-          kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
-          sportLeagueId: sportLeague.id,
-          sportEventId: persistedEvent.id,
-          provider: { id: scope.providerRowId, code: detail.providerCode },
-          found: written.unlistedTeams,
-        });
-      }
-    } finally {
-      this.fieldCache?.forget(persistedEvent.id);
+    const written = await this.persistEventField(
+      { ...detail, participants: feed.participants },
+      persistedEvent.id,
+      { seedsLocked, fieldFromFeed: feed.fieldFromFeed, unlisted },
+      participantIdByKey,
+      detailRows,
+      followUps,
+      standing,
+    );
+    const sportEventParticipantsPersisted = written.count;
+    // What the field's values did to the overrides they met (#3286): flagged, or their findings resolved.
+    await this.findings?.raiseOverrideFlags({ sportLeagueId: sportLeague.id, sportEventId: persistedEvent.id, flags: written.overrideFlags });
+    await this.findings?.resolveOfClosedOverrides(written.closedOverrideIds);
+    // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
+    if (persistedEvent.status === SportEventStatus.DRAFT) {
+      await writePlayerFieldRows(this.ports, {
+        sportEventId: persistedEvent.id,
+        sportLeagueId: sportLeague.id,
+        sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
+      }, this.domainEvents);
+    }
+    if (unlisted === UnlistedTeams.REPORT) {
+      await this.findings?.checkEventParticipantsOfProvider({
+        kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
+        sportLeagueId: sportLeague.id,
+        sportEventId: persistedEvent.id,
+        provider: { id: scope.providerRowId, code: detail.providerCode },
+        found: written.unlistedTeams,
+      });
     }
     followUps.queued();
 

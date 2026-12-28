@@ -62,7 +62,6 @@ import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import { notInFieldError, notOnFieldError, SportEventError } from './errors';
-import type { EventFieldCache } from './event-field-cache';
 import { fieldReadEventOf } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
 import { AdminEntryRefusal, decideAdminEntry, entryOfferOf, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -152,8 +151,6 @@ export interface SportEventParticipantServiceDeps {
    */
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots' | 'findByKeys'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findLastPlaces' | 'findOfRows' | 'findIdsOfRows'>;
-  /** The fields read lately: the app's one cache, which every field write forgets. */
-  fieldCache: EventFieldCache;
   /** The contests on an event whose boards a field row's status move changes, for its consequence (#3300). */
   contests: Pick<ContestRepository, 'countOnEvent'>;
   /** The new results version of an event a field write changes, with what follows it (#3113). */
@@ -199,24 +196,14 @@ export class SportEventParticipantService {
   }
 
   /**
-   * The event's whole field for the root admin's field tab, in seed order, each row valued in the event's tier-set slot. Answered from this container's copy
-   * while nothing the field shows has changed (#3688: the event's results and field versions and its
-   * participants' versions, one statement), else read now and kept. 404 EVENT_NOT_FOUND for an unknown
-   * event.
+   * The event's whole field for the root admin's field tab, in seed order, each row valued in the
+   * event's tier-set slot; also what a save of that tab answers with. 404 EVENT_NOT_FOUND for an
+   * unknown event.
    *
    * Don't use for: a member's screen that names teams (use `fieldTeams`), labelling the event's
    * matches (use `bracketTeams`), a slot's pick page (use `slotField`), or any score (use `EventFieldReader.scoringField`).
    */
   async adminField(sportEventId: string): Promise<SportEventParticipantView[]> {
-    const key = await this.deps.sportEvents.findFieldKey(sportEventId);
-    // An unknown event is refused by the read itself, and nothing is kept for it.
-    if (key === null) return this.adminFieldNow(sportEventId);
-    const version = `${key.resultsVersion}:${key.fieldVersion}:${key.participantVersions}`;
-    return this.deps.fieldCache.get(sportEventId, version, () => this.adminFieldNow(sportEventId));
-  }
-
-  /** The root admin's field read from the database, never from the copy kept: what a field save answers with. */
-  private async adminFieldNow(sportEventId: string): Promise<SportEventParticipantView[]> {
     return this.deps.field.findFieldForEvent(fieldReadEventOf(await this.requireEvent(sportEventId)));
   }
 
@@ -368,7 +355,7 @@ export class SportEventParticipantService {
       }
       this.deps.logger?.info({ sportEventId, entered: entered.length, valuationsHeldByHand: enteredValuations.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers and prices held against the calculation');
     }
-    return this.adminFieldNow(sportEventId);
+    return this.adminField(sportEventId);
   }
 
   /**

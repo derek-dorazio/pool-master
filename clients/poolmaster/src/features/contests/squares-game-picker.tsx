@@ -40,8 +40,8 @@ export function SquaresGamePicker({
         {choices.games.map((choice) => (
           <option key={choice.sportEventRoundMatchGameId} value={choice.sportEventRoundMatchGameId}>
             {[
-              nameOfRound(choice.match.roundNumber),
-              formatSquaresGameTeams(choice.match, choices.namesById),
+              nameOfRound(choice.roundNumber),
+              formatSquaresGameTeams(choice, choices.namesById),
               formatDateTimeDisplay(choice.scheduledDate, displayPreferences, displayString('page.contests.squaresKickoffTba')),
             ].join(' · ')}
           </option>

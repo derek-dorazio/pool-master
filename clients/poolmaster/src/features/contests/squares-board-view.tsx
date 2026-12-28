@@ -27,7 +27,7 @@ import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { MineMarker } from './mine-marker';
-import { formatClaimedCount, formatGridTaken, squaresBoardGame, squaresMomentRows, squaresPeriodNames } from './squares-board';
+import { formatClaimedCount, formatGridTaken, squaresMomentRows, squaresPeriodNames } from './squares-board';
 import { SquaresScoreTable } from './squares-score-table';
 import { SquaresGrid, type SquaresBoxAction } from './squares-grid';
 import { useSquaresBoardQuery } from './use-squares-board';
@@ -148,7 +148,7 @@ export function SquaresBoardView({
   // Each entry's box count is the API's (#3133): the board never recounts its boxes.
   const boxCountOf = (contestEntryId: string) => board.entries.find((entry) => entry.contestEntryId === contestEntryId)?.boxCount ?? 0;
   const myBoxCount = claimingEntryId === null ? 0 : boxCountOf(claimingEntryId);
-  const isOver = board.contestStatus === ContestStatus.COMPLETED || squaresBoardGame(board)?.isFinal === true;
+  const isOver = board.contestStatus === ContestStatus.COMPLETED || board.game.isFinal;
   const homeTeam = board.columnTeamName ?? displayString('page.contests.squaresHomeTeam');
   const awayTeam = board.rowTeamName ?? displayString('page.contests.squaresAwayTeam');
   // A winning box's entry's team, for the winner's (i) (#1564).

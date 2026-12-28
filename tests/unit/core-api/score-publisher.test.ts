@@ -35,8 +35,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { asAppClient, asPrismaClient } from '../../support/prisma-double';
 import { withUnitOfWork } from '../../support/unit-of-work';
 import { JOB_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { eventSlotRowStub } from '../../support/round-slots';
 import { selectedMappingRow, syncProviderRowsOf } from '../../support/selected-mapping';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -620,8 +618,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     });
   });
 
-  describe('the event\'s field this container read lately (#1163)', () => {
-    const NOW = new Date('2026-10-28T20:00:00.000Z');
+  describe('what the scoring family\'s writer answers', () => {
     const result: LiveScoreResult = {
       category: 'GOLF',
       externalEventId: 'evt-ext-1',
@@ -629,36 +626,9 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     };
     const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, changed: [{ sportEventId: 'evt-1', wrote: [EventWrite.MATCH_STATUS_MOVED] }] };
 
-    /** A cache already holding event evt-1's field, as read by a viewer moments ago. */
-    async function cacheHoldingTheField() {
-      const fieldCache = new ReadCache<SportEventParticipantView[]>();
-      await fieldCache.get('evt-1', NOW, async () => []);
-      return fieldCache;
-    }
-
-    /** Whether the cache reads evt-1's field afresh, rather than answering with the one it holds. */
-    async function readsAfresh(fieldCache: ReadCache<SportEventParticipantView[]>): Promise<boolean> {
-      let read = false;
-      await fieldCache.get('evt-1', NOW, async () => { read = true; return []; });
-      return read;
-    }
-
     function familyWriting(persist: () => Promise<typeof persisted>): ScoringFamilyModule {
       return { ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist, differsFromStored: noneDiffer } };
     }
-
-    it('forgets the event\'s field once its live scores are written, so the next read of it is current', async () => {
-      const fieldCache = await cacheHoldingTheField();
-
-      await publish(result, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS,
-        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
-        domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
-        scoringFamilyForEvent: () => familyWriting(async () => persisted),
-        fieldCache,
-      });
-
-      expect(await readsAfresh(fieldCache)).toBe(true);
-    });
 
     it('raises an unmapped participant finding on the event\'s league for each feed id the writer could not match (#1999)', async () => {
       const findings = recordingFindings();
@@ -717,19 +687,6 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       })).rejects.toThrow('connection reset');
     });
 
-    it('forgets it too when writing the scores fails partway, since some may have been written', async () => {
-      const fieldCache = await cacheHoldingTheField();
-
-      await expect(publish(result, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS,
-        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
-        domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
-        scoringFamilyForEvent: () => familyWriting(async () => { throw new Error('connection reset'); }),
-        fieldCache,
-      })).rejects.toThrow('connection reset');
-
-      expect(await readsAfresh(fieldCache)).toBe(true);
-    });
-
     it('hands the scoring family\'s writer the app\'s domain event map, whose last write carries the event\'s rebuild, and asks for no rebuild itself (#1466, #1946)', async () => {
       const domainEvents = new RecordingDomainEvents();
       const persist = mockFn<NonNullable<ScoringFamilyModule['liveScores']>['persist']>(async () => persisted);
@@ -754,13 +711,5 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       expect(domainEvents.changedSportEventIds).toEqual([]);
     });
 
-    it('keeps it when the scores are refused unwritten, since the field has not changed', async () => {
-      const fieldCache = await cacheHoldingTheField();
-      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'COMPLETED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) } };
-
-      await publish(result, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(), scoringFamilyForEvent: familiesAgreeing, fieldCache });
-
-      expect(await readsAfresh(fieldCache)).toBe(false);
-    });
   });
 });

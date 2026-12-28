@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dateTimeLocalValueToIso, Toaster } from '@/features/shared/ui';
 import type { AdminOverrideResponse, SportLeagueSeasonDto, UpcomingStartsResponse } from '@/lib/api';
+import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminStartingSoonPage } from './root-admin-starting-soon-page';
 import { sportLeagueFixture } from './sport-test-fixtures';
@@ -135,7 +136,7 @@ beforeEach(() => {
   mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 4, sportLeagues: [], withoutSportLeague: 0 } });
   mocks.submitEventSync.mockResolvedValue({ data: { syncRuns: [] } });
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
-  mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
+  mocks.enterGameKickoff.mockResolvedValue({ data: { match: homeAwayMatchFixture() } });
   mocks.getAdminOverride.mockResolvedValue({ data: ENTERED_OVERRIDE });
   mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-entered', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-entered' }, consequence: ENTERED_OVERRIDE.adminOverride.actions[0], resettleQueued: null } });
   mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [BOWL_SEASON] } });

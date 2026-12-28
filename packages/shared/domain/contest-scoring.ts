@@ -317,7 +317,12 @@ export function contestPickBasis(scoring: ContestScoring): GamePickBasis {
 
 /** Whether a contest's scoring scores each participant an entry picks, with settings. */
 export function isParticipantScoring(scoring: ContestScoring): scoring is ContestScoringSettings {
-  return scoring.scoringDefinition !== ScoringDefinition.CORRECT_PICK && scoring.scoringDefinition !== ScoringDefinition.SQUARES_PERIOD_WIN;
+  return isParticipantScoringDefinition(scoring.scoringDefinition);
+}
+
+/** Whether the definition scores participants, so its totals have a format of their own: every one but a correct pick and a squares box. */
+export function isParticipantScoringDefinition(definition: ScoringDefinition): definition is ParticipantScoringDefinitionId {
+  return definition !== ScoringDefinition.CORRECT_PICK && definition !== ScoringDefinition.SQUARES_PERIOD_WIN;
 }
 
 /** What a knockout win in the contest's round `n` (1 its first covered round) scores, before any upset bonus. */

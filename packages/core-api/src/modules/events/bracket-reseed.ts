@@ -17,7 +17,7 @@
  * only while no side of its round names it, so a set round never counts it twice.
  */
 
-import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, hasPeriodScores, itemAt } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatchStructure, itemAt } from '@poolmaster/shared/domain';
 
 /** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
@@ -36,7 +36,7 @@ export interface ReseedBye {
 }
 
 /** The byes entering a round that no side of the round names yet: once placed, a bye holds its side. */
-function byesToCome(round: readonly Pick<SportEventRoundMatchResults, 'id' | 'sides' | 'roundNumber'>[], roundNumber: number, byes: readonly ReseedBye[]): ReseedBye[] {
+function byesToCome(round: readonly Pick<SportEventRoundMatchStructure, 'id' | 'sides' | 'roundNumber'>[], roundNumber: number, byes: readonly ReseedBye[]): ReseedBye[] {
   const named = new Set(round.flatMap((match) => SIDES.map((side) => sideOf(match, side))));
   return byes.filter((bye) => bye.roundNumber === roundNumber && !named.has(bye.sportEventParticipantId));
 }
@@ -56,7 +56,7 @@ const NO_GROUP: SeedGroupRef = { seedGroupId: null, seedGroupName: null };
  * through its match, never a group inferred from order. The groups come in bracket order (round, then match number), which is only the
  * order a reseeded round's groupless matches are filled in, never which group a team is in.
  */
-function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatchResults, 'id' | 'sides' | 'roundNumber' | 'matchNumber' | 'seedGroupId' | 'seedGroupName'>[], byes: readonly ReseedBye[]): Map<string, SeedGroupRef> {
+function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatchStructure, 'id' | 'sides' | 'roundNumber' | 'matchNumber' | 'seedGroupId' | 'seedGroupName'>[], byes: readonly ReseedBye[]): Map<string, SeedGroupRef> {
   const groups = new Map<string, SeedGroupRef>();
   const ordered = [...bracket].sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
   for (const match of ordered) {
@@ -99,7 +99,7 @@ const VISITOR_SIDE = 1;
 /** A match's sides by number, the host's first. */
 const SIDES = [HOST_SIDE, VISITOR_SIDE] as const;
 
-function sideOf(match: Pick<SportEventRoundMatchResults, 'id' | 'sides'>, sideNumber: number): string | null {
+function sideOf(match: Pick<SportEventRoundMatchStructure, 'id' | 'sides'>, sideNumber: number): string | null {
   return sideParticipantId(match, sideNumber);
 }
 
@@ -122,7 +122,7 @@ function isLinked(linked: readonly { matchId: string; sideNumber: number }[], ma
  * the seated bracket leaves that round unlinked; never inferred from the links (#1926). The first
  * round has no round before, so it is never reseeded.
  */
-export function reseededRounds(bracket: readonly Pick<SportEventRoundMatchResults, 'roundNumber' | 'slot'>[]): Set<number> {
+export function reseededRounds(bracket: readonly Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot'>[]): Set<number> {
   const reseedingRounds = new Set(bracket.filter((match) => reseedsNextSlot(match.slot)).map((match) => match.roundNumber));
   return new Set(bracket.filter((match) => reseedingRounds.has(match.roundNumber - 1)).map((match) => match.roundNumber));
 }
@@ -144,8 +144,8 @@ export function reseededRounds(bracket: readonly Pick<SportEventRoundMatchResult
  * fills one side reads nothing.
  */
 export async function matchesPlaceableAfter(
-  bracket: readonly SportEventRoundMatchResults[],
-  match: SportEventRoundMatchResults,
+  bracket: readonly SportEventRoundMatchStructure[],
+  match: SportEventRoundMatchStructure,
   fills: readonly { id: string; sideNumber: number; sportEventParticipantId: string | null }[],
   unlinked: (matchIds: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<boolean> {
@@ -184,7 +184,7 @@ export interface ReseededPlaceGap {
  * (fewer). It counts the round before's matches, not its named teams, since in a round after a
  * reseeded round those are placed later too.
  */
-export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatchResults[], byes: readonly ReseedBye[] = []): ReseededPlaceGap[] {
+export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatchStructure[], byes: readonly ReseedBye[] = []): ReseededPlaceGap[] {
   const fedSides = linkedSides(bracket);
   const owners = teamGroupsOf(bracket, byes);
   const gaps: ReseededPlaceGap[] = [];
@@ -222,7 +222,7 @@ export interface UnevenReseedGroup {
  * its own group. Counted where the teams' group is known before play: a grouped match's winners
  * and a bye's seat; the winners of a groupless match take their group from the teams placed there.
  */
-export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatchResults[], byes: readonly ReseedBye[]): UnevenReseedGroup[] {
+export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatchStructure[], byes: readonly ReseedBye[]): UnevenReseedGroup[] {
   const owners = teamGroupsOf(bracket, byes);
   const uneven: UnevenReseedGroup[] = [];
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
@@ -258,13 +258,13 @@ export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatchRes
  * of the earlier match of the round before takes the host's side: such a final is at a neutral
  * site, where the side is only display order.
  */
-function groupInRound(round: readonly Pick<SportEventRoundMatchResults, 'seedGroupId'>[], from: Pick<SportEventRoundMatchResults, 'seedGroupId' | 'seedGroupName'>): { seedGroupId: string | null; seedGroupName: string | null } {
+function groupInRound(round: readonly Pick<SportEventRoundMatchStructure, 'seedGroupId'>[], from: Pick<SportEventRoundMatchStructure, 'seedGroupId' | 'seedGroupName'>): { seedGroupId: string | null; seedGroupName: string | null } {
   const leagueWide = !round.some((match) => match.seedGroupId === from.seedGroupId) && round.some((match) => match.seedGroupId === null);
   return leagueWide ? { seedGroupId: null, seedGroupName: null } : { seedGroupId: from.seedGroupId, seedGroupName: from.seedGroupName };
 }
 
 /** The seed groups of some matches, each once by id in first-match order, with the name it shows. */
-function seedGroupsOf(matches: readonly Pick<SportEventRoundMatchResults, 'seedGroupId' | 'seedGroupName'>[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
+function seedGroupsOf(matches: readonly Pick<SportEventRoundMatchStructure, 'seedGroupId' | 'seedGroupName'>[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
   const groups = new Map<string | null, string | null>();
   for (const match of matches) if (!groups.has(match.seedGroupId)) groups.set(match.seedGroupId, match.seedGroupName);
   return [...groups].map(([seedGroupId, seedGroupName]) => ({ seedGroupId, seedGroupName }));
@@ -340,10 +340,11 @@ export function roundLooksPlaceable(bracket: readonly SportEventRoundMatchStruct
 
 /**
  * Why a reseeded round cannot be placed yet, or null: the round before has a match without a
- * result, or the round has started. The one rule for it, called by the bracket service before it
- * proposes or sets a round.
+ * result, or the round has started. A game with a period score (#772) has started, though its status
+ * may still read SCHEDULED: `holdsPeriodScore` is whether any of the round's games holds one. The one
+ * rule for it, called by the bracket service before it proposes or sets a round.
  */
-export function roundPlacementBlocker(bracket: readonly SportEventRoundMatchResults[], roundNumber: number): { code: 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_ROUND_ALREADY_PLAYED'; reason: string } | null {
+export function roundPlacementBlocker(bracket: readonly SportEventRoundMatchStructure[], roundNumber: number, holdsPeriodScore: boolean): { code: 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_ROUND_ALREADY_PLAYED'; reason: string } | null {
   const unfinished = unfinishedBefore(bracket, roundNumber);
   if (unfinished.length > 0) {
     return {
@@ -351,15 +352,14 @@ export function roundPlacementBlocker(bracket: readonly SportEventRoundMatchResu
       reason: `match${unfinished.length === 1 ? '' : 'es'} ${unfinished.map((match) => match.matchNumber).join(', ')} of round ${roundNumber - 1} ${unfinished.length === 1 ? 'has' : 'have'} no result yet`,
     };
   }
-  // A game with a quarter score (#772) has started, though its status may still read SCHEDULED.
-  const started = bracket.filter((match) => match.roundNumber === roundNumber
-    && (!isMatchUnplayed(match.status) || hasPeriodScores(match)));
+  const started = bracket.filter((match) => match.roundNumber === roundNumber && !isMatchUnplayed(match.status));
   if (started.length > 0) {
     return {
       code: 'BRACKET_ROUND_ALREADY_PLAYED',
       reason: `match${started.length === 1 ? '' : 'es'} ${started.map((match) => match.matchNumber).join(', ')} of round ${roundNumber} ${started.length === 1 ? 'has' : 'have'} started`,
     };
   }
+  if (holdsPeriodScore) return { code: 'BRACKET_ROUND_ALREADY_PLAYED', reason: `a match of round ${roundNumber} already has a period score` };
   return null;
 }
 
@@ -472,7 +472,7 @@ export function proposeRoundMatchups(
  * round plays once, in its own region (or a league-wide match, as `groupInRound` places it); a team holding its place (a bye, a link's winner) keeps it.
  */
 export function findRoundMatchupProblems(
-  bracket: readonly SportEventRoundMatchResults[],
+  bracket: readonly SportEventRoundMatchStructure[],
   roundNumber: number,
   matchups: readonly RoundMatchup[],
   seedOf: ReadonlyMap<string, number | null>,

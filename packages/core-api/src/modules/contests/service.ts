@@ -48,7 +48,7 @@ import type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
-  ContestConfiguration,
+  ContestPickSetup,
   ContestEntry,
   LeagueMembership,
   RankedContestEntry,
@@ -124,7 +124,7 @@ import {
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
-import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
+import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, settledWeekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames } from './pick-em-standings';
 import { narrowedEntries } from './leaderboard-narrowing';
 import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
@@ -208,7 +208,8 @@ export interface ContestViewer {
 export interface EntrySubmittedReceiptInput {
   contest: ContestWithDraw;
   sportEvent: SportEvent;
-  configuration: ContestConfiguration | null;
+  /** The rules its lineup is worded and closed by, and the tiebreaker its entry guessed. */
+  configuration: Pick<ContestPickSetup, 'rules' | 'tiebreaker'> | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
   salaryCap: number | null;
   /** The picks' rows' tier number and price on the set (at least every pick's): each pick's tier label and price. */
@@ -255,8 +256,8 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964), and the boards' games with no score (#4052). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'batchedForLeaderboards'>;
+  /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -492,10 +493,9 @@ export class ContestService {
   private async findCutoffs(contests: readonly ContestWithDraw[]): Promise<Map<string, ContestCutoff>> {
     const ruled = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
     const onlyRuled = soleItem(ruled);
-    const configurations = onlyRuled !== undefined
-      ? [await this.deps.configurations.findByContest(onlyRuled.id)].filter((configuration) => configuration !== null)
-      : await this.deps.configurations.findByContests(ruled.map((contest) => contest.id));
-    const rulesOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.rules]));
+    const rulesOf = onlyRuled !== undefined
+      ? new Map([[onlyRuled.id, await this.deps.configurations.findRulesByContest(onlyRuled.id) ?? undefined]])
+      : await this.deps.configurations.findRulesByContests(ruled.map((contest) => contest.id));
     return new Map(ruled.flatMap((contest) => {
       const cutoff = contestCutoff(rulesOf.get(contest.id), contest);
       return cutoff.kind === ContestCutoffKind.GAME_START ? [[contest.id, cutoff] as const] : [];
@@ -641,21 +641,21 @@ export class ContestService {
 
   /**
    * Each live contest's progress (#1782, #2515), by contest id, for a list: over each contest's
-   * covered slots, with one read of games for the one-slot prediction contests among them,
+   * covered slots, with one count of games for the one-slot prediction contests among them,
    * however many there are.
    */
   async findLiveProgress(contests: readonly ContestWithCoverage[]): Promise<Map<string, ContestProgress>> {
-    const gameEventIds = [...new Set(contests.flatMap((contest) => slotCountedByGames(contest)?.sportEventId ?? []))];
-    const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(gameEventIds);
-    const gamesByEvent = new Map<string, SportEventRoundMatchResults[]>();
-    for (const game of games) {
-      const ofEvent = gamesByEvent.get(game.sportEventId);
-      if (ofEvent) ofEvent.push(game);
-      else gamesByEvent.set(game.sportEventId, [game]);
-    }
+    const played = contests.flatMap((contest) => {
+      const slot = slotCountedByGames(contest);
+      return slot === null || slot.sportEventId === null ? [] : [{ seasonSlotId: slot.seasonSlotId, sportEventId: slot.sportEventId }];
+    });
+    const counts = played.length === 0 ? [] : await this.deps.eventGames.slotGamesPlayed(
+      [...new Set(played.map((slot) => slot.sportEventId))],
+      [...new Set(played.map((slot) => slot.seasonSlotId))],
+    );
     return new Map(contests.flatMap((contest) => {
-      const sportEventId = slotCountedByGames(contest)?.sportEventId;
-      const progress = describeContestProgress(contest, sportEventId ? gamesByEvent.get(sportEventId) ?? [] : []);
+      const slot = slotCountedByGames(contest);
+      const progress = describeContestProgress(contest, slot === null ? null : counts.find((count) => count.seasonSlotId === slot.seasonSlotId && count.sportEventId === slot.sportEventId) ?? null);
       return progress ? [[contest.id, progress] as const] : [];
     }));
   }
@@ -818,13 +818,12 @@ export class ContestService {
     const [open, squadId] = await Promise.all([openRoomy, this.findActiveSquadId(leagueId, userId)]);
     if (squadId === null || open.length === 0) return canEnter;
     const openIds = open.map((contest) => contest.id);
-    const [configurations, mine] = await Promise.all([
-      this.deps.configurations.findByContests(openIds),
+    const [limitOf, mine] = await Promise.all([
+      this.deps.configurations.findEntryLimitsByContests(openIds),
       this.deps.entries.findBySquadAndContests(squadId, openIds),
     ]);
-    const limitOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.maxEntriesPerSquad ?? null]));
     for (const contestId of openIds) {
-      canEnter.set(contestId, squadHasEntryRoom(mine.filter((entry) => entry.contestId === contestId).length, limitOf.get(contestId) ?? null));
+      canEnter.set(contestId, squadHasEntryRoom(mine.filter((entry) => entry.contestId === contestId).length, limitOf.get(contestId)?.maxEntriesPerSquad ?? null));
     }
     return canEnter;
   }
@@ -1415,7 +1414,7 @@ export class ContestService {
     // for their chip), each side with its team and result, and its score only while the week is live.
     const currentLive = weeks.find((week) => week.weekId === currentWeek?.weekId)?.live ?? null;
     const currentWeekGames = currentWeek === undefined || !currentWeek.started ? [] : currentLive === null
-      ? boardWeekGames(scheduledOf(currentWeek), currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: weekGameSidesOf(game.match) }))
+      ? boardWeekGames(scheduledOf(currentWeek), currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: settledWeekGameSidesOf(game.match) }))
       : boardWeekGames(currentLive.weekMatches, currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: scoredWeekGameSidesOf(game.match) }));
     const gameRowIds = weekGameFieldRowIds(currentWeekGames.map(({ match }) => match));
     const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);
@@ -1572,7 +1571,7 @@ export class ContestService {
     }
     const now = this.now();
     // The contest's own rules: the season is worked out by them and the board carries them (#3162).
-    const rules = (await this.deps.configurations.findByContest(contestId))?.rules;
+    const rules = await this.deps.configurations.findRulesByContest(contestId);
     if (rules?.contestType !== ContestType.SURVIVOR) throw new Error(`Survivor contest ${contestId} has no survivor rules.`);
     // The weeks being played show their games' scores, so their results are read, each week's own (#4052).
     const readOpenGames: OpenWeekGamesRead<SportEventRoundMatchResults> = async (open) =>
@@ -1897,7 +1896,7 @@ export class ContestService {
         );
       }
       // The guess is the contest's tiebreaker's, within its range (#2018).
-      const tiebreaker = (await this.deps.configurations.findByContest(contestId))?.tiebreaker ?? null;
+      const tiebreaker = await this.deps.configurations.findTiebreakerByContest(contestId);
       const issue = tiebreakerGuessIssue(tiebreaker, updates.tiebreakerValue);
       if (issue !== null) {
         this.logger.warn({ contestId, entryId, userId, issue }, 'contest entry update refused a tiebreaker guess');
@@ -2320,12 +2319,10 @@ export class ContestService {
   }
 
   private async getMaxEntriesPerSquad(contestId: string): Promise<number | null> {
-    const configuration = await this.deps.configurations.findByContest(contestId);
+    const limit = await this.deps.configurations.findEntryLimitByContest(contestId);
     // A contest is written with its configuration, all or none: one without is a broken row.
-    if (!configuration) throw new Error(`Contest ${contestId} has no configuration.`);
-
-    // Every configuration has its rules (#2120): a missing limit is unlimited.
-    return configuration.maxEntriesPerSquad ?? null;
+    if (limit === null) throw new Error(`Contest ${contestId} has no configuration.`);
+    return limit.maxEntriesPerSquad;
   }
 
 }

@@ -79,6 +79,6 @@ describe('the contest tiebreaker migration', () => {
     const created = await asWriteRoute(async () => writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rules: testRules(ContestType.PICK_EM), scoring: TEST_SCORING }, tiebreaker));
 
     expect(created.tiebreaker).toEqual(tiebreaker);
-    await expect(repository.findByContest(contest.id)).resolves.toMatchObject({ tiebreaker });
+    await expect(repository.findTiebreakerByContest(contest.id)).resolves.toEqual(tiebreaker);
   });
 });

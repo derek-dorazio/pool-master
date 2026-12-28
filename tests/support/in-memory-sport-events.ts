@@ -11,7 +11,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
  * before applying any, and orderings follow each port's documented contract.
  */
 
-import { inMemoryMatchReads } from './in-memory-match-reads';
+import { gameReadersOver, inMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -273,8 +273,6 @@ export class InMemorySportEvents {
   scheduleVersions = new Map<string, number>();
   /** The events' field versions (#3688), as `markFieldChanged` moves them. */
   fieldVersions = new Map<string, number>();
-  /** The participants' own versions (#3688), which a test moves as a participant write would. */
-  participantVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -1042,13 +1040,6 @@ export class InMemorySportEvents {
       },
       findIdsPlayingIn: unexercised('SportEventRepository.findIdsPlayingIn'),
       findIdsFielding: async (participantIds) => [...new Set(this.field.filter((row) => participantIds.includes(row.participantId)).map((row) => row.sportEventId))].sort(),
-      findFieldKey: async (id) => (this.events.some((event) => event.id === id)
-        ? {
-          resultsVersion: this.resultsVersions.get(id) ?? 0,
-          fieldVersion: this.fieldVersions.get(id) ?? 0,
-          participantVersions: this.field.filter((row) => row.sportEventId === id).reduce((total, row) => total + (this.participantVersions.get(row.participantId) ?? 0), 0),
-        }
-        : null),
       markFieldChanged: async (ids) => {
         for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.fieldVersions.set(id, (this.fieldVersions.get(id) ?? 0) + 1);
       },
@@ -1510,6 +1501,12 @@ export class InMemorySportEvents {
           .map((mapping) => ({ gameId: mapping.sportEventRoundMatchGameId, externalId: mapping.externalId }))
           .sort((left, right) => left.gameId.localeCompare(right.gameId));
       },
+      findGameIdsByProviderExternalIds: async (sportEventId, providerCode, externalIds) => {
+        const games = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
+        return this.gameMappings.filter((mapping) => mapping.providerCode === providerCode && externalIds.includes(mapping.externalId) && games.has(mapping.sportEventRoundMatchGameId))
+          .map((mapping) => ({ gameId: mapping.sportEventRoundMatchGameId, externalId: mapping.externalId }))
+          .sort((left, right) => left.gameId.localeCompare(right.gameId));
+      },
       findProviderIdsHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
         const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
         const elsewhere = new Set(this.gameRows.filter((game) => game.sportEventId !== sportEventId && leagueOf(game.sportEventId) === leagueOf(sportEventId)).map((game) => game.id));
@@ -1601,6 +1598,11 @@ export class InMemorySportEvents {
     return this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]);
   }
 
+  /** The two event-owned readers of the games, the real ones, over this store's matches. */
+  gameReaders() {
+    return gameReadersOver(inMemoryMatchReads(() => this.wholeMatches()));
+  }
+
   matchRepo(): SportEventRoundMatchRepository {
     const findBySportEvents = async (sportEventIds: readonly string[]) => this.matchRows
       .filter((row) => sportEventIds.includes(row.sportEventId))
@@ -1655,7 +1657,6 @@ export class InMemorySportEvents {
           });
     };
     return {
-      findByGameId: unexercised('SportEventRoundMatchRepository.findByGameId'),
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
