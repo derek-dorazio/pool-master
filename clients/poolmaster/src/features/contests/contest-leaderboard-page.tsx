@@ -311,9 +311,9 @@ export function ContestLeaderboardPage() {
   const contestQuery = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
 
   // #112 — the same cadence the contest board polls entries on, driven by the same predicate.
-  // The contest read above refreshes until settlement (#362), so this starts when play starts and
-  // stops when the contest settles, and each status change it sees reads the leaderboard once
-  // more, which is how the final standings land.
+  // The contest above is read again when its status check or this board says its status changed
+  // (#4095), so this starts when play starts and stops when the contest settles, and each status
+  // change reads the leaderboard once more, which is how the final standings land.
   // A bracket (#721), a pick'em contest (#718) and a survivor contest (#719) have their own boards; the roster board waits
   // for the contest to say which it is, since it refuses a prediction contest.
   const contestType = contestQuery.data?.contestType;

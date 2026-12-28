@@ -14,6 +14,7 @@ import type {
   ContestEntryDetailResponse,
   ContestEntryResponse,
   ContestLeaderboardResponse,
+  ContestStatusResponse,
   MyContestEntriesResponse,
   SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
@@ -46,6 +47,7 @@ import {
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
+import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
 import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
@@ -150,6 +152,7 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
 
 export interface ContestLeaderboardModel {
   contestId: string;
+  contestStatus: ContestStatus;
   /** The event whose field and picks are shown. */
   sportEventId: string;
   sport: Sport;
@@ -281,6 +284,22 @@ export function toContestDto(
     drawnAt: contest.drawnAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
+  };
+}
+
+/** The contest status check as the API answers it (#4095). */
+export function toContestStatusResponse(check: ContestStatusCheck): ContestStatusResponse {
+  return {
+    contestStatus: {
+      contestId: check.contestId,
+      status: check.status,
+      locksAt: check.locksAt?.toISOString() ?? null,
+      startsAt: check.startsAt?.toISOString() ?? null,
+      drawnAt: check.drawnAt?.toISOString() ?? null,
+      updatedAt: check.updatedAt.toISOString(),
+      answeredAt: check.answeredAt.toISOString(),
+      checkAgainAt: check.checkAgainAt?.toISOString() ?? null,
+    },
   };
 }
 
@@ -527,6 +546,7 @@ export function toContestLeaderboardResponse(
   const participants = leaderboard.participants.map(mapSportEventParticipantToDto);
   return {
     contestId: leaderboard.contestId,
+    contestStatus: leaderboard.contestStatus,
     sportEventId: leaderboard.sportEventId,
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,

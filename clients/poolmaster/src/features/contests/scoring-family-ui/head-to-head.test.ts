@@ -84,6 +84,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
   };
   return {
     contestId: 'contest-1',
+    contestStatus: 'ACTIVE',
     sportEventId: 'event-1',
     sport: Sport.BASKETBALL,
     participantType: 'TEAM',

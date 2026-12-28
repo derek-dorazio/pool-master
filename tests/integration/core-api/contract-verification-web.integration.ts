@@ -20,6 +20,7 @@ import {
   ContestListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
+  ContestStatusResponseSchema,
   MyContestEntriesResponseSchema,
   SelectionStateResponseSchema,
   GamePicksResponseSchema,
@@ -624,6 +625,15 @@ describe('Contract verification (web)', () => {
     expect(openParsed.success).toBe(true);
     // Open, it names the league's teams yet to enter (#3437): the owner's own team, not started.
     expect(openParsed.data?.contest.squadsYetToEnter).toEqual([expect.objectContaining({ hasUnsubmittedEntry: false })]);
+
+    // The page's status check (#4095): a month from its lock, the server asks for the next one half an hour before it.
+    const statusRes = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/status`, headers: withoutJsonBodyHeaders(owner.headers) });
+    expect(statusRes.statusCode).toBe(200);
+    const statusParsed = ContestStatusResponseSchema.safeParse(statusRes.json());
+    expect(statusParsed.success).toBe(true);
+    const checked = statusParsed.data?.contestStatus;
+    expect(checked).toMatchObject({ contestId, status: 'OPEN' });
+    expect(Date.parse(checked?.locksAt ?? '') - Date.parse(checked?.checkAgainAt ?? '')).toBe(30 * 60 * 1000);
 
     // The viewer's own entries across the league's open and live contests (#1197).
     const myEntriesRes = await getApp().inject({

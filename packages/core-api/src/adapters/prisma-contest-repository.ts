@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -179,6 +179,23 @@ const CONTEST_WITH_SPORT_SELECT = {
   sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
 } as const satisfies Prisma.ContestSelect;
 
+/**
+ * What the contest status check reads (#4095, `ContestStatusSource`): the contest's own columns,
+ * its draw, its squares Game's id, and each covered slot's status and times with what puts the
+ * slots in play order. Read in no order: `inPlayOrder` orders them, and ordering in SQL would join
+ * their events.
+ */
+const CONTEST_STATUS_SOURCE_SELECT = {
+  id: true,
+  status: true,
+  contestType: true,
+  updatedAt: true,
+  draw: CONTEST_WITH_DRAW_SELECT.draw,
+  squaresDraw: CONTEST_WITH_DRAW_SELECT.squaresDraw,
+  squaresGame: CONTEST_WITH_DRAW_SELECT.squaresGame,
+  seasonSlots: { select: { seasonSlot: { select: { ...COVERED_SLOT_PLAY_ORDER_SELECT, status: true, locksAt: true } } } },
+} as const satisfies Prisma.ContestSelect;
+
 /** What the one-contest-per-format rule reads of a running contest (#3468, `RunningContestShape`). */
 const RUNNING_SHAPE_SELECT = {
   id: true,
@@ -304,6 +321,11 @@ export class PrismaContestRepository implements ContestRepository {
   async findWithSportById(id: string): Promise<ContestWithSport | null> {
     const row = await this.prisma.contest.findUnique({ relationLoadStrategy: 'join', where: { id }, select: CONTEST_WITH_SPORT_SELECT });
     return row === null ? null : toContestWithSport(row);
+  }
+
+  async findStatusSourceById(id: string): Promise<ContestStatusSource | null> {
+    const row = await this.prisma.contest.findUnique({ relationLoadStrategy: 'join', where: { id }, select: CONTEST_STATUS_SOURCE_SELECT });
+    return row === null ? null : toContestStatusSource(row);
   }
 
   async findRowsByIds(ids: readonly string[]): Promise<ContestRow[]> {
@@ -808,6 +830,8 @@ export class PrismaContestRepository implements ContestRepository {
       const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
       // A contest still in Set up has no entries, so nothing to write.
       if (rows.length > 0) await createEntrySlots(tx, rows);
+      // The contest itself changed, so its `updatedAt` moves, which an open contest page watches (#4095).
+      await updateContest(tx, id, {});
       return { status: 'replaced' as const };
     }));
   }
@@ -982,12 +1006,16 @@ function toContestRow(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_ROW
   };
 }
 
+/** The events of covered slots already in play order, each once, in the order the slots are played. */
+function eventIdsInPlayOrder(seasonSlots: readonly PlayOrderRow[]): string[] {
+  return [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))];
+}
+
 function toContestWithCoverage(row: ContestWithCoverageRow): ContestWithCoverage {
   const seasonSlots = inPlayOrder(row.seasonSlots);
   return {
     ...toContestRow(row),
-    // The covered slots' events, each once, in the order the slots are played.
-    sportEventIds: [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
+    sportEventIds: eventIdsInPlayOrder(seasonSlots),
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
     coveredSeasonSlotIds: seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
     // `seasonSlots` are in play order (`inPlayOrder`): each slot's place there is its play order.
@@ -999,9 +1027,35 @@ function toContestWithDraw(row: Prisma.ContestGetPayload<{ select: typeof CONTES
   return {
     ...toContestWithCoverage(row),
     leagueStatus: row.league.status,
+    ...drawAndGameOf(row),
+  };
+}
+
+/** When a contest was drawn, and the Game a squares contest is on. */
+function drawAndGameOf(row: Prisma.ContestGetPayload<{ select: Pick<typeof CONTEST_WITH_DRAW_SELECT, 'draw' | 'squaresDraw' | 'squaresGame'> }>): Pick<Contest, 'drawnAt' | 'squaresGame'> {
+  return {
     // A contest has at most one of the two draws: a random draw's deal or squares' digits.
     drawnAt: row.draw?.drawnAt ?? row.squaresDraw?.drawnAt ?? undefined,
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
+  };
+}
+
+function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_STATUS_SOURCE_SELECT }>): ContestStatusSource {
+  const seasonSlots = inPlayOrder(row.seasonSlots);
+  return {
+    id: row.id,
+    status: row.status,
+    contestType: row.contestType,
+    updatedAt: row.updatedAt,
+    ...drawAndGameOf(row),
+    sportEventIds: eventIdsInPlayOrder(seasonSlots),
+    coveredSlots: seasonSlots.map(({ seasonSlot }) => ({
+      seasonSlotId: seasonSlot.id,
+      sportEventId: seasonSlot.eventSlot?.sportEventId ?? null,
+      status: seasonSlot.status,
+      startsAt: seasonSlot.startsAt,
+      locksAt: seasonSlot.locksAt,
+    })),
   };
 }
 
@@ -1092,8 +1146,10 @@ async function runningAlready(
 
 /**
  * Writes one contest's columns other than its status, which moves only through `moveStatus`
- * (#3223). Answers the unsent statement.
+ * (#3223). With nothing named it moves the contest's `updatedAt` alone, for a change to what it
+ * covers or to its configuration (#4095): its id is written as it is, since Prisma sends no
+ * statement for an update naming no column. Answers the unsent statement.
  */
 export function updateContest(db: RepositoryClient | RepositoryTransactionClient, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
-  return db.contest.update({ where: { id }, data, select: { id: true } });
+  return db.contest.update({ where: { id }, data: { id, ...data }, select: { id: true } });
 }

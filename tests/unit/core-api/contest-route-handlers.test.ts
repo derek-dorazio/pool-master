@@ -65,6 +65,9 @@ function contestService(overrides: Partial<ContestService> = {}) {
     })),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
+    getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
+      contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
+    })),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
     listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry] })),
@@ -166,6 +169,23 @@ describe('contest read handlers', () => {
     const reply = await callHandler(handlersOver(contestService({ findEntryCaps: () => Promise.resolve(new Map()) })).getContest, stubRequest({ params: contestParams, authUser: me }));
 
     expect(reply.body).toMatchObject({ contest: { entriesPerContest: null } });
+  });
+
+  it('answers a contest\'s status check with its status, times and when to check again, asked as the viewer (#4095)', async () => {
+    const fake = contestService();
+
+    const reply = await callHandler(handlersOver(fake).getContestStatus, stubRequest({ params: contestParams, authUser: me }));
+
+    expect(fake.getContestStatus).toHaveBeenCalledWith('contest-1', { userId: 'user-1', isRootAdmin: false });
+    expect(reply).toMatchObject({ statusCode: 200, body: { contestStatus: {
+      contestId: 'contest-1', status: 'OPEN', locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), drawnAt: null, updatedAt: CONTEST_START.toISOString(), answeredAt: CONTEST_LOCK.toISOString(), checkAgainAt: null,
+    } } });
+  });
+
+  it('answers the status check of a contest the viewer may not see with 404 CONTEST_NOT_FOUND', async () => {
+    const reply = await callHandler(handlersOver(contestService({ getContestStatus: () => Promise.resolve(null) })).getContestStatus, stubRequest({ params: contestParams, authUser: me }));
+
+    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
   });
 
   it('answers a missing contest with 404 CONTEST_NOT_FOUND', async () => {

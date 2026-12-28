@@ -58,7 +58,7 @@ export type ContestCutoff =
  * covers. A contest not made yet covers no slot so far, so its window is its events' own.
  */
 export function contestCutoff(
-  rules: ContestRulesInput | undefined,
+  rules: Pick<ContestRulesInput, 'contestType'> | undefined,
   contest: { squaresGame: Pick<ContestSquaresGame, 'sportEventRoundMatchGameId'> | undefined; coveredSlots: readonly CoveredSlotTiming[] },
 ): ContestCutoff {
   if (rules?.contestType === ContestType.SQUARES && contest.squaresGame !== undefined) {
@@ -89,18 +89,42 @@ export function cutoffTiming(
   }
   switch (cutoff.kind) {
     case ContestCutoffKind.FIRST_COVERED_GAME: {
-      const covered = cutoff.coveredSlots.filter((slot) => slot.sportEventId === sportEvent.id);
-      if (covered.length === 0) {
+      if (!cutoff.coveredSlots.some((slot) => slot.sportEventId === sportEvent.id)) {
         return sportEvent;
       }
-      const locks = covered.flatMap((slot) => (
-        slot.status === SeasonSlotStatus.CANCELLED || slot.locksAt === null ? [] : [slot.locksAt.getTime()]
-      ));
-      return { status: stillToStart(sportEvent.status), startDate: locks.length === 0 ? null : new Date(Math.min(...locks)) };
+      return { status: stillToStart(sportEvent.status), startDate: cutoffLock(cutoff, sportEvent, matches) };
+    }
+    case ContestCutoffKind.GAME_START: {
+      if (!matches.some((match) => match.games.some((game) => game.id === cutoff.sportEventRoundMatchGameId))) {
+        return sportEvent;
+      }
+      return { status: stillToStart(sportEvent.status), startDate: cutoffLock(cutoff, sportEvent, matches) };
+    }
+  }
+}
+
+/**
+ * When a contest's window on an event locks (#3078, #4095), whatever the event's own status: the
+ * earliest lock of the slots it covers there, a cancelled slot left out, or for squares its Game's
+ * lock. Null while it has none; the event's own start when it covers none of the event yet.
+ * `cutoffTiming` closes the window at it, and the contest's `locksAt` is it, on the contest read
+ * and the status check alike.
+ */
+export function cutoffLock(
+  cutoff: ContestCutoff,
+  sportEvent: Pick<EventTiming, 'startDate'> & { id: string },
+  matches: readonly { games: readonly Pick<GameTiming, 'id' | 'locksAt'>[] }[],
+): Date | null {
+  switch (cutoff.kind) {
+    case ContestCutoffKind.FIRST_COVERED_GAME: {
+      const covered = cutoff.coveredSlots.filter((slot) => slot.sportEventId === sportEvent.id);
+      if (covered.length === 0) return sportEvent.startDate;
+      const locks = covered.flatMap((slot) => (slot.status === SeasonSlotStatus.CANCELLED || slot.locksAt === null ? [] : [slot.locksAt.getTime()]));
+      return locks.length === 0 ? null : new Date(Math.min(...locks));
     }
     case ContestCutoffKind.GAME_START: {
       const game = matches.flatMap((match) => match.games).find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
-      return game === undefined ? sportEvent : { status: stillToStart(sportEvent.status), startDate: game.locksAt };
+      return game === undefined ? sportEvent.startDate : game.locksAt;
     }
   }
 }
@@ -115,8 +139,8 @@ export function cutoffTiming(
 export function cutoffFirstStart(
   cutoff: ContestCutoff,
   coveredSlots: readonly Pick<ContestCoveredSlot, 'sportEventId' | 'status' | 'startsAt'>[],
-  sportEvent: EventTiming & { id: string },
-  matches: readonly Pick<SportEventRoundMatchResults, 'scheduledDate' | 'games'>[],
+  sportEvent: Pick<EventTiming, 'startDate'> & { id: string },
+  matches: readonly (Pick<SportEventRoundMatchResults, 'scheduledDate'> & { games: readonly Pick<SportEventRoundMatchGame, 'id' | 'gameNumber' | 'scheduledDate'>[] })[],
 ): Date | null {
   switch (cutoff.kind) {
     case ContestCutoffKind.FIRST_COVERED_GAME: {

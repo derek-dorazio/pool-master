@@ -177,7 +177,7 @@ describe('toPickEmLeaderboardResponse', () => {
 
   it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
     const response = toPickEmLeaderboardResponse({
-      contestId: 'contest-1', currentWeekId: 'week-1', currentWeekLive: true, mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
+      contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, currentWeekId: 'week-1', currentWeekLive: true, mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
       entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)], currentWeekGames: [],
     });
 
@@ -441,6 +441,7 @@ describe('toSurvivorLeaderboardResponse', () => {
     const week = { contestSeasonSlotId: 'slot-e1', sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
     const response = toSurvivorLeaderboardResponse({
       contestId: 'c1',
+      contestStatus: ContestStatus.ACTIVE,
       rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       currentWeekId: null,
       currentWeekLive: false,

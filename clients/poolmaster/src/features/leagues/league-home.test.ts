@@ -52,6 +52,7 @@ function entryFixture(index: number, overrides: Partial<LeaderboardEntry> = {}):
 function leaderboardFixture(entries: LeaderboardEntry[]): ContestLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    contestStatus: 'ACTIVE',
     sportEventId: 'event-1',
     sport: 'GOLF',
     participantType: 'INDIVIDUAL',

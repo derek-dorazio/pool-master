@@ -169,6 +169,7 @@ export type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
+  ContestStatusSource,
   ContestCoveredSlot,
   ContestSquaresGame,
   Cup,

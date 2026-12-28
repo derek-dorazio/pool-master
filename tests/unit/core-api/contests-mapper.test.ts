@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ContestType, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestStatus, ContestType, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -188,6 +188,7 @@ describe('toContestLeaderboardResponse', () => {
   it('publishes the event\'s sport, so a client can resolve the scoring family it renders the board with', () => {
     const response = toContestLeaderboardResponse({
       contestId: 'contest-1',
+      contestStatus: ContestStatus.ACTIVE,
       sportEventId: 'event-1',
       sport: Sport.GOLF,
       ...sportPlay(Sport.GOLF),
@@ -213,6 +214,7 @@ describe('toContestLeaderboardResponse', () => {
   it('publishes a horse racing entry\'s total as its totalScoreText and each pick\'s points with their text on the race block, leaving the golf one null', () => {
     const response = toContestLeaderboardResponse({
       contestId: 'contest-1',
+      contestStatus: ContestStatus.ACTIVE,
       sportEventId: 'event-1',
       sport: Sport.HORSE_RACING,
       ...sportPlay(Sport.HORSE_RACING),
@@ -273,6 +275,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
     standsLevel = false,
   ) => toContestLeaderboardResponse({
     contestId: 'contest-1',
+    contestStatus: ContestStatus.ACTIVE,
     sportEventId: 'event-1',
     sport,
     ...sportPlay(sport),

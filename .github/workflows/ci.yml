@@ -1027,6 +1027,9 @@ jobs:
       # #3114 — a board whose results moved is computed before it answers, never served late: the
       # journeys read a board right after the write that changes it.
       LEADERBOARD_CACHE_MAX_STALE_MS: '0'
+      # #4095 — a contest page's status check is answered afresh, never from 30 seconds before the
+      # write the journey just made.
+      CONTEST_STATUS_CACHE_TTL_MS: '0'
       # #2404 — every journey signs in and signs up from this one runner, in parallel, so the
       # per-address and per-account sign-in limits would refuse the later ones.
       SIGN_IN_PER_ADDRESS_PER_MIN: '10000'

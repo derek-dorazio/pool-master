@@ -175,7 +175,8 @@ export interface EventGamesReads {
    * The named Games as they are scheduled (kickoff, status, where each side plays), in id order,
    * each with its match's shape: no score. The ids come from the caller's own row, or its route. One
    * statement however many ids. Called by a root admin's kickoff and status entries, for the one
-   * Game entered, and by the overrides of a Game's kickoff, status or player stat (#4052).
+   * Game entered, by the overrides of a Game's kickoff, status or player stat (#4052), and by the
+   * contest status check, for the lock and kickoff of a squares contest's own Game (#4095).
    *
    * Don't use for: a lock alone (use `gameLocks`); every Game of a match (use `matchSchedules`); a
    * score (`GameResultsReads.gameResults`).

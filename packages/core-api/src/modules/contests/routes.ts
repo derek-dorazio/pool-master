@@ -160,7 +160,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Get a contest by ID',
       description:
-        'Returns detailed contest information by contest ID for league, entry, and history surfaces that already know the contest identifier, with its entries counted and the ids of the requester\'s own entries in it (#1197). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Returns detailed contest information by contest ID for league, entry, and history surfaces that already know the contest identifier, with its entries counted and the ids of the requester\'s own entries in it (#1197). Don\'t use for: checking on a timer whether it changed (`getContestStatus`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getContest',
       response: {
         200: schemaRef('ContestResponse'),
@@ -171,6 +171,24 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getContest,
+  });
+
+  fastify.get('/:contestId/status', {
+    schema: {
+      tags: ['Contests'],
+      summary: 'Check whether a contest has changed',
+      description:
+        'Purpose: whether the contest an open contest page shows has changed, and when to check again, for its members and commissioners. Returns: the contest\'s status, lock, first start, draw time and last change, and `checkAgainAt`, when the server wants to be asked next (null: no more). No event, no covered slot, no entry, and nothing about the viewer. Don\'t use for: loading the page. Use `getContest`. Answers can be up to 30 seconds old. A contest still in Set up is a 404 to anyone but its league\'s commissioners, as on `getContest`. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+      operationId: 'getContestStatus',
+      response: {
+        200: schemaRef('ContestStatusResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    handler: handlers.getContestStatus,
   });
 
   fastify.get('/:contestId/entries', {

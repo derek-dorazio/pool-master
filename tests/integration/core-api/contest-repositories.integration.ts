@@ -289,6 +289,31 @@ describe('ContestRepository', () => {
       expect([row.length, page.length]).toEqual([1, 1]);
       expect([row.join().includes('JOIN'), page.join().includes('JOIN')]).toEqual([false, true]);
     });
+
+    it('findStatusSourceById reads what the status check needs in one joined statement that loads no event and no entry, its events in play order (#4095)', async () => {
+      const { league, squads, event, suffix } = await createLeagueAndEvent();
+      const later = await createLaterEvent(suffix);
+      const contest = await createContest(league.id, [later.event.id, event.id], 'Watched', ContestStatus.OPEN);
+      await createEntry(contest.id, squads[0].id, 1, 'Watcher');
+      const { contests } = repos();
+
+      const { result, statements } = await recordStatements(() => contests.findStatusSourceById(contest.id));
+      const stored = expectDefined(await contests.findWithDrawById(contest.id));
+
+      expect(statementCounts(statements)).toEqual([['SELECT contests', 1]]);
+      expect(statements.map(({ sql }) => sql).join()).not.toMatch(/"sport_events"|"contest_entries"|"contest_entry_/);
+      expect(result).toEqual({
+        id: contest.id,
+        status: ContestStatus.OPEN,
+        contestType: ContestType.TIERED,
+        updatedAt: stored.updatedAt,
+        drawnAt: undefined,
+        squaresGame: undefined,
+        sportEventIds: [event.id, later.event.id],
+        coveredSlots: stored.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })),
+      });
+      await expect(contests.findStatusSourceById(randomUUID())).resolves.toBeNull();
+    });
   });
 
   it('finds an event\'s contests in the statuses asked for, oldest first, and leaves the others out', async () => {
@@ -853,6 +878,8 @@ describe('ContestRepository', () => {
       [event.id, 'SUBMITTED'],
       [later.event.id, 'DRAFT'],
     ].sort(([left], [right]) => left.localeCompare(right)));
+    // The contest's own last change moves with its coverage, so an open contest page reads it again (#4095).
+    expect(expectDefined(await repos().contests.findRowById(contest.id)).updatedAt.getTime()).toBeGreaterThan(contest.updatedAt.getTime());
   });
 
   it('[leaves-others] replaceCoveredSlots removes an event\'s slot from a contest with each entry\'s status and picks in it, keeping the other event\'s, and leaves another contest on both events as it was', async () => {
@@ -1324,6 +1351,19 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
 
     expect(updated).toMatchObject({ rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, scoring: FINISH });
     await expect(repository.findForEditByContest(contest.id)).resolves.toMatchObject({ rules: { picksPerTier: 2, countedScores: 4 } });
+  });
+
+  it('moves the contest\'s own last change when only its rules are edited, so an open contest page reads it again (#4095)', async () => {
+    const { contest, templateId } = await draftContest('Rules alone');
+    const rules: ContestRules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 };
+    const created = await writeFixtureConfiguration(getPrisma(), { contestId: contest.id, templateId, rules, maxEntriesPerSquad: null, scoring: FINISH }, null);
+    const before = expectDefined(await repos().contests.findRowById(contest.id));
+
+    await asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma())).editSettings(created.id, { rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }, maxEntriesPerSquad: null });
+
+    const after = expectDefined(await repos().contests.findRowById(contest.id));
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    expect(after.name).toBe(before.name);
   });
 
   it('refuses a settings row of another definition than its configuration\'s, so a row cannot score a configuration it does not describe', async () => {

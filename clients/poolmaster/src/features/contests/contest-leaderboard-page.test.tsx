@@ -22,6 +22,7 @@ import * as contestLeaderboard from './contest-leaderboard';
 
 const {
   getContestMock,
+  getContestStatusMock,
   getCurrentUserMock,
   getContestLeaderboardMock,
   getEventBracketMock,
@@ -44,6 +45,7 @@ const {
 
   return {
     getContestMock: vi.fn(),
+    getContestStatusMock: vi.fn(),
     getCurrentUserMock: vi.fn(),
     getContestLeaderboardMock: vi.fn(),
     getEventBracketMock: vi.fn(),
@@ -88,6 +90,9 @@ const BoardSchema = z.looseObject({
 /** A to-par score as the API states it ("E", "+3", "-2"). */
 const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
 
+/** The contest's status as its board answers it, for a board that names none: the status the contest is primed with. */
+let contestStatusOnBoard: ContestStatusFixture = 'ACTIVE';
+
 /**
  * A leaderboard read as the API serves it (#2122, #3212): every score as its text only, so the
  * fixtures here name the numbers, the texts follow, and the numbers are taken off. A text a test
@@ -101,7 +106,7 @@ function withScoreTexts(read: ApiMockResult | undefined): ApiMockResult | undefi
   const toPar = (score: number | null | undefined) => (typeof score === 'number' ? toParText(score) : null);
   const withPoints = (detail: Points): Points => ({ ...detail, pointsText: detail.pointsText === undefined ? text(detail.points) : detail.pointsText });
   const withGolf = ({ scoreToPar, ...golf }: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(scoreToPar) : golf.scoreToParText });
-  const { unplayedRoundToPar, ...board } = data;
+  const { unplayedRoundToPar, ...board } = { contestStatus: contestStatusOnBoard, ...data };
   return {
     ...read,
     data: {
@@ -132,6 +137,7 @@ function withScoreTexts(read: ApiMockResult | undefined): ApiMockResult | undefi
 
 bindApiMocks({
   getContest: getContestMock,
+  getContestStatus: getContestStatusMock,
   getUser: getCurrentUserMock,
   getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => withScoreTexts(apiMockResult(await getContestLeaderboardMock(options)))),
   getEvent: getEventMock,
@@ -275,6 +281,7 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
         entryCount: 1,
         myEntryIds,
         endsAt: '2026-04-14T23:00:00.000Z',
+        updatedAt: '2026-04-01T00:00:00.000Z',
         sportEvents,
         ...coverageOfEvents({ sportEvents }, new Date('2026-04-01T00:00:00.000Z')),
       },
@@ -282,10 +289,26 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
   };
 }
 
-/** The leaderboard read, with the entry's total as a parameter so two reads can differ. */
-function leaderboardResponse(entryTotalScore = -5) {
+/** The status check's answer for that contest, asking to be asked again `againInMs` later. */
+function contestStatusResponse(status: ContestStatusFixture, againInMs: number | null = null) {
+  const { contest } = contestResponse(status).data;
+  const answeredAt = Date.parse('2026-04-08T12:00:00.000Z');
   return {
     data: {
+      contestStatus: {
+        contestId: contest.id, status, locksAt: null, startsAt: null, drawnAt: null, updatedAt: contest.updatedAt,
+        answeredAt: new Date(answeredAt).toISOString(),
+        checkAgainAt: againInMs === null ? null : new Date(answeredAt + againInMs).toISOString(),
+      },
+    },
+  };
+}
+
+/** The leaderboard read, with the entry's total and the contest's status as parameters so two reads can differ. */
+function leaderboardResponse(entryTotalScore = -5, contestStatus?: ContestStatusFixture) {
+  return {
+    data: {
+      ...(contestStatus ? { contestStatus } : {}),
       contestId: 'contest-1',
       sportEventId: 'event-1',
       sport: 'GOLF',
@@ -416,7 +439,9 @@ function primeMocks(opts?: {
   getContestMock.mockReset();
   getContestLeaderboardMock.mockReset();
   listEventRoundsMock.mockReset();
-  getContestMock.mockResolvedValue(contestResponse(opts?.contestStatus ?? 'ACTIVE', opts?.myEntryIds));
+  contestStatusOnBoard = opts?.contestStatus ?? 'ACTIVE';
+  getContestMock.mockResolvedValue(contestResponse(contestStatusOnBoard, opts?.myEntryIds));
+  getContestStatusMock.mockReset().mockResolvedValue(contestStatusResponse(contestStatusOnBoard));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
   const mySquadId = opts?.mySquadId === undefined ? 'squad-1' : opts.mySquadId;
@@ -1203,17 +1228,20 @@ describe('ContestLeaderboardPage', () => {
   });
 
   it('starts polling the leaderboard without a reload when an open contest goes live', async () => {
-    // #362 — the contest read itself refreshes while the contest is not terminal, so a page
-    // opened before play notices the event start and begins the live poll on its own.
+    // #362, #4095 — the page checks the contest's status when the API says to, so one opened
+    // before play notices the event start and begins the live poll on its own.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       primeMocks({ contestStatus: 'ACTIVE' });
       getContestMock.mockResolvedValueOnce(contestResponse('OPEN'));
+      getContestStatusMock.mockResolvedValueOnce(contestStatusResponse('OPEN', 30_000));
+      getContestLeaderboardMock.mockResolvedValueOnce(leaderboardResponse(-5, 'OPEN'));
       renderLeaderboard();
       await screen.findByText('Birdie Hunters Entry 1');
+      expect(getContestMock).toHaveBeenCalledTimes(1);
       const callsWhileOpen = getContestLeaderboardMock.mock.calls.length;
 
-      // The contest read that sees ACTIVE reads the leaderboard straight away, not one interval on.
+      // The check that sees ACTIVE reads the contest, which reads the leaderboard straight away, not one interval on.
       await vi.advanceTimersByTimeAsync(30_000);
       const callsOnceLive = getContestLeaderboardMock.mock.calls.length;
       expect(callsOnceLive).toBeGreaterThan(callsWhileOpen);
@@ -1227,11 +1255,12 @@ describe('ContestLeaderboardPage', () => {
 
   it('replaces the picks-hidden message with the live leaderboard without a reload when play starts', async () => {
     // #362 — a page opened while the contest is still open is refused by the leaderboard read.
-    // Once the contest read sees it go live, the leaderboard poll retries and the entries render.
+    // Once a status check sees it go live, the leaderboard is read again and the entries render.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       primeMocks({ contestStatus: 'ACTIVE' });
       getContestMock.mockResolvedValueOnce(contestResponse('OPEN'));
+      getContestStatusMock.mockResolvedValueOnce(contestStatusResponse('OPEN', 30_000));
       getContestLeaderboardMock.mockResolvedValueOnce({
         error: {
           error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' },
@@ -1250,11 +1279,13 @@ describe('ContestLeaderboardPage', () => {
   });
 
   it('shows the settled note and stops polling without a reload when a live contest settles', async () => {
-    // #362 — the page left open through settlement picks up COMPLETED and freezes.
+    // #362, #4095 — the page left open through settlement picks up COMPLETED from its board and freezes.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       primeMocks({ contestStatus: 'COMPLETED' });
       getContestMock.mockResolvedValueOnce(contestResponse('ACTIVE'));
+      getContestStatusMock.mockResolvedValue(contestStatusResponse('ACTIVE'));
+      getContestLeaderboardMock.mockResolvedValueOnce(leaderboardResponse(-5, 'ACTIVE'));
       renderLeaderboard();
       await screen.findByText('Birdie Hunters Entry 1');
       expect(screen.queryByTestId('contest-leaderboard-settled-note')).not.toBeInTheDocument();
@@ -1273,10 +1304,9 @@ describe('ContestLeaderboardPage', () => {
   });
 
   it('reads the final standings once at settlement, even when the last scores land between polls', async () => {
-    // #362 review — the contest and leaderboard polls run on their own clocks. The final round
-    // lands, and the contest settles, after one leaderboard poll and before the next contest read.
-    // Once that read sees COMPLETED the leaderboard poll stops, so the page has to read the
-    // leaderboard once more or the settled note sits over standings from before the last round.
+    // #362 review, #4095 — the final round lands, and the contest settles, between two leaderboard
+    // polls. The next one says the contest is final, so the page reads the contest, whose poll of
+    // the leaderboard stops there, over the final standings and never those before the last round.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       primeMocks({ contestStatus: 'ACTIVE' });
@@ -1284,7 +1314,7 @@ describe('ContestLeaderboardPage', () => {
       getContestMock.mockImplementation(() =>
         Promise.resolve(contestResponse(Date.now() >= settlesAt ? 'COMPLETED' : 'ACTIVE')));
       getContestLeaderboardMock.mockImplementation(() =>
-        Promise.resolve(leaderboardResponse(Date.now() >= settlesAt ? -12 : -4)));
+        Promise.resolve(Date.now() >= settlesAt ? leaderboardResponse(-12, 'COMPLETED') : leaderboardResponse(-4, 'ACTIVE')));
       renderLeaderboard();
       expect(await screen.findByText('Birdie Hunters Entry 1')).toBeInTheDocument();
       expect(screen.getByText('-4')).toBeInTheDocument();

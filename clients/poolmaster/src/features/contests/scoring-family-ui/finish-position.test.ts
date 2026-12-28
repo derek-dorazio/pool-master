@@ -81,6 +81,7 @@ const entry: ContestEntryStandingDto = {
 function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    contestStatus: 'ACTIVE',
     sportEventId: 'event-1',
     sport: Sport.HORSE_RACING,
     participantType: 'INDIVIDUAL',

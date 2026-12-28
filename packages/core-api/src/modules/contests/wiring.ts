@@ -4,6 +4,7 @@
  */
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import { systemClock } from '../../core/clock';
+import { ReadCache } from '../../core/read-cache';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
@@ -15,6 +16,7 @@ import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
 import type { BracketStandingsReadDeps } from './bracket-standings';
 import { ContestService, type ComputedLeaderboard, type ContestServiceDeps } from './service';
+import { readContestStatusCacheTtlMs } from './contest-status-check';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards, readLeaderboardCacheMaxStaleMs } from './leaderboard-cache';
 import type { DomainEvents } from '../domain-events';
 import type {
@@ -109,6 +111,8 @@ function createContestLeaderboardReadDeps(
 /** The leaderboard cache's two settings (#3114), read once at start-up. */
 const leaderboardCacheMaxStaleMs = readLeaderboardCacheMaxStaleMs(process.env);
 const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
+/** How long a contest's status check is kept (#4095), read once at start-up. */
+const contestStatusCacheTtlMs = readContestStatusCacheTtlMs(process.env);
 
 export function createContestService(
   ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
@@ -146,6 +150,7 @@ export function createContestService(
     // The task's one store of boards (#3114): built here, once, with the one contest service.
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(leaderboardCacheMaxBoards),
     leaderboardCacheMaxStaleMs,
+    contestStatusCache: new ReadCache(contestStatusCacheTtlMs),
   });
 }
 

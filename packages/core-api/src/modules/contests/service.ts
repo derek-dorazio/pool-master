@@ -124,6 +124,7 @@ import {
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
+import { contestCheckAgainAt, contestStatusFactsOf, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
 import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, settledWeekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames } from './pick-em-standings';
 import { narrowedEntries } from './leaderboard-narrowing';
@@ -168,6 +169,7 @@ import {
   areMatchPicksRevealed,
   contestCutoff,
   cutoffFirstStart,
+  cutoffLock,
   cutoffTiming,
   type ContestCutoff,
   type EventTiming,
@@ -257,7 +259,7 @@ export interface ContestServiceDeps {
   polls: Pick<WeekPollReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'scheduledGames' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -293,6 +295,8 @@ export interface ContestServiceDeps {
   leaderboardStore: LeaderboardStore<ComputedLeaderboard>;
   /** How long a kept board may last have been current and still be sent while its successor computes (#3114). */
   leaderboardCacheMaxStaleMs: number;
+  /** The task's kept status checks (#4095): one read a contest while it lasts, however many viewers ask. */
+  contestStatusCache: ContestStatusCache;
 }
 
 /** A board as the cache keeps it (#3114): the board, and when time alone changes it. */
@@ -377,16 +381,45 @@ export class ContestService {
       this.logger.warn({ contestId }, 'contest get missing contest');
       return null;
     }
-    if (
-      viewer
-      && contest.status === ContestStatus.DRAFT
-      && !(await this.canManageContests(contest.leagueId, viewer))
-    ) {
+    if (viewer && await this.hidesDraftFrom(contest, viewer)) {
       this.logger.warn({ contestId, userId: viewer.userId }, 'contest get hid a draft contest from a member');
       return null;
     }
     this.logger.info({ contestId }, 'contest get completed');
     return contest;
+  }
+
+  /** Whether the contest is a DRAFT the viewer may not see (#117): only its commissioners and root admins may. */
+  private async hidesDraftFrom(contest: Pick<ContestRow, 'status' | 'leagueId'>, viewer: ContestViewer): Promise<boolean> {
+    return contest.status === ContestStatus.DRAFT && !(await this.canManageContests(contest.leagueId, viewer));
+  }
+
+  /**
+   * Whether a contest has changed since an open page read it, and when to ask again (#4095): the
+   * contest page's status check. A DRAFT answers as missing, as `getContest` has it, judged on the
+   * contest's row before anything kept is used. The facts are kept for every viewer; the times
+   * worked out from now are not.
+   * Don't use for: loading the page (`getContest`).
+   * Returns: the contest's status, lock, first start, draw and last change; no event, slot or entry.
+   */
+  async getContestStatus(contestId: string, viewer: ContestViewer): Promise<ContestStatusCheck | null> {
+    const contest = await this.deps.contests.findRowById(contestId);
+    if (!contest || await this.hidesDraftFrom(contest, viewer)) {
+      this.logger.warn({ contestId, userId: viewer.userId }, 'contest status check missing contest');
+      return null;
+    }
+    const facts = await this.deps.contestStatusCache.get(contestId, this.now(), () => this.readStatusFacts(contestId));
+    if (facts === null) return null;
+    const answeredAt = this.now();
+    return { ...facts, answeredAt, checkAgainAt: contestCheckAgainAt(facts, answeredAt) };
+  }
+
+  /** What the status check answers of a contest: one read, and one more for a squares contest's Game. */
+  private async readStatusFacts(contestId: string): Promise<ContestStatusFacts | null> {
+    const source = await this.deps.contests.findStatusSourceById(contestId);
+    if (source === null) return null;
+    const squaresGames = source.squaresGame === undefined ? [] : await this.deps.eventGames.scheduledGames([source.squaresGame.sportEventRoundMatchGameId]);
+    return contestStatusFactsOf(source, squaresGames);
   }
 
   /**
@@ -1173,6 +1206,7 @@ export class ContestService {
       .reduce<Date | null>((soonest, revealsAt) => (soonest === null || revealsAt < soonest ? revealsAt : soonest), null);
     const leaderboard: ContestLeaderboardModel = {
       contestId,
+      contestStatus: contest.status,
       sportEventId: shownEvent.id,
       sport: shownEvent.sport,
       participantType: shownEvent.participantType,
@@ -1238,6 +1272,7 @@ export class ContestService {
     const boardOf = (gameCount: number, finalTotalPoints: number | null, entries: BracketLeaderboardEntryRow[]): { leaderboard: BracketLeaderboardModel } => ({
       leaderboard: {
         contestId,
+        contestStatus: contest.status,
         sportEventId: event.id,
         eventCancelled: event.status === SportEventStatus.CANCELLED,
         gameCount,
@@ -1511,6 +1546,7 @@ export class ContestService {
 
     const leaderboard: PickEmLeaderboardModel = {
       contestId,
+      contestStatus: contest.status,
       currentWeekId: currentWeek?.weekId ?? null,
       // Live while its standings are scored live: started and not yet settled.
       currentWeekLive: boardCurrentWeekLive(currentWeek, (week) => week.settled),
@@ -1685,6 +1721,7 @@ export class ContestService {
     const currentWeek = boardCurrentWeek(season.weeks);
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
+      contestStatus: contest.status,
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
       currentWeekLive: boardCurrentWeekLive(currentWeek, decidedOf),
@@ -2367,8 +2404,8 @@ function leaderboardScoringRefusal(contestId: string, reason: ContestScoringReso
 
 /**
  * Each event's timing as a contest's window runs on it: its cutoff's over the event's covered slots
- * or Games (`window`, whose start is the lock), and the real first start it covers there
- * (`startsAt`, #3079), shown beside the lock and deciding nothing.
+ * or Games (`window`, whose start is the lock until the event finishes), its lock (`locksAt`), and
+ * the real first start it covers there (`startsAt`, #3079), shown beside the lock and deciding nothing.
  */
 function eventWindows<Event extends SportEvent>(
   events: readonly Event[],
@@ -2378,12 +2415,12 @@ function eventWindows<Event extends SportEvent>(
 ): Array<EventWindow<Event>> {
   return events.map((event) => {
     const ofEvent = games.filter((game) => game.sportEventId === event.id);
-    return { event, window: cutoffTiming(cutoff, event, ofEvent), startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, event, ofEvent) };
+    return { event, window: cutoffTiming(cutoff, event, ofEvent), locksAt: cutoffLock(cutoff, event, ofEvent), startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, event, ofEvent) };
   });
 }
 
 /** A contest's window on one of its events (`eventWindows`). */
-type EventWindow<Event extends SportEvent> = { event: Event; window: EventTiming; startsAt: Date | null };
+type EventWindow<Event extends SportEvent> = { event: Event; window: EventTiming; locksAt: Date | null; startsAt: Date | null };
 
 /**
  * When a contest closes and when it starts (#3079): `locksAt`, its lock on its first event, when
@@ -2576,7 +2613,7 @@ function earlierLock(a: Date | null, b: Date | null): Date | null {
  */
 function contestTimesOf(windows: readonly EventWindow<SportEvent>[]): ContestTimes {
   const first = windows.at(0);
-  return { locksAt: first?.window.startDate ?? null, startsAt: first?.startsAt ?? null };
+  return { locksAt: first?.locksAt ?? null, startsAt: first?.startsAt ?? null };
 }
 
 /** The viewer's entries across a league's current contests, by contest (#3317). */

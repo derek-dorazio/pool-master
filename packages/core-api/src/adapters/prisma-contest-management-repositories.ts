@@ -196,7 +196,8 @@ export class PrismaContestConfigurationRepository
         select: { contestId: true, scoringConfigurationId: true, rulesConfigurationId: true },
       });
       // The contest's own row is written by its owner (#3223), before the configuration is read back with it.
-      if (edit.contestName !== undefined) await updateContest(tx, contestId, { name: edit.contestName });
+      // Written with no new name too, so an edit of the rules alone moves its `updatedAt`, which an open contest page watches (#4095).
+      await updateContest(tx, contestId, edit.contestName === undefined ? {} : { name: edit.contestName });
       if (edit.scoring !== undefined) await replaceScoring(tx, scoringConfigurationId, edit.scoring);
       await replaceRules(tx, rulesConfigurationId, edit.rules);
       return tx.contestConfiguration.update({

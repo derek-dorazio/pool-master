@@ -103,7 +103,7 @@ export const ContestCoveredSlotDtoSchema = z.object({
 export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 
-export const ContestProgressDtoSchema = z.object({
+const ContestProgressDtoSchema = z.object({
   played: z.number().int().min(0).describe('How many have been played: games, weeks, rounds or events, as `unit` says.'),
   total: z.number().int().min(1).describe('How many there are, cancelled ones left out.'),
   unit: z.enum(['GAMES', 'WEEKS', 'ROUNDS', 'EVENTS']).describe('What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week\'s pick\'em); otherwise the contest\'s covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.'),
@@ -302,6 +302,7 @@ export type ContestCountingRuleDto = z.infer<typeof ContestCountingRuleDtoSchema
 
 export const ContestLeaderboardResponseSchema = z.object({
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
+  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
   sportEventId: z.string().describe('The event whose field and picks are shown: the one asked for, else the contest\'s latest event whose picks are revealed.'),
   sport: z.enum(Sport).describe(
     'Sport of the event the contest runs on. A client reads the sport\'s words ("golfer", "round") by it.',
@@ -354,6 +355,22 @@ export const ContestResponseSchema = z.object({
   contest: ContestDtoSchema,
 }).describe('Single-contest response. A contest\'s rules are on the contest-management read (commissioners) and the selection-state read (entries).');
 export type ContestResponse = z.infer<typeof ContestResponseSchema>;
+
+const ContestStatusDtoSchema = z.object({
+  contestId: z.uuid(),
+  status: z.enum(ContestStatus),
+  locksAt: z.iso.datetime().nullable().describe('When the contest\'s entries close and it goes live, as `ContestDto.locksAt`. Null while it has no lock yet.'),
+  startsAt: z.iso.datetime().nullable().describe('When its first covered game really starts, as `ContestDto.startsAt`. Null until that game is placed.'),
+  drawnAt: z.iso.datetime().nullable().describe('When its draw was run, as `ContestDto.drawnAt`. Null until then, and for a contest with no draw.'),
+  updatedAt: z.iso.datetime().describe('When the contest itself last changed, as `ContestDto.updatedAt`.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to ask again, always after `answeredAt`: 30 minutes before the lock while that is ahead, then 30 seconds on until the contest is live. Null when there is nothing left to watch for (it is live or final, has no lock yet, or is still in Set up past its lock): ask no more on a timer.'),
+}).describe('What an open contest page checks to learn that its contest changed (`getContestStatus`), the same for every viewer. When any of `status`, `locksAt`, `startsAt`, `drawnAt` or `updatedAt` differs from the contest the page holds, it reads `getContest` again.');
+
+export const ContestStatusResponseSchema = z.object({
+  contestStatus: ContestStatusDtoSchema,
+}).describe('A contest\'s status check.');
+export type ContestStatusResponse = z.infer<typeof ContestStatusResponseSchema>;
 
 export const ContestListResponseSchema = z.object({
   contests: z.array(ContestDtoSchema).describe('The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. A client filters this list and keeps its order.'),
@@ -434,6 +451,8 @@ registerSchema('ContestEntryStandingDto', ContestEntryStandingDtoSchema);
 registerSchema('ContestCountingRuleDto', ContestCountingRuleDtoSchema);
 registerSchema('ContestLeaderboardResponse', ContestLeaderboardResponseSchema);
 registerSchema('ContestResponse', ContestResponseSchema);
+registerSchema('ContestStatusDto', ContestStatusDtoSchema);
+registerSchema('ContestStatusResponse', ContestStatusResponseSchema);
 registerSchema('ContestListResponse', ContestListResponseSchema);
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);
 registerSchema('ContestEntryDetailResponse', ContestEntryDetailResponseSchema);

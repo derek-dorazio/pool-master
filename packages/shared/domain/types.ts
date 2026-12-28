@@ -376,6 +376,15 @@ export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus'
 export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
 
 /**
+ * What the contest status check reads of a contest (#4095): its status, draw and last change, and
+ * what its lock and first start are worked out from, its covered slots' times and its squares Game.
+ * Don't use for: showing a contest or one of its slots (`ContestWithSport`), or any other rule.
+ */
+export type ContestStatusSource = Pick<Contest, 'id' | 'status' | 'contestType' | 'updatedAt' | 'sportEventIds' | 'drawnAt' | 'squaresGame'> & {
+  coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt'>[];
+};
+
+/**
  * One Season slot a contest covers (#2014), with what a screen names and orders it by. Its status
  * is the Season slot's own; its event is the event that plays it, absent until one does.
  */

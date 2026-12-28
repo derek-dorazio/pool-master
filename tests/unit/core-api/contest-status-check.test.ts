@@ -1,0 +1,78 @@
+import { ContestStatus, ContestType, SeasonSlotStatus, type ContestStatusSource } from '@poolmaster/shared/domain';
+import { contestCheckAgainAt, contestStatusFactsOf, readContestStatusCacheTtlMs } from '../../../packages/core-api/src/modules/contests/contest-status-check';
+
+const LOCK = new Date('2026-04-09T11:35:00.000Z');
+const START = new Date('2026-04-09T11:40:00.000Z');
+const MINUTE = 60_000;
+const beforeLock = (minutes: number, seconds = 0) => new Date(LOCK.getTime() - minutes * MINUTE - seconds * 1000);
+
+describe('contestCheckAgainAt: when a page should check a contest again', () => {
+  const open = { status: ContestStatus.OPEN, locksAt: LOCK };
+
+  it.each([
+    ['a day before the lock', beforeLock(24 * 60)],
+    ['a second before the watched half hour', beforeLock(30, 1)],
+  ])('asks for the next check half an hour before the lock, read %s', (_when, now) => {
+    expect(contestCheckAgainAt(open, now)).toEqual(beforeLock(30));
+  });
+
+  it.each([
+    ['as the watched half hour begins', beforeLock(30)],
+    ['a minute before the lock', beforeLock(1)],
+    ['past the lock while it has still to go live', beforeLock(-5)],
+  ])('asks for the next check in 30 seconds, read %s', (_when, now) => {
+    expect(contestCheckAgainAt(open, now)).toEqual(new Date(now.getTime() + 30_000));
+  });
+
+  it.each([ContestStatus.ACTIVE, ContestStatus.COMPLETED])('asks for none once the contest is %s, even before its lock', (status) => {
+    expect(contestCheckAgainAt({ status, locksAt: LOCK }, beforeLock(1))).toBeNull();
+  });
+
+  it('asks for none while the contest has no lock', () => {
+    expect(contestCheckAgainAt({ status: ContestStatus.OPEN, locksAt: null }, beforeLock(1))).toBeNull();
+  });
+
+  it('watches a contest in Set up until its lock, and not past it, since nothing takes a draft live', () => {
+    const draft = { status: ContestStatus.DRAFT, locksAt: LOCK };
+
+    expect(contestCheckAgainAt(draft, beforeLock(1))).toEqual(beforeLock(0, 30));
+    expect(contestCheckAgainAt(draft, LOCK)).toBeNull();
+  });
+
+  it('moves with a lock moved earlier: a page told to wait is told to check in 30 seconds', () => {
+    const now = beforeLock(60);
+
+    expect(contestCheckAgainAt(open, now)).toEqual(beforeLock(30));
+    expect(contestCheckAgainAt({ ...open, locksAt: beforeLock(40) }, now)).toEqual(new Date(now.getTime() + 30_000));
+  });
+});
+
+describe('contestStatusFactsOf: what the check says of a contest', () => {
+  const slot = (seasonSlotId: string, sportEventId: string, locksAt: Date, startsAt: Date, status = SeasonSlotStatus.SCHEDULED) => ({ seasonSlotId, sportEventId, locksAt, startsAt, status });
+  const source: ContestStatusSource = {
+    id: 'contest-1',
+    status: ContestStatus.OPEN,
+    contestType: ContestType.PICK_EM,
+    updatedAt: new Date('2026-04-01T00:00:00.000Z'),
+    drawnAt: undefined,
+    squaresGame: undefined,
+    sportEventIds: ['week-1', 'week-2'],
+    coveredSlots: [slot('s1', 'week-1', LOCK, START), slot('s2', 'week-2', beforeLock(-7 * 24 * 60), beforeLock(-7 * 24 * 60))],
+  };
+
+  it('answers the lock and start of the first event it covers, and no draw as null', () => {
+    expect(contestStatusFactsOf(source, [])).toEqual({ contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: LOCK, startsAt: START, drawnAt: null, updatedAt: source.updatedAt });
+  });
+
+  it('answers when it was drawn, and neither lock nor start for a contest covering no event', () => {
+    const drawnAt = new Date('2026-04-08T00:00:00.000Z');
+
+    expect(contestStatusFactsOf({ ...source, drawnAt, sportEventIds: [], coveredSlots: [] }, [])).toMatchObject({ locksAt: null, startsAt: null, drawnAt });
+  });
+});
+
+describe('readContestStatusCacheTtlMs', () => {
+  it('keeps the facts 30 seconds unless CONTEST_STATUS_CACHE_TTL_MS says otherwise', () => {
+    expect([readContestStatusCacheTtlMs({}), readContestStatusCacheTtlMs({ CONTEST_STATUS_CACHE_TTL_MS: '0' })]).toEqual([30_000, 0]);
+  });
+});
