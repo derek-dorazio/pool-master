@@ -19,7 +19,8 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, gameKickoffOf, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchResults, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
@@ -30,8 +31,6 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 export type EventTiming = { status: SportEventStatus; startDate: Date | null };
 /** A match as its picks lock: at its Game 1's lock (#3078). */
 type MatchLock = { games: readonly Pick<SportEventRoundMatchGame, 'gameNumber' | 'locksAt'>[] };
-/** One Game's lock (#3078). */
-type GameTiming = Pick<SportEventRoundMatchGame, 'id' | 'gameNumber' | 'locksAt'>;
 
 /**
  * Where a contest's window on an event closes (#721): at the first Game of the slots it covers on
@@ -75,14 +74,14 @@ export function contestCutoff(
  *   takes entries and picks until its own lock. A covered slot with no lock gives the window none,
  *   and a window with no lock takes no entries or picks (`hasWindowLock`). With no covered slot on
  *   the event (a contest not made yet), the event's own timing.
- * - At a Game's lock: that Game's, looked up among the event's matches' Games.
+ * - At a Game's lock: that Game's, when it is one of the event's; else the event's own timing.
  * A finished event is finished for every cutoff.
  */
 export function cutoffTiming(
   cutoff: ContestCutoff,
   sportEvent: EventTiming & { id: string },
-  /** The event's matches' Games, or the locks of the Games asked about: read only for a cutoff at one Game. */
-  matches: readonly { games: readonly Pick<GameTiming, 'id' | 'locksAt'>[] }[],
+  /** The locks of the Games the cutoffs asked about close at (`readCutoffLocks`), any event's: read only for a cutoff at one Game. */
+  locks: readonly GameLock[],
 ): EventTiming {
   if (isSportEventStatusFinished(sportEvent.status)) {
     return sportEvent;
@@ -93,13 +92,13 @@ export function cutoffTiming(
       if (covered.length === 0) {
         return sportEvent;
       }
-      const locks = covered.flatMap((slot) => (
+      const slotLocks = covered.flatMap((slot) => (
         slot.status === SeasonSlotStatus.CANCELLED || slot.locksAt === null ? [] : [slot.locksAt.getTime()]
       ));
-      return { status: stillToStart(sportEvent.status), startDate: locks.length === 0 ? null : new Date(Math.min(...locks)) };
+      return { status: stillToStart(sportEvent.status), startDate: slotLocks.length === 0 ? null : new Date(Math.min(...slotLocks)) };
     }
     case ContestCutoffKind.GAME_START: {
-      const game = matches.flatMap((match) => match.games).find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
+      const game = locks.find((lock) => lock.id === cutoff.sportEventRoundMatchGameId && lock.sportEventId === sportEvent.id);
       return game === undefined ? sportEvent : { status: stillToStart(sportEvent.status), startDate: game.locksAt };
     }
   }
@@ -108,7 +107,7 @@ export function cutoffTiming(
 /**
  * When a contest's window on an event really starts (#3079), as the feed has it, apart from its
  * lock: the earliest start of the slots it covers on the event (a cancelled slot left out), or for
- * squares its Game's kickoff (`gameKickoffOf`). It is shown as "First game …" beside the lock and
+ * squares its Game's kickoff (`EventGamesReads.gameTimes`). It is shown as "First game …" beside the lock and
  * decides nothing. With no covered slot on the event (a contest not made yet), the event's own
  * start. Null while none is placed.
  */
@@ -116,7 +115,7 @@ export function cutoffFirstStart(
   cutoff: ContestCutoff,
   coveredSlots: readonly Pick<ContestCoveredSlot, 'sportEventId' | 'status' | 'startsAt'>[],
   sportEvent: EventTiming & { id: string },
-  matches: readonly Pick<SportEventRoundMatchResults, 'scheduledDate' | 'games'>[],
+  gameTimes: readonly GameTimes[],
 ): Date | null {
   switch (cutoff.kind) {
     case ContestCutoffKind.FIRST_COVERED_GAME: {
@@ -125,13 +124,8 @@ export function cutoffFirstStart(
       const starts = covered.flatMap((slot) => (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null ? [] : [slot.startsAt.getTime()]));
       return starts.length === 0 ? null : new Date(Math.min(...starts));
     }
-    case ContestCutoffKind.GAME_START: {
-      for (const match of matches) {
-        const game = match.games.find((candidate) => candidate.id === cutoff.sportEventRoundMatchGameId);
-        if (game !== undefined) return gameKickoffOf(game, match);
-      }
-      return null;
-    }
+    case ContestCutoffKind.GAME_START:
+      return gameTimes.find((game) => game.id === cutoff.sportEventRoundMatchGameId && game.sportEventId === sportEvent.id)?.startsAt ?? null;
   }
 }
 
@@ -143,16 +137,16 @@ function hasWindowLock(window: EventTiming): boolean {
 /**
  * A contest's window on one of its events (#2615): the timing every pick, entry and reveal check
  * of the contest reads for that event. It runs on the slots the contest covers there (a play-in
- * under way does not close a contest on the round after it), or for squares on its Game. `matches`
- * may hold other events' matches; only this event's are read.
+ * under way does not close a contest on the round after it), or for squares on its Game, whose
+ * lock is among `locks` (`readCutoffLocks`).
  */
 export function contestEventWindow(
   contest: Parameters<typeof contestCutoff>[1],
   rules: ContestRules | undefined,
   sportEvent: EventTiming & { id: string },
-  matches: readonly ({ games: readonly GameTiming[] } & { sportEventId: string })[],
+  locks: readonly GameLock[],
 ): EventTiming {
-  return cutoffTiming(contestCutoff(rules, contest), sportEvent, matches.filter((match) => match.sportEventId === sportEvent.id));
+  return cutoffTiming(contestCutoff(rules, contest), sportEvent, locks);
 }
 
 /**
@@ -175,15 +169,14 @@ export interface ContestPickWindow<Event extends EventTiming & { id: string }> {
 
 /**
  * Every pick window of a contest on `sportEvents` (#3440): the one owner the entry reminders, the
- * lock-moved notice and its job read. `matches` holds the events' matches with their Games; only a
- * squares contest (its cutoff at one Game) and a contest picked slot by slot need them, so a caller
- * may pass none for any other.
+ * lock-moved notice and its job read. `locks` holds the lock of the Game a
+ * squares contest closes at (`readCutoffLocks`); every other contest closes at its slots' own locks.
  */
 export function contestPickWindows<Event extends EventTiming & { id: string }>(
   contest: Pick<Contest, 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds' | 'squaresGame'>,
   rules: ContestRules | undefined,
   sportEvents: readonly Event[],
-  matches: readonly ({ games: readonly GameTiming[] } & { sportEventId: string })[],
+  locks: readonly GameLock[],
 ): Array<ContestPickWindow<Event>> {
   const cutoff = contestCutoff(rules, contest);
   const eventsById = new Map(sportEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
@@ -203,13 +196,8 @@ export function contestPickWindows<Event extends EventTiming & { id: string }>(
     : sportEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), contestSeasonSlotId: null, coveredSlot: null, coverage: contestRoundCoverage(contest), cutoff }));
   return scopes.map((scope) => ({
     ...scope,
-    window: cutoffTiming(scope.cutoff, scope.sportEvent, matches.filter((match) => match.sportEventId === scope.sportEvent.id)),
+    window: cutoffTiming(scope.cutoff, scope.sportEvent, locks),
   }));
-}
-
-/** Whether a contest's pick windows need its events' matches read: a squares grid's closes at one Game, and a slot's window opens once its matchups are known. */
-export function pickWindowsReadMatches(contest: Pick<Contest, 'contestType' | 'coveredSlots' | 'squaresGame'>, rules: ContestRules | undefined): boolean {
-  return contestCutoff(rules, contest).kind === ContestCutoffKind.GAME_START || picksSlotBySlot(contest);
 }
 
 /** The status of a window still to start on an event: scheduled while the event is under way with its other games, else the event's own (postponed, say). */
@@ -429,13 +417,13 @@ export function slotPickWindow(
   slot: CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string },
   sportEvent: (EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] }) | undefined,
   matches: readonly SlotWindowMatch[],
-  locks: readonly Pick<GameTiming, 'id' | 'locksAt'>[],
+  locks: readonly GameLock[],
   now: Date,
   scope: PickWindowScope,
 ): SlotPickWindow {
   if (sportEvent === undefined) return { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false };
   const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && scope === PickWindowScope.SLOT ? { ...cutoff, coveredSlots: [slot] } : cutoff;
-  const timing = cutoffTiming(ofSlot, sportEvent, [{ games: locks }]);
+  const timing = cutoffTiming(ofSlot, sportEvent, locks);
   // A slot played as a field (a golf round, a race) has no matchups to wait for.
   const playsMatches = sportEvent.slotDefinitions.some((definition) => definition.id === slot.slotDefinitionId && definition.matchFormat === MatchFormat.HEAD_TO_HEAD);
   const matchupsKnown = !playsMatches

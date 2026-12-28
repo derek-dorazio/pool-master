@@ -213,7 +213,7 @@ describe('a match records when its result came in', () => {
   it('sends null completion time on the bracket read before a result, and the time once the game\'s result is recorded', async () => {
     const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const game = expectDefined((await integrationAdapters().sportEventRoundMatches.findBySportEvent(event.id))[0]);
+    const game = expectDefined((await integrationAdapters().sportEventRoundMatches.findResultsBySportEvent(event.id))[0]);
 
     const beforeRecord = okBody(await get(`/api/v1/events/${event.id}/bracket`, rootAdmin), SportEventBracketResponseSchema).matches[0];
     // The game's final, as the feed's score write records it.

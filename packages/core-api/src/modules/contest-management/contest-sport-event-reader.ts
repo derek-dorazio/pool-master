@@ -4,7 +4,6 @@
  * on Prisma.
  */
 import type {
-  SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
@@ -18,7 +17,8 @@ import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, Sp
 import { reseededRounds } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
-import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
+import { cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
+import { readCutoffLocks } from '../contests/cutoff-locks';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestOpeningReader } from './contest-opening';
@@ -33,19 +33,18 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
  * slot's set's (#2044). Composed
  * from the slice-2 ports (#247) — it was a raw Prisma read inlined here.
  */
-export function createContestSportEventReader({ sportEvents, field, tiers, valuations, playerSets, matches, rounds, seats, eventGames }: {
+export function createContestSportEventReader({ sportEvents, field, tiers, valuations, playerSets, rounds, seats, eventGames }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   /** Which slots hold a player tier set (#2030). */
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
-  matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749) and the seats a play-in feeds (#2778). */
   seats: Pick<BracketSeatRepository, 'findForEvents'>;
   /** The events' matches as their shape, for the bracket and knockout checks (#3955), and the two narrow asks beside them: a slot's teams and a squares contest's Game (#4064). */
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot'>;
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot' | 'matchStructures' | 'weekGameCounts'>;
 }): ContestCreateSportEventReader {
   /**
    * Each event's bracket check (`findBracketProblem`) that, failing on games of a reseeded round or
@@ -142,9 +141,9 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       }
       return prices;
     },
-    findMatchStructures: (sportEventIds) => matches.findStructuresBySportEvents(sportEventIds),
+    findMatchStructures: (sportEventIds) => eventGames.matchStructures(sportEventIds),
     findEventShapes: (sportEventIds) => eventGames.eventShapes(sportEventIds),
-    countEventGames: (sportEventIds) => matches.countWeekGamesBySportEvents(sportEventIds),
+    countEventGames: (sportEventIds) => eventGames.weekGameCounts(sportEventIds),
     findBracketProblems: bracketProblemsOf,
     isSlotFieldDecided: async (sportEventId, seasonSlotId) => isSlotFieldDecided(await eventGames.slotShapes([sportEventId], [seasonSlotId]), seasonSlotId),
     isPlayerSetBuilt: async (sportEventId, seasonSlotId) => {
@@ -166,23 +165,22 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
     findSquaresGameSlot: (sportEventIds, gameId, now) => eventGames.squaresGameSlot(sportEventIds, gameId, now),
     findCutoffTimings: async (sportEvents, cutoff) => {
       // Only a contest closing at a Game's lock reads one, that Game's; it times the event it is a Game of.
-      const locks = cutoff.kind === ContestCutoffKind.GAME_START ? await eventGames.gameLocks([cutoff.sportEventRoundMatchGameId]) : [];
-      return sportEvents.map((sportEvent) => cutoffTiming(cutoff, sportEvent, [{ games: locks.filter((lock) => lock.sportEventId === sportEvent.id) }]));
+      const locks = await readCutoffLocks(eventGames, [cutoff]);
+      return sportEvents.map((sportEvent) => cutoffTiming(cutoff, sportEvent, locks));
     },
   };
 }
 
 /** The opening reader over its repositories, with the batching described on `createContestOpeningReader`. */
-export function createBatchedContestOpeningReader({ sportEvents, field, tiers, valuations, playerSets, matches, rounds, seats, eventGames }: {
+export function createBatchedContestOpeningReader({ sportEvents, field, tiers, valuations, playerSets, rounds, seats, eventGames }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
   tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
-  matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   seats: Pick<BracketSeatRepository, 'findForEvents'>;
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot' | 'nextSquaresLocks'>;
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot' | 'matchStructures' | 'weekGameCounts' | 'nextSquaresLocks'>;
 }): ContestOpeningReader {
   const eventsById = batchedByIds((ids) => sportEvents.findByIds(ids), (event) => event.id);
   const participantCounts = new BatchedRead<string, number>(async (sportEventIds) => {
@@ -205,7 +203,6 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     tiers,
     valuations,
     playerSets,
-    matches,
     rounds,
     seats,
     eventGames,

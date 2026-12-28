@@ -1,3 +1,4 @@
+import { createEventGamesReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 /**
@@ -620,7 +621,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
       sportEvents: adapters.sportEvents,
       contests: adapters.contests,
       configurations: adapters.contestConfigurations,
-      matches: adapters.sportEventRoundMatches,
+      eventGames: createEventGamesReader(adapters),
       leagues: adapters.leagues,
       favorites: adapters.leagueFavoriteSportLeagues,
       offerings: integrationNoticeOfferings(prisma),

@@ -156,7 +156,6 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   let now = later(WEEK_1, -2);
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
-    matches: games.matchRepo(),
     ...games.gameReaders(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
@@ -177,7 +176,6 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: seasonReads.sportEvents,
-    matches: seasonReads.matches,
     ...seasonReaders,
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),

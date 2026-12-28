@@ -1,4 +1,4 @@
-import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
+import { countWeekGames, gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
@@ -104,7 +104,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
-import { countWeekGames, InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
 import { buildContest, buildCoveredSlot, buildLeague, buildSportEventTierGroup, buildSportEventParticipant } from '../../factories';
@@ -3640,7 +3640,6 @@ describe('ContestManagementService — a bracket on a knockout already under way
         tiers: store.tierRepo(),
         valuations: store.valuationRepo(),
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-        matches: store.matchRepo(),
         eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
         rounds: store.roundRepo(),
         seats: NO_EVENT_SEATS,
@@ -3920,7 +3919,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     const live = legacyMatch({ id: 'match-1', roundNumber: 4, status: MatchStatus.IN_PROGRESS });
     const liveMatch = { ...live, games: live.games.map((game) => ({ ...game, id: GAME_ID, locksAt: new Date(CONTEST_MANAGEMENT_TEST_NOW.getTime() - 60_000) })) };
     reader.findCutoffTimings.mockImplementation(async (sportEvents: Parameters<ContestCreateSportEventReader['findCutoffTimings']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTimings']>[1]) =>
-      sportEvents.map((sportEvent) => cutoffTiming(cutoff, sportEvent, [liveMatch])));
+      sportEvents.map((sportEvent) => cutoffTiming(cutoff, sportEvent, liveMatch.games.map((game) => ({ ...game, sportEventId: sportEvent.id })))));
 
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest()))
       .rejects.toMatchObject({ code: 'CONTEST_SQUARES_GAME_STARTED' });
@@ -4077,7 +4076,6 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
       tiers: store.tierRepo(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: store.matchRepo(),
       eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
@@ -4109,8 +4107,10 @@ describe('createContestSportEventReader field, game and price reads', () => {
       tiers: { findTierSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null }]]]) },
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), ids) },
-      eventGames: gameReadersOver(inMemoryMatchReads(async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT, games: game.games.map((played) => ({ ...played, sportEventId: EVENT })) })))).eventGames,
+      eventGames: gameReadersOver({
+        ...inMemoryMatchReads(async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT, games: game.games.map((played) => ({ ...played, sportEventId: EVENT })) }))),
+        findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))),
+      }).eventGames,
       rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
     });
@@ -4155,16 +4155,17 @@ describe('createContestSportEventReader field, game and price reads', () => {
     expect(counts.get(EVENT)).toEqual({ bySlotDefinition: new Map(), undecidedOpeningRound: 0 });
   });
 
-  it('times a squares cutoff by its Game\'s kickoff from the event\'s games, and a first-covered-game cutoff by the event without reading games (#3738)', async () => {
+  it('times a squares cutoff by its Game\'s own lock, and a first-covered-game cutoff by the event without reading games (#3738)', async () => {
     const games = [legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, scheduledDate: new Date('2026-06-03T00:00:00.000Z') })];
     const reader = readerOver({ games });
     const event = expectDefined(await (createSportEventReader({ startDate: new Date('2026-06-01T00:00:00.000Z') }).findById as ContestCreateSportEventReader['findById'])(EVENT));
     const squares: ContestCutoff = { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'g1-g1' };
     const firstGame: ContestCutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] };
 
-    await expect(reader.findCutoffTimings([event], squares)).resolves.toEqual([cutoffTiming(squares, event, games)]);
+    const locks = games.flatMap((match) => match.games.map((game) => ({ id: game.id, sportEventId: event.id, locksAt: game.locksAt })));
+    await expect(reader.findCutoffTimings([event], squares)).resolves.toEqual([cutoffTiming(squares, event, locks)]);
     await expect(reader.findCutoffTimings([event], firstGame)).resolves.toEqual([cutoffTiming(firstGame, event, [])]);
-    expect(cutoffTiming(squares, event, games).startDate).not.toEqual(event.startDate);
+    expect(cutoffTiming(squares, event, locks).startDate).not.toEqual(event.startDate);
   });
 
   it('counts the games without a spread, leaving out a cancelled one, and names the slot of a squares Game, but of none with no lock yet', async () => {
@@ -4213,8 +4214,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games, findStructuresBySportEvents: async () => structuresOf(games), findShapesBySportEvents: async () => structuresOf(games).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf(games).matches }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf(games), findShapesBySportEvents: async () => structuresOf(games).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: findRounds },
       seats: NO_EVENT_SEATS,
     });
@@ -4274,8 +4274,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING], findBySportEvents: async () => [PLAY_IN_GAME, ...OPENING], findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: { findForEvents },
     });
@@ -4303,8 +4302,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       tiers: { findTierSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...store.matchRepo(), findBySportEvents: async () => plain, findStructuresBySportEvents: async () => structuresOf(plain), findShapesBySportEvents: async () => structuresOf(plain).matches },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf(plain).matches }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf(plain), findShapesBySportEvents: async () => structuresOf(plain).matches }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: { findForEvents },
     });
@@ -4323,7 +4321,6 @@ describe('createContestSportEventReader event and game counts', () => {
       tiers: store.tierRepo(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: store.matchRepo(),
       eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
@@ -4360,7 +4357,7 @@ describe('createContestSportEventReader event and game counts', () => {
     addGame(store, event.id, { id: 'no-away', roundNumber: 2, away: null });
     addGame(store, event.id, { id: 'cancelled', roundNumber: 1, home: null, status: MatchStatus.CANCELLED });
     const reader = readerOn(store);
-    const everyRound = { slotDefinitionIds: (await store.matchRepo().findBySportEvent(event.id)).map((match) => match.slot.slotDefinitionId) };
+    const everyRound = { slotDefinitionIds: (await store.matchRepo().findResultsBySportEvent(event.id)).map((match) => match.slot.slotDefinitionId) };
 
     await expect(reader.countEventGames([event.id]).then((counts) => countedOver(counts.get(event.id), everyRound))).resolves.toEqual({ games: 3, undecidedOpeningRound: 1, withoutSpread: 3 });
   });
@@ -4378,7 +4375,6 @@ describe('createBatchedContestOpeningReader', () => {
         tiers: store.tierRepo(),
         valuations: store.valuationRepo(),
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-        matches: store.matchRepo(),
         eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
         rounds: store.roundRepo(),
         seats: NO_EVENT_SEATS,
@@ -4427,7 +4423,6 @@ describe('createBatchedContestOpeningReader', () => {
     const [first, second] = [store.addEvent({}), store.addEvent({})];
     addGame(store, first.id, 'first-final', 1, new Date('2026-09-12T00:00:00Z'));
     const matches = store.matchRepo();
-    const findBySportEvents = jest.fn(matches.findBySportEvents.bind(matches));
     const findStructuresBySportEvents = jest.fn(matches.findStructuresBySportEvents.bind(matches));
     const findShapesBySportEvents = jest.fn(matches.findShapesBySportEvents.bind(matches));
     const reader = createBatchedContestOpeningReader({
@@ -4436,8 +4431,7 @@ describe('createBatchedContestOpeningReader', () => {
       tiers: store.tierRepo(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...matches, findBySportEvents, findStructuresBySportEvents, findShapesBySportEvents },
-      eventGames: new EventGamesReader({ matches: { ...matches, findShapesBySportEvents }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...matches, findStructuresBySportEvents, findShapesBySportEvents }, games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
     });
@@ -4451,8 +4445,7 @@ describe('createBatchedContestOpeningReader', () => {
     expect(firstKnockout.get(first.id)).toBeNull();
     expect(secondKnockout.get(second.id)).toBe('it plays no knockout round');
     expect(findShapesBySportEvents).toHaveBeenCalledTimes(1);
-    // No check reads a whole game, with its results (#3953), or the slots' teams (#3955).
-    expect(findBySportEvents).not.toHaveBeenCalled();
+    // No check reads the slots' teams (#3955).
     expect(findStructuresBySportEvents).not.toHaveBeenCalled();
   });
 
@@ -4469,7 +4462,6 @@ describe('createBatchedContestOpeningReader', () => {
       tiers: store.tierRepo(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      matches: { ...matches, findShapesBySportEvents },
       eventGames: new EventGamesReader({ matches: { ...matches, findShapesBySportEvents }, games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
