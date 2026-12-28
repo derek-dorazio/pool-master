@@ -10,7 +10,6 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueAdminContestCreatePath, buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { sportLeaguesUsedReads } from '@/features/plans/use-sport-leagues-used';
 import { describeCountsToward } from '@/features/championships/championship-year';
 import { ErrorState, FormPage, LoadingState, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatEventStartsIn } from '../contest-readiness';
@@ -19,6 +18,7 @@ import { parseContestRules } from '../contest-rules-form';
 import { scoringRefusal, scoringSettingsUiFor } from '../contest-scoring-settings';
 import { MemberPreview } from '../member-preview';
 import { PickPreviewAction } from '../pick-preview-dialog';
+import { createContestMenuReads } from './use-create-contest-menu-query';
 import type { CreateContestFormValues } from './create-contest-helpers';
 import { CreateContestFormatSection } from './create-contest-format-section';
 import { CreateContestNameSection } from './create-contest-name-section';
@@ -151,7 +151,7 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id), ...sportLeaguesUsedReads(league.id)] : []),
+      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id), ...createContestMenuReads(league.id)] : []),
       ...contestReads(savedContestId),
       ...managedContestReads(savedContestId),
       // Start asks the league's offerings whether it already has the contest (#2693): its offerings above.

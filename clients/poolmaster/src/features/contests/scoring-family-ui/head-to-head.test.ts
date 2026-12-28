@@ -116,8 +116,8 @@ const arizona = team({ id: 'sep-3', seedNumber: 2, participant: { ...team().part
 
 /** Vermont (sep-1) beat Gonzaga in the first round, then lost to Arizona in the second, as the API sends them. */
 const vermontGames: KnockoutTeamGameDto[] = [
-  { roundNumber: 1, opponentId: 'sep-2', outcome: 'WON', score: 81, opponentScore: 76 },
-  { roundNumber: 2, opponentId: 'sep-3', outcome: 'LOST', score: 70, opponentScore: 74 },
+  { roundNumber: 1, opponentId: 'sep-2', outcome: 'WON' },
+  { roundNumber: 2, opponentId: 'sep-3', outcome: 'LOST' },
 ];
 
 describe('head-to-head leaderboard', () => {
@@ -161,11 +161,11 @@ describe('head-to-head leaderboard', () => {
     expect(detail.detailCells[0]?.text).toBeNull();
   });
 
-  it('puts the team\'s latest game under its name, with its round, result, opponent and score its way round', () => {
+  it('puts the team\'s latest game under its name, with its round, result and opponent and no score', () => {
     const out = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, games: vermontGames }));
     const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context());
 
-    expect(board.pickDetail('entry-1', out, team()).statLine).toBe('Round of 32: lost to Arizona 70–\u206074');
+    expect(board.pickDetail('entry-1', out, team()).statLine).toBe('Round of 32: lost to Arizona');
   });
 
   it('names the opponent by its short name where the field has one, so the line fits a phone row', () => {
@@ -173,7 +173,7 @@ describe('head-to-head leaderboard', () => {
     const shortArizona = team({ ...arizona, participant: { ...arizona.participant, name: 'Arizona Wildcats', shortName: 'Arizona' } });
     const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([out]), participants: [team(), gonzaga, shortArizona] }, Sport.BASKETBALL, context());
 
-    expect(board.pickDetail('entry-1', out, team()).statLine).toBe('Round of 32: lost to Arizona 70–⁠74');
+    expect(board.pickDetail('entry-1', out, team()).statLine).toBe('Round of 32: lost to Arizona');
   });
 
   it('opens Wins to every game the team played, by round', () => {
@@ -183,8 +183,8 @@ describe('head-to-head leaderboard', () => {
     expect(board.pickDetail('entry-1', out, team()).detailCells[0]?.peek).toEqual({
       title: 'Vermont',
       facts: [
-        { label: 'First Round', value: 'beat Gonzaga 81–\u206076' },
-        { label: 'Round of 32', value: 'lost to Arizona 70–\u206074' },
+        { label: 'First Round', value: 'beat Gonzaga' },
+        { label: 'Round of 32', value: 'lost to Arizona' },
       ],
     });
   });
@@ -192,11 +192,11 @@ describe('head-to-head leaderboard', () => {
   it('says a game the API sends as tied drew, never that the team lost it', () => {
     const level = pick(knockout({
       points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: true,
-      games: [{ roundNumber: 1, opponentId: 'sep-2', outcome: 'TIED', score: 1, opponentScore: 1 }],
+      games: [{ roundNumber: 1, opponentId: 'sep-2', outcome: 'TIED' }],
     }));
     const board = headToHeadUi.leaderboard({ ...bracketLeaderboard([level]), participants: [team(), gonzaga, arizona] }, Sport.BASKETBALL, context());
 
-    expect(board.pickDetail('entry-1', level, team()).statLine).toBe('First Round: drew with Gonzaga 1–\u20601');
+    expect(board.pickDetail('entry-1', level, team()).statLine).toBe('First Round: drew with Gonzaga');
   });
 
   it('ends a team still in with its next game, its opponent and when it starts, as the API sends them', () => {
@@ -209,7 +209,7 @@ describe('head-to-head leaderboard', () => {
 
     expect(board.pickDetail('entry-1', stillIn, team()).detailCells[0]?.peek?.facts.at(-1))
       .toEqual({ label: 'Round of 32', value: 'vs Arizona · start 2026-03-28T22:09:00.000Z' });
-    expect(board.pickDetail('entry-1', stillIn, team()).statLine).toBe('First Round: beat Gonzaga 81–\u206076');
+    expect(board.pickDetail('entry-1', stillIn, team()).statLine).toBe('First Round: beat Gonzaga');
   });
 
   it('says a team still in is playing now while its next game is live, and names an opponent not decided yet as TBD', () => {

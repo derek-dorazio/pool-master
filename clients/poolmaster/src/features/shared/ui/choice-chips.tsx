@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { X } from "lucide-react";
 import { Link } from "react-router";
+import { ChoiceMark } from "./choice-mark";
 import { cn } from "./class-names";
 import { Icon } from "./icon";
 import { useScrollRow } from "./scroll-row";
@@ -9,6 +10,8 @@ import { useScrollRow } from "./scroll-row";
 export type ChoiceChip = {
   isChosen: boolean;
   label: string;
+  /** A small mark after the label, named by this text on hover and for screen readers (`ChoiceMark`). */
+  mark?: string;
   /** Runs as the link is followed, before the page shows the choice: scroll back to the results, say. */
   onClick?: () => void;
   testId?: string;
@@ -82,6 +85,7 @@ export function ChoiceChips({
           to={item.to}
         >
           {item.label}
+          {item.mark === undefined ? null : <ChoiceMark label={item.mark} testId={item.testId === undefined ? undefined : `${item.testId}-mark`} />}
         </Link>
       )))}
     </nav>

@@ -14,15 +14,15 @@ export interface ContestTypeTile {
   variations: ContestConfigTemplateDto[];
 }
 
-/** A sport league's contest types on Contest types: its own templates (#1825: every template has one league). */
-export interface ContestCatalogLeague {
+/**
+ * A sport league's contest types on Contest types: its own templates (#1825: every template has one
+ * league), with its name (what the page calls it, as How to Play does) and stored URL segment
+ * (`?sport=golf&league=pga`), as the sport league list gives them.
+ */
+export type ContestCatalogLeague = Pick<SportLeagueDto, 'name' | 'urlSegment'> & {
   sportLeagueId: string;
-  /** What the page calls it, as How to Play does: its name. */
-  name: string;
-  /** Its stored URL segment, its name in the page's link: `?sport=golf&league=pga`. */
-  urlSegment: string;
   tiles: ContestTypeTile[];
-}
+};
 
 /**
  * One sport's section: the sport and its URL segment (its name in the page's link, `?sport=golf`)
@@ -102,15 +102,15 @@ export function buildLeagueContestCatalog(
   });
 }
 
-/** A sport league on the public How to Play page: the formats its own templates offer. */
-export interface PublicCatalogLeague {
+/**
+ * A sport league on the public How to Play page: the formats its own templates offer, with its name
+ * (what the page calls it beside other sports' leagues) and stored URL segment
+ * (`?sport=basketball&league=wnba`), as the sport league list gives them.
+ */
+export type PublicCatalogLeague = Pick<SportLeagueDto, 'name' | 'urlSegment'> & {
   sportLeagueId: string;
-  /** What the page calls it beside other sports' leagues: its name. */
-  name: string;
-  /** Its stored URL segment, its name in the page's link: `?sport=basketball&league=wnba`. */
-  urlSegment: string;
   groups: ContestTypeTile[];
-}
+};
 
 export interface PublicCatalogSport extends ContestCatalogSport<ContestTypeTile> {
   leagues: PublicCatalogLeague[];

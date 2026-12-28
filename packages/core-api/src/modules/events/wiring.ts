@@ -51,6 +51,7 @@ import type { EventFieldCache } from './event-field-cache';
 import { SportEventParticipantService, type SportEventParticipantServiceDeps } from './sport-event-participant-service';
 import { EventFieldReader } from './event-field-reader';
 import { EventGamesReader } from './event-games-reader';
+import { GameResultsReader } from './game-results-reader';
 import { SportEventRoundService } from './sport-event-round-service';
 import { SportEventContestService } from './sport-event-contest-service';
 import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
@@ -84,6 +85,7 @@ import type {
   ProviderSyncFindingRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
+  SlotResultsBatchRepository,
   ScopeLocks,
   SportEventContestReader,
   SportEventParticipantRepository,
@@ -146,6 +148,8 @@ export interface EventPorts {
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  /** Held only to build the game results reader (#4052). */
+  readonly slotResultsBatch: SlotResultsBatchRepository;
   readonly sportEventRounds: SportEventRoundRepository;
   readonly sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository;
   readonly sportEventSlotTiers: SportEventSlotTierRepository;
@@ -374,6 +378,11 @@ export function createGameScoreWriterDeps(
 /** The event's games as every module asks about them (#3964). It becomes the one holder of the match port for a shape or a schedule when #3964's last caller of the retiring reads has moved; until then other services still hold it. */
 export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'sportEventRoundMatchGames'>): EventGamesReader {
   return new EventGamesReader({ matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames });
+}
+
+/** A Game's score as other modules ask about it (#4052): one slot's results, or one named Game's. */
+export function createGameResultsReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'slotResultsBatch'>): GameResultsReader {
+  return new GameResultsReader({ matches: ports.sportEventRoundMatches, slotsBatch: ports.slotResultsBatch });
 }
 
 /** The event's field as the contest and email readers read it, one read per question (#3985). */

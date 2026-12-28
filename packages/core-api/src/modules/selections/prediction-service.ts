@@ -49,6 +49,8 @@ import { LeagueStatus,
   isPredictionContestType,
   type BracketContestRules,
   type Contest,
+  type ContestWithCoverage,
+  type ContestWithDraw,
   type ContestConfiguration,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
@@ -57,6 +59,7 @@ import { LeagueStatus,
   type SportEvent,
   type SquadMembership,
   type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   type SportEventParticipant,
   survivorLivesOf,
   type SurvivorContestRules,
@@ -76,7 +79,7 @@ import { LeagueStatus,
   AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
+import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, scoredWeekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
@@ -118,19 +121,24 @@ import {
 import { selectionErrors, type SelectionError } from './selection-errors';
 import type { GamePicksReceiptNotice } from '../notifications/entry-receipts';
 import { PickEmRulesMissingError } from '../contests/pick-em-standings';
-import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf } from '../contests/survivor-standings';
+import { loadSurvivorRecords, openWeekShapes, survivorPicksByEntry, survivorWeeksOf, type OpenSurvivorWeek, type SurvivorRecords, type SurvivorRecordsReadDeps } from '../contests/survivor-standings';
+import type { EventGamesReads } from '../events/event-games-reader';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface PredictionServiceDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findMovedToSlots'>;
+  /** The games of a survivor contest's other open weeks (#4052): who won decides a week, so no score is read. */
+  eventGames: Pick<EventGamesReads, 'slotShapes'>;
+  /** What a survivor contest's settled weeks saved (#4052). */
+  slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
@@ -389,7 +397,9 @@ type GameRules = PickEmContestRules | BracketContestRules | SurvivorContestRules
  * may be picked again, how many teams the contest's events hold. Read once per request.
  */
 interface SeasonFrame {
-  weeks: Awaited<ReturnType<typeof loadSurvivorWeeks>>;
+  weeks: SurvivorRecords['weeks'];
+  /** What the entry's settled weeks saved (#4052): a pick change never touches one. */
+  savedByEntry: SurvivorRecords['savedByEntry'];
   contestSeasonSlotId: string;
   field: readonly SportEventParticipant[];
   lives: number;
@@ -403,9 +413,9 @@ interface SeasonFrame {
  * both use one team. See `loadSeason`.
  */
 function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>, predictions: readonly ContestEntrySeasonPrediction[]): PredictionSeason {
-  const { weeks, contestSeasonSlotId, field, lives, teamCount } = frame;
+  const { weeks, savedByEntry, contestSeasonSlotId, field, lives, teamCount } = frame;
   const picks = survivorPicksByEntry(predictions, weeks).get(entry.id) ?? new Map<string, never>();
-  const entryWeeks = survivorWeeksOf(entry, weeks, picks);
+  const entryWeeks = survivorWeeksOf(entry, weeks, picks, savedByEntry.get(entry.id) ?? new Map<string, never>());
   const run = survivorRun(entryWeeks, lives);
   // The week is its covered slot (18.A0): its own pick is read from the week, not the season.
   const weekIndex = entryWeeks.findIndex((week) => week.contestSeasonSlotId === contestSeasonSlotId);
@@ -414,9 +424,9 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
     weekIndex,
     teamCount,
   );
-  const ownWeeks = weeks.filter((week) => week.contestSeasonSlotId === contestSeasonSlotId);
-  const outcomeOfRun = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
-  const first = ownWeeks.at(0);
+  const ownWeek = weeks.find((week) => week.contestSeasonSlotId === contestSeasonSlotId);
+  // Loaded for a slot its event plays, so the contest's weeks always hold it.
+  if (ownWeek === undefined) throw new Error(`Covered slot ${contestSeasonSlotId} is no week of its survivor contest.`);
   return {
     // Each entry week is a covered slot (#2634): a used team and the week that put the entry out
     // are named by it. Season weeks are numbered from 1 in week order only to compare them.
@@ -427,13 +437,10 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
     eliminatedInWeek: run.eliminatedAt === null ? null : run.eliminatedAt + 1,
     eliminatedInSlotId: run.eliminatedInSlotId,
     participantIdOf: new Map(field.map((row) => [row.id, row.participantId])),
-    slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
-    firstSlotId: first?.contestSeasonSlotId ?? null,
-    weekNumberOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, week.weekNumber])),
     // Every week, so a used team or the week that put the entry out is named as the board names it.
     slotWeeks: weeks.map(({ contestSeasonSlotId: slotId, weekNumber, name, roundOfEvent }) => ({ contestSeasonSlotId: slotId, weekNumber, name, roundOfEvent })),
-    firstWeekNumber: first?.weekNumber ?? 1,
-    outcomeOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, outcomeOfRun.get(week.contestSeasonSlotId) ?? null])),
+    weekNumber: ownWeek.weekNumber,
+    outcome: run.weeks.find((week) => week.contestSeasonSlotId === contestSeasonSlotId)?.outcome ?? null,
   };
 }
 
@@ -493,7 +500,7 @@ interface WeekSetup {
 }
 
 interface WeekContext extends WeekSetup {
-  contest: Contest;
+  contest: ContestWithDraw;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
   entrySlotId: string;
   configuration: ContestConfiguration | null;
@@ -542,7 +549,7 @@ function gameRow(
   return {
     match,
     ...weekGameKickoff(match, setup.sportEvent.startDate),
-    sides: weekGameSidesOf(match, teams.byField).map((side) => {
+    sides: scoredWeekGameSidesOf(match)(teams.byField).map((side) => {
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
       const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);
@@ -621,7 +628,7 @@ export class PredictionService {
       const game = gamesById.get(pick.sportEventRoundMatchId);
       if (!game) throw this.gameNotPickedError(context, pick.sportEventRoundMatchId);
       this.assertGameOpen(context, game);
-      this.assertNotEliminated(context, game.id);
+      this.assertNotEliminated(context);
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
       if (pick.sportEventParticipantId !== null && context.withdrawn.has(pick.sportEventParticipantId)) {
         throw selectionErrors.teamNotInGame(pick.sportEventParticipantId, game.id);
@@ -683,7 +690,7 @@ export class PredictionService {
       return this.buildView(context);
     }
     this.assertContestTakesPicks(context);
-    this.assertNotEliminated(context, null);
+    this.assertNotEliminated(context);
     if (hasSportEventStarted(context.window, context.now)) {
       throw selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
     }
@@ -803,7 +810,7 @@ export class PredictionService {
    */
   private async reopenVoidedWeek(contestEntryId: string, seasonSlotId: string): Promise<boolean> {
     const entry = await this.deps.entries.findByIdWithSquad(contestEntryId);
-    const contest = entry === null ? null : await this.deps.contests.findById(entry.contestId);
+    const contest = entry === null ? null : await this.deps.contests.findWithCoverageById(entry.contestId);
     const covered = contest?.coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId);
     const contestSeasonSlotId = contest === null || covered === undefined ? null : entrySlotOfCoveredSlot(contest, covered.contestSeasonSlotId);
     if (contest === null || contestSeasonSlotId === null) return false;
@@ -1033,7 +1040,7 @@ export class PredictionService {
     if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) {
       return selectionErrors.weekLocked(contest.id, contest.status);
     }
-    const eliminated = this.eliminationRefusal(context, null);
+    const eliminated = this.eliminationRefusal(context);
     if (eliminated !== null) return eliminated;
     if (
       hasSportEventStarted(context.window, context.now)
@@ -1044,22 +1051,19 @@ export class PredictionService {
     return null;
   }
 
-  private assertNotEliminated(context: WeekContext, gameId: string | null): void {
-    const refusal = this.eliminationRefusal(context, gameId);
+  private assertNotEliminated(context: WeekContext): void {
+    const refusal = this.eliminationRefusal(context);
     if (refusal !== null) throw refusal;
   }
 
   /**
-   * A survivor entry that is out picks no later week: none of this event's, when it went out
-   * before the event, and in a playoff (#785) no covered slot after the one that put it out.
-   * `gameId` is the game being picked, read in its slot's week; null checks the event's first.
+   * A survivor entry that is out picks no later week, a playoff's later rounds (#785) among them:
+   * each week is its own covered slot.
    */
-  private eliminationRefusal(context: WeekContext, gameId: string | null): SelectionError | null {
+  private eliminationRefusal(context: WeekContext): SelectionError | null {
     const season = context.season;
     if (season === null || season.eliminatedInWeek === null) return null;
-    const slotId = gameId === null ? undefined : season.slotOfGame.get(gameId);
-    const weekNumber = slotId === undefined ? season.firstWeekNumber : season.weekNumberOfSlot.get(slotId) ?? season.firstWeekNumber;
-    return season.eliminatedInWeek < weekNumber ? selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season)) : null;
+    return season.eliminatedInWeek < season.weekNumber ? selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season)) : null;
   }
 
   private assertGameOpen(context: WeekContext, game: SportEventRoundMatchResults): void {
@@ -1078,7 +1082,7 @@ export class PredictionService {
 
   private async loadWeek(input: GamePicksInput): Promise<WeekContext> {
     const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     const { contestType } = contest;
     if (contestType === ContestType.SQUARES) {
@@ -1186,7 +1190,7 @@ export class PredictionService {
       againstTheSpread: pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
-      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches),
+      window: cutoffTiming(contestCutoff(rules, { squaresGame: undefined, coveredSlots }), sportEvent, matches),
       openingRound: openingRoundNumber(matches),
       field,
       seedOf: knockoutSeeds(field),
@@ -1214,7 +1218,7 @@ export class PredictionService {
    * (#1201).
    */
   private async loadSeason(
-    contest: Contest,
+    contest: ContestWithCoverage,
     entry: ContestEntry,
     contestSeasonSlotId: string,
     week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatchResults[] },
@@ -1222,13 +1226,17 @@ export class PredictionService {
     { reuseTeamsOnceAllUsed, lives }: { reuseTeamsOnceAllUsed: boolean; lives: number },
     now: Date,
   ): Promise<{ frame: SeasonFrame; season: PredictionSeason }> {
-    const [weeks, predictions, teamCount] = await Promise.all([
-      loadSurvivorWeeks(this.deps, contest, now, week),
-      this.deps.predictions.findByEntriesAndEvents([entry.id], contest.sportEventIds),
+    // The other weeks still open are read by slot; this week's games are already loaded.
+    const readOpenGames = async (open: readonly OpenSurvivorWeek[]): Promise<SportEventRoundMatchStructure[]> => {
+      const others = open.filter((slot) => slot.sportEventId !== week.sportEvent.id);
+      return [...week.matches, ...(others.length === 0 ? [] : await openWeekShapes(this.deps.eventGames)(others))];
+    };
+    const [records, teamCount] = await Promise.all([
+      loadSurvivorRecords(this.deps, contest, [entry.id], now, readOpenGames, { sportEvent: week.sportEvent }),
       reuseTeamsOnceAllUsed ? this.deps.field.countDistinctParticipants(contest.sportEventIds) : Promise.resolve(null),
     ]);
-    const frame: SeasonFrame = { weeks, contestSeasonSlotId, field, lives, teamCount, sportEventIds: contest.sportEventIds };
-    return { frame, season: seasonOf(frame, entry, predictions) };
+    const frame: SeasonFrame = { weeks: records.weeks, savedByEntry: records.savedByEntry, contestSeasonSlotId, field, lives, teamCount, sportEventIds: contest.sportEventIds };
+    return { frame, season: seasonOf(frame, entry, records.predictions) };
   }
 
   /** The entry's voided picks, each moved game's with the slot it moved to, in one read; its own team's only. */
@@ -1280,7 +1288,7 @@ export class PredictionService {
         pick: shown ? prediction : null,
         pickScore: shown && prediction !== null ? score?.picks.get(match.id) ?? null : null,
         survivorOutcome: shown && prediction !== null && context.season !== null
-          ? context.season.outcomeOfSlot.get(context.season.slotOfGame.get(match.id) ?? '') ?? null
+          ? context.season.outcome
           : null,
       };
     }).sort(engine.compareGames);
@@ -1417,13 +1425,11 @@ export class PredictionService {
   }
 
   /**
-   * The week that put the entry out, as the event's view shows it: only a week before the event's
-   * last round, so a playoff shows the round it went out in, and a week's own loss shows from the
-   * next week on. Null when no week of this event is closed off by it.
+   * The week that put the entry out, as the week's view shows it: only a week before this one, so
+   * a week's own loss shows from the next week on. Null when this week is not closed off by it.
    */
   private eliminatedInSlotShown(season: PredictionSeason): string | null {
-    const lastWeek = Math.max(season.firstWeekNumber, ...season.weekNumberOfSlot.values());
-    return season.eliminatedInWeek !== null && season.eliminatedInWeek < lastWeek ? season.eliminatedInSlotId : null;
+    return season.eliminatedInWeek !== null && season.eliminatedInWeek < season.weekNumber ? season.eliminatedInSlotId : null;
   }
 
   /** The entry's standing picks scored against the results so far, under the contest's scoring. */

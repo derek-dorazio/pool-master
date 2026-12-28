@@ -67,34 +67,24 @@ export type PredictionIssue =
  * participant, and whether it is already out. Read only for an engine that `readsEarlierWeeks`.
  */
 export interface PredictionSeason {
-  /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. This event's own rounds are read from its picks. */
+  /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. */
   usedTeamSlots: ReadonlyMap<string, string>;
-  /** The week's place in the contest (1 for its first week) that put the entry out, compared with `weekNumberOfSlot`; null while it stands. */
+  /** The week's place in the contest (1 for its first week) that put the entry out, compared with `weekNumber`; null while it stands. */
   eliminatedInWeek: number | null;
   /** The week that put the entry out, by its covered slot, named in `slotWeeks` (#2634); null while it stands. */
   eliminatedInSlotId: string | null;
   /** Each field row of this week's event, by id, to its participant. */
   participantIdOf: ReadonlyMap<string, string>;
-  /**
-   * Each game of the event in a slot the contest covers, by match id, to that slot's
-   * `contestSeasonSlotId`: each covered slot is a week (#785, #2016). A game in a slot the contest
-   * leaves out (a play-in) has none.
-   */
-  slotOfGame: ReadonlyMap<string, string>;
-  /** The event's first covered slot, whose pick submitting the event needs; null when it covers none yet. */
-  firstSlotId: string | null;
-  /** Each of the event's covered slots to its week number in the contest (#2016). */
-  weekNumberOfSlot: ReadonlyMap<string, number>;
-  /** The event's weeks in play order, each named and flagged as the survivor season decides (#2016). */
+  /** The contest's weeks in play order, each named and flagged as the survivor season decides (#2016). */
   slotWeeks: readonly SurvivorSlotWeek[];
-  /** The week number of the event's first covered slot. */
-  firstWeekNumber: number;
+  /** This week's number in the contest: 1 for its first week. */
+  weekNumber: number;
   /**
-   * The entry's outcome for each of the event's covered slots, as its season decides it (#1992): a
-   * lost week is LIFE_LOST while the entry keeps a life, ELIMINATED when it was its last. Null for
-   * a week that has not started, is cancelled, or comes after the entry went out.
+   * The entry's outcome for this week, as its season decides it (#1992): a lost week is LIFE_LOST
+   * while the entry keeps a life, ELIMINATED when it was its last. Null for a week that has not
+   * started, is cancelled, or comes after the entry went out.
    */
-  outcomeOfSlot: ReadonlyMap<string, SurvivorWeekOutcome | null>;
+  outcome: SurvivorWeekOutcome | null;
 }
 
 /** One of an event's survivor weeks as its pick screen names it (#2016). */

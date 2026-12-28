@@ -485,13 +485,13 @@ describe('ContestLeaderboardPage', () => {
           knockoutPick('pick-1', 'sep-1', {
             points: 1, wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, nextGame: null,
             games: [
-              { roundNumber: 1, opponentId: 'sep-2', outcome: 'WON', score: 81, opponentScore: 76 },
-              { roundNumber: 2, opponentId: 'sep-3', outcome: 'LOST', score: 70, opponentScore: 74 },
+              { roundNumber: 1, opponentId: 'sep-2', outcome: 'WON' },
+              { roundNumber: 2, opponentId: 'sep-3', outcome: 'LOST' },
             ],
           }),
           knockoutPick('pick-2', 'sep-4', {
             points: 6, wins: 1, upsetBonusPoints: 3, isAlive: true, outInRoundNumber: null,
-            games: [{ roundNumber: 1, opponentId: 'sep-2', outcome: 'WON', score: 90, opponentScore: 60 }],
+            games: [{ roundNumber: 1, opponentId: 'sep-2', outcome: 'WON' }],
             nextGame: { roundNumber: 2, opponentId: null, startsAt: null, inProgress: false },
           }),
         ],
@@ -517,7 +517,7 @@ describe('ContestLeaderboardPage', () => {
     expect(screen.getByTestId('contest-leaderboard-column-headers')).toHaveTextContent('Upset');
     expect(screen.getByTestId('contest-leaderboard-pick-upset-bonus-entry-1-pick-2')).toHaveTextContent('+3');
     expect(screen.getByTestId('contest-leaderboard-pick-upset-bonus-entry-1-pick-1')).toHaveTextContent('—');
-    expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-stats')).toHaveTextContent('Round of 32: lost to Arizona 70–\u206074');
+    expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-stats')).toHaveTextContent('Round of 32: lost to Arizona');
     // The board reads each team's games from the leaderboard alone, never the event's bracket (#3140).
     expect(getEventBracketMock).not.toHaveBeenCalled();
   });
@@ -631,8 +631,8 @@ describe('ContestLeaderboardPage', () => {
     fireEvent.click(await screen.findByTestId('contest-leaderboard-pick-wins-entry-1-pick-1-peek'));
 
     const callout = screen.getByTestId('contest-leaderboard-pick-wins-entry-1-pick-1-peek-callout');
-    expect(callout).toHaveTextContent('First Roundbeat Gonzaga 81–\u206076');
-    expect(callout).toHaveTextContent('Round of 32lost to Arizona 70–\u206074');
+    expect(callout).toHaveTextContent('First Roundbeat Gonzaga');
+    expect(callout).toHaveTextContent('Round of 32lost to Arizona');
   });
 
   it('tints a hovered pick row\'s pinned cells too, over their opaque background', async () => {

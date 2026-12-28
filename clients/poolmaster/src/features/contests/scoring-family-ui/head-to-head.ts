@@ -15,14 +15,6 @@ import type { LeaderboardContext, LeaderboardDetailCell, LeaderboardDetailColumn
 /** One of a picked team's completed games, as its knockout block sends it (#3140). */
 type KnockoutTeamGame = NonNullable<ScoredContestEntryPickDto['knockout']>['games'][number];
 
-/**
- * "81–76", the team's score first; null for a game with no score, such as a walkover. A word
- * joiner follows the dash, which a line may otherwise break after, so a score never splits.
- */
-function scoreLine(game: KnockoutTeamGame): string | null {
-  return game.score === null || game.opponentScore === null ? null : `${String(game.score)}–\u2060${String(game.opponentScore)}`;
-}
-
 /** The words for how a game went, by the outcome the API sends. */
 const RESULT_VERB = {
   [MatchSideOutcome.WON]: 'page.contests.h2hBeat',
@@ -30,10 +22,9 @@ const RESULT_VERB = {
   [MatchSideOutcome.TIED]: 'page.contests.h2hDrewWith',
 } as const satisfies Record<KnockoutTeamGame['outcome'], string>;
 
-/** "beat Gonzaga 81–76", "lost to Arizona 70–74", "drew with Ghana 1–1". */
+/** "beat Gonzaga", "lost to Arizona", "drew with Ghana": how a game went, never its score. */
 function describeResult(game: KnockoutTeamGame, nameOf: (id: string | null) => string): string {
-  const verb = displayString(RESULT_VERB[game.outcome], { opponent: nameOf(game.opponentId) });
-  return [verb, scoreLine(game)].filter((part) => part !== null).join(' ');
+  return displayString(RESULT_VERB[game.outcome], { opponent: nameOf(game.opponentId) });
 }
 
 /**

@@ -63,23 +63,14 @@ export const survivorPredictionEngine: PredictionEngine = {
 
   findWeekIssues({ gameMatchIds, predictions, season }) {
     const issues: PredictionIssue[] = [];
-    if (season?.eliminatedInWeek !== null && season?.eliminatedInWeek !== undefined && season.eliminatedInWeek < season.firstWeekNumber) {
+    if (season?.eliminatedInWeek !== null && season?.eliminatedInWeek !== undefined && season.eliminatedInWeek < season.weekNumber) {
       issues.push({ kind: PredictionIssueKind.ENTRY_ELIMINATED });
     }
     const games = new Set(gameMatchIds);
     const picked = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId));
-    // The event's first covered slot needs its one pick to submit; a later one holds at most one.
-    // With no season read (a preview), the week is one slot; a game in no covered slot is no week's.
-    const ONE_SLOT = '';
-    const bySlot = new Map<string, number>();
-    for (const pick of picked) {
-      const slot = season ? season.slotOfGame.get(pick.sportEventRoundMatchId) : ONE_SLOT;
-      if (slot !== undefined) bySlot.set(slot, (bySlot.get(slot) ?? 0) + 1);
-    }
-    const firstSlotCount = bySlot.get(season ? season.firstSlotId ?? ONE_SLOT : ONE_SLOT) ?? 0;
-    const crowded = [...bySlot.values()].find((count) => count > 1);
-    if (firstSlotCount !== 1 || crowded !== undefined) {
-      issues.push({ kind: PredictionIssueKind.ONE_PICK_REQUIRED, pickedCount: crowded ?? firstSlotCount });
+    // The games are the one week's (its covered slot, 18.A0), which holds one pick.
+    if (picked.length !== 1) {
+      issues.push({ kind: PredictionIssueKind.ONE_PICK_REQUIRED, pickedCount: picked.length });
     }
     const seen = new Set<string>();
     // A survivor pick names a team (a seat pick is a bracket's only, 10h.2f.2).

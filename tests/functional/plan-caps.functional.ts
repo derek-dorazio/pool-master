@@ -5,12 +5,14 @@ import {
   generateInviteLink,
   getLeaguePlanUsage,
   getSettingsGroup,
-  listSportLeaguesUsed,
+  getContestOfferingAtSlot,
+  getCreateContestMenu,
+  listContestOfferings,
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, ContestType, PlanFeature, Sport } from '@poolmaster/shared/domain';
-import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
+import { ContestOfferingAtSlotResponseSchema, CreateContestMenuResponseSchema, LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -77,7 +79,6 @@ describe('SDK Functional: plan caps (#947)', () => {
     });
     const women = await loadedRaces(a, getFunctionalPrisma(), { sport: Sport.RUNNING, leagueName: `Majors (women) ${RUN}`, suffix: RUN, field, races: [{ externalId: 'ridge', name: `Ridge Marathon ${RUN}`, day: 1 }] });
     const majorsMen = { id: men.season.league.sportLeagueId };
-    const majorsWomen = { id: women.season.league.sportLeagueId };
     // The contests' championship year: the one of the Season the races load into.
     const SEASON = (await getFunctionalPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: men.season.league.seasonId }, select: { championshipYear: true } })).championshipYear;
     for (const eventId of [...men.eventIds, ...women.eventIds]) created.sportEventIds.add(eventId);
@@ -117,34 +118,40 @@ describe('SDK Functional: plan caps (#947)', () => {
         path: { id: league.id },
         body: { name: `${name} ${RUN}`, sportEventIds: [eventId], contestType: ContestType.TIERED, templateId },
       });
-      // Create contest offers both sports leagues; the API says which a new contest would put over the cap.
-      const used = async () => SportLeaguesUsedResponseSchema.parse(expectDefined((await listSportLeaguesUsed({
-        client: commissioner.client,
-        path: { id: league.id },
-        query: { championshipYear: SEASON, sportLeagueIds: [majorsMen.id, majorsWomen.id] },
-      })).data));
+      // Create contest's menu counts the year's sports leagues used, as the Plan page does.
+      const usedYears = async () => CreateContestMenuResponseSchema.parse(expectDefined((await getCreateContestMenu({ client: commissioner.client, path: { id: league.id } })).data)).years;
+      // Start asks whether one offer would put its year over the cap: the women's majors' tiered on a race.
+      const overPlanCap = async (eventId: string, templateId: string) => {
+        const offering = expectDefined(expectDefined((await listContestOfferings({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: eventId } })).data).offerings.find((each) => each.templateId === templateId));
+        const read = await getContestOfferingAtSlot({ client: commissioner.client, path: { id: league.id }, query: { templateId, seasonSlotId: offering.startingSlotId } });
+        return expectMatchesSchema(ContestOfferingAtSlotResponseSchema, read.data).overPlanCap;
+      };
 
-      expect(await used()).toEqual({ championshipYear: SEASON, sportLeagueIds: [], overCapSportLeagueIds: [] });
+      expect(await usedYears()).toEqual([]);
       const harbour = await releasedRace(harbourId);
       expect((await create('Harbour Picks', harbour, menTemplate)).response?.status).toBe(201);
-      // The year now uses Free's one: the women's majors would go over it, the men's never.
-      expect(await used()).toEqual({ championshipYear: SEASON, sportLeagueIds: [majorsMen.id], overCapSportLeagueIds: [majorsWomen.id] });
+      // The year now uses Free's one.
+      expect(await usedYears()).toEqual([{ championshipYear: SEASON, sportLeagueIds: [majorsMen.id] }]);
 
       const ridge = await releasedRace(ridgeId);
+      // Start says the women's majors would go over it, and createContest refuses the same.
+      expect(await overPlanCap(ridge, womenTemplate)).toBe(true);
       const refused = await create('Ridge Picks', ridge, womenTemplate);
       expect(refused.response?.status).toBe(409);
       expect(refused.error?.error.code).toBe('PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
 
       const valley = await releasedRace(valleyId);
+      // The men's majors never go over: the year already uses them.
+      expect(await overPlanCap(valley, menTemplate)).toBe(false);
       expect((await create('Valley Picks', valley, menTemplate)).response?.status).toBe(201);
-      expect(await used()).toEqual({ championshipYear: SEASON, sportLeagueIds: [majorsMen.id], overCapSportLeagueIds: [majorsWomen.id] });
+      expect(await usedYears()).toEqual([{ championshipYear: SEASON, sportLeagueIds: [majorsMen.id] }]);
       // The Plan page counts each open championship year, read from the contests, never the clock.
       expect(LeaguePlanUsageResponseSchema.parse(expectDefined((await getLeaguePlanUsage({ client: commissioner.client, path: { id: league.id } })).data)).years)
         .toEqual([{ championshipYear: SEASON, sportLeagueIds: [majorsMen.id] }]);
 
-      // A member may not read the usage; it is the commissioner's Create contest counter.
+      // A non-member may not read Create contest's menu.
       const member = await buildRegisteredUser({ displayName: 'Cap Bystander' });
-      expect((await listSportLeaguesUsed({ throwOnError: false, client: member.client, path: { id: league.id }, query: { championshipYear: SEASON } })).response?.status).toBe(403);
+      expect((await getCreateContestMenu({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(403);
 
       // Once the league's 2099 championship year is closed, as the year close job leaves it (#2021),
       // a contest is still made in it: a contest is never refused for its year (#2657).

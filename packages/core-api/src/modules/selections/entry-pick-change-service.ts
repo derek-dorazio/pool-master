@@ -32,6 +32,7 @@ import {
   isInField,
   isPredictionContestType,
   type Contest,
+  type ContestWithDraw,
   type ContestConfiguration,
   type ContestEntry,
   type RosterContestType,
@@ -80,7 +81,7 @@ import type { PickSheetParticipant, SelectionPickResult, SelectionTierConfig } f
 
 /** What a pick change reads, and nothing more (#3973): see the module comment. */
 export interface EntryPickChangeServiceDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   /** The one entry the change is on, never the contest's entries, and no squad. */
   entries: Pick<ContestEntryRepository, 'findById'>;
@@ -115,7 +116,7 @@ export interface PickChangeInput {
 
 /** What a pick change has checked and read before it writes. */
 interface PickChange {
-  contest: Contest;
+  contest: ContestWithDraw;
   contestType: RosterContestType;
   /** Which table holds the entry's picks (`rosterPickPoolOf`, #3075). */
   pool: RosterPickPool;
@@ -261,7 +262,7 @@ export class EntryPickChangeService {
   private async loadPickChange(input: PickChangeInput): Promise<PickChange> {
     const { contestId, entryId, sportEventParticipantId, actorUserId } = input;
     const rowEventId = await this.deps.field.findSportEventIdOf(sportEventParticipantId);
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     const { contestType } = contest;
     if (contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);

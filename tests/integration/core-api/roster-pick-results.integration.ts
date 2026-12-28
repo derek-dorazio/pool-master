@@ -9,8 +9,9 @@
 import { expect } from '@jest/globals';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestEntryStatus, ContestStatus, ContestType, RosterPickResult, SeasonSlotStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
-import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { moveEventStart } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -18,8 +19,9 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getPrisma, integrationAdapters, integrationSettlementWiring, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
+import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
@@ -116,7 +118,7 @@ async function rosterContest({ entries = 1, wholeSeason = false }: { entries?: n
     };
     return { first: of(first.event.id), second: of(second.event.id) };
   };
-  return { contest, first, second: { ...second, field: secondField }, score, settle, resettle, finish, saved };
+  return { contest, viewerId: seeded.commissioner.user.id, first, second: { ...second, field: secondField }, score, settle, resettle, finish, saved };
 }
 
 /** The first event with golfers at -5, -2 and +1 and the fourth unscored: the best 2 count for -7. */
@@ -207,6 +209,31 @@ describe('a whole-Season contest\'s settle saves each Season team\'s result in e
     await roster.resettle(roster.first.event.id);
     expect(await roster.saved()).toEqual({ first: { total: -14, picks: [[COUNTED, -5], [DROPPED, -2], [COUNTED, -9], [NOT_SCORED, null]] }, second });
     await expect(getPrisma().contestEntryPickResult.count({ where: { slotStanding: { contestId: roster.contest.id } } })).resolves.toBe(0);
+  });
+});
+
+describe('a settled event\'s roster board answers from what its settle saved (#4052)', () => {
+  it.each([['event-field', false], ['Season-team', true]] as const)('shows each %s pick\'s saved score and whether it counted, and the same after its golfers\' scores are corrected with no Re-settle', async (_pool, wholeSeason) => {
+    const roster = await rosterContest({ wholeSeason });
+    // Started an hour ago, so its picks are revealed.
+    await moveEventStart(getPrisma(), roster.first.event.id, new Date(Date.now() - 60 * 60 * 1000));
+    await roster.score(roster.first.field, FIRST_SCORES);
+    await roster.finish(roster.first.event.id);
+    await roster.settle();
+    const read = async () => {
+      const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+      const { board } = await service.getLeaderboard(roster.contest.id, roster.viewerId, roster.first.event.id);
+      const entry = expectDefined(board.entries[0]);
+      const golferOf = (fieldRowId: string) => roster.first.field.findIndex((row) => row.id === fieldRowId);
+      const picks = [...entry.picks].sort((left, right) => golferOf(left.sportEventParticipantId) - golferOf(right.sportEventParticipantId));
+      return { total: entry.totalScoreText, picks: picks.map((pick) => [pick.isDropped, pick.golf?.scoreToParText]) };
+    };
+    const settled = await read();
+    expect(settled).toEqual({ total: '-7', picks: [[false, '-5'], [false, '-2'], [true, '+1'], [false, null]] });
+
+    await roster.score(roster.first.field, [4, 3, -9, -8]);
+
+    expect(await read()).toEqual(settled);
   });
 });
 

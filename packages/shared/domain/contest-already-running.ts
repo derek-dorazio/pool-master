@@ -14,15 +14,15 @@
 import type { ContestType } from '@poolmaster/contract';
 import type { Contest } from './types';
 
-/** A contest with the preset it was made from: its configuration's template, written once. */
-export type ContestWithPreset = Contest & { templateId: string };
-
 /**
  * What the one-contest-per-format rule (`contestsRunningOnSlots`) reads of a league's running
  * contest (#3986): its id, type, preset, covered Season slots and Game, and nothing else
  * (`ContestRepository.findRunningShapesByLeague`).
  */
-export type RunningContestShape = Pick<ContestWithPreset, 'id' | 'contestType' | 'templateId' | 'coveredSeasonSlotIds' | 'squaresGame'>;
+export type RunningContestShape = Pick<Contest, 'id' | 'contestType' | 'coveredSeasonSlotIds' | 'squaresGame'> & {
+  /** The preset it was made from: its configuration's template, written once. */
+  templateId: string;
+};
 
 /** The contest a league would make, or an offering it could make: its type, preset, slots and Game. */
 export interface ContestLikeTarget {
@@ -55,7 +55,7 @@ function sameSlots(left: readonly string[], right: readonly string[]): boolean {
  * same Game when the target names one), split by whether they are its preset. The caller passes
  * the league's current contests, leaving out a contest that is the target itself.
  */
-export function contestsRunningOnSlots<C extends Pick<ContestWithPreset, 'contestType' | 'templateId' | 'coveredSeasonSlotIds' | 'squaresGame'>>(
+export function contestsRunningOnSlots<C extends Omit<RunningContestShape, 'id'>>(
   contests: readonly C[],
   target: ContestLikeTarget,
 ): ContestsRunningOnSlots<C> {

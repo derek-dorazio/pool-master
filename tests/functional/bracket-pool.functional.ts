@@ -370,10 +370,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     };
     expect(await savedFacts()).toEqual(settledFacts);
     // A score correction after settlement moves the final's total to 130, which would level Alice
-    // and Bob (both 10 away); the settled places stand.
+    // and Bob (both 10 away); the board stands as it settled, its final total with its places (#4052).
     await win([at(4, 1), 1, 70, 60]);
     const settled = await standings();
-    expect(settled.finalTotalPoints).toBe(130);
+    expect(settled.finalTotalPoints).toBe(136);
     expect(settled.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.points])).toEqual([
       [entries.alice, '1', 31],
       [entries.bob, '2', 31],

@@ -1215,12 +1215,13 @@ describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
     const overrides = () => prisma.adminOverride.findMany({ where: { game: { sportEventId } }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, note: true } });
     const mismatch = async () => (await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true } })).map(({ status }) => status);
     const totals = async () => (await prisma.sportEventParticipantStanding.findMany({ where: { sportEventParticipant: { sportEventId } }, select: { total: true }, orderBy: { total: 'asc' } })).map(({ total }) => total);
-    /** A finished contest (its picks shown whatever the tournament's dates) on the tournament whose one entry picked both golfers, scored on to par with +8 for a round a golfer did not play: its entry's board total. */
+    /** A live contest, the tournament locked so its picks are shown, on the tournament whose one entry picked both golfers, scored on to par with +8 for a round a golfer did not play: its entry's board total. */
     const contestTotal = async () => {
+      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId } }, data: { locksAt: new Date(Date.now() - 60_000), lockSource: 'START_TIME' } });
       const suffix = randomUUID().slice(0, 8);
       const club = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `RCO${suffix.toUpperCase()}`, name: `Call-off League ${suffix}` } });
       await prisma.leagueMembership.create({ data: { leagueId: club.id, userId: admin.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() } });
-      const contest = await prisma.contest.create({ data: { leagueId: club.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Call-off ${suffix}`, status: 'COMPLETED', contestType: 'TIERED' } });
+      const contest = await prisma.contest.create({ data: { leagueId: club.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Call-off ${suffix}`, status: 'ACTIVE', contestType: 'TIERED' } });
       await prisma.contestConfiguration.create({
         data: {
           scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),

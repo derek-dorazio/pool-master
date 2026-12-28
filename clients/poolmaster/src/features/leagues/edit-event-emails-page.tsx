@@ -33,6 +33,7 @@ import {
 import { syncLeagueCaches } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
+import { createContestMenuReads } from '@/features/contests/create-contest/use-create-contest-menu-query';
 import { useLeagueFavoriteSportLeaguesQuery, favoriteSportLeagueReads } from './use-league-favorite-sport-leagues-query';
 
 /**
@@ -116,8 +117,8 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
       syncLeagueCaches(queryClient, updated);
       void navigate(settingsPath);
     },
-    // The favorites read is the only other place the list shows.
-    invalidates: favoriteSportLeagueReads(league.id),
+    // The favorites read, and Create contest's menu, whose "Your leagues" group lists them.
+    invalidates: [...favoriteSportLeagueReads(league.id), ...createContestMenuReads(league.id)],
   });
   const isPending = saveMutation.isPending;
 

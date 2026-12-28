@@ -180,7 +180,7 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
         rulesConfigurationId: await newRulesConfigurationId(prisma, storedContestRules({ contestType: ContestType.SURVIVOR })),
       },
     });
-    const stored = expectDefined(await integrationAdapters(getAppPrisma()).contests.findById(contest.id));
+    const stored = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(contest.id));
     const [week1, week2] = stored.coveredSlots;
     const firstGame = (week: typeof season.week1) => expectDefined(week.games[0]);
     const enter = async (name: string, sides: readonly [number, number]) => {

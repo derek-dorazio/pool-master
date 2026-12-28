@@ -6,23 +6,19 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
-import { everySportContestTypes } from '@/test/sport-play';
-import type { ContestEventDto, ContestEventListResponse } from '@/lib/api';
+import type { ContestEventDto, ContestEventListResponse, CreateContestMenuResponse } from '@/lib/api';
 import { CreateContestListPage } from './create-contest-list-page';
 
-const { getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock, listContestEventsMock, listSportLeaguesMock } = vi.hoisted(() => ({
+const { getCreateContestMenuMock, getLeagueByCodeMock, listContestEventsMock } = vi.hoisted(() => ({
+  getCreateContestMenuMock: vi.fn(),
   getLeagueByCodeMock: vi.fn(),
-  getLeagueFavoriteSportLeaguesMock: vi.fn(),
   listContestEventsMock: vi.fn(),
-  listSportLeaguesMock: vi.fn(),
 }));
 
 bindApiMocks({
+  getCreateContestMenu: getCreateContestMenuMock,
   getLeagueByCode: getLeagueByCodeMock,
-  getLeagueFavoriteSportLeagues: getLeagueFavoriteSportLeaguesMock,
   listContestEvents: listContestEventsMock,
-  listSportLeagues: listSportLeaguesMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -37,12 +33,29 @@ const NFL = '61000000-0000-4000-8000-000000000003';
 const MASTERS = '62000000-0000-4000-8000-000000000001';
 const HERITAGE = '62000000-0000-4000-8000-000000000002';
 
-/** Golf with two tours, football with one, in the platform's order, as the sport league list answers them. */
-const SPORT_LEAGUES = [
-  sportLeagueFixture({ id: PGA, sport: 'GOLF', name: 'PGA TOUR', urlSegment: 'pga-tour' }),
-  sportLeagueFixture({ id: LPGA, sport: 'GOLF', name: 'LPGA Tour', urlSegment: 'lpga-tour' }),
-  sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL', urlSegment: 'nfl' }),
+const GOLF_LEAGUES = [
+  { sportLeagueId: PGA, name: 'PGA TOUR', urlSegment: 'pga-tour', sportUrlSegment: 'golf' },
+  { sportLeagueId: LPGA, name: 'LPGA Tour', urlSegment: 'lpga-tour', sportUrlSegment: 'golf' },
 ];
+const NFL_LEAGUE = { sportLeagueId: NFL, name: 'NFL', urlSegment: 'nfl', sportUrlSegment: 'football' };
+
+/**
+ * The menu as the API answers it: golf with two tours, football with one, in the platform's order,
+ * with `used` marked and the "Your leagues" group the API names (`yourLeagues`, in its order).
+ */
+function menuFixture({ used = [], yourLeagues = [], years = [] }: { used?: string[]; yourLeagues?: string[]; years?: CreateContestMenuResponse['years'] } = {}): CreateContestMenuResponse {
+  const marked = (league: typeof NFL_LEAGUE) => ({ ...league, isUsed: used.includes(league.sportLeagueId) });
+  const every = [...GOLF_LEAGUES, NFL_LEAGUE].map(marked);
+  return {
+    yourLeagues: yourLeagues.map((id) => every.find((league) => league.sportLeagueId === id) ?? marked(NFL_LEAGUE)),
+    sports: [
+      { sport: 'GOLF', name: 'Golf', urlSegment: 'golf', isUsed: GOLF_LEAGUES.some((league) => used.includes(league.sportLeagueId)), leagues: GOLF_LEAGUES.map(marked) },
+      { sport: 'FOOTBALL', name: 'Football', urlSegment: 'football', isUsed: used.includes(NFL), leagues: [marked(NFL_LEAGUE)] },
+    ],
+    openingSportLeagueId: yourLeagues.at(0) ?? null,
+    years,
+  };
+}
 
 function eventFixture(overrides: Partial<ContestEventDto> = {}): ContestEventDto {
   return {
@@ -63,19 +76,18 @@ const PGA_EVENTS: ContestEventListResponse = {
   ],
 };
 
-function primeMocks({ preferredSportLeagueId = null }: { preferredSportLeagueId?: string | null } = {}) {
+function primeMocks({ menu = menuFixture(), sportLeaguesPerYear = null }: { menu?: CreateContestMenuResponse; sportLeaguesPerYear?: number | null } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: {
         id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', description: null, isActive: true, iconKey: 'TROPHY', memberCount: 2, activeContestCount: 0,
-        createdAt: '2026-04-15T00:00:00.000Z', planEntitlements: buildPlanEntitlements(),
+        createdAt: '2026-04-15T00:00:00.000Z', planEntitlements: buildPlanEntitlements({ caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: sportLeaguesPerYear } }),
       },
       membership: { id: 'm-1', leagueId: 'league-1', userId: 'user-1', role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: '2026-04-15T00:00:00.000Z', createdAt: '2026-04-15T00:00:00.000Z', updatedAt: '2026-04-15T00:00:00.000Z' },
       squadMembership: null,
     },
   });
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: SPORT_LEAGUES, sports: everySportContestTypes() } });
-  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: preferredSportLeagueId === null ? [] : [preferredSportLeagueId], sports: ['GOLF', 'FOOTBALL'], preferredSportLeagueId } });
+  getCreateContestMenuMock.mockResolvedValue({ data: menu });
   leagueReads.length = 0;
   listContestEventsMock.mockImplementation((options: { path: { sportLeagueId: string } }) => {
     leagueReads.push(options.path.sportLeagueId);
@@ -110,7 +122,7 @@ function leaguesRead() {
 describe('Commissioner tools › Contests › Create contest › the event list', () => {
   beforeEach(() => primeMocks());
   afterEach(() => {
-    for (const mock of [getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock, listContestEventsMock, listSportLeaguesMock]) mock.mockReset();
+    for (const mock of [getCreateContestMenuMock, getLeagueByCodeMock, listContestEventsMock]) mock.mockReset();
   });
 
   it('opens on the first sport league in the menu and lists its ready events, then those coming soon, in the order the API sends', async () => {
@@ -146,20 +158,96 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(leaguesRead()).toEqual([PGA, LPGA]);
   });
 
-  it('opens on the favorite the API names when the link chooses none, reading only that league\'s list', async () => {
-    primeMocks({ preferredSportLeagueId: NFL });
+  it('opens on the first of "Your leagues" the API names when the link chooses none, reading only that league\'s list', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [NFL] }) });
     renderListPage();
 
     expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No NFL events');
     expect(leaguesRead()).toEqual([NFL]);
   });
 
-  it('opens on the favorite the API names, not its sport\'s first league, when that favorite is listed second', async () => {
-    primeMocks({ preferredSportLeagueId: LPGA });
+  it('opens on the league the API names, not its sport\'s first league, when that league is listed second', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [LPGA] }) });
     renderListPage();
 
     expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No LPGA Tour events');
     expect(leaguesRead()).toEqual([LPGA]);
+  });
+
+  it('lists "Your leagues" first in the order the API gives, each linking to its league, with the used ones marked', async () => {
+    primeMocks({ menu: menuFixture({ used: [NFL], yourLeagues: [NFL, LPGA] }) });
+    renderListPage();
+
+    const column = await screen.findByTestId('create-contest-leagues-column');
+    const nfl = within(column).getByTestId('create-contest-leagues-column-pinned-football-nfl');
+    const lpga = within(column).getByTestId('create-contest-leagues-column-pinned-golf-lpga-tour');
+    expect(within(column).getByTestId('create-contest-leagues-column-pinned')).toHaveTextContent('Your leagues');
+    expect(nfl).toHaveAttribute('href', expect.stringMatching(/\?sport=football&league=nfl$/));
+    expect(lpga).toHaveAttribute('href', expect.stringMatching(/\?sport=golf&league=lpga-tour$/));
+    expect(nfl.compareDocumentPosition(lpga) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(nfl).getByTestId('create-contest-leagues-column-pinned-football-nfl-mark')).toHaveAttribute('title', 'Has a contest counted by your plan');
+    expect(within(lpga).queryByTestId('create-contest-leagues-column-pinned-golf-lpga-tour-mark')).not.toBeInTheDocument();
+    // On a phone the group is the first chips of the row.
+    const chips = screen.getByTestId('create-contest-sport-chips');
+    expect(within(chips).getAllByRole('link').map((chip) => chip.getAttribute('data-testid')).slice(0, 2)).toEqual(['create-contest-sport-chips-pinned-football-nfl', 'create-contest-sport-chips-pinned-golf-lpga-tour']);
+  });
+
+  it('marks the league it opens on as the chosen chip of "Your leagues" on a phone, not its sport\'s chip, so the row opens at the group', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [LPGA, NFL] }) });
+    renderListPage();
+
+    const chips = await screen.findByTestId('create-contest-sport-chips');
+    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-golf-lpga-tour')).toHaveAttribute('aria-current', 'page');
+    expect(within(chips).getByTestId('create-contest-sport-chips-golf')).not.toHaveAttribute('aria-current');
+    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-football-nfl')).not.toHaveAttribute('aria-current');
+    // The page shows leagues as tabs, so the row draws no league chip with a clear button.
+    expect(within(chips).queryByTestId('create-contest-sport-chips-clear')).not.toBeInTheDocument();
+  });
+
+  it('keeps its sport\'s chip chosen when the league shown is not in "Your leagues"', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [LPGA] }) });
+    renderListPage('/league/BIGDAWGS/admin/contests/new?sport=football&league=nfl');
+
+    const chips = await screen.findByTestId('create-contest-sport-chips');
+    expect(within(chips).getByTestId('create-contest-sport-chips-football')).toHaveAttribute('aria-current', 'page');
+    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-golf-lpga-tour')).not.toHaveAttribute('aria-current');
+  });
+
+  it('shows no "Your leagues" group when the API names none', async () => {
+    renderListPage();
+
+    const column = await screen.findByTestId('create-contest-leagues-column');
+    expect(within(column).queryByTestId('create-contest-leagues-column-pinned')).not.toBeInTheDocument();
+  });
+
+  it('marks the sports and leagues the API marks used, in the full menu, and only those', async () => {
+    primeMocks({ menu: menuFixture({ used: [LPGA] }) });
+    renderListPage(`/league/BIGDAWGS/admin/contests/new?sport=golf&league=lpga-tour`);
+
+    const column = await screen.findByTestId('create-contest-leagues-column');
+    expect(within(column).getByTestId('create-contest-leagues-column-golf-mark')).toBeInTheDocument();
+    expect(within(column).getByTestId('create-contest-leagues-column-golf-lpga-tour-mark')).toBeInTheDocument();
+    expect(within(column).queryByTestId('create-contest-leagues-column-golf-pga-tour-mark')).not.toBeInTheDocument();
+    expect(within(column).queryByTestId('create-contest-leagues-column-football-mark')).not.toBeInTheDocument();
+    expect(screen.getByTestId('create-contest-sport-chips-golf-mark')).toBeInTheDocument();
+    expect(screen.getByTestId('create-contest-league-tab-lpga-tour-mark')).toBeInTheDocument();
+  });
+
+  it('says each open year\'s sports leagues used against the plan\'s cap, as the API counts them', async () => {
+    primeMocks({ menu: menuFixture({ used: [NFL, LPGA], years: [{ championshipYear: 2026, sportLeagueIds: [NFL, LPGA] }] }), sportLeaguesPerYear: 30 });
+    renderListPage();
+
+    expect(await screen.findByTestId('create-contest-sport-leagues-used-2026')).toHaveTextContent('Sports leagues in 2026: 2 of 30.');
+    expect(screen.getByTestId('create-contest-leagues-column-football-mark')).toBeInTheDocument();
+    expect(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour-mark')).toBeInTheDocument();
+  });
+
+  it('says nothing of sports leagues used on a plan without that cap', async () => {
+    primeMocks({ menu: menuFixture({ used: [NFL], years: [{ championshipYear: 2026, sportLeagueIds: [NFL] }] }) });
+    renderListPage();
+
+    await screen.findByTestId('create-contest-leagues-column');
+    expect(screen.queryByTestId('create-contest-sport-leagues-used')).not.toBeInTheDocument();
   });
 
   it('opens on the sport league a contest types link names', async () => {

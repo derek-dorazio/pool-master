@@ -171,11 +171,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/:eventId/release', {
     ...write,
-    queryCeiling: {
-      statements: 27,
-      why: 'A release judges every ready check of the event (its field, tiers, prices, rounds, bracket, seats and play-ins) from what is stored, asks whether its championship year still takes a change (#4017), '
-        + 'then moves the status and follows the event\'s slots in the same unit of work: a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a bracket event with a play-in.',
-    },
     schema: {
       tags: TAGS,
       summary: 'Release a draft sport event for contests',

@@ -244,6 +244,30 @@ export interface EventMatchCount {
   matches: number;
 }
 
+/** One event's play of one Season slot: the one thing a slot's results are asked by. */
+export interface EventSeasonSlot {
+  sportEventId: string;
+  seasonSlotId: string;
+}
+
+/**
+ * The one read of scores across several events (#4052): what several boards built side by side
+ * each ask of their own slot (`findResultsInSeasonSlot`), joined into one statement.
+ * `createGameResultsReader` hands it to the game results reader's batched reads alone, so no other
+ * code can hold it.
+ */
+export interface SlotResultsBatchRepository {
+  /**
+   * The matches of each named slot of each named event, with their results, by event, then round
+   * and match-number order. One statement however many slots. Called by the game results reader's
+   * `batchedForLeaderboards`, with the slots several contests' boards asked for together.
+   *
+   * Don't use for: one board or one settlement (use `findResultsInSeasonSlot`), or a season's or an
+   * event's scores: no screen shows them together.
+   */
+  findResultsOfSlots(slots: readonly EventSeasonSlot[]): Promise<SportEventRoundMatchResults[]>;
+}
+
 /** When one Game locks (#3964): what a contest that closes at that Game goes live on. */
 export interface GameLock {
   id: string;
@@ -309,6 +333,26 @@ export interface SportEventRoundMatchRepository {
    */
   findSchedulesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
   /**
+   * These events' head-to-head matches played in the named Season slots as their schedule (#4052),
+   * each event's in round and match-number order: the shape, and each Game's kickoff, lock, status
+   * and where each side plays. No score. For a board listing one week's games after it settled,
+   * asked through the event games reader's `slotSchedules`. One statement however many events and slots.
+   *
+   * Don't use for: a rule that reads no Game (use `findShapesInSeasonSlots`); whole events (use
+   * `findSchedulesBySportEvents`); matches a pick names (use `findSchedulesByMatchIds`); a score
+   * (use `findResultsInSeasonSlot`).
+   */
+  findSchedulesInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
+  /**
+   * The named matches as their schedule (#4052), in id order; an id with no match leaves nothing.
+   * No score. For the games shown picks are on, whose ids the pick rows hold, asked through the
+   * event games reader's `matchSchedules`. One statement however many matches.
+   *
+   * Don't use for: every game of a week (use `findSchedulesInSeasonSlots`), ids gathered by walking
+   * an event, or a score (use `findResultsInSeasonSlot`).
+   */
+  findSchedulesByMatchIds(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
+  /**
    * When each of the named Games locks (#3964), in id order; an id with no Game leaves nothing.
    * The ids are read from the caller's own rows (a squares contest's rules name its Game). For
    * the event games reader's `gameLocks` (go-live at a Game's lock). One statement however many ids.
@@ -317,6 +361,18 @@ export interface SportEventRoundMatchRepository {
    * `findSchedulesBySportEvents`).
    */
   findGameLocks(gameIds: readonly string[]): Promise<GameLock[]>;
+  /**
+   * One event's head-to-head matches played in one Season slot, with their results (#4052): every
+   * Game's side scores, shoot-out and period scores, in round and match-number order. For a week
+   * being played (its picks scored, its scores shown), settling that week, and a bracket's final
+   * total, asked through the game results reader's `slotResults`.
+   *
+   * Don't use for: a settled week's board (it reads what settlement saved); who won or who is out
+   * (use `findShapesInSeasonSlots`); kickoffs (use `findSchedulesInSeasonSlots`); every match of an
+   * event (use `findResultsBySportEvent`); several slots, one call after another (the leaderboard
+   * batcher's `findResultsOfSlots`).
+   */
+  findResultsInSeasonSlot(sportEventId: string, seasonSlotId: string): Promise<SportEventRoundMatchResults[]>;
   /**
    * The results of the Games a row names (#3964): a squares grid's Game, an overridden Game, the
    * one Game a viewer opened. Each Game found, in id order, with both sides' scores, shoot-out and

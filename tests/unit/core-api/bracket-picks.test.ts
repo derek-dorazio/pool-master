@@ -21,7 +21,6 @@ import {
 import {
   contestCoveredGames,
   fedSeatsOf,
-  finalTotalPoints,
   findBracketProblem,
   findKnockoutProblem,
   knockoutGames,
@@ -602,14 +601,6 @@ describe('scoreBracketPicks — edges', () => {
 
     expect(score.picks.get('m1')).toEqual({ outcome: PickOutcome.CORRECT, points: 1 });
     expect(score.picks.get('m2')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
-  });
-});
-
-describe('finalTotalPoints', () => {
-  it('is null until the final is played, then both teams\' points together', () => {
-    expect(finalTotalPoints(eightTeamBracket())).toBeNull();
-    const played = withResults(eightTeamBracket(), new Map([[7, { home: 'T1', away: 'T2', winner: HOME, homeScore: 71, awayScore: 65 }]]));
-    expect(finalTotalPoints(played)).toBe(136);
   });
 });
 

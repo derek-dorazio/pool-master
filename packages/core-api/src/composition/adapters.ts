@@ -48,6 +48,7 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchGameRepository,
+  SlotResultsBatchRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportEventSlotParticipantValuationRepository,
@@ -97,7 +98,7 @@ import { PrismaLeagueMembershipRepository } from '../adapters/prisma-league-memb
 import { PrismaLeaguePaymentRepository } from '../adapters/prisma-league-payment-repository';
 import { PrismaLeagueRepository } from '../adapters/prisma-league-repository';
 import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setup-guide-repository';
-import { PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
+import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
@@ -189,6 +190,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
   const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(prisma);
   const sportEventRoundMatches: SportEventRoundMatchRepository = new PrismaSportEventRoundMatchRepository(prisma);
+  const slotResultsBatch: SlotResultsBatchRepository = new PrismaSlotResultsBatchRepository(prisma);
   const sportEventRoundMatchGames: SportEventRoundMatchGameRepository = new PrismaSportEventRoundMatchGameRepository(prisma);
   const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(prisma);
   const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(prisma);
@@ -255,6 +257,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     sportEvents,
     sportEventRounds,
     sportEventRoundMatches,
+    slotResultsBatch,
     sportEventRoundMatchGames,
     sportEventParticipants,
     sportEventSlotTiers,
