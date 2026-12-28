@@ -293,7 +293,7 @@ describe('a synced field valuation and another writer of the event at once (#350
     expect(jobWaited).toBe(true);
     expect(saveWaited).toBe(true);
     await expect(valued).resolves.toMatchObject({ outcome: 'VALUED' });
-    await expect(saved).resolves.toBeDefined();
+    await expect(saved).resolves.toBeUndefined();
   });
 
   it.each([

@@ -290,7 +290,7 @@ function buildWorld(options: WorldOptions = {}) {
         settleStatus(entryId, contestSeasonSlotId, at, false, (status) => settle({ picks: lockedPicks(entryId, sportEventId), status })),
     }),
     tiers: stubInstance(SportEventTierService, {
-      getEffectiveTiersAndValuations: async () => ({ tiers: tierGroups, valuations, salaryCap: null }),
+      roomPickSet: async () => ({ tiers: tierGroups, valuations, salaryCap: null }),
     }),
     domainEvents: testDomainEvents(),
   };

@@ -78,7 +78,7 @@ import {
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
-import type { SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
+import type { PickSet, SportEventTierService } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
   buildAvailableParticipantIds,
@@ -238,7 +238,7 @@ export class SelectionService {
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
-    const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field);
+    const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field, this.deps.tiers.previewPickSet(sportEvent.id, field));
     // A budget setup picks under the cap of the set it reads, so an event never priced has none to preview under.
     if (rules.contestType === ContestType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
     const configuration: EngineRules = { rules };
@@ -773,7 +773,7 @@ export class SelectionService {
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds)),
+      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds))),
     ]);
 
     return {
@@ -799,14 +799,14 @@ export class SelectionService {
 
   /**
    * An event's field as members pick from it: each row with its participant, price and ranking,
-   * and the set's tiers and valuations (`choice`: a contest's, else the event's tier-set slot's,
-   * #2044). The room and a setup's preview both read it here, in
-   * two parallel batches whatever the field's size; the field is read once and handed in (#1196).
+   * and the set's tiers and valuations. The room and a setup's preview both build it here, each
+   * with its own `pickSet` read (`roomPickSet`, `previewPickSet`) under way beside the
+   * participants'; the field is read once and handed in (#1196).
    */
-  private async readEventField(sportEvent: SportEvent, field: readonly SportEventParticipant[], choice?: TierSetChoice) {
+  private async readEventField(sportEvent: SportEvent, field: readonly SportEventParticipant[], pickSet: Promise<PickSet>) {
     const [participants, { tiers: tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.participants.findByIds(field.map((entry) => entry.participantId)),
-      this.deps.tiers.getEffectiveTiersAndValuations(sportEvent.id, field, choice),
+      pickSet,
     ]);
     return {
       tierGroups,
