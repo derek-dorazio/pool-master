@@ -13,14 +13,39 @@ input the next one needs, and the common failure is doing step 3 first and back-
 The rules this routes to are authoritative. This file exists to say *what order* and
 *what breaks if you skip*.
 
+## First, which kind of answer is it?
+
+Settle this before the DTO, because it decides the name, the schema and what the read may load
+(`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*):
+
+- **A list of a thing**: `listFoos`, `FooSummaryDto` rows, one list to the envelope.
+- **One thing by id**: `getFoo`, `FooDetailDto`, extending the Summary.
+- **A thing with one shape**: `FooDto` for both.
+- **A screen's question** (a board, a pick room, a menu): `get<Screen>`, never named Summary or
+  Detail.
+
+Then list what the list's read loads beyond the row and its 1:1 names. Each child join needs its
+reason in the ticket. A count, a grandchild or a second branch needs the owner's decision in the
+ticket; if it is not there, stop and ask, and build the click meanwhile. The count of a list is
+not one to ask for: the page that lists the rows prints it, and no route returns it
+(`rules/architecture-rules.md` §5 *Every data call says what it is for*).
+
 ## The chain
 
 1. **DTO** — define or update the Zod schema in `packages/shared/dto/`, and `registerSchema()` it.
+   An entity's list and detail schemas use the schema builders there once they exist, not a bare
+   `z.object`.
 2. **Mapper** — map domain/service results to that DTO in
-   `packages/core-api/src/mappers/<module>.mapper.ts`.
-3. **Route** — `schemaRef()` to the registered component in the Fastify route schema, with `tags`, `summary`,
+   `packages/core-api/src/mappers/<module>.mapper.ts`. The Detail mapper calls the Summary mapper.
+3. **Route** — in a new route file, use the typed route declaration once it exists, the one whose
+   `list…` routes take only an envelope built by `listResponse`; an existing module moves onto it as a whole,
+   never one route at a time. Review holds this while the older form still compiles
+   (`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
+   `schemaRef()` to the registered component in the Fastify route schema, with `tags`, `summary`,
    `operationId`, request schema, and a `response` schema **for every status the handler
-   actually returns**.
+   actually returns**. The `description` has its labelled lines: `Purpose:`, `Returns:`, and
+   `Detail:`, `Don't use for:` and `Loads:` where they apply (`rules/service-rules.md` §4
+   *Contract Documentation Requirement*).
 4. **Rebuild the contract output** — `npm run api:refresh`, then `npm run api:validate`. The
    output is built, never committed, so there is nothing to add to the commit
    (`rules/architecture-rules.md` §2 *Contract Output Is Built, Never Committed*).
@@ -38,6 +63,10 @@ Contract Documentation Checklist you run before calling the work done.
 
 ## Where this goes wrong
 
+- **Answering a list with the by-id shape because it exists.** The list then loads every row's
+  children to fill it. Write the Summary, and give the list its own read that stops at the row.
+- **Adding a field to a Summary for one page.** Check first whether a click would do. A field
+  filled for one caller makes it optional, which a Summary refuses.
 - **Shaping the response in the handler.** Every route module needs a mapper file. Inline
   `.map()` in a handler is not a substitute, and "small", "admin-only" or "read-only" are
   not exemptions — the closed exemption list is `config` and `health`, and it is closed.

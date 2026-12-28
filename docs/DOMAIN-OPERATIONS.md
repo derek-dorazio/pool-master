@@ -400,7 +400,7 @@ of the contest: the template is where it came from, not what it is.
   still needs a session.
 - **Global is not a field-level exemption.** A11 decides which *rows* a caller may read.
   Whether a particular column should be visible stays §13: admin-only fields are annotated on
-  the canonical DTO, not enforced. If a field on a global object turns out to be genuinely
+  the entity's DTO, not enforced. If a field on a global object turns out to be genuinely
   operational — provider identifiers are the live example — that is a §13 question, and
   answering it does not require re-gating the object.
 - **Global is not an argument for widening tenant reads.** No tenant-scoped object becomes
@@ -1748,7 +1748,7 @@ only half the callers enforce is not a rule. Do not reintroduce them.
 - **No creator column on `League`.** Who runs a league is the `COMMISSIONER` membership that
   creation writes in the same operation — §12 *League creation establishes the first
   commissioner*. `Squad.createdBy` is a real relation and is unaffected.
-- **No field-level redaction.** Admin-only fields are annotated on the canonical DTO and left
+- **No field-level redaction.** Admin-only fields are annotated on the entity's DTO and left
   exposed (§13). This document assigns roles to *operations*, not to fields. The one recorded
   exception is `SportEventDto.adminCounts`, null for anyone but a root admin because counting it
   cost five queries on every member read (`rules/domain-model-conventions-rules.md` §13).

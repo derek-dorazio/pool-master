@@ -238,7 +238,7 @@ read its shape or its schedule, a shared read that loads every depth for every c
 list answer that carries detail a viewer has not opened: each caller pays for rows no one
 reads. The fix is the read named for the question, with its own return type
 (`architecture-rules.md` §5 *One function per question*), and the detail behind its own by-id
-route (`architecture-rules.md` §2 *Contract-First API Architecture*). A statement count does
+route (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). A statement count does
 not show this: the count stays flat while the rows and bytes grow.
 
 **Shared data read again is a finding.** Reading the same contest, league, membership,
@@ -665,3 +665,28 @@ see:
    click that opens one old contest by id (`rules/domain-model-concepts.md` §1 *A closed year is
    read from its own record*). So is a function that answers for an open and a closed year
    through a parameter.
+10. **A list that carries more than its rows.** For every list route, list schema or list read the
+    diff adds or changes, and every list page (`rules/architecture-rules.md` §2 *A list answers
+    summaries; an id answers the detail*). Each "no" blocks the merge:
+    - **Does the list answer Summary rows** (or a one-shape entity's), one list to the envelope,
+      with no optional field, no undeclared child list and no parameter that changes the shape?
+      Does the Detail extend the Summary, and its mapper call the Summary's?
+    - **Does each child join have its written reason**, on the schema and on the port method, and
+      does the reason hold: would the list be unusable without it, or would a click do?
+    - **Does each aggregate, grandchild or second branch have the owner's decision?** Open the
+      entry its `decision` names in the decisions log and check it approves this fact on this
+      list. No entry, or one about something else, is a "no", however good the reason. The
+      compiler sees that an entry was named, never that it exists.
+    - **Is a list's count only where the list is?** A count of a list on a page that does not show
+      it, a count saved for display, a list loaded only to be counted and a count route are each
+      a "no" (`rules/architecture-rules.md` §5 *Every data call says what it is for*). A rule's
+      number is checked by the server, which sends the answer.
+    - **Is a new route file on the typed route declaration**, and did a module that moved onto it
+      move whole? The older form still compiles.
+    - **Is every load declared?** Read the query itself against the declarations: a join the
+      schema does not declare is invisible to the types.
+    - **Does the list page read the list once?** The web diff calls no detail read per row, in a
+      loop, a `useQueries` or a row component that reads on mount. A row's detail is read when
+      the row is opened.
+    - **Do the descriptions carry their lines** (`rules/service-rules.md` §4 *Contract
+      Documentation Requirement*), so the next agent can tell the list call from the detail call?

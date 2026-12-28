@@ -16,8 +16,8 @@ canonical statement, which wins if this summary ever disagrees.
 - **Never change production code to make a test pass.** Fix the defect, fix the test, or
   move the test to a layer that can exercise the behaviour. `rules/testing-rules.md` §1B.
 - **Respect the layer you are in.** Domain imports nothing; services never see HTTP;
-  adapters are the only place that knows a Prisma row; one DTO per entity, with no viewer
-  context on it. `rules/architecture-rules.md` §5 *Project Structure and Layer Boundaries*.
+  adapters are the only place that knows a Prisma row; an entity has a Summary and a
+  Detail or one plain DTO, with no viewer context on it. `rules/architecture-rules.md` §5 *Project Structure and Layer Boundaries*.
 - **One code path per piece of business logic**, however many callers reach it.
   `rules/architecture-rules.md` §4 *Service Topology*.
 - **Facts live in the model; code reads them.** No matching on names, no building or
