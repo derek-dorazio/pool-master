@@ -4,7 +4,7 @@
  * date window (#2012).
  */
 import type { Prisma } from '@prisma/client';
-import { DECIDED_MATCH_STATUSES, seasonSlotEndsBy, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { DECIDED_MATCH_STATUSES, seasonSlotEndsBy, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot, type StartPrecision } from '@poolmaster/shared/domain';
 
 export const SEASON_SLOT_SELECT = {
   id: true, sportLeagueCompetitionSlotId: true, startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true, locksAt: true, status: true, statusSetAt: true,
@@ -22,8 +22,19 @@ export const SLOT_END_SELECT = {
   endsAt: true, endsAtPrecision: true, season: { select: { sportLeague: { select: { timeZone: true } } } },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
+/**
+ * The columns `SLOT_END_SELECT` reads, written out field by field: the compiler takes a row Prisma
+ * typed for one select as a row of another without comparing their fields, so a parameter typed by
+ * Prisma's payload accepts a row with no time zone.
+ */
+interface SlotEndRow {
+  endsAt: Date | null;
+  endsAtPrecision: StartPrecision | null;
+  season: { sportLeague: { timeZone: string } };
+}
+
 /** When the slot's play is over by (`seasonSlotEndsBy`), from a row read with `SLOT_END_SELECT`. */
-export function slotEndsByOf(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof SLOT_END_SELECT }>): Date | null {
+export function slotEndsByOf(row: SlotEndRow): Date | null {
   return seasonSlotEndsBy(row, row.season.sportLeague.timeZone);
 }
 

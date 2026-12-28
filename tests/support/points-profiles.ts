@@ -12,7 +12,7 @@ import {
   type PointsProfile,
   type PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import type { ChampionshipScoring } from '../../packages/core-api/src/modules/championship/service';
+import type { ChampionshipScoring } from '../../packages/core-api/src/modules/championship/open-championship-reader';
 
 /** Places 1st, 2nd, ... earning these points, 1st first. */
 export function placesOf(points: readonly number[]): PointsProfilePlace[] {

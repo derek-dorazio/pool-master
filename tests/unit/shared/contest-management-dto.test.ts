@@ -6,7 +6,6 @@ import {
   ContestManagementResponseSchema,
   CONTEST_CONFIGURATION_REQUIRED,
   CreateContestRequestSchema,
-  ListContestConfigTemplatesQuerySchema,
 } from '../../../packages/shared/dto';
 import { contestScoringBounds } from '@poolmaster/shared/domain';
 import { buildContestManagementDetailDto } from '../../factories';
@@ -134,14 +133,7 @@ describe('contest-management dto schemas', () => {
       .toBe(false);
   });
 
-  it('accepts template list query params and template dto payloads', () => {
-    const query = ListContestConfigTemplatesQuerySchema.parse({
-      sportLeagueId: '22222222-2222-4222-8222-222222222222',
-      slotDefinitionIds: ['33333333-3333-4333-8333-333333333333'],
-    });
-    expect(query.slotDefinitionIds).toEqual(['33333333-3333-4333-8333-333333333333']);
-    expect(query.sportLeagueId).toBe('22222222-2222-4222-8222-222222222222');
-
+  it('accepts a template dto payload', () => {
     const template = ContestConfigTemplateDtoSchema.parse({
       id: '11111111-1111-4111-8111-111111111111',
       sportLeagueId: '22222222-2222-4222-8222-222222222222',

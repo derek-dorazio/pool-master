@@ -212,7 +212,16 @@ export interface SportLeagueRepository {
    * (`findNames`), and the narrow reads its other callers need, and each use moves to one of them.
    */
   findById(id: string): Promise<SportLeague | null>;
-  /** The sports leagues with these ids that exist. */
+  /**
+   * The names of the sports leagues with these ids, by id, those that exist: what a page names a
+   * cup by.
+   * Don't use for: anything else of a sports league.
+   */
+  findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
+   * The sports leagues with these ids that exist, each with its sync providers.
+   * Don't use for: their names (`findNames`).
+   */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
    * In the platform's sport league order: the sport's display order, then the league's own
@@ -347,6 +356,12 @@ export interface SportLeagueRepository {
    * of the Season's real slots' windows a date-window slot mapping places; null while none has one.
    */
   findSeasonSlateScope(sportLeagueProviderMappingId: string, providerSeasonId: string): Promise<SeasonSlateScope>;
+  /**
+   * Which of these ids are sport leagues (#3982): the ids alone, for a save that names sport leagues
+   * and refuses an unknown one (a league's favorites). An unknown id is left out; none for no ids. One read.
+   * Don't use for: a sport league's row (`findById`, `findAll`).
+   */
+  findExistingIds(ids: readonly string[]): Promise<string[]>;
 }
 
 /** A sport league's name and web address (`SportLeagueRepository.findAddresses`). */
@@ -744,17 +759,6 @@ export interface SportEventRepository {
    * for an event the provider does not sync, or one with no confirmed game.
    */
   findPlacedGames(sportEventId: string, providerCode: ProviderCode): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
-  /**
-   * A sport's events (its sport leagues' sport, #2042) a contest can be made on now
-   * (`OFFERABLE_SPORT_EVENT_STATUSES`), soonest first then by name: what Create contest offers a
-   * root admin, switched-off sport leagues included (#3142). Never paged (§16).
-   */
-  findOfferableBySport(sport: Sport): Promise<SportEvent[]>;
-  /**
-   * A sport's released events (#431) of sport leagues switched on (#1812) a contest can be made on
-   * now, soonest first then by name: what Create contest offers a member (#3142). Never paged (§16).
-   */
-  findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]>;
   /**
    * The league's event slots due a player tier set now (`duePlayerSetSlots`), given the Season slot
    * its players' ratings are as of (null before one completes): the slot right after it, and any
@@ -2003,23 +2007,12 @@ export interface SportEventPageFacts {
   eventPagePath: string | null;
 }
 
-/** A sport league's DRAFT events, as Create contest's coming-up list reads them (#3458). */
-export interface SportLeagueDrafts {
-  league: SportLeaguePageLeague;
-  events: SportLeaguePageEvent[];
-}
 
 export interface SportLeaguePageReader {
   /** Null when the league does not exist. */
   readSyncFacts(sportLeagueId: string): Promise<SportLeagueSyncFacts | null>;
   /** Null when the league does not exist. */
   readEventFacts(sportLeagueId: string): Promise<SportLeagueEventFacts | null>;
-  /**
-   * Every switched-on sport league of the sport with its DRAFT events (#3458), the leagues in no
-   * order: what Create contest lists as coming up but not yet open for set-up. A fixed number of
-   * reads however many leagues and events.
-   */
-  readUpcomingDrafts(sport: Sport): Promise<SportLeagueDrafts[]>;
   /** Null when the league does not exist. */
   readParticipants(sportLeagueId: string): Promise<SportLeaguePageParticipant[] | null>;
   /**

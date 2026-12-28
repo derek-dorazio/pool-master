@@ -4,10 +4,10 @@
  * finishes with the close's own computation. Its reads pass the same contract cases as the Prisma
  * adapter (contracts/closed-history.contract.integration).
  */
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearContestRecord, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, YearCloseContest } from '@poolmaster/shared/db';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearContestRecord, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, TrophyRun, YearCloseContest } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, markSharedPlaces, type ChampionshipYearProfiles, type Squad } from '@poolmaster/shared/domain';
 import { yearCloseRecordOf } from '../../packages/core-api/src/modules/championship/year-close-record';
-import type { InMemoryChampionship } from './in-memory-championship';
+import { trophyRunOf, type InMemoryChampionship } from './in-memory-championship';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 
 /** One closed year: whose, the championship's name at its close, and what the close wrote. */
@@ -103,6 +103,10 @@ export class InMemoryClosedYears implements ClosedYearReader {
       .filter((year) => championshipYears.includes(year.championshipYear))
       .flatMap((year) => year.record.contests.filter((contest) => contest.contestType !== ContestType.SQUARES).map((contest) => historyContestOf(contest, year.championshipYear)))
       .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || (left.id < right.id ? -1 : 1));
+  }
+
+  async findTrophyRuns(leagueId: string, championshipYears: readonly number[]): Promise<TrophyRun[]> {
+    return (await this.findHistoryContests(leagueId, championshipYears)).flatMap(trophyRunOf);
   }
 
   private yearOf(key: LeagueChampionshipYearKey): InMemoryClosedYear | null {

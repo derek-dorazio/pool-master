@@ -15,10 +15,10 @@ import {
   type League,
   type Squad,
 } from '@poolmaster/shared/domain';
-import type { ChampionshipStandingView } from '../../../packages/core-api/src/modules/championship/service';
-import type { CupIdentityView } from '../../../packages/core-api/src/modules/cups/service';
+import type { ChampionshipStandingView } from '../../../packages/core-api/src/modules/championship/championship-views';
+import type { CupIdentityView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import type { SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import type { SquadYearView } from '../../../packages/core-api/src/modules/history/history-views';
 import { YearReviewService } from '../../../packages/core-api/src/modules/history/year-review-service';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';

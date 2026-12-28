@@ -3,7 +3,7 @@
  * league's cup definitions, the real Season slots crowning waits on, and the crowning write.
  */
 import { randomUUID } from 'node:crypto';
-import { ContestType, CupCoverage, CupName, ScoringDefinition, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotWindowStatus, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ContestType, CupCoverage, CupName, ScoringDefinition, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotWindowStatus, Sport, StartPrecision, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
 import {
@@ -30,6 +30,7 @@ import { dateSyncedSlot, linkUndatedSyncedSlot, testSlotIdIn } from '../../suppo
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { writeSettledStandings, writeSquadFinishes } from '../../support/settled-standings';
 import { rowLocksOver } from '../../support/lock-code';
+import { insertTestSportLeague } from '../../support/test-sport-league';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -170,6 +171,39 @@ describe('PrismaCupRepository (#841)', () => {
     expect(season).toEqual(both.slice(1));
     await expect(repo.findContestsOfSeasons(other.league.id, [{ championshipYear: 2026, sportLeagueId }])).resolves.toEqual([]);
     await expect(repo.findContestsOfSeasons(league.id, [])).resolves.toEqual([]);
+  });
+
+  it('lists a contest for a cup once one of its covered slots has its event, and not before, the same on the Cups page as where only its places are read', async () => {
+    const prisma = getPrisma();
+    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const { league, contest } = await seedLeague();
+    const { contest: started, sportLeagueId } = await contest('First slot placed');
+    const { contest: unplaced } = await contest('No slot placed');
+    const { sportLeagueSeasonId } = started;
+    const emptySlot = () => testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date('2026-08-06T12:00:00.000Z'));
+    await prisma.contestSeasonSlot.create({ data: { contestId: started.id, sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: await emptySlot() } });
+    await prisma.contestSeasonSlot.deleteMany({ where: { contestId: unplaced.id } });
+    await prisma.contestSeasonSlot.create({ data: { contestId: unplaced.id, sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: await emptySlot() } });
+    const seasons = [{ championshipYear: 2026, sportLeagueId }];
+
+    expect((await repo.findContestsOfSeasons(league.id, seasons)).map((row) => row.contest.id)).toEqual([started.id]);
+    expect((await repo.findCountableContestsOfSeasons(league.id, seasons)).map((row) => [row.contest.id, row.contest.slotDefinitionIds.length])).toEqual([[started.id, 2]]);
+  });
+
+  it('ends a slot known by its last day alone when that day ends in its sport league, and names the day; a timed end names none', async () => {
+    const prisma = getPrisma();
+    const repo = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const { contest } = await seedLeague();
+    const newYork = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `New York Tour ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    await prisma.sportLeague.update({ where: { id: newYork.id }, data: { timeZone: 'America/New_York' } });
+    const final = await contest('Final', { sportLeagueId: newYork.id });
+    const slotOf = async () => expectDefined((await repo.findSeasons([{ sportLeagueId: newYork.id, championshipYear: 2026 }])).at(0)?.slots.at(0));
+    const end = (endsAt: string, endsAtPrecision: StartPrecision) => dateSyncedSlot(prisma, final.seasonSlotId, { startsAt: new Date('2026-02-01T20:00:00.000Z'), endsAt: new Date(endsAt), endsAtPrecision });
+
+    await end('2026-02-08T00:00:00.000Z', StartPrecision.DATE);
+    await expect(slotOf()).resolves.toMatchObject({ endsAt: new Date('2026-02-09T05:00:00.000Z'), lastDay: '2026-02-08' });
+    await end('2026-02-08T23:00:00.000Z', StartPrecision.DATE_TIME);
+    await expect(slotOf()).resolves.toMatchObject({ endsAt: new Date('2026-02-08T23:00:00.000Z'), lastDay: null });
   });
 
   it('reads the league\'s open cups of every season oldest first and of one season, and the seasons one has a listed contest in, leaving out a crowned cup, a season with only a draft and another league (#1166)', async () => {

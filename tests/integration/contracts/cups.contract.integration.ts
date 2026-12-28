@@ -123,7 +123,7 @@ function inMemoryWorld(): CupsWorld {
       const slotDefinitionId = randomUUID();
       const startsAt = new Date(seed.startDate);
       const endsAt = status === ContestStatus.COMPLETED ? new Date(startsAt.getTime() + 3 * 86_400_000) : null;
-      cups.seasonSlots.push({ id: seasonSlotId, sportLeagueId, championshipYear, slotDefinitionId, status: SeasonSlotStatus.SCHEDULED, endsAt: null, event: null });
+      cups.seasonSlots.push({ id: seasonSlotId, sportLeagueId, championshipYear, slotDefinitionId, status: SeasonSlotStatus.SCHEDULED, endsAt: null, lastDay: null, event: null });
       cups.contests.push({
         id: contestId, name: contestId, status, contestType: ContestType.TIERED, countsInCups: false, slotDefinitionIds: [slotDefinitionId],
         firstEventStartsAt: startsAt, completedAt: endsAt, leagueId: seed.inOtherLeague ? otherLeagueId : leagueId, championshipYear, sportLeagueId,
@@ -292,6 +292,26 @@ describeRepositoryContract<CupsWorld>(
         expect(await of(YEAR)).toEqual([[earlier.contestId, YEAR], [later.contestId, YEAR]]);
         expect(await of(2027, YEAR)).toEqual([[earlier.contestId, YEAR], [later.contestId, YEAR], [next.contestId, 2027]]);
         expect(await of()).toEqual([]);
+      });
+    });
+
+    describe('CupRepository.findCountableContestsOfSeasons', () => {
+      it('answers the same contests as the Cups page\'s list, each with its slots and when it went final, null for a live one, and none for no Season', async () => {
+        const w = world();
+        const live = await w.contest({ startDate: '2026-06-18T12:00:00.000Z', status: ContestStatus.ACTIVE });
+        const final = await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
+        await w.contest({ startDate: '2025-04-09T12:00:00.000Z', championshipYear: 2025 });
+        await w.contest({ startDate: '2026-05-01T12:00:00.000Z', status: ContestStatus.DRAFT });
+        await w.contest({ startDate: '2026-05-02T12:00:00.000Z', inOtherLeague: true });
+        const seasons = [{ championshipYear: YEAR, sportLeagueId: w.sportLeagueId }];
+
+        const rows = await w.cups.findCountableContestsOfSeasons(w.leagueId, seasons);
+
+        expect(new Map(rows.map((row) => [row.contest.id, row.contest.completedAt]))).toEqual(new Map([[final.contestId, new Date('2026-04-12T12:00:00.000Z')], [live.contestId, null]]));
+        const byContest = (left: { contest: { id: string } }, right: { contest: { id: string } }) => left.contest.id.localeCompare(right.contest.id);
+        expect([...rows].sort(byContest)).toEqual((await w.cups.findContestsOfSeasons(w.leagueId, seasons))
+          .map(({ championshipYear, sportLeagueId, contest: { name: _name, firstEventStartsAt: _firstEventStartsAt, ...contest } }) => ({ championshipYear, sportLeagueId, contest })).sort(byContest));
+        expect(await w.cups.findCountableContestsOfSeasons(w.leagueId, [])).toEqual([]);
       });
     });
 

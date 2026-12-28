@@ -39,8 +39,7 @@ import { testRules } from '../../support/rules-configuration';
 import { ContestType } from '@poolmaster/shared/domain';
 import { seedSquaresContest } from '../squares-fixture';
 import { YearReviewService } from '../../../packages/core-api/src/modules/history/year-review-service';
-import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
-import { CupService } from '../../../packages/core-api/src/modules/cups/service';
+import { buildCupService, buildHistoryService } from '../../../packages/core-api/src/composition/services';
 import { integrationChampionship } from '../helpers';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
 import { endJobAnswer, integrationContestService } from '../helpers';
@@ -171,8 +170,8 @@ function yearReviews() {
   const adapters = integrationAdapters();
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
   const championship = integrationChampionship();
-  const cups = new CupService({ now: () => new Date(), cups: adapters.cups, crownedCups: adapters.crownedCups, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, liveContests: integrationContestService(), squads: adapters.squads, sportLeagues: adapters.sportLeagues, logger });
-  const history = new HistoryService({ finishes: adapters.championships, squads: adapters.squads, leagues: adapters.leagues, championship, cups, closedYears: adapters.closedYears, now: () => new Date(), logger });
+  const cups = buildCupService(adapters, { now: () => new Date(), liveContests: integrationContestService(), logger });
+  const history = buildHistoryService(adapters, { championship, cups, now: () => new Date(), logger });
   return new YearReviewService({ history, leagues: adapters.leagues, squadMemberships: adapters.squadMemberships, users: adapters.users, appBaseUrl: 'https://app.example.test', email, planEntitlements: integrationPlanEntitlements(), logger });
 }
 

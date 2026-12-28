@@ -552,7 +552,13 @@ administration area (root admin included), reusing the same shared components.
     section per active sport league listing every contest type a contest in it
     can start from: its own templates, each format led by its default, and no
     "every event" section, since a contest is always created in a sport league;
-    Create from a section starts on that league (#1716). Every template is one
+    Create from a section starts on that league (#1716). It shows a league's
+    full set of contest types all year, whatever events are open now, says so
+    in one line ("This is the full set of contests available throughout the
+    year."), and every tile links to Create contest on that setup; Create
+    contest says which events can take it. Each page has its own read
+    (`getHowToPlayCatalog`, `getContestTypesCatalog`), both built by one grouping
+    in the API, and shows it as sent (#3977). Every template is one
     sport league's (#1825), seeded by migration: a setup two leagues share, such
     as golf's on the PGA TOUR and the LPGA Tour, is a copy per league, and there
     is no create or copy-from in the UI. An open card
@@ -727,7 +733,11 @@ administration area (root admin included), reusing the same shared components.
     The tile opens Set up with no format chosen; a picture opens it on that
     format, or, marked with a check, the league's contest already running it
     (the Contests list when it runs more than one). Every league sees every
-    sport, league and event: nothing is hidden or locked for its plan. Set up
+    sport, league and event: nothing is hidden or locked for its plan. A league
+    with no event in either group says so with the window, "No <league> events
+    are ready for contests or start in the next N weeks.", and, when the API
+    names one, "The next <league> event is scheduled for <date>.", both from
+    the list's own answer, never a second read. Set up
     (`contests/new/<event>`, taking `?format`, `?template` and `?slot`) is a
     `FormPage` titled with the event's name, a breadcrumb back to Contests and
     Create contest, and one fact line (date, how soon or "Under way · <slot>

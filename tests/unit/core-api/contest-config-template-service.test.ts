@@ -2,9 +2,9 @@
  * Contest templates: the commissioner's list and the root admin's edits, against a stateful
  * template store that filters the way the Prisma adapter does. Tests assert the stored rows.
  */
-import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
@@ -23,6 +23,19 @@ function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): Contest
     key: overrides.id.toUpperCase(), name: null, slotKind: SlotKind.TOURNAMENT, weekNumber: null,
     sportLeagueCompetitionId: 'pga-regular', competitionCode: 'REGULAR', competitionOrderIndex: 1, phase: LeaguePhase.REGULAR, matchFormat: MatchFormat.FIELD,
     ...overrides,
+  };
+}
+
+/** The sport each test league belongs to, as the catalog read joins it; any other league is golf. */
+const LEAGUE_SPORTS: Readonly<Record<string, Sport>> = { 'nfl-league': Sport.FOOTBALL, 'ncaaf': Sport.FOOTBALL, 'nfl': Sport.FOOTBALL, 'mls-league': Sport.SOCCER };
+
+/** A template as the catalog read gives it: only what a tile shows, with its league and sport. */
+function catalogEntryOf(row: ContestConfigTemplate): ContestCatalogEntry {
+  const sport = LEAGUE_SPORTS[row.sportLeagueId] ?? Sport.GOLF;
+  return {
+    id: row.id, templateKey: row.templateKey, name: row.name, description: row.description, contestType: row.contestType,
+    sportLeagueId: row.sportLeagueId, sportLeagueName: row.sportLeagueId.toUpperCase(), sportLeagueUrlSegment: row.sportLeagueId,
+    sport, sportUrlSegment: sport.toLowerCase(),
   };
 }
 
@@ -69,7 +82,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     hasContests: async (id) => templatesWithContests.has(id),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
-    findActive: async () => listed((row) => row.active),
+    findCatalogEntries: async () => listed((row) => row.active).map(catalogEntryOf),
     findActiveOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
     findActiveDefaultsListing: async (slotDefinitionIds) => listed((row) => row.active && row.isDefault && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
     findActiveCoveringSlotDefinitions: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
@@ -98,8 +111,8 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
   }, leaguePollSizesOf(pollRankCounts)) };
 }
 
-describe('ContestConfigTemplateService.listTemplates', () => {
-  it('lists Create contest\'s choices: the league\'s active templates covering any of the asked slot definitions, in sort order, each with its coverage and slots', async () => {
+describe('ContestConfigTemplateService.listChoices', () => {
+  it('lists Create contest\'s choices: the league\'s active templates covering any of the asked slot definitions, in sort order, each with its coverage and rules and without its slots', async () => {
     const masters = slot({ id: 'masters' });
     const { service } = templateStore([
       template({ id: 'masters-special', slots: [masters], sortOrder: 2, name: 'Masters special' }),
@@ -109,39 +122,16 @@ describe('ContestConfigTemplateService.listTemplates', () => {
       template({ id: 'other-league', sportLeagueId: 'lpga-league', slots: [masters] }),
     ]);
 
-    const listed = await service.listTemplates({ sportLeagueId: 'pga-league', slotDefinitionIds: ['masters'] });
+    const listed = await service.listChoices('pga-league', ['masters']);
 
     expect(listed.map((row) => row.id)).toEqual(['every-tournament', 'masters-special']);
-    expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [{ id: 'open' }, { id: 'masters' }] });
+    expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT });
+    expect(listed.every((row) => !('slots' in row))).toBe(true);
     expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null, scoring: TEST_SCORING });
-  });
-
-  it('lists every active template of every league for active=true alone, leaving out a switched-off one', async () => {
-    const { service } = templateStore([
-      template({ id: 'pga', sortOrder: 1 }),
-      template({ id: 'lpga', sportLeagueId: 'lpga-league', sortOrder: 2 }),
-      template({ id: 'retired', active: false, sortOrder: 0 }),
-    ]);
-
-    const listed = await service.listTemplates({ active: true });
-
-    expect(listed.map((row) => row.id)).toEqual(['pga', 'lpga']);
-  });
-
-  it.each([
-    ['no filter', {}],
-    ['active=false', { active: false }],
-    ['a league with active=true', { sportLeagueId: 'pga-league', active: true }],
-    ['slot definitions without a league', { slotDefinitionIds: ['masters'] }],
-    ['slot definitions with active=true', { sportLeagueId: 'pga-league', slotDefinitionIds: ['masters'], active: true }],
-  ])('refuses a query that asks none of the three questions (%s) with CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async (_name, query) => {
-    const { service } = templateStore([template({ id: 'pga' })]);
-
-    await expect(service.listTemplates(query)).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' });
   });
 });
 
-describe('ContestConfigTemplateService.listTemplates by sport league (#624)', () => {
+describe('ContestConfigTemplateService.listSportLeagueTemplates (#624)', () => {
   it('lists a league\'s own templates, switched-off ones too for its League page, leaves out another league\'s, and echoes each sportLeagueId', async () => {
     const { service } = templateStore([
       template({ id: 'lpga', sportLeagueId: 'lpga-league', sortOrder: 2 }),
@@ -149,24 +139,67 @@ describe('ContestConfigTemplateService.listTemplates by sport league (#624)', ()
       template({ id: 'pga', sportLeagueId: 'pga-league', sortOrder: 3 }),
     ]);
 
-    const listed = await service.listTemplates({ sportLeagueId: 'lpga-league' });
+    const listed = await service.listSportLeagueTemplates('lpga-league');
 
     expect(listed.map((row) => [row.id, row.sportLeagueId])).toEqual([['lpga', 'lpga-league'], ['lpga-retired', 'lpga-league']]);
   });
 });
 
-describe('ContestConfigTemplateService.listTemplates of player picks (#2030)', () => {
-  it('lists a Clutch Card template only on a sport league that offers it, and every team-pick template of any league', async () => {
+describe('ContestConfigTemplateService.contestTypeCatalog (#3977)', () => {
+  it('leaves out a retired setup and a Clutch Card setup of a league that does not offer it, keeping every team-pick setup of any league (#2030)', async () => {
     const clutch = { contestType: ContestType.CLUTCH_CARD, rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 } } as const;
     const { service } = templateStore([
       template({ id: 'nfl-clutch', sportLeagueId: 'nfl-league', sortOrder: 1, ...clutch }),
       template({ id: 'mls-clutch', sportLeagueId: 'mls-league', sortOrder: 2, ...clutch }),
       template({ id: 'mls-tiered', sportLeagueId: 'mls-league', sortOrder: 3 }),
+      template({ id: 'mls-retired', sportLeagueId: 'mls-league', sortOrder: 4, contestType: ContestType.PICK_EM, active: false }),
     ], {}, ['nfl-league']);
 
-    const listed = await service.listTemplates({ active: true });
+    const catalog = await service.contestTypeCatalog();
 
-    expect(listed.map((row) => row.id)).toEqual(['nfl-clutch', 'mls-tiered']);
+    expect(catalog.flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.map((tile) => tile.featured.id)))).toEqual(['nfl-clutch', 'mls-tiered']);
+  });
+});
+
+describe('ContestConfigTemplateService.contestTypeCatalog grouping (#3977)', () => {
+  /** The catalog of these setups, stored in the order given. */
+  const contestTypeCatalogOf = (rows: readonly ContestConfigTemplate[]) =>
+    templateStore(rows.map((row, index) => ({ ...row, sortOrder: index + 1 }))).service.contestTypeCatalog();
+  const entry = (id: string, sportLeagueId: string, contestType: ContestType) => template({ id, sportLeagueId, contestType });
+
+  it('groups each sport once in the entries\' order, then its leagues, each format one tile led by the league\'s first setup with the rest as its variations', async () => {
+    const catalog = await contestTypeCatalogOf([
+      entry('pga-tiered', 'pga-league', ContestType.TIERED),
+      entry('pga-tiered-big', 'pga-league', ContestType.TIERED),
+      entry('nfl-pick-em', 'nfl-league', ContestType.PICK_EM),
+      entry('lpga-tiered', 'lpga-league', ContestType.TIERED),
+    ]);
+
+    expect(catalog.map((sport) => [sport.sport, sport.leagues.map((league) => league.sportLeagueId)]))
+      .toEqual([[Sport.GOLF, ['pga-league', 'lpga-league']], [Sport.FOOTBALL, ['nfl-league']]]);
+    expect(catalog[0].leagues[0].tiles).toEqual([{
+      contestType: ContestType.TIERED,
+      featured: { id: 'pga-tiered', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga-league' },
+      variations: [{ id: 'pga-tiered-big', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga-league' }],
+    }]);
+  });
+
+  it('gives a sport one tile per format, led by the first league to offer it, with no variations', async () => {
+    const catalog = await contestTypeCatalogOf([
+      entry('pga-tiered', 'pga-league', ContestType.TIERED),
+      entry('pga-tiered-big', 'pga-league', ContestType.TIERED),
+      entry('lpga-tiered', 'lpga-league', ContestType.TIERED),
+      entry('lpga-survivor', 'lpga-league', ContestType.SURVIVOR),
+    ]);
+
+    expect(catalog[0].tiles.map((tile) => [tile.contestType, tile.featured.id, tile.variations.length]))
+      .toEqual([[ContestType.TIERED, 'pga-tiered', 0], [ContestType.SURVIVOR, 'lpga-survivor', 0]]);
+  });
+
+  it('sends no setup\'s slots or rules: a tile setup carries only its id, key, name, description and sport league', async () => {
+    const [sport] = await contestTypeCatalogOf([entry('pga-tiered', 'pga-league', ContestType.TIERED)]);
+
+    expect(Object.keys(sport.leagues[0].tiles[0].featured).sort()).toEqual(['description', 'id', 'name', 'sportLeagueId', 'templateKey']);
   });
 });
 
@@ -178,7 +211,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     await expect(service.updateTemplate('sq', { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null } }))
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LIMIT_FIXED' });
     expect(store.get('sq')).toMatchObject({ rules: { maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1 });
-    expect((await service.listTemplates({ active: true })).find((row) => row.id === 'sq')).toMatchObject({ fixedEntryLimit: 1 });
+    expect((await service.listSportLeagueTemplates('pga-league')).find((row) => row.id === 'sq')).toMatchObject({ fixedEntryLimit: 1 });
   });
 
   it('stores the changed fields and leaves the rest alone', async () => {
@@ -506,7 +539,7 @@ describe('ContestConfigTemplateService ranked pick\'em top N (#2165)', () => {
   it('lists each template with its own league\'s top N bound: the poll size where the league has a poll, none where it has not', async () => {
     const { service } = templateStore([pickEm('ncaaf'), pickEm('nfl')], {}, undefined, { ncaaf: 25 });
 
-    const listed = await service.listTemplates({ active: true });
+    const listed = [...await service.listSportLeagueTemplates('ncaaf'), ...await service.listSportLeagueTemplates('nfl')];
 
     expect(listed.map((row) => [row.sportLeagueId, row.rulesLimits.rankedTopNMax])).toEqual([['ncaaf', 25], ['nfl', null]]);
   });

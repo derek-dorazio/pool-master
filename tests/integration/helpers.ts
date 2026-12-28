@@ -116,7 +116,7 @@ import {
 } from '../../packages/core-api/src/modules/background-jobs';
 import {
   } from '../../packages/core-api/src/adapters';
-import { type ChampionshipService } from '../../packages/core-api/src/modules/championship/service';
+import type { ChampionshipService } from '../../packages/core-api/src/modules/championship/service';
 import { type SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { writePlayerFieldRows } from '../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
 import { type SelectionService } from '../../packages/core-api/src/modules/selections/service';

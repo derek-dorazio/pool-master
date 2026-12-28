@@ -146,6 +146,7 @@ export type {
 export type {
   ContestConfigTemplate,
   OfferedTemplate,
+  TemplateChoice,
   ContestConfiguration,
   ContestBracketScoring,
   ContestPickSetup,

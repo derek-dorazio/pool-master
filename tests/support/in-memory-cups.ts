@@ -4,7 +4,7 @@
  * finishes, the crowned cups' saved records and each league's points profile (#2035), held in plain
  * arrays so a service test can build a season and read it back.
  */
-import type { CupContestFinish, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest, LeagueRepository, OpenCupContest } from '@poolmaster/shared/db';
+import type { CountableCupContest, CupContestFinish, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest, LeagueRepository, OpenCupContest } from '@poolmaster/shared/db';
 import {
   ContestStatus,
   ContestType,
@@ -118,7 +118,7 @@ export class InMemoryCups implements CupRepository {
         sportLeagueId,
         championshipYear,
         scheduleState: season?.scheduleState ?? null,
-        slots: slots.map(({ slotDefinitionId, status, endsAt, event }) => ({ slotDefinitionId, status, endsAt, event })),
+        slots: slots.map(({ slotDefinitionId, status, endsAt, lastDay, event }) => ({ slotDefinitionId, status, endsAt, lastDay, event })),
       }];
     });
   }
@@ -203,6 +203,10 @@ export class InMemoryCups implements CupRepository {
         && seasons.some((season) => season.sportLeagueId === contest.sportLeagueId && season.championshipYear === contest.championshipYear))
       .sort((left, right) => left.firstEventStartsAt.getTime() - right.firstEventStartsAt.getTime())
       .map(({ leagueId: league, championshipYear, sportLeagueId, ...contest }) => ({ leagueId: league, championshipYear, sportLeagueId, contest }));
+  }
+
+  async findCountableContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<Array<Pick<LeagueCupContest, 'championshipYear' | 'sportLeagueId'> & { contest: CountableCupContest }>> {
+    return (await this.findContestsOfSeasons(leagueId, seasons)).map(({ championshipYear, sportLeagueId, contest: { name: _name, firstEventStartsAt: _firstEventStartsAt, ...contest } }) => ({ championshipYear, sportLeagueId, contest }));
   }
 
   /** Writes a contest's finishes as settlement does: from its ranked entries. */

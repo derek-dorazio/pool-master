@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Link } from 'react-router';
-import type { ContestConfigTemplateDto, LeagueDto } from '@/lib/api';
+import type { LeagueDto } from '@/lib/api';
+import type { ContestCatalogSetup } from './contest-catalog';
 import {
   Button,
   DropdownMenu,
@@ -24,7 +25,7 @@ import { buildLeagueAdminContestCreateFromTemplatePath } from '@/features/league
 export function CreateContestAction({ layout = 'inline', leagues, template, testId, typeName }: {
   layout?: 'compact' | 'inline';
   leagues: readonly LeagueDto[];
-  template: ContestConfigTemplateDto | undefined;
+  template: ContestCatalogSetup | undefined;
   testId: string;
   /** The way to play, for the compact button's name: "Tiered", "Survivor". */
   typeName: string;
@@ -32,7 +33,7 @@ export function CreateContestAction({ layout = 'inline', leagues, template, test
   if (!template || leagues.length === 0) {
     return null;
   }
-  const pathIn = (league: LeagueDto) => buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id);
+  const pathIn = (league: LeagueDto) => buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id, template.sportLeagueId);
   if (layout === 'compact') {
     const name = displayString('page.contestTypes.createContestNamed', { type: typeName });
     if (leagues.length === 1) {

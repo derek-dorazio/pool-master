@@ -5,7 +5,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
  */
 import { beforeEach, expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotKind, Sport, StartPrecision, championshipCalendar } from '@poolmaster/shared/domain';
 import type { ChampionshipYearAdminListResponse } from '@poolmaster/shared/dto';
 import { PrismaChampionshipYearRepository, PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
@@ -498,6 +498,40 @@ describe('the championship calendar\'s reads against Postgres (#2021)', () => {
     expect(input.closedYears).toEqual([2023]);
     expect(input.unfinishedSlots).toEqual([expect.objectContaining({ championshipYear: 2025, sportLeagueId: year.sportLeague.id, startsAt: expect.any(Date) })]);
     expect(input.currentSeasonYears.every((value) => Number.isInteger(value))).toBe(true);
+  });
+
+  it('ends a slot known by its day alone when that day ends in its sport league\'s time zone and names the day, by its start when it has no end, and names no day for a timed one (#4073)', async () => {
+    const year = await footballYear();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: year.sportLeague.id }, data: { timeZone: 'America/New_York' } });
+    await year.contest('Super Bowl pool', 'ACTIVE', year.superBowl.seasonSlotId);
+    const day = new Date('2026-02-08T00:00:00.000Z');
+    const read = async (dates: { startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date | null; endsAtPrecision: StartPrecision | null }) => {
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: year.superBowl.seasonSlotId }, data: dates });
+      const { unfinishedSlots } = await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).readCalendarInput(year.league.id, BEFORE_SUPER_BOWL);
+      return unfinishedSlots.filter((slot) => slot.id === year.superBowl.seasonSlotId).map(({ startsAt, endsAt, lastDay }) => [startsAt?.toISOString(), endsAt?.toISOString(), lastDay]);
+    };
+
+    expect(await read({ startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: day, endsAtPrecision: StartPrecision.DATE })).toEqual([['2026-02-08T05:00:00.000Z', '2026-02-09T05:00:00.000Z', '2026-02-08']]);
+    expect(await read({ startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: null, endsAtPrecision: null })).toEqual([['2026-02-08T05:00:00.000Z', undefined, '2026-02-08']]);
+    const [kickoff, over] = [new Date('2026-02-08T23:30:00.000Z'), new Date('2026-02-09T03:30:00.000Z')];
+    expect(await read({ startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: over, endsAtPrecision: StartPrecision.DATE_TIME })).toEqual([[kickoff.toISOString(), over.toISOString(), null]]);
+  });
+
+  it('lists the sport league whose last day ends first ahead, when two leagues in different time zones end on days the stored dates put the other way (#4073)', async () => {
+    const year = await footballYear();
+    const prisma = getPrisma();
+    const far = await footballYear();
+    await prisma.sportLeague.update({ where: { id: year.sportLeague.id }, data: { timeZone: 'America/Los_Angeles' } });
+    await year.contest('Super Bowl pool', 'ACTIVE', year.superBowl.seasonSlotId);
+    await prisma.contest.create({ data: { leagueId: year.league.id, sportLeagueSeasonId: far.sportLeagueSeasonId, championshipYear: 2025, name: 'Far pool', status: 'ACTIVE', contestType: 'TIERED', seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: far.superBowl.seasonSlotId } } } });
+    // The first league's day ends at 08:00 UTC on the 9th; the second's play is over at 03:30.
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: year.superBowl.seasonSlotId }, data: { startsAt: new Date('2026-02-08T00:00:00.000Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-02-08T00:00:00.000Z'), endsAtPrecision: StartPrecision.DATE } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: far.superBowl.seasonSlotId }, data: { endsAt: new Date('2026-02-09T03:30:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME } });
+
+    const input = await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).readCalendarInput(year.league.id, BEFORE_SUPER_BOWL);
+
+    expect(championshipCalendar(input).years[0]?.closesAfter.map((slot) => slot.sportLeagueId)).toEqual([far.sportLeague.id, year.sportLeague.id]);
   });
 
   it('reads the current championship year of every active sport league that has a current Season, and none for an active league with none yet', async () => {

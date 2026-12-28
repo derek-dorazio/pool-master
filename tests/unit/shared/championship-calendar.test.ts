@@ -2,7 +2,7 @@
  * A league's championship calendar (#2021): which year the league is in now, read from its contests
  * and Seasons and never from the clock, and what still holds each open year open.
  */
-import { ContestStatus, LeaguePhase, SlotKind, championshipCalendar, currentChampionshipYear, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePhase, SlotKind, StartPrecision, championshipCalendar, closingDayOf, currentChampionshipYear, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 
 const slot = (overrides: Partial<UnfinishedYearSlot>): UnfinishedYearSlot => ({
   id: 'slot-week-18',
@@ -17,6 +17,7 @@ const slot = (overrides: Partial<UnfinishedYearSlot>): UnfinishedYearSlot => ({
   name: null,
   startsAt: null,
   endsAt: null,
+  lastDay: null,
   isTestData: false,
   label: null,
   ...overrides,
@@ -130,5 +131,27 @@ describe('championship calendar', () => {
     });
 
     expect(calendar.years).toEqual([{ championshipYear: 2025, isClosed: true, closesAfter: [], unfinishedContests: [] }]);
+  });
+
+  it('lists two sport leagues whose last slots end at the same moment by name', () => {
+    const endsAt = new Date('2026-06-15T04:00:00.000Z');
+    const calendar = championshipCalendar({
+      openContestYears: [2025], unfinishedContests: [], closedYears: [], currentSeasonYears: [],
+      unfinishedSlots: [slot({ sportLeagueId: 'nhl', sportLeagueName: 'NHL', endsAt }), slot({ sportLeagueId: 'nba', sportLeagueName: 'NBA', endsAt })],
+    });
+
+    expect(calendar.years[0]?.closesAfter.map((row) => row.sportLeagueName)).toEqual(['NBA', 'NHL']);
+  });
+});
+
+describe('the day a slot is played until', () => {
+  const [day, time] = [new Date('2026-02-08T00:00:00.000Z'), new Date('2026-02-08T23:30:00.000Z')];
+
+  it('is its end\'s day when the end is a day only, whatever its start says, else with no end its start\'s day, and none once a time is stated or nothing is', () => {
+    const { DATE, DATE_TIME } = StartPrecision;
+    expect(closingDayOf({ startsAt: time, startsAtPrecision: DATE_TIME, endsAt: day, endsAtPrecision: DATE })).toBe('2026-02-08');
+    expect(closingDayOf({ startsAt: day, startsAtPrecision: DATE, endsAt: null, endsAtPrecision: null })).toBe('2026-02-08');
+    expect(closingDayOf({ startsAt: day, startsAtPrecision: DATE, endsAt: time, endsAtPrecision: DATE_TIME })).toBeNull();
+    expect(closingDayOf({ startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null })).toBeNull();
   });
 });

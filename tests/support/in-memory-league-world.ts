@@ -11,7 +11,7 @@
  *     `findByLeague` earliest joiner first
  *   - `memberships.findByLeagueAndUser` → any status (unique on league + user)
  *   - `leagues.findByUser` → leagues where the user holds an ACTIVE membership
- *   - `squads.findAllOfLeague` → every squad, inactive ones too; `squads.findActiveOfLeague` → active ones only
+ *   - `squads.findAllOfLeague` → every squad, inactive ones too
  *   - `squadMemberships.findBySquad(s)` → ACTIVE rows
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
@@ -43,7 +43,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { type BackgroundJobRequest, LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS, isActiveSquad } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -380,7 +380,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findById: async (id) => squads.get(id),
     findByIds: async (ids) => squads.where((row) => ids.includes(row.id)),
     findAllOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId),
-    findActiveOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId && isActiveSquad(row)),
     findDetailsById: async (id) => {
       const squad = squads.get(id);
       return squad ? squadDetails(squad) : null;

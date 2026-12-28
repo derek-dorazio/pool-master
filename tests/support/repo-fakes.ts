@@ -290,7 +290,6 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findById: one(),
     findByIds: many(),
     findAllOfLeague: many(),
-    findActiveOfLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
@@ -414,6 +413,7 @@ export function fakeSportRepo(overrides: Partial<SportRepository> = {}): SportRe
 export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = {}): SportLeagueRepository {
   return {
     findById: one(),
+    findNames: jest.fn().mockResolvedValue(new Map()),
     findByIds: many(),
     findAll: many(),
     findEventSynced: many(),
@@ -434,6 +434,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findAddresses: jest.fn().mockResolvedValue(new Map()),
     findMappingIdsSyncing: many(),
     findMappingDefinitions: one(),
+    findExistingIds: many(),
     ...overrides,
   };
 }
@@ -459,8 +460,6 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findFieldFeedIds: async () => new Map(),
     findFeedScope: async () => null,
     findPlacedGames: async () => [],
-    findOfferableBySport: many(),
-    findReleasedOfferableBySport: many(),
     findPlayerSetDue: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
@@ -833,7 +832,7 @@ export function fakeContestConfigTemplateRepo(
     findByIds: many(),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: many(),
-    findActive: many(),
+    findCatalogEntries: many(),
     findActiveOfLeagues: many(),
     findActiveDefaultsListing: many(),
     findActiveCoveringSlotDefinitions: many(),

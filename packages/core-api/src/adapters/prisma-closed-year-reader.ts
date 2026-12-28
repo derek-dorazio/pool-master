@@ -4,7 +4,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, HistoryContestTrophy, LeagueChampionshipYearKey, TrophyRun } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, type EventNameFields } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -45,9 +45,9 @@ function wonOrOwnFinishes(squadId: string | null) {
   } as const satisfies Prisma.LeagueChampionshipYearContest$finishesArgs;
 }
 
-const HISTORY_CONTEST_SELECT = {
+/** What names, dates and orders a closed year's contest as a run of its trophy, and the trophy its close keyed. */
+const TROPHY_RUN_SELECT = {
   id: true,
-  contestId: true,
   contestName: true,
   contestType: true,
   setupName: true,
@@ -57,14 +57,19 @@ const HISTORY_CONTEST_SELECT = {
   sportLeagueName: true,
   sportLeagueSeasonId: true,
   seasonName: true,
-  previousSeasonId: true,
   eventName: true,
   eventWeekNumber: true,
   soleSlotName: true,
   endedAt: true,
   settledAt: true,
-  rankedEntryCount: true,
   leagueChampionshipYear: { select: { championshipYear: true } },
+} as const satisfies Prisma.LeagueChampionshipYearContestSelect;
+
+const HISTORY_CONTEST_SELECT = {
+  ...TROPHY_RUN_SELECT,
+  contestId: true,
+  previousSeasonId: true,
+  rankedEntryCount: true,
   finishes: { where: { outcome: ClosedYearFinishOutcome.PLACED }, orderBy: [{ place: 'asc' }, { squadId: 'asc' }], select: { squadId: true, place: true, tiedCount: true } },
 } as const satisfies Prisma.LeagueChampionshipYearContestSelect;
 
@@ -189,6 +194,19 @@ export class PrismaClosedYearReader implements ClosedYearReader {
     return rows.map(toHistoryContest);
   }
 
+  async findTrophyRuns(leagueId: string, championshipYears: readonly number[]): Promise<TrophyRun[]> {
+    if (championshipYears.length === 0) return [];
+    const rows = await this.prisma.leagueChampionshipYearContest.findMany({
+      where: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } }, trophyTemplateId: { not: null } },
+      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      select: { ...TROPHY_RUN_SELECT, finishes: { where: WON, orderBy: { squadId: 'asc' }, select: { squadId: true } } },
+    });
+    return rows.flatMap((row): TrophyRun[] => {
+      const trophy = trophyOf(row);
+      return trophy === null ? [] : [{ ...trophyRunFactsOf(row), trophy, winnerSquadIds: row.finishes.map((finish) => finish.squadId) }];
+    });
+  }
+
   /** The contests of the closed year a fixed where picks for a squad, null when the league has not closed it; `newest` orders them and stops at the first few. */
   private async squadContestsOfYear(
     { leagueId, championshipYear }: LeagueChampionshipYearKey,
@@ -253,6 +271,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
 type ContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT }>;
 type SquadContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT & { finishes: ReturnType<typeof wonOrOwnFinishes> } }>;
 type FinishedContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof FINISHED_CONTEST_SELECT }>;
+type TrophyRunRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof TROPHY_RUN_SELECT }>;
 type HistoryContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof HISTORY_CONTEST_SELECT }>;
 
 function toFinishedContest({ contestName, endedAt, settledAt, ...row }: FinishedContestRow): FinishedContest {
@@ -278,26 +297,37 @@ function placed(value: number | null): number {
   return value;
 }
 
-/** A saved contest with its trophy as the close keyed and named it. */
-function toHistoryContest(row: HistoryContestRow): HistoryContest {
+/** What a saved contest states beside its trophy and its places, for both reads of trophy runs. */
+function trophyRunFactsOf(row: TrophyRunRow): Omit<TrophyRun, 'trophy' | 'winnerSquadIds'> {
   return {
     id: row.id,
-    contestId: row.contestId,
     name: row.contestName,
     contestType: row.contestType,
     sportLeagueId: row.sportLeagueId,
     sportLeagueName: row.sportLeagueName,
     season: { id: row.sportLeagueSeasonId, name: row.seasonName, championshipYear: row.leagueChampionshipYear.championshipYear },
-    previousSeasonId: row.previousSeasonId,
     completedAt: row.endedAt,
     settledAt: row.settledAt,
+  };
+}
+
+/** The trophy the contest's close keyed it to, named as it was then; null for none. */
+function trophyOf(row: TrophyRunRow): HistoryContestTrophy | null {
+  return row.trophyTemplateId === null || row.setupName === null ? null : {
+    key: { templateId: row.trophyTemplateId, slotDefinitionIds: row.trophySlots.map((slot) => slot.sportLeagueCompetitionSlotId) },
+    setupName: row.setupName,
+    soleSlotName: row.soleSlotName,
+    event: closedEventNameOf(row),
+  };
+}
+
+function toHistoryContest(row: HistoryContestRow): HistoryContest {
+  return {
+    ...trophyRunFactsOf(row),
+    contestId: row.contestId,
+    previousSeasonId: row.previousSeasonId,
     rankedEntryCount: row.rankedEntryCount,
-    trophy: row.trophyTemplateId === null || row.setupName === null ? null : {
-      key: { templateId: row.trophyTemplateId, slotDefinitionIds: row.trophySlots.map((slot) => slot.sportLeagueCompetitionSlotId) },
-      setupName: row.setupName,
-      soleSlotName: row.soleSlotName,
-      event: closedEventNameOf(row),
-    },
+    trophy: trophyOf(row),
     finishes: row.finishes.map(({ squadId, place, tiedCount }) => ({ squadId, place: placed(place), tiedCount: placed(tiedCount) })),
   };
 }

@@ -292,6 +292,12 @@ export interface ContestConfigTemplate extends DomainEntity {
  */
 export type OfferedTemplate = Omit<ContestConfigTemplate, 'rules'>;
 
+/**
+ * A template as Create contest's choices on an event read it (#3977): everything but the slot
+ * definitions it covers, which the read filters on and Set up never shows.
+ */
+export type TemplateChoice = Omit<ContestConfigTemplate, 'slots'>;
+
 /** A slot definition one of an event's Season slots plays (#2010): its id and kind. */
 export interface SportEventSlotDefinition {
   id: string;
