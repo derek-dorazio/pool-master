@@ -1408,7 +1408,8 @@ contest type, and the definition covers every slot the contest covers (`contestC
 contest counts the same, x1: there are no cup weights, and a commissioner cannot leave a contest out
 (#2023). A cup is shown (`isShown`) once it counts a contest; the API also answers `isOver` (every
 slot it covers finished and every contest it counts final), `expectedCrowning` (the last unfinished
-covered slot's end and event) and `isRecentlyCrowned` (crowned in the last 7 days, for the banner).
+covered slot's end and event, and the day itself when that end is stated as a day alone) and
+`isRecentlyCrowned` (crowned in the last 7 days, for the banner).
 Which slots a cup covers is known only when nothing more can be added (#2644): a `LISTED_SLOTS` cup
 once every listed definition has its Season slot, an `ALL_SLOTS` cup once its Season's schedule is
 stated complete (`SportLeagueSeason.scheduleState` COMPLETE, below). Until then the cup is not over,
