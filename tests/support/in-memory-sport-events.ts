@@ -898,6 +898,7 @@ export class InMemorySportEvents {
       ...sportEventReadsOf(
         () => this.events,
         (sportLeagueId) => this.sportLeagues.find((league) => league.id === sportLeagueId)?.timeZone ?? 'UTC',
+        (sportLeagueId) => this.sportLeagues.find((league) => league.id === sportLeagueId)?.name ?? sportLeagueId,
       ),
       findLinks: unexercised('SportEventRepository.findLinks'),
       findIdsOfSportLeague: unexercised('SportEventRepository.findIdsOfSportLeague'),

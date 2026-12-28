@@ -3116,11 +3116,12 @@ function eventSyncsOf<Row extends SyncProviderRow>(row: EventSyncsRow<Row>): Row
   return eventSyncRowsOf(row.sportLeagueSeason.sportLeague, isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot)), nameableAtOurKeys(row._count));
 }
 
-/** How an event is fed: whether its syncs can run, the provider each reads and the last release check. */
+/** An event's id at one provider, with the provider's name. */
 function toSportEventProviderMapping({ externalId, provider }: { externalId: string; provider: { code: ProviderCode; name: string } }): SportEventProviderMapping {
   return { providerCode: provider.code, providerName: provider.name, externalId };
 }
 
+/** How an event is fed: whether its syncs can run, the provider each reads and the last release check. */
 function toSportEventSyncDetail(row: Prisma.SportEventGetPayload<{ select: typeof SPORT_EVENT_SYNC_SELECT }>): SportEventSyncDetail {
   const sportLeague = eventSyncsOf(row);
   const syncProviderCode = syncProviderCodeOf(sportLeague, ProviderSyncKind.EVENTS);
@@ -3167,10 +3168,10 @@ function inCoveredOrder<Definition extends Parameters<typeof slotPlaceOf>[0] & O
 }
 
 function toSportEventNotice(row: Prisma.SportEventGetPayload<{ select: typeof SPORT_EVENT_NOTICE_SELECT }>): SportEventNotice {
-  const { participantType, scoringFamily } = row.sportLeagueSeason.sportLeague;
+  const { name: sportLeagueName, participantType, scoringFamily } = row.sportLeagueSeason.sportLeague;
   return {
     id: row.id, ...shownNameOf(row), startDate: row.startDate, status: row.status, sport: sportOfEvent(row),
-    sportUrlSegment: sportUrlSegmentOfEvent(row), sportLeagueId: row.sportLeagueId, participantType, scoringFamily,
+    sportUrlSegment: sportUrlSegmentOfEvent(row), sportLeagueId: row.sportLeagueId, sportLeagueName, participantType, scoringFamily,
   };
 }
 

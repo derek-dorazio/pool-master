@@ -48,9 +48,10 @@ export type SportEventReads = Pick<
 
 /**
  * Every named event read over the events `held` gives when it is asked, in the order it gives them.
- * `timeZoneOf` answers an event's sport league's time zone, UTC unless given.
+ * `timeZoneOf` answers an event's sport league's time zone, UTC unless given, and `leagueNameOf` its
+ * name, the league's id unless given.
  */
-export function sportEventReadsOf(held: readonly WholeSportEvent[] | (() => readonly WholeSportEvent[]), timeZoneOf: (sportLeagueId: string) => string = () => 'UTC'): SportEventReads {
+export function sportEventReadsOf(held: readonly WholeSportEvent[] | (() => readonly WholeSportEvent[]), timeZoneOf: (sportLeagueId: string) => string = () => 'UTC', leagueNameOf: (sportLeagueId: string) => string = (sportLeagueId) => sportLeagueId): SportEventReads {
   const all = () => (typeof held === 'function' ? held() : held);
   const one = <Read>(read: (event: WholeSportEvent) => Read) => async (id: string): Promise<Read | null> => {
     const event = all().find((row) => row.id === id);
@@ -60,6 +61,7 @@ export function sportEventReadsOf(held: readonly WholeSportEvent[] | (() => read
     all().filter((row) => ids.includes(row.id)).map(read)
   );
   const whole = (event: WholeSportEvent) => event;
+  const noticeOf = (event: WholeSportEvent) => ({ ...event, sportLeagueName: leagueNameOf(event.sportLeagueId) });
   const atProvider: SportEventRepository['findIdsByProviderRefs'] = async (providerCode, sportLeagueId, externalIds) => all()
     .filter((event) => event.sportLeagueId === sportLeagueId)
     .flatMap((event) => event.providerMappings
@@ -76,7 +78,7 @@ export function sportEventReadsOf(held: readonly WholeSportEvent[] | (() => read
     findPlays: many(sportEventPlayOf),
     findSlotsInPlayOrder: async (id) => all().find((row) => row.id === id)?.slotDefinitions ?? [],
     findSport: one((event) => event.sport),
-    findNoticeEvents: many(whole),
+    findNoticeEvents: many(noticeOf),
     findNames: many(whole),
     findContestEvents: many(whole),
     findWithRoundCounts: many(whole),
@@ -87,7 +89,7 @@ export function sportEventReadsOf(held: readonly WholeSportEvent[] | (() => read
     findSyncedByIds: many(syncedEventOf),
     findDraftToWarn: async (id) => {
       const event = all().find((row) => row.id === id && row.status === SportEventStatus.DRAFT);
-      return event === undefined ? null : { ...event, timeZone: timeZoneOf(event.sportLeagueId) };
+      return event === undefined ? null : { ...noticeOf(event), kindSyncProviders: event.kindSyncProviders, timeZone: timeZoneOf(event.sportLeagueId) };
     },
     findIdsByProviderRefs: atProvider,
     findSyncedByProviderRefs: async (providerCode, sportLeagueId, externalIds) => (await atProvider(providerCode, sportLeagueId, externalIds))

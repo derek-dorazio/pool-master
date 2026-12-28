@@ -438,16 +438,15 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * so a retry queues only what the failed try did not. Answers how many it queued (#1861).
    */
   async contestEventChanged(contest: ContestWithCoverage, sportEvent: SportEventNotice, change: ToldSportEventChange): Promise<number> {
-    const [league, sportLeague, told] = await Promise.all([
+    const [league, told] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
       this.toldOfChange(contest, sportEvent, change),
     ]);
     if (!league || told === null) {
       this.skipped('email.sportEventChanged.skipped', contest, 'Skipped the event changed email because its league or covered slot is gone');
       return 0;
     }
-    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? '');
+    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const about = eventChangeSubject(contest.id, sportEvent, change);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     return this.queueEach('CONTEST_EVENT_CHANGED', told.recipients, (user) => ({

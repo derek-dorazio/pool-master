@@ -453,7 +453,7 @@ describe('ContestNotices', () => {
       const pickEm = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
       member(league.id, 'Nora');
 
-      const sent = await notices().contestEventChanged(pickEm, week, { kind: ContestEventChangeKind.TIEBREAKER_GAME_CHANGED, seasonSlotId: 'slot-gone', tiebreakerGameId: 'game-9', gameStartsAt: null });
+      const sent = await notices().contestEventChanged(pickEm, { ...week, sportLeagueName: 'NFL' }, { kind: ContestEventChangeKind.TIEBREAKER_GAME_CHANGED, seasonSlotId: 'slot-gone', tiebreakerGameId: 'game-9', gameStartsAt: null });
 
       expect(sent).toBe(0);
       expect(outbox.rows).toEqual([]);

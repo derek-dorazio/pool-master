@@ -156,7 +156,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
   });
 }
 
-export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
+export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'users'>, options: {
   email: EmailService;
   /** Where a league's job queues one job per notice due (#3069). */
   jobs: JobRequests;
@@ -175,7 +175,6 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contes
     matches: ports.sportEventRoundMatches,
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
-    sportLeagues: ports.sportLeagues,
     users: ports.users,
     standings: ports.contestEntryStandings,
     ...options,

@@ -358,14 +358,17 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.findNoticeEvents', () => {
-      it('answers the events named, leaving out one not named and an unknown id', async () => {
+      it('answers the events named with their sport league\'s name, leaving out one not named and an unknown id', async () => {
         const w = world();
         const league = await w.sportLeague();
         const first = await w.event(league, { startsAt: at(5) });
         const second = await w.event(league, { startsAt: at(12) });
         await w.event(league, { startsAt: at(19) });
         const asked = [second, first, randomUUID()];
-        expect(ids(await w.events.findNoticeEvents(asked)).sort(byText)).toEqual([first, second].sort(byText));
+        const found = await w.events.findNoticeEvents(asked);
+        expect(ids(found).sort(byText)).toEqual([first, second].sort(byText));
+        const leagueName = (await w.sportLeagues.findById(league.id))?.name;
+        expect(found.map((event) => event.sportLeagueName)).toEqual([leagueName, leagueName]);
         expect(await w.events.findNoticeEvents([])).toEqual([]);
       });
     });

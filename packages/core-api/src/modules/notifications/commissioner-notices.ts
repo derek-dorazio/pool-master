@@ -34,7 +34,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryStandingRepository,
   SportEventRepository,
-  SportLeagueRepository,
   UserRepository,
   SportEventNotice,
 } from '@poolmaster/shared/db';
@@ -94,8 +93,6 @@ export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps {
   users: Pick<UserRepository, 'findActiveCommissioners'>;
   /** The due draft's event, and C1 and C2's event, field and last edition. */
   sportEvents: Pick<SportEventRepository, 'findRowsByIds' | 'findNoticeEvents' | 'countParticipants' | 'findPreviousEditionIds'>;
-  /** C1, C2 and the digest name each slot set's sport league. */
-  sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
   /** The event page offering each slot set's event, which C1, C2 and the digest link to. */
   eventPages: Pick<EventPageService, 'pagesByEvent'>;
   /** Last year's contests' winners. */
@@ -107,11 +104,10 @@ export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps {
   logger?: FastifyBaseLogger;
 }
 
-/** A slot set an email is about, with its event and its sport league's name. */
+/** A slot set an email is about, with its event. */
 interface SlotSetAbout {
   set: SlotSet;
   sportEvent: SportEventNotice;
-  sportLeagueName: string;
 }
 
 /** One league's job's run (#2850): what is due to it, and what it sends. */
@@ -203,13 +199,12 @@ export class CommissionerNotices {
     if (send === undefined) return 0;
     const { set, templateKey, untold } = send;
     try {
-      // The job's league's commissioners, and the set's event and sport league, are read once for
+      // The job's league's commissioners, and the set's event, are read once for
       // the job, and not at all once the league has been told (#1255).
-      const { sportEvents, sportLeagueNames } = await this.eventsOf([set]);
-      const sportEvent = sportEvents.get(set.sportEventId);
+      const sportEvent = (await this.eventsOf([set])).get(set.sportEventId);
       if (sportEvent === undefined) return 0;
       const pages = await this.deps.eventPages.pagesByEvent([set.sportEventId]);
-      const about = { set, sportEvent, sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '' };
+      const about = { set, sportEvent };
       // A job's run has its one league to tell.
       const league = onlyOne(untold, 'league to tell');
       // One per email sent, not per notice: a league with no active commissioner sends none.
@@ -222,18 +217,11 @@ export class CommissionerNotices {
     }
   }
 
-  /** The events the slot sets are on and their sport leagues' names, one read of each. */
-  private async eventsOf(sets: readonly SlotSet[]): Promise<{ sportEvents: Map<string, SportEventNotice>; sportLeagueNames: Map<string, string> }> {
+  /** The events the slot sets are on, by id, in one read. */
+  private async eventsOf(sets: readonly SlotSet[]): Promise<Map<string, SportEventNotice>> {
     const sportEventIds = [...new Set(sets.map((set) => set.sportEventId))];
-    const sportLeagueIds = [...new Set(sets.map((set) => set.sportLeagueId))];
-    const [sportEvents, sportLeagues] = await Promise.all([
-      sportEventIds.length === 0 ? [] : this.deps.sportEvents.findNoticeEvents(sportEventIds),
-      sportLeagueIds.length === 0 ? [] : this.deps.sportLeagues.findByIds(sportLeagueIds),
-    ]);
-    return {
-      sportEvents: new Map(sportEvents.map((sportEvent) => [sportEvent.id, sportEvent])),
-      sportLeagueNames: new Map(sportLeagues.map((sportLeague) => [sportLeague.id, sportLeague.name])),
-    };
+    const sportEvents = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findNoticeEvents(sportEventIds);
+    return new Map(sportEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
   }
 
   private failedEventNotices(set: SlotSet, templateKey: EventNoticeKey, error: unknown): void {
@@ -256,7 +244,7 @@ export class CommissionerNotices {
     const upcomingEventIds = [...new Set(upcoming.map((set) => set.sportEventId))];
     // Every upcoming set's contests in one read, not one per set (#1255).
     const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, upcomingEventIds));
-    const { sportEvents, sportLeagueNames } = await this.eventsOf(upcoming);
+    const sportEvents = await this.eventsOf(upcoming);
     const pages = await this.deps.eventPages.pagesByEvent(upcomingEventIds);
     const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
     try {
@@ -265,7 +253,7 @@ export class CommissionerNotices {
           if (sportEvent === undefined) return [];
           const base = {
             eventName: set.label,
-            sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '',
+            sportLeagueName: sportEvent.sportLeagueName,
             startsAt: set.startsAt,
             imageUrl: buildEmailSportImageUrl(this.deps.appBaseUrl, sportEvent.sportUrlSegment),
             eventPageUrl: this.eventPageUrl(pages, sportEvent),
@@ -321,12 +309,12 @@ export class CommissionerNotices {
 
   /** C1 to one league: the slot set, the default setups covering it, and the league's contests on last year's edition with their winners. */
   private async sendComingUp(
-    { set, sportEvent, sportLeagueName }: SlotSetAbout,
+    { set, sportEvent }: SlotSetAbout,
     league: League,
     pages: Map<string, EventPage>,
   ): Promise<number> {
     const lastYear = await this.lastYearWinners(sportEvent, league.id);
-    const event = this.slotSetHeader(set, sportEvent, sportLeagueName);
+    const event = this.slotSetHeader(set, sportEvent);
     const eventPageUrl = this.eventPageUrl(pages, sportEvent);
     // Released once one of its setups waits for nothing but its field, or can open now.
     const released = set.setups.some(({ offering }) => offering.openingReason !== ContestOpeningReason.EVENT_NOT_RELEASED);
@@ -356,8 +344,8 @@ export class CommissionerNotices {
   }
 
   /** The top of an email about a slot set: its sport's picture, sport league, the slots' name and start. */
-  private slotSetHeader(set: SlotSet, sportEvent: SportEventNotice, sportLeagueName: string): EmailEventHeader {
-    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, weekName: null, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
+  private slotSetHeader(set: SlotSet, sportEvent: SportEventNotice): EmailEventHeader {
+    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, weekName: null, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportEvent.sportLeagueName);
   }
 
   private eventPageUrl(pages: Map<string, EventPage>, sportEvent: SportEventNotice): string | null {
@@ -398,7 +386,7 @@ export class CommissionerNotices {
 
   /** C2 to one league: the slot set, its event's field, the default setups that can open on it and last year's winners. */
   private async sendReadyForContests(
-    { set, sportEvent, sportLeagueName }: SlotSetAbout,
+    { set, sportEvent }: SlotSetAbout,
     league: League,
     pages: Map<string, EventPage>,
   ): Promise<number> {
@@ -406,7 +394,7 @@ export class CommissionerNotices {
       this.deps.sportEvents.countParticipants([sportEvent.id]),
       this.lastYearWinners(sportEvent, league.id),
     ]);
-    const event = this.slotSetHeader(set, sportEvent, sportLeagueName);
+    const event = this.slotSetHeader(set, sportEvent);
     const eventPageUrl = this.eventPageUrl(pages, sportEvent);
     const fieldSize = fieldSizes.get(sportEvent.id) ?? 0;
     const sportDefinition = eventSportDefinition(sportEvent);

@@ -30,7 +30,6 @@ import type {
   SportLeagueParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
-  SportLeagueRepository,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
@@ -272,8 +271,6 @@ export interface ContestServiceDeps {
   leagues: LeagueRepository;
   users: UserRepository;
   sportEvents: SportEventRepository;
-  /** An event's sport league, named on an entry receipt. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   eventField: LeaderboardFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
@@ -1933,11 +1930,11 @@ export class ContestService {
    * has it sent for every entry it dealt (#867), listing the dealt picks, by the receipts sweep
    * after the draw (#1171).
    *
-   * The room passes what it already read for the pick (#1196): the contest, the event, the
-   * configuration, the event's valuations and the squads' memberships. What is read here is
-   * only what it does not hold: the entries with their squad names, the league, the sport league
-   * and the owners. One read of each, however many entries a draw dealt, and the receipts are
-   * queued in one batch (#1171). A batch that cannot be queued is thrown.
+   * The room passes what it already read for the pick (#1196): the contest, the configuration,
+   * the event's valuations and the squads' memberships. What is read here is only what it does
+   * not hold: the league, what heads the email about the event, and the owners. One read of each,
+   * however many entries a draw dealt, and the receipts are queued in one batch (#1171). A batch
+   * that cannot be queued is thrown.
    */
   async sendEntrySubmittedEmails(input: EntrySubmittedReceiptInput): Promise<void> {
     const { contest, sportEventId, entries } = input;
@@ -1969,7 +1966,6 @@ export class ContestService {
       return;
     }
 
-    const sportLeague = await this.deps.sportLeagues.findById(sportEvent.sportLeagueId);
     const ownedSquadIds = new Set(entries.map((entry) => entry.squadId));
     const ownerIds = [...new Set(input.squadMemberships
       .filter((membership) => ownedSquadIds.has(membership.squadId))
@@ -2021,7 +2017,7 @@ export class ContestService {
       const tiebreakerValue = contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest));
       const data = {
         leagueName: league.name,
-        event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportLeague?.name ?? ''),
+        event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportEvent.sportLeagueName),
         contestName: contest.name,
         teamName: entry.squadName,
         entryName: entry.name,

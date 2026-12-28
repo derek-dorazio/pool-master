@@ -25,7 +25,6 @@ import { LeagueStatus,
   type ContestTemplateSlot,
   type EventPage,
   type League,
-  type SportLeague,
   type SportLeagueSeasonSlot,
 } from '@poolmaster/shared/domain';
 import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
@@ -55,7 +54,7 @@ const MONDAY = new Date('2026-04-06T07:00:00.000Z');
 const mondayPlus = (days: number) => new Date(MONDAY.getTime() + days * DAY);
 /** The event statuses a setup is offered on: not started, and not called off. */
 const OFFERED_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
-const SPORT_LEAGUE_NAMES: Record<string, string> = { 'pga-tour': 'PGA Tour', lpga: 'LPGA Tour', nfl: 'NFL' };
+const SPORT_LEAGUE_NAMES = Object.entries({ 'pga-tour': 'PGA Tour', lpga: 'LPGA Tour', nfl: 'NFL' });
 
 
 /** An offering as the notices' read answers it once checked: no teams. */
@@ -78,7 +77,8 @@ describe('CommissionerNotices', () => {
   let eventPages: Map<string, EventPage>;
   /** The events each read of the pages asked about. */
   let eventPageReads: string[][];
-  let sportLeagueReads: number;
+  /** How many reads name the events an email is about, with their sport leagues. */
+  let noticeEventReads: number;
   /** Each league's favorite sport leagues (#2709); a league left out favors none. */
   let favorites: Map<string, Set<string>>;
   /** The sport leagues each read of only some sport leagues' setups was for. */
@@ -105,7 +105,8 @@ describe('CommissionerNotices', () => {
     ];
     eventPages = new Map();
     eventPageReads = [];
-    sportLeagueReads = 0;
+    noticeEventReads = 0;
+    for (const [id, name] of SPORT_LEAGUE_NAMES) world.sportLeagueNames.set(id, name);
   });
 
   /**
@@ -128,9 +129,10 @@ describe('CommissionerNotices', () => {
     });
     const jobRows = inMemoryBackgroundJobs();
     const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const events = world.sportEventRepo();
     const deps: CommissionerNoticeDeps = {
       jobs,
-      sportEvents: world.sportEventRepo(),
+      sportEvents: { ...events, findNoticeEvents: (ids) => { noticeEventReads += 1; return events.findNoticeEvents(ids); } },
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       matches: { findBySportEvents: async () => [] },
@@ -145,12 +147,6 @@ describe('CommissionerNotices', () => {
       leagues: world.leagueRepo(),
       favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,
-      sportLeagues: {
-        findByIds: async (ids) => {
-          sportLeagueReads += 1;
-          return ids.map((id) => ({ id, name: SPORT_LEAGUE_NAMES[id] ?? id } as SportLeague));
-        },
-      },
       users: world.userRepo(),
       eventPages: { pagesByEvent: (ids) => { eventPageReads.push([...ids]); return Promise.resolve(new Map([...eventPages].filter(([id]) => ids.includes(id)))); } },
       standings: world.standingRepo(),
@@ -937,7 +933,7 @@ describe('CommissionerNotices', () => {
       await notices().queueDue(MONDAY);
 
       expect(sent('EVENT_WEEKLY_DIGEST')).toHaveLength(1);
-      expect(sportLeagueReads).toBe(1);
+      expect(noticeEventReads).toBe(1);
     });
 
     it("sends each commissioner of a league that chose the digest one email on Monday listing the next two weeks' events by week, with where the league stands on each and a link to the event's page when one offers it, instead of the per-event emails", async () => {
@@ -1171,7 +1167,7 @@ describe('CommissionerNotices', () => {
 
       await expect(service.sendNotice({ of: CommissionerNoticeOf.WEEKLY_DIGEST, leagueId: office.id }, MONDAY)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
-      expect([sportLeagueReads, eventPageReads.flat(), sent('EVENT_WEEKLY_DIGEST')]).toEqual([0, [], []]);
+      expect([noticeEventReads, eventPageReads.flat(), sent('EVENT_WEEKLY_DIGEST')]).toEqual([0, [], []]);
     });
 
     it('sends nothing from a league\'s job run again once it has been told, or after the league closed', async () => {

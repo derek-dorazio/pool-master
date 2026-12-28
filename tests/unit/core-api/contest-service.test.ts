@@ -255,10 +255,9 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     }),
     sportEvents: fakeSportEventRepo({
       findContestEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [STARTED_EVENT] : [])),
-      findNoticeEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [STARTED_EVENT] : [])),
+      findNoticeEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [{ ...STARTED_EVENT, sportLeagueName: 'PGA Tour' }] : [])),
       countParticipants: jest.fn().mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 1]))),
     }),
-    sportLeagues: { findById: jest.fn().mockResolvedValue({ id: 'pga-tour', name: 'PGA Tour' }) },
     eventField: fieldReads(jest.fn().mockResolvedValue([])),
     tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) },
     // A fake key read reports newer results each time (repo-fakes), so with no late board sent every read computes.
@@ -1955,7 +1954,7 @@ describe('ContestService', () => {
       };
       const service = buildService({
         sportEvents: fakeSportEventRepo({
-          findNoticeEvents: jest.fn().mockResolvedValue([{ ...STARTED_EVENT, sport: Sport.AUTO_RACING, ...sportPlay(Sport.AUTO_RACING) }]),
+          findNoticeEvents: jest.fn().mockResolvedValue([{ ...STARTED_EVENT, sportLeagueName: 'NASCAR Cup Series', sport: Sport.AUTO_RACING, ...sportPlay(Sport.AUTO_RACING) }]),
         }),
         contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         leagues: fakeLeagueRepo({

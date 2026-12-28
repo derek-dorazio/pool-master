@@ -654,12 +654,14 @@ export interface SportEventPlay extends SportEventRow {
 
 /**
  * An event as an email about it names it (`SportEventRepository.findNoticeEvents`): its shown name
- * (`eventNameLabel`), start and status, the sport whose picture and link it carries, and what its
- * league plays, which words it (`eventSportDefinition`).
+ * (`eventNameLabel`), start and status, the sport whose picture and link it carries, its league's
+ * name, and what that league plays, which words it (`eventSportDefinition`).
  *
  * Don't use for: an email about a contest, whose windows and picks read the event's slots (`SportEvent`).
  */
-export type SportEventNotice = Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate' | 'status' | 'sport' | 'sportUrlSegment' | 'sportLeagueId' | 'participantType' | 'scoringFamily'>;
+export interface SportEventNotice extends Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate' | 'status' | 'sport' | 'sportUrlSegment' | 'sportLeagueId' | 'participantType' | 'scoringFamily'> {
+  sportLeagueName: string;
+}
 
 /**
  * What a provider reads an event by (`SportEventRepository.findFeedReference`): the provider each

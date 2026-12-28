@@ -39,7 +39,7 @@ function setup({ rootAdmins = [buildUser({ firstName: 'Riley' }), buildUser({ fi
   const notices = new SlotResettleNotices({
     users: { findActiveRootAdmins: async () => rootAdmins },
     email: emailServiceInto(outbox),
-    sportEvents: { findNoticeEvents: async (ids) => (event !== null && ids.includes(event.id) ? [event] : []) },
+    sportEvents: { findNoticeEvents: async (ids) => (event !== null && ids.includes(event.id) ? [{ ...event, sportLeagueName: 'PGA Tour' }] : []) },
     seasons: { findSlotsByIds: async (ids) => slots.filter((each) => ids.includes(each.slot.id)) },
     appBaseUrl: 'https://app.example.test',
     logger,
