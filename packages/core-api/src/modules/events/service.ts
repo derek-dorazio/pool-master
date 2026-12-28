@@ -1,7 +1,8 @@
 /**
- * SportEventService — the SportEvent operation set (#236): list, read, create, update and
- * delete one event. Before #236 this was split between `listEvents` here and eleven
- * golf-named operations over the same rows in `GolfTournamentService`.
+ * SportEventService — the SportEvent operation set (#236): read, create, update and delete one
+ * event. Before #236 this was split between an event list here and eleven golf-named operations
+ * over the same rows in `GolfTournamentService`. The per-sport list went with #3977: Create
+ * contest lists a sport league's events itself (`listContestEvents`).
  *
  * An event is one sport league's, in one of its Seasons (#2003, #2010). Its sport comes from
  * the sport league, never from the caller. Creation is where the sport matters: golf seeds four rounds (or the rounds its
@@ -33,6 +34,8 @@ import type {
   ScopeLocks,
   SyncedSlotsRecord,
   UnitOfWork,
+  SportEventRow,
+  SyncedSportEvent,
 } from '@poolmaster/shared/db';
 import {
   AdminOverrideLockScope,
@@ -105,6 +108,8 @@ import {
   sportEventStatusStepsOfSlots,
   type EventReleaseConsequence,
   onlyOne,
+  type SportEventSyncDetail,
+  type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
@@ -143,7 +148,9 @@ export interface SportEventAdminCounts {
 
 /** An event with the counts every reader needs, and a root admin's own counts when asked for. */
 export interface SportEventSummary {
-  event: SportEvent;
+  event: SportEventWithRoundCount;
+  /** The event's sync detail: the providers and sync settings a root admin reads, and what its release checks judge. */
+  sync: SportEventSyncDetail;
   participantCount: number;
   /** Tiers in its tier-set slot's set (#2044). */
   tierCount: number;
@@ -206,13 +213,11 @@ export interface SportEventReleaseResult {
   consequence: EventReleaseConsequence;
 }
 
+/** A new event's summary, built from what was written: its sync detail is not read for it. */
+type CreatedEventSummary = Omit<SportEventAdminSummary, 'sync'>;
+
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
-
-/** Who reads the event list, for which events they may see (#3974): a root admin sees switched-off sport leagues' too. */
-export interface SportEventListViewer {
-  isRootAdmin: boolean;
-}
 
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
 export interface CreateSportEventInput {
@@ -289,7 +294,7 @@ export interface SlotCheck {
 }
 
 export interface ProviderSeasonImport {
-  created: SportEventAdminSummary[];
+  created: CreatedEventSummary[];
   /** Each provider event left alone, with the feed's name for it (null for a Season's slate, #2442). */
   skipped: Array<{ externalId: string; name: string | null; reason: ProviderEventSkipReason }>;
   /** Each provider event skipped as ROUND_COUNT_MISMATCH (#3653): the count its feed states, and the head-to-head slots it would play, a round in each. */
@@ -520,27 +525,6 @@ export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 
   /**
-   * A sport's events a contest can be made on now, soonest first (#3142: the API decides which, not
-   * the caller), never paged (§16): what Create contest and the contest types page choose from
-   * (`listEvents`). What the viewer may see is decided here from their access (#3974): anyone sees
-   * released events of sport leagues switched on (#431, #1812); a root admin also sees switched-off
-   * sport leagues' events. Each event carries what every reader of an event needs (`summarize`),
-   * never a root admin's readiness counts, which no list shows (#3974).
-   *
-   * Don't use for: one sport league's whole list of events (the sport league page's `listEvents`);
-   * one event's readiness (`requireAdminSummaryWithReleaseChecks`); finding the event a provider
-   * names by its id (`findSportLeagueEventsAtProviderId`).
-   */
-  async listOfferableEvents(sport: Sport, viewer: SportEventListViewer): Promise<SportEventSummary[]> {
-    const events = viewer.isRootAdmin
-      ? await this.deps.sportEvents.findOfferableBySport(sport)
-      : await this.deps.sportEvents.findReleasedOfferableBySport(sport);
-    const summaries = await this.summarize(events);
-    this.deps.logger?.info({ action: 'events.list.success', data: { sport, isRootAdmin: viewer.isRootAdmin, count: summaries.length } }, 'Listed sport events');
-    return summaries;
-  }
-
-  /**
    * The sport league's events a provider names by one id, each its id and status, by start (#3974):
    * how a loader of that provider's documents (the test data sender) finds the event a document is
    * for, and whether it is still a draft to release. One id can name several events, one per
@@ -615,7 +599,7 @@ export class SportEventService {
     const namesFormats = input.providerEvents.some((providerEvent) => providerEvent.format !== undefined);
     const [linkedEvents, seasonSlots, testSlots, namePatterns, playedSessions, scoredFormats] = await Promise.all([
       // Only an id that names one of our events is looked up: a slate's events are found by their slots (#2338).
-      this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
+      this.deps.sportEvents.findIdsByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
       this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       // A provider naming our own keys reaches the test slots its documents name by id (#3290); any other reaches none.
       this.deps.seasons.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
@@ -642,9 +626,7 @@ export class SportEventService {
     const providerEvents = await this.placeByBracket({ ...input, providerEvents: timedEvents }, syncedSlots);
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
-    for (const event of linkedEvents) {
-      for (const externalId of externalIdsAt(event, input.providerCode)) linkedIdsByExternalId.set(externalId, [...(linkedIdsByExternalId.get(externalId) ?? []), event.id]);
-    }
+    for (const { id, externalId } of linkedEvents) linkedIdsByExternalId.set(externalId, [...(linkedIdsByExternalId.get(externalId) ?? []), id]);
     const groupsByEvent = new Map<string, Set<string>>();
     for (const slot of slots) {
       if (slot.sportEventId !== null) groupsByEvent.set(slot.sportEventId, (groupsByEvent.get(slot.sportEventId) ?? new Set()).add(eventGroupOf(slot)));
@@ -1042,16 +1024,16 @@ export class SportEventService {
   }): Promise<ProviderEventsKeptCurrent> {
     const slateEvents = input.slateEvents ?? new Map<string, string>();
     const [byId, bySlots] = await Promise.all([
-      this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
-      slateEvents.size === 0 ? [] : this.deps.sportEvents.findByIds([...slateEvents.keys()]),
+      this.deps.sportEvents.findSyncedByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
+      slateEvents.size === 0 ? [] : this.deps.sportEvents.findSyncedByIds([...slateEvents.keys()]),
     ]);
-    const linkedIds = new Set(byId.map((event) => event.id));
-    const linked = [...byId, ...bySlots.filter((event) => !linkedIds.has(event.id))];
+    const externalIdOf = new Map(byId.map((event) => [event.id, event.externalId]));
+    const linked = [...byId, ...bySlots.filter((event) => !externalIdOf.has(event.id))];
     const providerEventById = new Map(input.providerEvents.map((providerEvent) => [providerEvent.externalId, providerEvent]));
     // An event that plays Season slots takes its dates from them, the one computation (#2005).
     const slotsByEvent = linked.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(linked.map((event) => event.id));
     const listed = linked.flatMap((event) => {
-      const externalId = slateEvents.get(event.id) ?? externalIdsAt(event, input.providerCode).at(0);
+      const externalId = slateEvents.get(event.id) ?? externalIdOf.get(event.id);
       const providerEvent = externalId === undefined ? undefined : providerEventById.get(externalId);
       if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) return [];
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
@@ -1071,7 +1053,7 @@ export class SportEventService {
     const now = this.now();
     const listedById = new Map<string, number>();
     for (const { externalId } of listed) listedById.set(externalId, (listedById.get(externalId) ?? 0) + 1);
-    const roundsDecidedFor = (event: SportEvent, stated: number, calledOff: ReadonlyMap<string, number>) => {
+    const roundsDecidedFor = (event: SyncedSportEvent, stated: number, calledOff: ReadonlyMap<string, number>) => {
       const formats = new Map(event.slotDefinitions.map((definition) => [definition.id, definition.matchFormat]));
       const slots = (slotsByEvent.get(event.id) ?? []).flatMap((slot) => {
         const matchFormat = formats.get(slot.slotDefinitionId);
@@ -1106,7 +1088,7 @@ export class SportEventService {
     // rounds written since the read above are seen, as the pending updates read theirs again.
     if (toAdd.length > 0) {
       const toAddIds = toAdd.map(({ event }) => event.id);
-      const [lockedEvents, calledOffNow] = await Promise.all([this.deps.sportEvents.findByIds(toAddIds), this.deps.rounds.calledOffRoundCounts(toAddIds)]);
+      const [lockedEvents, calledOffNow] = await Promise.all([this.deps.sportEvents.findSyncedByIds(toAddIds), this.deps.rounds.calledOffRoundCounts(toAddIds)]);
       const lockedNow = new Map(lockedEvents.map((event) => [event.id, event]));
       for (const row of toAdd) {
         const current = lockedNow.get(row.event.id);
@@ -1184,19 +1166,19 @@ export class SportEventService {
    * model's name, a format, the dates) go through the admin's path. Answers the details written.
    */
   private async writeProviderEventUpdate(
-    listed: SportEvent,
+    listed: Pick<SyncedSportEvent, 'id'>,
     providerCode: ProviderCode,
     fed: FedEventFacts,
     update: SportEventEdit,
     options: { membersToldRecently: boolean },
   ): Promise<SportEventEdit> {
     const standing = await standingOverridesToWrite(this.deps.overrides, EVENT_OWN_FACTS, { sportEventId: listed.id });
-    const event = await this.requireEvent(listed.id);
+    const event = await this.requireEventRow(listed.id);
     const allowed = PROVIDER_DETAILS_BY_STATUS[event.status];
     const decided = [
       ...(fed.name !== undefined && allowed.includes('name') ? [decideEventFact(AdminOverrideFact.EVENT_NAME, standing, event.name, fed.name)] : []),
-      ...(allowed.includes('venue') ? [decideEventFact(AdminOverrideFact.EVENT_VENUE, standing, event.venue ?? null, fed.venue)] : []),
-      ...(allowed.includes('location') ? [decideEventFact(AdminOverrideFact.EVENT_LOCATION, standing, event.location ?? null, fed.location)] : []),
+      ...(allowed.includes('venue') ? [decideEventFact(AdminOverrideFact.EVENT_VENUE, standing, event.venue, fed.venue)] : []),
+      ...(allowed.includes('location') ? [decideEventFact(AdminOverrideFact.EVENT_LOCATION, standing, event.location, fed.location)] : []),
     ];
     const values: SportEventFactValues = Object.fromEntries(decided.flatMap(({ column, writes }) => (writes === null ? [] : [[column, writes] as const])));
     const effects = decided.flatMap(({ outcome }) => (outcome.effect === null ? [] : [outcome.effect]));
@@ -1259,7 +1241,7 @@ export class SportEventService {
    * told its current start, is none of them. One read, however many events: each is told in a job
    * of its own (`tellSettledStart`, #3150).
    */
-  private async settledStartEventIds(events: readonly SportEvent[]): Promise<string[]> {
+  private async settledStartEventIds(events: ReadonlyArray<Pick<SyncedSportEvent, 'id' | 'startDate'>>): Promise<string[]> {
     if (events.length === 0) return [];
     const toldStarts = await this.deps.rescheduleNotices.lastToldStarts(events.map((event) => event.id));
     return events.filter((event) => isToldOtherStart(toldStarts.get(event.id), event)).map((event) => event.id);
@@ -1274,7 +1256,7 @@ export class SportEventService {
    * job and one email, by their keys.
    */
   async tellSettledStart(sportEventId: string): Promise<BackgroundJobAnswer> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (event === null) return DISCARD_BACKGROUND_JOB;
     const toldStart = (await this.deps.rescheduleNotices.lastToldStarts([sportEventId])).get(sportEventId);
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
@@ -1299,7 +1281,7 @@ export class SportEventService {
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
-    const stored = await this.requireEvent(sportEventId);
+    const stored = await this.requireEventRow(sportEventId);
     const { startDate: startedAt, status, autoLifecycleEnabled } = stored;
     // Whether it changes anything, decided before the write moves the event.
     const changesBoards = editChanges(stored, updates);
@@ -1398,12 +1380,12 @@ export class SportEventService {
    * undone.
    */
   private releaseConsequenceOf(summary: SportEventAdminSummary, checks: readonly ReleaseCheck[]): EventReleaseConsequence | null {
-    const { event, slots, tierSetSlot } = summary;
+    const { event, sync, slots, tierSetSlot } = summary;
     if (event.status !== SportEventStatus.DRAFT || manualReleaseBlockers(checks).length > 0) return null;
     const now = this.now();
     const released = { ...event, status: SportEventStatus.SCHEDULED };
     const playable = slots.filter((slot) => slot.status !== SeasonSlotStatus.CANCELLED);
-    const slotsStarted = playable.filter((slot) => hasSeasonSlotStarted(slot, event, now)).length;
+    const slotsStarted = playable.filter((slot) => hasSeasonSlotStarted(slot, sync, now)).length;
     const followed = event.autoLifecycleEnabled ? sportEventStatusStepsOfSlots(released.status, slots.map((slot) => slot.status)).at(-1) : undefined;
     return {
       eventBecomes: followed ?? released.status,
@@ -1425,7 +1407,8 @@ export class SportEventService {
    * it was.
    */
   async autoReleaseEvent(sportEventId: string): Promise<ReleaseAttemptResult> {
-    const event = await this.requireEvent(sportEventId);
+    const event = await this.deps.sportEvents.findSyncDetail(sportEventId);
+    if (event === null) throw eventNotFound(sportEventId);
     const skipReason = await this.autoReleaseSkipReason(event);
     if (skipReason !== null) {
       this.deps.logger?.info({ action: 'events.autoRelease.skipped', data: { sportEventId, reason: skipReason } }, 'Skipped an automatic event release');
@@ -1453,7 +1436,7 @@ export class SportEventService {
   }
 
   /** Why the event is no longer one to release on its own, or null when it still is. */
-  private async autoReleaseSkipReason(event: SportEvent): Promise<ReleaseAttemptSkipReason | null> {
+  private async autoReleaseSkipReason(event: SportEventSyncDetail): Promise<ReleaseAttemptSkipReason | null> {
     if (event.status !== SportEventStatus.DRAFT) return ReleaseAttemptSkipReason.NOT_DRAFT;
     if (!isProviderSyncedEvent(event)) return ReleaseAttemptSkipReason.NOT_SYNCED;
     const [sportLeague, slots] = await Promise.all([
@@ -1473,9 +1456,9 @@ export class SportEventService {
    * (SYSTEM) released it, with the automatic release check it leaves as the event's latest;
    * runs its derivation (#3117).
    */
-  private async release(held: SportEvent, actor: SportEventStatusTransitionActor, autoReleaseCheck: AutoReleaseCheck | null): Promise<void> {
+  private async release(held: Pick<SportEventSyncDetail, 'id' | 'status' | 'sportLeagueId' | 'startDate' | 'endDate'>, actor: SportEventStatusTransitionActor, autoReleaseCheck: AutoReleaseCheck | null): Promise<void> {
     const sportEventId = held.id;
-    const { sportEvent } = await this.deps.lifecycle.applySportEventStatusTransition({
+    await this.deps.lifecycle.applySportEventStatusTransition({
       sportEventId,
       toStatus: SportEventStatus.SCHEDULED,
       actor,
@@ -1484,7 +1467,7 @@ export class SportEventService {
     });
     // A draft does not follow its slots, so a late release catches up with the Matches played
     // while it was held (#2049), in the release's unit of work (#3111).
-    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED], [sportEvent]);
+    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
   }
 
@@ -1521,7 +1504,7 @@ export class SportEventService {
 
   /** The event's ready checks as it stands now (#1823): its admin counts, its release facts and its bracket. */
   private async releaseChecksFor(summary: SportEventAdminSummary): Promise<ReleaseCheck[]> {
-    const { event, slots } = summary;
+    const { event, sync, slots } = summary;
     const [facts, bracketBlockers, sportLeague] = await Promise.all([
       this.deps.sportEvents.findReleaseFacts({
         id: event.id,
@@ -1534,11 +1517,11 @@ export class SportEventService {
     const now = this.now();
     return evaluateReleaseChecks({
       now,
-      nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, event, sportLeague.timeZone, now),
+      nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, sync, sportLeague.timeZone, now),
       autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
       emptySeatCount: facts.emptySeatCount,
       unnamedSeedGroups: facts.unnamedSeedGroups,
-      scheduledRoundCount: facts.scheduledRoundCount,
+      scheduledRoundCount: event.roundCount,
       participantCount: summary.participantCount,
       untieredParticipantCount: summary.adminCounts.untieredParticipantCount,
       emptyTierNumbers: summary.adminCounts.emptyTierNumbers,
@@ -1565,7 +1548,7 @@ export class SportEventService {
 
   /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */
   async requireReleasedSummary(sportEventId: string): Promise<SportEventSummary> {
-    return onlyOne(await this.summarize([await this.requireReleasedEvent(sportEventId)]), 'event summary');
+    return onlyOne(await this.summarize([await this.requireSummaryEvent(sportEventId, { released: true })]), 'event summary');
   }
 
   /**
@@ -1575,7 +1558,7 @@ export class SportEventService {
    */
   async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
     const [summary, nameSource, yearClosed] = await Promise.all([
-      this.requireEvent(sportEventId).then((event) => this.adminSummaryOf(event)),
+      this.requireAdminSummary(sportEventId),
       this.deps.eventFacts.nameSourceOf(sportEventId),
       this.deps.years.isFrozen({ sportEventId }),
     ]);
@@ -1591,25 +1574,40 @@ export class SportEventService {
 
   /** The event with a root admin's counts: what every admin action answers with. */
   async requireAdminSummary(sportEventId: string): Promise<SportEventAdminSummary> {
-    return this.adminSummaryOf(await this.requireEvent(sportEventId));
+    return this.adminSummaryOf(await this.requireSummaryEvent(sportEventId, { released: false }));
   }
 
   /**
-   * The event, one read and no counts: the guard for a read or action that needs only to know the
-   * event exists (#1198). A draft too: a root admin's read or action.
-   * Don't use for: a write to the event's field. `SportEventParticipantService.requireEvent` is
-   * that service's own; for a member's read, `requireReleasedEvent`.
+   * Refuses an event that does not exist: the guard for a read or action that needs only to know
+   * it does (#1198). A draft exists too: a root admin's read or action.
+   * Don't use for: a write to the event's field (`SportEventParticipantService.requireEvent` is
+   * that service's own); a member's read (`requireReleasedEvent`).
    */
-  async requireEvent(sportEventId: string): Promise<SportEvent> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event) throw eventNotFound(sportEventId);
+  async requireEvent(sportEventId: string): Promise<void> {
+    if (!await this.deps.sportEvents.existsById(sportEventId)) throw eventNotFound(sportEventId);
+  }
+
+  /**
+   * Refuses an event a member may not see: one that does not exist, or a DRAFT, which only a root
+   * admin sees (#431).
+   * Don't use for: a root admin's read or action (`requireEvent`).
+   */
+  async requireReleasedEvent(sportEventId: string): Promise<void> {
+    const event = await this.requireEventRow(sportEventId);
+    if (event.status === SportEventStatus.DRAFT) throw eventNotFound(sportEventId);
+  }
+
+  /** The event's own row as it stands under its lock, for the writes that decide from what it holds. */
+  private async requireEventRow(sportEventId: string): Promise<SportEventRow> {
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
+    if (event === null) throw eventNotFound(sportEventId);
     return event;
   }
 
-  /** A released event, one read and no counts: a DRAFT is not found, as only a root admin sees drafts (#431). */
-  async requireReleasedEvent(sportEventId: string): Promise<SportEvent> {
-    const event = await this.requireEvent(sportEventId);
-    if (event.status === SportEventStatus.DRAFT) throw eventNotFound(sportEventId);
+  /** The event its summary is built on; `released` finds no DRAFT, which only a root admin sees (#431). */
+  private async requireSummaryEvent(sportEventId: string, { released }: { released: boolean }): Promise<SportEventWithRoundCount> {
+    const event = (await this.deps.sportEvents.findWithRoundCounts([sportEventId])).at(0);
+    if (event === undefined || (released && event.status === SportEventStatus.DRAFT)) throw eventNotFound(sportEventId);
     return event;
   }
 
@@ -1624,7 +1622,7 @@ export class SportEventService {
     editions: readonly NewEdition[],
     /** The Season slots the editions cover (a test event's one), for their summaries. */
     slots: readonly SportLeagueSeasonSlot[] = [],
-  ): Promise<SportEventAdminSummary[]> {
+  ): Promise<CreatedEventSummary[]> {
     if (editions.length === 0) return [];
     // Each new event's slots and Games lock once its creator derives it (`EventWrite.EVENT_CREATED`, #3078, #3111).
     const ids = editions.map(() => randomUUID());
@@ -1641,7 +1639,7 @@ export class SportEventService {
     await this.deps.rounds.createSchedules(schedules);
     const tiersByEvent = await this.deps.tiers.createDefaultTiers(sportLeague, events.map((event) => event.id));
     const offeredContestTypes = (await this.deps.templates.findOfferedContestTypes([sportLeague.id])).get(sportLeague.id) ?? [];
-    return events.map((event, index): SportEventAdminSummary => {
+    return events.map((event, index): CreatedEventSummary => {
       const made = tiersByEvent.get(event.id);
       const tiers = made?.tiers ?? [];
       return {
@@ -1671,7 +1669,7 @@ export class SportEventService {
    * read of the events' Season slots, whose locks the tier-set slots carry too, as a read of the
    * summary gives them.
    */
-  private async withSlotsNow(summaries: readonly SportEventAdminSummary[]): Promise<SportEventAdminSummary[]> {
+  private async withSlotsNow(summaries: readonly CreatedEventSummary[]): Promise<CreatedEventSummary[]> {
     if (summaries.length === 0) return [];
     const slotsByEvent = await this.deps.sportEvents.findSlots(summaries.map(({ event }) => event.id));
     return summaries.map((summary) => {
@@ -1709,9 +1707,10 @@ export class SportEventService {
    * The counts every reader of an event needs, its slots and its slots' tier sets (#2044): a fixed
    * number of reads for the whole list.
    */
-  private async summarize(events: SportEvent[]): Promise<SportEventSummary[]> {
+  private async summarize(events: SportEventWithRoundCount[]): Promise<SportEventSummary[]> {
     const ids = events.map((event) => event.id);
-    const [participants, slots, holdingSlots, offered] = await Promise.all([
+    const [syncDetails, participants, slots, holdingSlots, offered] = await Promise.all([
+      this.deps.sportEvents.findSyncDetails(ids).then((details) => new Map(details.map((detail) => [detail.id, detail]))),
       this.deps.sportEvents.countParticipants(ids),
       this.deps.sportEvents.findSlots(ids),
       this.deps.tiers.holdingSlots(ids),
@@ -1734,11 +1733,15 @@ export class SportEventService {
     ], counts);
     const tierSizes = sizes.get(TierSetKind.FIELD) ?? new Map<string, number[]>();
     const playerTierSizes = sizes.get(TierSetKind.PLAYER) ?? new Map<string, number[]>();
-    return events.map((event) => {
+    return events.flatMap((event) => {
+      const sync = syncDetails.get(event.id);
+      // An event deleted between the two reads is gone from the list.
+      if (sync === undefined) return [];
       const holding = holdingSlots.get(event.id) ?? { field: [], player: [] };
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;
-      return {
+      return [{
         event,
+        sync,
         participantCount: participants.get(event.id) ?? 0,
         tierCount: tierSetSlot === null ? 0 : tiers.get(tierSetSlot.id) ?? 0,
         tierSizes: tierSetSlot === null ? [] : tierSizes.get(tierSetSlot.id) ?? [],
@@ -1750,7 +1753,7 @@ export class SportEventService {
         slots: slots.get(event.id) ?? [],
         offeredContestTypes: offered.get(event.sportLeagueId) ?? [],
         adminCounts: null,
-      };
+      }];
     });
   }
 
@@ -1762,7 +1765,7 @@ export class SportEventService {
    * Don't use for: a list of events. No list shows these counts, and each is a grouped read of the
    * event's whole field (#3974): a list is `summarize`'s alone.
    */
-  private async adminSummaryOf(event: SportEvent): Promise<SportEventAdminSummary> {
+  private async adminSummaryOf(event: SportEventWithRoundCount): Promise<SportEventAdminSummary> {
     const [summary, contests] = await Promise.all([
       this.summarize([event]).then((summaries) => onlyOne(summaries, 'event summary')),
       this.deps.sportEvents.countContests([event.id]),
@@ -1797,11 +1800,6 @@ interface NewEdition {
 /** The ids of the provider events that name one of our events (#2338): a slate's names none. */
 function eventIdsOf(providerEvents: ReadonlyArray<{ externalId: string; idKind: ProviderEventIdKind }>): string[] {
   return providerEvents.flatMap((providerEvent) => (providerEvent.idKind === ProviderEventIdKind.EVENT ? [providerEvent.externalId] : []));
-}
-
-/** The event's ids at one provider, as the adapter keys it: one at most, since an event has one id per provider. */
-function externalIdsAt(event: SportEvent, providerCode: ProviderCode): string[] {
-  return event.providerMappings.filter((mapping) => mapping.providerCode === providerCode).map((mapping) => mapping.externalId);
 }
 
 /** Whether every one of an event's slots is two sides meeting (#2043), so each is one round of it (#2355). */
@@ -1945,7 +1943,7 @@ function unplayableReason(
 
 /** The provider's details that differ from the event's; a venue, location or end it does not send is no change. */
 function providerDetailUpdates(
-  event: SportEvent,
+  event: SportEventRow,
   providerEvent: ProviderEventDetail,
   modelName: ModelEventName | undefined,
 ): Pick<SportEventEdit, 'name' | 'venue' | 'location' | 'startDate' | 'end' | 'format'> {
@@ -1956,22 +1954,22 @@ function providerDetailUpdates(
     // A format the feed names replaces the stored one (#2430); a feed that names none keeps it.
     ...(providerEvent.format !== undefined && providerEvent.format !== event.format && { format: providerEvent.format }),
     ...(name !== event.name && { name }),
-    ...(providerEvent.venue !== null && providerEvent.venue !== (event.venue ?? null) && { venue: providerEvent.venue }),
-    ...(providerEvent.location !== null && providerEvent.location !== (event.location ?? null) && { location: providerEvent.location }),
+    ...(providerEvent.venue !== null && providerEvent.venue !== event.venue && { venue: providerEvent.venue }),
+    ...(providerEvent.location !== null && providerEvent.location !== event.location && { location: providerEvent.location }),
     ...(providerEvent.startDate.getTime() !== event.startDate.getTime() && { startDate: providerEvent.startDate }),
     ...(providerEvent.end !== null && !sameEnd(providerEvent.end, event) && { end: providerEvent.end }),
   };
 }
 
 /** Whether an end and its precision are the event's stored ones (#3570). */
-function sameEnd(end: StartWithPrecision, event: Pick<SportEvent, 'endDate' | 'endDatePrecision'>): boolean {
+function sameEnd(end: StartWithPrecision, event: Pick<SportEventRow, 'endDate' | 'endDatePrecision'>): boolean {
   return end.at.getTime() === event.endDate?.getTime() && end.precision === event.endDatePrecision;
 }
 
 /** A detail of an event as the sync's change row states it (#3283): its end with its precision. */
-function eventDetailOf(event: SportEvent, field: ProviderEventDetailsChange['changed'][number]): unknown {
+function eventDetailOf(event: SportEventRow, field: ProviderEventDetailsChange['changed'][number]): unknown {
   if (field !== 'end') return event[field];
-  return event.endDate === undefined ? null : { at: event.endDate, precision: event.endDatePrecision };
+  return event.endDate === null ? null : { at: event.endDate, precision: event.endDatePrecision };
 }
 
 /**
@@ -1993,11 +1991,11 @@ function eventNotFound(sportEventId: string): SportEventError {
 }
 
 /** Whether an edit sends any value other than the event's own (#3113): an edit that sends them all as they were changes nothing. */
-function editChanges(event: SportEvent, updates: SportEventEdit): boolean {
+function editChanges(event: SportEventRow, updates: SportEventEdit): boolean {
   const differs = (sent: unknown, stored: unknown) => sent !== undefined && (sent instanceof Date && stored instanceof Date ? sent.getTime() !== stored.getTime() : sent !== stored);
-  if (differs(updates.name, event.name) || differs(updates.venue, event.venue ?? null) || differs(updates.location, event.location ?? null)) return true;
+  if (differs(updates.name, event.name) || differs(updates.venue, event.venue) || differs(updates.location, event.location)) return true;
   if (differs(updates.format, event.format) || differs(updates.startDate, event.startDate) || differs(updates.autoLifecycleEnabled, event.autoLifecycleEnabled)) return true;
   if (updates.end === undefined) return false;
-  if (updates.end === null) return event.endDate !== undefined;
+  if (updates.end === null) return event.endDate !== null;
   return event.endDate?.getTime() !== updates.end.at.getTime() || event.endDatePrecision !== updates.end.precision;
 }

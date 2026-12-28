@@ -11,7 +11,9 @@ import {
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
+import { buildChampionshipService } from '../../../packages/core-api/src/composition/services';
+import { squadChampionshipYearOf } from '../../../packages/core-api/src/modules/championship/championship-views';
+import { OpenChampionshipReader } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
 import { InMemoryClosedYears, closeInMemoryYear } from '../../support/in-memory-closed-years';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryCups } from '../../support/in-memory-cups';
@@ -44,14 +46,14 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   cups.addLeague(LEAGUE, undefined, 'Derek\'s Pool Cup');
   const finishes = new InMemoryChampionship();
   const closedYears = new InMemoryClosedYears();
-  const service = new ChampionshipService({
-    finishes,
+  const service = buildChampionshipService({
+    championships: finishes,
     leagues: cups.leagues,
     squads: fakeSquadRepo({ findAllOfLeague: jest.fn().mockResolvedValue(squads) }),
     closedYears,
     pointsProfiles: cups.pointsProfiles,
     championshipProfiles: new InMemoryChampionshipProfiles(),
-  });
+  }, {});
   /** Settles a contest with its ranked entries, as settlement hands it over. */
   const settle = async (
     id: string,
@@ -71,7 +73,21 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   };
   /** Closes the league's year as its finishes stand, as the year-end job does. */
   const close = (championshipYear: number, profiles?: ChampionshipYearProfiles) => closeInMemoryYear(closedYears, finishes, { leagueId: LEAGUE, championshipYear }, { squads, cupName: 'Derek\'s Pool Cup', profiles });
-  return { close, closedYears, cups, finishes, service, settle };
+  /** The All years list as the history summary puts it together: the closed years, then the open ones on one read of them. */
+  const listYears = async () => {
+    const closed = await service.listClosedYears(LEAGUE, squads);
+    const openYears = await service.loadOpenYears(LEAGUE, closed.closedYears, squads);
+    return [...service.listOpenYears(openYears), ...closed.years].sort((left, right) => right.year - left.year);
+  };
+  /** A squad's year as its page reads it: from its saved row, or an open year's standings. */
+  const squadYear = async (of: Squad, year: number) => await service.getClosedSquadYear(LEAGUE, of, year)
+    ?? squadChampionshipYearOf(await service.getOpenYear(await service.loadOpenYear(LEAGUE, year), year), of.id);
+  /** A squad's whole history as its page reads it. */
+  const squadYears = async (of: Squad, cupYears: readonly number[]) => {
+    const closed = await service.listClosedSquadYears(LEAGUE, of);
+    return service.getSquadYears(closed, await service.loadOpenYears(LEAGUE, closed.years.map((row) => row.year), squads), of, new Set(cupYears));
+  };
+  return { close, closedYears, cups, finishes, listYears, service, settle, squadYear, squadYears };
 }
 
 describe('ChampionshipService (#863)', () => {
@@ -173,11 +189,12 @@ describe('ChampionshipService (#863)', () => {
   });
 
   it('scores open years\' contest lists on the profiles the league is on now, even once it has closed a year on others', async () => {
-    const { close, cups, service } = build();
+    const { close, cups, finishes } = build();
+    const open = new OpenChampionshipReader({ finishes, pointsProfiles: cups.pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
     close(2025, { points: FIELD_BEATEN_PROFILE, championship: CUP_CONTESTS_PROFILE });
     cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
 
-    const scoring = await service.scoringOf({ id: LEAGUE, platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }, [2026]);
+    const scoring = await open.readScoring({ id: LEAGUE, platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }, [2026]);
 
     expect(scoring.profiles).toEqual({ points: TOP_TEN_PROFILE, championship: ALL_CONTESTS_PROFILE });
   });
@@ -196,11 +213,11 @@ describe('ChampionshipService (#863)', () => {
 
   it('shows a closed year exactly as its close saved it once a contest is re-settled, its finishes go, the championship is renamed and a squad joins', async () => {
     const squads = [EAGLES, BIRDIES, BOGEYS];
-    const { close, cups, finishes, service, settle } = build(squads);
+    const { close, cups, finishes, listYears, service, settle, squadYear } = build(squads);
     await settle('masters', [['eagles', 1], ['birdies', 1]], new Date('2025-04-13T22:00:00.000Z'));
     await settle('open', [['bogeys', 2], ['eagles', 1]], new Date('2025-06-13T22:00:00.000Z'));
     close(2025);
-    const [atClose, yearsAtClose, squadYearAtClose] = [await service.getYear(LEAGUE, 2025), await service.listYears(LEAGUE), await service.getSquadYear(LEAGUE, BIRDIES, 2025)];
+    const [atClose, yearsAtClose, squadYearAtClose] = [await service.getYear(LEAGUE, 2025), await listYears(), await squadYear(BIRDIES, 2025)];
 
     await settle('masters', [['bogeys', 1]], new Date('2026-08-01T22:00:00.000Z'), { championshipYear: 2025 });
     finishes.finishes.splice(0, finishes.finishes.length, ...finishes.finishes.filter((finish) => finish.contestId !== 'open'));
@@ -214,27 +231,27 @@ describe('ChampionshipService (#863)', () => {
     ]);
     expect(atClose).toMatchObject({ cupName: 'Derek\'s Pool Cup', contestsCounted: 2 });
     expect(await service.getYear(LEAGUE, 2025)).toEqual(atClose);
-    expect(await service.listYears(LEAGUE)).toEqual(yearsAtClose);
-    expect(await service.getSquadYear(LEAGUE, BIRDIES, 2025)).toEqual(squadYearAtClose);
+    expect(await listYears()).toEqual(yearsAtClose);
+    expect(await squadYear(BIRDIES, 2025)).toEqual(squadYearAtClose);
   });
 
   it('gives one squad its row of a year as the whole year shows it, open or closed, with the field, how far behind 1st it is and no row where it has none', async () => {
     const retired = squad('retired', 'Albatross', { status: SquadStatus.INACTIVE });
-    const { close, finishes, service, settle } = build([EAGLES, BIRDIES, BOGEYS, retired]);
+    const { close, finishes, service, settle, squadYear } = build([EAGLES, BIRDIES, BOGEYS, retired]);
     finishes.unfinishedContests.set(2026, 1);
     await settle('2025-masters', [['eagles', 1], ['birdies', 2], ['bogeys', 2]], new Date('2025-04-13T22:00:00.000Z'));
     await settle('2026-masters', [['bogeys', 1], ['birdies', 2]], new Date('2026-04-13T22:00:00.000Z'));
     close(2025);
 
-    const [closed, open] = [await service.getSquadYear(LEAGUE, BIRDIES, 2025), await service.getSquadYear(LEAGUE, BIRDIES, 2026)];
+    const [closed, open] = [await squadYear(BIRDIES, 2025), await squadYear(BIRDIES, 2026)];
 
     expect(closed).toMatchObject({ year: 2025, isOver: true, championship: { squadCount: 3, pointsBehindLeader: 275, contestsCounted: 1, contestsToGo: 0, standing: { displayPosition: 'T2', tied: true } } });
     expect(open).toMatchObject({ year: 2026, isOver: false, championship: { squadCount: 3, pointsBehindLeader: 200, contestsCounted: 1, contestsToGo: 1, standing: { displayPosition: '2', tied: false } } });
-    for (const [year, squadYear] of [[2025, closed], [2026, open]] as const) {
-      expect(squadYear.championship?.standing).toEqual((await service.getYear(LEAGUE, year)).standings.find((row) => row.squad.id === BIRDIES.id));
+    for (const [year, row] of [[2025, closed], [2026, open]] as const) {
+      expect(row.championship?.standing).toEqual((await service.getYear(LEAGUE, year)).standings.find((standing) => standing.squad.id === BIRDIES.id));
     }
-    expect(await service.getSquadYear(LEAGUE, retired, 2025)).toEqual({ year: 2025, isOver: true, championship: null });
-    expect(await service.getSquadYear(LEAGUE, retired, 2026)).toEqual({ year: 2026, isOver: false, championship: null });
+    expect(await squadYear(retired, 2025)).toEqual({ year: 2025, isOver: true, championship: null });
+    expect(await squadYear(retired, 2026)).toEqual({ year: 2026, isOver: false, championship: null });
   });
 
   it('counts only the contests that count in a cup when the league\'s championship is on Cup contests', async () => {
@@ -285,7 +302,7 @@ describe('ChampionshipService (#863)', () => {
   });
 
   it('keeps a year open past New Year until it closes: a 2025 year read with its Super Bowl to go is not over, gives movement and counts its own contests to go, and is over once closed', async () => {
-    const { close, finishes, service, settle } = build();
+    const { close, finishes, listYears, service, settle } = build();
     finishes.unfinishedContests.set(2025, 1).set(2026, 4);
     await settle('wild-card', [['eagles', 1], ['birdies', 2], ['bogeys', 3]], new Date('2026-01-12T04:00:00.000Z'), { championshipYear: 2025 });
     await settle('divisional', [['bogeys', 1], ['birdies', 2], ['eagles', 3]], new Date('2026-01-19T04:00:00.000Z'), { championshipYear: 2025 });
@@ -293,12 +310,12 @@ describe('ChampionshipService (#863)', () => {
     const open = await service.getYear(LEAGUE, 2025);
     expect(open).toMatchObject({ year: 2025, isOver: false, contestsCounted: 2, contestsToGo: 1 });
     expect(open.standings.some((row) => row.movement !== null)).toBe(true);
-    expect((await service.listYears(LEAGUE)).map((row) => [row.year, row.isOver])).toEqual([[2025, false]]);
+    expect((await listYears()).map((row) => [row.year, row.isOver])).toEqual([[2025, false]]);
 
     close(2025);
     finishes.unfinishedContests.delete(2025);
     expect(await service.getYear(LEAGUE, 2025)).toMatchObject({ isOver: true, contestsToGo: 0 });
-    expect((await service.listYears(LEAGUE)).map((row) => [row.year, row.isOver])).toEqual([[2025, true]]);
+    expect((await listYears()).map((row) => [row.year, row.isOver])).toEqual([[2025, true]]);
   });
 
   it('gives no movement in a year that is over, its standings final as a crowned cup\'s are', async () => {
@@ -329,14 +346,14 @@ describe('ChampionshipService (#863)', () => {
   });
 
   it('lists the years with a contest newest first, with their champions or leaders, ties naming each, a year of one contest included', async () => {
-    const { close, service, settle } = build();
+    const { close, listYears, settle } = build();
     await settle('2024-open', [['bogeys', 1]], new Date('2024-06-01T22:00:00.000Z'));
     await settle('2025-masters', [['eagles', 1], ['birdies', 1]], new Date('2025-04-13T22:00:00.000Z'));
     await settle('2026-masters', [['bogeys', 1]], new Date('2026-04-13T22:00:00.000Z'));
     close(2024);
     close(2025);
 
-    const years = await service.listYears(LEAGUE);
+    const years = await listYears();
 
     expect(years.map((row) => [row.year, row.isOver, row.leaders.map((leader) => leader.name)])).toEqual([
       [2026, false, ['Bogeys']],
@@ -346,7 +363,7 @@ describe('ChampionshipService (#863)', () => {
   });
 
   it('gives one squad its row of every year with a counted contest and of each year asked for, newest first, each exactly as that year reads alone (#1166)', async () => {
-    const { close, finishes, service, settle } = build();
+    const { close, finishes, settle, squadYear, squadYears } = build();
     finishes.unfinishedContests.set(2026, 2);
     await settle('2025-masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
     await settle('2025-pga', [['birdies', 1], ['eagles', 2]], new Date('2025-05-18T22:00:00.000Z'));
@@ -354,7 +371,7 @@ describe('ChampionshipService (#863)', () => {
     await settle('2026-pga', [['eagles', 1], ['bogeys', 3]], new Date('2026-05-17T22:00:00.000Z'));
     for (const year of [2022, 2023, 2024, 2025]) close(year);
 
-    const years = await service.getSquadYears(LEAGUE, EAGLES, [2024, 2022, 2027]);
+    const years = await squadYears(EAGLES, [2024, 2022, 2027]);
 
     // 2023 closed with nothing counted and was not asked for; 2027 is open with nothing in it yet.
     expect(years.map((year) => [year.year, year.isOver, year.championship?.contestsCounted, year.championship?.contestsToGo])).toEqual([
@@ -365,14 +382,14 @@ describe('ChampionshipService (#863)', () => {
       [2022, true, 0, 0],
     ]);
     for (const year of years) {
-      expect(year).toEqual(await service.getSquadYear(LEAGUE, EAGLES, year.year));
+      expect(year).toEqual(await squadYear(EAGLES, year.year));
     }
   });
 
   it('refuses every year of a league that does not exist with LEAGUE_NOT_FOUND (#1166)', async () => {
     const { service } = build();
 
-    await expect(service.getSquadYears('league-2', EAGLES, [2026])).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+    await expect(service.loadOpenYears('league-2', [], [EAGLES])).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('refuses a league that does not exist with LEAGUE_NOT_FOUND', async () => {

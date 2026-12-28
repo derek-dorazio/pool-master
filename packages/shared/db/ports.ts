@@ -633,7 +633,7 @@ export interface SquadRepository {
    * status, or its name and icon for an invitation. It must never grow: a caller that needs more than
    * the squad's own columns gets a named read.
    * Don't use for: the squad with its owners (`findDetailsById`), or the league's squads
-   * (`findAllOfLeague`, `findActiveOfLeague`).
+   * (`findAllOfLeague`).
    */
   findById(id: string): Promise<Squad | null>;
   /**
@@ -645,17 +645,11 @@ export interface SquadRepository {
   /**
    * Every squad of the league, inactive ones too, oldest first: what the championship, the cups
    * and the history name a stored squad id by, since a squad that has gone inactive keeps its places.
-   * Don't use for: the squads playing now (`findActiveOfLeague`), the squads with their owners
+   * Don't use for: how many squads are active (`countActiveByLeague`), the squads with their owners
    * (`findDetailsByLeague`), one squad (`findById`), or the few squads a list
    * names (`findByIds`).
    */
   findAllOfLeague(leagueId: string): Promise<Squad[]>;
-  /**
-   * The league's active squads, oldest first: the year in review writes to each.
-   * Don't use for: naming a stored result's squad, which may be inactive (`findAllOfLeague`), or
-   * how many are active (`countActiveByLeague`).
-   */
-  findActiveOfLeague(leagueId: string): Promise<Squad[]>;
   /**
    * One squad with its owners, for the squad's page.
    * Don't use for: a check on the squad alone, its league or name (`findById`), or the Teams page
@@ -670,7 +664,7 @@ export interface SquadRepository {
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   /**
    * How many active squads the league has, one count, for the league page's team count.
-   * Don't use for: the squads themselves (`findActiveOfLeague`).
+   * Don't use for: the squads themselves (`findAllOfLeague`).
    */
   countActiveByLeague(leagueId: string): Promise<number>;
   /** Creates the squad in `SQUAD_INITIAL_STATUS` (ACTIVE). */

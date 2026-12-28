@@ -17,7 +17,6 @@ import {
   type Contest,
   type ContestEntry,
   type SportLeagueParticipant,
-  type SportEvent,
   type SportEventParticipant,
   type SquadMembership,
 } from '@poolmaster/shared/domain';
@@ -132,7 +131,7 @@ export function buildSelectionParticipants(input: {
    * number too (its tour ranking order), which is no bracket seed, so only an event played as
    * matches sends one. Null for a contest on no event.
    */
-  event: Pick<SportEvent, 'slotDefinitions'> | null;
+  event: Parameters<typeof eventPlaysMatches>[0] | null;
 }): SelectionParticipant[] {
   const showsSeeds = input.event !== null && eventPlaysMatches(input.event);
   return input.field

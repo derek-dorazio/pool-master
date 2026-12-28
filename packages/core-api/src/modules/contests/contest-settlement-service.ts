@@ -178,7 +178,7 @@ function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): outcome is 
  * however many of its slots settle.
  */
 type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents'> & {
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
 };
 
 /** What one contest's settlement works from: its finished slots, and the events they are played in. */
@@ -327,9 +327,7 @@ export class ContestSettlementService {
       this.logger.info({ contestId: contest.id, sportEventRoundMatchGameId: gameId ?? null, status: played?.game.status ?? null }, 'Skipped re-settling a squares contest because its Game is not decided');
       return none;
     }
-    const sportEvent = await this.deps.sportEvents.findById(played.match.sportEventId);
-    if (sportEvent === null) return none;
-    const settled = await this.settleSquaresContest(contest, sportEvent, played, settleAt);
+    const settled = await this.settleSquaresContest(contest, played, settleAt);
     return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null };
   }
 
@@ -351,7 +349,7 @@ export class ContestSettlementService {
     const frozen = await this.deps.slotStandings.findSlotsSettled(counted.map((slot) => ({ contestId, contestSeasonSlotId: frozenSlotOf(contest, slot) })));
     const toSettle = counted.filter(isPlayedSlot).filter((slot) => slot.seasonSlotId === input.resettleSeasonSlotId || !frozen.has(frozenSlotOf(contest, slot)));
     const eventIds = [...new Set(contest.coveredSlots.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
-    const events = await this.deps.sportEvents.findByIds(eventIds);
+    const events = await this.deps.sportEvents.findContestEvents(eventIds);
     const reads = this.sharedReads(events);
     // Every standings write carries what its event's frozen standings set off (#1973). Its dedupe
     // key keeps one waiting per event. A settle may freeze an already frozen week again too
@@ -442,20 +440,19 @@ export class ContestSettlementService {
   }
 
   /**
-   * Settles one squares contest on its decided Game (#2691), reading the event, the Game and the
-   * contest as they stand when its job runs. A contest already COMPLETED is left as it is: a later
+   * Settles one squares contest on its decided Game (#2691), reading the Game and the contest as
+   * they stand when its job runs. A contest already COMPLETED is left as it is: a later
    * correction raises a finding (18.B) for a root admin's Re-settle. Answers whether it completed;
    * run again, it completes nothing more.
    */
-  async settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean> {
-    const [sportEvent, played, contest] = await Promise.all([
-      this.deps.sportEvents.findById(input.sportEventId),
+  async settleGameContest(input: { contestId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean> {
+    const [played, contest] = await Promise.all([
       this.deps.gameResults.gameResult(input.sportEventRoundMatchGameId),
       this.deps.contests.findWithCoverageById(input.contestId),
     ]);
-    if (sportEvent === null || played === null || !isMatchDecided(played.game.status)) return false;
+    if (played === null || !isMatchDecided(played.game.status)) return false;
     if (contest === null || contest.contestType !== ContestType.SQUARES || isNotSettled(contest.status)) return false;
-    const settled = await this.settleSquaresContest(contest, sportEvent, played, input.completedAt);
+    const settled = await this.settleSquaresContest(contest, played, input.completedAt);
     return settled.completed;
   }
 
@@ -469,7 +466,6 @@ export class ContestSettlementService {
    */
   private async settleSquaresContest(
     contest: ContestWithCoverage,
-    sportEvent: SportEvent,
     { match, game }: GameResult,
     completedAt: Date,
   ): Promise<{ standingsUpserted: number; completed: boolean }> {
@@ -486,7 +482,7 @@ export class ContestSettlementService {
       if (!hasEverySquaresScoringMoment(moments, periodCount)) {
         this.logger.info({
           contestId: contest.id,
-          sportEventId: sportEvent.id,
+          sportEventId: match.sportEventId,
           sportEventRoundMatchGameId: game.id,
           scoredPeriods: moments.map((moment) => moment.periodNumber),
         }, 'Squares contest waits for every quarter score before settling');
@@ -525,7 +521,7 @@ export class ContestSettlementService {
     const completed = await this.complete(contest, completedAt);
     this.logger.info({
       contestId: contest.id,
-      sportEventId: sportEvent.id,
+      sportEventId: match.sportEventId,
       sportEventRoundMatchGameId: game.id,
       gameStatus: game.status,
       drawn: draw !== null,

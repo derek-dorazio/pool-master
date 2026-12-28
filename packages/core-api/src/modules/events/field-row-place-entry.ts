@@ -25,7 +25,7 @@ const PLACE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE];
 export interface FieldRowPlaceEntryDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findScoringFamily'>;
   field: Pick<SportEventParticipantRepository, 'findById'>;
   /** The row's standing, which holds its place. */
   fieldGames: Pick<FieldGameRepository, 'findStandingsOfRows'>;
@@ -111,7 +111,7 @@ export class FieldRowPlaceEntry {
   private async placeIsFed(sportEventId: string, sportEventParticipantId: string): Promise<boolean> {
     const [row, event] = await Promise.all([
       this.deps.field.findById(sportEventParticipantId),
-      this.deps.sportEvents.findById(sportEventId),
+      this.deps.sportEvents.findScoringFamily(sportEventId),
     ]);
     if (row === null || row.sportEventId !== sportEventId || event === null) {
       throw new SportEventError(`Field row ${sportEventParticipantId} is not on sport event ${sportEventId}'s field.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);

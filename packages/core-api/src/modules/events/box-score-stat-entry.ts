@@ -45,7 +45,7 @@ function lineOf(rows: ReadonlyArray<{ stat: SportStat; value: number }>): Player
 }
 
 export interface BoxScoreStatEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findRowById'>;
   stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats' | 'findLeagueParticipantIds'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -134,14 +134,14 @@ export class BoxScoreStatEntry {
 
   /** The provider the event's league reads box scores from; null where none is selected, or the event is gone. */
   async boxScoreProviderOf(sportEventId: string): Promise<ProviderCode | null> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
     const league = event === null ? null : await this.deps.sportLeagues.findById(event.sportLeagueId);
     return league === null ? null : syncProviderOf(league, ProviderSyncKind.BOX_SCORES)?.providerCode ?? null;
   }
 
   /** The place's Game in its event, with the player one of the league's: refused otherwise. */
   private async requireGame({ sportEventId, gameId, participantId }: Omit<PlayerStatPlace, 'stat'>): Promise<StatGame> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const [games, inLeague] = await Promise.all([
       this.deps.stats.findStatGames({ sportLeagueId: event.sportLeagueId, providerCode: null, sportEventRoundMatchGameIds: [gameId] }),

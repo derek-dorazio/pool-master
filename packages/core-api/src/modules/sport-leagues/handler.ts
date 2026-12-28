@@ -52,7 +52,6 @@ import {
   mapSportLeagueSetupChecksToResponse,
   mapSportLeagueSyncsToResponse,
   mapSyncProviderChangeToDto,
-  mapSportContestTypesToDto,
   mapSportLeagueToDto,
   mapSeasonScheduleStateToDto,
   mapSeasonScheduleCompleteEntryToDto,
@@ -63,7 +62,7 @@ import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-o
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
-import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
+import type { SportLeagueService } from '../sport-catalog/sport-league-service';
 
 type SportLeagueParams = { Params: { sportLeagueId: string } };
 
@@ -209,7 +208,7 @@ export function buildSportLeagueHandlers(
       const { sport } = request.query;
       return lists.get(sport ?? '', now(), async () => {
         const rows = await sportLeagues.listSportLeagues({ sport });
-        return { sportLeagues: rows.map(mapSportLeagueToDto), sports: sportContestTypesOf(rows).map(mapSportContestTypesToDto) };
+        return { sportLeagues: rows.map(mapSportLeagueToDto) };
       });
     },
 

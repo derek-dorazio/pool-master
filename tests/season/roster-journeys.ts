@@ -13,7 +13,7 @@ import {
   getContestLeaderboard,
   getEvent,
   getSelectionState,
-  listContestConfigTemplates,
+  listContestConfigTemplateChoices,
   openContest,
   runContestDraw,
   selectContestPick,
@@ -100,7 +100,7 @@ export async function rosterJourneysOn(run: SeasonRun, sport: Sport, sportLeague
   const commissioner = league.commissioner;
   const member = expectDefined(league.members[1], 'a member');
   const { event } = await must(getEvent({ client: commissioner.client, path: { eventId } }), 'Read the event');
-  const { templates } = await must(listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId, slotDefinitionIds: event.slotDefinitionIds } }), 'List the setups');
+  const { templates } = await must(listContestConfigTemplateChoices({ client: commissioner.client, query: { sportLeagueId, slotDefinitionIds: event.slotDefinitionIds } }), 'List the setups');
   const journeys = new Map<RosterContestType, Journey>();
   for (const contestType of ROSTER_CONTEST_TYPES) {
     // The league's first setup of the type, in its own order.

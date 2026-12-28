@@ -2,8 +2,8 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
-import type { ContestEntryStandingResult, ContestEntryWithSquad, SlotTiebreakerState } from '@poolmaster/shared/db';
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestStatus, ContestType, MatchStatus, SlotPollStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import type { ContestEntryStandingResult, ContestEntryWithSquad, SlotTiebreakerState, SportEventNotice } from '@poolmaster/shared/db';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestStatus, ContestType, MatchStatus, SlotPollStatus, SportEventStatus, } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -17,11 +17,12 @@ import { buildContest, buildCoveredSlot, buildContestConfiguration } from '../..
 import type { BackgroundJobPayload } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 /** The job's clock. */
 const NOW = new Date('2026-04-14T15:00:00.000Z');
 
-const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z') } as SportEvent;
+const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z'), sportLeagueName: 'PGA Tour' } as WholeSportEvent & SportEventNotice;
 
 /** The tiered rules the contest's configuration answers with. */
 const TIERED_RULES = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 };
@@ -34,7 +35,7 @@ function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | nul
   return { sportEventId: 'sport-event-1', sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games };
 }
 
-function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null; slots?: SlotTiebreakerState[]; toldStart?: Date } = {}) {
+function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: typeof SPORT_EVENT | null; slots?: SlotTiebreakerState[]; toldStart?: Date } = {}) {
   const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES }) : options.contest;
   const sportEvent = options.sportEvent === undefined ? SPORT_EVENT : options.sportEvent;
   const logger = fakeLogger();
@@ -59,7 +60,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
   };
   const jobs = calledVia(new ContestEmailJobs({
     contests: { findWithCoverageById: jest.fn(async () => contest), findWithDrawById: jest.fn(async () => contest) },
-    sportEvents: { findById: jest.fn(async () => sportEvent) },
+    sportEvents: { findNoticeEvents: jest.fn(async () => (sportEvent === null ? [] : [sportEvent])), findWithRoundCounts: jest.fn(async () => (sportEvent === null ? [] : [sportEvent])) },
     configurations,
     finalStandings: {
       configurations,

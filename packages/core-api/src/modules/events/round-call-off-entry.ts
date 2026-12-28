@@ -44,7 +44,7 @@ export interface RoundCallOffRead {
 export interface RoundCallOffEntryDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findHandEntryState'>;
+  sportEvents: Pick<SportEventRepository, 'findScoringFamily' | 'findHandEntryState'>;
   rounds: Pick<SportEventRoundRepository, 'findIdByNumber'>;
   /** Each scoring family's owner of a round's call-off, or null where it has none (the composition root's map). */
   owners: RoundCallOffOwners;
@@ -118,7 +118,7 @@ export class RoundCallOffEntry {
 
   /** The event's family's owner; null where the family declares none. 404 EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND for a round the event does not have. */
   private async ownerOf(sportEventId: string, roundNumber: number): Promise<RoundCallOffOwner | null> {
-    const [event, roundId] = await Promise.all([this.deps.sportEvents.findById(sportEventId), this.deps.rounds.findIdByNumber(sportEventId, roundNumber)]);
+    const [event, roundId] = await Promise.all([this.deps.sportEvents.findScoringFamily(sportEventId), this.deps.rounds.findIdByNumber(sportEventId, roundNumber)]);
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     if (roundId === null) throw new SportEventError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_NOT_FOUND', 404);
     return this.deps.owners[event.scoringFamily];

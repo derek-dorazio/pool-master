@@ -16,7 +16,7 @@ import { isActiveLeague } from '@poolmaster/shared/domain';
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   favorites: LeagueFavoriteSportLeagueRepository;
-  sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findExistingIds'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -44,7 +44,7 @@ export class LeagueEventEmailSettingsService {
       );
     }
     const favorites = [...new Set(updates.favoriteSportLeagueIds)];
-    const known = new Set((await this.deps.sportLeagues.findByIds(favorites)).map((sportLeague) => sportLeague.id));
+    const known = new Set(await this.deps.sportLeagues.findExistingIds(favorites));
     const unknown = favorites.filter((id) => !known.has(id));
     if (unknown.length > 0) {
       this.deps.logger?.warn({

@@ -15,7 +15,7 @@ import type { SlotResettleContestLine, SlotResettleOutcome } from '../email/syst
 export interface SlotResettleNoticeDeps {
   users: Pick<UserRepository, 'findActiveRootAdmins'>;
   email: Pick<EmailService, 'sendMany'>;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findNoticeEvents'>;
   /** The slot's name, as the event's pages show it. */
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds'>;
   appBaseUrl: string;
@@ -45,7 +45,7 @@ export class SlotResettleNotices {
    */
   async tellRootAdmins(told: SlotResettleTold): Promise<number> {
     const [sportEvent, slots, rootAdmins] = await Promise.all([
-      this.deps.sportEvents.findById(told.sportEventId),
+      this.deps.sportEvents.findNoticeEvents([told.sportEventId]).then((found) => found.at(0)),
       this.deps.seasons.findSlotsByIds([told.seasonSlotId]),
       this.deps.users.findActiveRootAdmins(),
     ]);

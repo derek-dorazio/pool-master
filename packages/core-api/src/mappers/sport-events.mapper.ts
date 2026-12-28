@@ -20,7 +20,6 @@ import {
   type ReleaseCheckDto,
   type SportEventContestListResponse,
   type SportEventDto,
-  type SportEventListItemDto,
   type SportEventRoundDto,
   type SportEventTierDto,
   type SportEventTiersReplacePreviewResponse,
@@ -39,21 +38,15 @@ import type { SportEventRoundView } from '../modules/events/sport-event-round-se
 /**
  * One event read (`getEvent`, an event write's answer): every field of the event, with the root
  * admin's readiness counts where the summary carries them (`adminSummaryOf`).
- *
- * Don't use for: an event list's item, which carries no counts (`mapSportEventListItemToDto`).
  */
 export function mapSportEventToDto(summary: SportEventSummary, now: Date): SportEventDto {
-  return { ...mapSportEventListItemToDto(summary, now), adminCounts: summary.adminCounts };
+  return { ...eventFieldsOf(summary, now), adminCounts: summary.adminCounts };
 }
 
-/**
- * One event of the event list (`listEvents`, #3974): every field of an event read but the root
- * admin's readiness counts, which no list shows.
- *
- * Don't use for: one event's read, which carries those counts (`mapSportEventToDto`).
- */
-export function mapSportEventListItemToDto({
+/** Every field of an event read but the root admin's readiness counts, which `mapSportEventToDto` adds. */
+function eventFieldsOf({
   event,
+  sync,
   participantCount,
   tierCount,
   tierSizes,
@@ -66,7 +59,7 @@ export function mapSportEventListItemToDto({
   yearClosed,
   slots,
   offeredContestTypes,
-}: SportEventSummary, now: Date): SportEventListItemDto {
+}: SportEventSummary, now: Date): Omit<SportEventDto, 'adminCounts'> {
   const operationalState = evaluateEventOperationalState({
     status: event.status,
     startDate: event.startDate,
@@ -76,8 +69,8 @@ export function mapSportEventListItemToDto({
 
   return {
     id: event.id,
-    providerMappings: event.providerMappings.map((mapping) => ({ providerCode: mapping.providerCode, providerName: mapping.providerName, externalId: mapping.externalId })),
-    providerName: eventProviderNameOf(event),
+    providerMappings: sync.providerMappings.map((mapping) => ({ providerCode: mapping.providerCode, providerName: mapping.providerName, externalId: mapping.externalId })),
+    providerName: eventProviderNameOf(sync),
     sport: event.sport,
     sportUrlSegment: event.sportUrlSegment,
     name: event.name,
@@ -119,15 +112,15 @@ export function mapSportEventListItemToDto({
     autoLifecycleEnabled: event.autoLifecycleEnabled,
     tierCount,
     tieredRosterChoices: tieredRosterChoices(tierSizes),
-    lastAutoReleaseCheck: event.autoReleaseCheck
-      ? { checkedAt: event.autoReleaseCheck.checkedAt.toISOString(), outcome: event.autoReleaseCheck.outcome, failedChecks: [...event.autoReleaseCheck.failedChecks] }
+    lastAutoReleaseCheck: sync.autoReleaseCheck
+      ? { checkedAt: sync.autoReleaseCheck.checkedAt.toISOString(), outcome: sync.autoReleaseCheck.outcome, failedChecks: [...sync.autoReleaseCheck.failedChecks] }
       : null,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
     factEntries: factEntries ?? null,
     // A sync of a closed championship year would write nothing (#4017).
-    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(event, now),
+    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(sync, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };

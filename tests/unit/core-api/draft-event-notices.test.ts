@@ -4,7 +4,7 @@
  * The events, users and job table are in memory; the email service is the real one over an
  * in-memory outbox, so the tests assert on the emails recorded.
  */
-import { BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { DraftEventNotices, DraftEventNoticesSweep, type DraftEventNoticeDeps, type DraftEventNoticesSweepDeps } from '../../../packages/core-api/src/modules/notifications';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
@@ -17,6 +17,7 @@ import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-se
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const NOW = new Date('2026-04-02T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -54,7 +55,6 @@ describe('DraftEventNotices', () => {
     const users = (): User[] => [...world.users.values()];
     return {
       sportEvents: world.sportEventRepo(),
-      sportLeagues: world.sportLeagueRepo(),
       releaseReadiness: {
         releaseBlockersOf: async (sportEventId) => {
           if (sportEventId === 'unreadable') throw new Error('readiness read failed');
@@ -99,7 +99,7 @@ describe('DraftEventNotices', () => {
 
   const draftJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS);
 
-  function draft(overrides: Partial<SportEvent> & { startDate: Date }): SportEvent {
+  function draft(overrides: Partial<WholeSportEvent> & { startDate: Date }): WholeSportEvent {
     return world.addSportEvent({ status: SportEventStatus.DRAFT, ...overrides });
   }
 

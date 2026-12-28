@@ -140,8 +140,8 @@ async function nflPlayoff() {
     games: [{ providerGameId: `${code}-${String(home)}`, gameNumber: 1 }], teams: { homeExternalId: team(code, home), awayExternalId: team(code, away) }, scheduledAt: timed(KICKOFF),
   })));
   // Read again, with the slots it plays and their match format.
-  const loaded = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
-  if (loaded === null) throw new Error('fixture: the event is gone');
+  const loaded = (await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([event.id])).at(0);
+  if (loaded === undefined) throw new Error('fixture: the event is gone');
   return { event: loaded, externalId, rowOf, wildCardGames };
 }
 

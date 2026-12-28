@@ -41,13 +41,11 @@ import {
   isInField,
   isPredictionContestType,
   type BudgetContestRules,
-  type Contest,
   type ContestWithDraw,
   type ContestEntry,
   type ContestRosterRules,
   type RosterContestType,
   type SportLeagueParticipant,
-  type SportEvent,
   type SportEventParticipant,
   type TieredContestRules,
   contestSetChoice,
@@ -69,6 +67,8 @@ import type {
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
   SportEventRepository,
+  SportEventRow,
+  SportEventWithMatchFormats,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -140,7 +140,7 @@ export interface SelectionServiceDeps {
    */
   entryReceipts?: Pick<ContestService, 'sendEntrySubmittedEmails'>;
   /** Read for the one event an operation is about: its start times close its picks. */
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findRowById' | 'findWithMatchFormats'>;
   now: Clock;
   /** A Season's teams: what the draw of a contest covering a whole Season deals (#2971). */
   seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamIds'>;
@@ -181,8 +181,8 @@ export interface PreviewLineupInput {
 export type SweepstakesAutoDrawOutcome =
   | { outcome: 'alreadyDrawn' | 'closed' | 'notDue' | 'noEntries' }
   /** Drawn: the event is named so a SWEEPSTAKES_CANNOT_DRAW raised by an earlier sweep resolves. */
-  | { outcome: 'drawn'; sportEvent: SportEvent }
-  | { outcome: 'fieldTooSmall'; sportEvent: SportEvent; fieldSize: number; entryCount: number; picksPerEntry: number };
+  | { outcome: 'drawn'; sportEvent: SportEventRow }
+  | { outcome: 'fieldTooSmall'; sportEvent: SportEventRow; fieldSize: number; entryCount: number; picksPerEntry: number };
 
 export interface RunDrawInput {
   contestId: string;
@@ -201,7 +201,7 @@ interface DrawContext {
   contest: ContestWithDraw;
   contestType: RosterContestType;
   pool: RosterPickPool;
-  sportEvent: SportEvent;
+  sportEvent: SportEventRow;
   entrySlotId: string;
   configuration: ContestRosterRules | null;
   entries: ContestEntry[];
@@ -234,7 +234,7 @@ export class SelectionService {
    * CONTEST_EVENT_NOT_PRICED; a trial pick outside the event's field answers 400.
    */
   async previewLineup(input: PreviewLineupInput): Promise<LineupPreview> {
-    const sportEvent = (await this.deps.sportEvents.findByIds([input.sportEventId])).at(0);
+    const sportEvent = await this.deps.sportEvents.findWithMatchFormats(input.sportEventId);
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
@@ -570,22 +570,22 @@ export class SelectionService {
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
     if (context.picksRevealed) {
-      const picks = await this.findEventPicks(context, context.entries.map((entry) => entry.id));
+      const picks = await this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, context.entries.map((entry) => entry.id));
       return { picks, pickCounts: countPicks(picks) };
     }
     const [picks, pickCounts] = await Promise.all([
-      actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks(context, [...actorEntryIds]),
+      actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, [...actorEntryIds]),
       this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
     ]);
     return { picks, pickCounts };
   }
 
-  /** The entries' picks in the context's event (#713), from its contest's pick pool: a lineup is one event's picks. */
+  /** The entries' picks in one event (#713), from their contest's pick pool: a lineup is one event's picks. */
   private findEventPicks(
-    context: Pick<SelectionContext, 'sportEvent' | 'pool'>,
+    { sportEventId, pool }: { sportEventId: string; pool: RosterPickPool },
     entryIds: readonly string[],
   ): Promise<ContestEntryPickWithParticipant[]> {
-    return this.deps.picks.findByEntriesInEvent(entryIds, context.sportEvent.id, context.pool);
+    return this.deps.picks.findByEntriesInEvent(entryIds, sportEventId, pool);
   }
 
   /** A DRAFT contest is its league's active commissioners' alone, and root admins' (#117). */
@@ -658,23 +658,24 @@ export class SelectionService {
    */
   private async loadReceipts(contestId: string, sportEventId: string): Promise<EntrySubmittedReceiptInput> {
     const contest = await this.findRosterContest(contestId);
-    const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }));
+    const drawnEventId = roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() });
+    if (drawnEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, sheet] = await Promise.all([
       this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContestWithSquad(contestId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
+      this.deps.tiers.getPickSheet(drawnEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
     const [squadMemberships, picks] = await Promise.all([
       this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
-      this.findEventPicks({ sportEvent, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
+      this.findEventPicks({ sportEventId: drawnEventId, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
     ]);
     const pickRows = await this.deps.tiers.getPickSheetRows(sheet, picks.map((pick) => pick.sportEventParticipantId));
     return {
       contest,
-      sportEvent,
+      sportEventId: drawnEventId,
       contestSeasonSlotId: entrySlotId,
       configuration,
       salaryCap: sheet.salaryCap,
@@ -697,7 +698,10 @@ export class SelectionService {
     const contest = await this.findRosterContest(contestId);
     const now = this.now();
     const entrySlotId = entryOnlySlotOf(contest);
-    const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { contestSeasonSlotId: entrySlotId ?? undefined, now }));
+    const drawEventId = roomEventIdOf(contest, { contestSeasonSlotId: entrySlotId ?? undefined, now });
+    // The dealt event's own row: its status and start are what the pick window runs on.
+    const sportEvent = drawEventId === undefined ? null : await this.deps.sportEvents.findRowById(drawEventId);
+    if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
       this.deps.configurations.findRosterRulesByContest(contestId),
@@ -732,13 +736,6 @@ export class SelectionService {
     return contest as RosterContest;
   }
 
-  /** The one contest event `sportEventId` names, read alone (never the contest's every event); 409 when there is none. */
-  private async findContestEvent(contest: Pick<Contest, 'id'>, sportEventId: string | undefined): Promise<SportEvent> {
-    const sportEvent = sportEventId === undefined ? undefined : (await this.deps.sportEvents.findByIds([sportEventId])).at(0);
-    if (!sportEvent) throw selectionErrors.contestHasNoEvent(contest.id);
-    return sportEvent;
-  }
-
   /**
    * The room on one event of the contest (#713): its configuration, entries, the entered squads'
    * members, its field by name with its tiers and prices, and its pick window. Three parallel
@@ -749,7 +746,9 @@ export class SelectionService {
    */
   private async readRoom<Entry extends ContestEntry>(contest: RosterContest, sportEventId: string | undefined, readEntries: (contestId: string) => Promise<Entry[]>): Promise<SelectionContext<Entry>> {
     const { id: contestId, contestType } = contest;
-    const sportEvent = await this.findContestEvent(contest, sportEventId);
+    // The one event of the contest `sportEventId` names, with whether it plays matches: a room shows only a bracket's seeds.
+    const sportEvent = sportEventId === undefined ? null : await this.deps.sportEvents.findWithMatchFormats(sportEventId);
+    if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const now = this.now();
@@ -801,7 +800,7 @@ export class SelectionService {
    * with its own `pickSet` read (`roomPickSet`, `previewPickSet`) under way beside the
    * participants'; the field is read once and handed in (#1196).
    */
-  private async readEventField(sportEvent: SportEvent, field: readonly SportEventParticipant[], pickSet: Promise<PickSet>) {
+  private async readEventField(sportEvent: SportEventWithMatchFormats, field: readonly SportEventParticipant[], pickSet: Promise<PickSet>) {
     const [participants, { tiers: tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.participants.findByIds(field.map((entry) => entry.participantId)),
       pickSet,
@@ -994,7 +993,7 @@ function receiptInput(
   return {
     picks,
     contest: context.contest,
-    sportEvent: context.sportEvent,
+    sportEventId: context.sportEvent.id,
     contestSeasonSlotId: context.entrySlotId,
     configuration: context.configuration,
     salaryCap: context.salaryCap,

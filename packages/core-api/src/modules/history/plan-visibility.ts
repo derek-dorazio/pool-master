@@ -5,7 +5,7 @@
  */
 
 import { PlanFeature } from '@poolmaster/shared/domain';
-import type { SquadHistoryView, SquadYearView } from './service';
+import type { SquadHistoryView, SquadYearView } from './history-views';
 
 /** A squad's year without the rows the plan hides: its championship row without CHAMPIONSHIP, its cup rows without CUP_STANDINGS. */
 export function squadYearInPlan(view: SquadYearView, features: ReadonlySet<PlanFeature>): SquadYearView {

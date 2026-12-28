@@ -15,7 +15,7 @@ import type { ProviderGameSlateService } from './provider-game-slate';
 import { asScheduleError } from './provider-season-schedule-reader';
 
 export interface UnplacedGamesReadDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope' | 'findFieldSyncTarget'>;
+  sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'findFeedScope' | 'findFieldSyncTarget'>;
   /** The provider the event's field sync reads (`EventFeedSync.fetchEventField`). */
   registry: Pick<ProviderRegistry, 'forEvent'>;
   providerGames: Pick<ProviderGameSlateService, 'unplacedGames'>;
@@ -50,7 +50,7 @@ export class UnplacedGamesRead {
    * PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the field sync.
    */
   async unplacedGames(sportEventId: string): Promise<UnplacedGame[]> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findBracketSyncTarget(sportEventId);
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
     const feedRef = eventFeedRef(event, ProviderSyncKind.FIELD);
     const feedScope = feedRef === undefined ? null : await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerCode, ProviderSyncKind.FIELD);

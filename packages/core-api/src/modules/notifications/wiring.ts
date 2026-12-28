@@ -157,7 +157,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
   });
 }
 
-export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
+export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'users'>, options: {
   email: EmailService;
   /** Where a league's job queues one job per notice due (#3069). */
   jobs: JobRequests;
@@ -176,7 +176,6 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contes
     matches: ports.sportEventRoundMatches,
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
-    sportLeagues: ports.sportLeagues,
     users: ports.users,
     standings: ports.contestEntryStandings,
     ...options,
@@ -196,7 +195,7 @@ export function createContestExpandedNotices(ports: Pick<NotificationPorts, 'lea
   });
 }
 
-export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEvents' | 'sportLeagues' | 'users'>, options: {
+export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEvents' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -205,7 +204,6 @@ export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEve
 }): DraftEventNotices {
   return new DraftEventNotices({
     sportEvents: ports.sportEvents,
-    sportLeagues: ports.sportLeagues,
     users: ports.users,
     ...options,
   });
@@ -224,13 +222,14 @@ export function createSlotResettleNotices(ports: Pick<NotificationPorts, 'sportE
   });
 }
 
-export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
+export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }): EntryReceipts {
   return new EntryReceipts({
     leagues: ports.leagues,
+    sportEvents: ports.sportEvents,
     squadMemberships: ports.squadMemberships,
     users: ports.users,
     sportLeagues: ports.sportLeagues,
@@ -327,7 +326,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'cont
         jobs,
       }),
     },
-    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ sportEvents: ports.sportEvents, sportLeagues: ports.sportLeagues, email, jobs, logger }) },
+    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ sportEvents: ports.sportEvents, email, jobs, logger }) },
     { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: new MemberJoinedNoticesSweep({ memberships: ports.leagueMemberships, email, readConfig, jobs }) },
     { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: new PlanPreviewNoticesSweep({ leagues: ports.leagues, email, readConfig, jobs }) },
   ];

@@ -20,10 +20,12 @@ import {
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { CupService } from '../../../packages/core-api/src/modules/cups/service';
+import { buildCupService } from '../../../packages/core-api/src/composition/services';
+import type { OpenYears } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
+import type { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { InMemoryCups, seasonCupDefinition, type InMemoryCupContest } from '../../support/in-memory-cups';
 import { fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
-import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, scoringOn, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { expectDefined } from '../../support/expect-defined';
 
 const LEAGUE = 'league-1';
@@ -82,6 +84,7 @@ function serviceDeps(cups: InMemoryCups, squads: Squad[] = [EAGLES, BIRDIES, BOG
     sportLeagues: fakeSportLeagueRepo({
       findById: jest.fn().mockImplementation(async (id: string) => ({ id, name: id === PGA ? 'PGA Tour' : 'NFL' })),
       findByIds: jest.fn().mockImplementation(async (ids: string[]) => ids.map((id) => ({ id, name: id === PGA ? 'PGA Tour' : 'NFL' }))),
+      findNames: jest.fn().mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, id === PGA ? 'PGA Tour' : 'NFL']))),
     }),
     now: () => CROWNED_AT,
   };
@@ -96,7 +99,8 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   cups.stateScheduleComplete(KEY.sportLeagueId, KEY.championshipYear);
   /** Each live contest's leaderboard places as they stand. */
   const live = new Map<string, RankedContestEntry[]>();
-  const service = new CupService(serviceDeps(cups, squads, live));
+  const deps = serviceDeps(cups, squads, live);
+  const service = buildCupService(deps, deps);
   /** The league's Season Cup of the key's Season and sports league, as contest creation makes it. */
   const ensure = (key: Omit<CupKey, 'cupDefinitionId'>, cupDefinitionId = seasonCupDefinition(key.sportLeagueId).id) => cups.ensure({ ...key, cupDefinitionId });
   /** Crowns the cup as the crowning job does once it is due, and reads it back. */
@@ -118,7 +122,7 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
     if (slotMade) {
       cups.seasonSlots.push({
         id: `season-slot-${id}`, sportLeagueId: overrides.sportLeagueId ?? KEY.sportLeagueId, championshipYear: overrides.championshipYear ?? KEY.championshipYear, slotDefinitionId: `slot-${id}`,
-        status: SeasonSlotStatus.COMPLETED, endsAt: new Date(Date.UTC(2026, 3, day, 18)), event: null,
+        status: SeasonSlotStatus.COMPLETED, endsAt: new Date(Date.UTC(2026, 3, day, 18)), lastDay: null, event: null,
       });
     }
     const status = overrides.status ?? ContestStatus.COMPLETED;
@@ -302,6 +306,23 @@ describe('CupService (#841)', () => {
     expect(cup.standings.map((row) => row.points)).toEqual([250, 180, 0]);
   });
 
+  it('takes the same one of two contests that ended together as the latest on the Cups page and on a squad\'s page, whichever event started first', async () => {
+    const { cups, service, contest, ensure } = build();
+    await ensure(KEY);
+    const together = new Date('2026-04-20T23:00:00.000Z');
+    // The one listed last by its event's start is not the one that is last by id.
+    contest('z-longer', [['birdies', 1]], { completedAt: together, firstEventStartsAt: new Date('2026-04-10T12:00:00.000Z') });
+    contest('a-shorter', [['eagles', 1], ['birdies', 2]], { completedAt: together, firstEventStartsAt: new Date('2026-04-17T12:00:00.000Z') });
+    const openYear: OpenYears = { leagueId: LEAGUE, cupName: 'Pool Cup', leagueSquads: [EAGLES, BIRDIES, BOGEYS], finishes: cups.finishes.map((finish) => ({ ...finish, leagueId: LEAGUE, championshipYear: 2026, settledAt: together })), profiles: { points: STANDARD_PROFILE, championship: ALL_CONTESTS_PROFILE }, cupContestIds: new Set() };
+
+    const [page] = await service.listSeasonCups(LEAGUE, 2026);
+    const rows = await Promise.all([EAGLES, BIRDIES, BOGEYS].map(async (each) => (await service.listSquadCupsOfYear(openYear, each, 2026)).at(0)?.standing));
+
+    const movementOf = (standings: ReadonlyArray<{ squad: Squad; movement: number | null } | null | undefined>) => new Map(standings.map((row) => [row?.squad.id, row?.movement]));
+    expect(movementOf(page.standings)).toEqual(new Map([['birdies', 1], ['eagles', -1], ['bogeys', 0]]));
+    expect(movementOf(rows)).toEqual(movementOf(page.standings));
+  });
+
   it('moves squads by the places they gained or lost in the latest contest to go final, and shows no movement before two have', async () => {
     const { service, contest, ensure } = build();
     await ensure(KEY);
@@ -403,10 +424,22 @@ describe('CupService (#841)', () => {
     return built;
   }
 
-  it('lists every season\'s cups with their champions, an open one\'s leaders, as each season\'s own list ranks them, none for a season with no cup or only a draft (#1166)', async () => {
-    const { service } = await twoSeasons();
+  /** What a history page reads of the league's open years, on the finishes the cups' contests settled with. */
+  async function openYearsOf(cups: InMemoryCups): Promise<OpenYears> {
+    const finishes = await cups.findFinishes(cups.contests.map((row) => row.id));
+    return {
+      leagueId: LEAGUE,
+      cupName: 'Pool Cup',
+      leagueSquads: [EAGLES, BIRDIES, BOGEYS],
+      ...scoringOn(),
+      finishes: finishes.map((finish) => ({ ...finish, leagueId: LEAGUE, championshipYear: 2026, settledAt: CROWNED_AT })),
+    };
+  }
 
-    const cups = await service.listCupChampions(LEAGUE);
+  it('lists every season\'s cups with their champions, an open one\'s leaders, as each season\'s own list ranks them, none for a season with no cup or only a draft (#1166)', async () => {
+    const { cups: world, service } = await twoSeasons();
+
+    const cups = await service.listCupChampions(await openYearsOf(world));
 
     expect(cups.map((row) => [row.cup.championshipYear, row.cup.sportLeagueName, row.cup.status, row.contestsCounted, row.winners.map((winner) => winner.name)]).sort((left, right) => String(left).localeCompare(String(right)))).toEqual([
       [2025, 'PGA Tour', CupStatus.CROWNED, 1, ['Birdies']],
@@ -416,10 +449,11 @@ describe('CupService (#841)', () => {
   });
 
   it('gives one squad its row of every cup, and of one season\'s, each the row that season\'s list shows it, with the field and the contests counted', async () => {
-    const { service } = await twoSeasons();
+    const { cups, service } = await twoSeasons();
+    const openYears = await openYearsOf(cups);
 
-    const every = await service.listSquadCups(LEAGUE, BIRDIES);
-    const seasons = [...await service.listSquadCupsOfYear(LEAGUE, BIRDIES, 2026), ...await service.listSquadCupsOfYear(LEAGUE, BIRDIES, 2025)];
+    const every = await service.listSquadCups(openYears, BIRDIES);
+    const seasons = [...await service.listSquadCupsOfYear(openYears, BIRDIES, 2026), ...await service.listSquadCupsOfClosedYear(LEAGUE, BIRDIES, 2025)];
 
     expect(every).toHaveLength(3);
     expect(every).toEqual(expect.arrayContaining(seasons));
@@ -435,12 +469,12 @@ describe('CupService (#841)', () => {
   it('gives the final places of a season\'s crowned cups alone, as its list shows them, for the year in review', async () => {
     const { service } = await twoSeasons();
 
-    const [crowned] = await service.listCrownedStandings(LEAGUE, 2025);
+    const [crowned] = await service.listCrownedStandings(LEAGUE, 2025, [EAGLES, BIRDIES, BOGEYS]);
     const [view] = await service.listSeasonCups(LEAGUE, 2025);
 
     expect(crowned).toMatchObject({ cup: view.cup, isShown: true, contestsCounted: 1 });
     expect(crowned.standings).toEqual(view.standings.map(({ pointsAfter: _pointsAfter, ...row }) => row));
-    expect(await service.listCrownedStandings(LEAGUE, 2026)).toEqual([]);
+    expect(await service.listCrownedStandings(LEAGUE, 2026, [EAGLES, BIRDIES, BOGEYS])).toEqual([]);
   });
 
   it('opens a crowned cup with its frozen standings and an open one with its live ones, reading both from one season list (#1166)', async () => {
@@ -542,7 +576,7 @@ describe('CupService (#841)', () => {
       const { cups, service, contest, ensure } = build();
       await ensure(KEY);
       contest('masters', [['eagles', 1]]);
-      const slot = { sportLeagueId: PGA, championshipYear: 2026, status: SeasonSlotStatus.SCHEDULED, event: null };
+      const slot = { sportLeagueId: PGA, championshipYear: 2026, status: SeasonSlotStatus.SCHEDULED, lastDay: null, event: null };
       cups.seasonSlots.push(
         { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-12T23:00:00.000Z'), event: { name: 'Masters', weekName: null } },
         { ...slot, id: 'tour-championship', slotDefinitionId: 'slot-tour-championship', endsAt: new Date('2026-08-30T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } },
@@ -554,30 +588,30 @@ describe('CupService (#841)', () => {
       cups.seasonSlots.push({ ...slot, id: 'open', slotDefinitionId: 'slot-open', endsAt: null });
       const [unknown] = await service.listSeasonCups(LEAGUE, 2026);
 
-      expect(known.expectedCrowning).toEqual({ at: new Date('2026-08-30T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } });
+      expect(known.expectedCrowning).toEqual({ at: new Date('2026-08-30T23:00:00.000Z'), lastDay: null, event: { name: 'Tour Championship', weekName: null } });
       expect(known.isOver).toBe(false);
       expect(unknown.expectedCrowning).toBeNull();
     });
 
-    it('expects no crowning for an all-slots cup while its Season\'s schedule is not stated complete, though every slot made so far has a known end, and does once it is (#2644)', async () => {
+    it('expects no crowning for an all-slots cup while its Season\'s schedule is not stated complete, though every slot made so far has a known end, and does once it is, naming the day when its last slot states a day alone (#2644)', async () => {
       const { cups, service, contest, ensure } = build();
       await ensure({ ...KEY, championshipYear: 2027 });
       contest('masters', [['eagles', 1]], { championshipYear: 2027 }, { slotMade: false });
-      cups.seasonSlots.push({ id: 'masters-2027', sportLeagueId: PGA, championshipYear: 2027, slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.SCHEDULED, endsAt: new Date('2027-04-11T23:00:00.000Z'), event: { name: 'Masters', weekName: null } });
+      cups.seasonSlots.push({ id: 'masters-2027', sportLeagueId: PGA, championshipYear: 2027, slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.SCHEDULED, endsAt: new Date('2027-04-11T23:00:00.000Z'), lastDay: '2027-04-11', event: { name: 'Masters', weekName: null } });
 
       const [unstated] = await service.listSeasonCups(LEAGUE, 2027);
       cups.stateScheduleComplete(PGA, 2027);
       const [stated] = await service.listSeasonCups(LEAGUE, 2027);
 
       expect(unstated.expectedCrowning).toBeNull();
-      expect(stated.expectedCrowning).toEqual({ at: new Date('2027-04-11T23:00:00.000Z'), event: { name: 'Masters', weekName: null } });
+      expect(stated.expectedCrowning).toEqual({ at: new Date('2027-04-11T23:00:00.000Z'), lastDay: '2027-04-11', event: { name: 'Masters', weekName: null } });
     });
 
     it('says a cup is over once every slot it covers is settled and every contest it counts is final, a cancelled slot included', async () => {
       const { cups, service, contest, ensure } = build();
       await ensure(KEY);
       contest('masters', [['eagles', 1]]);
-      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: new Date('2026-04-12T23:00:00.000Z'), event: null };
+      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: new Date('2026-04-12T23:00:00.000Z'), lastDay: null, event: null };
       cups.seasonSlots.push(
         { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED },
         { ...slot, id: 'open', slotDefinitionId: 'slot-open', status: SeasonSlotStatus.CANCELLED },
@@ -593,7 +627,7 @@ describe('CupService (#841)', () => {
       await ensure(KEY);
       contest('masters', [['eagles', 1]]);
       const crowned = await crown(cups.cups[0]?.id ?? '');
-      const weekLater = new CupService({ ...serviceDeps(cups), now: () => new Date(CROWNED_AT.getTime() + 7 * 24 * 60 * 60 * 1000) });
+      const weekLater = buildCupService(serviceDeps(cups), { ...serviceDeps(cups), now: () => new Date(CROWNED_AT.getTime() + 7 * 24 * 60 * 60 * 1000) });
 
       expect(crowned.isRecentlyCrowned).toBe(true);
       expect(crowned.expectedCrowning).toBeNull();
@@ -718,7 +752,7 @@ describe('CupService (#841)', () => {
       const season = await ensure(KEY);
       const majors = await ensure(KEY, PGA_MAJORS_CUP.id);
       contest('masters', [['eagles', 1]]);
-      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: null, event: null };
+      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: null, lastDay: null, event: null };
       cups.seasonSlots.push(
         { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED },
         { ...slot, id: 'open', slotDefinitionId: 'slot-open', status: SeasonSlotStatus.CANCELLED },
@@ -746,7 +780,7 @@ describe('CupService (#841)', () => {
       const majors = await ensure(KEY, PGA_MAJORS_CUP.id);
       contest('masters', [['eagles', 1]]);
       // The Open's slot is not made yet.
-      cups.seasonSlots.push({ sportLeagueId: PGA, championshipYear: 2026, endsAt: null, event: null, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED });
+      cups.seasonSlots.push({ sportLeagueId: PGA, championshipYear: 2026, endsAt: null, lastDay: null, event: null, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED });
 
       await expect(service.crowningOf(majors)).resolves.toBeNull();
     });
@@ -799,7 +833,7 @@ describe('CupService (#841)', () => {
   });
 
   describe('crowningHoldOf', () => {
-    const slot = { sportLeagueId: PGA, championshipYear: 2026, event: null };
+    const slot = { sportLeagueId: PGA, championshipYear: 2026, lastDay: null, event: null };
 
     it('names the counted contests not final once every covered slot has finished, with the last slot\'s end', async () => {
       const { cups, service, contest, ensure } = build();

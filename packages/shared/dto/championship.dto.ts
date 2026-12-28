@@ -80,8 +80,9 @@ const ChampionshipClosingSlotDtoSchema = z.object({
   name: z.string().nullable().describe('The league\'s proper name for the slot, such as "Super Bowl", or a test slot\'s label; null: screens use the word for its kind.'),
   slotKind: z.enum(SlotKind).describe('What kind of slot it is, for the word a screen shows when it has no name.'),
   weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
-  startsAt: z.iso.datetime().nullable().describe('The earliest start of its games; null until the sync has placed one.'),
-  endsAt: z.iso.datetime().nullable().describe('The latest end of its games; null until the sync has placed one.'),
+  startsAt: z.iso.datetime().nullable().describe('The earliest start of its games; for one stated as a day only, when that day begins in the sport league\'s time zone. Null until the sync has placed one.'),
+  endsAt: z.iso.datetime().nullable().describe('When its play is over; for an end stated as a day only, when that day ends in the sport league\'s time zone, which is midnight of the next day, so show `lastDay` and not this. Null until the sync has placed one.'),
+  lastDay: z.iso.date().nullable().describe('The day it is played until (2026-02-08), when its end, or with no end its start, is stated as a day only: show this day as it is, in every time zone. Null when a time is stated, or no date: show `endsAt`, else `startsAt`.'),
 }).describe('A sport league\'s last Season slot of the year still to finish: the year closes after it, once its contests are final.');
 
 const ChampionshipCalendarContestDtoSchema = z.object({

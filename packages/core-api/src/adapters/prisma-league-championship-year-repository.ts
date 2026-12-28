@@ -13,10 +13,10 @@ import type {
   YearCloseContest,
   YearCloseSquad,
 } from '@poolmaster/shared/db';
-import { type BackgroundJobRequest, type ChampionshipCalendarInput, type CurrentChampionshipYearInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, seasonSlotEndsBy, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type ChampionshipCalendarInput, closingDayOf, type CurrentChampionshipYearInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, seasonSlotDueAt, seasonSlotEndsBy, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
-import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
+import { previousSeasonsOf, TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** A Season slot still to play: neither finished nor called off. */
@@ -38,6 +38,8 @@ function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Pri
 /** A Season with a slot still to play: whose it is, and where in its play the last of them is. */
 interface SeasonEnd {
   seasonCompetitionId: string;
+  /** Its sport league's, which a day-only start or end is read in. */
+  timeZone: string;
   place: Pick<UnfinishedYearSlot, 'championshipYear' | 'sportLeagueId' | 'sportLeagueName' | 'phase' | 'competitionOrderIndex' | 'slotKind' | 'weekNumber'>;
 }
 
@@ -74,7 +76,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     const ends = await this.seasonEnds(unfinishedOfOpenYears);
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: { ...unfinishedOfOpenYears, AND: { OR: [...ends.values()].map(({ seasonCompetitionId, place: { slotKind, weekNumber } }) => ({ sportLeagueSeasonCompetitionId: seasonCompetitionId, definition: { slotKind, weekNumber } })) } },
-      select: { id: true, sportLeagueSeasonId: true, startsAt: true, endsAt: true, endsAtPrecision: true, isTestData: true, label: true, definition: { select: { key: true, name: true } } },
+      select: { id: true, sportLeagueSeasonId: true, startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true, isTestData: true, label: true, definition: { select: { key: true, name: true } } },
     });
     return {
       openContestYears: [...new Set(seasons.map((row) => row.championshipYear))],
@@ -83,9 +85,17 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       unfinishedSlots: slots.flatMap(({ sportLeagueSeasonId, definition, ...slot }) => {
         const end = ends.get(sportLeagueSeasonId);
         if (end === undefined) return [];
-        // A day-only end is the end of its day in UTC, as the calendar has always answered it, until
-        // the screen can print the day itself (#4073).
-        return [{ ...end.place, id: slot.id, key: definition.key, name: definition.name, startsAt: slot.startsAt, endsAt: seasonSlotEndsBy(slot, 'UTC'), isTestData: slot.isTestData, label: slot.label }];
+        return [{
+          ...end.place,
+          id: slot.id,
+          key: definition.key,
+          name: definition.name,
+          startsAt: seasonSlotDueAt(slot, end.timeZone),
+          endsAt: seasonSlotEndsBy(slot, end.timeZone),
+          lastDay: closingDayOf(slot),
+          isTestData: slot.isTestData,
+          label: slot.label,
+        }];
       }),
       currentSeasonYears,
     };
@@ -125,7 +135,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       select: {
         id: true,
         championshipYear: true,
-        sportLeague: { select: { id: true, name: true } },
+        sportLeague: { select: { id: true, name: true, timeZone: true } },
         slots: {
           where: unfinished,
           orderBy: [
@@ -145,6 +155,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     });
     return new Map(seasons.flatMap(({ id, championshipYear, sportLeague, slots }) => slots.map((last) => [id, {
       seasonCompetitionId: last.sportLeagueSeasonCompetitionId,
+      timeZone: sportLeague.timeZone,
       place: {
         championshipYear,
         sportLeagueId: sportLeague.id,
@@ -210,7 +221,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         squadFinishes: { select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true }, orderBy: [{ place: 'asc' }, { squadId: 'asc' }] },
       },
     });
-    const parts = await trophyContestPartsOf(this.prisma, rows);
+    const [parts, previousSeasons] = await Promise.all([trophyContestPartsOf(this.prisma, rows), previousSeasonsOf(this.prisma, rows)]);
     return rows.map((row): YearCloseContest => {
       // A contest is completed by settlement, which sets the time: one without it is a broken row.
       if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
@@ -223,6 +234,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         contestType: row.contestType,
         ...rest,
         season: { id: season.id, name: season.name },
+        previousSeasonId: previousSeasons.get(season.id) ?? null,
         endedAt: row.endsAt,
         settledAt: row.settledAt,
         entryCount: row.entries.length,

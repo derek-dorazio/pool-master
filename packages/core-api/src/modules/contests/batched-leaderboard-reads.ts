@@ -77,7 +77,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const settledSeasonTeamPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledSeasonTeamPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const entries = batchedByKey((contestIds) => deps.entries.findByContestsWithSquad(contestIds), (entry) => entry.contestId);
   const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
-  const sportEvents = batchedByIds((ids) => deps.sportEvents.findByIds(ids), (event) => event.id);
+  const sportEvents = batchedByIds((ids) => deps.sportEvents.findContestEvents(ids), (event) => event.id);
   const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
   const predictions = batchedByEntriesAndEvents(
     (entryIds, sportEventIds) => deps.predictions.findByEntriesAndEvents(entryIds, sportEventIds),
@@ -113,7 +113,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
         (await entries.load(contestId)).filter((entry) => contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED),
     }),
     picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds) => picks.load({ entryIds, sportEventIds }) }),
-    sportEvents: withReads(deps.sportEvents, { findByIds: (ids) => sportEvents.load(ids) }),
+    sportEvents: withReads(deps.sportEvents, { findContestEvents: (ids) => sportEvents.load(ids) }),
     fieldGames: {
       // By event, as the port's read orders them.
       findFieldRounds: (sportEventIds) => loadEach(fieldRounds, [...sportEventIds].sort()),

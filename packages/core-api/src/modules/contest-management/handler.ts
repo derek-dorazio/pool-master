@@ -44,9 +44,9 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { id: leagueId, sportLeagueId } = request.params;
     logger.debug({ leagueId, sportLeagueId }, 'contest management event list route start');
-    const listings = await contestManagementService.listContestEvents(leagueId, sportLeagueId);
-    logger.info({ leagueId, sportLeagueId, eventCount: listings.length }, 'contest management event list route completed');
-    return reply.header('cache-control', 'private, no-cache').send(toContestEventListResponse(listings));
+    const list = await contestManagementService.listContestEvents(leagueId, sportLeagueId);
+    logger.info({ leagueId, sportLeagueId, eventCount: list.listings.length }, 'contest management event list route completed');
+    return reply.header('cache-control', 'private, no-cache').send(toContestEventListResponse(list));
   }
 
   async function listOfferings(

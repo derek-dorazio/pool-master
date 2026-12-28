@@ -132,7 +132,7 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
 
 export interface EntryReminderDeps {
   contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** What the contest's entries pick by: its cutoff, a draft's roster size and which table its picks are in; and what its summary reads. */
   configurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest'> & ContestSummaryDeps['configurations'];
   /** By event, for cutoffs and a week's games. */
@@ -227,7 +227,7 @@ export class EntryReminders {
       return DISCARD_BACKGROUND_JOB;
     }
     try {
-      const sportEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
+      const sportEvents = await this.deps.sportEvents.findContestEvents(contest.sportEventIds);
       const deps = this.contestReads(sportEvents);
       const { due, next } = await this.remindersOf(deps, contest, sportEvents, reminderHours, now);
       for (const reminder of due) {

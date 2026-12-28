@@ -30,7 +30,6 @@ import type {
   LeagueMembershipRepository,
   SportLeagueParticipantRepository,
   SportEventParticipantRepository,
-  SportEventRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -48,7 +47,6 @@ import {
   type ContestEntrySquare,
   type ContestSquaresDraw,
   type SlotPeriods,
-  type SportEvent,
   type SportEventRoundMatchStructure,
   type SportEventRoundMatchGame,
   type SquaresLiveBox,
@@ -81,7 +79,6 @@ export interface SquaresServiceDeps {
   entries: Pick<ContestEntryRepository, 'findNamesByContest' | 'findNamesByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
   gameResults: Pick<GameResultsReads, 'gameResult'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
@@ -159,7 +156,7 @@ export interface SquaresBoard {
 interface SquaresContext {
   contest: ContestWithDraw;
   maxSquaresPerEntry: number;
-  sportEvent: SportEvent;
+  sportEventId: string;
   match: SportEventRoundMatchStructure;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
@@ -338,7 +335,7 @@ export class SquaresService {
     // is in them; the entries it submitted are read again, the rest is as loaded (#1201).
     const entries = await this.deps.entries.findNamesByContestWithSquad(contestId);
     const board = await this.buildBoard({ ...context, squares: drawnBoxes, entries, draw });
-    await this.deps.receipts?.squaresDrawn({ board, entries, sportEvent: context.sportEvent });
+    await this.deps.receipts?.squaresDrawn({ board, entries, sportEventId: context.sportEventId });
     return { outcome: 'drawn', board };
   }
 
@@ -349,23 +346,22 @@ export class SquaresService {
     const isCommissioner = await this.isCommissioner(contest, actor);
     if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
     const sportEventId = contest.sportEventIds.at(0);
-    const [rules, sportEvent, matched, entries, squares, draw] = await Promise.all([
+    if (sportEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
+    const [rules, matched, entries, squares, draw] = await Promise.all([
       this.deps.configurations.findRulesByContest(contestId),
-      sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findById(sportEventId),
       // The grid's one Game and its match's shape, not its event's every match (#1201, #2019).
       contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.gameResults.gameResult(contest.squaresGame.sportEventRoundMatchGameId),
       this.deps.entries.findNamesByContest(contestId),
       this.deps.squares.findSquares(contestId),
       this.deps.squares.findDraw(contestId),
     ]);
-    if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
-    const played = matched?.match.sportEventId === sportEvent.id ? matched : null;
+    const played = matched?.match.sportEventId === sportEventId ? matched : null;
     const periods = played?.match.slot.periods ?? null;
     if (!played || rules?.contestType !== ContestType.SQUARES || periods === null) {
       this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: played !== null, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');
       throw selectionErrors.selectionConfigBroken(contestId);
     }
-    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEvent, match: played.match, game: played.game, periods, entries, squares, draw, isCommissioner };
+    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEventId, match: played.match, game: played.game, periods, entries, squares, draw, isCommissioner };
   }
 
   private async buildBoard(context: SquaresContext): Promise<SquaresBoard> {

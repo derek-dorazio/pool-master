@@ -3,7 +3,7 @@
  * in now and what still holds each open year open. Read from its contests, its closed years and
  * the sport leagues' Seasons, never from the clock, so every screen names the same year.
  */
-import { ContestStatus, type LeaguePhase } from '@poolmaster/contract';
+import { ContestStatus, type LeaguePhase, StartPrecision } from '@poolmaster/contract';
 import type { SportLeagueSeasonSlot } from './sport-league-seasons';
 import { compareInPlayOrder } from './play-order';
 
@@ -14,6 +14,11 @@ export interface UnfinishedYearSlot extends Pick<SportLeagueSeasonSlot, 'id' | '
   /** What screens call the sport league, such as "NFL". */
   sportLeagueName: string;
   phase: LeaguePhase;
+  /**
+   * The calendar day it is played until ("2026-02-08"), when its dates state that day alone
+   * (`closingDayOf`): shown as that day in every time zone. Null when they state a time, or nothing.
+   */
+  lastDay: string | null;
   /** Its competition's place in the phase. */
   competitionOrderIndex: number;
 }
@@ -81,6 +86,19 @@ export function currentChampionshipYear({ openContestYears, liveContestYears, cl
   return earliest(liveContestYears.filter((year) => openContestYears.includes(year)))
     ?? earliest(openContestYears)
     ?? earliest(currentSeasonYears.filter((year) => !closedYears.includes(year)));
+}
+
+/**
+ * The day a slot is played until when that is all its dates state: its end's day, or with no end
+ * its start's. A day-only date is stored at 00:00 UTC of its day, so the UTC day is the one stated.
+ */
+export function closingDayOf(slot: Pick<SportLeagueSeasonSlot, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>): string | null {
+  return slot.endsAt === null ? statedDayOf(slot.startsAt, slot.startsAtPrecision) : statedDayOf(slot.endsAt, slot.endsAtPrecision);
+}
+
+/** The calendar day a date states when it states that alone; null when it states a time, or there is none. */
+export function statedDayOf(date: Date | null, precision: StartPrecision | null): string | null {
+  return date === null || precision !== StartPrecision.DATE ? null : date.toISOString().slice(0, 10);
 }
 
 const slotDate = (slot: UnfinishedYearSlot): number => (slot.endsAt ?? slot.startsAt)?.getTime() ?? Number.MAX_SAFE_INTEGER;
