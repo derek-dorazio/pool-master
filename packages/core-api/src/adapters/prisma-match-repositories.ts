@@ -127,7 +127,7 @@ const SQUARES_GAME_INCLUDE = {
  * The events' Games a squares contest can be played on at `now` (#711, #2050, #3078): a Game of a
  * head-to-head match in a slot that takes squares, still to be played, its lock ahead, with no
  * period of play scored. A shoot-out is not a period of play. The one rule, which the Games to
- * choose from and the soonest lock among them both read.
+ * choose from, the check of one named Game and the soonest lock among them all read.
  */
 function squaresGamesWhere(sportEventIds: readonly string[], now: Date): Prisma.SportEventRoundMatchGameWhereInput {
   return {
@@ -254,6 +254,15 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { id: 'asc' },
     });
     return rows.map(({ match, ...game }) => ({ game: toScheduledGame(game), match: toSportEventRoundMatchStructure(match) }));
+  }
+
+  async findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null> {
+    const game = await this.prisma.sportEventRoundMatchGame.findUnique({
+      relationLoadStrategy: 'join',
+      where: { ...squaresGamesWhere(sportEventIds, now), id: gameId },
+      select: { match: { select: { sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } } },
+    });
+    return game?.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId ?? null;
   }
 
   async findNextSquaresLocks(sportEventIds: readonly string[], now: Date): Promise<NextSquaresLock[]> {

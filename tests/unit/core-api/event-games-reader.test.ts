@@ -98,6 +98,10 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`squares:${sportEventId}`);
         return stored.findSquaresGames(sportEventId, now);
       },
+      findSquaresGameSlot: async (sportEventIds, gameId, now) => {
+        reads.push(`squaresSlot:${sportEventIds.join(',')}:${gameId}`);
+        return stored.findSquaresGameSlot(sportEventIds, gameId, now);
+      },
       findNextSquaresLocks: async (sportEventIds, now) => {
         reads.push(`squaresLocks:${sportEventIds.join(',')}`);
         return stored.findNextSquaresLocks(sportEventIds, now);
@@ -226,6 +230,16 @@ describe('EventGamesReader', () => {
     expect(choices.some(({ game }) => 'sideResults' in game)).toBe(false);
     expect(await games.nextSquaresLocks(['event-1', 'event-2', 'event-9'], now)).toEqual(new Map([['event-1', soon], ['event-2', later]]));
     expect(reads).toEqual(['squares:event-1', 'squaresLocks:event-1,event-2,event-9']);
+  });
+
+  it('names the slot of the one Game a squares contest is sent, asking about that Game alone, and nothing for a Game no squares contest can be played on', async () => {
+    const open = legacyMatch({ id: 'open', sportEventId: 'event-2', slot: DIVISIONAL, scheduledDate: new Date('2099-01-10T18:00:00.000Z') });
+    const { games, reads } = reader([WON, open]);
+    const now = new Date('2099-01-01T00:00:00.000Z');
+
+    expect(await games.squaresGameSlot(['event-1', 'event-2'], 'open-g1', now)).toBe(DIVISIONAL.seasonSlotId);
+    expect(await games.squaresGameSlot(['event-1'], expectDefined(WON.games.at(0)).id, now)).toBeNull();
+    expect(reads).toEqual(['squaresSlot:event-1,event-2:open-g1', `squaresSlot:event-1:${expectDefined(WON.games.at(0)).id}`]);
   });
 
   it('says when a round\'s last result went in, and nothing for a round with none', async () => {

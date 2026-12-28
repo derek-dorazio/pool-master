@@ -411,7 +411,7 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     expect(statementsNamingScores(statements)).toEqual([]);
   });
 
-  it('findSquaresGames and findNextSquaresLocks each answer in one statement that reads no score, leaving out a slot that takes no squares, a Game with no lock and a golf round\'s FIELD Game, and keeping one with only a shoot-out scored', async () => {
+  it('findSquaresGames, findSquaresGameSlot and findNextSquaresLocks each answer in one statement that reads no score, leaving out a slot that takes no squares, a Game with no lock and a golf round\'s FIELD Game, and keeping one with only a shoot-out scored', async () => {
     const prisma = getPrisma();
     const { eventIds } = await seedWeeks(10);
     const golf = await seedGolfRound();
@@ -435,11 +435,18 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     expect(ten.statements).toHaveLength(1);
     expect(await repository().findSquaresGames(golf, now)).toEqual([]);
 
+    const [firstSlot] = await slotsOf([first]);
+    const named = await recordStatements(() => repository().findSquaresGameSlot([...eventIds, golf], open.id, now));
+    expect(named.result).toBe(firstSlot);
+    expect(named.statements).toHaveLength(1);
+    const golfGame = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: golf }, select: { id: true } });
+    expect(await repository().findSquaresGameSlot([golf], golfGame.id, now)).toBeNull();
+
     // The slot's own answer: a two-legged tie or a short series takes no squares.
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: first }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
     await prisma.sportLeagueCompetitionSlot.update({ where: { id: slot.seasonSlot.sportLeagueCompetitionSlotId }, data: { squaresEligible: false } });
     try {
-      expect([await repository().findSquaresGames(first, now), await repository().findNextSquaresLocks([first], now)]).toEqual([[], []]);
+      expect([await repository().findSquaresGames(first, now), await repository().findSquaresGameSlot([first], open.id, now), await repository().findNextSquaresLocks([first], now)]).toEqual([[], null, []]);
     } finally {
       await prisma.sportLeagueCompetitionSlot.update({ where: { id: slot.seasonSlot.sportLeagueCompetitionSlotId }, data: { squaresEligible: true } });
     }

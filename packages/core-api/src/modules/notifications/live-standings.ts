@@ -128,7 +128,6 @@ export interface LiveStandingsDeps {
   /** When each covered slot of a contest settled: a season contest's events, a pick'em or survivor contest's weeks. */
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest'>;
   leaderboards: Pick<ContestService, 'leaderboardOf' | 'pickEmLeaderboardOf' | 'survivorLeaderboardOf' | 'bracketStandingsOf'>;
-  /** A bracket's games, for when a round finished and when the next one starts. */
   /** A bracket under way: which round is finished, and when its last result went in (#4064). */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'roundCompletedAt'>;
   /** An event's rounds, for the round a round's standings email is about (#2418). */

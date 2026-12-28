@@ -232,6 +232,19 @@ describe('a settled week\'s pick sheet shows what its settle saved (#4064)', () 
     });
   });
 
+  it('gives a survivor week completed by hand before its picked game was played no points, not zero, with the pick still undecided', async () => {
+    const { event, week1 } = await seedSeasonOfTwoWeeks();
+    const { contest, settle, pickSheet } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [[[expectDefined(week1.games[0]), HOME_SIDE]]]);
+    const week1SlotId = expectDefined(contest.coveredSlots[0]).seasonSlotId;
+    await passSlotKickoffs(getPrisma(), event.id, week1SlotId);
+    await settle([week1SlotId]);
+
+    const sheet = await pickSheet(1, 1);
+
+    expect([sheet.points, sheet.maxPossiblePoints]).toEqual([null, null]);
+    expect(expectDefined(sheet.picks[0]).slice(0, 2)).toEqual(['PENDING', null]);
+  });
+
   it('shows a COMPLETED bracket\'s picks and points with no score read, and the same after its final is corrected with no Re-settle', async () => {
     const { event, games, final, seasonSlotIds } = await seedBracketOfTwoRounds();
     const { settle, pickSheet } = await contestWithPicks(event.id, { contestType: ContestType.BRACKET }, [[...games.map((game) => [game, HOME_SIDE] as const), [final, HOME_SIDE]]]);

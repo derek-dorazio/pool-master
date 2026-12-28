@@ -45,7 +45,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749) and the seats a play-in feeds (#2778). */
   seats: Pick<BracketSeatRepository, 'findForEvents'>;
   /** The events' matches as their shape, for the bracket and knockout checks (#3955), and the two narrow asks beside them: a slot's teams and a squares contest's Game (#4064). */
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameChoices'>;
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot'>;
 }): ContestCreateSportEventReader {
   /**
    * Each event's bracket check (`findBracketProblem`) that, failing on games of a reseeded round or
@@ -163,7 +163,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       if (unplaced.length > 0) for (const round of await rounds.findBySportEvents(unplaced)) knockoutRoundsOf.get(round.sportEventId)?.push(round);
       return new Map(sportEventIds.map((sportEventId) => [sportEventId, findKnockoutProblem(knockoutRoundsOf.get(sportEventId) ?? playedOf.get(sportEventId) ?? [])] as const));
     },
-    findSquaresGameChoices: (sportEventId, now) => eventGames.squaresGameChoices(sportEventId, now),
+    findSquaresGameSlot: (sportEventIds, gameId, now) => eventGames.squaresGameSlot(sportEventIds, gameId, now),
     findCutoffTimings: async (sportEvents, cutoff) => {
       // Only a contest closing at a Game's lock reads one, that Game's; it times the event it is a Game of.
       const locks = cutoff.kind === ContestCutoffKind.GAME_START ? await eventGames.gameLocks([cutoff.sportEventRoundMatchGameId]) : [];
@@ -182,7 +182,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   seats: Pick<BracketSeatRepository, 'findForEvents'>;
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameChoices' | 'nextSquaresLocks'>;
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot' | 'nextSquaresLocks'>;
 }): ContestOpeningReader {
   const eventsById = batchedByIds((ids) => sportEvents.findByIds(ids), (event) => event.id);
   const participantCounts = new BatchedRead<string, number>(async (sportEventIds) => {

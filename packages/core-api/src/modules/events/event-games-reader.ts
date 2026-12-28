@@ -85,13 +85,21 @@ export interface EventGamesReads {
   /**
    * The event's Games a squares contest can be played on now (#711, #2050), each with its match,
    * the default first: the final's Games, then the soonest to lock. No score is read: that a Game
-   * has none is the database's check. Called by the squares games route and by contest create, which
-   * accepts only one of these.
+   * has none is the database's check. Called by the squares games route.
    *
-   * Don't use for: only when the next one locks (use `nextSquaresLocks`); the Game a squares
-   * contest is already on (use `gameLocks`, or the results reads).
+   * Don't use for: whether one named Game is among them (use `squaresGameSlot`); only when the next
+   * one locks (use `nextSquaresLocks`); the Game a squares contest is already on (use `gameLocks`,
+   * or the results reads).
    */
   squaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
+  /**
+   * The Season slot a named Game is played in, or null when the Game is not one of these events'
+   * `squaresGameChoices` now. One statement however many events. Called by Create contest, which
+   * accepts only such a Game and covers its slot.
+   *
+   * Don't use for: the Games to choose from (use `squaresGameChoices`); the slot of any other Game.
+   */
+  squaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
   /**
    * When the soonest of each event's `squaresGameChoices` locks, by event id; an event with no such
    * Game is not in the answer. One statement however many events. Called by the contest management
@@ -214,7 +222,7 @@ export interface EventGamesReads {
 export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findNextSquaresLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -247,6 +255,10 @@ export class EventGamesReader implements EventGamesReads {
 
   async squaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]> {
     return inSquaresChoiceOrder(await this.deps.matches.findSquaresGames(sportEventId, now));
+  }
+
+  async squaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null> {
+    return this.deps.matches.findSquaresGameSlot(sportEventIds, gameId, now);
   }
 
   async nextSquaresLocks(sportEventIds: readonly string[], now: Date): Promise<Map<string, Date>> {

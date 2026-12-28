@@ -354,7 +354,7 @@ describeRepositoryContract<PlayWorld>(
         enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [], rescheduled: [], scores: [],
         periods: [{ sportEventRoundMatchId: scored.id, gameId: await gameOf(scored.id), sides: [{ sideNumber: 1, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] }, { sideNumber: 2, periodScores: [] }] }],
       });
-      return { w, mine, theirs, open: open.id, final: final.id };
+      return { w, mine, theirs, played: played.id, scored: scored.id, open: open.id, final: final.id };
     }
 
     describe('SportEventRoundMatchRepository.findSquaresGames', () => {
@@ -369,6 +369,23 @@ describeRepositoryContract<PlayWorld>(
         expect(await w.matches.findSquaresGames(mine.event, at(8.5))).toEqual([openChoice, finalChoice].sort((left, right) => byText(left.game.id, right.game.id)));
         expect(await w.matches.findSquaresGames(mine.event, at(9))).toEqual([finalChoice]);
         expect(await w.matches.findSquaresGames(randomUUID(), at(1))).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findSquaresGameSlot', () => {
+      it('answers the Season slot of a named Game a squares contest can be played on, whichever of the events holds it, and null once it has locked, for a Game already played, for one with a quarter scored, for another event\'s Game and for no events', async () => {
+        const { w, mine, theirs, played, scored, open, final } = await squaresWorld();
+        const [openMatch, finalMatch] = [await matchOf(w, mine.event, open), await matchOf(w, mine.event, final)];
+        const gameOf = async (id: string) => (await matchOf(w, mine.event, id)).games[0].id;
+        const [openGame, finalGame] = [openMatch.games[0].id, finalMatch.games[0].id];
+
+        expect(await w.matches.findSquaresGameSlot([theirs.event, mine.event], openGame, at(8.5))).toBe(openMatch.slot.seasonSlotId);
+        expect(await w.matches.findSquaresGameSlot([mine.event], finalGame, at(9))).toBe(finalMatch.slot.seasonSlotId);
+        expect(await w.matches.findSquaresGameSlot([mine.event], openGame, at(9))).toBeNull();
+        expect(await w.matches.findSquaresGameSlot([mine.event], await gameOf(played), at(1))).toBeNull();
+        expect(await w.matches.findSquaresGameSlot([mine.event], await gameOf(scored), at(1))).toBeNull();
+        expect(await w.matches.findSquaresGameSlot([theirs.event], openGame, at(1))).toBeNull();
+        expect(await w.matches.findSquaresGameSlot([], openGame, at(1))).toBeNull();
       });
     });
 

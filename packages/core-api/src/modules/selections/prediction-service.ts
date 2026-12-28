@@ -1464,10 +1464,8 @@ export class PredictionService {
   private savedScore(context: WeekContext, kept: readonly ContestEntryRoundMatchPrediction[]): WeekScore | null {
     if (contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED) return null;
     const picks = new Map(kept.map((pick) => [pick.sportEventRoundMatchId, { outcome: pick.settled?.result ?? PickOutcome.PENDING, points: pick.settled?.points ?? null }]));
-    const saved = kept.flatMap((pick) => pick.settled ?? []);
-    const earned = saved.flatMap((pick) => pick.points ?? []);
-    // Nothing is added up where the format gives a pick no points.
-    const points = earned.length < saved.length ? null : earned.reduce((total, each) => total + each, 0);
+    // Nothing is added up in a survivor pool, whose picks earn no points.
+    const points = context.season !== null ? null : kept.reduce((total, pick) => total + (pick.settled?.points ?? 0), 0);
     return { points, maxPossiblePoints: points, picks };
   }
 
