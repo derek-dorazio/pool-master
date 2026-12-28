@@ -30,9 +30,9 @@
  * (settling, going live, crowning) stay jobs. A step's reads do not grow with the events in the set;
  * its writes grow only with what moved. None calls outside the process.
  */
-import type { ScopeLocks, SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
+import type { ScopeLocks, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
 import { DomainEventType, type DomainEvents, type ResultChange } from '../domain-events';
-import { AdminOverrideLockScope, type SportEvent } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';
@@ -274,13 +274,12 @@ export class EventDerivations {
   /**
    * Derives what the writer's change can move in the events, in the writer's unit of work: the facts
    * `wrote` reaches (dates, then locks, then tiebreakers), then every status. A writer of one event
-   * passes `[sportEventId]`; a writer already holding an event as its write left it passes it as
-   * `held`, so the status steps read no event of their own for it. Run again, it moves nothing.
+   * passes `[sportEventId]`. Run again, it moves nothing.
    * `results` are the result changes the write made (#3113), raised here and nowhere else: a
    * writer that makes only those passes no event and no `wrote`, and only the results step runs.
    */
-  async afterWrite(sportEventIds: readonly string[], wrote: readonly EventWrite[], held: readonly SportEvent[] = [], results: readonly ResultChange[] = []): Promise<EventDerivation> {
-    return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })), held, [], results);
+  async afterWrite(sportEventIds: readonly string[], wrote: readonly EventWrite[], results: readonly ResultChange[] = []): Promise<EventDerivation> {
+    return this.derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })), [], [], results);
   }
 
   /**
@@ -307,7 +306,7 @@ export class EventDerivations {
    * taken before it wrote the slot (event before its slots, as the lock refresh takes them), so
    * the derivation takes it no second time.
    */
-  async afterAdminSlotSet(set: SlotSetByAdmin, event: SportEvent, { startsNow }: { startsNow: boolean }): Promise<EventDerivation> {
+  async afterAdminSlotSet(set: SlotSetByAdmin, event: SportEventPlay, { startsNow }: { startsNow: boolean }): Promise<EventDerivation> {
     const wrote: DerivedWrite[] = startsNow ? [SLOT_STATUS_SET, EventWrite.SLOTS_RESCHEDULED] : [SLOT_STATUS_SET];
     return this.derive([{ sportEventId: set.sportEventId, wrote }], [event], [set], [], [set.sportEventId]);
   }
@@ -332,7 +331,7 @@ export class EventDerivations {
    * whose changes reach it, and reads once for all of them, so a batch of many events costs what
    * one does. The steps keep their order; the statuses run for every event that changed.
    */
-  private async derive(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[], held: readonly SportEvent[] = [], setByAdmin: readonly SlotSetByAdmin[] = [], results: readonly ResultChange[] = [], lockedByCaller: readonly string[] = []): Promise<EventDerivation> {
+  private async derive(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[], held: readonly SportEventPlay[] = [], setByAdmin: readonly SlotSetByAdmin[] = [], results: readonly ResultChange[] = [], lockedByCaller: readonly string[] = []): Promise<EventDerivation> {
     const wroteBy = new Map<string, DerivedWrite[]>();
     for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, [...(wroteBy.get(sportEventId) ?? []), ...wrote]);
     const sportEventIds = [...wroteBy.keys()];
@@ -357,7 +356,7 @@ export class EventDerivations {
   }
 
   /** Steps 1 to 4, for the events a writer reported writes of. */
-  private async deriveStatuses(sportEventIds: readonly string[], wroteBy: ReadonlyMap<string, readonly DerivedWrite[]>, held: readonly SportEvent[], setByAdmin: readonly SlotSetByAdmin[], lockedByCaller: readonly string[]): Promise<EventDerivation & { tiebreakerEventIds: string[] }> {
+  private async deriveStatuses(sportEventIds: readonly string[], wroteBy: ReadonlyMap<string, readonly DerivedWrite[]>, held: readonly SportEventPlay[], setByAdmin: readonly SlotSetByAdmin[], lockedByCaller: readonly string[]): Promise<EventDerivation & { tiebreakerEventIds: string[] }> {
     const ran = { dates: 0, locks: 0, tiebreakers: 0 };
     // One statement for every event a step that writes under the events' rows reaches, before any step writes.
     const lockedIds = sportEventIds.filter((sportEventId) => !lockedByCaller.includes(sportEventId) && stepsFor(wroteBy.get(sportEventId) ?? []).some((step) => STEPS_HOLDING_EVENTS.includes(step)));

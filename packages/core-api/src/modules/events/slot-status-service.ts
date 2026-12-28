@@ -13,7 +13,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { SlotStatusRepository, SlotStatusState, SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
+import type { SlotStatusRepository, SlotStatusState, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
 import {
   declaredStatusMove,
   SEASON_SLOT_STATUS_MOVES,
@@ -23,7 +23,6 @@ import {
   ProviderSyncFindingSeverity,
   seasonSlotStatusOf,
   sportEventStatusStepsOfSlots,
-  type SportEvent,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -33,7 +32,7 @@ import type { SeasonCompetitionStatusService } from './season-competition-status
 
 export interface SlotStatusServiceDeps {
   slots: SlotStatusRepository;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findPlays'>;
   eventLifecycle: Pick<EventLifecycleService, 'applySportEventStatusTransition'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** A completed slot changed after it completed (#2013): the finding a root admin sees. */
@@ -55,7 +54,7 @@ export interface StatusRefreshResult {
 export interface SlotRefreshResult extends StatusRefreshResult {
   movedCompetitionIds: string[];
   /** The events as the refresh read them, for the steps that follow it; one not found is left out. */
-  events: SportEvent[];
+  events: SportEventPlay[];
   /**
    * Moves each event to the status its slots now give it, from the events and slots this refresh
    * already read, so a derivation reads each event once (#3111). A draft stays a draft (only release
@@ -100,10 +99,10 @@ export class SlotStatusService {
    * slot: a slot started by hand whose Matches have not started goes back to SCHEDULED
    * (`ADMIN_SLOT_STATUS_MOVES`).
    */
-  async refreshSlots(sportEventIds: readonly string[], held: readonly SportEvent[] = [], setByAdmin: readonly SlotSetByAdmin[] = []): Promise<SlotRefreshResult> {
+  async refreshSlots(sportEventIds: readonly string[], held: readonly SportEventPlay[] = [], setByAdmin: readonly SlotSetByAdmin[] = []): Promise<SlotRefreshResult> {
     const heldById = new Map(held.filter((event) => sportEventIds.includes(event.id)).map((event) => [event.id, event]));
     const missing = sportEventIds.filter((sportEventId) => !heldById.has(sportEventId));
-    const read = missing.length === 0 ? [] : await this.deps.sportEvents.findByIds(missing);
+    const read = missing.length === 0 ? [] : await this.deps.sportEvents.findPlays(missing);
     const events = [...heldById.values(), ...read].sort((a, b) => sportEventIds.indexOf(a.id) - sportEventIds.indexOf(b.id));
     const setSlotIds = new Set(setByAdmin.map((set) => set.seasonSlotId));
     const adminEventIds = new Set(setByAdmin.map((set) => set.sportEventId));
@@ -118,7 +117,7 @@ export class SlotStatusService {
     const slotsOf = new Map(followed.map((event) => [event.id, slots.filter((slot) => slot.sportEventId === event.id)]));
     // An event a root admin just moved by hand keeps every slot as it stands: the admin's request
     // moves one slot, and its other slots follow their Matches on the event's next derivation.
-    const ruled = (event: SportEvent) => (adminEventIds.has(event.id) ? [] : (slotsOf.get(event.id) ?? []));
+    const ruled = (event: SportEventPlay) => (adminEventIds.has(event.id) ? [] : (slotsOf.get(event.id) ?? []));
     const changedAfterCompleted = auto.flatMap((event) => ruled(event).filter((slot) => (
       isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal })
     )).map((slot) => ({ event, slot })));
@@ -221,7 +220,7 @@ export class SlotStatusService {
    * slots finish before it started passes through IN_PROGRESS, as its declared transitions
    * require. A move the transitions do not declare (back to SCHEDULED once started) is not made.
    */
-  private async followEventOf(event: SportEvent, actor: SportEventStatusTransitionActor, slotStatuses: readonly SeasonSlotStatus[]): Promise<StatusRefreshResult> {
+  private async followEventOf(event: SportEventPlay, actor: SportEventStatusTransitionActor, slotStatuses: readonly SeasonSlotStatus[]): Promise<StatusRefreshResult> {
     if (actor.type === 'SYSTEM' && !event.autoLifecycleEnabled) return { changedCount: 0 };
     const sportEventId = event.id;
     const steps = sportEventStatusStepsOfSlots(event.status, slotStatuses);

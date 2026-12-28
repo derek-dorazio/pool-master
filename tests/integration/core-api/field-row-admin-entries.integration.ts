@@ -15,7 +15,6 @@ import { draftGolfEvent } from '../draft-golf-event';
 import { addMember, createLeague } from '../league-fixture';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { resultsVersionsSince } from '../results-version';
-import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
@@ -376,28 +375,6 @@ describe('a root admin\'s removal of an Event Field row\'s status correction bri
       expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN }),
       expect.objectContaining({ status: AdminOverrideStatus.OPEN, kind: AdminOverrideKind.CORRECTION }),
     ]);
-  });
-});
-
-describe('PrismaSportEventRepository.findSyncState (#3502)', () => {
-  it('answers a synced event\'s and an unsynced one\'s sync state as the whole event\'s read does, in one statement, and null for no such event', async () => {
-    const admin = await createTestUser({ isRootAdmin: true });
-    const synced = (await draftGolfEvent(admin, { synced: true })).event.id;
-    const unsynced = (await draftGolfEvent(admin)).event.id;
-    const { sportEvents } = integrationAdapters();
-    const syncStateOf = async (id: string) => {
-      const whole = expectDefined(await sportEvents.findById(id), 'the event');
-      return { status: whole.status, endDate: whole.endDate, endDatePrecision: whole.endDatePrecision, endsBy: whole.endsBy, syncProviderCode: whole.syncProviderCode, syncCorrectionHours: whole.syncCorrectionHours, providerMappings: whole.providerMappings, kindSyncProviders: whole.kindSyncProviders, slotDefinitions: whole.slotDefinitions.map(({ slotKind, matchFormat }) => ({ slotKind, matchFormat })), holdsUndecidedGame: whole.holdsUndecidedGame };
-    };
-
-    const { result, statements } = await recordStatements(() => sportEvents.findSyncState(synced));
-
-    expect(statements).toHaveLength(1);
-    // toEqual takes a field the whole read leaves undefined as absent, as the sync state leaves it.
-    expect(result).toEqual(await syncStateOf(synced));
-    expect(result?.kindSyncProviders.length).toBeGreaterThan(0);
-    await expect(sportEvents.findSyncState(unsynced)).resolves.toEqual(await syncStateOf(unsynced));
-    await expect(sportEvents.findSyncState(randomUUID())).resolves.toBeNull();
   });
 });
 

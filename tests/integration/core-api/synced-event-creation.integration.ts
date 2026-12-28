@@ -530,7 +530,7 @@ describe('Synced event creation', () => {
       [`${synced.name} Open`, true],
       [`${synced.name} Open`, true],
     ] as const).slice().sort(byName));
-    expect((await sportEvents.requireAdminSummary(manual.id)).event.providerMappings).toEqual([]);
+    expect((await sportEvents.requireAdminSummary(manual.id)).sync.providerMappings).toEqual([]);
   });
 });
 

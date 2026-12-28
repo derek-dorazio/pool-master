@@ -1,8 +1,9 @@
 import { AdminEntryReach } from '@poolmaster/shared/domain';
-import type { SlotStatusState } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import type { SlotStatusState, SportEventRow } from '@poolmaster/shared/db';
+import { MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { buildSportEvent } from '../../factories';
 import { AdminEntryConsequences } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 
 // The one step every root admin entry of a result takes for a settled slot (#3284, in #3346's
 // shape): which slot the change leaves behind is the writers' own rule; a closed year refuses the
@@ -19,7 +20,7 @@ function slot(status: SeasonSlotStatus): SlotStatusState {
 const AUTOMATIC = { seasonSlotId: SLOT_ID, resettles: { contests: 2, leagues: 1 } };
 
 /** The step over an event whose one slot has `status`. */
-function consequencesOf(status: SeasonSlotStatus, { queued = true, event = null }: { queued?: boolean; event?: SportEvent | null } = {}) {
+function consequencesOf(status: SeasonSlotStatus, { queued = true, event = null }: { queued?: boolean; event?: SportEventRow | null } = {}) {
   const asked: string[] = [];
   /** Each feed correction past the window the step resolved (#3798). */
   const resolved: Array<{ resolveOfEvent: unknown } | { resolveOfEventAndMatch: unknown }> = [];
@@ -30,7 +31,7 @@ function consequencesOf(status: SeasonSlotStatus, { queued = true, event = null 
       automaticResettleOf: async () => { asked.push('automatic'); return AUTOMATIC; },
       queuedResettleOf: async (seasonSlotId) => { asked.push('queued'); return queued ? { seasonSlotId, dueAt: DUE } : null; },
     },
-    events: { findById: async () => event },
+    events: { findRowById: async () => event },
     findings: {
       resolveOfEvent: async (input) => { resolved.push({ resolveOfEvent: input }); return 1; },
       resolveOfEventAndMatch: async (input) => { resolved.push({ resolveOfEventAndMatch: input }); return 1; },
@@ -43,10 +44,10 @@ const ROUND_CHANGE = { sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changed
 
 describe('AdminEntryConsequences', () => {
   it('resolves the event\'s fed result not applied once a root admin has entered a result on it, the event\'s own and the entry\'s match\'s where it names one, nothing for a round on an event still being played, and nothing for an event gone (#3798, #3833)', async () => {
-    const onRound = consequencesOf(SeasonSlotStatus.COMPLETED, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.COMPLETED }) });
-    const onMatch = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS }) });
+    const onRound = consequencesOf(SeasonSlotStatus.COMPLETED, { event: sportEventRowOf(buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.COMPLETED })) });
+    const onMatch = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: sportEventRowOf(buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS })) });
     // A round entered on an event still being played: its one row is raised only past the window, so nothing is written.
-    const roundInPlay = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS }) });
+    const roundInPlay = consequencesOf(SeasonSlotStatus.IN_PROGRESS, { event: sportEventRowOf(buildSportEvent({ id: EVENT_ID, sportLeagueId: 'league-1', status: SportEventStatus.IN_PROGRESS })) });
     const gone = consequencesOf(SeasonSlotStatus.IN_PROGRESS);
 
     await onRound.consequences.resolveFeedCorrection(EVENT_ID, null);

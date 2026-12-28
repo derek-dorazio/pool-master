@@ -8,6 +8,7 @@ import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../factories';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 
 // A root admin's box score stats for one player in one Game (#3284): on every event, a test event
 // included (#3870), each stat a correction over the feed, or a fill
@@ -78,7 +79,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
   const service = new BoxScoreStatEntry({
     sportEvents: {
       findHandEntryState: async () => (missing === 'event' ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.BOX_SCORES] }),
-      findById: async (id: string) => (missing === 'event' ? null : buildSportEvent({ id, sportLeagueId: LEAGUE_ID })),
+      findRowById: async (id: string) => (missing === 'event' ? null : sportEventRowOf(buildSportEvent({ id, sportLeagueId: LEAGUE_ID }))),
     },
     stats: {
       findStatGames: async () => (missing === 'game' ? [] : [GAME]),

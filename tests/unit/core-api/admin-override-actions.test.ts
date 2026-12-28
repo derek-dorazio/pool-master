@@ -39,6 +39,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, t
 import { factAt, namedAt, NAMED_PLACE_OWNERS, STANDING_LEAGUE, type OverrideFixture } from '../../support/standing-overrides';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { buildSportEvent } from '../../factories';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -105,7 +106,7 @@ type EventSyncState = (typeof EventSyncState)[keyof typeof EventSyncState];
 /** The override's event as a removal reads it: its league syncs scores and the field from the same provider. */
 function eventOf(state: EventSyncState) {
   const end = new Date(AT.getTime() - 3 * 60 * 60_000);
-  return {
+  return buildSportEvent({
     status: state === EventSyncState.SYNCABLE ? SportEventStatus.IN_PROGRESS : SportEventStatus.COMPLETED,
     endDate: end,
     syncProviderCode: ProviderCode.BALLDONTLIE,
@@ -114,7 +115,7 @@ function eventOf(state: EventSyncState) {
     providerMappings: [],
     kindSyncProviders: [ProviderSyncKind.SCORES, ProviderSyncKind.FIELD].map((syncKind) => ({ syncKind, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED })),
     slotDefinitions: [],
-  };
+  });
 }
 
 function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: boolean; yearFrozen?: boolean; listed?: ListedStandingAdminOverride[]; subjectRow?: SubjectAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; eventsSync?: { providerCode: ProviderCode; runs: boolean } | null; gameStatus?: MatchStatus | null } = {}) {
@@ -202,7 +203,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       resolveOfOverrideByAdmin: (kind, id, userId) => { calls.push(['resolve', kind, id, userId]); return Promise.resolve(1); },
       overrideHasOpenFinding: () => Promise.resolve(state.openFinding ?? false),
     },
-    events: { findSyncState: () => Promise.resolve(eventOf(state.event ?? EventSyncState.SYNCABLE)) },
+    events: { findSyncDetail: () => Promise.resolve(eventOf(state.event ?? EventSyncState.SYNCABLE)) },
     // Sync now's one answer: it would run for an event that can still be synced, and not past its window.
     sync: {
       eventSyncCheckOf: () => Promise.resolve((state.event ?? EventSyncState.SYNCABLE) === EventSyncState.SYNCABLE

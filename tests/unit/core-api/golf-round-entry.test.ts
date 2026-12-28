@@ -64,7 +64,6 @@ function entry({ isTest = false, fed = !isTest, stored = true, consequence = NOT
       updateRoundScore,
       requireGolfScoredEvent: async () => {
         if (!keepsRounds) throw new StrokePlayResultError('Not a stroke-play event.', 'EVENT_SCORING_FAMILY_MISMATCH', 422);
-        return null;
       },
     },
     fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
