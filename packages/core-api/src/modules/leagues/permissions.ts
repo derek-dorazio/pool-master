@@ -38,10 +38,11 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
+  isActiveSquadMembership,
+  isActiveMembership,
   JobTrigger,
-  LeagueMembershipStatus,
+  type LeagueMembershipStatus,
   LeagueRole,
-  SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
@@ -238,7 +239,7 @@ async function loadActiveMembership(
     );
     return null;
   }
-  if (membership.status !== LeagueMembershipStatus.ACTIVE) {
+  if (!isActiveMembership(membership)) {
     logger.warn({
       action: `leaguePermission.${gate}.inactiveMembership`,
       data: { leagueId, userId, status: membership.status },
@@ -404,7 +405,7 @@ export function squadInPath(
       return;
     }
     const squadMembership = await squadMembershipRepo.findBySquadAndUser(squadId, access.userId);
-    if (!squadMembership || squadMembership.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(squadMembership)) {
       logger.warn({
         action: 'leaguePermission.squadInPath.denied',
         data: {
@@ -458,7 +459,7 @@ async function resolveSquadActorInLeague(
     return request.squadActor;
   }
   const squadMembership = await squadMembershipRepo.findByLeagueAndUser(access.leagueId, access.userId);
-  if (!squadMembership || squadMembership.status !== SquadMembershipStatus.ACTIVE) {
+  if (!isActiveSquadMembership(squadMembership)) {
     loggerOf(request).warn({
       action: `leaguePermission.${gate}.notAnOwner`,
       data: {

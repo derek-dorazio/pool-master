@@ -9,7 +9,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, UserRepository } from '@poolmaster/shared/db';
-import { isActiveAccount, isActiveLeague, EmailSubjectKind, LeagueMembershipStatus, type ContestRow, type User, formatPersonName } from '@poolmaster/shared/domain';
+import { isActiveMembership, isActiveAccount, isActiveLeague, EmailSubjectKind, type ContestRow, type User, formatPersonName } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
 import { errorMessage } from '../../core/error-message';
 
@@ -77,6 +77,6 @@ export class ContestExpandedNotices {
       this.deps.memberships.findByLeagueAndUser(leagueId, userId),
       this.deps.users.findById(userId),
     ]);
-    return membership?.status === LeagueMembershipStatus.ACTIVE && user && isActiveAccount(user) ? user : null;
+    return isActiveMembership(membership) && user && isActiveAccount(user) ? user : null;
   }
 }

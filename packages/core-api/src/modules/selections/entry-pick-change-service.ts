@@ -22,9 +22,9 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  isActiveSquadMembership,
   ContestEntryStatus,
   ContestType,
-  SquadMembershipStatus,
   contestEntrySlotStatus,
   contestRoundCoverage,
   contestSetChoice,
@@ -290,7 +290,7 @@ export class EntryPickChangeService {
       // The set the contest picks from: the first slot it covers holding one (#2044).
       this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
-    if (membership?.status !== SquadMembershipStatus.ACTIVE) throw selectionErrors.entryAccessDenied();
+    if (!isActiveSquadMembership(membership)) throw selectionErrors.entryAccessDenied();
 
     const engine = getSelectionEngine(contestType);
     // How many picks the roster holds needs the set's tiers alone, not who is in them.
