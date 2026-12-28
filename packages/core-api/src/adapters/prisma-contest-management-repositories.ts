@@ -4,6 +4,7 @@ import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
+  ContestCatalogEntry,
   ContestConfigTemplateRepository,
   ContestConfigTemplateEdit,
   ContestConfigurationEdit,
@@ -130,8 +131,34 @@ export class PrismaContestConfigTemplateRepository
     return this.findTemplates({ sportLeagueId });
   }
 
-  async findActive(): Promise<ContestConfigTemplate[]> {
-    return this.findTemplates({ active: true });
+  async findCatalogEntries(): Promise<ContestCatalogEntry[]> {
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      // A switched-off sport league's setups are in no catalog (#1812).
+      where: { active: true, sportLeague: { isActive: true } },
+      select: {
+        id: true,
+        templateKey: true,
+        name: true,
+        description: true,
+        contestType: true,
+        sportLeagueId: true,
+        sportLeague: { select: { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } },
+      },
+      relationLoadStrategy: 'join',
+      orderBy: TEMPLATE_ORDER,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      templateKey: row.templateKey,
+      name: row.name,
+      description: row.description,
+      contestType: row.contestType,
+      sportLeagueId: row.sportLeagueId,
+      sportLeagueName: row.sportLeague.name,
+      sportLeagueUrlSegment: row.sportLeague.urlSegment,
+      sport: row.sportLeague.sport.sport,
+      sportUrlSegment: row.sportLeague.sport.urlSegment,
+    }));
   }
 
   async findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {

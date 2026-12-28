@@ -8,6 +8,7 @@ import {
   getProviderSyncRun,
   submitEventSync,
   listContestConfigTemplates,
+  listContestConfigTemplateChoices,
   resetUserPassword,
   getUser,
   updateUserProfile,
@@ -441,10 +442,11 @@ describe('SDK Functional: Root Admin', () => {
       displayName: 'Root Admin Contest Template User',
     });
     await promoteToRootAdmin(user);
+    const pga = await getFunctionalPrisma().sportLeague.findFirstOrThrow({ where: { name: 'PGA TOUR' } });
 
     const listResponse = await listContestConfigTemplates({
       client: user.client,
-      query: { active: true },
+      query: { sportLeagueId: pga.id },
     });
 
     const template = listResponse.data.templates[0];
@@ -466,7 +468,7 @@ describe('SDK Functional: Root Admin', () => {
     });
     const plainListResponse = await listContestConfigTemplates({
       client: plainUser.client,
-      query: { active: true },
+      query: { sportLeagueId: pga.id },
     });
     expect(plainListResponse.data.templates.map((entry) => entry.id)).toContain(template.id);
     const plainUpdateResponse = await updateContestConfigTemplate({
@@ -523,7 +525,7 @@ describe('SDK Functional: Root Admin', () => {
     const final = await definition('FINAL');
     const templateOf = (templateKey: string) => prisma.contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: nfl.id, templateKey } });
 
-    const onWeek = await listContestConfigTemplates({ client: user.client, query: { sportLeagueId: nfl.id, slotDefinitionIds: [week.id] } });
+    const onWeek = await listContestConfigTemplateChoices({ client: user.client, query: { sportLeagueId: nfl.id, slotDefinitionIds: [week.id] } });
     const keys = onWeek.data.templates.map((template) => template.templateKey);
     expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor']));
     // Squares are played on single postseason games, never on a regular-season week (#2019).

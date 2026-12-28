@@ -68,7 +68,7 @@ describe('Cache-Control on GET answers (#1181)', () => {
     '/api/v1/event-pages/football/nfl/championship-weekend',
     '/api/v1/sport-leagues',
     '/api/v1/sport-leagues/',
-    '/api/v1/contest-config-templates?active=true',
+    '/api/v1/contest-config-templates?sportLeagueId=sl-1',
     '/api/v1/plans/',
   ])('gives a visitor with no session %s as public: 5 minutes in the browser, 1 hour at CloudFront', async (url) => {
     const response = await app.inject({ method: 'GET', url });
@@ -135,6 +135,8 @@ describe('the public read list stays in step with the auth guard and CloudFront 
     // Each listed route answers 200 above with no session; a route the guard protects would be 401.
     expect([...PUBLIC_CACHED_READS].sort()).toEqual([
       '/api/v1/contest-config-templates',
+      '/api/v1/contest-config-templates/catalog',
+      '/api/v1/contest-config-templates/choices',
       '/api/v1/event-pages',
       '/api/v1/event-pages/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
       '/api/v1/event-pages/:sportUrlSegment/:urlSegment',

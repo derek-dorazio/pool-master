@@ -24,7 +24,6 @@ import {
   SuccessResponseSchema,
   UserResponseSchema,
   SportLeagueParticipantListResponseSchema,
-  SportEventListResponseSchema,
   SportEventParticipantListResponseSchema,
   SportEventResponseSchema,
   SportLeagueSeasonSlotDtoSchema,
@@ -55,7 +54,6 @@ import type {
   ProviderListResponse,
   ProviderManualSyncSubmissionResponse,
   ProviderSyncRunDetailDto,
-  SportEventListResponse,
   ReleaseEventResponse,
   SportEventResponse,
   SportLeagueSeasonSlotResponse,
@@ -474,35 +472,13 @@ describe('Contract verification (root admin)', () => {
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
   });
 
-  // #1180, #3974 — no platform list reads every row: the event list names its sport, which its
-  // query schema requires.
-  it('refuses an event list naming no sport with 400 FST_ERR_VALIDATION, whoever asks', async () => {
-    const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
-    const member = await createTestUser({ displayName: 'Member Filter Required' });
-    for (const headers of [rootAdmin.headers, member.headers]) {
-      const response = await getApp().inject({ method: 'GET', url: '/api/v1/events', headers });
-      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
-      expect({ status: response.statusCode, code: response.json<ErrorEnvelope>().error.code }).toEqual({ status: 400, code: 'FST_ERR_VALIDATION' });
-    }
-  });
-
-  // #1348 — a participant's feed ids are the root admin's read. The event list is one question for
-  // everyone (#3974): a sport's events a contest can be made on, never with readiness counts.
-  it('refuses a participant\'s feed ids to a non-root-admin with 403, and answers a sport\'s event list to a member and a root admin alike, with no admin counts on any event', async () => {
+  // #1348 — a participant's feed ids are the root admin's read.
+  it('refuses a participant\'s feed ids to a non-root-admin with 403', async () => {
     const member = await createTestUser({ displayName: 'Contract Non Admin Catalog Reader' });
     const url = `/api/v1/participants/${randomUUID()}/provider-mappings`;
     const refused = await getApp().inject({ method: 'GET', url, headers: member.headers });
     expect(zErrorEnvelope.safeParse(refused.json()).success).toBe(true);
     expect({ status: refused.statusCode, code: refused.json<ErrorEnvelope>().error.code }).toEqual({ status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
-
-    const rootAdmin = await createTestUser({ displayName: 'Contract Root Admin Catalog Reader', isRootAdmin: true });
-    // #3142 — a sport's events a contest can be made on: the API decides which.
-    for (const headers of [member.headers, rootAdmin.headers]) {
-      const response = await getApp().inject({ method: 'GET', url: '/api/v1/events?sport=GOLF', headers });
-      expect(response.statusCode).toBe(200);
-      expect(SportEventListResponseSchema.safeParse(response.json()).success).toBe(true);
-      expect(response.json<SportEventListResponse>().events.filter((event) => 'adminCounts' in event)).toEqual([]);
-    }
   });
 
   // #3974 — how a loader of a provider's documents finds the event a document is for: the root admin's read alone.
@@ -744,7 +720,7 @@ describe('Contract verification (root admin)', () => {
 
     const templateListRes = await getApp().inject({
       method: 'GET',
-      url: '/api/v1/contest-config-templates/?active=true',
+      url: `/api/v1/contest-config-templates/?sportLeagueId=${(await getPrisma().sportLeague.findFirstOrThrow({ where: { name: 'PGA TOUR' }, select: { id: true } })).id}`,
       headers: rootAdmin.headers,
     });
     expect(templateListRes.statusCode).toBe(200);
@@ -1240,10 +1216,8 @@ describe('Contract verification (root admin)', () => {
       expect(
         leagueListRes.json<SportLeagueListResponse>().sportLeagues.some((l) => l.id === leagueId),
       ).toBe(true);
-      // Each sport among the leagues, with what its active ones offer (#2020).
-      expect(leagueListRes.json<SportLeagueListResponse>().sports.map(({ sport }) => sport)).toEqual([Sport.GOLF]);
-      // Golf has an active league, so Create contest may offer it (#2169).
-      expect(leagueListRes.json<SportLeagueListResponse>().sports.map(({ isOffered }) => isOffered)).toEqual([true]);
+      // The sport leagues alone: the contest types pages read the catalog (#3977, #3982).
+      expect(leagueListRes.json()).not.toHaveProperty('sports');
 
       // --- getSportLeague (200: { sportLeague }) ----------------------------------
       const leagueRes = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}`, headers: rootAdmin.headers });

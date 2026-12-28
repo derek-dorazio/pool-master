@@ -81,9 +81,10 @@ export function templateSlotFixture(id: string): ContestConfigTemplateDto['slots
 }
 
 /**
- * A list-events answer with each event that names no openings given the ones an event before its
- * start has: OPEN when contest-ready, else NOT_YET, and each that names no slot definitions its
- * sport's test slot (`sportSlotId`). Lets a page test's partial events stand in for
+ * A test's served events, each that names no openings given the ones an event before its start
+ * has: OPEN when contest-ready, else NOT_YET; each that names no slot definitions its sport's test
+ * slot (`sportSlotId`), and each that names no sport league its sport's test league
+ * (`<SPORT>-league`), as every event the API sends names its own. Lets a page test's partial events stand in for
  * the API's; a test of a knockout under way names its own with `openingsUnderWay`.
  */
 export function withEventOpenings<T>(response: T): T {
@@ -93,7 +94,7 @@ export function withEventOpenings<T>(response: T): T {
     ...(response as object),
     data: {
       ...(response as { data: object }).data,
-      events: events.map((loose) => ({ slotDefinitionIds: [sportSlotId(loose.sport)], ...loose })).map((event) => (event.contestOpenings !== undefined ? event : {
+      events: events.map((loose) => ({ slotDefinitionIds: [sportSlotId(loose.sport)], sportLeagueId: `${loose.sport}-league`, ...loose })).map((event) => (event.contestOpenings !== undefined ? event : {
         ...event,
         contestOpenings: openingsBeforeStart(
           { ...sportPlay(event.sport), sport: event.sport, ...(event.participantType && { participantType: event.participantType }), ...(event.scoringFamily && { scoringFamily: event.scoringFamily }) },

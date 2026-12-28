@@ -12,12 +12,12 @@ import { createChampionshipHandlers } from '../../../packages/core-api/src/modul
 import { ChampionshipLeagueNotFoundError, ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import {
-  ContestConfigTemplateListQueryError,
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateRankedTopNError,
   ContestConfigTemplateScoringMismatchError,
   ContestConfigTemplateService,
+  type ContestTypeCatalogSport,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageNotFoundError, EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
@@ -31,6 +31,7 @@ import type { SelectionPickResult, SelectionView } from '../../../packages/core-
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { createSquaresHandlers } from '../../../packages/core-api/src/modules/selections/squares-handler';
 import { SquaresService, type SquaresBoard } from '../../../packages/core-api/src/modules/selections/squares-service';
+import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import { buildContest, buildContestConfigTemplateDto, buildLeague } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
@@ -161,55 +162,65 @@ describe('league event email settings handler', () => {
 describe('contest config template handlers', () => {
   const template = buildContestConfigTemplateDto({ id: 't1' });
 
-  it('keeps the public list by its filters, an omitted filter read as blank, and reads the service once per filter set', async () => {
-    const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates }), new ReadCache(60_000), () => new Date());
-    const query = { sport: Sport.GOLF };
+  const caches = () => ({ lists: new ReadCache<ContestConfigTemplateDto[]>(60_000), catalog: new ReadCache<ContestTypeCatalogSport[]>(60_000) });
+  const catalogSport: ContestTypeCatalogSport = { sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', tiles: [], leagues: [] };
 
-    const first = await callHandler(handlers.listTemplates, stubRequest({ query }));
-    await callHandler(handlers.listTemplates, stubRequest({ query }));
-    await callHandler(handlers.listTemplates, stubRequest({ query: { sport: Sport.GOLF, active: true } }));
+  it('keeps the root admin\'s list by sport league, and reads the service once per sport league', async () => {
+    const listSportLeagueTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listSportLeagueTemplates }), caches(), () => new Date());
+
+    const first = await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }));
+    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }));
+    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-2' } }));
 
     expect(first.body).toEqual({ templates: [template] });
-    expect(listTemplates).toHaveBeenCalledTimes(2);
+    expect(listSportLeagueTemplates).toHaveBeenCalledTimes(2);
   });
 
-  it('answers two list requests that differ only in the order of their slot definitions, or in a field the query does not name, from one kept read (#3244)', async () => {
-    const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates }), new ReadCache(60_000), () => new Date());
+  it('answers two choices requests that differ only in the order of their slot definitions, or in a field the query does not name, from one kept read (#3244)', async () => {
+    const listChoices = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listChoices }), caches(), () => new Date());
 
-    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'] } }));
-    await callHandler(handlers.listTemplates, stubRequest({ query: { slotDefinitionIds: ['def-b', 'def-a'], sportLeagueId: 'sl-1' } }));
-    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'], retiredFilter: 'x' } }));
+    await callHandler(handlers.listChoices, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'] } }));
+    await callHandler(handlers.listChoices, stubRequest({ query: { slotDefinitionIds: ['def-b', 'def-a'], sportLeagueId: 'sl-1' } }));
+    await callHandler(handlers.listChoices, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'], retiredFilter: 'x' } }));
 
-    expect(listTemplates).toHaveBeenCalledTimes(1);
+    expect(listChoices).toHaveBeenCalledTimes(1);
+    expect(listChoices).toHaveBeenCalledWith('sl-1', ['def-a', 'def-b']);
   });
 
-  it('clears the kept lists once an update lands, so the next list reads afresh', async () => {
-    const listTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+  it('answers the contest types catalog from one kept read for everyone', async () => {
+    const contestTypeCatalog = jest.fn(() => Promise.resolve([catalogSport]));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { contestTypeCatalog }), caches(), () => new Date());
+
+    const first = await callHandler(handlers.getCatalog, stubRequest({}));
+    await callHandler(handlers.getCatalog, stubRequest({}));
+
+    expect(first.body).toEqual({ sports: [catalogSport] });
+    expect(contestTypeCatalog).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the kept lists and the kept catalog once an update lands, so the next reads go afresh', async () => {
+    const listSportLeagueTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+    const contestTypeCatalog = jest.fn(() => Promise.resolve([catalogSport]));
     const updateTemplate = jest.fn((..._args: unknown[]) => Promise.resolve(template));
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates, updateTemplate }), new ReadCache(60_000), () => new Date());
-    await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listSportLeagueTemplates, contestTypeCatalog, updateTemplate }), caches(), () => new Date());
+    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }));
+    await callHandler(handlers.getCatalog, stubRequest({}));
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
-    await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
+    await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }));
+    await callHandler(handlers.getCatalog, stubRequest({}));
 
     expect(reply.body).toEqual({ template });
-    expect(listTemplates).toHaveBeenCalledTimes(2);
-  });
-
-  it('refuses a list query that asks none of the three questions with 400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async () => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(new ContestConfigTemplateListQueryError()) }), new ReadCache(60_000), () => new Date());
-
-    const reply = await callHandler(handlers.listTemplates, stubRequest({ query: {} }));
-
-    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' } } });
+    expect(listSportLeagueTemplates).toHaveBeenCalledTimes(2);
+    expect(contestTypeCatalog).toHaveBeenCalledTimes(2);
   });
 
   it('passes an unexpected list failure on to the global error handler', async () => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listTemplates: () => Promise.reject(boom) }), new ReadCache(60_000), () => new Date());
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listSportLeagueTemplates: () => Promise.reject(boom) }), caches(), () => new Date());
 
-    await expect(callHandler(handlers.listTemplates, stubRequest({ query: { active: true } }))).rejects.toBe(boom);
+    await expect(callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }))).rejects.toBe(boom);
   });
 
   it.each<[string, Error, number, string]>([
@@ -218,7 +229,7 @@ describe('contest config template handlers', () => {
     ['scoring settings of another definition with 422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', new ContestConfigTemplateScoringMismatchError('KNOCKOUT_ROUND_POINTS', 'FINISH_POSITION_POINTS'), 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH'],
     ['a ranked top N its league\'s poll cannot take with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE', new ContestConfigTemplateRankedTopNError(25), 422, 'PICK_EM_RANKED_TOP_N_UNAVAILABLE'],
   ])('answers an update of %s', async (_label, error, status, code) => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(error) }), new ReadCache(60_000), () => new Date());
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(error) }), caches(), () => new Date());
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
 
@@ -226,7 +237,7 @@ describe('contest config template handlers', () => {
   });
 
   it('passes an unexpected update failure on to the global error handler', async () => {
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(boom) }), new ReadCache(60_000), () => new Date());
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { updateTemplate: () => Promise.reject(boom) }), caches(), () => new Date());
 
     await expect(callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }))).rejects.toBe(boom);
   });

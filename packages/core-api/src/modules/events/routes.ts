@@ -3,7 +3,7 @@
  * (SportEventParticipant), tiers and valuations, the golf score corrections (#236), and a
  * race's finishing order (#622), and a bracket's matches (#698).
  *
- * Before #236 everything here past `listEvents` was a golf-named admin operation under
+ * Before #236 everything here past the event list was a golf-named admin operation under
  * /admin/sports/golf, and the event browser's participant list was a third projection of
  * the field. Each now acts on the object it names. Reads need a signed-in user; every
  * write needs the root-admin claim (access rule A10). Admin-only fields on the DTOs are
@@ -90,24 +90,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // --- SportEvent --------------------------------------------------------------------
-
-  fastify.get('/', {
-    access: { roles: [AccessRole.SIGNED_IN] },
-    schema: {
-      tags: TAGS,
-      summary: 'List a sport\'s events open for contests',
-      description:
-        'A sport\'s events a contest can be made on now, soonest first, never paged, with its events coming up but not yet open (#3142, #3458): '
-        + 'what the contest types page and Create contest choose an event from. `sport` is required. '
-        + 'Each event carries its loaded field size, contest-setup readiness, tier sets and contest openings, and never a root admin\'s readiness counts (#3974). '
-        + 'Only events scheduled or in play; for anyone but a root admin, only those of sport leagues switched on, and a root admin\'s list also holds switched-off sport leagues\' (#3142). '
-        + 'Don\'t use for: one sport league\'s whole list of events (listSportLeagueEventOverviews); one event\'s readiness counts and release checks (getEvent).',
-      operationId: 'listEvents',
-      querystring: schemaRef('SportEventListQuery'),
-      response: { 200: schemaRef('SportEventListResponse'), ...errors(400, 401) },
-    },
-    handler: handler.listEvents,
-  });
 
   fastify.get('/at-provider-id', {
     access: { roles: [AccessRole.ROOT_ADMIN] },

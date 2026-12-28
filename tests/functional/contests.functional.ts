@@ -8,6 +8,7 @@ import {
   getSportLeague,
   withdrawContestEntry,
   listContestEntries,
+  getContestTypeCatalog,
   listContestConfigTemplates,
   listMyContestEntries,
   listContests,
@@ -327,15 +328,17 @@ describe('SDK Functional: Contests and Entries', () => {
     });
   });
 
-  it('lets a signed-out visitor read the active contest templates, each with its name and description, for the How to Play page', async () => {
-    const response = await listContestConfigTemplates({ throwOnError: false, client: getSdkClient(), query: { active: true } });
+  it('lets a signed-out visitor read the contest types catalog, each sport once with its switched-on leagues under it, each setup with its name and description and no rules, for the How to Play page', async () => {
+    const response = await getContestTypeCatalog({ throwOnError: false, client: getSdkClient() });
 
     expect(response.response?.status).toBe(200);
-    const templates = expectDefined(response.data).templates;
-    const sportLeagues = expectDefined((await listSportLeagues({ client: getSdkClient() })).data).sportLeagues;
-    const sportOf = new Map(sportLeagues.map((sportLeague) => [sportLeague.id, sportLeague.sport]));
-    expect(new Set(templates.map((template) => sportOf.get(template.sportLeagueId)))).toEqual(new Set(Object.values(Sport)));
-    expect(templates.every((template) => template.active && template.name.length > 0 && template.description.length > 0)).toBe(true);
+    const sports = expectDefined(response.data).sports;
+    expect(new Set(sports.map((sport) => sport.sport)).size).toBe(sports.length);
+    expect(sports.map((sport) => sport.sport)).toEqual(expect.arrayContaining([Sport.FOOTBALL, Sport.GOLF]));
+    expect(sports.every((sport) => sport.leagues.length > 0 && sport.leagues.every((league) => league.tiles.length > 0))).toBe(true);
+    const setups = sports.flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured, ...tile.variations])));
+    expect(setups.every((setup) => setup.name.length > 0 && setup.description.length > 0)).toBe(true);
+    expect(setups.every((setup) => !('configuration' in setup) && !('slots' in setup))).toBe(true);
   });
 
   it('lets a signed-out visitor list the sport leagues, each named with its sport and carrying no second display name', async () => {

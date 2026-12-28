@@ -188,10 +188,14 @@ describe('contest management handlers', () => {
 
   it('lists a sport league\'s events in their groups, Ready first, each start date as an ISO string, and tells the browser to ask again before reusing it', async () => {
     const event = (id: string, days: number) => ({ id, name: `Event ${id}`, weekName: null, status: SportEventStatus.SCHEDULED, startDate: new Date(Date.UTC(2027, 0, days)), participantCount: 8, playsMatches: true });
-    const listContestEvents = mockFn<ContestManagementService['listContestEvents']>(() => Promise.resolve([
-      { group: ContestEventGroup.COMING_SOON, event: event('e-soon', 9), contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] },
-      { group: ContestEventGroup.READY, event: event('e-ready', 2), contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] },
-    ]));
+    const listContestEvents = mockFn<ContestManagementService['listContestEvents']>(() => Promise.resolve({
+      listings: [
+        { group: ContestEventGroup.COMING_SOON, event: event('e-soon', 9), contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] },
+        { group: ContestEventGroup.READY, event: event('e-ready', 2), contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] },
+      ],
+      comingSoonWithinDays: 28,
+      nextLaterStartDate: new Date(Date.UTC(2027, 1, 14)),
+    }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listContestEvents }), NO_MENU);
 
     const reply = await callHandler(handlers.listContestEvents, stubRequest({ params: { id: 'league-1', sportLeagueId: 'nfl' } }));
@@ -201,7 +205,7 @@ describe('contest management handlers', () => {
     expect(reply.body).toEqual({ groups: [
       { group: ContestEventGroup.READY, events: [{ sportEventId: 'e-ready', name: 'Event e-ready', weekName: null, startDate: '2027-01-02T00:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] }] },
       { group: ContestEventGroup.COMING_SOON, events: [{ sportEventId: 'e-soon', name: 'Event e-soon', weekName: null, startDate: '2027-01-09T00:00:00.000Z', contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] }] },
-    ] });
+    ], comingSoonWithinDays: 28, nextLaterStartDate: '2027-02-14T00:00:00.000Z' });
   });
 
   it('answers with what the league already runs on a template\'s offering on a slot and whether its plan has room, and nothing when it runs none', async () => {

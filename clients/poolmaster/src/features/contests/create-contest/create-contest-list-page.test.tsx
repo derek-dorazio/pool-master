@@ -74,7 +74,14 @@ const PGA_EVENTS: ContestEventListResponse = {
     { group: 'READY', events: [eventFixture()] },
     { group: 'COMING_SOON', events: [eventFixture({ sportEventId: HERITAGE, name: 'RBC Heritage', startDate: '2099-04-16T12:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: [] }] })] },
   ],
+  comingSoonWithinDays: 28,
+  nextLaterStartDate: null,
 };
+
+/** An empty list as the API answers it: its Coming soon window, and the next later event's start if one is known. */
+function emptyEvents(nextLaterStartDate: string | null = null): ContestEventListResponse {
+  return { groups: [], comingSoonWithinDays: 28, nextLaterStartDate };
+}
 
 function primeMocks({ menu = menuFixture(), sportLeaguesPerYear = null }: { menu?: CreateContestMenuResponse; sportLeaguesPerYear?: number | null } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
@@ -91,7 +98,7 @@ function primeMocks({ menu = menuFixture(), sportLeaguesPerYear = null }: { menu
   leagueReads.length = 0;
   listContestEventsMock.mockImplementation((options: { path: { sportLeagueId: string } }) => {
     leagueReads.push(options.path.sportLeagueId);
-    return Promise.resolve({ data: options.path.sportLeagueId === PGA ? PGA_EVENTS : { groups: [] } });
+    return Promise.resolve({ data: options.path.sportLeagueId === PGA ? PGA_EVENTS : emptyEvents() });
   });
 }
 
@@ -148,13 +155,30 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(within(column).queryByTestId('create-contest-leagues-column-all')).not.toBeInTheDocument();
   });
 
-  it('reads the league chosen in the side menu and says when it has nothing ready or coming soon', async () => {
+  it('reads the league chosen in the side menu and says when it has nothing ready or starting within the window the API sends, naming no next event when none is known', async () => {
     renderListPage();
     await screen.findByTestId('create-contest-group-READY');
 
     fireEvent.click(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour'));
 
-    expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No LPGA Tour events are ready for contests or coming soon.');
+    const empty = await screen.findByTestId('create-contest-no-events');
+    expect(empty).toHaveTextContent('No LPGA Tour events are ready for contests or start in the next 28 days.');
+    expect(empty).toHaveTextContent('An event shows here 28 days before it starts');
+    expect(screen.queryByTestId('create-contest-next-event')).not.toBeInTheDocument();
+    expect(leaguesRead()).toEqual([PGA, LPGA]);
+  });
+
+  it('names the next event\'s date from the list\'s own answer when nothing is ready or coming soon, reading nothing more', async () => {
+    listContestEventsMock.mockImplementation((options: { path: { sportLeagueId: string } }) => {
+      leagueReads.push(options.path.sportLeagueId);
+      return Promise.resolve({ data: options.path.sportLeagueId === PGA ? PGA_EVENTS : emptyEvents('2099-06-11T12:00:00.000Z') });
+    });
+    renderListPage();
+    await screen.findByTestId('create-contest-group-READY');
+
+    fireEvent.click(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour'));
+
+    expect(await screen.findByTestId('create-contest-next-event')).toHaveTextContent(/The next LPGA Tour event is scheduled for .*2099/);
     expect(leaguesRead()).toEqual([PGA, LPGA]);
   });
 

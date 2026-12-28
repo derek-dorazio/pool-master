@@ -11,6 +11,7 @@ export type {
   UserCredentialsRepository,
 } from './account-access-ports';
 export type {
+  ContestCatalogEntry,
   ContestConfigTemplateRepository,
   ContestConfigTemplateEdit,
   ContestConfigurationEdit,
@@ -261,7 +262,6 @@ export type {
   SportEventFactsWrite,
   SportLeagueFilters,
   SportLeagueHeldEvent,
-  SportLeagueDrafts,
   SportLeagueEventFacts,
   SportEventPageFacts,
   SportEventPageFieldRow,

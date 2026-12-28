@@ -1,37 +1,35 @@
 /**
  * ContestConfigTemplate's operations. Templates are global under A11 — platform-seeded, no owner,
  * identical for every viewer — so anyone reads them, signed in or not (#803: the public How to Play
- * page), through the one list (#245) that the commissioner's create flow, the league's contest
- * types page and the root-admin screens all call; the write is root-admin
+ * page). Each read answers one question (#2984, #3977): the contest types pages' catalog, one sport
+ * league's templates for the root admin, and Create contest's choices on an event; the write is root-admin
  * only, guarded like every other global-object write. The write lived at
  * /api/v1/admin/contest-config-templates as `adminUpdateContestConfigTemplate` until #248, the
  * last route under /admin: the permission, not the place, is what makes it an admin operation.
  */
 import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
-import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
-import type { ReadCache } from '../../core/read-cache';
-import { createContestConfigTemplateHandlers } from './handler';
+import { createContestConfigTemplateHandlers, type ContestConfigTemplateReadCaches } from './handler';
 import type { ContestConfigTemplateService } from './service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 export interface ContestConfigTemplatesModuleOptions {
   cdn: CdnInvalidator;
   contestConfigTemplateService: ContestConfigTemplateService;
-  /** The public list this container read lately, by its filters (#1181), built by the composition root (#3244). */
-  contestConfigTemplateListCache: ReadCache<ContestConfigTemplateDto[]>;
+  /** The public reads this container answered lately (#1181), built by the composition root (#3244). */
+  contestConfigTemplateReadCaches: ContestConfigTemplateReadCaches;
 }
 
 export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: ContestConfigTemplatesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createContestConfigTemplateHandlers(opts.contestConfigTemplateService, opts.contestConfigTemplateListCache, systemClock);
+  const handlers = createContestConfigTemplateHandlers(opts.contestConfigTemplateService, opts.contestConfigTemplateReadCaches, systemClock);
 
   // A template update that lands changes How to Play and the event pages that offer it (#1181).
   fastify.addHook('onSend', async (request, reply, payload) => {
@@ -41,14 +39,45 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
     return payload;
   });
 
-  fastify.get('/', {
-    // #803 — platform-seeded product copy read by the public How to Play page, identical for every viewer.
+  fastify.get('/catalog', {
+    // #803, #3977 — platform-seeded product copy read by the public How to Play page, identical for every viewer.
     access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: ['Contest Config Templates'],
-      summary: 'List contest configuration templates',
+      summary: 'Read the contest types catalog',
       description:
-        'The seeded configurations a contest can be created from. Anyone may read them, signed in or not: they are product copy shown on the public How to Play page. The query asks one of three questions: one sport league\'s templates, active or not (sportLeagueId); every active template (active=true); or Create contest\'s choices, the sport league\'s active templates covering one of the chosen event\'s slot definitions (sportLeagueId and slotDefinitionIds). Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED).',
+        'The contest types pages\' catalog (#3977): How to Play and a league\'s Contest types. Every sport with a switched-on sport league that has an active setup, in the sports\' display order; its formats as How to Play\'s tiles; then each such sport league in the platform order with its own tiles, one per format, led by its default, with its other setups of the format as variations. '
+        + 'Each setup is its id, key, name and description only: no slots, rules or scoring. A player-pick setup of a league that does not offer the Clutch Card is left out, as Create contest leaves it out (#2030). The pages show it as sent. Anyone may read it, signed in or not. '
+        + 'Don\'t use for: what a contest is made from (listContestConfigTemplateChoices on an event, then the setup whole), or the root admin\'s list of a sport league\'s setups (listContestConfigTemplates).',
+      operationId: 'getContestTypeCatalog',
+      response: { 200: schemaRef('ContestTypeCatalogResponse') },
+    },
+    handler: handlers.getCatalog,
+  });
+
+  fastify.get('/choices', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
+    schema: {
+      tags: ['Contest Config Templates'],
+      summary: 'List Create contest\'s template choices on an event',
+      description:
+        'Create contest\'s choices for one event: its sport league\'s active templates covering one of its slot definitions (#2010), whole, with their slots and rules, in the catalog order. Another league\'s template is never listed, whatever it covers. Anyone may read them, signed in or not. '
+        + 'Don\'t use for: the contest types pages (getContestTypeCatalog), or a sport league\'s templates active or not (listContestConfigTemplates).',
+      operationId: 'listContestConfigTemplateChoices',
+      querystring: schemaRef('ListContestConfigTemplateChoicesQuery'),
+      response: { 200: schemaRef('ContestConfigTemplateListResponse'), 400: schemaRef('ErrorEnvelope') },
+    },
+    handler: handlers.listChoices,
+  });
+
+  fastify.get('/', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
+    schema: {
+      tags: ['Contest Config Templates'],
+      summary: 'List a sport league\'s contest configuration templates',
+      description:
+        'One sport league\'s templates, active or not, whole, in the catalog order: the root admin League page. Anyone may read them, signed in or not: they are platform reference data. '
+        + 'Don\'t use for: the contest types pages (getContestTypeCatalog), or Create contest\'s choices on an event (listContestConfigTemplateChoices, active ones covering its slots).',
       operationId: 'listContestConfigTemplates',
       querystring: schemaRef('ListContestConfigTemplatesQuery'),
       response: {

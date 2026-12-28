@@ -49,8 +49,8 @@ test('the residue sweep removes a run left behind, its league with the league\'s
       leagueCode,
     });
     // The tour's default tiered setup, as the create page starts from it.
-    const { templates } = (await (await expectOk(api.get('/api/v1/contest-config-templates/?active=true', { headers: admin }), 'list the contest setups')).json()) as ContestConfigTemplateListResponse;
-    const template = templates.find((candidate) => candidate.sportLeagueId === event.sportLeagueId && candidate.contestType === 'TIERED' && candidate.isDefault);
+    const { templates } = (await (await expectOk(api.get(`/api/v1/contest-config-templates/?sportLeagueId=${event.sportLeagueId}`, { headers: admin }), 'list the contest setups')).json()) as ContestConfigTemplateListResponse;
+    const template = templates.find((candidate) => candidate.active && candidate.contestType === 'TIERED' && candidate.isDefault);
     if (!template) throw new Error('the PGA TOUR has no default tiered setup');
     const { contest } = await postJson<{ contest: { id: string } }>(api, asCommissioner, `/api/v1/leagues/${league.id}/contests`, {
       name: e2eName('Sweep Pool', runId),

@@ -21,7 +21,6 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
-  StartPrecision,
   TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
@@ -184,41 +183,6 @@ export const SportEventDtoSchema = z.object({
   updatedAt: DateTimeSchema.describe('When the event row was last updated.'),
 }).describe('A real-world event a contest can be run on — a golf tournament, a race, a match.');
 export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
-
-/**
- * The one list `listEvents` answers (#3974): a sport's events a contest can be made on now. The
- * sport is required, so the list never reads every event (#1180). Don't use it for one sport
- * league's whole list of events: that is the sport league page's own (`listSportLeagueEventOverviews`).
- */
-const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).describe('The sport whose events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify: only events scheduled or in play, never a draft; for anyone but a root admin, only those of sport leagues switched on, and a root admin\'s list also holds switched-off sport leagues\' (#3142).'),
-}).describe('Which sport\'s events open for contests to list.');
-export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
-
-const UpcomingSportEventDtoSchema = z.object({
-  id: z.uuid().describe('The event (SportEventDto), not yet open for contest set-up.'),
-  ...EVENT_NAME_FIELDS,
-  sportLeagueId: z.uuid().describe('Its sport league (SportLeagueDto).'),
-  startsAt: DateTimeSchema.describe('When its next slot to start starts, as its Season slot states it: a contest goes by its slots, never the event\'s own dates.'),
-  startsAtPrecision: z.enum(StartPrecision).describe('DATE_TIME for a time of day; DATE for a day only, read in the sport league\'s time zone, whose time a screen does not show.'),
-  setupOpensAt: DateTimeSchema.nullable().describe('When contest set-up opens: its league\'s automatic release, its next slot\'s start less the league\'s release window. Null where a root admin releases it by hand, so the day is not known.'),
-}).describe('An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on sport league of the sport with a dated slot still to start.');
-export type UpcomingSportEventDto = z.infer<typeof UpcomingSportEventDtoSchema>;
-
-/**
- * One event of `listEvents` (#3974): every field of an event read but a root admin's readiness
- * counts, which only the one-event read (`getEvent`) carries. Don't use it for an event's
- * readiness: read `getEvent` (SportEventDto.adminCounts).
- */
-const SportEventListItemDtoSchema = SportEventDtoSchema.omit({ adminCounts: true })
-  .describe('An event a contest can be made on now, as the event list gives it: an event read without the root admin\'s readiness counts, which only getEvent carries.');
-export type SportEventListItemDto = z.infer<typeof SportEventListItemDtoSchema>;
-
-export const SportEventListResponseSchema = z.object({
-  events: z.array(SportEventListItemDtoSchema).describe('The sport\'s events a contest can be made on now, earliest start first.'),
-  upcoming: z.array(UpcomingSportEventDtoSchema).describe('The sport\'s events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for a sport with none.'),
-}).describe('A sport\'s events open for contests, and those coming up.');
-export type SportEventListResponse = z.infer<typeof SportEventListResponseSchema>;
 
 /** Which of a sport league's events a provider names by one id (#3974): what a loader of its documents asks. */
 const SportEventsAtProviderIdQuerySchema = z.object({
@@ -551,10 +515,6 @@ registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchem
 registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchema);
 registerSchema('SportEventTierSetDto', SportEventTierSetDtoSchema);
 registerSchema('SportEventDto', SportEventDtoSchema);
-registerSchema('SportEventListQuery', SportEventListQuerySchema);
-registerSchema('SportEventListItemDto', SportEventListItemDtoSchema);
-registerSchema('UpcomingSportEventDto', UpcomingSportEventDtoSchema);
-registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
 registerSchema('SportEventsAtProviderIdQuery', SportEventsAtProviderIdQuerySchema);
 registerSchema('SportEventsAtProviderIdResponse', SportEventsAtProviderIdResponseSchema);

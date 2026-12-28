@@ -111,7 +111,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { hasSeasonSlotStarted, NOT_OVER_SEASON_SLOT_STATUSES, NOT_OVER_SPORT_EVENT_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { hasSeasonSlotStarted, NOT_OVER_SEASON_SLOT_STATUSES, NOT_OVER_SPORT_EVENT_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -429,13 +429,16 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     ]);
     return { seasonTypes, dateWindow };
   }
+
+  async findExistingIds(ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true } });
+    return rows.map((row) => row.id);
+  }
 }
 
 /** What the one "has this slot started" rule (`hasSeasonSlotStarted`) reads of a Season slot. */
 const SLOT_START_TIMING_SELECT = { startsAt: true, startsAtPrecision: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
-
-/** What a non-root-admin list reads (#431): DRAFT events are the root admin's alone. */
-const RELEASED_ONLY: Prisma.SportEventWhereInput = { NOT: { status: SportEventStatus.DRAFT } };
 
 /**
  * Events with a slot not due at `after` that may be due by `by` (`seasonSlotStartingWithinWhere`,
@@ -770,18 +773,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
       orderBy: { externalId: 'asc' },
     });
     return rows.map((row) => ({ seasonSlotId: row.sportLeagueSeasonCompetitionSlotId, providerGameId: row.externalId }));
-  }
-
-  async findOfferableBySport(sport: Sport): Promise<SportEvent[]> {
-    // The event's sport is its sport league's (#2042).
-    return this.findEventsWhere({ status: { in: [...OFFERABLE_SPORT_EVENT_STATUSES] }, sportLeagueSeason: { sportLeague: { sport: { sport } } } });
-  }
-
-  async findReleasedOfferableBySport(sport: Sport): Promise<SportEvent[]> {
-    return this.findEventsWhere({
-      AND: [{ status: { in: [...OFFERABLE_SPORT_EVENT_STATUSES] } }, RELEASED_ONLY],
-      sportLeagueSeason: { sportLeague: { sport: { sport }, isActive: true } },
-    });
   }
 
   async findPlayerSetDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, now: Date): Promise<PlayerSetDueSlot[]> {

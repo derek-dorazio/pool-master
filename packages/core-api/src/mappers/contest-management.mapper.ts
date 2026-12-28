@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestTypeCatalogResponse, EffectiveTierDto } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -18,8 +18,9 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
-import type { ContestStart, LeagueContestEventListing, OfferingsEvent } from '../modules/contest-management/service';
+import type { ContestStart, LeagueContestEventList, OfferingsEvent } from '../modules/contest-management/service';
 import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
+import type { ContestTypeCatalogSport, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -137,9 +138,11 @@ export function toContestOfferingListResponse(offerings: readonly LeagueContestO
   };
 }
 
-/** Create contest's event list (#3960): the listings in their groups, each group once, READY first. */
-export function toContestEventListResponse(listings: readonly LeagueContestEventListing[]): ContestEventListResponse {
+/** Create contest's event list (#3960): the listings in their groups, each group once, READY first, with what its empty message names (#3977). */
+export function toContestEventListResponse({ listings, comingSoonWithinDays, nextLaterStartDate }: LeagueContestEventList): ContestEventListResponse {
   return {
+    comingSoonWithinDays,
+    nextLaterStartDate: nextLaterStartDate === null ? null : nextLaterStartDate.toISOString(),
     groups: explicitOrderValues(ContestEventGroupOrder).flatMap((group) => {
       const events = listings.filter((listing) => listing.group === group).map(({ event, contestTypes }) => ({
         sportEventId: event.id,
@@ -150,6 +153,20 @@ export function toContestEventListResponse(listings: readonly LeagueContestEvent
       }));
       return events.length === 0 ? [] : [{ group, events }];
     }),
+  };
+}
+
+/** The contest types catalog (#3977) as the service grouped it: its own shape, sent as is. */
+export function toContestTypeCatalogResponse(sports: readonly ContestTypeCatalogSport[]): ContestTypeCatalogResponse {
+  const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured }, variations: tile.variations.map((setup) => ({ ...setup })) });
+  return {
+    sports: sports.map((sport) => ({
+      sport: sport.sport,
+      name: sport.name,
+      urlSegment: sport.urlSegment,
+      tiles: sport.tiles.map(tileOf),
+      leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
+    })),
   };
 }
 

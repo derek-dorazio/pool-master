@@ -11,7 +11,7 @@ import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
-import { afterSportEventsWorlds, among, at, binding, byText, ids, inMemorySportEvents, NOW, postgresSportEvents, SOURCE, YEAR, type SportEventsWorld } from './sport-events-world';
+import { afterSportEventsWorlds, at, binding, byText, ids, inMemorySportEvents, NOW, postgresSportEvents, SOURCE, YEAR, type SportEventsWorld } from './sport-events-world';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -383,34 +383,6 @@ describeRepositoryContract<SportEventsWorld>(
         const feeds = await w.events.findFieldFeedIds(SOURCE, league.id, [event, empty]);
         expect([...feeds.keys()]).toEqual([event]);
         expect([...(feeds.get(event) ?? [])]).toEqual(['F-1']);
-      });
-    });
-
-    describe('SportEventRepository.findOfferableBySport', () => {
-      it('answers a root admin every event of the sport a contest can be made on, by start then name, switched-off leagues included and drafts and finished events left out', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const off = await w.sportLeague({ isActive: false });
-        const later = await w.event(league, { name: 'A Later', startsAt: at(20) });
-        const draft = await w.event(league, { name: 'B Draft', startsAt: at(10), status: SportEventStatus.DRAFT });
-        const sameStartFirst = await w.event(off, { name: 'A Same', startsAt: at(10) });
-        const live = await w.event(league, { name: 'C Live', startsAt: at(15), status: SportEventStatus.IN_PROGRESS });
-        const done = await w.event(league, { name: 'Done', startsAt: at(1), status: SportEventStatus.COMPLETED });
-        const found = await w.events.findOfferableBySport(Sport.GOLF);
-        expect(among(ids(found), [later, draft, sameStartFirst, live, done])).toEqual([sameStartFirst, live, later]);
-      });
-    });
-
-    describe('SportEventRepository.findReleasedOfferableBySport', () => {
-      it('answers a member only released events of sport leagues switched on', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const off = await w.sportLeague({ isActive: false });
-        const released = await w.event(league, { startsAt: at(10) });
-        const draft = await w.event(league, { startsAt: at(11), status: SportEventStatus.DRAFT });
-        const switchedOff = await w.event(off, { startsAt: at(12) });
-        const found = await w.events.findReleasedOfferableBySport(Sport.GOLF);
-        expect(among(ids(found), [released, draft, switchedOff])).toEqual([released]);
       });
     });
 

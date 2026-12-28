@@ -4,10 +4,10 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateEdit } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestCatalogEntry, ContestConfigTemplateRepository, ContestConfigTemplateEdit } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto, ListContestConfigTemplatesQuery } from '@poolmaster/shared/dto';
-import { keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
+import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
+import { getSportDefinition, keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestType, type Sport, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
@@ -27,19 +27,6 @@ export class ContestConfigTemplateNotFoundError extends Error {
   constructor(templateId: string) {
     super(`Contest config template not found: ${templateId}`);
     this.name = 'ContestConfigTemplateNotFoundError';
-  }
-}
-
-/**
- * A template list query that is none of the questions the list answers (#2984): one league's
- * templates, every active template, or one league's active templates covering an event's slot
- * definitions.
- */
-export class ContestConfigTemplateListQueryError extends Error {
-  readonly code = 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED';
-  constructor() {
-    super('Ask for one sport league\'s templates (sportLeagueId), every active template (active=true), or a sport league\'s templates covering an event\'s slot definitions (sportLeagueId and slotDefinitionIds).');
-    this.name = 'ContestConfigTemplateListQueryError';
   }
 }
 
@@ -128,6 +115,81 @@ const COVERAGE_PROBLEM_ERRORS: Record<TemplateCoverageProblem, { code: ContestCo
   },
 };
 
+/** One setup on a contest types page: its own texts, no slots, rules or scoring. */
+export type ContestTypeCatalogSetup = Pick<ContestCatalogEntry, 'id' | 'templateKey' | 'name' | 'description'>;
+
+/** One format as a sport or a sport league offers it: its leading setup, and the league's others. */
+export interface ContestTypeCatalogTile {
+  contestType: ContestType;
+  featured: ContestTypeCatalogSetup;
+  variations: ContestTypeCatalogSetup[];
+}
+
+export interface ContestTypeCatalogLeague {
+  sportLeagueId: string;
+  name: string;
+  urlSegment: string;
+  tiles: ContestTypeCatalogTile[];
+}
+
+export interface ContestTypeCatalogSport {
+  sport: Sport;
+  name: string;
+  urlSegment: string;
+  tiles: ContestTypeCatalogTile[];
+  leagues: ContestTypeCatalogLeague[];
+}
+
+/** A setup as a tile lists it. */
+function catalogSetupOf(entry: ContestCatalogEntry): ContestTypeCatalogSetup {
+  return { id: entry.id, templateKey: entry.templateKey, name: entry.name, description: entry.description };
+}
+
+/**
+ * One league's tiles: its setups in the catalog order, one tile per format where its first setup
+ * sits (its default when it has one), the format's other setups as the tile's variations.
+ */
+function leagueTilesOf(entries: readonly ContestCatalogEntry[]): ContestTypeCatalogTile[] {
+  const tiles = new Map<ContestType, ContestTypeCatalogTile>();
+  for (const entry of entries) {
+    const tile = tiles.get(entry.contestType);
+    if (tile === undefined) tiles.set(entry.contestType, { contestType: entry.contestType, featured: catalogSetupOf(entry), variations: [] });
+    else tile.variations.push(catalogSetupOf(entry));
+  }
+  return [...tiles.values()];
+}
+
+/**
+ * The contest types catalog (#3977) from its entries, which come in the catalog order (the
+ * platform's sport league order, then each league's defaults first): each sport once, in that order,
+ * its formats each once as its first league to offer one leads it, with no variations; then each of
+ * its sport leagues with its own tiles. Grouping only: the order is the entries'.
+ */
+function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestTypeCatalogSport[] {
+  type LeagueEntries = { first: ContestCatalogEntry; entries: ContestCatalogEntry[] };
+  const sports = new Map<Sport, { first: ContestCatalogEntry; leagues: Map<string, LeagueEntries> }>();
+  for (const entry of entries) {
+    const sport = sports.get(entry.sport) ?? { first: entry, leagues: new Map<string, LeagueEntries>() };
+    const league = sport.leagues.get(entry.sportLeagueId) ?? { first: entry, entries: [] };
+    league.entries.push(entry);
+    sport.leagues.set(entry.sportLeagueId, league);
+    sports.set(entry.sport, sport);
+  }
+  return [...sports.values()].map(({ first, leagues }) => {
+    const leagueSections = [...leagues.values()].map((league) => ({
+      sportLeagueId: league.first.sportLeagueId,
+      name: league.first.sportLeagueName,
+      urlSegment: league.first.sportLeagueUrlSegment,
+      tiles: leagueTilesOf(league.entries),
+    }));
+    const sportTiles = new Map<ContestType, ContestTypeCatalogTile>();
+    for (const tile of leagueSections.flatMap((league) => league.tiles)) {
+      if (!sportTiles.has(tile.contestType)) sportTiles.set(tile.contestType, { contestType: tile.contestType, featured: tile.featured, variations: [] });
+    }
+    return { sport: first.sport, name: getSportDefinition(first.sport).name, urlSegment: first.sportUrlSegment, tiles: [...sportTiles.values()], leagues: leagueSections };
+  });
+}
+
 /**
  * `ContestConfigTemplate` is global under A11: any signed-in user reads it, only a root admin
  * writes it. One read for the commissioner's create flow and the root-admin screens alike.
@@ -142,44 +204,49 @@ export class ContestConfigTemplateService {
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),
   ) {}
 
-  async listTemplates(
-    query: ListContestConfigTemplatesQuery,
-  ): Promise<ContestConfigTemplateDto[]> {
-    this.logger.debug({
-      sportLeagueId: query.sportLeagueId ?? null,
-      slotDefinitionCount: query.slotDefinitionIds?.length ?? null,
-      active: query.active ?? null,
-    }, 'contest template list start');
-
-    const templates = await this.templatesAsked(query);
-
-    // A player-pick template is offered only by a league that can score and tier players (#2030).
-    const offered = offeredTemplates(templates, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(templates)));
-    this.logger.info({
-      templateCount: offered.length,
-      notOfferedCount: templates.length - offered.length,
-    }, 'contest template list completed');
-    const pollRankCounts = await this.pollSizes.ofLeagues([...new Set(offered.map((template) => template.sportLeagueId))]);
-    return offered.map((template) => mapContestConfigTemplateDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
+  /**
+   * The contest types pages' catalog (#3977): How to Play's and a league's Contest types tiles,
+   * grouped and ordered here (`contestTypeCatalogOf`) from one narrow read of every active setup of
+   * the switched-on sport leagues, less a player-pick setup of a league that does not offer the
+   * Clutch Card (#2030), as Create contest leaves it out.
+   * Use for: the contest types pages. Don't use for: a setup a contest is made from (its rules are
+   * not read), the root admin League page (`listSportLeagueTemplates`), or Create contest's choices
+   * on an event (`listChoices`).
+   */
+  async contestTypeCatalog(): Promise<ContestTypeCatalogSport[]> {
+    const entries = await this.repository.findCatalogEntries();
+    const offered = offeredTemplates(entries, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(entries)));
+    const catalog = contestTypeCatalogOf(offered);
+    this.logger.debug({ setupCount: offered.length, sportCount: catalog.length }, 'contest types catalog read');
+    return catalog;
   }
 
   /**
-   * The read for the question the query asks (#2984): a sport league with slot definitions is
-   * Create contest's choices, a sport league alone its League page, `active` alone every active
-   * template. Any other query is refused.
+   * One sport league's templates whole, active or not: the root admin League page.
+   * Don't use for: the contest types pages (`contestTypeCatalog`), or Create contest's choices
+   * (`listChoices`, active ones only).
    */
-  private templatesAsked(query: ListContestConfigTemplatesQuery): Promise<ContestConfigTemplate[]> {
-    const { sportLeagueId, slotDefinitionIds, active } = query;
-    if (sportLeagueId !== undefined && slotDefinitionIds !== undefined && active === undefined) {
-      return this.repository.findActiveCoveringSlotDefinitions(sportLeagueId, slotDefinitionIds);
-    }
-    if (sportLeagueId !== undefined && slotDefinitionIds === undefined && active === undefined) {
-      return this.repository.findOfLeague(sportLeagueId);
-    }
-    if (sportLeagueId === undefined && slotDefinitionIds === undefined && active === true) {
-      return this.repository.findActive();
-    }
-    throw new ContestConfigTemplateListQueryError();
+  async listSportLeagueTemplates(sportLeagueId: string): Promise<ContestConfigTemplateDto[]> {
+    return this.toDtos(await this.repository.findOfLeague(sportLeagueId), { sportLeagueId });
+  }
+
+  /**
+   * Create contest's choices for one event: its sport league's active templates covering one of its
+   * slot definitions (#2010), whole, as Set up's presets and rules read them.
+   * Don't use for: the contest types pages (`contestTypeCatalog`), or the root admin's list
+   * (`listSportLeagueTemplates`).
+   */
+  async listChoices(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplateDto[]> {
+    return this.toDtos(await this.repository.findActiveCoveringSlotDefinitions(sportLeagueId, slotDefinitionIds), { sportLeagueId, slotDefinitionCount: slotDefinitionIds.length });
+  }
+
+  /** The templates a list read, less those not offered (#2030), each with its league's poll size. */
+  private async toDtos(templates: ContestConfigTemplate[], asked: Record<string, unknown>): Promise<ContestConfigTemplateDto[]> {
+    // A player-pick template is offered only by a league that can score and tier players (#2030).
+    const offered = offeredTemplates(templates, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(templates)));
+    this.logger.info({ ...asked, templateCount: offered.length, notOfferedCount: templates.length - offered.length }, 'contest template list completed');
+    const pollRankCounts = await this.pollSizes.ofLeagues([...new Set(offered.map((template) => template.sportLeagueId))]);
+    return offered.map((template) => mapContestConfigTemplateDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
   }
 
   /**

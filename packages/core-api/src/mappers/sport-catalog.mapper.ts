@@ -30,16 +30,13 @@ import {
   type SportLeagueSync,
   type SportLeagueSyncs,
   slotNeedsDates,
-  type UpcomingSportEvent,
 } from '@poolmaster/shared/domain';
 import type { SportEventPlayerFieldRow, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
 import type { ClutchCardsRunningDetails, ProviderSwitchNotReadyDetails } from '@poolmaster/shared/dto/error-details.dto';
-import type { UpcomingSportEventDto } from '@poolmaster/shared/dto/events.dto';
 import type {
   SportDto,
   SportLeagueDto,
   SportLeagueProviderMappingDto,
-  SportLeagueListResponse,
   SportLeagueSetupCheckListResponse,
   SportLeagueSyncListResponse,
   SportLeagueIssueDto,
@@ -70,7 +67,7 @@ import { toAdminOverrideNamedWhereDto, toSeasonScheduleEntryDto } from './admin-
 import type { SeasonSlotStartConsequence, SeasonSlotStartEntry } from '../modules/events/season-slot-start-service';
 import type { WeekPollFillConsequence, WeekPollFillEntry } from '../modules/events/week-poll-fill-service';
 import type { SeasonScheduleCompleteEntry, SeasonScheduleStateView } from '../modules/sport-catalog/season-schedule-state-service';
-import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
+import type { SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
 export function mapSportToDto(sport: SportConfig): SportDto {
   return {
@@ -83,10 +80,6 @@ export function mapSportToDto(sport: SportConfig): SportDto {
   };
 }
 
-/** A sport's offered contest types (#2020), as the sport-league list answers them. */
-export function mapSportContestTypesToDto(offer: SportContestTypes): SportLeagueListResponse['sports'][number] {
-  return { sport: offer.sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered };
-}
 
 /** A sport league's provider mapping as the web reads it: its Provider row id stays on the server. */
 function toSportLeagueProviderMappingDto(mapping: SportLeagueProviderMapping): SportLeagueProviderMappingDto {
@@ -232,17 +225,6 @@ export function mapSportEventPlayerFieldRowToDto(row: SportEventPlayerFieldRow):
   };
 }
 
-export function mapUpcomingSportEventToDto(event: UpcomingSportEvent): UpcomingSportEventDto {
-  return {
-    id: event.id,
-    name: event.name,
-    weekName: event.weekName,
-    sportLeagueId: event.sportLeagueId,
-    startsAt: event.startsAt.toISOString(),
-    startsAtPrecision: event.startsAtPrecision,
-    setupOpensAt: event.setupOpensAt?.toISOString() ?? null,
-  };
-}
 
 export function mapSportEventOverviewToDto(overview: SportEventOverview): SportEventOverviewDto {
   return {

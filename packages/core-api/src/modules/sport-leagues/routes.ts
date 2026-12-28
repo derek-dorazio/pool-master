@@ -498,7 +498,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'The League page\'s Events grid (#1865): every event of the sport league, every year, never paged, by start. '
         + 'Each carries its release mode and date, its latest automatic release check, its field size, its own issues (SYNC, RELEASE) and when a sync last ran on it. '
         + 'Read from a fixed number of grouped queries, however many events. Root admin only. '
-        + 'Don\'t use for: the events a contest can be set up on (listEvents, by sport); one event\'s readiness counts and release checks (getEvent), or its header and syncs (getEventOverview).',
+        + 'Don\'t use for: the events a contest can be set up on (listContestEvents, one office league\'s Create contest list); one event\'s readiness counts and release checks (getEvent), or its header and syncs (getEventOverview).',
       operationId: 'listSportLeagueEventOverviews',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueEventOverviewListResponse'), ...errors(401, 403, 404) },

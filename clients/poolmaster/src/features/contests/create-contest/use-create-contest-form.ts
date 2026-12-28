@@ -1,10 +1,11 @@
+import { readWhenKnown } from '@/lib/api-reads';
 import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { ContestFormat, ContestOpening, ContestType, sportVocabulary } from '@poolmaster/contract';
-import { getEventOptions, listContestConfigTemplatesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type ContestOfferingDto, type LeagueDto, type SportEventResponse } from '@/lib/api';
+import { getEventOptions, listContestConfigTemplateChoicesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type ContestOfferingDto, type LeagueDto, type SportEventResponse } from '@/lib/api';
 import {
   EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
@@ -151,9 +152,8 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const templatesQuery = useQuery({
     // Create contest's choices are always active ones (#2984). An event with no slot is offered
     // none, so it reads nothing.
-    ...listContestConfigTemplatesOptions({ query: { sportLeagueId, slotDefinitionIds } }),
+    ...readWhenKnown(listContestConfigTemplateChoicesOptions, league?.id && sportLeagueId && slotDefinitionIds?.length ? { query: { sportLeagueId, slotDefinitionIds } } : null),
     select: (answer: ContestConfigTemplateListResponse) => answer.templates,
-    enabled: Boolean(league?.id) && selectedEvent !== null && (slotDefinitionIds?.length ?? 0) > 0,
     retry: false,
   });
   // The event's templates once known: none for an event with no slot, else the API's answer.

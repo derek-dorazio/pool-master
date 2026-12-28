@@ -1,32 +1,26 @@
 import { sportWord } from '@poolmaster/contract/display-strings';
 import { Sport } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { everySportContestTypes } from '@/test/sport-play';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiMockResult, bindApiMocks } from '@/test/msw-api';
-import { WEEK_SLOT_ID, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '@/features/contests/test/contest-admin-fixtures';
+import { bindApiMocks } from '@/test/msw-api';
+import { catalogLeague, catalogSetup, catalogSport, catalogTile } from '@/test/contest-catalog-fixture';
 import { LeagueContestTypesPage } from './league-contest-types-page';
-import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 
-const { getLeagueByCodeMock, listContestConfigTemplatesMock, listEventsMock, listSportLeaguesMock, mockLogger } = vi.hoisted(() => {
+const { getLeagueByCodeMock, getContestTypeCatalogMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
   return {
     getLeagueByCodeMock: vi.fn(),
-    listContestConfigTemplatesMock: vi.fn(),
-    listEventsMock: vi.fn(),
-    listSportLeaguesMock: vi.fn(),
+    getContestTypeCatalogMock: vi.fn(),
     mockLogger: logger,
   };
 });
 
 bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
-  listContestConfigTemplates: listContestConfigTemplatesMock,
-  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
-  listSportLeagues: listSportLeaguesMock,
+  getContestTypeCatalog: getContestTypeCatalogMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -42,49 +36,16 @@ vi.mock('@/lib/logger', () => ({
 const NFL = '80300000-0000-4000-8000-000000000001';
 const NBA = '80300000-0000-4000-8000-000000000002';
 
-function template(templateKey: string, overrides: Record<string, unknown>) {
-  return {
-    id: `80300000-0000-4000-8000-0000000001${String(templateKey.length).padStart(2, '0')}`,
-    coverageMode: 'ONE_SLOT',
-    slots: [templateSlotFixture(sportSlotId('FOOTBALL'))],
-    sportLeagueId: NFL,
-    contestFormat: 'ROSTER',
-    contestType: 'TIERED',
-    templateKey,
-    name: `${templateKey} name`,
-    description: `${templateKey} description.`,
-    sortOrder: 1,
-    isDefault: true,
-    active: true,
-    configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
-    ...overrides,
-  };
-}
-
-const TEMPLATES = [
-  template('nfl-tiered-doubling', { id: 'tpl-nfl-tiered' }),
-  template('nfl-tiered-doubling-upset-bonus', { id: 'tpl-nfl-tiered-upset', isDefault: false, sortOrder: 2 }),
-  template('nfl-pick-em-straight-up', { id: 'tpl-nfl-pick-em', slots: [templateSlotFixture(WEEK_SLOT_ID)], contestFormat: 'PREDICTION', contestType: 'PICK_EM', configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 } }),
-  template('nba-tiered-doubling', { id: 'tpl-nba-tiered', slots: [templateSlotFixture(sportSlotId('BASKETBALL'))], sportLeagueId: NBA }),
+/** The NFL's tiered setups (a default and a variation) and its pick'em; the NBA's tiered. */
+const CATALOG = [
+  catalogSport(Sport.FOOTBALL, 'Football', 'football', [catalogLeague(NFL, 'NFL', [
+    catalogTile('TIERED', catalogSetup('nfl-tiered-doubling'), [catalogSetup('nfl-tiered-doubling-upset-bonus')]),
+    catalogTile('PICK_EM', catalogSetup('nfl-pick-em-straight-up', 'tpl-nfl-pick-em')),
+  ])]),
+  catalogSport(Sport.BASKETBALL, 'Basketball', 'basketball', [catalogLeague(NBA, 'NBA', [catalogTile('TIERED', catalogSetup('nba-tiered-doubling'))])]),
 ];
 
-/** An NFL week coming up, which takes the NFL's week templates; no NFL playoffs and no NBA events yet. */
-const NFL_WEEK = {
-  id: 'nfl-week-1',
-  sport: 'FOOTBALL',
-  slotDefinitionIds: [WEEK_SLOT_ID],
-  name: 'NFL Week 1',
-  status: 'SCHEDULED',
-  startDate: '2099-09-10T17:00:00.000Z',
-  participantCount: 32,
-  readinessStatus: 'CONTEST_ELIGIBLE',
-  contestEligible: true,
-  tierCount: 0,
-  rounds: 1,
-  sportLeagueId: NFL,
-};
-
-function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true }: { isActive?: boolean } = {}) {
+function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true, sports = CATALOG }: { isActive?: boolean; sports?: typeof CATALOG } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', isActive, iconKey: 'TROPHY', memberCount: 2, activeContestCount: 0, createdAt: '2026-04-15T00:00:00.000Z' },
@@ -92,11 +53,7 @@ function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true }: { isAc
       squadMembership: null,
     },
   });
-  listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: TEMPLATES } });
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [sportLeagueFixture({ id: NFL, name: 'NFL', sport: 'FOOTBALL' }), sportLeagueFixture({ id: NBA, name: 'NBA', sport: 'BASKETBALL' })], sports: everySportContestTypes() } });
-  listEventsMock.mockImplementation((options: { query?: { sport?: string } }) => Promise.resolve({
-    data: { events: options.query?.sport === 'FOOTBALL' ? [NFL_WEEK] : [] },
-  }));
+  getContestTypeCatalogMock.mockResolvedValue({ data: { sports } });
 }
 
 function renderPage(path = '/league/BIGDAWGS/admin/contest-types') {
@@ -113,7 +70,7 @@ function renderPage(path = '/league/BIGDAWGS/admin/contest-types') {
 }
 
 afterEach(() => {
-  for (const mock of [getLeagueByCodeMock, listContestConfigTemplatesMock, listEventsMock, listSportLeaguesMock]) {
+  for (const mock of [getLeagueByCodeMock, getContestTypeCatalogMock]) {
     mock.mockReset();
   }
 });
@@ -137,39 +94,19 @@ describe('League › Contest types', () => {
     const PGA = '80300000-0000-4000-8000-000000000011';
     const LPGA = '80300000-0000-4000-8000-000000000012';
     const THOROUGHBRED = '80300000-0000-4000-8000-000000000013';
-    const golfOn = (sportLeagueId: string, templateKey: string, overrides: Record<string, unknown>) => template(templateKey, { slots: [templateSlotFixture(sportSlotId('GOLF'))], sportLeagueId, ...overrides });
-    /** Each tour's copy of one setup (#1825): the PGA TOUR's keeps `id`, the LPGA Tour's has its own. */
-    const golf = (templateKey: string, overrides: { id: string } & Record<string, unknown>) => [
-      golfOn(PGA, templateKey, overrides),
-      golfOn(LPGA, templateKey, { ...overrides, id: `${overrides.id}-lpga` }),
+    /** Each tour's tiles: its own copies of the setups (#1825), the PGA TOUR's with one more variation. */
+    const tour = (sportLeagueId: string, name: string, suffix: string, extra: ReturnType<typeof catalogSetup>[] = []) => catalogLeague(sportLeagueId, name, [
+      catalogTile('TIERED', catalogSetup('golf-tiered-pick-6', `tpl-golf-tiered${suffix}`), [catalogSetup('golf-tiered-pick-12', `tpl-golf-tiered-12${suffix}`), ...extra]),
+      catalogTile('BUDGET_PICK', catalogSetup('golf-budget-pick-6-best-4', `tpl-golf-budget${suffix}`)),
+      catalogTile('RANDOM_DRAW', catalogSetup('golf-quick-pick-6', `tpl-golf-quick${suffix}`)),
+    ]);
+    const GOLF_CATALOG = [
+      catalogSport(Sport.GOLF, 'Golf', 'golf', [tour(PGA, 'PGA TOUR', '', [catalogSetup('pga-tour-tiered-top-four-tiers')]), tour(LPGA, 'LPGA Tour', '-lpga')]),
+      catalogSport(Sport.HORSE_RACING, 'Horse racing', 'horse-racing', [catalogLeague(THOROUGHBRED, 'US Thoroughbred', [catalogTile('TIERED', catalogSetup('horse-racing-tiered'))])]),
     ];
-    const GOLF_TEMPLATES = [
-      ...golf('golf-tiered-pick-6', { id: 'tpl-golf-tiered' }),
-      ...golf('golf-tiered-pick-12', { id: 'tpl-golf-tiered-12', isDefault: false, sortOrder: 2 }),
-      ...golf('golf-budget-pick-6-best-4', { id: 'tpl-golf-budget', contestType: 'BUDGET_PICK', configuration: { contestType: 'BUDGET_PICK', picks: 6, countedScores: 4, maxEntriesPerSquad: 1 } }),
-      ...golf('golf-quick-pick-6', { id: 'tpl-golf-quick', contestType: 'RANDOM_DRAW', configuration: { contestType: 'RANDOM_DRAW', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 } }),
-      golfOn(PGA, 'pga-tour-tiered-top-four-tiers', { id: 'tpl-pga-top-four', isDefault: false, sortOrder: 10 }),
-      template('horse-racing-tiered', { id: 'tpl-horse-tiered', slots: [templateSlotFixture(sportSlotId('HORSE_RACING'))], sportLeagueId: THOROUGHBRED }),
-    ];
-    const GOLF_LEAGUES = [
-      sportLeagueFixture({ id: PGA, name: 'PGA TOUR', sport: 'GOLF', displayOrder: 10 }),
-      sportLeagueFixture({ id: LPGA, name: 'LPGA Tour', sport: 'GOLF', displayOrder: 20 }),
-      sportLeagueFixture({ id: THOROUGHBRED, name: 'US Thoroughbred', sport: 'HORSE_RACING', displayOrder: 10 }),
-    ];
-    /** A PGA TOUR tournament coming up; nothing on the LPGA Tour yet. */
-    const PGA_EVENT = { ...NFL_WEEK, id: 'pga-event', sport: 'GOLF', slotDefinitionIds: [sportSlotId('GOLF')], name: 'The Players', participantCount: 144, rounds: 4, sportLeagueId: PGA };
-
-    function primeGolf(role: 'COMMISSIONER' | 'MEMBER') {
-      primeMocks(role);
-      listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_TEMPLATES } });
-      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: GOLF_LEAGUES, sports: everySportContestTypes() } });
-      listEventsMock.mockImplementation((options: { query?: { sport?: string } }) => Promise.resolve({
-        data: { events: options.query?.sport === 'GOLF' ? [PGA_EVENT] : [] },
-      }));
-    }
 
     it('shows a chosen league every contest type it can run, each format led by its default with its other setups as variations, with no "Every tournament" section', async () => {
-      primeGolf('MEMBER');
+      primeMocks('MEMBER', { sports: GOLF_CATALOG });
       renderPage('/league/BIGDAWGS/admin/contest-types?sport=golf&league=pga-tour');
 
       const golfSection = await screen.findByTestId('contest-types-sport-GOLF');
@@ -181,7 +118,7 @@ describe('League › Contest types', () => {
     });
 
     it('shows a chosen sport one section per league, each with all its contest types, and counts the contest types listed beside each sport', async () => {
-      primeGolf('MEMBER');
+      primeMocks('MEMBER', { sports: GOLF_CATALOG });
       renderPage('/league/BIGDAWGS/admin/contest-types?sport=golf');
 
       const golfSection = await screen.findByTestId('contest-types-sport-GOLF');
@@ -194,22 +131,17 @@ describe('League › Contest types', () => {
       expect(within(column).getAllByRole('link').map((link) => link.textContent)).toEqual(['All sports', 'Golf 6', 'PGA TOUR', 'LPGA Tour', 'Horse racing 1']);
     });
 
-    it('gives a league whose only contest types are ones every league of its sport plays a section, as US Thoroughbred has', async () => {
-      primeGolf('MEMBER');
-      renderPage('/league/BIGDAWGS/admin/contest-types?sport=horse-racing');
-
-      const racing = await screen.findByTestId('contest-types-sport-HORSE_RACING');
-      expect(racing).toHaveTextContent('US Thoroughbred');
-      expect(within(racing).getByTestId('contest-type-us-thoroughbred-horse-racing-tiered')).toBeInTheDocument();
-    });
-
-    it('starts Create contest from a league\'s section with that league chosen, and says a type has no event when only another league has one coming up', async () => {
-      primeGolf('COMMISSIONER');
+    it('links every setup of every league to Create contest with that league chosen, all year, whatever events are coming up', async () => {
+      primeMocks('COMMISSIONER', { sports: GOLF_CATALOG });
       renderPage('/league/BIGDAWGS/admin/contest-types?sport=golf');
 
       expect(await screen.findByTestId('contest-type-pga-tour-create-golf-budget-pick-6-best-4'))
         .toHaveAttribute('href', `/league/BIGDAWGS/admin/contests/new?template=tpl-golf-budget&sportLeague=${PGA}`);
-      expect(await screen.findByTestId('contest-type-lpga-tour-no-events-golf-budget-pick-6-best-4')).toHaveTextContent('No upcoming events yet');
+      expect(screen.getByTestId('contest-type-lpga-tour-create-golf-budget-pick-6-best-4'))
+        .toHaveAttribute('href', `/league/BIGDAWGS/admin/contests/new?template=tpl-golf-budget-lpga&sportLeague=${LPGA}`);
+      expect(screen.getByTestId('contest-type-lpga-tour-create-golf-tiered-pick-12'))
+        .toHaveAttribute('href', `/league/BIGDAWGS/admin/contests/new?template=tpl-golf-tiered-12-lpga&sportLeague=${LPGA}`);
+      expect(screen.queryByText('No upcoming events yet')).not.toBeInTheDocument();
     });
   });
 
@@ -247,22 +179,6 @@ describe('League › Contest types', () => {
     expect(screen.queryByTestId('contest-types-sport-FOOTBALL')).not.toBeInTheDocument();
   });
 
-  it('shows one Survivor tile on a league that offers Survivor on weeks and in the playoffs, the playoff setup among its variations, with no kind of event named', async () => {
-    primeMocks('MEMBER');
-    const survivor = { contestFormat: 'PREDICTION', contestType: 'SURVIVOR', configuration: { contestType: 'SURVIVOR', maxEntriesPerSquad: 1 } };
-    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [
-      ...TEMPLATES,
-      template('nfl-survivor', { id: 'tpl-nfl-survivor', slots: [templateSlotFixture(WEEK_SLOT_ID)], ...survivor }),
-      template('nfl-playoff-survivor', { id: 'tpl-nfl-playoff-survivor', isDefault: false, sortOrder: 2, ...survivor }),
-    ] } });
-    renderPage('/league/BIGDAWGS/admin/contest-types?sport=football');
-
-    const tile = await screen.findByTestId('contest-type-nfl-nfl-survivor');
-    expect(tile).toHaveTextContent('nfl-playoff-survivor name');
-    expect(tile).not.toHaveTextContent('·');
-    expect(screen.queryByTestId('contest-type-nfl-nfl-playoff-survivor')).not.toBeInTheDocument();
-  });
-
   it('keeps each sport\'s line behind its section\'s (?), and shows no inactive notice on an active league', async () => {
     primeMocks('COMMISSIONER');
     renderPage();
@@ -292,60 +208,16 @@ describe('League › Contest types', () => {
     expect(screen.queryByTestId('contest-types-inactive')).not.toBeInTheDocument();
   });
 
-  it('gives a commissioner a create link on each type with an event coming up, opening Create contest on that template, and says when a type has none', async () => {
-    primeMocks('COMMISSIONER');
+  it('says the full set of contests is available throughout the year, above the contest types', async () => {
+    primeMocks('MEMBER');
     renderPage();
 
-    const pickEm = await screen.findByTestId('contest-type-nfl-create-nfl-pick-em-straight-up');
-    expect(pickEm).toHaveAttribute('href', `/league/BIGDAWGS/admin/contests/new?template=tpl-nfl-pick-em&sportLeague=${NFL}`);
-    expect(await screen.findByTestId('contest-type-nfl-no-events-nfl-tiered-doubling')).toHaveTextContent('No upcoming events yet');
-    expect(screen.getByTestId('contest-type-nba-no-events-nba-tiered-doubling')).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-type-nfl-create-nfl-tiered-doubling-upset-bonus')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('contest-types-full-set')).toHaveTextContent('This is the full set of contests available throughout the year.');
   });
 
-  describe('a commissioner\'s bracket link, which opens only where the event can start that bracket', () => {
-    const NCAA_MEN = '80300000-0000-4000-8000-000000000003';
-    const BRACKETS = [
-      template('ncaa-men-bracket-doubling', {
-        id: 'tpl-full-bracket', slots: [templateSlotFixture(sportSlotId('BASKETBALL'))], sportLeagueId: NCAA_MEN, contestFormat: 'PREDICTION', contestType: 'BRACKET',
-        configuration: { contestType: 'BRACKET', maxEntriesPerSquad: 1 },
-      }),
-    ];
-    const MARCH_MADNESS = {
-      ...NFL_WEEK, id: 'march-madness', sport: 'BASKETBALL', slotDefinitionIds: [sportSlotId('BASKETBALL')], name: 'March Madness', participantCount: 64, rounds: 6, sportLeagueId: NCAA_MEN,
-    };
-    const MARCH_MADNESS_UNDER_WAY = {
-      ...MARCH_MADNESS, status: 'IN_PROGRESS', readinessStatus: 'EVENT_STARTED', contestEligible: false,
-      contestOpenings: openingsUnderWay({ sport: 'BASKETBALL', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }),
-    };
-
-    function primeBrackets(event: Record<string, unknown>) {
-      primeMocks('COMMISSIONER');
-      listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: BRACKETS } });
-      listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [sportLeagueFixture({ id: NCAA_MEN, name: 'NCAA Men', sport: 'BASKETBALL' })], sports: everySportContestTypes() } });
-      listEventsMock.mockImplementation((options: { query?: { sport?: string } }) => Promise.resolve({
-        data: { events: options.query?.sport === 'BASKETBALL' ? [event] : [] },
-      }));
-    }
-
-    it('links the bracket before the tournament starts', async () => {
-      primeBrackets(MARCH_MADNESS);
-      renderPage();
-
-      expect(await screen.findByTestId('contest-type-ncaa-men-create-ncaa-men-bracket-doubling')).toHaveTextContent('Create this contest');
-    });
-
-    it('says the bracket has no event left once the tournament is under way', async () => {
-      primeBrackets(MARCH_MADNESS_UNDER_WAY);
-      renderPage();
-
-      expect(await screen.findByTestId('contest-type-ncaa-men-no-events-ncaa-men-bracket-doubling')).toHaveTextContent('No upcoming events yet');
-    });
-  });
-
-  it('says the contest types could not be loaded when the template list fails, rather than showing an empty menu', async () => {
+  it('says the contest types could not be loaded when the catalog fails, rather than showing an empty menu', async () => {
     primeMocks('MEMBER');
-    listContestConfigTemplatesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } });
+    getContestTypeCatalogMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } });
     renderPage();
 
     expect(await screen.findByText("We couldn't load the contest types.")).toBeInTheDocument();

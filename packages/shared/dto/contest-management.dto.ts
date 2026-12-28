@@ -344,20 +344,57 @@ export const ContestConfigTemplateDtoSchema = z.object({
 }).describe('Seeded commissioner-facing contest configuration template.');
 export type ContestConfigTemplateDto = z.infer<typeof ContestConfigTemplateDtoSchema>;
 
-export const ListContestConfigTemplatesQuerySchema = z.object({
-  sportLeagueId: z.uuid().optional().describe(
-    "This sport league's templates; never another league's. Alone: all of them, active or not (the root admin League page). With slotDefinitionIds: Create contest's choices.",
-  ),
-  slotDefinitionIds: z.array(z.uuid()).optional().describe('With sportLeagueId, only that league\'s active templates covering one of these slot definitions (#2010): Create contest\'s choices for the chosen event (SportEventDto.slotDefinitionIds). Repeat the parameter for several.'),
-  active: z.boolean().optional().describe('true alone: every active template of every sport league (How to Play).'),
-}).describe('Which templates to list (#2984), one of three questions: sportLeagueId alone, sportLeagueId with slotDefinitionIds, or active=true alone. Any other combination is refused (400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED).');
+const ListContestConfigTemplatesQuerySchema = z.object({
+  sportLeagueId: z.uuid().describe("The sport league whose templates to list, active or not; never another league's."),
+}).describe('One sport league\'s templates, active or not: the root admin League page (#2984).');
 export type ListContestConfigTemplatesQuery = z.infer<
   typeof ListContestConfigTemplatesQuerySchema
 >;
 
+const ListContestConfigTemplateChoicesQuerySchema = z.object({
+  sportLeagueId: z.uuid().describe('The chosen event\'s sport league: only its own templates are listed, whatever another league\'s covers.'),
+  slotDefinitionIds: z.array(z.uuid()).min(1).describe('The chosen event\'s slot definitions (SportEventDto.slotDefinitionIds): only active templates covering one of them are listed (#2010). Repeat the parameter for several.'),
+}).describe('Create contest\'s choices for one event: its sport league\'s active templates covering one of its slot definitions.');
+export type ListContestConfigTemplateChoicesQuery = z.infer<
+  typeof ListContestConfigTemplateChoicesQuerySchema
+>;
+
+const ContestTypeCatalogSetupDtoSchema = z.object({
+  id: z.uuid().describe('The setup (template) id.'),
+  templateKey: z.string().describe('Its stable key: the same setup under two sport leagues shares it.'),
+  name: z.string().describe('Its name, as How to Play and Contest types show it.'),
+  description: z.string().describe('Its one-line description.'),
+}).describe('One contest setup as the contest types pages show it: no slots, rules or scoring.');
+
+const ContestTypeCatalogTileDtoSchema = z.object({
+  contestType: z.enum(contestTypeValues).describe('The format the tile is.'),
+  featured: ContestTypeCatalogSetupDtoSchema.describe('The setup that leads it: the default when there is one, else the first in the catalog order.'),
+  variations: z.array(ContestTypeCatalogSetupDtoSchema).describe('The same league\'s other setups of the format, in the catalog order. Always empty on a sport\'s own tiles.'),
+}).describe('One contest type as a sport or a sport league offers it.');
+
+const ContestTypeCatalogLeagueDtoSchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league.'),
+  name: z.string().describe('Its name, as the pages call it.'),
+  urlSegment: z.string().describe('Its stored URL segment, the page link\'s `league` (`?sport=golf&league=pga`).'),
+  tiles: z.array(ContestTypeCatalogTileDtoSchema).min(1).describe('Its formats in its own order (each where its default sits), one tile each with its variations.'),
+}).describe('A switched-on sport league with at least one active setup.');
+
+const ContestTypeCatalogSportDtoSchema = z.object({
+  sport: z.enum(Sport).describe('The sport.'),
+  name: z.string().describe('Its display name.'),
+  urlSegment: z.string().describe('Its stored URL segment, the page link\'s `sport` (`?sport=golf`).'),
+  tiles: z.array(ContestTypeCatalogTileDtoSchema).min(1).describe('Its formats, each once, in its leagues\' order, each led by the first league\'s featured setup, with no variations: How to Play\'s tiles for the sport.'),
+  leagues: z.array(ContestTypeCatalogLeagueDtoSchema).min(1).describe('Its switched-on sport leagues with a setup, in the platform order.'),
+}).describe('A sport with at least one switched-on sport league that has an active setup.');
+
+export const ContestTypeCatalogResponseSchema = z.object({
+  sports: z.array(ContestTypeCatalogSportDtoSchema).describe('In the sports\' display order. The pages show it as sent: they group, sort and filter nothing.'),
+}).describe('The contest types pages\' catalog (#3977): How to Play and a league\'s Contest types.');
+export type ContestTypeCatalogResponse = z.infer<typeof ContestTypeCatalogResponseSchema>;
+
 export const ContestConfigTemplateListResponseSchema = z.object({
   templates: z.array(ContestConfigTemplateDtoSchema).describe('In the catalog order: the platform\'s sport league order (by sport, then each league\'s place among its sport\'s, then name), then each league\'s defaults first, then by sort order, name and key. A league\'s formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order.'),
-}).describe('Available seeded contest templates for commissioner create flow.');
+}).describe('Contest templates whole, with their slots and rules: a sport league\'s for the root admin, or Create contest\'s choices for one event.');
 export type ContestConfigTemplateListResponse = z.infer<
   typeof ContestConfigTemplateListResponseSchema
 >;
@@ -533,6 +570,8 @@ const ContestEventGroupDtoSchema = z.object({
 
 export const ContestEventListResponseSchema = z.object({
   groups: z.array(ContestEventGroupDtoSchema).describe('The groups that hold an event, READY first, then COMING_SOON. An event in neither (closed, further off, or offered no setup) is not listed. Empty when the sport league has none. A client shows the groups and their order as given and sorts or filters nothing.'),
+  comingSoonWithinDays: z.number().int().min(1).describe('How soon an event that cannot take a contest yet must start to be listed as COMING_SOON (one rule for every league): what an empty list\'s message names, "or start in the next 4 weeks".'),
+  nextLaterStartDate: z.iso.datetime().nullable().describe('The start of the soonest event of the sport league\'s current Season left off only for being further off than comingSoonWithinDays (a setup will open on it, none does yet): what an empty list names as the next event. Null when there is none. Read with the list: no other read.'),
 }).describe('Create contest\'s event list for one sport league (#3960): the events a contest can be set up on now or soon, each with its contest types.');
 export type ContestEventListResponse = z.infer<typeof ContestEventListResponseSchema>;
 export type ContestEventDto = z.infer<typeof ContestEventDtoSchema>;
@@ -612,6 +651,12 @@ registerSchema('ContestTemplateSlotDto', ContestTemplateSlotDtoSchema);
 registerSchema('ContestConfigTemplateDto', ContestConfigTemplateDtoSchema);
 registerSchema('ContestManagementResponse', ContestManagementResponseSchema);
 registerSchema('ListContestConfigTemplatesQuery', ListContestConfigTemplatesQuerySchema);
+registerSchema('ListContestConfigTemplateChoicesQuery', ListContestConfigTemplateChoicesQuerySchema);
+registerSchema('ContestTypeCatalogSetupDto', ContestTypeCatalogSetupDtoSchema);
+registerSchema('ContestTypeCatalogTileDto', ContestTypeCatalogTileDtoSchema);
+registerSchema('ContestTypeCatalogLeagueDto', ContestTypeCatalogLeagueDtoSchema);
+registerSchema('ContestTypeCatalogSportDto', ContestTypeCatalogSportDtoSchema);
+registerSchema('ContestTypeCatalogResponse', ContestTypeCatalogResponseSchema);
 registerSchema('ContestConfigTemplateListResponse', ContestConfigTemplateListResponseSchema);
 registerSchema('UpdateContestConfigTemplateRequest', UpdateContestConfigTemplateRequestSchema);
 registerSchema('ContestConfigTemplateResponse', ContestConfigTemplateResponseSchema);

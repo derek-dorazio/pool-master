@@ -9,7 +9,7 @@ import { DAY_MS } from './lock-time';
  * How soon an event that cannot take a contest yet must start to be listed as Coming soon (owner,
  * 2026-12-26: "coming soon means 4 weeks or less"). One value for every league.
  */
-const COMING_SOON_WITHIN_DAYS = 28;
+export const COMING_SOON_WITHIN_DAYS = 28;
 
 /**
  * An event's group from the openings of the league's setups on it (`eventOpening`, the event-level
@@ -22,4 +22,13 @@ export function contestEventGroup(openings: readonly ContestOpening[], startDate
   if (openings.includes(ContestOpening.OPEN)) return ContestEventGroup.READY;
   const startsWithin = startDate.getTime() - now.getTime() <= COMING_SOON_WITHIN_DAYS * DAY_MS;
   return openings.includes(ContestOpening.NOT_YET) && startsWithin ? ContestEventGroup.COMING_SOON : null;
+}
+
+/**
+ * Whether an event is left off the list only for being further off (#3977): no setup opens on it
+ * yet, one still waits (NOT_YET), and it starts after `COMING_SOON_WITHIN_DAYS`. Create contest's
+ * empty list names the soonest such event's date.
+ */
+export function isLaterContestEvent(openings: readonly ContestOpening[], startDate: Date, now: Date): boolean {
+  return !openings.includes(ContestOpening.OPEN) && openings.includes(ContestOpening.NOT_YET) && contestEventGroup(openings, startDate, now) === null;
 }

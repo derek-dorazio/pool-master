@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { apiMockResult, bindApiMocks } from '@/test/msw-api';
+import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
@@ -14,7 +14,7 @@ import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
-import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture, withEventOpenings } from '../test/contest-admin-fixtures';
+import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture } from '../test/contest-admin-fixtures';
 
 /** Every sport the API offers, as the sport league list's `sports` answers them. */
 const EVERY_SPORT = Object.values(Sport);
@@ -102,12 +102,11 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getLeaguePlanUsage: getLeaguePlanUsageMock,
   getSportLeague: getSportLeagueMock,
-  listContestConfigTemplates: listContestConfigTemplatesMock,
+  listContestConfigTemplateChoices: listContestConfigTemplatesMock,
   listContestOfferings: listContestOfferingsMock,
   listEventFieldTeams: listEventFieldTeamsMock,
   listEventRounds: listEventRoundsMock,
   listEventSquaresGames: listEventSquaresGamesMock,
-  listEvents: vi.fn(async (options: Record<string, unknown>) => withEventOpenings(apiMockResult(await listEventsMock(options)))),
 });
 
 beforeEach(() => {

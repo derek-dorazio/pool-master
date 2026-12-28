@@ -1595,60 +1595,6 @@ describe('SportEventService — read, update, delete', () => {
     });
   });
 
-  // #1198, #3974 — the admin counts are grouped reads of each event's whole field and count
-  // contests across every league, and no list shows them: neither audience's list runs them.
-  it.each([
-    ['a member', (service: SportEventService) => service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false })],
-    ['a root admin', (service: SportEventService) => service.listOfferableEvents(Sport.GOLF, { isRootAdmin: true })],
-  ])('lists events for %s with only the field and tier counts, never running the admin counts', async (_audience, list) => {
-    const { store, service, sportEvents } = setup();
-    const event = store.addEvent();
-    store.contestsByEvent.set(event.id, 2);
-    store.addToField(event.id, 'participant-x');
-    const adminCounts = [
-      jest.spyOn(sportEvents, 'countUntieredActiveParticipants'),
-      jest.spyOn(sportEvents, 'countUnpricedActiveParticipants'),
-      jest.spyOn(sportEvents, 'findEmptyTierNumbers'),
-      jest.spyOn(sportEvents, 'countContests'),
-    ];
-
-    const [summary] = await list(service);
-
-    expect(summary).toMatchObject({ participantCount: 1, tierCount: 0, adminCounts: null });
-    for (const count of adminCounts) {
-      expect(count).not.toHaveBeenCalled();
-    }
-  });
-
-  it('lists a sport\'s events a contest can be made on, leaving a finished one out: the API decides which', async () => {
-    const { store, service } = setup();
-    const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
-    store.addEvent({ status: SportEventStatus.COMPLETED });
-
-    const listed = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false });
-
-    expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
-  });
-
-  it('gives a member a sport\'s offerable events of sport leagues switched on, and a root admin switched-off leagues\' too, a draft to neither', async () => {
-    const { store, service } = setup();
-    const sportId = store.sports[0]?.id ?? 'sport-golf';
-    const on = store.addSportLeague(sportId, 'Tour On');
-    const off = store.addSportLeague(sportId, 'Tour Off');
-    off.isActive = false;
-    const offered = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: on.id });
-    const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: on.id });
-    const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
-
-    const forMember = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false });
-    const forRootAdmin = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: true });
-
-    expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
-    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, switchedOff.id].sort());
-    expect(forRootAdmin.map(({ event }) => event.id)).not.toContain(draft.id);
-  });
-
   it('reads one event with no counts at all, and 404s a draft for a released-only read or an unknown id', async () => {
     const { store, service, sportEvents } = setup();
     const draft = store.addEvent({ status: SportEventStatus.DRAFT });
@@ -1836,13 +1782,10 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
 });
 
 describe('event read handlers count admin numbers for a root admin only (#1198)', () => {
-  type ListEventsRequest = Parameters<ReturnType<typeof createEventHandlers>['listEvents']>[0];
   type GetEventRequest = Parameters<ReturnType<typeof createEventHandlers>['getEvent']>[0];
 
   const MEMBER = { userId: 'member-1', email: 'member-1@unit.test', isRootAdmin: false, sessionId: null };
   const ROOT_ADMIN = { userId: 'admin-1', email: 'admin-1@unit.test', isRootAdmin: true, sessionId: null };
-  const log = fakeLogger();
-
   function setupHandlers() {
     const context = setup();
     const listBracket = mockFn<SportEventBracketService['listBracket']>(async () => []);
@@ -1876,7 +1819,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         placeEntries: stubInstance(FieldRowPlaceEntry, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
-      eventOverviews: stubInstance(SportLeaguePageService, { listUpcomingEvents: () => Promise.resolve([]) }),
+      eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
@@ -1889,44 +1832,6 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };
   }
-
-  it('gives a member\'s event list no admin counts, without counting contests across leagues', async () => {
-    const { store, handlers, countContests } = setupHandlers();
-    const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.contestsByEvent.set(event.id, 3);
-
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sport: Sport.GOLF }, authUser: MEMBER, log, contextLogger: log }));
-
-    expect(response.events.map((item) => ({ id: item.id, counted: 'adminCounts' in item }))).toEqual([{ id: event.id, counted: false }]);
-    expect(countContests).not.toHaveBeenCalled();
-  });
-
-  // #3974 — no list shows the counts, so a root admin's list counts nothing either.
-  it('gives a root admin\'s event list no admin counts, without counting contests across leagues', async () => {
-    const { store, handlers, countContests } = setupHandlers();
-    const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.contestsByEvent.set(event.id, 3);
-
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sport: Sport.GOLF }, authUser: ROOT_ADMIN, log, contextLogger: log }));
-
-    expect(response.events.map((item) => ({ id: item.id, counted: 'adminCounts' in item }))).toEqual([{ id: event.id, counted: false }]);
-    expect(countContests).not.toHaveBeenCalled();
-  });
-
-  it('answers a sport\'s list with only events a contest can be made on, so contest setup sends the sport alone', async () => {
-    const { store, handlers } = setupHandlers();
-    const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.addEvent({ status: SportEventStatus.COMPLETED });
-
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({
-      query: { sport: Sport.GOLF },
-      authUser: MEMBER,
-      log,
-      contextLogger: log,
-    }));
-
-    expect(response.events.map((event) => event.id)).toEqual([scheduled.id]);
-  });
 
   it('gives a member one event with null admin counts, and a root admin the same event with them', async () => {
     const { store, handlers } = setupHandlers();

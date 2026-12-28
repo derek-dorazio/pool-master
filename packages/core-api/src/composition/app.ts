@@ -182,8 +182,8 @@ import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
-import type { ContestEventListing } from '../modules/contest-management/event-list';
-import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
+import type { ContestEventList } from '../modules/contest-management/event-list';
+import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
@@ -1145,7 +1145,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     tiers,
     contestOpened: contestNotices,
     // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
-    eventLists: new ReadCache<ContestEventListing[]>(publicReadTtlMs),
+    eventLists: new ReadCache<ContestEventList>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1187,7 +1187,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,
-    contestConfigTemplateListCache: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs),
+    contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), catalog: new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs) },
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, leaguePollSizes, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.

@@ -2,10 +2,10 @@ import { sportPlay } from '../../support/sport-play';
 import { namedAt } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
-import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
+import { SportLeagueService, type SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
   fakeParticipantRepo,
   fakeSportEventRepo,
@@ -1045,50 +1045,5 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
 
     await expect(service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'EVENT_HAS_CONTESTS', statusCode: 409 });
     expect(deps.sportEvents.deleteTestSlot).not.toHaveBeenCalled();
-  });
-});
-
-describe('sportContestTypesOf', () => {
-  function summary(overrides: Partial<SportLeagueSummary>): SportLeagueSummary {
-    return {
-      ...sportLeague(),
-      sport: Sport.FOOTBALL,
-      sportUrlSegment: 'football',
-      sportDisplayOrder: 1,
-      participantCount: 0,
-      sportEventCount: 0,
-      contestTypes: [],
-      ...overrides,
-    };
-  }
-
-  it('gives each sport its active leagues\' contest types in the order the leagues come, each league\'s in its own order, each type once', () => {
-    const offers = sportContestTypesOf([
-      summary({ id: 'nfl', name: 'NFL', displayOrder: 10, contestTypes: [ContestType.TIERED, ContestType.SQUARES] }),
-      summary({ id: 'cfp', name: 'NCAA Men\'s Football', displayOrder: 20, contestTypes: [ContestType.BRACKET, ContestType.TIERED] }),
-      summary({ id: 'xfl', name: 'XFL', displayOrder: null, contestTypes: [ContestType.PICK_EM, ContestType.SURVIVOR] }),
-      summary({ id: 'arena', name: 'Arena League', displayOrder: null, contestTypes: [ContestType.RANDOM_DRAW] }),
-    ]);
-
-    expect(offers).toEqual([{
-      sport: Sport.FOOTBALL,
-      contestTypes: [ContestType.TIERED, ContestType.SQUARES, ContestType.BRACKET, ContestType.PICK_EM, ContestType.SURVIVOR, ContestType.RANDOM_DRAW],
-      isOffered: true,
-    }]);
-  });
-
-  it('lists the sports in the order their leagues come, and leaves a switched-off league\'s types out, a sport whose every league is off offering none and not on offer', () => {
-    const offers = sportContestTypesOf([
-      summary({ id: 'nfl', name: 'NFL', contestTypes: [ContestType.TIERED, ContestType.PICK_EM] }),
-      summary({ id: 'xfl', name: 'XFL', isActive: false, contestTypes: [ContestType.SQUARES] }),
-      summary({ id: 'pga', sport: Sport.GOLF, sportDisplayOrder: 5, name: 'PGA TOUR', contestTypes: [ContestType.TIERED] }),
-      summary({ id: 'uci', sport: Sport.CYCLING, sportDisplayOrder: 9, name: 'UCI WorldTour', isActive: false, contestTypes: [ContestType.TIERED] }),
-    ]);
-
-    expect(offers).toEqual([
-      { sport: Sport.FOOTBALL, contestTypes: [ContestType.TIERED, ContestType.PICK_EM], isOffered: true },
-      { sport: Sport.GOLF, contestTypes: [ContestType.TIERED], isOffered: true },
-      { sport: Sport.CYCLING, contestTypes: [], isOffered: false },
-    ]);
   });
 });

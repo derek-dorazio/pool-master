@@ -21,6 +21,7 @@ import {
 import {
   BracketLeaderboardResponseSchema,
   ContestConfigTemplateListResponseSchema,
+  ContestTypeCatalogResponseSchema,
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
   ContestExpansionResponseSchema,
@@ -990,29 +991,31 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
   it("GET Create contest's template choices for an event's slot definitions: the same statements for 2 templates as for 20 (#2984)", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/contest-config-templates/',
+      route: 'GET /api/v1/contest-config-templates/choices',
       seed: (templates) => seedOfferings({ templates, events: 1 }),
-      call: ({ sportLeagueId, slotDefinitionIds, commissioner }) => get(`/api/v1/contest-config-templates/?sportLeagueId=${sportLeagueId}&${slotDefinitionIds.map((id) => `slotDefinitionIds=${id}`).join('&')}`, commissioner),
+      call: ({ sportLeagueId, slotDefinitionIds, commissioner }) => get(`/api/v1/contest-config-templates/choices?sportLeagueId=${sportLeagueId}&${slotDefinitionIds.map((id) => `slotDefinitionIds=${id}`).join('&')}`, commissioner),
       rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.length,
     });
   });
 
-  it('GET every active contest template: the same statements for 2 templates as for 20 (#2984)', async () => {
+  it('GET the contest types catalog: the same statements for 2 setups as for 20 (#3977)', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/contest-config-templates/',
+      route: 'GET /api/v1/contest-config-templates/catalog',
       seed: async (templates) => {
         const seeded = await seedTemplates(templates);
-        // The list is kept by its query (#1181), and every run asks the same one: a template save
-        // clears it, so each run reads the templates afresh.
+        // The catalog is kept for everyone (#1181): a template save clears it, so each run reads
+        // the setups afresh.
         const admin = await createTestUser({ isRootAdmin: true });
         const saved = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: seeded.sportLeagueId }, select: { id: true, description: true } });
         const save = await getApp().inject({ method: 'PUT', url: `/api/v1/contest-config-templates/${saved.id}`, headers: admin.headers, payload: { description: saved.description } });
         expect(save.statusCode).toBe(200);
         return seeded;
       },
-      call: ({ viewer }) => get('/api/v1/contest-config-templates/?active=true', viewer),
-      // Every league's active templates, the seeded ones among them: each seed adds its own league's.
-      rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.filter((template) => template.templateKey.startsWith(SCALING_TEMPLATE_KEY)).length,
+      call: ({ viewer }) => get('/api/v1/contest-config-templates/catalog', viewer),
+      // Every switched-on league's setups, the seeded ones among them: each seed adds its own league's.
+      rowsShown: (response) => okBody(response, ContestTypeCatalogResponseSchema).sports
+        .flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured, ...tile.variations])))
+        .filter((setup) => setup.templateKey.startsWith(SCALING_TEMPLATE_KEY)).length,
     });
   });
 
