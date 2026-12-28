@@ -467,6 +467,17 @@ export interface SportEventRoundMatchGameSide {
 }
 
 /**
+ * One Game as it is scheduled, with the match it is a Game of as its shape (#4052): what a read of
+ * the Games a row names answers when no score is asked. The match's other Games are not read.
+ *
+ * Don't use for: a Game's score (`GameResult`); a whole match's Games (`SportEventRoundMatchSchedule`).
+ */
+export interface NamedScheduledGame {
+  match: SportEventRoundMatchStructure;
+  game: SportEventRoundMatchScheduledGame;
+}
+
+/**
  * One game of a match with its result (#2046): the scheduled Game and the provider's score of
  * that game alone, as each side's result.
  */

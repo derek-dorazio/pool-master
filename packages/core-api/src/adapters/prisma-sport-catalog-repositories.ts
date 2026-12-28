@@ -20,7 +20,6 @@ import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
 import { createFieldRows, createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from './sport-event-participant-status';
 import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, readSeasonDateWindow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
-  EventFieldKey,
   PriceAssignment,
   SportEventCreate,
   SportEventParticipantCreate,
@@ -1116,18 +1115,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
       return moved;
     };
     return forgettingReads(ReadMemoKey.sportEvent, () => (jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma)));
-  }
-
-  async findFieldKey(sportEventId: string): Promise<EventFieldKey | null> {
-    // One statement (relation join): the event's two versions and its field's participants' own.
-    const row = await this.prisma.sportEvent.findUnique({
-      relationLoadStrategy: 'join',
-      where: { id: sportEventId },
-      select: { resultsVersion: true, fieldVersion: true, sportEventParticipants: { select: { participant: { select: { version: true } } } } },
-    });
-    if (row === null) return null;
-    const participantVersions = row.sportEventParticipants.reduce((total, entry) => total + entry.participant.version, 0);
-    return { resultsVersion: row.resultsVersion, fieldVersion: row.fieldVersion, participantVersions };
   }
 
   async markFieldChanged(ids: readonly string[]): Promise<void> {

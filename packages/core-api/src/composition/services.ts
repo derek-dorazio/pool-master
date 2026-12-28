@@ -60,7 +60,7 @@ import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
 import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
-import { createEventGamesReader } from '../modules/events/wiring';
+import { createEventGamesReader, createGameResultsReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
 export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
@@ -83,7 +83,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -96,6 +96,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
     eventGames: createEventGamesReader(adapters),
+    gameResults: createGameResultsReader(adapters),
     slotStandings: adapters.contestEntrySlotStandings,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
@@ -105,7 +106,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
   });
 }
 
-export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
+export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'sportEvents' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
   return new SquaresService({
     ...deps,
     contests: adapters.contests,
@@ -114,7 +115,7 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
     memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
     sportEvents: adapters.sportEvents,
-    matches: adapters.sportEventRoundMatches,
+    gameResults: createGameResultsReader(adapters),
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     squares: adapters.squares,
@@ -338,7 +339,7 @@ export function buildProviderDocumentScopes(adapters: ModulePorts): ProviderDocu
 export function buildAdminOverrideOffers(adapters: ModulePorts, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
+    facts: storedFactReads(createAdminOverrideFactReads({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
     years: adapters.championshipYears,
     startGames: adapters.upcomingStarts,
     slots: adapters.sportLeagueSeasons,

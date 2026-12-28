@@ -4,14 +4,12 @@ import {
   formatClaimedCount,
   formatGridTaken,
   formatSquaresGameTeams,
-  squaresBoardGame,
   squaresMomentRows,
   squaresMomentTag,
   squaresPositions,
   squaresPeriodNames,
   winningPeriodsByPlace,
 } from './squares-board';
-import { squaresGameFixture } from './test/squares-fixtures';
 
 describe('squares board helpers', () => {
   it('tags a quarters game\'s winning boxes Q1, Q2, Q3 and Final, a halves game\'s H1 and Final, and a hockey game\'s P1, P2 and Final', () => {
@@ -61,23 +59,16 @@ describe('squares board helpers', () => {
 
   it('names a game away team first, "vs" at a neutral site, and a side still to be decided as such', () => {
     const names = new Map([['field-chiefs', 'Chiefs']]);
-    expect(formatSquaresGameTeams(squaresGameFixture(), names)).toBe('Chiefs vs To be decided');
-    expect(formatSquaresGameTeams(squaresGameFixture({ isNeutralSite: false }), names)).toBe('Chiefs @ To be decided');
+    const choice = (away: 'AWAY' | 'NONE', home: 'HOME' | 'NONE') => ({ sides: [
+      { sideNumber: 1, sportEventParticipantId: 'field-chiefs', homeAway: away },
+      { sideNumber: 2, sportEventParticipantId: 'field-eagles', homeAway: home },
+    ] });
+    expect(formatSquaresGameTeams(choice('NONE', 'NONE'), names)).toBe('Chiefs vs To be decided');
+    expect(formatSquaresGameTeams(choice('AWAY', 'HOME'), names)).toBe('Chiefs @ To be decided');
   });
 
   it('names each period of the score table by its short name, first to last', () => {
     expect(squaresPeriodNames({ unit: 'QUARTER', count: 4 })).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     expect(squaresPeriodNames({ unit: 'HALF', count: 2 })).toEqual(['H1', 'H2']);
-  });
-
-  it('finds the board\'s Game in its match by the id the board names, not by its place in the series', () => {
-    const match = squaresGameFixture();
-    const gameOne = match.games[0];
-    const gameThree = { ...gameOne, id: 'game-1-g3', gameNumber: 3, status: 'COMPLETED' as const, isFinal: true };
-    const series = { ...match, games: [gameOne, gameThree] };
-
-    expect(squaresBoardGame({ game: series, sportEventRoundMatchGameId: 'game-1-g3' })).toBe(gameThree);
-    expect(squaresBoardGame({ game: series, sportEventRoundMatchGameId: 'game-1-g1' })).toBe(gameOne);
-    expect(squaresBoardGame({ game: series, sportEventRoundMatchGameId: 'another-game' })).toBeUndefined();
   });
 });

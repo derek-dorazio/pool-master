@@ -2,14 +2,13 @@ import { PeriodUnit, assertNever } from '@poolmaster/contract';
 import { displayString, type DisplayForm } from '@poolmaster/contract/display-strings';
 import type {
   SlotPeriodsDto,
-  SportEventRoundMatchDto,
-  SportEventRoundMatchGameDto,
   EventFieldTeamDto,
   SquaresBoardResponse,
   SquaresBoxDto,
+  SquaresGameChoicesResponse,
   SquaresWinnerDto,
 } from '@/lib/api';
-import { billedSides } from '@/lib/match-sides';
+import { billedPickSides } from '@/lib/match-sides';
 
 /** The grid's positions, top to bottom and left to right, for a grid of the API's size. */
 export function squaresPositions(gridSize: number): number[] {
@@ -107,19 +106,14 @@ function sideName(participantId: string | null, namesById: ReadonlyMap<string, s
 }
 
 /** "Chiefs @ Eagles", or "vs" at a neutral site: how a game is named in the picker. */
-export function formatSquaresGameTeams(game: SportEventRoundMatchDto, namesById: ReadonlyMap<string, string>) {
-  const { first, second, isNeutralSite } = billedSides(game);
+export function formatSquaresGameTeams(game: Pick<SquaresGameChoicesResponse['games'][number], 'sides'>, namesById: ReadonlyMap<string, string>) {
+  const { first, second, isNeutralSite } = billedPickSides(game);
   return `${sideName(first?.sportEventParticipantId ?? null, namesById)} ${isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAtShort')} ${sideName(second?.sportEventParticipantId ?? null, namesById)}`;
 }
 
 /** The field's team names by field row. */
 export function teamNamesById(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
   return new Map(field.map((row) => [row.id, row.participant.name]));
-}
-
-/** The Game the board is played on: its match's Game the board names by id (#2019). */
-export function squaresBoardGame(board: Pick<SquaresBoardResponse, 'game' | 'sportEventRoundMatchGameId'>): SportEventRoundMatchGameDto | undefined {
-  return board.game.games.find((game) => game.id === board.sportEventRoundMatchGameId);
 }
 
 /** Each period's short name, first to last, for the score-by-period table's heads: Q1 to Q4, H1 and H2, or P1 to P3. */

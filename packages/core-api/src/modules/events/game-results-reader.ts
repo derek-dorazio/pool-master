@@ -1,6 +1,6 @@
 /**
  * A Game's score as the rest of the app asks about it (#3964, #4052): the results of one slot of
- * one event, or of the one Game a row names. The scores are facts of the event, so this reader
+ * one event, of the Games a row names, or of the one match an edit changed. The scores are facts of the event, so this reader
  * owns the questions about them, beside the event games reader, which answers everything about the
  * games that needs no score.
  *
@@ -31,11 +31,41 @@ export interface LeaderboardResultsReads {
 export interface GameResultsReads extends LeaderboardResultsReads {
   /**
    * The named Game's result with its match's shape; null when there is no such Game. The id comes
-   * from the caller's own row. Called by settlement of a squares contest, whose row names its Game.
+   * from the caller's own row, or its route. Called by a squares contest's board and settlement,
+   * whose row names its Game, and by a root admin's entry of a side's line.
    *
    * Don't use for: a Game found by walking an event; a Game's lock (`EventGamesReads.gameLocks`).
    */
   gameResult(gameId: string): Promise<GameResult | null>;
+  /**
+   * `gameResult` for the Games several rows name, in id order; an id with no Game leaves nothing. One
+   * statement however many ids. Called by the overrides of a side's score or period scores, whose
+   * rows name their Games (#4052).
+   *
+   * Don't use for: ids gathered by walking an event; a kickoff or a status (`EventGamesReads.scheduledGames`).
+   */
+  gameResults(gameIds: readonly string[]): Promise<GameResult[]>;
+  /**
+   * One match with every Game of it and their results; a match that is gone is an error, since the
+   * caller holds its id. Called by a root admin's edits, whose answer is the one match changed (#4052).
+   *
+   * Don't use for: one Game (use `gameResult`); an event's or a slot's matches.
+   */
+  matchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults>;
+  /**
+   * One event's matches with their results. Called by the event's games route (`getEventBracket`).
+   *
+   * Don't use for: a slot (use `slotResults`), a Game or a match (use `gameResult`, `matchResults`),
+   * or any question that reads no score (the event games reader).
+   */
+  eventResults(sportEventId: string): Promise<SportEventRoundMatchResults[]>;
+  /**
+   * Whether any Game of one round holds a period score, so the round has begun though its games'
+   * statuses may not say so yet. Called by the bracket service before it places a reseeded round (#4052).
+   *
+   * Don't use for: a round's results; whether a round is final (its matches' shape says it).
+   */
+  roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean>;
   /**
    * `slotResults` for one fan-out over many contests' leaderboards (#1315): the slots asked for
    * together are read in one statement, each asker given its own. Build one for a fan-out and let
@@ -47,7 +77,7 @@ export interface GameResultsReads extends LeaderboardResultsReads {
 }
 
 export interface GameResultsReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findResultsByGameIds'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findMatchResults' | 'findResultsBySportEvent' | 'roundHoldsPeriodScore'>;
   /** The one statement over several slots, for `batchedForLeaderboards` alone. */
   slotsBatch: SlotResultsBatchRepository;
 }
@@ -61,6 +91,24 @@ export class GameResultsReader implements GameResultsReads {
 
   async gameResult(gameId: string): Promise<GameResult | null> {
     return atMostOne(await this.deps.matches.findResultsByGameIds([gameId]), 'a named Game') ?? null;
+  }
+
+  async gameResults(gameIds: readonly string[]): Promise<GameResult[]> {
+    return this.deps.matches.findResultsByGameIds(gameIds);
+  }
+
+  async matchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults> {
+    const match = await this.deps.matches.findMatchResults(sportEventRoundMatchId);
+    if (match === null) throw new Error(`Match ${sportEventRoundMatchId} was not found.`);
+    return match;
+  }
+
+  async eventResults(sportEventId: string): Promise<SportEventRoundMatchResults[]> {
+    return this.deps.matches.findResultsBySportEvent(sportEventId);
+  }
+
+  async roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean> {
+    return this.deps.matches.roundHoldsPeriodScore(sportEventId, roundNumber);
   }
 
   batchedForLeaderboards(): LeaderboardResultsReads {

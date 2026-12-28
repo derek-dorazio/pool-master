@@ -528,14 +528,18 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
         return { last: expectDefined(gameIds.at(-1)), callOff };
       },
       call: ({ last, callOff }) => callOff(last),
-      rowsShown: (response) => response.json<EnterGameStatusResponse>().matches.filter((match) => match.status === MatchStatus.CANCELLED).length,
+      // The answer is the one match called off: the week's last, whose number is how many games the week has.
+      rowsShown: (response) => {
+        const { match } = response.json<EnterGameStatusResponse>();
+        return match.status === MatchStatus.CANCELLED ? match.matchNumber : 0;
+      },
     });
   });
 
   // The three levels a call-off reaches, each pinned per table (#3830). These count SQL statements,
   // a relation load being one of its own, while the route's queryCeiling counts Prisma operations
   // (one per repository call, its relation loads included): different units, so the totals here
-  // (85, 99, 121) and the ceiling (34) are not meant to match, and neither is "fixed" to the other.
+  // (85, 99, 121) and the ceiling (36) are not meant to match, and neither is "fixed" to the other.
   it('sends a fixed set of statements per table at each level a synced week\'s call-off reaches: only its Game; the slot and its competition starting; the slot, the week and the competition ending', async () => {
     const { week, gameIds, callOff } = await callOffWeek(3);
     const measure = (gameId: string | undefined) => holdingBackgroundJobs(() => recordStatements(() => callOff(expectDefined(gameId))));

@@ -15,7 +15,7 @@ import {
   ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
-import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventBracketResponseSchema, SportEventRoundMatchResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -171,8 +171,8 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const cancelled = await cancelGame(4);
     expect([cancelled.error, cancelled.response?.status]).toEqual([undefined, 200]);
     const statusOf = (matches: readonly { matchNumber: number; status: string }[]) => matches.map((game) => [game.matchNumber, game.status]);
-    expect(statusOf(expectMatchesSchema(SportEventBracketResponseSchema, cancelled.data).matches.map(withHomeAwayRead)))
-      .toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED], [3, MatchStatus.SCHEDULED], [4, MatchStatus.CANCELLED]]);
+    // The answer is the one match changed; the week's others stand as they were, read below.
+    expect(statusOf([expectMatchesSchema(SportEventRoundMatchResponseSchema, cancelled.data).match])).toEqual([[4, MatchStatus.CANCELLED]]);
     // Called off again, it is refused as the status the game holds, as on any event (#3870).
     expectFunctionalError(await cancelGame(4), { status: 409, code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
     expect(statusOf((await bracketOf()).map(withHomeAwayRead)))

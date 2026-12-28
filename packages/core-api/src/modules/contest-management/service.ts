@@ -83,7 +83,6 @@ import type {
   OneEventContestType,
   CoverableSeasonSlot,
   SportLeagueSeasonSlot,
-  SquaresGameChoice,
   ContestTiebreaker,
   ContestRulesInput,
   RunningContestShape,
@@ -250,8 +249,8 @@ export interface ContestCreateSportEventReader {
    * (`findMatchStructures`); a check asked alone, which reads them itself.
    */
   findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
-  /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
-  findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
+  /** The Season slot of the Game a squares contest names, or null when none can be played on it at `now` (the event games reader's `squaresGameSlot`, #2050, #4064). */
+  findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
   /**
    * When a contest with this cutoff closes on each event, in the order given (#721): at its start,
    * or at its squares game's kickoff. One read of the events' games however many (#3738), and none
@@ -645,11 +644,7 @@ export class ContestManagementService {
       this.logger.debug({ contestId, status: contest.status, contestType: contest.contestType }, 'contest management list starts: coverage cannot change');
       return [];
     }
-    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
-    if (!configuration) {
-      this.logger.error({ contestId }, 'contest management found a contest with no configuration');
-      throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
-    }
+    const configuration = await this.configurationOf(contestId);
     const template = await this.templateOf(contestId, configuration);
     const now = this.now();
     const [running, coverable] = await Promise.all([
@@ -880,11 +875,11 @@ export class ContestManagementService {
   }
 
   /**
-   * The contest's configuration. A contest is created with its configuration in one transaction
+   * The contest's whole configuration, for the edit page, an edit, opening or a coverage change. A contest is created with its configuration in one transaction
    * (#2626), so a contest without one is a broken invariant, answered as an internal error.
    */
   private async configurationOf(contestId: string): Promise<ContestConfiguration> {
-    const configuration = await this.contestConfigurationRepo.findByContest(contestId);
+    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
     if (!configuration) {
       this.logger.error({ contestId }, 'contest management found a contest with no configuration');
       throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
@@ -1355,7 +1350,7 @@ export class ContestManagementService {
   /** Refuses a squares game the contest cannot be played on; answers the Season slot of its game, or undefined for a contest that is not squares. */
   /**
    * A squares contest's Game (#711, #2050): required, and one of its event's squares Game choices
-   * (`squaresGameChoices`), the rule Create contest lists them by. Answers the Season slot the
+   * (`squaresGameSlot`), the rule Create contest lists them by. Answers the Season slot the
    * Game is played in, which the contest's coverage starts at, so the Game is in a covered slot.
    */
   private async assertSquaresGame(input: CreateContestRequest, sportEvents: readonly ContestCreateSportEventState[]): Promise<string | undefined> {
@@ -1371,17 +1366,15 @@ export class ContestManagementService {
       this.logger.warn({ sportEventIds: input.sportEventIds }, 'contest management create refused a squares contest without its game');
       throw new ContestManagementError('Choose the game the squares contest is played on.', CONTEST_SQUARES_GAME_REQUIRED);
     }
-    const now = this.now();
-    const choices = (await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findSquaresGameChoices(sportEvent.id, now)))).flat();
-    const choice = choices.find(({ game }) => game.id === gameId);
-    if (choice === undefined) {
-      this.logger.warn({ sportEventIds: input.sportEventIds, sportEventRoundMatchGameId: gameId, choiceCount: choices.length }, 'contest management create refused a squares game that is not one of the event\'s squares game choices');
+    const seasonSlotId = await this.sportEventReader.findSquaresGameSlot(sportEvents.map((sportEvent) => sportEvent.id), gameId, this.now());
+    if (seasonSlotId === null) {
+      this.logger.warn({ sportEventIds: input.sportEventIds, sportEventRoundMatchGameId: gameId }, 'contest management create refused a squares game that is not one of the event\'s squares game choices');
       throw new ContestManagementError(
         'A squares contest can\'t be played on that game: choose one of the event\'s games still to kick off.',
         CONTEST_SQUARES_GAME_INVALID,
       );
     }
-    return choice.match.slot.seasonSlotId;
+    return seasonSlotId;
   }
 
 

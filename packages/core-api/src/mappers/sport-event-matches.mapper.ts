@@ -13,6 +13,7 @@ import {
   shootoutScoreOf,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
+  type SportEventRoundMatchStructure,
   type SportEventRoundSlot,
   type SquaresGameChoice,
   homeAwayOf,
@@ -56,7 +57,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchResults)
 }
 
 /** One Game of a match, each side's period scores as running totals (a shoot-out is never a period there). */
-function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatchResults, 'scheduledDate'>): SportEventRoundMatchGameDto {
+export function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatchStructure, 'scheduledDate'>): SportEventRoundMatchGameDto {
   const periods = runningPeriodScores(game);
   return {
     id: game.id,
@@ -80,14 +81,15 @@ export function mapRoundSlotToDto({ seasonSlotId, name, slotKind, weekNumber, pe
   return { seasonSlotId, name, slotKind, weekNumber, periods: periods === null ? null : { unit: periods.unit, count: periods.count } };
 }
 
-/** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`) and match; the first is the default. */
+/** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`), its round and who plays where; the first is the default. */
 export function toSquaresGameChoicesResponse(choices: readonly SquaresGameChoice[]): SquaresGameChoicesResponse {
   return {
     games: choices.map(({ game, match }) => ({
       sportEventRoundMatchGameId: game.id,
       gameNumber: game.gameNumber,
       scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-      match: mapSportEventRoundMatchToDto(match),
+      roundNumber: match.roundNumber,
+      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
     })),
     defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,
   };

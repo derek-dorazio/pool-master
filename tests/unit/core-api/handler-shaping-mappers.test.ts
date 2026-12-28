@@ -3,11 +3,11 @@
  * now comes from a mapper, and these say what each mapper sends.
  */
 import { expect } from '@jest/globals';
-import { MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { errorResponses } from '../../../packages/core-api/src/plugins/schema-components';
 import { toSeasonSeatChanges } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 import { toLeagueOpenContestsDtos } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
-import { mapSportEventRoundMatchToDto, toRoundMatchupsResponse, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
+import { toRoundMatchupsResponse, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toRoundSchedules, toTiersReplacePreviewResponse } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch } from '../../support/match-sides';
@@ -24,15 +24,16 @@ function seriesMatch(): SportEventRoundMatchResults {
 }
 
 describe('toSquaresGameChoicesResponse', () => {
-  it('sends each Game with its kickoff, Game 1 at its match\'s date and a later Game at its own, and makes the first Game the default', () => {
+  it('sends each Game with its round, who plays where in that Game and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, and makes the first Game the default', () => {
     const match = seriesMatch();
     const gameOne = expectDefined(match.games[0]);
-    const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START };
+    const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START, sides: gameOne.sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) };
+    const sides = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: sportEventParticipantId === 'home' ? HomeAway.HOME : HomeAway.AWAY }));
 
     expect(toSquaresGameChoicesResponse([{ game: gameOne, match }, { game: gameTwo, match }])).toEqual({
       games: [
-        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), match: mapSportEventRoundMatchToDto(match) },
-        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), match: mapSportEventRoundMatchToDto(match) },
+        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, sides },
+        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, sides: sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) },
       ],
       defaultSportEventRoundMatchGameId: gameOne.id,
     });

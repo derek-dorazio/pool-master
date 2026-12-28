@@ -366,8 +366,9 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_config_templates', 1],
       // The configuration with its rules, each shape's settings, its scoring, each definition's
       // settings and its tiebreaker: one joined statement (#2120, #2018, #2544), where the
-      // separate loads took 13, one per table.
-      ['SELECT contest_configurations', 1],
+      // separate loads took 13, one per table. The second is what the "contest opened" email's
+      // summary words, its own read of its own part (#3987), never the whole again.
+      ['SELECT contest_configurations', 2],
       ['SELECT contest_draws', 2],
       ['SELECT contest_entries', 1], // which teams yet to enter have started an entry, read with the teams (#3437)
       ['SELECT contest_season_slots', 2], // the contest's covered Season slots, which give its events (#2014)

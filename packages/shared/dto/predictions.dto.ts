@@ -49,12 +49,11 @@ const GamePickFedSeatDtoSchema = z.object({
   candidates: z.array(GamePickTeamDtoSchema).describe('The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".'),
 }).describe('A bracket seat a play-in feeds (10h.2f.2), picked as the seat: its seed and the teams that may come through it.');
 
-/** A game's side as a week's games show it (#3140): where it plays, its team, and its result. */
+/** A game's side as a week's games show it (#3140): where it plays, its team, and how it came out. A pick screen shows no score, so none is sent (#4064). */
 const WeekGameSideDtoSchema = z.object({
   sideNumber: z.number().int().min(1).max(2).describe('The side\'s fixed place in the game: 1 or 2.'),
   homeAway: z.enum(HomeAway).describe('Where the side plays the game\'s game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says).'),
   team: GamePickTeamDtoSchema.nullable().describe('The team really playing on this side; null until it is decided.'),
-  score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one.'),
   outcome: z.enum(MatchSideOutcome).describe('How the side came out of the game (#3140): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level.'),
 }).describe('One side of a game as a week\'s games show it.');
 
@@ -77,7 +76,7 @@ export const GamePickDtoSchema = z.object({
   sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the picked team or seat is on (#2016): its side in the game\'s `sides`, by the entry\'s own predicted teams in a bracket. Null only while the team picked is on neither side as the entry\'s picks now stand.'),
   confidence: z.number().int().nullable().describe('The pick\'s confidence value; null in a straight-up pool, in a bracket, or until given.'),
   pickedAt: z.iso.datetime(),
-  outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.'),
+  outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING. In a settled week it is what the settlement saved, which a corrected score changes only once the week is settled again; null there on a week that was not submitted.'),
   points: z.number().int().nullable().describe('What the pick earned when CORRECT: in a bracket its round\'s value plus any upset bonus, in a pick\'em pool 1 point straight up or its confidence value. 0 when BUSTED or PUSH, null while PENDING or not scored.'),
   survivorOutcome: z.enum(SurvivorWeekOutcome).nullable().describe('In a survivor pool, the pick\'s week as the entry\'s season decides it (#1992): SURVIVED when its team won or its game was cancelled; after a loss or a tie, LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last; PENDING while the game is unplayed. Null in the other pools, before the week starts, and for a week after the entry went out.'),
 }).describe('An entry\'s pick on one game.');
@@ -152,8 +151,8 @@ export const GamePicksResponseSchema = z.object({
   tiebreakerMatchId: z.uuid().nullable().describe('The game whose total points the tiebreaker guesses: a bracket\'s final, a pick\'em week\'s last game by kickoff. Null while there is none.'),
   tiebreakerValue: z.number().int().nullable().describe('The entry\'s tiebreaker for the event, the tiebreaker game\'s total points. Null when not given, and on another team\'s entry until that game\'s picks are revealed.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.'),
-  points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick. Null on another team\'s entry until all its picks are revealed.'),
-  maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is.'),
+  points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick; in a settled week, what the settlement saved. Null on another team\'s entry until all its picks are revealed, and in a settled week the entry did not submit or whose picks earn no points (a survivor pool).'),
+  maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach, which in a settled week is `points`. Null where points is.'),
   games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. They are a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
   voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
@@ -249,12 +248,16 @@ export const PickEmLeaderboardEntryDtoSchema = z.object({
 }).describe('One entry\'s standing in a pick\'em contest.');
 export type PickEmLeaderboardEntryDto = z.infer<typeof PickEmLeaderboardEntryDtoSchema>;
 
+const PickEmBoardGameSideDtoSchema = WeekGameSideDtoSchema.extend({
+  score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one, and in a settled week, whose board shows none.'),
+}).describe('One side of a game on a pick\'em board\'s current week.');
+
 const PickEmBoardGameDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid(),
   kickoff: z.iso.datetime().describe('When the game starts: its scheduled time, else its event\'s start, as on the pick screen.'),
   kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time; false while the event\'s start stands in.'),
   status: z.enum(MatchStatus),
-  sides: z.array(WeekGameSideDtoSchema).describe('The game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
+  sides: z.array(PickEmBoardGameSideDtoSchema).describe('The game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
 }).describe('One game of a pick\'em board\'s current week (#3140), with its teams and result.');
 export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
 

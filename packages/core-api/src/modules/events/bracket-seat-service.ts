@@ -27,14 +27,15 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SportEventParticipantRepository, SportEventRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
 import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
-import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
+import type { EventGamesReads } from './event-games-reader';
+import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, playInLinkSlotIds, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -50,8 +51,8 @@ export interface BracketSeatServiceDeps {
   years: ChampionshipYearFrozenRead;
   seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
-  /** The event's stored bracket, which a play-in link correction re-applies to (10h.2f.2). */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The matches a play-in link comes from and goes to, as their shape: a link correction re-applies to them (10h.2f.2). */
+  eventGames: Pick<EventGamesReads, 'slotShapes'>;
   /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
   fieldWriter: Pick<SportEventParticipantService, 'followSeats'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider'>;
@@ -342,7 +343,7 @@ export class BracketSeatService {
     const advances = event === null || eventSeats === null ? [] : playInAdvancesOf(
       seasonSlotId,
       { isDraft: event.isDraft, seats: eventSeats },
-      await this.deps.matches.findBySportEvent(event.id),
+      await this.deps.eventGames.slotShapes([event.id], playInLinkSlotIds(seasonSlotId, eventSeats, links)),
       changedPlayInMatches(seasonSlotId, data.playInLinks, links),
       links,
     );

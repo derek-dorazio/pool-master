@@ -152,7 +152,7 @@ function harness(options: {
         return Promise.resolve(0);
       },
     },
-    matches: { findBySportEvent: () => Promise.resolve([...(options.matches ?? [])]) },
+    eventGames: { slotShapes: (_eventIds, seasonSlotIds) => Promise.resolve((options.matches ?? []).filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))) },
     field: { findBySportEvent: jest.fn(() => {
       reads.push('field');
       return Promise.resolve((options.field ?? FIELD).map((row) => buildSportEventParticipant({
@@ -606,7 +606,7 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
     slotKind: SlotKind.PLAY_IN,
     slotKinds: new Map([['PI', SlotKind.PLAY_IN], ['SF', SlotKind.SEMIFINAL]]),
   });
-  const match = (id: string, roundNumber: number, matchNumber: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatchResults;
+  const match = (id: string, roundNumber: number, matchNumber: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status, slot: { seasonSlotId: roundNumber === 1 ? 'PI' : 'SF' } }) as SportEventRoundMatchResults;
   const MATCHES = [match('pi-1', 1, 1), match('sf-1', 2, 1), match('sf-2', 2, 2)];
   const winnerToFourSeat: PlayInLinkInput = { matchNumber: 1, outcome: PlayInOutcome.WINNER, toSeatId: FOUR_SEAT, toMatchNumber: null, toSideNumber: null };
   const link: PlayInLink = { slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: FOUR_SEAT } };

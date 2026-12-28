@@ -18,7 +18,6 @@ import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
   PrismaContestEntryRepository,
   PrismaContestRepository,
-  PrismaSportEventRoundMatchRepository,
   PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
@@ -111,14 +110,6 @@ describe('the squares contests played on a Game', () => {
 
     expect((await resettles.findCandidates(seasonSlotId, { contestType: 'SQUARES', status: 'COMPLETED' })).map((candidate) => candidate.contestId)).toEqual([settled.contestId]);
     expect(await resettles.findCandidates(seasonSlotId, { contestType: 'PICK_EM', status: 'COMPLETED' })).toEqual([]);
-  });
-
-  it('reads a Game\'s match by the Game\'s id, and none for an id no Game has', async () => {
-    const fixture = await seedSquaresContest();
-    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
-
-    expect((await matches.findByGameId(fixture.gameOneId))?.id).toBe(fixture.gameId);
-    expect(await matches.findByGameId(randomUUID())).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@
 import { SQUARES_GRID_SIZE } from '@poolmaster/shared/domain';
 import type { SquaresBoardResponse } from '@poolmaster/shared/dto/squares.dto';
 import type { SquaresBoard } from '../modules/selections/squares-service';
-import { mapSportEventRoundMatchToDto } from './sport-event-matches.mapper';
+import { mapMatchGameToDto } from './sport-event-matches.mapper';
 
 export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardResponse {
   return {
@@ -14,8 +14,7 @@ export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardRespons
     maxSquaresPerEntry: board.maxSquaresPerEntry,
     gridSize: SQUARES_GRID_SIZE,
     periods: { unit: board.periods.unit, count: board.periods.count },
-    game: mapSportEventRoundMatchToDto(board.match),
-    sportEventRoundMatchGameId: board.game.id,
+    game: mapMatchGameToDto(board.game, board.match),
     scoreLines: board.scoreLines,
     liveBox: board.liveBox,
     rowTeamName: board.rowTeamName,

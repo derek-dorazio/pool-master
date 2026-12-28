@@ -472,7 +472,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, findings), viaFieldSyncUnit);
       const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z'), championshipYear: 2026 });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
       const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
@@ -867,7 +867,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, findings), viaFieldSyncUnit);
       const golfers = Array.from({ length: count }, (_, index) => `ingestion-${externalId}-${String(index)}`);
       const unranked = rankedFieldDetail(externalId, golfers.map((golfer) => rankedGolfer(golfer)));
       await linkedProviderEvent(prisma, { providerCode: unranked.providerCode, externalId, name: ownEventName(unranked), startDate: unranked.startDate });
@@ -929,7 +929,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, findings), viaFieldSyncUnit);
       const golfer = `ingestion-${externalId}-0`;
       const detail = rankedFieldDetail(externalId, [rankedGolfer(golfer)]);
       await linkedProviderEvent(prisma, { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });
@@ -1011,7 +1011,7 @@ describe('IngestionPersistence', () => {
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
-      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, findings), viaFieldSyncUnit);
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, findings), viaFieldSyncUnit);
       const names = Array.from({ length: golfers }, (_, index) => `ingestion-${externalId}-${String(index)}`);
       const detail = rankedFieldDetail(externalId, names.map((golfer) => rankedGolfer(golfer)));
       await linkedProviderEvent(prisma, { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });
@@ -1055,30 +1055,16 @@ describe('IngestionPersistence', () => {
       await expect(flagged(override.id)).resolves.toBe(1);
     });
 
-    it('moves a participant\'s version only on the sync that changes their facts: the same feed sent again moves no participant\'s version (#3688)', async () => {
-      const { persistence, detail, names, participantIds } = await correctedGolfer('integration-version-twice');
-      const versions = async () => (await getPrisma().sportLeagueParticipant.findMany({ where: { id: { in: participantIds } }, select: { id: true, version: true }, orderBy: { id: 'asc' } })).map((row) => row.version);
-      const renamed = { ...detail, participants: detail.participants.map((each, index) => (index === 0 ? { ...rankedGolfer(names[0]), name: 'Renamed Golfer' } : each)) };
-      await persistLinked(persistence, detail);
-      const first = await versions();
-
-      await persistLinked(persistence, renamed);
-      const afterRename = await versions();
-      await persistLinked(persistence, renamed);
-
-      expect(afterRename.reduce((total, each) => total + each, 0)).toBe(first.reduce((total, each) => total + each, 0) + 1);
-      expect(await versions()).toEqual(afterRename);
-    });
-
-    it('moves the event\'s results version when the feed adds a row to its field, so the field\'s key moves however its participants\' versions sum (#3688)', async () => {
+    it('moves the event\'s results version when the feed adds a row to its field, so a leaderboard kept at the old one is worked out again (#3688)', async () => {
       const { persistence, detail, names } = await correctedGolfer('integration-version-joins');
       const sportEventId = await eventIdOf('integration-version-joins');
-      const before = expectDefined(await integrationAdapters().sportEvents.findFieldKey(sportEventId));
+      const resultsVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { resultsVersion: true } })).resultsVersion;
+      const before = await resultsVersion();
 
       await persistLinked(persistence, { ...detail, participants: [...detail.participants, rankedGolfer(`${names[0]}-joins`)] });
-      const after = expectDefined(await integrationAdapters().sportEvents.findFieldKey(sportEventId));
+      const after = await resultsVersion();
 
-      expect(after.resultsVersion).toBeGreaterThan(before.resultsVersion);
+      expect(after).toBeGreaterThan(before);
     });
 
     it('[by-sync] closes a name correction as agreed once the feed states the same name, first and last names included, flagging nothing', async () => {
@@ -1200,7 +1186,7 @@ describe('IngestionPersistence', () => {
           prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId }, orderBy: { id: 'asc' } }),
         ]);
         const before = await stored(rowB.participantId);
-        const [participantABefore, mappingsOfA] = await stored(rowA.participantId);
+        const [, mappingsOfA] = await stored(rowA.participantId);
         const seenAt = new Date('2026-04-16T00:00:00.000Z');
 
         await asWriteRoute(() => integrationAdapters().participants.refreshFedParticipants({
@@ -1213,7 +1199,6 @@ describe('IngestionPersistence', () => {
 
         const [participantA, seenMappings] = await stored(rowA.participantId);
         expect(participantA.name).toBe('Golfer renamed');
-        expect(participantA.version).toBe(participantABefore.version + 1);
         expect(seenMappings.map((mapping) => mapping.lastSeenAt)).toEqual(mappingsOfA.map(() => seenAt));
         await expect(stored(rowB.participantId)).resolves.toEqual(before);
       });

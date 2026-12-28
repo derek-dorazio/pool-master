@@ -219,12 +219,12 @@ describe('toSquaresBoardResponse', () => {
     expect(dto.digits?.rowDigits).not.toBe(rowDigits);
   });
 
-  it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s Game by id', () => {
+  it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s one Game', () => {
     const winner = { periodNumber: 2, isFinal: false, rowScore: 7, columnScore: 14, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' };
     const dto = toSquaresBoardResponse({ ...board(null), winners: [winner] });
 
     expect(dto.winners).toEqual([winner]);
-    expect(dto.sportEventRoundMatchGameId).toBe(match().games[0]?.id);
+    expect(dto.game.id).toBe(match().games[0]?.id);
   });
 });
 
@@ -467,8 +467,8 @@ describe('toGamePicksResponse', () => {
     kickoffScheduled: true,
     locksAt: null,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
     ],
     locked: false,
     inSlate: true,

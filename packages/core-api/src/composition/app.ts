@@ -118,7 +118,7 @@ import { writePlayerFieldRows } from '../modules/ingestion/persistence/player-fi
 // Ingestion module
 import { type ProviderRegistry, type IngestionCallbacks, type SportEventDetail, EventFeedSync, publishLiveScoreUpdate } from '../modules/ingestion/core';
 import { IngestionPersistence } from '../modules/ingestion/persistence/ingestion-persistence';
-import { createEventLifecycleService, createPlayerTierSetService, createSportEventServices } from '../modules/events/wiring';
+import { createEventGamesReader, createEventLifecycleService, createGameResultsReader, createPlayerTierSetService, createSportEventServices } from '../modules/events/wiring';
 import { DomainEvents } from '../modules/domain-events';
 import { EventLifecycleScheduler } from '../modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from '../modules/selections/squares-auto-draw-scheduler';
@@ -217,7 +217,6 @@ import type { JobLock } from '../core/job-lock';
 import type { CdnInvalidator } from '../core/cdn-invalidator';
 import type { JobStarts } from '../core/job-start';
 import type { TaskRolePlan } from '../core/task-role';
-import type { EventFieldCache } from '../modules/events/event-field-cache';
 import type { EmailEventsModuleOptions } from '../modules/email/email-events-routes';
 import type { Adapters } from './adapters';
 import type { Owners } from './owners';
@@ -283,12 +282,11 @@ export interface AppEdges {
   /** How email delivery events from SNS are verified, which topic they come from and how a subscription is confirmed. */
   readonly emailEvents: Pick<EmailEventsModuleOptions, 'verifier' | 'topicArn' | 'confirmSubscription'>;
   /** The caches the adapters were built with, shared with the services and routes that forget them. */
-  readonly eventFieldCache: EventFieldCache;
   readonly leagueMembershipCache: LeagueMembershipCache;
 }
 
 export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Owners, edges: AppEdges) {
-  const { prisma, now, eventFieldCache, leagueMembershipCache } = edges;
+  const { prisma, now, leagueMembershipCache } = edges;
   // What a module factory that reads ports by name is handed (#3975).
   const ports = modulePorts(adapters, owners);
   // How many teams a league's weekly poll ranks: one reader, joined from two owners' answers (#3975).
@@ -525,9 +523,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Admin saves, and the clear job of a change an event page shows (#3884), clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
+  const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
-  const ingestionPersistence = new IngestionPersistence(ports, domainEvents, now, app.log, eventFieldCache, syncFindings);
+  const ingestionPersistence = new IngestionPersistence(ports, domainEvents, now, app.log, syncFindings);
   const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, scopeLocks: ports.scopeLocks, years: ports.championshipYears, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
   const eventLifecycleScheduler = new EventLifecycleScheduler({
@@ -789,7 +787,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
         findings: syncFindings,
         logger: app.log,
         scoringFamilyForEvent,
-        fieldCache: eventFieldCache,
         derivations: eventDerivations,
       });
     },
@@ -1181,7 +1178,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
-    eventFieldCache,
     sportEventServices,
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(ports, {
@@ -1206,7 +1202,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,
-    eventFieldCache,
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
@@ -1227,7 +1222,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<EventPageView[]>(publicReadTtlMs), pages: new ReadCache<EventPageReadView>(publicReadTtlMs) } });
-  app.register(participantsModule, { prefix: '/api/v1/participants', participantService, eventFieldCache });
+  app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
@@ -1253,7 +1248,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       overrides: ports.adminOverrides,
       places: ports.adminOverridePlaces,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

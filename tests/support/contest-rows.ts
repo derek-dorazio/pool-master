@@ -297,7 +297,7 @@ export async function writeFixtureConfiguration(
     },
     select: { id: true },
   });
-  const written = await adaptersOver(prisma).contestConfigurations.findByContest(configuration.contestId);
+  const written = await adaptersOver(prisma).contestConfigurations.findForEditByContest(configuration.contestId);
   if (written === null) throw new Error(`seed: configuration of contest ${configuration.contestId} not read back`);
   return written;
 }

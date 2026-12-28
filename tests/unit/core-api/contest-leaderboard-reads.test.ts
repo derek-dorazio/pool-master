@@ -34,14 +34,14 @@ const CONTEST = { id: 'contest-1', coveredSlotDefinitionIds: ['def-tournament'] 
 describe('contest leaderboard reads', () => {
   it('reads no scoring configuration for a contest that has none', async () => {
     await expect(loadContestScoringConfiguration({
-      configurations: fakeContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(null) }),
+      configurations: fakeContestConfigurationRepo({ findForEditByContest: jest.fn().mockResolvedValue(null) }),
     }, CONTEST)).resolves.toBeNull();
   });
 
   it('reads the definitions of the contest\'s covered slots as the rounds it covers', async () => {
     const configuration = await loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', tiebreaker: null, scoring: GOLF_SCORING }),
+        findForEditByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', tiebreaker: null, scoring: GOLF_SCORING }),
       }),
     }, { id: 'contest-1', coveredSlotDefinitionIds: ['def-round-of-64', 'def-final'] });
 
@@ -52,7 +52,7 @@ describe('contest leaderboard reads', () => {
     const rules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 } as const;
     const configuration = await loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules, tiebreaker: null, scoring: GOLF_SCORING }),
+        findForEditByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules, tiebreaker: null, scoring: GOLF_SCORING }),
       }),
     }, CONTEST);
 
@@ -68,7 +68,7 @@ describe('contest leaderboard reads', () => {
   it('says a whole-Season contest\'s roster picks are Season teams, which its settled pick results are saved beside (#3970)', async () => {
     const configuration = await loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', coverageMode: TemplateCoverageMode.SEASON, tiebreaker: null, scoring: GOLF_SCORING }),
+        findForEditByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', coverageMode: TemplateCoverageMode.SEASON, tiebreaker: null, scoring: GOLF_SCORING }),
       }),
     }, CONTEST);
 

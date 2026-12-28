@@ -237,7 +237,7 @@ export function slotWaitsForFeedingGames(
  * pick'em pick sides, which can be "winner of". A slot with no game yet has nothing to decide.
  */
 export function isSlotFieldDecided(
-  matches: readonly (Pick<SportEventRoundMatchResults, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatchResults['slot'], 'seasonSlotId'> })[],
+  matches: readonly (Pick<SportEventRoundMatchStructure, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatchStructure['slot'], 'seasonSlotId'> })[],
   seasonSlotId: string,
 ): boolean {
   return matches.every((match) => match.slot.seasonSlotId !== seasonSlotId
