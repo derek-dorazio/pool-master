@@ -94,7 +94,7 @@ export function squadChampionshipYearOf(year: ChampionshipYearView, squadId: str
       isOver: year.isOver,
       standing,
       squadCount: year.standings.length,
-      pointsBehindLeader: (year.standings.at(0)?.points ?? 0) - standing.points,
+      pointsBehindLeader: Math.max(...year.standings.map((row) => row.points)) - standing.points,
       contestsCounted: year.contestsCounted,
       contestsToGo: year.contestsToGo,
     },

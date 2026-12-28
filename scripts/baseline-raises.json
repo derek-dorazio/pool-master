@@ -4070,6 +4070,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findActiveOfLeague",
+      "now": 0,
+      "reason": "retired by #3983"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findFinishedByLeague",
       "now": 0,
       "reason": "retired by #4066"
