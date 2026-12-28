@@ -356,7 +356,6 @@ export type {
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
-  EventFieldKey,
   LeagueMappingDefinitions,
   LeagueSyncMapping,
 } from './sport-catalog-ports';

@@ -273,8 +273,6 @@ export class InMemorySportEvents {
   scheduleVersions = new Map<string, number>();
   /** The events' field versions (#3688), as `markFieldChanged` moves them. */
   fieldVersions = new Map<string, number>();
-  /** The participants' own versions (#3688), which a test moves as a participant write would. */
-  participantVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -1042,13 +1040,6 @@ export class InMemorySportEvents {
       },
       findIdsPlayingIn: unexercised('SportEventRepository.findIdsPlayingIn'),
       findIdsFielding: async (participantIds) => [...new Set(this.field.filter((row) => participantIds.includes(row.participantId)).map((row) => row.sportEventId))].sort(),
-      findFieldKey: async (id) => (this.events.some((event) => event.id === id)
-        ? {
-          resultsVersion: this.resultsVersions.get(id) ?? 0,
-          fieldVersion: this.fieldVersions.get(id) ?? 0,
-          participantVersions: this.field.filter((row) => row.sportEventId === id).reduce((total, row) => total + (this.participantVersions.get(row.participantId) ?? 0), 0),
-        }
-        : null),
       markFieldChanged: async (ids) => {
         for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.fieldVersions.set(id, (this.fieldVersions.get(id) ?? 0) + 1);
       },

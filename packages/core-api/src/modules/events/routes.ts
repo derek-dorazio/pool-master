@@ -25,7 +25,6 @@ import '@poolmaster/shared/dto/participants.dto';
 import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { createEventHandlers, type EventHandlerDeps } from './handler';
-import type { EventFieldCache } from './event-field-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
@@ -35,8 +34,6 @@ import { YEAR_CLOSED_REFUSAL } from '../championship/year-open';
 
 export interface EventsModuleOptions {
   ingestionService: IngestionService;
-  /** The app's one event field cache (#1163), kept at its inputs' versions, so every write that changes a field misses it (#3688). */
-  eventFieldCache: EventFieldCache;
   /** The app's one set of event services (#3004). */
   sportEventServices: EventHandlerDeps['services'];
   sportLeaguePageService: EventHandlerDeps['eventOverviews'];
@@ -74,7 +71,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   const handler = createEventHandlers({
     now: systemClock,
-    fieldCache: opts.eventFieldCache,
     services: opts.sportEventServices,
     ingestion: opts.ingestionService,
     eventOverviews: opts.sportLeaguePageService,

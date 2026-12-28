@@ -477,7 +477,6 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findSlotStartTiming: jest.fn().mockResolvedValue(null),
     findHandEntryState: jest.fn().mockResolvedValue(null),
     markResultsChanged: jest.fn().mockResolvedValue(undefined),
-    findFieldKey: jest.fn().mockResolvedValue(null),
     markFieldChanged: jest.fn().mockResolvedValue(undefined),
     markScheduleChanged: jest.fn().mockResolvedValue(undefined),
     findIdsFielding: jest.fn().mockResolvedValue([]),

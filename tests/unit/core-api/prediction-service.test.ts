@@ -940,7 +940,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
       const saved = new Map([[games.thursday.id, { result: PickOutcome.CORRECT, points: 3 }], [games.monday.id, { result: PickOutcome.BUSTED, points: 0 }]]);
       await week.predictionRepo().saveSettled({
         contestId: contest.id, sportEventRoundMatchIds: [games.thursday.id, games.sunday.id, games.monday.id],
-        picks: picks.flatMap((row) => { const settled = saved.get(row.sportEventRoundMatchId); return settled ? [{ predictionId: row.id, settled }] : []; }),
+        picks: picks.flatMap((row) => { const settled = saved.get(row.sportEventRoundMatchId); return settled ? [{ predictionId: row.id, settled: { ...settled, sportEventParticipantId: expectDefined(row.sportEventParticipantId) } }] : []; }),
       });
       world.settledSlots.set(entrySlotId, { tiebreakerActual: null, countedGameCount: 3 });
       return context;

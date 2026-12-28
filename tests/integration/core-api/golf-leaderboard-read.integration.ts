@@ -13,7 +13,7 @@ import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaste
 import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetKeptFields, forgetKeptLeaderboard } from '../../support/kept-reads';
+import { forgetKeptLeaderboard } from '../../support/kept-reads';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -229,7 +229,6 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       rosterPicks: settledEventPicks((await prisma.contestEntryPick.findMany({ where: { entryId: place.contestEntryId }, orderBy: { id: 'asc' } })).map((pick) => pick.id), { counted: 2, totalScore: place.totalScore }),
     }))));
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
-    forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);
     const settledResponse = await getApp().inject({
       method: 'GET',
@@ -247,7 +246,6 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
 
     // #246 — no fallback: a configuration scoring no participant is refused with its own code.
     await scoreContestByCorrectPick(prisma, contest.id);
-    forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);
     const noRuleResponse = await getApp().inject({
       method: 'GET',

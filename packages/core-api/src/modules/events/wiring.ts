@@ -47,7 +47,6 @@ import type { LockTimeService } from './lock-time-service';
 import { SportEventService } from './service';
 import { SportEventBracketService, type SportEventBracketServiceDeps } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
-import type { EventFieldCache } from './event-field-cache';
 import { SportEventParticipantService, type SportEventParticipantServiceDeps } from './sport-event-participant-service';
 import { EventFieldReader } from './event-field-reader';
 import { EventGamesReader } from './event-games-reader';
@@ -394,15 +393,13 @@ export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventPartic
   });
 }
 
-/** The event's field as the event screens read it and the root admin writes it, the root admin's field tab on the field cache. */
+/** The event's field as the event screens read it and the root admin writes it. */
 export function createSportEventParticipantService(
   ports: Pick<EventPorts, 'adminOverrides' | 'championshipYears' | 'contests' | 'participants' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   /** The event's derived facts (#3111): a field write's new results version (#3113). */
   derivations: SportEventParticipantServiceDeps['derivations'],
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
-  /** The app's one event field cache, built in index.ts (#1163). */
-  fieldCache: EventFieldCache,
   /** Raises the warning on an override whose field row the seats drop (#3499). */
   findings: SportEventParticipantServiceDeps['findings'],
   /** What follows a field row changing (#3895): an event page's offer reads the field. */
@@ -422,7 +419,6 @@ export function createSportEventParticipantService(
     tiers: ports.sportEventSlotTiers,
     valuations: ports.sportEventSlotParticipantValuations,
     contests: ports.contests,
-    fieldCache,
     derivations,
     scopeLocks: ports.scopeLocks,
     playerFieldRows,
@@ -461,8 +457,6 @@ export function createSportEventServices(
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>,
   /** The feed's player field rows write (see createSportEventParticipantService). */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
-  /** The app's one event field cache, built in index.ts (#1163). */
-  fieldCache: EventFieldCache,
   /** The event's derived facts, written in the unit of work of each write that moves them (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>,
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282): a test slot is made only where it does. */
@@ -492,7 +486,7 @@ export function createSportEventServices(
     seats: ports.bracketSeats,
     field: ports.sportEventParticipants,
     eventGames: createEventGamesReader(ports),
-    fieldWriter: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, domainEvents, logger),
+    fieldWriter: createSportEventParticipantService(ports, derivations, playerFieldRows, findings, domainEvents, logger),
     findings,
     providerSeeds,
     unitOfWork: routeUnitOfWork,
@@ -550,7 +544,7 @@ export function createSportEventServices(
     bracket,
     sportEvents: sportEventService,
     contests: new SportEventContestService({ sportEvents: sportEventService, reader: ports.sportEventContests }),
-    field: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, domainEvents, logger),
+    field: createSportEventParticipantService(ports, derivations, playerFieldRows, findings, domainEvents, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
       derivations,
