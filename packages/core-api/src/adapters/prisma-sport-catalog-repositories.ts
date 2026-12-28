@@ -34,6 +34,8 @@ import type {
   SportEventWithMatchFormats,
   SportEventPlay,
   SportEventNotice,
+  SportEventFeedReference,
+  SportEventName,
   DraftEventToWarn,
   SportEventAtProvider,
   SyncedSportEvent,
@@ -111,6 +113,8 @@ import type {
   Sport,
   SportConfig,
   SportEvent,
+  SportEventProviderMapping,
+  SportEventSlotDefinition,
   SportEventSyncDetail,
   SportEventWithRoundCount,
   SlotKind,
@@ -644,10 +648,19 @@ export class PrismaSportEventRepository implements SportEventRepository {
       const row = await this.prisma.sportEvent.findUnique({
         relationLoadStrategy: 'join',
         where: { id },
-        select: { id: true, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT } } } } },
+        select: { id: true, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true } } } } },
       });
-      return row === null ? null : { id: row.id, sport: sportOfEvent(row), scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily };
+      return row === null ? null : { id: row.id, scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily };
     }));
+  }
+
+  async findSport(id: string): Promise<Sport | null> {
+    const row = await this.prisma.sportEvent.findUnique({
+      relationLoadStrategy: 'join',
+      where: { id },
+      select: { sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } } },
+    });
+    return row === null ? null : sportOfEvent(row);
   }
 
   async findWithMatchFormats(id: string): Promise<SportEventWithMatchFormats | null> {
@@ -677,21 +690,21 @@ export class PrismaSportEventRepository implements SportEventRepository {
       const rows = await this.prisma.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...missing] } }, select: SPORT_EVENT_PLAY_SELECT });
       return rows.map(({ slots, sportLeagueSeason, ...row }) => ({
         ...row,
-        sport: sportOfEvent({ sportLeagueSeason }),
         scoringFamily: sportLeagueSeason.sportLeague.scoringFamily,
         slotDefinitions: inCoveredOrder(slots).map(({ id, slotKind, matchFormat }) => ({ id, slotKind, matchFormat })),
       }));
     });
   }
 
+  async findSlotsInPlayOrder(id: string): Promise<Array<Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>>> {
+    const row = await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id }, select: { slots: SPORT_EVENT_PLAY_SELECT.slots } });
+    return inCoveredOrder(row?.slots ?? []).map((definition) => ({ id: definition.id, matchFormat: definition.matchFormat }));
+  }
+
   async findNoticeEvents(ids: readonly string[]): Promise<SportEventNotice[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...ids] } }, select: SPORT_EVENT_NOTICE_SELECT });
     return rows.map(toSportEventNotice);
-  }
-
-  async findContestEvent(id: string): Promise<SportEvent | null> {
-    return (await this.findContestEvents([id])).at(0) ?? null;
   }
 
   async findContestEvents(ids: readonly string[]): Promise<SportEvent[]> {
@@ -707,6 +720,21 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return memoizedReadMany(this.prisma, ReadMemoKey.sportEventRoundCount, ids, async (missing) => {
       const rows = await this.prisma.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...missing] } }, include: SPORT_EVENT_ROUND_COUNT_INCLUDE });
       return rows.map(toSportEventWithRoundCount);
+    });
+  }
+
+  async findFeedReference(id: string): Promise<SportEventFeedReference | null> {
+    // An event read with its whole sync detail carries it.
+    const wider = [`${ReadMemoKey.sportEventSyncDetail}${id}`, `${ReadMemoKey.sportEventBracketTarget}${id}`];
+    return fromWiderRead<SportEventFeedReference | null>(this.prisma, wider, async () => {
+      const row = await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id }, select: SPORT_EVENT_FEED_REFERENCE_SELECT });
+      return row === null ? null : {
+        id: row.id,
+        sport: sportOfEvent(row),
+        sportLeagueId: row.sportLeagueId,
+        providerMappings: row.providerMappings.map(toSportEventProviderMapping),
+        kindSyncProviders: kindSyncProvidersOf(eventSyncsOf(row)),
+      };
     });
   }
 
@@ -728,6 +756,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
       const row = await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id }, select: { ...SPORT_EVENT_SYNC_SELECT, ...ROUND_COUNT_SELECT } });
       return row === null ? null : { ...toSportEventSyncDetail(row), roundCount: row.roundSchedule.length };
     });
+  }
+
+  async findNames(ids: readonly string[]): Promise<SportEventName[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, sportLeagueId: true } });
+    const names = await eventNamesOf(this.prisma, rows);
+    return rows.map(({ id, sportLeagueId }) => ({ id, ...eventNameIn(names, id), sportLeagueId }));
   }
 
   async findLinks(ids: readonly string[]): Promise<SportEventLink[]> {
@@ -1369,10 +1404,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const row = await this.prisma.sportEvent.findUnique({
       relationLoadStrategy: 'join',
       where: { id: sportEventId },
-      select: { ...SPORT_EVENT_ROW_SELECT, slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
+      select: { ...SPORT_EVENT_ROW_SELECT, slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SYNC_PROVIDER_SELECT } } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
     });
     if (row === null) return null;
-    await memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${sportEventId}`, () => Promise.resolve({ id: sportEventId, sport: sportOfEvent(row), scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily }));
+    await memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${sportEventId}`, () => Promise.resolve({ id: sportEventId, scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily }));
     const { slots, sportLeagueSeason, _count, ...own } = row;
     await memoizedRead(this.prisma, `${ReadMemoKey.sportEventRow}${sportEventId}`, () => Promise.resolve(own));
     return handEntryStateOfRow({ slots, sportLeagueSeason, _count });
@@ -1447,6 +1482,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
 
   async findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null> {
     const row = await this.prisma.sportEvent.findUnique({
+      // Joined, so `NAMED_AT_OUR_KEYS_COUNT` counts this event's rows alone.
+      relationLoadStrategy: 'join',
       where: { id: sportEventId },
       select: {
         sportLeagueSeason: { select: { sportLeague: { select: { timeZone: true, ...SYNC_PROVIDER_SELECT } } } },
@@ -2974,7 +3011,7 @@ const SPORT_EVENT_ROW_SELECT = {
 /** An event as its play moves it (`SportEventPlay`): its scoring family, and its slots with where each sits in play. */
 const SPORT_EVENT_PLAY_SELECT = {
   ...SPORT_EVENT_ROW_SELECT,
-  sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT } } } },
+  sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true } } } },
   slots: { select: { seasonSlot: { select: { definition: { select: { id: true, key: true, slotKind: true, weekNumber: true, matchFormat: true, ...SLOT_PLACE_SELECT } } } } } },
 } as const satisfies Prisma.SportEventSelect;
 
@@ -3027,6 +3064,21 @@ const SYNCED_SPORT_EVENT_SELECT = {
   slots: { select: { seasonSlot: { select: { definition: { select: { id: true, slotKind: true, weekNumber: true, matchFormat: true } } } } } },
 } as const satisfies Prisma.SportEventSelect;
 
+/** An event's id at each provider that names it, by the provider's name. */
+const PROVIDER_MAPPINGS_SELECT = {
+  select: { externalId: true, provider: { select: { code: true, name: true } } },
+  orderBy: { provider: { name: 'asc' } },
+} as const satisfies Prisma.SportEvent$providerMappingsArgs;
+
+/** What a provider reads an event by (`SportEventFeedReference`); its slots' test flags say which of its league's syncs it takes. */
+const SPORT_EVENT_FEED_REFERENCE_SELECT = {
+  id: true, sportLeagueId: true,
+  providerMappings: PROVIDER_MAPPINGS_SELECT,
+  sportLeagueSeason: { select: { sportLeague: { select: { ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } } } },
+  slots: { select: { seasonSlot: { select: { isTestData: true } } } },
+  _count: NAMED_AT_OUR_KEYS_COUNT,
+} as const satisfies Prisma.SportEventSelect;
+
 /**
  * How an event is fed (`SportEventSyncDetail`), and nothing it is shown by: its provider ids, its
  * league's sync providers and correction window, each slot's test flag (which makes it a test event,
@@ -3037,10 +3089,7 @@ const SYNCED_SPORT_EVENT_SELECT = {
 const SPORT_EVENT_SYNC_SELECT = {
   id: true, sportLeagueId: true, status: true, startDate: true, endDate: true, endDatePrecision: true,
   autoReleaseCheckedAt: true, autoReleaseOutcome: true, autoReleaseFailedChecks: true,
-  providerMappings: {
-    select: { externalId: true, provider: { select: { code: true, name: true } } },
-    orderBy: { provider: { name: 'asc' } },
-  },
+  providerMappings: PROVIDER_MAPPINGS_SELECT,
   sportLeagueSeason: { select: { sportLeague: { select: { timeZone: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } } } },
   slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { slotKind: true, matchFormat: true } } } } } },
   _count: EVENT_SYNC_COUNT,
@@ -3068,6 +3117,10 @@ function eventSyncsOf<Row extends SyncProviderRow>(row: EventSyncsRow<Row>): Row
 }
 
 /** How an event is fed: whether its syncs can run, the provider each reads and the last release check. */
+function toSportEventProviderMapping({ externalId, provider }: { externalId: string; provider: { code: ProviderCode; name: string } }): SportEventProviderMapping {
+  return { providerCode: provider.code, providerName: provider.name, externalId };
+}
+
 function toSportEventSyncDetail(row: Prisma.SportEventGetPayload<{ select: typeof SPORT_EVENT_SYNC_SELECT }>): SportEventSyncDetail {
   const sportLeague = eventSyncsOf(row);
   const syncProviderCode = syncProviderCodeOf(sportLeague, ProviderSyncKind.EVENTS);
@@ -3080,7 +3133,7 @@ function toSportEventSyncDetail(row: Prisma.SportEventGetPayload<{ select: typeo
     status: row.status,
     startDate: row.startDate,
     ...endOf(row, sportLeague.timeZone),
-    providerMappings: row.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, providerName: mapping.provider.name, externalId: mapping.externalId })),
+    providerMappings: row.providerMappings.map(toSportEventProviderMapping),
     ...(syncProviderCode !== null && { syncProviderCode }),
     kindSyncProviders: kindSyncProvidersOf(sportLeague),
     ...(syncProviderName !== null && { syncProviderName }),

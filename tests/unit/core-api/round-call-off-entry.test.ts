@@ -6,7 +6,6 @@ import {
   MatchStatus,
   ProviderSyncKind,
   ScoringFamily,
-  Sport,
   type FactSource,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -60,7 +59,7 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
     closeByAdmin: async () => true,
     closeManyByAdmin: async (): Promise<string[]> => [],
   };
-  const scoringEvent = { id: EVENT_ID, sport: Sport.BASKETBALL, scoringFamily: family } satisfies SportEventScoringFamily;
+  const scoringEvent = { id: EVENT_ID, scoringFamily: family } satisfies SportEventScoringFamily;
   const countOnEvent = jest.fn(async (_eventId: string, _statuses: readonly ContestStatus[]): Promise<ContestReach> => ({ contests: 2, leagues: 1 }));
   const callOffs = new RoundCallOffEntry({
     years: OPEN_CHAMPIONSHIP_YEARS,

@@ -222,13 +222,14 @@ export function createSlotResettleNotices(ports: Pick<NotificationPorts, 'sportE
   });
 }
 
-export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
+export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }): EntryReceipts {
   return new EntryReceipts({
     leagues: ports.leagues,
+    sportEvents: ports.sportEvents,
     squadMemberships: ports.squadMemberships,
     users: ports.users,
     sportLeagues: ports.sportLeagues,

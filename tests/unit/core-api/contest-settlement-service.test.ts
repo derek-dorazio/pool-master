@@ -230,7 +230,6 @@ function world({
     squares: fakeSquaresRepo(),
     championship,
     sportEvents: fakeSportEventRepo({
-      findContestEvent: mockFn<SportEventRepository['findContestEvent']>(async (id) => events.get(id) ?? null),
       findContestEvents: mockFn<SportEventRepository['findContestEvents']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
     }),
     contests: fakeContestRepo({

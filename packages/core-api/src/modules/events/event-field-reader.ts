@@ -5,7 +5,7 @@
  */
 
 import type { BracketTeam, FieldReadEvent, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventWithMatchFormats } from '@poolmaster/shared/db';
-import { eventPlaysField, } from '@poolmaster/shared/domain';
+import { eventPlaysField } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByKey } from '../../core/batched-read';
 import { SportEventError } from './errors';
 

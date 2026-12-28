@@ -32,7 +32,7 @@
  */
 import type { ScopeLocks, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
 import { DomainEventType, type DomainEvents, type ResultChange } from '../domain-events';
-import { AdminOverrideLockScope, } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';

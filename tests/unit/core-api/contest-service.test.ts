@@ -255,6 +255,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     }),
     sportEvents: fakeSportEventRepo({
       findContestEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [STARTED_EVENT] : [])),
+      findNoticeEvents: jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [STARTED_EVENT] : [])),
       countParticipants: jest.fn().mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 1]))),
     }),
     sportLeagues: { findById: jest.fn().mockResolvedValue({ id: 'pga-tour', name: 'PGA Tour' }) },
@@ -365,7 +366,7 @@ function receiptConfiguration(rules: NonNullable<ContestConfiguration['rules']>)
 function receiptInput(contest: Contest, overrides: Partial<EntrySubmittedReceiptInput> = {}): EntrySubmittedReceiptInput {
   return {
     contest,
-    sportEvent: STARTED_EVENT,
+    sportEventId: STARTED_EVENT.id,
     configuration: null,
     salaryCap: null,
     valuations: [],
@@ -1953,6 +1954,9 @@ describe('ContestService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const service = buildService({
+        sportEvents: fakeSportEventRepo({
+          findNoticeEvents: jest.fn().mockResolvedValue([{ ...STARTED_EVENT, sport: Sport.AUTO_RACING, ...sportPlay(Sport.AUTO_RACING) }]),
+        }),
         contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
@@ -1967,7 +1971,6 @@ describe('ContestService', () => {
 
       await service.sendEntrySubmittedEmails(receiptInput(contest, {
         entries: [submittedEntry(150)],
-        sportEvent: { ...STARTED_EVENT, sport: Sport.AUTO_RACING, ...sportPlay(Sport.AUTO_RACING) },
         configuration: receiptConfiguration({
           contestType: SharedDomainEnums.ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2,
         }),

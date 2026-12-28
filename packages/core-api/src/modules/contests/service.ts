@@ -207,7 +207,8 @@ export interface ContestViewer {
  */
 export interface EntrySubmittedReceiptInput {
   contest: ContestWithDraw;
-  sportEvent: SportEvent;
+  /** The event the picks are in: the receipt reads what heads its email (`findNoticeEvents`). */
+  sportEventId: string;
   configuration: ContestConfiguration | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
   salaryCap: number | null;
@@ -1939,7 +1940,7 @@ export class ContestService {
    * queued in one batch (#1171). A batch that cannot be queued is thrown.
    */
   async sendEntrySubmittedEmails(input: EntrySubmittedReceiptInput): Promise<void> {
-    const { contest, sportEvent, entries } = input;
+    const { contest, sportEventId, entries } = input;
     const contestId = contest.id;
     const entryIds = entries.map((entry) => entry.id);
     if (!this.deps.email) {
@@ -1954,13 +1955,13 @@ export class ContestService {
 
     // The event's games are read only when the receipt's change-until is one Game's lock.
     const cutoff = contestCutoff(input.configuration?.rules, contest);
-    const [league, sportLeague, eventGames] = await Promise.all([
+    const [league, [sportEvent], eventGames] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-      cutoff.kind === ContestCutoffKind.GAME_START ? this.deps.matches.findBySportEvent(sportEvent.id) : Promise.resolve([]),
+      this.deps.sportEvents.findNoticeEvents([sportEventId]),
+      cutoff.kind === ContestCutoffKind.GAME_START ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
     ]);
     const tiebreaker = input.configuration?.tiebreaker ?? null;
-    if (!league) {
+    if (!league || sportEvent === undefined) {
       this.logger.warn({
         action: 'contestEntry.emailDelivery.entryMissing',
         data: { contestId, entryIds },
@@ -1968,6 +1969,7 @@ export class ContestService {
       return;
     }
 
+    const sportLeague = await this.deps.sportLeagues.findById(sportEvent.sportLeagueId);
     const ownedSquadIds = new Set(entries.map((entry) => entry.squadId));
     const ownerIds = [...new Set(input.squadMemberships
       .filter((membership) => ownedSquadIds.has(membership.squadId))

@@ -132,7 +132,6 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     entries: repos.entries,
     memberships: world.membershipRepo(),
     squadMemberships: world.squadMembershipRepo(),
-    sportEvents: world.sportEventRepo(),
     matches: repos.matches,
     field: repos.field,
     participants: games.participantRepo(),
@@ -463,14 +462,14 @@ describe('SquaresService drawing the numbers', () => {
     expect(context.receipts[0].board.digits).not.toBeNull();
   });
 
-  it('hands the receipts the contest\'s entries and event it already loaded, so they are not read again', async () => {
+  it('hands the receipts the contest\'s entries it already loaded and its event\'s id, so they are not read again', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     await context.service.draw(context.contest.id, context.actor('Carol'));
 
     const [drawn] = context.receipts;
     expect(drawn.entries.map((entry) => entry.id).sort()).toEqual([context.alice.id, context.bob.id]);
-    expect(drawn.sportEvent.id).toBe(context.superBowl.id);
+    expect(drawn.sportEventId).toBe(context.superBowl.id);
   });
 
   it('answers a draw reading the contest and the boxes once, taking the boxes as drawn from the draw itself, and only the entries again after it, its drawn digits those the draw stored', async () => {

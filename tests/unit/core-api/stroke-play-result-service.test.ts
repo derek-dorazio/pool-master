@@ -80,11 +80,11 @@ async function enterRound(store: InMemorySportEvents, service: Pick<StrokePlayRe
 
 describe('StrokePlayResultService — events of another scoring family', () => {
   it('takes golf round scores for a golf event, whose stroke-play family keeps them', () => {
-    expect(eventStoresGolfRoundScores({ sport: Sport.GOLF, ...sportPlay(Sport.GOLF) })).toBe(true);
+    expect(eventStoresGolfRoundScores(sportPlay(Sport.GOLF))).toBe(true);
   });
 
   it('refuses a golfer\'s round for a horse racing event with 422 EVENT_SCORING_FAMILY_MISMATCH, writing no golf round', async () => {
-    expect(eventStoresGolfRoundScores({ sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING) })).toBe(false);
+    expect(eventStoresGolfRoundScores(sportPlay(Sport.HORSE_RACING))).toBe(false);
     const { store, service, event, anaEntry } = setup({ sport: Sport.HORSE_RACING });
     const mismatch = { code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 };
 

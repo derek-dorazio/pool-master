@@ -200,12 +200,12 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventRepository.findScoringFamily', () => {
-      it('answers the event\'s sport and scoring family, and null for an id no event has', async () => {
+      it('answers the event\'s scoring family, and null for an id no event has', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { name: 'The Open', startsAt: at(5) });
         const found = await w.events.findScoringFamily(event);
-        expect({ id: found?.id, sport: found?.sport, scoringFamily: found?.scoringFamily }).toEqual({ id: event, sport: Sport.GOLF, scoringFamily: ScoringFamily.STROKE_PLAY });
+        expect({ id: found?.id, scoringFamily: found?.scoringFamily }).toEqual({ id: event, scoringFamily: ScoringFamily.STROKE_PLAY });
         expect(await w.events.findScoringFamily(randomUUID())).toBeNull();
       });
     });
@@ -232,14 +232,51 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.findContestEvent', () => {
-      it('answers the event as contests read it, and null for an id no event has', async () => {
+    describe('SportEventRepository.findSport', () => {
+      it('answers the sport of the event\'s league, and null for an id no event has', async () => {
+        const w = world();
+        const event = await w.event(await w.sportLeague(), { startsAt: at(5) });
+        expect(await w.events.findSport(event)).toBe(Sport.GOLF);
+        expect(await w.events.findSport(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRepository.findSlotsInPlayOrder', () => {
+      it('answers the event\'s slots as its play reads them, and none for an id no event has', async () => {
+        const w = world();
+        const event = await w.event(await w.sportLeague(), { startsAt: at(5) });
+        const play = await w.events.findPlay(event);
+        const slots = await w.events.findSlotsInPlayOrder(event);
+        expect(slots.map((slot) => slot.matchFormat)).toEqual([MatchFormat.FIELD]);
+        expect(slots.map((slot) => slot.id)).toEqual(play?.slotDefinitions.map((slot) => slot.id));
+        expect(await w.events.findSlotsInPlayOrder(randomUUID())).toEqual([]);
+      });
+    });
+
+    describe('SportEventRepository.findFeedReference', () => {
+      it('answers the event\'s sport, league and ids at its providers, and null for an id no event has', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const event = await w.event(league, { name: 'The Open', startsAt: at(5) });
-        const found = await w.events.findContestEvent(event);
-        expect({ id: found?.id, name: found?.name, sportLeagueId: found?.sportLeagueId, championshipYear: found?.championshipYear }).toEqual({ id: event, name: 'The Open', sportLeagueId: league.id, championshipYear: YEAR });
-        expect(await w.events.findContestEvent(randomUUID())).toBeNull();
+        const event = await w.event(league, { startsAt: at(5) });
+        await w.mapEvent(event, 'FR-1');
+        const found = await w.events.findFeedReference(event);
+        expect({ id: found?.id, sport: found?.sport, sportLeagueId: found?.sportLeagueId, refs: found?.providerMappings.map((mapping) => mapping.externalId), kinds: found?.kindSyncProviders })
+          .toEqual({ id: event, sport: Sport.GOLF, sportLeagueId: league.id, refs: ['FR-1'], kinds: [] });
+        expect(await w.events.findFeedReference(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRepository.findNames', () => {
+      it('answers each event\'s name and its sport league, leaving out one not named and an unknown id', async () => {
+        const w = world();
+        const [league, other] = [await w.sportLeague(), await w.sportLeague()];
+        const first = await w.event(league, { name: 'The Open', startsAt: at(5) });
+        const second = await w.event(other, { name: 'The Classic', startsAt: at(12) });
+        await w.event(league, { startsAt: at(19) });
+        const found = await w.events.findNames([second, first, randomUUID()]);
+        expect(new Map(found.map(({ id, name, sportLeagueId }) => [id, { name, sportLeagueId }])))
+          .toEqual(new Map([[first, { name: 'The Open', sportLeagueId: league.id }], [second, { name: 'The Classic', sportLeagueId: other.id }]]));
+        expect(await w.events.findNames([])).toEqual([]);
       });
     });
 
@@ -337,11 +374,14 @@ describeRepositoryContract<SportEventsWorld>(
       it('answers the events named, leaving out one not named and an unknown id', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const first = await w.event(league, { startsAt: at(5) });
+        const first = await w.event(league, { name: 'The Open', startsAt: at(5) });
         const second = await w.event(league, { startsAt: at(12) });
         await w.event(league, { startsAt: at(19) });
         const asked = [second, first, randomUUID()];
-        expect(ids(await w.events.findContestEvents(asked)).sort(byText)).toEqual([first, second].sort(byText));
+        const found = await w.events.findContestEvents(asked);
+        expect(ids(found).sort(byText)).toEqual([first, second].sort(byText));
+        const open = found.find((event) => event.id === first);
+        expect({ name: open?.name, sportLeagueId: open?.sportLeagueId, championshipYear: open?.championshipYear }).toEqual({ name: 'The Open', sportLeagueId: league.id, championshipYear: YEAR });
         expect(await w.events.findContestEvents([])).toEqual([]);
       });
     });

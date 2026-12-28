@@ -5,7 +5,7 @@
  * (`contracts/sport-events.contract.integration.ts`).
  */
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, ProviderSyncKind, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, sportEventEndsBy, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportEventRepository } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
 import { draftGolfEvent } from '../draft-golf-event';
@@ -41,6 +41,27 @@ describe('SportEventRepository — how an event is fed', () => {
   });
 });
 
+describe('SportEventRepository.findSyncDetail — the end of an event\'s feed window', () => {
+  it('answers when a day-only end is over by in the sport league\'s time zone, and how long after it the provider still corrects scores (#3502, #3570)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const eventId = (await draftGolfEvent(admin, { synced: true })).event.id;
+    const prisma = getPrisma();
+    const { sportLeague } = await prisma.sportEvent.findUniqueOrThrow({
+      where: { id: eventId },
+      select: { sportLeague: { select: { timeZone: true, syncProviders: { where: { syncKind: ProviderSyncKind.SCORES }, select: { sportLeagueProviderMapping: { select: { providerLeague: { select: { statCorrectionHours: true } } } } } } } } },
+    });
+    const { statCorrectionHours } = expectDefined(sportLeague.syncProviders[0], 'scores sync').sportLeagueProviderMapping.providerLeague;
+    const lastDay = new Date('2027-04-11T00:00:00.000Z');
+    await prisma.sportEvent.update({ where: { id: eventId }, data: { endDate: lastDay, endDatePrecision: StartPrecision.DATE } });
+
+    const detail = expectDefined(await integrationAdapters().sportEvents.findSyncDetail(eventId));
+
+    const endsBy = sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, sportLeague.timeZone);
+    expect(detail).toMatchObject({ endDate: lastDay, endDatePrecision: StartPrecision.DATE, endsBy, syncCorrectionHours: statCorrectionHours });
+    expect(expectDefined(detail.endsBy).getTime()).toBeGreaterThan(lastDay.getTime());
+  });
+});
+
 describe('SportEventRepository — statements per read', () => {
   const POINT_READS: Record<string, (events: SportEventRepository, id: string) => Promise<unknown>> = {
     existsById: (events, id) => events.existsById(id),
@@ -48,7 +69,10 @@ describe('SportEventRepository — statements per read', () => {
     findScoringFamily: (events, id) => events.findScoringFamily(id),
     findWithMatchFormats: (events, id) => events.findWithMatchFormats(id),
     findPlay: (events, id) => events.findPlay(id),
-    findContestEvent: (events, id) => events.findContestEvent(id),
+    findSport: (events, id) => events.findSport(id),
+    findSlotsInPlayOrder: (events, id) => events.findSlotsInPlayOrder(id),
+    findSlotStartTiming: (events, id) => events.findSlotStartTiming(id),
+    findFeedReference: (events, id) => events.findFeedReference(id),
     findSyncDetail: (events, id) => events.findSyncDetail(id),
     findBracketSyncTarget: (events, id) => events.findBracketSyncTarget(id),
     findDraftToWarn: (events, id) => events.findDraftToWarn(id),
@@ -68,6 +92,7 @@ describe('SportEventRepository — statements per read', () => {
     findAllWithMatchFormats: (events, ids) => events.findAllWithMatchFormats(ids),
     findPlays: (events, ids) => events.findPlays(ids),
     findNoticeEvents: (events, ids) => events.findNoticeEvents(ids),
+    findNames: (events, ids) => events.findNames(ids),
     findContestEvents: (events, ids) => events.findContestEvents(ids),
     findWithRoundCounts: (events, ids) => events.findWithRoundCounts(ids),
     findSyncDetails: (events, ids) => events.findSyncDetails(ids),

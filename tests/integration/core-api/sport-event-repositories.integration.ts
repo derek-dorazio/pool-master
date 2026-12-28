@@ -191,7 +191,7 @@ describe('SportEventRepository — writes', () => {
 
     const edited = async (edit: Parameters<typeof events.edit>[1]) => {
       await events.edit(event.id, edit);
-      return expectDefined(await events.findContestEvent(event.id));
+      return expectDefined((await events.findContestEvents([event.id])).at(0));
     };
     const dayOnly = await edited({ end: { at: lastDay, precision: StartPrecision.DATE } });
     expect(dayOnly).toMatchObject({ endDate: lastDay, endDatePrecision: StartPrecision.DATE, endsBy: sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, timeZone) });

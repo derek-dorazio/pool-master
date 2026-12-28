@@ -4,7 +4,7 @@
  * itself deals is `selection-service.test.ts`'s; here, what the sweep asks for and what each
  * outcome leaves on the job.
  */
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -13,12 +13,12 @@ import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { mockFn } from '../../support/mock-fn';
-import type { ContestRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, SportEventRow } from '@poolmaster/shared/db';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
 const NOW = new Date('2027-04-08T11:00:00.000Z');
-const EVENT = { id: 'masters-2027', sportLeagueId: 'pga-tour' } as SportEvent;
+const EVENT = { id: 'masters-2027', sportLeagueId: 'pga-tour' } as SportEventRow;
 
 function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<SweepstakesAutoDrawOutcome>) {
   const jobRows = inMemoryBackgroundJobs();

@@ -22,7 +22,6 @@ import type {
   ContestRepository,
   SlotStatusRepository,
   SportEventRepository,
-  SportEventPlay,
   SportEventRow,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
@@ -456,7 +455,7 @@ export class EventLifecycleService {
    */
   async activateEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobAnswer> {
     const now = this.now();
-    const sportEvent = await this.sportEvents.findPlay(payload.sportEventId);
+    const sportEvent = await this.sportEvents.findRowById(payload.sportEventId);
     if (!sportEvent || !ACTIVATABLE_EVENT_STATUSES.includes(sportEvent.status)) {
       this.logger?.info(
         { action: 'events.activateContests.skipped', data: { sportEventId: payload.sportEventId, status: sportEvent?.status ?? null } },
@@ -480,7 +479,7 @@ export class EventLifecycleService {
    * when the go-live job runs next. A contest whose window has no
    * start yet (its slot not dated) has no time: its slot's start queues the job (#2013).
    */
-  private async goLive(sportEvent: SportEventPlay, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
+  private async goLive(sportEvent: SportEventRow, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
     const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
@@ -539,26 +538,27 @@ export class EventLifecycleService {
   /**
    * A draft field contest opens only once every team of its first slot is known (#2015). One whose
    * first slot, on this event, is fed by earlier slots' games (`slotWaitsForFeedingGames`) and has
-   * started with a team still undecided can never open: the league's rounds overlap. One FIELD_CONTEST_CANNOT_OPEN warning per event tells a root admin. The games
-   * are read only when such a draft is past its cutoff, and once every such draft's teams are
-   * known the event's warning resolves, since those drafts can open now.
+   * started with a team still undecided can never open: the league's rounds overlap. One
+   * FIELD_CONTEST_CANNOT_OPEN warning per event tells a root admin. The event's slots and games are
+   * read only when such a draft is past its cutoff, and once every such draft's teams are known the
+   * event's warning resolves, since those drafts can open now.
    */
   private async checkFieldContestsThatCannotOpen(
-    sportEvent: SportEventPlay,
+    sportEvent: SportEventRow,
     drafts: readonly ContestWithDraw[],
     now: Date,
   ): Promise<void> {
-    const played = { id: sportEvent.id, playsMatches: eventPlaysMatches(sportEvent), slotDefinitionIds: sportEvent.slotDefinitions.map((definition) => definition.id) };
-    const pastCutoff = drafts.flatMap((contest) => {
+    const started = drafts.flatMap((contest) => {
       // Only a contest whose first event is this one: covered slots are in play order (#2287), so its first is where it starts.
       const first = contest.coveredSlots.at(0);
-      const firstSlot = first?.sportEventId === sportEvent.id ? first : undefined;
-      if (!isRosterContestType(contest.contestType) || firstSlot === undefined
-        || !slotWaitsForFeedingGames(played, firstSlot.slotDefinitionId)) return [];
-      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];
+      if (!isRosterContestType(contest.contestType) || first?.sportEventId !== sportEvent.id) return [];
+      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [first] : [];
     });
-    if (pastCutoff.length === 0) return;
-    const slots = [...new Set(pastCutoff)];
+    if (started.length === 0) return;
+    const definitions = await this.sportEvents.findSlotsInPlayOrder(sportEvent.id);
+    const played = { playsMatches: eventPlaysMatches({ slotDefinitions: definitions }), slotDefinitionIds: definitions.map((definition) => definition.id) };
+    const slots = [...new Set(started.filter((slot) => slotWaitsForFeedingGames(played, slot.slotDefinitionId)).map((slot) => slot.seasonSlotId))];
+    if (slots.length === 0) return;
     const games = await this.contestDeps.eventGames.slotShapes([sportEvent.id], slots);
     const undecided = slots.filter((seasonSlotId) => !isSlotFieldDecided(games, seasonSlotId));
     const subject = { kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };

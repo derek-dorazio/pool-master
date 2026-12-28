@@ -31,7 +31,7 @@ function scopesOver(overrides: { league?: unknown; event?: unknown; loaded?: unk
   const deps = {
     sportLeagues: { findById: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
     seasons: { findSeasonForSync: jest.fn((at: { sportLeagueId: string; sportLeagueSeasonId: string }, _mappingId: string) => Promise.resolve(SEASONS.find((each) => each.sportLeagueId === at.sportLeagueId && each.id === at.sportLeagueSeasonId) ?? null)) },
-    sportEvents: { findSyncDetail: jest.fn().mockResolvedValue(overrides.event === undefined ? EVENT : overrides.event), findFeedScope: jest.fn().mockResolvedValue(null) },
+    sportEvents: { findFeedReference: jest.fn().mockResolvedValue(overrides.event === undefined ? EVENT : overrides.event), findFeedScope: jest.fn().mockResolvedValue(null) },
     documents: { findLoadedScopes: jest.fn().mockResolvedValue(overrides.loaded ?? []) },
   };
   return { deps, scopes: new ProviderDocumentScopes(deps) };

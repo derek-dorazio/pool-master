@@ -11,7 +11,7 @@
  * override actions write through.
  */
 import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository, SportEventRow } from '@poolmaster/shared/db';
-import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type AdminFactEntryOffer, type AdminFactEntryRefusalCode, type EnterableFactsWrite, type EventFactEntryOffers, type EventNameSource, type FactSource, } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type AdminFactEntryOffer, type AdminFactEntryRefusalCode, type EnterableFactsWrite, type EventFactEntryOffers, type EventNameSource, type FactSource } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';

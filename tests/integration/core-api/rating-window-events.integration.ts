@@ -212,7 +212,7 @@ async function gamesByProviderId(sportEventId: string) {
 
 /** An event's shown name as the API reads it (#2314): a week event stores none and reads as its league and week. */
 async function weekNameOf(sportEventId: string) {
-  return (await new PrismaSportEventRepository(getAppPrisma()).findContestEvent(sportEventId))?.weekName;
+  return ((await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([sportEventId])).at(0))?.weekName;
 }
 
 describe('the events sync\'s rating-window events', () => {

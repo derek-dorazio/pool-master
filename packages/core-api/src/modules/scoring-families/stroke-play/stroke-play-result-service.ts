@@ -126,7 +126,7 @@ export interface GolfRoundScorePatch {
 
 export interface StrokePlayResultServiceDeps {
   /** The event its scoring family is checked on. */
-  events: Pick<SportEventRepository, 'findScoringFamily'>;
+  events: Pick<SportEventRepository, 'findScoringFamily' | 'findSport'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
   mappings: SportLeagueParticipantProviderMappingRepository;
@@ -137,7 +137,7 @@ export interface StrokePlayResultServiceDeps {
    * Whether an event of this sport keeps golf round scores, by its sport's scoring family. The
    * admin corrections refuse any other event rather than write golf results onto it.
    */
-  storesGolfRoundScores: (event: ScoringFamilyEvent) => boolean;
+  storesGolfRoundScores: (event: Pick<ScoringFamilyEvent, 'scoringFamily'>) => boolean;
   /** The event's lock, each write's first step (#3113). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** Raises a round changed in a slot that has settled, for a root admin (18.B). */
@@ -740,9 +740,10 @@ export class StrokePlayResultService {
   async requireGolfScoredEvent(sportEventId: string): Promise<void> {
     const event = await this.deps.events.findScoringFamily(sportEventId);
     if (event && !this.deps.storesGolfRoundScores(event)) {
-      this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused golf round scores for an event whose scoring family does not keep them');
+      const sport = await this.deps.events.findSport(sportEventId);
+      this.deps.logger?.warn({ sportEventId, sport }, 'Refused golf round scores for an event whose scoring family does not keep them');
       throw new StrokePlayResultError(
-        `Sport event ${sportEventId} is a ${event.sport} event, whose scoring family does not keep golf round scores.`,
+        `Sport event ${sportEventId} is a ${String(sport)} event, whose scoring family does not keep golf round scores.`,
         'EVENT_SCORING_FAMILY_MISMATCH',
         422,
       );

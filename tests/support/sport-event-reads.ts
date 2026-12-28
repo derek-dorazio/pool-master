@@ -30,7 +30,7 @@ export function sportEventRowOf(event: SportEvent): SportEventRow {
 
 /** The event as its play moves it. */
 export function sportEventPlayOf(event: SportEvent): SportEventPlay {
-  return { ...sportEventRowOf(event), sport: event.sport, scoringFamily: event.scoringFamily, slotDefinitions: event.slotDefinitions };
+  return { ...sportEventRowOf(event), scoringFamily: event.scoringFamily, slotDefinitions: event.slotDefinitions };
 }
 
 function syncedEventOf(event: WholeSportEvent): SyncedSportEvent {
@@ -41,8 +41,8 @@ function syncedEventOf(event: WholeSportEvent): SyncedSportEvent {
 export type SportEventReads = Pick<
   SportEventRepository,
   | 'existsById' | 'findRowById' | 'findRowsByIds' | 'findScoringFamily' | 'findWithMatchFormats' | 'findAllWithMatchFormats'
-  | 'findPlay' | 'findPlays' | 'findNoticeEvents' | 'findContestEvent' | 'findContestEvents' | 'findWithRoundCounts'
-  | 'findSyncDetail' | 'findSyncDetails' | 'findBracketSyncTarget' | 'findSyncedByIds' | 'findDraftToWarn'
+  | 'findPlay' | 'findPlays' | 'findSlotsInPlayOrder' | 'findSport' | 'findNoticeEvents' | 'findNames' | 'findContestEvents' | 'findWithRoundCounts'
+  | 'findFeedReference' | 'findSyncDetail' | 'findSyncDetails' | 'findBracketSyncTarget' | 'findSyncedByIds' | 'findDraftToWarn'
   | 'findIdsByProviderRefs' | 'findSyncedByProviderRefs'
 >;
 
@@ -74,10 +74,13 @@ export function sportEventReadsOf(held: readonly WholeSportEvent[] | (() => read
     findAllWithMatchFormats: many(sportEventPlayOf),
     findPlay: one(sportEventPlayOf),
     findPlays: many(sportEventPlayOf),
+    findSlotsInPlayOrder: async (id) => all().find((row) => row.id === id)?.slotDefinitions ?? [],
+    findSport: one((event) => event.sport),
     findNoticeEvents: many(whole),
-    findContestEvent: one(whole),
+    findNames: many(whole),
     findContestEvents: many(whole),
     findWithRoundCounts: many(whole),
+    findFeedReference: one(whole),
     findSyncDetail: one(whole),
     findSyncDetails: many(whole),
     findBracketSyncTarget: one(whole),

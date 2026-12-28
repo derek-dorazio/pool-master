@@ -97,7 +97,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
   });
 }
 
-export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
+export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'matches' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
   return new SquaresService({
     ...deps,
     contests: adapters.contests,
@@ -105,7 +105,6 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
     entries: adapters.contestEntries,
     memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
-    sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,

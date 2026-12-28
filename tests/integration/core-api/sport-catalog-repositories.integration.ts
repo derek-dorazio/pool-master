@@ -431,9 +431,9 @@ describe('SportEventRepository — sport league and Season', () => {
     const events = new PrismaSportEventRepository(getAppPrisma());
 
     expect((await getPrisma().sportEvent.findMany({ where: { sportLeagueId: pga.id }, select: { id: true } })).map((row) => row.id).sort()).toEqual([masters2025.id, masters2026.id].sort());
-    await expect(events.findContestEvent(masters2025.id)).resolves.toMatchObject({
+    await expect(events.findContestEvents([masters2025.id])).resolves.toMatchObject([{
       sportLeagueSeasonId: masters2025.sportLeagueSeasonId, championshipYear: 2025, sportLeagueId: pga.id,
-    });
+    }]);
     expect(await events.countBySportLeagues([pga.id, lpga.id, empty.id])).toEqual(new Map([[pga.id, 2], [lpga.id, 1], [empty.id, 0]]));
   });
 

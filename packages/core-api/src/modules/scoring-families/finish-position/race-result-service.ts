@@ -85,7 +85,7 @@ export class RaceResultError extends Error {
 }
 
 export interface RaceResultServiceDeps {
-  events: Pick<SportEventRepository, 'findScoringFamily'>;
+  events: Pick<SportEventRepository, 'findScoringFamily' | 'findSport'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The participants' provider mappings, which the feed's runners resolve through (#2045). */
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
@@ -101,7 +101,7 @@ export interface RaceResultServiceDeps {
    * Whether an event of this sport keeps race results, by its sport's scoring family. Any other
    * event is refused rather than given rows its leaderboard never reads.
    */
-  storesRaceResults: (event: ScoringFamilyEvent) => boolean;
+  storesRaceResults: (event: Pick<ScoringFamilyEvent, 'scoringFamily'>) => boolean;
   /**
    * The event's lock (#3113), taken before its first result write, so two writers of one event's
    * results come one after the other and each gives it its own results version.
@@ -362,9 +362,10 @@ export class RaceResultService {
   async requireRaceScoredEvent(sportEventId: string): Promise<void> {
     const event = await this.deps.events.findScoringFamily(sportEventId);
     if (event && !this.deps.storesRaceResults(event)) {
-      this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused a race result for an event whose scoring family does not keep them');
+      const sport = await this.deps.events.findSport(sportEventId);
+      this.deps.logger?.warn({ sportEventId, sport }, 'Refused a race result for an event whose scoring family does not keep them');
       throw new RaceResultError(
-        `Sport event ${sportEventId} is a ${event.sport} event, whose scoring family does not keep race results.`,
+        `Sport event ${sportEventId} is a ${String(sport)} event, whose scoring family does not keep race results.`,
         'EVENT_SCORING_FAMILY_MISMATCH',
         422,
       );

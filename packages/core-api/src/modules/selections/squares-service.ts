@@ -31,7 +31,6 @@ import type {
   SportLeagueParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
-  SportEventRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -49,7 +48,6 @@ import {
   type ContestEntrySquare,
   type ContestSquaresDraw,
   type SlotPeriods,
-  type SportEvent,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
   type SquaresLiveBox,
@@ -81,7 +79,6 @@ export interface SquaresServiceDeps {
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  sportEvents: Pick<SportEventRepository, 'findContestEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findByGameId'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
@@ -159,7 +156,7 @@ export interface SquaresBoard {
 interface SquaresContext {
   contest: ContestWithDraw;
   maxSquaresPerEntry: number;
-  sportEvent: SportEvent;
+  sportEventId: string;
   match: SportEventRoundMatchResults;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
@@ -338,7 +335,7 @@ export class SquaresService {
     // is in them; the entries it submitted are read again, the rest is as loaded (#1201).
     const drawn = { ...context, squares: drawnBoxes, entries: await this.deps.entries.findByContestWithSquad(contestId), draw };
     const board = await this.buildBoard(drawn);
-    await this.deps.receipts?.squaresDrawn({ board, entries: drawn.entries, sportEvent: context.sportEvent });
+    await this.deps.receipts?.squaresDrawn({ board, entries: drawn.entries, sportEventId: context.sportEventId });
     return { outcome: 'drawn', board };
   }
 
@@ -349,17 +346,16 @@ export class SquaresService {
     const isCommissioner = await this.isCommissioner(contest, actor);
     if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
     const sportEventId = contest.sportEventIds.at(0);
-    const [configuration, sportEvent, matched, entries, squares, draw] = await Promise.all([
+    if (sportEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
+    const [configuration, matched, entries, squares, draw] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
-      sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findContestEvent(sportEventId),
       // The grid's one Game and its match, not its event's every match (#1201, #2019).
       contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.matches.findByGameId(contest.squaresGame.sportEventRoundMatchGameId),
       this.deps.entries.findByContestWithSquad(contestId),
       this.deps.squares.findSquares(contestId),
       this.deps.squares.findDraw(contestId),
     ]);
-    if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
-    const match = matched?.sportEventId === sportEvent.id ? matched : undefined;
+    const match = matched?.sportEventId === sportEventId ? matched : undefined;
     const game = match?.games.find((candidate) => candidate.id === contest.squaresGame?.sportEventRoundMatchGameId);
     const rules = configuration?.rules;
     const periods = match?.slot.periods ?? null;
@@ -367,7 +363,7 @@ export class SquaresService {
       this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: game !== undefined, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');
       throw selectionErrors.selectionConfigBroken(contestId);
     }
-    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEvent, match, game, periods, entries, squares, draw, isCommissioner };
+    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEventId, match, game, periods, entries, squares, draw, isCommissioner };
   }
 
   private async buildBoard(context: SquaresContext): Promise<SquaresBoard> {

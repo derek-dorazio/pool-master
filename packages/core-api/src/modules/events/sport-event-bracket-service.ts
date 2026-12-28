@@ -254,7 +254,7 @@ function gameOneOf(match: ReloadedMatch): ReloadedMatch['games'][number] {
 export interface SportEventBracketServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  sportEvents: Pick<SportEventRepository, 'findPlay' | 'findSyncDetail'>;
+  sportEvents: Pick<SportEventRepository, 'findPlay' | 'findSport' | 'findSyncDetail'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
   /** Every write of the bracket, and the reads being retired (#3964). */
@@ -831,9 +831,11 @@ export class SportEventBracketService {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }
     if (!eventPlaysMatches(event)) {
-      this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused a bracket operation on an event that plays no bracket');
+      const sport = await this.deps.sportEvents.findSport(sportEventId);
+      if (sport === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      this.deps.logger?.warn({ sportEventId, sport }, 'Refused a bracket operation on an event that plays no bracket');
       throw new SportEventError(
-        `A ${getSportDefinition(event.sport).name.toLowerCase()} event is not played as a bracket.`,
+        `A ${getSportDefinition(sport).name.toLowerCase()} event is not played as a bracket.`,
         'SPORT_EVENT_NOT_BRACKET',
         422,
       );

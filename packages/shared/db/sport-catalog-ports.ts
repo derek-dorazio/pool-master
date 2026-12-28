@@ -633,8 +633,8 @@ export interface SportEventRow {
   autoLifecycleEnabled: boolean;
 }
 
-/** Which scoring family writes an event's results, and the sport a refusal names (`SportEventRepository.findScoringFamily`). */
-export type SportEventScoringFamily = Pick<SportEvent, 'id' | 'sport' | 'scoringFamily'>;
+/** Which scoring family writes an event's results (`SportEventRepository.findScoringFamily`). */
+export type SportEventScoringFamily = Pick<SportEvent, 'id' | 'scoringFamily'>;
 
 /** An event's own row with whether its slots play matches or a whole field (`SportEventRepository.findWithMatchFormats`). */
 export interface SportEventWithMatchFormats extends SportEventRow {
@@ -648,7 +648,6 @@ export interface SportEventWithMatchFormats extends SportEventRow {
  * Don't use for: what a screen or an email shows of an event (`SportEvent`, `SportEventNotice`).
  */
 export interface SportEventPlay extends SportEventRow {
-  sport: Sport;
   scoringFamily: ScoringFamily;
   slotDefinitions: ReadonlyArray<Pick<SportEventSlotDefinition, 'id' | 'slotKind' | 'matchFormat'>>;
 }
@@ -661,6 +660,17 @@ export interface SportEventPlay extends SportEventRow {
  * Don't use for: an email about a contest, whose windows and picks read the event's slots (`SportEvent`).
  */
 export type SportEventNotice = Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate' | 'status' | 'sport' | 'sportUrlSegment' | 'sportLeagueId' | 'participantType' | 'scoringFamily'>;
+
+/**
+ * What a provider reads an event by (`SportEventRepository.findFeedReference`): the provider each
+ * kind of its facts is synced from and its ids there (`eventFeedRef`).
+ *
+ * Don't use for: whether a sync can run now (`SportEventSyncDetail`).
+ */
+export type SportEventFeedReference = Pick<SportEventSyncDetail, 'id' | 'sport' | 'sportLeagueId' | 'providerMappings' | 'kindSyncProviders'>;
+
+/** An event as a line that only names it reads it (`SportEventRepository.findNames`). */
+export type SportEventName = Pick<SportEvent, 'id' | 'name' | 'weekName' | 'sportLeagueId'>;
 
 /** A draft event as the "still in draft" warning reads it: how to name it, and what its next slot's start is judged by (`nextSlotToStart`). */
 export interface DraftEventToWarn extends SportEventNotice {
@@ -720,29 +730,37 @@ export interface SportEventRepository {
    */
   findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]>;
   /**
-   * Which scoring family writes one event's results (#3981), and its sport, which a refusal names.
-   * Null for an unknown event. One statement.
+   * Which scoring family writes one event's results (#3981). Null for an unknown event. One statement.
    * Called by: the entries of a round, a place, a finishing order and a round called off, which
    * refuse another family's event; the Re-settle's check that a slot is still complete.
    * Don't use for: its status, slots or match formats (`findPlay`, `findWithMatchFormats`).
    */
   findScoringFamily(id: string): Promise<SportEventScoringFamily | null>;
   /**
+   * One event's sport (#3981), for a refusal's words. Null for an unknown event. One statement.
+   * Called by: a bracket operation, a golf round entry and a finishing order entry, each only once
+   * it refuses an event of another kind.
+   * Don't use for: deciding anything about the event: its scoring family does (`findScoringFamily`).
+   */
+  findSport(id: string): Promise<Sport | null>;
+  /**
    * One event's own row and each slot's match format (#3981): what a read or write of its field
    * asks, whether some slot plays FIELD and whether its seeds are locked. Null for an unknown event.
-   * Called by: `EventFieldReader`, `SportEventParticipantService`.
+   * Called by: `EventFieldReader`, `SportEventParticipantService`, and the pick room and a roster
+   * setup's preview, which show only a bracket's seeds.
    * Don't use for: how it is scored, or its slots' order (`findPlay`).
    */
   findWithMatchFormats(id: string): Promise<SportEventWithMatchFormats | null>;
   /**
    * These events, as `findWithMatchFormats` reads one, in one statement; an unknown id is left out.
    * Called by: `EventFieldReader`, for the fields of one fan-out's leaderboards.
+   * Don't use for: how the events are scored, or their slots' order (`findPlays`).
    */
   findAllWithMatchFormats(ids: readonly string[]): Promise<SportEventWithMatchFormats[]>;
   /**
-   * One event as its play moves it (#3981): its own row, its scoring family and sport, and its slots
-   * in play order. Null for an unknown event.
-   * Called by: the go-live job, a root admin's slot status move, the bracket reads and edits.
+   * One event as its play moves it (#3981): its own row, its scoring family, and its slots in play
+   * order. Null for an unknown event.
+   * Called by: a root admin's slot status move, the bracket reads and edits.
    * Don't use for: only the family (`findScoringFamily`); what a contest page shows
    * (`findContestEvent`); whether a feed's sync can run (`findSyncDetail`).
    */
@@ -750,33 +768,37 @@ export interface SportEventRepository {
   /**
    * These events, as `findPlay` reads one, in one statement; an unknown id is left out.
    * Called by: `SlotStatusService`, which derives slot and event statuses for a set of events.
+   * Don't use for: only their own rows (`findRowsByIds`); what a contest page shows
+   * (`findContestEvents`).
    */
   findPlays(ids: readonly string[]): Promise<SportEventPlay[]>;
   /**
+   * The slot definitions one event covers, in play order, each with its match format (#3981): whether
+   * a slot is the event's first. Empty for an unknown event. One statement.
+   * Called by: the go-live job, once a draft roster contest is past its cutoff.
+   * Don't use for: the event's status or scoring family with them (`findPlay`).
+   */
+  findSlotsInPlayOrder(id: string): Promise<Array<Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>>>;
+  /**
    * These events as an email about them names them (#3981), in no particular order; an unknown id is
    * left out. One statement.
-   * Called by: the commissioner notices, the email of a contest that ended with no scores and the
-   * automatic Re-settle's email.
-   * Don't use for: an email that shows a contest's windows or picks (`findContestEvents`); an event's name in a list of rows
-   * (`findLinks`).
+   * Called by: the commissioner notices, the automatic Re-settle's email, the event changed and
+   * lock-moved emails, and the entry and squares receipts.
+   * Don't use for: an email that shows a contest's picks by slot (`findContestEvents`); a name alone
+   * (`findNames`); a status alone (`findRowsByIds`).
    */
   findNoticeEvents(ids: readonly string[]): Promise<SportEventNotice[]>;
   /**
-   * One event as a contest on it is shown, picked and settled by (#3981): its shown name and dates,
-   * its Season and championship year, its sport league's sport facts and its slots in play order.
-   * Null for an unknown event. Reads no provider id, no sync provider and no round.
-   * Called by: the squares board, the contest emails.
-   * Don't use for: how a provider feeds it (`findSyncDetail`); how many rounds it has
-   * (`findWithRoundCounts`); a contest's status alone, or whether it exists (`findRowById`,
-   * `existsById`).
-   */
-  findContestEvent(id: string): Promise<SportEvent | null>;
-  /**
-   * These events, as `findContestEvent` reads one, in no particular order and one statement; an
-   * unknown id is left out.
-   * Called by: the contest pages and boards, the pick sheets, contest settlement and setup, the
-   * contest emails and entry reminders.
-   * Don't use for: a list of a sport's or league's events (`findOfferableBySport`).
+   * These events as a contest on them is shown, picked by game and settled by (#3981): their shown
+   * names and dates, Season and championship year, their sport league's sport facts and their slots
+   * in play order. No particular order, one statement; an unknown id is left out. Reads no provider
+   * id, no sync provider and no round.
+   * Called by: the contest pages and boards, the weekly pick sheets, contest settlement and setup,
+   * the contest summary in an email and the entry reminders.
+   * Don't use for: how a provider feeds them (`findSyncDetails`); how many rounds they have
+   * (`findWithRoundCounts`); their status and dates alone (`findRowsByIds`), with their match
+   * formats (`findAllWithMatchFormats`), or what heads an email (`findNoticeEvents`); a list of a
+   * sport's or league's events (`findOfferableBySport`).
    */
   findContestEvents(ids: readonly string[]): Promise<SportEvent[]>;
   /**
@@ -787,6 +809,14 @@ export interface SportEventRepository {
    * Don't use for: a contest page or pick sheet, which shows no round count (`findContestEvents`).
    */
   findWithRoundCounts(ids: readonly string[]): Promise<SportEventWithRoundCount[]>;
+  /**
+   * What a provider reads one event by (#3981): the provider each kind of its facts is synced from
+   * and its ids there (`eventFeedRef`). Null for an unknown event. One statement.
+   * Called by: the event sync jobs, which also read its sport for the run's scope; the box score
+   * sync; the stored document of one event.
+   * Don't use for: whether a sync can run on it now (`findSyncDetail`).
+   */
+  findFeedReference(id: string): Promise<SportEventFeedReference | null>;
   /**
    * How one event is fed (#3981): what a sync, a release check or a provider-id screen needs to
    * know about it. Whether each kind's sync can run now, the provider it reads, the event's ids at
@@ -837,6 +867,14 @@ export interface SportEventRepository {
    * Don't use for: the events themselves by id (`findContestEvents`).
    */
   findSlotsNotOver(sportLeagueCompetitionSlotIds: readonly string[], now: Date): Promise<EventPageNextSlot[][]>;
+  /**
+   * These events' shown names and their sport leagues' ids (#3981), in no particular order; an
+   * unknown id is left out. One statement, and one more where any is a week event, which stores no name.
+   * Called by: the email of a contest whose every event was cancelled, which lists them.
+   * Don't use for: what heads an email about the event (`findNoticeEvents`); the provider that feeds
+   * it (`findLinks`).
+   */
+  findNames(ids: readonly string[]): Promise<SportEventName[]>;
   /** The events with these ids, id, name, sport league and provider only, in one read; an unknown id is left out. */
   findLinks(ids: readonly string[]): Promise<SportEventLink[]>;
   /**
@@ -1054,7 +1092,9 @@ export interface SportEventRepository {
    * What a root admin's hand entry on the event writes through (#2074, #3290): whether it is a test
    * event, one covering a test slot, and the sync kinds a provider feeds it by (its
    * `kindSyncProviders`: a test event only those loaded as documents). Null when there is no such
-   * event. One read, for the hand entries' and the admin result writes' guards.
+   * event. One read, for the hand entries' and the admin result writes' guards. The columns of its
+   * own row and its league's scoring family come from the rows it reads anyway, and are remembered
+   * for the entry behind it, so that entry's `findRowById` and `findScoringFamily` cost no statement.
    */
   findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null>;
   /**

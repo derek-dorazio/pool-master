@@ -16,6 +16,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryWithSquad,
   LeagueRepository,
+  SportEventNotice,
+  SportEventRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
   UserRepository,
@@ -62,13 +64,16 @@ const TEMPLATE_KEY = 'CONTEST_ENTRY_COMPLETED';
 const BRACKET_RECEIPT_ROUNDS = 3;
 
 /**
- * A receipt is sent from what its caller already loaded (#1201): the contest, its entries and its
- * event are never read again here. Only the league, the sport league and the owners are.
+ * A receipt is sent from what its caller already loaded (#1201): the contest and its entries are
+ * never read again here. The league, the sport league and the owners are, and a squares draw's
+ * event, which no board reads (#3981).
  */
 export interface EntryReceiptDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   users: Pick<UserRepository, 'findByIds'>;
+  /** The event a squares receipt is headed with. */
+  sportEvents: Pick<SportEventRepository, 'findNoticeEvents'>;
   /** The event's sport league, named on the receipt, and a bracket's round names ("Sweet 16"). */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   email: Pick<EmailService, 'sendMany'>;
@@ -94,11 +99,11 @@ export interface GamePicksReceiptNotice {
 /** What a squares receipt reads of the drawn board. */
 export type DrawnSquaresBoard = Pick<SquaresBoard, 'contest' | 'rowTeamName' | 'columnTeamName' | 'boxes' | 'digits'>;
 
-/** The drawn board with the contest's entries and its event, as SquaresService already holds them. */
+/** The drawn board with the contest's entries, as SquaresService already holds them, and the event it is on. */
 export interface DrawnSquares {
   board: DrawnSquaresBoard;
   entries: readonly ContestEntryWithSquad[];
-  sportEvent: SportEvent;
+  sportEventId: string;
 }
 
 /** The seam SquaresService calls once a squares contest's numbers are drawn. */
@@ -158,16 +163,20 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
    * Rows take the away team's score and columns the home team's, as the grid shows them. Every
    * receipt goes to the outbox in one batch (#1171), however many entries hold boxes.
    */
-  async squaresDrawn({ board, entries, sportEvent }: DrawnSquares): Promise<void> {
+  async squaresDrawn({ board, entries, sportEventId }: DrawnSquares): Promise<void> {
     const { contest, digits } = board;
     try {
       const holding = new Set(board.boxes.map((box) => box.contestEntryId));
       const holders = entries.filter((entry) => holding.has(entry.id));
       const squadIds = [...new Set(holders.map((entry) => entry.squadId))];
-      const memberships = squadIds.length === 0 ? [] : await this.deps.squadMemberships.findBySquads(squadIds);
-      const setting = await this.loadSetting(contest, sportEvent, memberships);
-      if (!setting || digits === null) {
-        this.deps.logger?.warn({ action: 'email.entryReceipt.skipped', data: { contestId: contest.id } }, 'Skipped squares receipts because the league or the draw is gone');
+      const [memberships, sportEvents] = await Promise.all([
+        squadIds.length === 0 ? [] : this.deps.squadMemberships.findBySquads(squadIds),
+        this.deps.sportEvents.findNoticeEvents([sportEventId]),
+      ]);
+      const sportEvent = sportEvents.at(0);
+      const setting = sportEvent === undefined ? null : await this.loadSetting(contest, sportEvent, memberships);
+      if (sportEvent === undefined || !setting || digits === null) {
+        this.deps.logger?.warn({ action: 'email.entryReceipt.skipped', data: { contestId: contest.id } }, 'Skipped squares receipts because the league, the event or the draw is gone');
         return;
       }
       await this.deps.email.sendMany(TEMPLATE_KEY, holders.flatMap((entry) => {
@@ -204,7 +213,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
    * read once however many entries there are (#1201). The memberships come from the caller, which
    * read them already or reads them alongside (#2600). Null when the league is gone.
    */
-  private async loadSetting(contest: ContestRow, sportEvent: SportEvent, memberships: readonly SquadMembership[]): Promise<ReceiptSetting | null> {
+  private async loadSetting(contest: ContestRow, sportEvent: Pick<SportEventNotice, 'sportLeagueId'>, memberships: readonly SquadMembership[]): Promise<ReceiptSetting | null> {
     const [league, sportLeague] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
@@ -226,7 +235,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   private ownerEmails(setting: ReceiptSetting, input: {
     contest: ContestRow;
     entry: ContestEntryWithSquad;
-    sportEvent: SportEvent;
+    sportEvent: SportEventNotice;
     about: EmailSubjectByTemplate[typeof TEMPLATE_KEY];
     data: Pick<ContestEntryCompletedEmailData, 'submittedAt' | 'tiebreaker' | 'receipt'>;
   }): Array<EmailSendInput<typeof TEMPLATE_KEY>> {

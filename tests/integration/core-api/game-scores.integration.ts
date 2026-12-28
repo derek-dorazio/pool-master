@@ -1475,7 +1475,6 @@ describe('period scores from the feed (#2476)', () => {
         entries: new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)),
         memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
         squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
-        sportEvents: new PrismaSportEventRepository(prisma),
         matches: new PrismaSportEventRoundMatchRepository(prisma),
         field: new PrismaSportEventParticipantRepository(prisma),
         participants: new PrismaSportLeagueParticipantRepository(prisma, rowLocksOver(prisma)),

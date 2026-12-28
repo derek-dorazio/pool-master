@@ -15,7 +15,7 @@
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DraftEventToWarn, SportEventRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, nextSlotToStart, } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, nextSlotToStart } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { SportEventService } from '../events/service';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';

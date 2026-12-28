@@ -50,7 +50,7 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
-import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { sportEventReadsOf, type WholeSportEvent } from '../../support/sport-event-reads';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
@@ -93,7 +93,8 @@ function setup(options: {
   const scoresFeed: (request: EventSyncRequest) => Promise<IngestionJobRecord[]> = runEventSync;
   const registry = registryWith(options.running === false ? null : fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
   const sportEvents = fakeSportEventRepo({
-    findSyncDetail: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
+    // A Sync now checks whether the event can sync, then its jobs read what the feed knows it by.
+    ...sportEventReadsOf(options.event === null ? [] : [options.event ?? linkedEvent()]),
     // An event read by its own id under its league, unless the test says otherwise (null: its league no longer syncs from the provider).
     findFeedScope: async () => (options.feedScope === undefined ? feedScope('nfl', null) : options.feedScope),
   });

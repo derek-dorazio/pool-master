@@ -222,6 +222,8 @@ export type {
   FieldRowLink,
   PickSheetFieldRow,
   SportEventRow,
+  SportEventFeedReference,
+  SportEventName,
   SportEventScoringFamily,
   SportEventWithMatchFormats,
   SportEventPlay,

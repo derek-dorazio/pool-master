@@ -98,6 +98,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
+  SportEventRow,
   SquadMembershipRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
@@ -133,7 +134,7 @@ export interface PredictionServiceDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findMovedToSlots'>;
   /** The games of a survivor contest's other open weeks (#4052): who won decides a week, so no score is read. */
   eventGames: Pick<EventGamesReads, 'slotShapes'>;
@@ -469,7 +470,7 @@ interface WeekSetup {
   contestType: PredictionContestType;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
-  sportEvent: SportEvent;
+  sportEvent: Pick<SportEventRow, 'id' | 'status' | 'startDate'>;
   /** The timing the contest's window runs on: the event's (#721). */
   window: EventTiming;
   /** The event's opening round: a later round's game with no time yet has not kicked off (#785). */
@@ -500,6 +501,7 @@ interface WeekSetup {
 }
 
 interface WeekContext extends WeekSetup {
+  sportEvent: SportEvent;
   contest: ContestWithDraw;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
   entrySlotId: string;
@@ -1134,6 +1136,7 @@ export class PredictionService {
       : null;
     return {
       ...setup,
+      sportEvent,
       contest,
       entrySlotId: contestSeasonSlotId,
       configuration,
@@ -1169,7 +1172,7 @@ export class PredictionService {
     rules: GameRules,
     pickBasis: GamePickBasis,
     { coverage, coveredSlots }: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
-    sportEvent: SportEvent,
+    sportEvent: WeekSetup['sportEvent'],
     matches: SportEventRoundMatchResults[],
     field: SportEventParticipant[],
     fedPlaces: EventBracketSeats | null,
@@ -1353,7 +1356,7 @@ export class PredictionService {
    * or a trial pick on a game the setup does not pick.
    */
   async previewGames(input: PreviewGamesInput): Promise<GamesPreview> {
-    const sportEvent = (await this.deps.sportEvents.findContestEvents([input.sportEventId])).at(0);
+    const sportEvent = await this.deps.sportEvents.findRowById(input.sportEventId);
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const [matches, field, fedPlaces, polls] = await Promise.all([

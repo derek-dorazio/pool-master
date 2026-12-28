@@ -12,11 +12,10 @@ import type {
   ContestEntryStatus,
   SelectionStatus,
   ContestType,
-  SportEvent,
   SquadMembership,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryWithSquad, RosterPickPool } from '@poolmaster/shared/db';
+import type { ContestEntryWithSquad, RosterPickPool, SportEventWithMatchFormats } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
 import type { EventTiming } from '../contests/entry-window';
 
@@ -75,7 +74,7 @@ export interface SelectionContext {
    * The contest event the operation is about (#713): its field, tiers and prices are the ones
    * below, and only its picks count. A contest of one event always has that one.
    */
-  sportEvent: SportEvent;
+  sportEvent: SportEventWithMatchFormats;
   /** The covered slot whose entry rows hold each entry's status and tiebreaker (`entryOnlySlotOf`, #2016). */
   entrySlotId: string;
   configuration: ContestConfiguration | null;
