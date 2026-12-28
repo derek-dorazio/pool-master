@@ -633,7 +633,7 @@ describeRepositoryContract<PlayWorld>(
     });
 
     describe('SportEventRoundMatchRepository.findGameTimes', () => {
-      it('answers when each named Game locks and kicks off, Game 1 at its match\'s kickoff and a later Game at its own, in id order, and leaves out an id with no Game', async () => {
+      it('answers when each named Game locks and kicks off, each Game 1 at its match\'s kickoff, in id order, and leaves out an id with no Game', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);

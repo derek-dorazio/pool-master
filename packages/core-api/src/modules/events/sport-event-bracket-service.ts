@@ -256,8 +256,8 @@ export interface SportEventBracketServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
-  /** Every write of the bracket, and the reads being retired (#3964). */
-  matches: SportEventRoundMatchRepository;
+  /** The writes of the bracket: its load, added rounds, a match's edit and a reseeded round's teams. */
+  matches: Pick<SportEventRoundMatchRepository, 'replaceBracket' | 'addMatches' | 'edit' | 'placeSides'>;
   /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064). */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'squaresGameChoices'>;
   /** The event's games route, the match a spread changed, and whether a reseeded round has begun. */
