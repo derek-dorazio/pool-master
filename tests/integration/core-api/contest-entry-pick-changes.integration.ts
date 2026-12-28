@@ -187,6 +187,10 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     // Listed in the order they were made.
     const listed = await new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([rival.id, fixture.entryId], [fixture.sportEventId]);
     expect(listed.map((pick) => pick.entryId)).toEqual([rival.id, fixture.entryId]);
+    // Only the asked entry's picks, and only in the asked events.
+    const own = await new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([fixture.entryId], [fixture.sportEventId]);
+    expect(own.map((pick) => pick.entryId)).toEqual([fixture.entryId]);
+    await expect(new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([fixture.entryId], [randomUUID()])).resolves.toEqual([]);
   });
 
   it('hands decide the entry\'s picks in the event, and swaps one out for another in one change', async () => {
