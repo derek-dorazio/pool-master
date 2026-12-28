@@ -199,7 +199,8 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       await contests.findWithDrawById(contest.id);
       const parts = () => Promise.all([
         configurations.findRulesByContest(contest.id), configurations.findPickSetupByContest(contest.id),
-        configurations.findScoringSetupByContest(contest.id), configurations.findForEditByContest(contest.id),
+        configurations.findRosterRulesByContest(contest.id), configurations.findScoringSetupByContest(contest.id), configurations.findRosterScoringByContest(contest.id),
+        configurations.findBracketScoringByContest(contest.id), configurations.findForEditByContest(contest.id),
       ]);
       const before = await parts();
       await contests.delete(contest.id);
@@ -207,7 +208,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     });
 
     expect(after.before).not.toContain(null);
-    expect(after).toMatchObject({ contest: null, parts: [null, null, null, null] });
+    expect(after).toMatchObject({ contest: null, parts: Array(7).fill(null) });
   });
 
   it('sees the new rules, scoring and tiebreaker setup after the request edits the contest\'s settings, whichever part it had read (#3987)', async () => {
@@ -219,6 +220,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const after = await runWithReadMemo(async () => {
       const read = async () => [
         await configurations.findRulesByContest(contest.id), (await configurations.findPickSetupByContest(contest.id))?.rules,
+        (await configurations.findRosterRulesByContest(contest.id))?.rules, (await configurations.findRosterScoringByContest(contest.id))?.rules,
         (await configurations.findScoringSetupByContest(contest.id))?.rules, (await configurations.findForEditByContest(contest.id))?.rules,
       ];
       const before = await read();
@@ -226,8 +228,8 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       return { before, now: await read() };
     });
 
-    expect(after.before).toEqual(Array(4).fill(testRules('TIERED')));
-    expect(after.now).toEqual(Array(4).fill(rules));
+    expect(after.before).toEqual(Array(6).fill(testRules('TIERED')));
+    expect(after.now).toEqual(Array(6).fill(rules));
   });
 
   it("sees a covered slot's new status after the request moves it (#3834)", async () => {

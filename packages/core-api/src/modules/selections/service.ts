@@ -44,7 +44,7 @@ import {
   type Contest,
   type ContestWithDraw,
   type ContestEntry,
-  type ContestPickSetup,
+  type ContestRosterRules,
   type RosterContestType,
   type SportLeagueParticipant,
   type SportEvent,
@@ -117,7 +117,7 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
-  configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
   entries: ContestEntryRepository;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: LeagueMembershipRepository;
@@ -202,7 +202,7 @@ interface DrawContext {
   pool: RosterPickPool;
   sportEvent: SportEvent;
   entrySlotId: string;
-  configuration: ContestPickSetup | null;
+  configuration: ContestRosterRules | null;
   entries: ContestEntry[];
   pickWindow: SelectionContext['pickWindow'];
   acceptsPicks: boolean;
@@ -698,7 +698,7 @@ export class SelectionService {
     const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { contestSeasonSlotId: entrySlotId ?? undefined, now }));
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
-      this.deps.configurations.findPickSetupByContest(contestId),
+      this.deps.configurations.findRosterRulesByContest(contestId),
       // The entries it deals to and submits, with their slot rows and no squad.
       this.deps.entries.findToDeal(contestId),
       // The rows it deals from: ids, participant and status, no seeds or names.

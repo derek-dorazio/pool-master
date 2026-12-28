@@ -14,7 +14,10 @@ import type {
   ContestConfigTemplate,
   OfferedTemplate,
   ContestConfiguration,
+  ContestBracketScoring,
   ContestPickSetup,
+  ContestRosterRules,
+  ContestRosterScoring,
   ContestRules,
   ContestScoringSetup,
   ContestSummarySettings,
@@ -22,6 +25,7 @@ import type {
   ContestTemplateSlot,
   MatchFormat,
   ContestType,
+  ScoringDefinition,
   SlotKind,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
@@ -31,6 +35,7 @@ import {
   mapTiebreaker,
   replaceScoring,
   SCORING_CONFIGURATION_INCLUDE,
+  SCORING_SETTINGS_INCLUDE,
   type ScoringConfigurationRow,
 } from './contest-scoring-rows';
 import {
@@ -63,13 +68,16 @@ export class PrismaContestConfigurationRepository
     return new Map(rows.map((row) => [row.contestId, toContestRules(row.rulesConfiguration)]));
   }
 
+  async findRosterRulesByContest(contestId: string): Promise<ContestRosterRules | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationRosterRules}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: ROSTER_RULES_SELECT, relationLoadStrategy: 'join' });
+      return row === null ? null : { rules: toContestRules(row.rulesConfiguration), coverageMode: row.template.coverageMode };
+    });
+  }
+
   async findPickSetupByContest(contestId: string): Promise<ContestPickSetup | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationPickSetup}${contestId}`, async () => {
-      const row = await this.prisma.contestConfiguration.findUnique({
-        where: { contestId },
-        select: { ...RULES_SELECT, ...TIEBREAKER_SELECT, template: { select: TEMPLATE_COVERAGE_MODE_SELECT } },
-        relationLoadStrategy: 'join',
-      });
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: { ...ROSTER_RULES_SELECT, ...TIEBREAKER_SELECT }, relationLoadStrategy: 'join' });
       return row === null ? null : {
         rules: toContestRules(row.rulesConfiguration),
         coverageMode: row.template.coverageMode,
@@ -85,14 +93,57 @@ export class PrismaContestConfigurationRepository
     });
   }
 
-  async findScoringSetupByContests(contestIds: readonly string[]): Promise<ContestScoringSetup[]> {
-    if (contestIds.length === 0) return [];
+  async findScoringSetupByContests(contestIds: readonly string[]): Promise<Map<string, ContestScoringSetup>> {
+    if (contestIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfiguration.findMany({
       where: { contestId: { in: [...contestIds] } },
-      select: SCORING_SETUP_SELECT,
+      select: { contestId: true, ...SCORING_SETUP_SELECT },
       relationLoadStrategy: 'join',
     });
-    return rows.map(toScoringSetup);
+    return new Map(rows.map((row) => [row.contestId, toScoringSetup(row)]));
+  }
+
+  async findRosterScoringByContest(contestId: string): Promise<ContestRosterScoring | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationRosterScoring}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: ROSTER_SCORING_SELECT, relationLoadStrategy: 'join' });
+      return row === null ? null : toRosterScoring(row);
+    });
+  }
+
+  async findRosterScoringByContests(contestIds: readonly string[]): Promise<Map<string, ContestRosterScoring>> {
+    if (contestIds.length === 0) return new Map();
+    const rows = await this.prisma.contestConfiguration.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: { contestId: true, ...ROSTER_SCORING_SELECT },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.map((row) => [row.contestId, toRosterScoring(row)]));
+  }
+
+  async findBracketScoringByContest(contestId: string): Promise<ContestBracketScoring | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationBracketScoring}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: BRACKET_SCORING_SELECT, relationLoadStrategy: 'join' });
+      return row === null ? null : toBracketScoring(row);
+    });
+  }
+
+  async findBracketScoringByContests(contestIds: readonly string[]): Promise<Map<string, ContestBracketScoring>> {
+    if (contestIds.length === 0) return new Map();
+    const rows = await this.prisma.contestConfiguration.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: { contestId: true, ...BRACKET_SCORING_SELECT },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.map((row) => [row.contestId, toBracketScoring(row)]));
+  }
+
+  async findScoringDefinitionByContest(contestId: string): Promise<ScoringDefinition | null> {
+    const row = await this.prisma.contestConfiguration.findUnique({
+      where: { contestId },
+      select: { scoringConfiguration: { select: { scoringDefinition: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return row === null ? null : row.scoringConfiguration.scoringDefinition;
   }
 
   async findTiebreakerByContest(contestId: string): Promise<ContestTiebreaker | null> {
@@ -116,7 +167,7 @@ export class PrismaContestConfigurationRepository
   async findSummarySettingsByContest(contestId: string): Promise<ContestSummarySettings | null> {
     const row = await this.prisma.contestConfiguration.findUnique({
       where: { contestId },
-      select: { maxEntriesPerSquad: true, ...RULES_SELECT, scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE } },
+      select: { maxEntriesPerSquad: true, ...RULES_SELECT, scoringConfiguration: { include: SCORING_SETTINGS_INCLUDE } },
       relationLoadStrategy: 'join',
     });
     return row === null ? null : {
@@ -310,22 +361,28 @@ const TIEBREAKER_SELECT = {
   scoringConfiguration: { select: { tiebreaker: SCORING_CONFIGURATION_INCLUDE.tiebreaker } },
 } as const satisfies Prisma.ContestConfigurationSelect;
 
+/** A configuration's rules and coverage mode, and none of its scoring (#3987). */
+const ROSTER_RULES_SELECT = { ...RULES_SELECT, template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } as const satisfies Prisma.ContestConfigurationSelect;
+
+/** What `ContestBracketScoring` is read from: the scoring settings and tiebreaker, and no rules. */
+const BRACKET_SCORING_SELECT = { scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE } } as const satisfies Prisma.ContestConfigurationSelect;
+
 /** What `ContestScoringSetup` is read from. */
-const SCORING_SETUP_SELECT = {
-  contestId: true,
-  ...RULES_SELECT,
-  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
-  template: { select: TEMPLATE_COVERAGE_MODE_SELECT },
-} as const satisfies Prisma.ContestConfigurationSelect;
+const SCORING_SETUP_SELECT = { ...RULES_SELECT, ...BRACKET_SCORING_SELECT } as const satisfies Prisma.ContestConfigurationSelect;
+
+/** What `ContestRosterScoring` is read from. */
+const ROSTER_SCORING_SELECT = { ...ROSTER_RULES_SELECT, ...BRACKET_SCORING_SELECT } as const satisfies Prisma.ContestConfigurationSelect;
+
+function toBracketScoring(row: Prisma.ContestConfigurationGetPayload<{ select: typeof BRACKET_SCORING_SELECT }>): ContestBracketScoring {
+  return { scoring: mapScoring(row.scoringConfiguration), tiebreaker: mapTiebreaker(row.scoringConfiguration) };
+}
 
 function toScoringSetup(row: Prisma.ContestConfigurationGetPayload<{ select: typeof SCORING_SETUP_SELECT }>): ContestScoringSetup {
-  return {
-    contestId: row.contestId,
-    rules: toContestRules(row.rulesConfiguration),
-    coverageMode: row.template.coverageMode,
-    scoring: mapScoring(row.scoringConfiguration),
-    tiebreaker: mapTiebreaker(row.scoringConfiguration),
-  };
+  return { rules: toContestRules(row.rulesConfiguration), ...toBracketScoring(row) };
+}
+
+function toRosterScoring(row: Prisma.ContestConfigurationGetPayload<{ select: typeof ROSTER_SCORING_SELECT }>): ContestRosterScoring {
+  return { ...toScoringSetup(row), coverageMode: row.template.coverageMode };
 }
 
 /** A whole configuration, as the edit page's read and write answer it: its scoring and rules with their owner (#2018, #2120). */

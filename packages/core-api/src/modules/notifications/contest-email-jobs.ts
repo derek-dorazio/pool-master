@@ -12,7 +12,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, isSportEventStatusFinished, type BackgroundJobOutcome, type ContestWithDraw, type SportEvent } from '@poolmaster/shared/domain';
 import { RunAgainLater, type BackgroundJobEnd } from '../background-jobs/background-job-outcome';
@@ -32,6 +32,8 @@ export interface ContestEmailJobDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   finalStandings: FinalStandingsReadDeps;
+  /** A contest's rules, for when its picks on an event close. */
+  configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
   /** The event's games, where they decide a contest's pick windows (`pickWindowsReadMatches`). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
@@ -216,7 +218,7 @@ export class ContestEmailJobs {
 
   /** The contest's pick windows on the event as they stand (`contestPickWindows`), reading its rules, and its event's Games only where they decide a window. */
   private async windowsOf(contest: ContestWithDraw, sportEvent: SportEvent): Promise<Array<ContestPickWindow<SportEvent>>> {
-    const rules = await this.deps.finalStandings.configurations.findRulesByContest(contest.id) ?? undefined;
+    const rules = await this.deps.configurations.findRulesByContest(contest.id) ?? undefined;
     const matches = pickWindowsReadMatches(contest, rules) ? await this.deps.matches.findBySportEvent(sportEvent.id) : [];
     return contestPickWindows(contest, rules, [sportEvent], matches);
   }

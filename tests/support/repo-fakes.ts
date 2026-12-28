@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestConfiguration, ContestEntry, ContestRow, ContestScoringSetup, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -789,7 +789,17 @@ export function configurationPartsOf(
 ): Omit<ContestConfigurationRepository, 'findForEditByContest' | 'editSettings'> {
   const eachOf = async (contestIds: readonly string[]) => (await Promise.all([...new Set(contestIds)].map(async (contestId) => ({ contestId, configuration: await whole(contestId) }))))
     .flatMap(({ contestId, configuration }) => (configuration === null ? [] : [{ ...configuration, contestId }]));
-  const scoringSetupOf = ({ contestId, rules, coverageMode, scoring, tiebreaker }: ContestConfiguration): ContestScoringSetup => ({ contestId, rules, coverageMode, scoring, tiebreaker });
+  /** One part of the whole, read for one contest and for several by contest id. */
+  const partOf = <Part>(part: (configuration: ContestConfiguration) => Part) => ({
+    one: async (contestId: string): Promise<Part | null> => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : part(configuration);
+    },
+    several: async (contestIds: readonly string[]): Promise<Map<string, Part>> => new Map((await eachOf(contestIds)).map((configuration) => [configuration.contestId, part(configuration)])),
+  });
+  const scoringSetup = partOf(({ rules, scoring, tiebreaker }) => ({ rules, scoring, tiebreaker }));
+  const rosterScoring = partOf(({ rules, coverageMode, scoring, tiebreaker }) => ({ rules, coverageMode, scoring, tiebreaker }));
+  const bracketScoring = partOf(({ scoring, tiebreaker }) => ({ scoring, tiebreaker }));
   return {
     findRulesByContest: async (contestId) => (await whole(contestId))?.rules ?? null,
     findRulesByContests: async (contestIds) => new Map((await eachOf(contestIds)).map(({ contestId, rules }) => [contestId, rules])),
@@ -797,11 +807,14 @@ export function configurationPartsOf(
       const configuration = await whole(contestId);
       return configuration === null ? null : { rules: configuration.rules, coverageMode: configuration.coverageMode, tiebreaker: configuration.tiebreaker };
     },
-    findScoringSetupByContest: async (contestId) => {
-      const configuration = await whole(contestId);
-      return configuration === null ? null : scoringSetupOf(configuration);
-    },
-    findScoringSetupByContests: async (contestIds) => (await eachOf(contestIds)).map(scoringSetupOf),
+    findRosterRulesByContest: partOf(({ rules, coverageMode }) => ({ rules, coverageMode })).one,
+    findScoringSetupByContest: scoringSetup.one,
+    findScoringSetupByContests: scoringSetup.several,
+    findRosterScoringByContest: rosterScoring.one,
+    findRosterScoringByContests: rosterScoring.several,
+    findBracketScoringByContest: bracketScoring.one,
+    findBracketScoringByContests: bracketScoring.several,
+    findScoringDefinitionByContest: async (contestId) => (await whole(contestId))?.scoring.scoringDefinition ?? null,
     findTiebreakerByContest: async (contestId) => (await whole(contestId))?.tiebreaker ?? null,
     findEntryLimitByContest: async (contestId) => {
       const configuration = await whole(contestId);

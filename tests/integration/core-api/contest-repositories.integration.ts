@@ -1171,14 +1171,14 @@ describe('ContestConfigurationRepository', () => {
       [tiered.id, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
       [pickEm.id, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }],
     ]));
-    expect(new Map(scoringSetups.map((setup) => [setup.contestId, setup.rules]))).toEqual(rules);
+    expect(new Map([...scoringSetups].map(([contestId, setup]) => [contestId, setup.rules]))).toEqual(rules);
     expect(limits).toEqual(new Map([[tiered.id, { maxEntriesPerSquad: null }], [pickEm.id, { maxEntriesPerSquad: null }]]));
     await expect(repository.findRulesByContests([])).resolves.toEqual(new Map());
-    await expect(repository.findScoringSetupByContests([])).resolves.toEqual([]);
+    await expect(repository.findScoringSetupByContests([])).resolves.toEqual(new Map());
     await expect(repository.findEntryLimitsByContests([])).resolves.toEqual(new Map());
   });
 
-  it.each(Object.values(ContestType))('answers a %s contest\'s rules, pick setup and scoring setup from its own settings row, a bracket\'s having none', async (contestType) => {
+  it.each(Object.values(ContestType))('answers a %s contest\'s rules, pick reads and scoring reads from its own settings row, a bracket\'s having none', async (contestType) => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, `Parts of ${contestType}`, ContestStatus.DRAFT);
     const rules = testRules(contestType);
@@ -1189,49 +1189,64 @@ describe('ContestConfigurationRepository', () => {
     const repository = asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma()));
 
     await expect(repository.findRulesByContest(contest.id)).resolves.toEqual(rules);
+    await expect(repository.findRosterRulesByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode });
     await expect(repository.findPickSetupByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode, tiebreaker });
-    await expect(repository.findScoringSetupByContest(contest.id)).resolves.toEqual({ contestId: contest.id, rules, coverageMode: whole.coverageMode, scoring: TEST_SCORING, tiebreaker });
+    await expect(repository.findScoringSetupByContest(contest.id)).resolves.toEqual({ rules, scoring: TEST_SCORING, tiebreaker });
+    await expect(repository.findRosterScoringByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode, scoring: TEST_SCORING, tiebreaker });
+    await expect(repository.findBracketScoringByContest(contest.id)).resolves.toEqual({ scoring: TEST_SCORING, tiebreaker });
+    await expect(repository.findScoringDefinitionByContest(contest.id)).resolves.toBe(TEST_SCORING.scoringDefinition);
     await expect(repository.findTiebreakerByContest(contest.id)).resolves.toEqual(tiebreaker);
     await expect(repository.findEntryLimitByContest(contest.id)).resolves.toEqual({ maxEntriesPerSquad: 3 });
     await expect(repository.findSummarySettingsByContest(contest.id)).resolves.toEqual({ rules, scoring: TEST_SCORING, maxEntriesPerSquad: 3 });
   });
 
-  it('reads each part in one statement, joining the scoring settings only for the scoring setup, an email\'s summary and the edit page', async () => {
+  it('reads each part in one statement, joining only the tables that part is made of', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'One statement', ContestStatus.DRAFT);
     await withFixtureConfiguration(getPrisma(), contest);
     const repository = integrationAdapters().contestConfigurations;
     const reads = {
       rules: () => repository.findRulesByContest(contest.id),
+      rosterRules: () => repository.findRosterRulesByContest(contest.id),
       pickSetup: () => repository.findPickSetupByContest(contest.id),
       tiebreaker: () => repository.findTiebreakerByContest(contest.id),
       entryLimit: () => repository.findEntryLimitByContest(contest.id),
       scoringSetup: () => repository.findScoringSetupByContest(contest.id),
+      rosterScoring: () => repository.findRosterScoringByContest(contest.id),
+      bracketScoring: () => repository.findBracketScoringByContest(contest.id),
+      scoringDefinition: () => repository.findScoringDefinitionByContest(contest.id),
       summary: () => repository.findSummarySettingsByContest(contest.id),
       forEdit: () => repository.findForEditByContest(contest.id),
     };
 
-    const read: Record<string, { statements: number; finishPoints: boolean; ruleSettings: boolean }> = {};
+    const tables = { rules: 'contest_rules_', template: 'contest_config_templates', scoring: 'contest_scoring_finish_points', tiebreaker: 'contest_scoring_tiebreakers' };
+    const read: Record<string, { statements: number; joins: string[] }> = {};
     for (const [part, run] of Object.entries(reads)) {
       const { statements } = await recordStatements<unknown>(run);
       const sql = statements.map((statement) => statement.sql).join('\n');
-      read[part] = { statements: statements.length, finishPoints: sql.includes('contest_scoring_finish_points'), ruleSettings: sql.includes('contest_rules_') };
+      read[part] = { statements: statements.length, joins: Object.entries(tables).flatMap(([joined, table]) => (sql.includes(table) ? [joined] : [])) };
     }
 
     expect(read).toEqual({
-      rules: { statements: 1, finishPoints: false, ruleSettings: true },
-      pickSetup: { statements: 1, finishPoints: false, ruleSettings: true },
-      tiebreaker: { statements: 1, finishPoints: false, ruleSettings: false },
-      entryLimit: { statements: 1, finishPoints: false, ruleSettings: false },
-      scoringSetup: { statements: 1, finishPoints: true, ruleSettings: true },
-      summary: { statements: 1, finishPoints: true, ruleSettings: true },
-      forEdit: { statements: 1, finishPoints: true, ruleSettings: true },
+      rules: { statements: 1, joins: ['rules'] },
+      rosterRules: { statements: 1, joins: ['rules', 'template'] },
+      pickSetup: { statements: 1, joins: ['rules', 'template', 'tiebreaker'] },
+      tiebreaker: { statements: 1, joins: ['tiebreaker'] },
+      entryLimit: { statements: 1, joins: [] },
+      scoringSetup: { statements: 1, joins: ['rules', 'scoring', 'tiebreaker'] },
+      rosterScoring: { statements: 1, joins: ['rules', 'template', 'scoring', 'tiebreaker'] },
+      bracketScoring: { statements: 1, joins: ['scoring', 'tiebreaker'] },
+      scoringDefinition: { statements: 1, joins: [] },
+      summary: { statements: 1, joins: ['rules', 'scoring'] },
+      forEdit: { statements: 1, joins: ['rules', 'template', 'scoring', 'tiebreaker'] },
     });
   });
 
   it.each([
     ['findRulesByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findRulesByContests(ids)).size],
-    ['findScoringSetupByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findScoringSetupByContests(ids)).length],
+    ['findScoringSetupByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findScoringSetupByContests(ids)).size],
+    ['findRosterScoringByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findRosterScoringByContests(ids)).size],
+    ['findBracketScoringByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findBracketScoringByContests(ids)).size],
     ['findEntryLimitsByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findEntryLimitsByContests(ids)).size],
   ] as const)('%s reads 20 contests in the same statements as 2', async (_read, countRead) => {
     await expectSameStatementCount({

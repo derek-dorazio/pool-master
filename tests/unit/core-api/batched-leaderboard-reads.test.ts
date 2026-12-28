@@ -50,7 +50,9 @@ function ports() {
     contests: { ...world.contestRepo(), findWithDrawByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
     configurations: {
       ...world.configurationRepo(),
-      findScoringSetupByContests: jest.fn(async (ids: readonly string[]) => ids.filter((id) => id === 'c1').map((contestId) => buildContestConfiguration({ contestId }))),
+      findScoringSetupByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId })]))),
+      findRosterScoringByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId })]))),
+      findBracketScoringByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId })]))),
       findRulesByContests: jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'c1').map((contestId) => [contestId, buildContestConfiguration({ contestId }).rules]))),
     },
     slotStandings: { ...world.slotStandingRepo(), findByContests: jest.fn(async (_ids: readonly string[]) => [STANDING]),
@@ -86,11 +88,26 @@ describe('batchedLeaderboardDeps', () => {
       deps.slotStandings.findByContest('c2'),
     ]);
 
-    expect([one?.id ?? null, missing, setupOne?.contestId ?? null, setupNone, rulesOne, rulesNone]).toEqual(['c1', null, 'c1', null, buildContestConfiguration({ contestId: 'c1' }).rules, null]);
+    const whole = buildContestConfiguration({ contestId: 'c1' });
+    expect([one?.id ?? null, missing, setupOne?.scoring, setupNone, rulesOne, rulesNone]).toEqual(['c1', null, whole.scoring, null, whole.rules, null]);
     expect(standings).toEqual([STANDING]);
     expect(reads.contests.findWithDrawByIds).toHaveBeenCalledTimes(1);
     expect(reads.configurations.findScoringSetupByContests).toHaveBeenCalledTimes(1);
     expect(reads.configurations.findRulesByContests).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the roster and bracket scoring asked for together once each, answering a contest with none with null', async () => {
+    const { reads, deps } = ports();
+
+    const answers = await Promise.all([
+      deps.configurations.findRosterScoringByContest('c1'), deps.configurations.findRosterScoringByContest('c2'),
+      deps.configurations.findBracketScoringByContest('c1'), deps.configurations.findBracketScoringByContest('c2'),
+    ]);
+
+    const { scoring } = buildContestConfiguration({ contestId: 'c1' });
+    expect(answers.map((answer) => answer?.scoring ?? null)).toEqual([scoring, null, scoring, null]);
+    expect(reads.configurations.findRosterScoringByContests).toHaveBeenCalledTimes(1);
+    expect(reads.configurations.findBracketScoringByContests).toHaveBeenCalledTimes(1);
   });
 
   it('gives each contest its entries, only those submitted for a slot when asked, in one read', async () => {

@@ -119,9 +119,9 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
         },
       },
       configurations: {
-        findPickSetupByContest: async (contestId) => {
+        findRosterRulesByContest: async (contestId) => {
           reads.push(`rules:${contestId}`);
-          return world.configurationRepo().findPickSetupByContest(contestId);
+          return world.configurationRepo().findRosterRulesByContest(contestId);
         },
         findSummarySettingsByContest: async (contestId) => {
           reads.push(`summary:${contestId}`);

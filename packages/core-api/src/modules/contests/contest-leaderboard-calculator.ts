@@ -218,19 +218,30 @@ export type ContestScoringResolution =
 
 export type ContestScoringResolutionFailure = 'CONFIGURATION_MISSING' | 'NOT_PARTICIPANT_SCORED';
 
-/** The participant scoring definition a contest uses; the one resolver. */
+/**
+ * The participant scoring definition a roster contest uses, with the rounds it covers and the
+ * table its picks are in.
+ * Don't use for: a bracket, whose board holds only its scoring (`resolveParticipantScoring`).
+ */
 export function resolveContestScoringDefinition(
   configuration: ContestScoringConfigurationRow | null,
 ): ContestScoringResolution {
-  if (!configuration) {
-    return { ok: false, reason: 'CONFIGURATION_MISSING' };
-  }
+  if (configuration === null) return { ok: false, reason: 'CONFIGURATION_MISSING' };
+  const resolved = resolveParticipantScoring(configuration);
+  return resolved.ok ? { ...resolved, coverage: configuration.coverage, rosterPickPool: configuration.rosterPickPool } : resolved;
+}
+
+/** The participant scoring definition a contest's scoring names, with its settings; the one resolver. */
+export function resolveParticipantScoring(
+  configuration: Pick<ContestScoringConfigurationRow, 'scoring'> | null,
+): Omit<Extract<ContestScoringResolution, { ok: true }>, 'coverage' | 'rosterPickPool'> | Extract<ContestScoringResolution, { ok: false }> {
+  if (configuration === null) return { ok: false, reason: 'CONFIGURATION_MISSING' };
   const { scoring } = configuration;
   if (!isParticipantScoring(scoring)) {
     return { ok: false, reason: 'NOT_PARTICIPANT_SCORED' };
   }
   const id = scoring.scoringDefinition;
-  return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage, rosterPickPool: configuration.rosterPickPool };
+  return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring };
 }
 
 /**

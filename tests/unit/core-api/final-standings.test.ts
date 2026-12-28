@@ -1,6 +1,6 @@
 import { ContestType, type Contest } from '@poolmaster/shared/domain';
 import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
-import { readFinalStandings, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
+import { readFinalPlaces, readFinalStandings, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { buildContest, buildContestConfiguration } from '../../factories';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
@@ -47,6 +47,15 @@ describe('readFinalStandings', () => {
     const final = await readFinalStandings(deps([standing('gone', 1), standing('a', 2)], [entry('a', 1, 'Alpha')]), squares);
 
     expect(final.entries.map((row) => row.entryId)).toEqual(['a']);
+  });
+
+  it('gives settlement a roster contest\'s places without reading its configuration', async () => {
+    const findForEditByContest = jest.fn(async () => strokePlay);
+
+    const places = await readFinalPlaces(deps([standing('b', 2), standing('a', 1)], [entry('a', 1, 'Alpha'), entry('b', 1, 'Bravo')], fakeContestConfigurationRepo({ findForEditByContest })), 'pool');
+
+    expect(places.map((row) => [row.squadId, row.position])).toEqual([['squad-a', 1], ['squad-b', 2]]);
+    expect(findForEditByContest).not.toHaveBeenCalled();
   });
 
   it('names a roster contest\'s scoring definition, which writes its totals', async () => {

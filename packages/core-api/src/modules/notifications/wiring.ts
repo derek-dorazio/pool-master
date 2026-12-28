@@ -144,6 +144,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
   return new ContestEmailJobs({ now: systemClock,
     contests: ports.contests,
     sportEvents: ports.sportEvents,
+    configurations: ports.contestConfigurations,
     finalStandings: {
       configurations: ports.contestConfigurations,
       standings: ports.contestEntryStandings,

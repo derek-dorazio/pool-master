@@ -81,7 +81,7 @@ import {
 import { readEventsOnce, readOncePerKey } from '../events/event-reads';
 import type { ChampionshipService } from '../championship/service';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
-import { readFinalStandings } from './final-standings';
+import { readFinalPlaces } from './final-standings';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { ContestLifecycle } from './contest-lifecycle';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
@@ -897,8 +897,8 @@ export class ContestSettlementService {
    * Re-settle never reorders them. Its standings carry when the settle ran (#2690).
    */
   private async complete(contest: ContestWithCoverage, finishedAt: Date): Promise<boolean> {
-    const final = await readFinalStandings(this.deps, contest);
-    const ranked = final.entries.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
+    const places = await readFinalPlaces(this.deps, contest.id);
+    const ranked = places.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
     await this.deps.championship.recordContestFinishes(contest, ranked);
     // Only a re-settle (18.B) reaches a contest already final: its finishes were written again, and
     // it stays COMPLETED, its final results told once.

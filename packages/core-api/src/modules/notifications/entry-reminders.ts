@@ -134,7 +134,7 @@ export interface EntryReminderDeps {
   contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** What the contest's entries pick by: its cutoff, a draft's roster size and which table its picks are in; and what its summary reads. */
-  configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest'> & ContestSummaryDeps['configurations'];
+  configurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest'> & ContestSummaryDeps['configurations'];
   /** By event, for cutoffs and a week's games. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** The games of a survivor season's open weeks, for who is out: who won, and no score (#4052). */
@@ -252,7 +252,7 @@ export class EntryReminders {
     return {
       ...this.deps,
       configurations: {
-        findPickSetupByContest: (contestId) => this.deps.configurations.findPickSetupByContest(contestId),
+        findRosterRulesByContest: (contestId) => this.deps.configurations.findRosterRulesByContest(contestId),
         findSummarySettingsByContest: readOncePerKey((contestId) => this.deps.configurations.findSummarySettingsByContest(contestId)),
       },
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
@@ -273,9 +273,9 @@ export class EntryReminders {
     reminderHours: readonly number[],
     now: Date,
   ): Promise<{ due: DueReminder[]; next: Date | null }> {
-    const pickSetup = await deps.configurations.findPickSetupByContest(contest.id);
-    const rules = pickSetup?.rules;
-    const pool = rosterPickPoolOf(pickSetup?.coverageMode ?? null);
+    const rosterRules = await deps.configurations.findRosterRulesByContest(contest.id);
+    const rules = rosterRules?.rules;
+    const pool = rosterPickPoolOf(rosterRules?.coverageMode ?? null);
     const cutoff = contestCutoff(rules, contest);
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
