@@ -58,7 +58,7 @@ import {
 export interface SlotResettleServiceDeps {
   slots: Pick<SlotStatusRepository, 'findSlots' | 'findSlotWithMatchStatuses'>;
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findScoringFamily'>;
   resettles: ContestResettleRepository;
   /** Whether the slot's championship year takes no change any more (#4017): the one answer the request, its preview and its jobs ask. */
   years: ChampionshipYearFrozenRead;
@@ -369,7 +369,7 @@ export class SlotResettleService {
     if (status !== SeasonSlotStatus.COMPLETED) return false;
     const slot = await this.deps.slots.findSlotWithMatchStatuses({ sportEventId, seasonSlotId });
     if (slot?.status !== SeasonSlotStatus.COMPLETED) return false;
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findScoringFamily(sportEventId);
     if (!event) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'SPORT_EVENT_NOT_FOUND', 404);
     return isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
   }

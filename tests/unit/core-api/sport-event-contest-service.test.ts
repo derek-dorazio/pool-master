@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import type { SportEventContestReader } from '@poolmaster/shared/db';
-import { ContestStatus, type SportEvent, type SportEventContest } from '@poolmaster/shared/domain';
+import { ContestStatus, type SportEventContest } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
 
@@ -12,7 +12,7 @@ const CONTEST: SportEventContest = {
   contestTemplate: { id: 't1', name: 'Pick 6' }, entryCount: 3, createdAt: new Date('2026-11-18T15:00:00.000Z'),
 };
 
-function setup(requireEvent: (id: string) => Promise<SportEvent>) {
+function setup(requireEvent: (id: string) => Promise<void>) {
   const findContests = jest.fn<SportEventContestReader['findContests']>(async () => [CONTEST]);
   const service = new SportEventContestService({ sportEvents: { requireEvent }, reader: { findContests } });
   return { service, findContests };
@@ -20,7 +20,7 @@ function setup(requireEvent: (id: string) => Promise<SportEvent>) {
 
 describe('SportEventContestService.listContests', () => {
   it('reads the contests of an event that exists', async () => {
-    const { service, findContests } = setup(async () => ({ id: EVENT_ID }) as SportEvent);
+    const { service, findContests } = setup(async () => undefined);
 
     await expect(service.listContests(EVENT_ID)).resolves.toEqual([CONTEST]);
     expect(findContests).toHaveBeenCalledWith(EVENT_ID);

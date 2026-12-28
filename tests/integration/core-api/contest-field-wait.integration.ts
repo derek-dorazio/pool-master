@@ -16,7 +16,6 @@ import {
   Sport,
   SportEventStatus,
 } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { contestOpening } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
 import { asJobUnit, asWriteRoute,
@@ -159,33 +158,27 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
 
   it('raises one open FIELD_CONTEST_CANNOT_OPEN warning for the event when a draft tiered contest\'s first slot starts with a team undecided', async () => {
     const { event } = await draftAtFinal(ContestType.TIERED);
-    const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
-    if (sportEvent === null) throw new Error('The event was not read back.');
 
-    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
-    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
 
     expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'OPEN' }]);
   });
 
   it('resolves the event\'s warning on the next sweep once the final\'s last team is placed, since the draft can open now', async () => {
     const { event, decideFinal } = await draftAtFinal(ContestType.TIERED);
-    const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
-    if (sportEvent === null) throw new Error('The event was not read back.');
-    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
 
     await decideFinal();
-    await asJobUnit(() => integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id }));
+    await asJobUnit(() => integrationEventLifecycle().activateEventContests({ sportEventId: event.id }));
 
     expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'RESOLVED' }]);
   });
 
   it('raises nothing for a draft pick\'em contest on the same final, which picks sides', async () => {
     const { event } = await draftAtFinal(ContestType.PICK_EM);
-    const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
-    if (sportEvent === null) throw new Error('The event was not read back.');
 
-    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
+    await integrationEventLifecycle().activateEventContests({ sportEventId: event.id });
 
     expect(await findingsOf(event.id)).toEqual([]);
   });

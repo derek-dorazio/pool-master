@@ -37,7 +37,6 @@ import { LeagueStatus,
   type Contest,
   type ContestCoveredSlot,
   type ContestScoring,
-  type SportEvent,
   BackgroundJobType,
   TiebreakerKind,
   type ContestTiebreaker,
@@ -64,6 +63,7 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const MASTERS = 'event-masters';
 /** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */
@@ -152,9 +152,9 @@ function world({
   tiebreaker?: ContestTiebreaker | null;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
-  const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
-  const events = new Map<string, SportEvent>([
-    [MASTERS, { id: MASTERS, sport: Sport.GOLF, ...sportPlay(Sport.GOLF), status: SportEventStatus.IN_PROGRESS, startDate: new Date('2026-04-09T12:00:00.000Z'), ...course } as SportEvent],
+  const course = { roundCount: 4, slotDefinitions: [] as WholeSportEvent['slotDefinitions'] };
+  const events = new Map<string, WholeSportEvent>([
+    [MASTERS, { id: MASTERS, sport: Sport.GOLF, ...sportPlay(Sport.GOLF), status: SportEventStatus.IN_PROGRESS, startDate: new Date('2026-04-09T12:00:00.000Z'), ...course } as WholeSportEvent],
   ]);
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
@@ -230,8 +230,7 @@ function world({
     squares: fakeSquaresRepo(),
     championship,
     sportEvents: fakeSportEventRepo({
-      findById: mockFn<SportEventRepository['findById']>(async (id) => events.get(id) ?? null),
-      findByIds: mockFn<SportEventRepository['findByIds']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
+      findContestEvents: mockFn<SportEventRepository['findContestEvents']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
     }),
     contests: fakeContestRepo({
       findWithSportById: mockFn<ContestRepository['findWithSportById']>(async (id) => contests.get(id) ?? null),
@@ -444,7 +443,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     ['COMPOSITE_TOTAL', Sport.FOOTBALL, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} }, null, { 'pick-a-m': 12, 'pick-a-2': 31 }, 'pick-a-2'],
   ] as const)('saves each pick of a contest scored by %s at the value it was scored at, the better one COUNTED and equal to the frozen total, the other DROPPED (#3970)', async (_definition, sport, scoring, field, values, counted) => {
     const w = world({ scoring: scoring as ContestScoring, compositeTotals: COMPOSITE, matches: [knockoutGame()] });
-    w.events.set(MASTERS, { ...(w.events.get(MASTERS) as SportEvent), sport, ...sportPlay(sport), slotDefinitions: sportEventSlots(sport) });
+    w.events.set(MASTERS, { ...(w.events.get(MASTERS) as WholeSportEvent), sport, ...sportPlay(sport), slotDefinitions: sportEventSlots(sport) });
     w.contests.set('majors', { ...w.contest(), coveredSlotDefinitionIds: COVERED_SLOTS.map((slot) => slot.slotDefinitionId) });
     if (field !== null) w.fields.set(MASTERS, field());
     w.picks.push(pick('pick-a-2', 'entry-a', MASTERS, 'sep-m2'));
@@ -643,7 +642,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
   /** The Masters (entry A -6, entry B -1) and then the Open over two covered slots (entry A +2, entry B -4). */
   function twoEvents() {
     const w = world({ coveredSlots: [TOURNAMENT, OPEN_ROUND_ONE, OPEN_ROUND_TWO] });
-    w.events.set(OPEN, { ...(w.events.get(MASTERS) as SportEvent), id: OPEN });
+    w.events.set(OPEN, { ...(w.events.get(MASTERS) as WholeSportEvent), id: OPEN });
     w.contests.set('majors', { ...w.contest(), sportEventIds: [MASTERS, OPEN] });
     w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)]);
     w.picks.push(pick('pick-a-o', 'entry-a', OPEN, 'sep-o1'), pick('pick-b-o', 'entry-b', OPEN, 'sep-o2'));
@@ -975,12 +974,11 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 });
 
 describe('ContestSettlementService.settleGameContest (#2691)', () => {
-  it('settles nothing for a game whose event is not found, a game it cannot find, or a contest that is not squares', async () => {
+  it('settles nothing for a game it cannot find, and names no contest to settle on it', async () => {
     const w = world();
     const at = new Date('2026-04-13T01:00:00.000Z');
 
-    await expect(w.service.settleGameContest({ contestId: 'majors', sportEventId: 'no-such-event', sportEventRoundMatchGameId: 'match-1', completedAt: at })).resolves.toBe(false);
-    await expect(w.service.settleGameContest({ contestId: 'majors', sportEventId: MASTERS, sportEventRoundMatchGameId: 'no-such-match', completedAt: at })).resolves.toBe(false);
+    await expect(w.service.settleGameContest({ contestId: 'majors', sportEventRoundMatchGameId: 'no-such-match', completedAt: at })).resolves.toBe(false);
     await expect(w.service.squaresContestsToSettleOnGame('no-such-match')).resolves.toEqual({ contestIds: [], gameCancelled: false });
   });
 });

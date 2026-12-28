@@ -46,6 +46,7 @@ export function mapSportEventToDto(summary: SportEventSummary, now: Date): Sport
 /** Every field of an event read but the root admin's readiness counts, which `mapSportEventToDto` adds. */
 function eventFieldsOf({
   event,
+  sync,
   participantCount,
   tierCount,
   tierSizes,
@@ -68,8 +69,8 @@ function eventFieldsOf({
 
   return {
     id: event.id,
-    providerMappings: event.providerMappings.map((mapping) => ({ providerCode: mapping.providerCode, providerName: mapping.providerName, externalId: mapping.externalId })),
-    providerName: eventProviderNameOf(event),
+    providerMappings: sync.providerMappings.map((mapping) => ({ providerCode: mapping.providerCode, providerName: mapping.providerName, externalId: mapping.externalId })),
+    providerName: eventProviderNameOf(sync),
     sport: event.sport,
     sportUrlSegment: event.sportUrlSegment,
     name: event.name,
@@ -111,15 +112,15 @@ function eventFieldsOf({
     autoLifecycleEnabled: event.autoLifecycleEnabled,
     tierCount,
     tieredRosterChoices: tieredRosterChoices(tierSizes),
-    lastAutoReleaseCheck: event.autoReleaseCheck
-      ? { checkedAt: event.autoReleaseCheck.checkedAt.toISOString(), outcome: event.autoReleaseCheck.outcome, failedChecks: [...event.autoReleaseCheck.failedChecks] }
+    lastAutoReleaseCheck: sync.autoReleaseCheck
+      ? { checkedAt: sync.autoReleaseCheck.checkedAt.toISOString(), outcome: sync.autoReleaseCheck.outcome, failedChecks: [...sync.autoReleaseCheck.failedChecks] }
       : null,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
     factEntries: factEntries ?? null,
     // A sync of a closed championship year would write nothing (#4017).
-    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(event, now),
+    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(sync, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };

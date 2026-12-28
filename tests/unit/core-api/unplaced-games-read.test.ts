@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { CompetitionFieldSource, MatchFormat, ParticipantType, ProviderCode, ProviderEventIdKind, Sport, SportEventStatus, UnplacedProviderGameReason, type SportLeagueParticipantProviderMapping, type SportEvent } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, MatchFormat, ParticipantType, ProviderCode, ProviderEventIdKind, Sport, SportEventStatus, UnplacedProviderGameReason, type SportLeagueParticipantProviderMapping, } from '@poolmaster/shared/domain';
 import type { FieldSyncTarget } from '@poolmaster/shared/db';
 import { buildParticipant, buildSportEvent, buildSportEventParticipant, eventSyncedBy } from '../../factories';
 import { feedScope } from '../../support/balldontlie-feed-scope';
@@ -9,6 +9,7 @@ import type { UnplacedProviderGame } from '../../../packages/core-api/src/module
 import { ProviderLeagueRefusedError, type SportDataProvider, type SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { toUnplacedGameDto } from '../../../packages/core-api/src/mappers/unplaced-games.mapper';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const EVENT_ID = '0b6f3c5e-1d2a-4c4b-8f0e-3a9d6c1e2f10';
 const PROVIDER = ProviderCode.BALLDONTLIE;
@@ -19,9 +20,9 @@ const TARGET: FieldSyncTarget = { id: EVENT_ID, status: SportEventStatus.SCHEDUL
 const mapping = (externalId: string, participantId: string): SportLeagueParticipantProviderMapping => ({ id: `m-${externalId}`, participantId, sportLeagueId: 'sport-league-1', participantType: ParticipantType.TEAM, providerId: 'provider-1', providerName: 'BALLDONTLIE', externalId, mappedAt: new Date('2027-01-01'), createdAt: new Date('2027-01-01'), updatedAt: new Date('2027-01-01') });
 const DETAIL: SportEventDetail = { providerCode: PROVIDER, externalId: 'ext-1', sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: new Date('2027-01-10T18:00:00Z'), providerSlots: [], participants: [], games: [] };
 
-function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetails: () => Promise.resolve(DETAIL) }), unplaced = [] }: { event?: SportEvent | null; provider?: SportDataProvider | null; unplaced?: UnplacedProviderGame[] } = {}) {
+function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetails: () => Promise.resolve(DETAIL) }), unplaced = [] }: { event?: WholeSportEvent | null; provider?: SportDataProvider | null; unplaced?: UnplacedProviderGame[] } = {}) {
   const deps = {
-    sportEvents: { findById: jest.fn(() => Promise.resolve(event)), findFeedScope: jest.fn(() => Promise.resolve(SCOPE)), findFieldSyncTarget: jest.fn(() => Promise.resolve(TARGET)) },
+    sportEvents: { findBracketSyncTarget: jest.fn(() => Promise.resolve(event)), findFeedScope: jest.fn(() => Promise.resolve(SCOPE)), findFieldSyncTarget: jest.fn(() => Promise.resolve(TARGET)) },
     registry: { forEvent: () => provider },
     providerGames: { unplacedGames: jest.fn(() => Promise.resolve(unplaced)) },
     mappings: { findByProviderExternalIds: jest.fn(() => Promise.resolve([mapping('home', 'p-home'), mapping('away', 'p-away')])) },
@@ -60,14 +61,14 @@ describe('A root admin\'s read of an event\'s unplaced provider games', () => {
   });
 
   it('refuses an event whose field no provider syncs with 422 SPORT_LEAGUE_NOT_SYNCED, reading no provider', async () => {
-    const unsynced: SportEvent = { ...EVENT, kindSyncProviders: eventSyncedBy(undefined) };
+    const unsynced: WholeSportEvent = { ...EVENT, kindSyncProviders: eventSyncedBy(undefined) };
     const { deps, service } = read({ event: unsynced });
     await expect(service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
     expect(deps.sportEvents.findFeedScope).not.toHaveBeenCalled();
   });
 
   it('refuses an event its provider has no id for and its Season none either with 422 SPORT_LEAGUE_NOT_SYNCED', async () => {
-    const noId: SportEvent = { ...EVENT, providerMappings: [] };
+    const noId: WholeSportEvent = { ...EVENT, providerMappings: [] };
     await expect(read({ event: noId }).service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
   });
 

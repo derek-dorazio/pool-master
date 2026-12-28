@@ -38,7 +38,7 @@ import { weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-t
 
 /** What an entry's season is read from: its picks, and what its settled weeks saved. */
 export interface SurvivorRecordsReadDeps {
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvents'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findSettledGameSlots' | 'findSettledSurvivorWeeks'>;
 }
@@ -136,7 +136,7 @@ async function loadSurvivorWeeks<Game extends SportEventRoundMatchStructure>(
   loadedEvent?: SportEvent,
 ): Promise<SurvivorSeasonWeek<Game>[]> {
   const otherIds = contest.sportEventIds.filter((id) => id !== loadedEvent?.id);
-  const otherEvents = otherIds.length === 0 ? [] : await deps.sportEvents.findByIds(otherIds);
+  const otherEvents = otherIds.length === 0 ? [] : await deps.sportEvents.findContestEvents(otherIds);
   // A loaded event the contest does not cover is read by no week: each week reads its own event's games.
   const eventsById = new Map((loadedEvent ? [...otherEvents, loadedEvent] : otherEvents).map((event) => [event.id, event]));
   const weeks = contestWeeksOf(contest, eventsById).map(({ slot, event, roundOfEvent, name, startDate }, index) => ({

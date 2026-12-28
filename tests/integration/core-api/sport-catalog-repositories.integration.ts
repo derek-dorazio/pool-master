@@ -454,9 +454,9 @@ describe('SportEventRepository — sport league and Season', () => {
     const events = new PrismaSportEventRepository(getAppPrisma());
 
     expect((await getPrisma().sportEvent.findMany({ where: { sportLeagueId: pga.id }, select: { id: true } })).map((row) => row.id).sort()).toEqual([masters2025.id, masters2026.id].sort());
-    await expect(events.findById(masters2025.id)).resolves.toMatchObject({
+    await expect(events.findContestEvents([masters2025.id])).resolves.toMatchObject([{
       sportLeagueSeasonId: masters2025.sportLeagueSeasonId, championshipYear: 2025, sportLeagueId: pga.id,
-    });
+    }]);
     expect(await events.countBySportLeagues([pga.id, lpga.id, empty.id])).toEqual(new Map([[pga.id, 2], [lpga.id, 1], [empty.id, 0]]));
   });
 
@@ -1009,7 +1009,7 @@ describe('SportEvent core repositories', () => {
     await getPrisma().sportEventParticipant.create({ data: { sportEventId: later.id, participantId: golfer.id } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findById(later.id)).resolves.toMatchObject({ sportLeagueId: pga.id, providerMappings: [], autoLifecycleEnabled: true });
+    await expect(events.findRowById(later.id)).resolves.toMatchObject({ sportLeagueId: pga.id, autoLifecycleEnabled: true });
     expect(await events.countParticipants([later.id, earlier.id])).toEqual(new Map([[later.id, 1], [earlier.id, 0]]));
   });
 
@@ -1019,8 +1019,8 @@ describe('SportEvent core repositories', () => {
     await createEvent('unasked');
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    expect((await events.findByIds([first.id, second.id, randomUUID()])).map((row) => String(row.name)).sort((a, b) => a.localeCompare(b))).toEqual(['Catalog first', 'Catalog second']);
-    await expect(events.findByIds([])).resolves.toEqual([]);
+    expect((await events.findRowsByIds([first.id, second.id, randomUUID()])).map((row) => String(row.name)).sort((a, b) => a.localeCompare(b))).toEqual(['Catalog first', 'Catalog second']);
+    await expect(events.findRowsByIds([])).resolves.toEqual([]);
   });
 
   it('summarizes each provider\'s scheduled and in-progress events of the leagues it syncs and their latest change, counting slate events with no event mapping, with an entry for every provider asked', async () => {

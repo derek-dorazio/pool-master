@@ -9,6 +9,7 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   UnitOfWork,
+  BracketSyncTarget,
 } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
@@ -29,7 +30,6 @@ import {
   MatchPlaceMap,
   matchPlaceOf,
   SportEventStatus,
-  type SportEvent,
   type SportEventRound,
   type SportEventRoundMatchSchedule,
   type SportEventRoundMatchScheduledGame,
@@ -219,7 +219,7 @@ export type ProviderGameSlateOutcome =
 
 export interface ProviderGameSlateDeps {
   /** The event, its feed scope (the Season slot each of its provider places names, #2341) and the games confirmed on its slots (#2442). */
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope' | 'findPlacedGames'>;
+  sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'findFeedScope' | 'findPlacedGames'>;
   /** The event's games as they are scheduled and the provider's ids for them, read once a sync and again only after it writes them (#4035). */
   eventGames: Pick<EventGamesReads, 'gameSchedules' | 'gameProviderIds' | 'providerIdsHeldElsewhere'>;
   /** The Game write: a later game of a series, a provider id, a kickoff. */
@@ -336,7 +336,7 @@ export class ProviderGameSlateService {
    * is not refused. Any other failure throws, so the whole sync rolls back and runs again.
    */
   async syncGames(input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome & ProviderGameSlateWrite> {
-    const event = await this.deps.sportEvents.findById(input.sportEventId);
+    const event = await this.deps.sportEvents.findBracketSyncTarget(input.sportEventId);
     const { outcome, rows, placement } = await this.slateOf(event, input);
     if (event !== null) {
       await this.deps.findings.checkEvent({
@@ -362,7 +362,7 @@ export class ProviderGameSlateService {
    * left unplaced reads (#3737): null where the slate was skipped or refused, which says nothing of
    * its games.
    */
-  private async slateOf(event: SportEvent | null, input: ProviderGameSlateInput): Promise<{ outcome: ProviderGameSlateOutcome; rows: SyncWriteDetailRow[]; placement: Placement | null }> {
+  private async slateOf(event: BracketSyncTarget | null, input: ProviderGameSlateInput): Promise<{ outcome: ProviderGameSlateOutcome; rows: SyncWriteDetailRow[]; placement: Placement | null }> {
     const skipped = skipReason(event);
     if (skipped !== null || event === null) {
       return { outcome: { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' }, rows: [], placement: null };
@@ -444,7 +444,7 @@ export class ProviderGameSlateService {
    * Writes what the sync's kickoffs did to the overrides they met (#3281): a fill the feed's timed
    * kickoff replaced or agreed with closes, and one it replaced with a different kickoff is flagged.
    */
-  private async recordKickoffOverrides(event: SportEvent, provider: Pick<ProviderGameSlateInput, 'providerCode'>, kickoffs: KickoffOverrides): Promise<void> {
+  private async recordKickoffOverrides(event: BracketSyncTarget, provider: Pick<ProviderGameSlateInput, 'providerCode'>, kickoffs: KickoffOverrides): Promise<void> {
     if (kickoffs.effects.length === 0) return;
     const providerCode = provider.providerCode;
     await this.deps.games.applySync({
@@ -465,7 +465,7 @@ export class ProviderGameSlateService {
    * Answers whether it wrote a Game or an id, and whether a Game was given a kickoff, which moves
    * what `EventWrite.GAMES_CHANGED` reaches.
    */
-  private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: KickoffOverrides, eventRounds: EventRounds, held: HeldGames): Promise<{ wroteGames: boolean; kicksOff: boolean }> {
+  private async mapProviderGames(event: BracketSyncTarget, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: KickoffOverrides, eventRounds: EventRounds, held: HeldGames): Promise<{ wroteGames: boolean; kicksOff: boolean }> {
     const providerGameIds = input.games.flatMap((game) => game.games.map((each) => each.providerGameId));
     if (providerGameIds.length === 0) return { wroteGames: false, kicksOff: false };
     const { providerCode } = input;
@@ -535,7 +535,7 @@ export class ProviderGameSlateService {
    * Don't use for: a sync's own check of the games it just placed (`unplacedIn`, which reads none of
    * this again).
    */
-  async unplacedGames(event: SportEvent, input: Pick<ProviderGameSlateInput, 'providerCode' | 'games'>): Promise<UnplacedProviderGame[]> {
+  async unplacedGames(event: BracketSyncTarget, input: Pick<ProviderGameSlateInput, 'providerCode' | 'games'>): Promise<UnplacedProviderGame[]> {
     if (skipReason(event) !== null) return [];
     const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
@@ -547,7 +547,7 @@ export class ProviderGameSlateService {
   }
 
   /** `unplacedGames`' answer from what the games are placed by, already read: a sync's, as its writes left the event. */
-  private async unplacedIn(event: SportEvent, listed: ProviderGameSlateInput['games'], { eventRounds, fieldRows, stored: held }: Placement): Promise<UnplacedProviderGame[]> {
+  private async unplacedIn(event: BracketSyncTarget, listed: ProviderGameSlateInput['games'], { eventRounds, fieldRows, stored: held }: Placement): Promise<UnplacedProviderGame[]> {
     const notStated = gamesWithNoRoundStated(listed, eventRounds);
     if (event.status === SportEventStatus.DRAFT) return notStated;
     const stored = held.matches;
@@ -604,7 +604,7 @@ export class ProviderGameSlateService {
   }
 
   private async syncMatches(
-    event: SportEvent,
+    event: BracketSyncTarget,
     input: PairedSlateInput,
     teamless: readonly TeamlessScheduledGame[],
     fieldRowOf: (teamExternalId: string) => string,
@@ -682,7 +682,7 @@ export class ProviderGameSlateService {
    * placed only by its stored pair opens no round. Returns the matches written.
    */
   private async openFeedRounds(
-    event: SportEvent,
+    event: BracketSyncTarget,
     held: HeldGames,
     slate: readonly SlateMatch[],
     joinable: ReadonlySet<number>,
@@ -743,7 +743,7 @@ export class ProviderGameSlateService {
    * for a seats-fed event (10h.2d) only the games both of whose teams are on its field. Null when a
    * game's team is not on the field yet (an event's field is its feed's teams, so its games wait).
    */
-  private async fieldRows(event: SportEvent, input: Pick<PairedSlateInput, 'providerCode' | 'games'>, seatsFed: boolean): Promise<FieldRows | null> {
+  private async fieldRows(event: BracketSyncTarget, input: Pick<PairedSlateInput, 'providerCode' | 'games'>, seatsFed: boolean): Promise<FieldRows | null> {
     const teamIds = [...new Set(input.games.flatMap((game) => [game.teams.homeExternalId, game.teams.awayExternalId]))];
     const [mappings, field] = await Promise.all([
       this.deps.mappings.findByProviderExternalIds(input.providerCode, { sportEventId: event.id }, teamIds),
@@ -780,7 +780,7 @@ export class ProviderGameSlateService {
    * provider lists with both teams, once the round before is played: the server's reseed proposes
    * the pairing, and it is set when the provider pairs the same teams. Returns the matches placed.
    */
-  private async placeReseededRounds(event: SportEvent, stored: readonly SportEventRoundMatchSchedule[], slate: readonly BracketMatchInput[]): Promise<MatchPlace[]> {
+  private async placeReseededRounds(event: BracketSyncTarget, stored: readonly SportEventRoundMatchSchedule[], slate: readonly BracketMatchInput[]): Promise<MatchPlace[]> {
     const placed: MatchPlace[] = [];
     for (const roundNumber of [...reseededRounds(stored)].sort((left, right) => left - right)) {
       const round = stored.filter((match) => match.roundNumber === roundNumber);
@@ -805,7 +805,7 @@ export class ProviderGameSlateService {
    * around when the two teams swap sides, so it still favours the same team. A pairing the rebuild
    * made new has no spread. A draft has no picks, so the spread is only carried, never judged.
    */
-  private async carrySpreads(event: SportEvent, before: readonly SportEventRoundMatchSchedule[], after: readonly SportEventRoundMatchSchedule[]): Promise<void> {
+  private async carrySpreads(event: BracketSyncTarget, before: readonly SportEventRoundMatchSchedule[], after: readonly SportEventRoundMatchSchedule[]): Promise<void> {
     const spreads = new Map<number, Map<string, { sideOne: string | null; spread: number }>>();
     // A pair its round held more than once carries no spread: which meeting it was on is not known by the pair (#3265).
     const meetings = new Map<string, number>();
@@ -838,7 +838,7 @@ export class ProviderGameSlateService {
    * any more is kept and logged for an admin, as a released week's changed game is.
    */
   private async updateMatches(
-    event: SportEvent,
+    event: BracketSyncTarget,
     held: HeldGames,
     slate: readonly SlateMatch[],
     placed: readonly MatchPlace[],
@@ -969,7 +969,7 @@ function hasPlay(match: SportEventRoundMatchSchedule): boolean {
   return match.games.some((game) => !isMatchUnplayed(game.status));
 }
 
-function skipReason(event: SportEvent | null): Extract<ProviderGameSlateOutcome, { outcome: 'SKIPPED' }>['reason'] | null {
+function skipReason(event: BracketSyncTarget | null): Extract<ProviderGameSlateOutcome, { outcome: 'SKIPPED' }>['reason'] | null {
   if (event === null) return 'NO_EVENT';
   if (!isProviderSyncedEvent(event)) return 'NOT_SYNCED';
   if (!eventPlaysMatches(event)) return 'PLAYS_NO_GAMES';

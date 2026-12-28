@@ -11,6 +11,7 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { AdminOverrideFact, AdminOverrideKind, EventGrouping, EventNameSetBy, ProviderSyncKind, SlotKind } from '@poolmaster/shared/domain';
 import { eventOwnFacts } from '../../support/in-memory-sport-events';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 
 const EVENT_ID = 'event-1';
 const ADMIN = { userId: 'admin-1', note: 'The feed still has last year\'s course.' };
@@ -27,7 +28,7 @@ function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null =
   const scheduleRaised: string[][] = [];
   const domainEvents = new RecordingDomainEvents();
   const sportEvents = {
-    findById: async (id: string) => (id === EVENT_ID ? event : null),
+    findRowById: async (id: string) => (id === EVENT_ID ? sportEventRowOf(event) : null),
     findNameShape: async (id: string) => (id === EVENT_ID ? shape : null),
     writeFacts: async (write: { sportEventId: string; values: { name?: string; venue?: string | null; location?: string | null }; enterableFacts: { source: unknown }; jobs: readonly BackgroundJobRequest[] }) => {
       writes.push([write.sportEventId, write.values, write.enterableFacts.source]);
