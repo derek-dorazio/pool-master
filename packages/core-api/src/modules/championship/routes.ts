@@ -42,7 +42,7 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
     schema: {
       tags: ['Championship'],
       summary: 'Get the championship calendar',
-      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Also \`offeredYears\`, the years the year pickers offer, which follow the league's plan (PAST_YEARS, CUP_STANDINGS) so no page merges or filters year lists (#3135). Names only years, slots and contest names, so it is not gated by plan. ${MEMBERS_ONLY}`,
+      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. Every screen that names a championship year reads it from here, never from the calendar (#2021). Also \`offeredYears\`, the years the year pickers offer, which follow the league's plan (PAST_YEARS, CUP_STANDINGS) so no page merges or filters year lists (#3135). Names only years, slots and contest names, so it is not gated by plan. Don't use for: a page that only names the current year (\`getCurrentChampionshipYear\`). ${MEMBERS_ONLY}`,
       operationId: 'getChampionshipCalendar',
       params: {
         type: 'object',
@@ -57,6 +57,27 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     handler: handlers.getChampionshipCalendar,
+  });
+
+  fastify.get('/current-year', {
+    schema: {
+      tags: ['Championship'],
+      summary: 'Get the current championship year',
+      description: `The championship year the league is in now, and nothing else (#3979): League home, League settings and Edit championship settings name it. The same year \`getChampionshipCalendar\` answers as its \`currentYear\`, never the clock's. A year alone, so it is not gated by plan. Don't use for: the league's other years, which are closed, or what holds one open (\`getChampionshipCalendar\`). ${MEMBERS_ONLY}`,
+      operationId: 'getCurrentChampionshipYear',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', format: 'uuid' } },
+      },
+      response: {
+        200: schemaRef('CurrentChampionshipYearResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
+    handler: handlers.getCurrentChampionshipYear,
   });
 
   fastify.get('/profiles', {

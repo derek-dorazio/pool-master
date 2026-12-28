@@ -29,7 +29,7 @@ describe('championship calendar service', () => {
     const readSettleSeasons = jest.fn().mockResolvedValue(new Map([
       [2026, [{ sportLeagueId: 'nba', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2026-12-20T03:00:00.000Z'), statCorrectionHours: 48 }]],
     ]));
-    const service = new ChampionshipCalendarService({ years: { readCalendarInput }, settleSeasons: { readSettleSeasons }, ...noCups, planEntitlements: everyFeature, now: () => now });
+    const service = new ChampionshipCalendarService({ years: { readCalendarInput, readCurrentYearInput: jest.fn() }, settleSeasons: { readSettleSeasons }, ...noCups, planEntitlements: everyFeature, now: () => now });
 
     const calendar = await service.getCalendar('league-1');
 
@@ -46,11 +46,25 @@ describe('championship calendar service', () => {
   });
 });
 
+describe('current championship year service (#3979)', () => {
+  it('answers the live year from the current year\'s own read at the service\'s now, reading no calendar', async () => {
+    const now = new Date('2027-01-01T05:00:00.000Z');
+    const readCalendarInput = jest.fn();
+    const readCurrentYearInput = jest.fn().mockResolvedValue({ openContestYears: [2026, 2027], liveContestYears: [2027], closedYears: [2025], currentSeasonYears: [2027] });
+    const service = new ChampionshipCalendarService({ years: { readCalendarInput, readCurrentYearInput }, settleSeasons: { readSettleSeasons: jest.fn() }, ...noCups, planEntitlements: everyFeature, now: () => now });
+
+    await expect(service.getCurrentYear('league-1')).resolves.toBe(2027);
+
+    expect(readCurrentYearInput).toHaveBeenCalledWith('league-1', now);
+    expect(readCalendarInput).not.toHaveBeenCalled();
+  });
+});
+
 describe('championship calendar offered years (#3135)', () => {
   const input = { openContestYears: [2026], unfinishedContests: [], closedYears: [2024], unfinishedSlots: [], currentSeasonYears: [2026] };
   const calendarFor = (features: PlanFeature[], { open, crowned }: { open: number[]; crowned: number[] }) => new ChampionshipCalendarService({
     now: () => new Date('2026-06-01T00:00:00.000Z'),
-    years: { readCalendarInput: jest.fn().mockResolvedValue(input) },
+    years: { readCalendarInput: jest.fn().mockResolvedValue(input), readCurrentYearInput: jest.fn() },
     settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) },
     cups: { findOpenCupYears: jest.fn().mockResolvedValue(open) },
     crownedCups: { findYears: jest.fn().mockResolvedValue(crowned) },
@@ -121,7 +135,7 @@ describe('championship calendar service defaults', () => {
     const readCalendarInput = jest.fn<ReturnType<ReadCalendarInput>, Parameters<ReadCalendarInput>>().mockResolvedValue({ openContestYears: [], unfinishedContests: [], closedYears: [], unfinishedSlots: [], currentSeasonYears: [] });
     const debug = jest.fn();
 
-    await expect(new ChampionshipCalendarService({ now: () => new Date(), years: { readCalendarInput }, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, ...noCups, planEntitlements: everyFeature, logger: { debug } }).getCalendar('league-1')).resolves.toEqual({ currentYear: null, years: [], offeredYears: [] });
+    await expect(new ChampionshipCalendarService({ now: () => new Date(), years: { readCalendarInput, readCurrentYearInput: jest.fn() }, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, ...noCups, planEntitlements: everyFeature, logger: { debug } }).getCalendar('league-1')).resolves.toEqual({ currentYear: null, years: [], offeredYears: [] });
     const [, at] = expectDefined(readCalendarInput.mock.calls[0]);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
     expect(debug).toHaveBeenCalledWith(expect.objectContaining({ action: 'championship.calendar', data: { leagueId: 'league-1', currentYear: null, yearCount: 0 } }), expect.any(String));

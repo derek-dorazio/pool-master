@@ -13,7 +13,7 @@ import type {
   YearCloseContest,
   YearCloseSquad,
 } from '@poolmaster/shared/db';
-import { type BackgroundJobRequest, type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type ChampionshipCalendarInput, compareSlotPlaces, type CurrentChampionshipYearInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES, type SlotPlace } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
@@ -51,29 +51,24 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   async readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput> {
     // The closed years first (#3971): a closed year is in the calendar by its own row, so none of
     // its contests is read.
-    const closedYears = (await this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, orderBy: { championshipYear: 'desc' }, select: { championshipYear: true } }))
-      .map((row) => row.championshipYear);
+    const closedYears = await this.closedYearNumbers(leagueId);
     const counted = { leagueId, championshipYear: { notIn: closedYears }, NOT: neverOpeningDraft(now, leagueId) };
     // The years come grouped, so finished contests are never read row by row; only the year's
     // unfinished contests are, which settle away.
-    const [seasons, unfinished, currentSeasons] = await Promise.all([
+    const [seasons, unfinished, currentSeasonYears] = await Promise.all([
       this.prisma.contest.groupBy({ by: ['championshipYear', 'sportLeagueSeasonId'], where: counted, orderBy: [{ championshipYear: 'asc' }, { sportLeagueSeasonId: 'asc' }] }),
       this.prisma.contest.findMany({
         where: { ...counted, status: { not: ContestStatus.COMPLETED } },
         select: { id: true, name: true, status: true, championshipYear: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
-      // Every active sport league's, not only this league's: a league with no contests has none of its own.
-      // An active league with no current Season yet adds no year.
-      this.prisma.sportLeague.findMany({
-        where: { isActive: true },
-        select: { currentSeason: { select: { championshipYear: true } } },
-      }),
+      this.currentSeasonYears(),
     ]);
-    // The slots still to play in every open year's Seasons at once (none for no open year).
-    const openSeasonIds = seasons.map((row) => row.sportLeagueSeasonId);
+    // The slots still to play in the last competition of every open year's Seasons at once (none for
+    // no open year): a Season's last slot is in it, so its whole schedule is never read.
+    const unfinishedOfOpenYears = unfinishedYearSlotsWhere(counted, { id: { in: seasons.map((row) => row.sportLeagueSeasonId) } });
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: unfinishedYearSlotsWhere(counted, { id: { in: openSeasonIds } }),
+      where: { ...unfinishedOfOpenYears, sportLeagueSeasonCompetitionId: { in: await this.lastUnfinishedCompetitionIds(unfinishedOfOpenYears) } },
       select: {
         id: true,
         startsAt: true,
@@ -107,8 +102,63 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
           label: slot.label,
         };
       }),
-      currentSeasonYears: currentSeasons.flatMap((row) => (row.currentSeason === null ? [] : [row.currentSeason.championshipYear])),
+      currentSeasonYears,
     };
+  }
+
+  async readCurrentYearInput(leagueId: string, now: Date): Promise<CurrentChampionshipYearInput> {
+    // The closed years first, as `readCalendarInput` reads them.
+    const closedYears = await this.closedYearNumbers(leagueId);
+    const [open, currentSeasonYears] = await Promise.all([
+      this.prisma.contest.groupBy({
+        by: ['championshipYear', 'status'],
+        where: { leagueId, championshipYear: { notIn: closedYears }, NOT: neverOpeningDraft(now, leagueId) },
+        orderBy: [{ championshipYear: 'asc' }, { status: 'asc' }],
+      }),
+      this.currentSeasonYears(),
+    ]);
+    return {
+      openContestYears: [...new Set(open.map((row) => row.championshipYear))],
+      liveContestYears: open.filter((row) => row.status === ContestStatus.ACTIVE).map((row) => row.championshipYear),
+      closedYears,
+      currentSeasonYears,
+    };
+  }
+
+  /** Of each Season the slots are in, its last competition in play order that holds one of them. */
+  private async lastUnfinishedCompetitionIds(unfinished: Prisma.SportLeagueSeasonCompetitionSlotWhereInput): Promise<string[]> {
+    const rows = await this.prisma.sportLeagueSeasonCompetition.findMany({
+      where: { slots: { some: unfinished } },
+      select: { id: true, sportLeagueSeasonId: true, competition: { select: { orderIndex: true, phase: { select: { phase: true } } } } },
+    });
+    const lastBySeason = new Map<string, { id: string; place: SlotPlace }>();
+    for (const { id, sportLeagueSeasonId, competition } of rows) {
+      const place = { phase: competition.phase.phase, competitionOrderIndex: competition.orderIndex };
+      const last = lastBySeason.get(sportLeagueSeasonId);
+      if (last === undefined || compareSlotPlaces(place, last.place) > 0) lastBySeason.set(sportLeagueSeasonId, { id, place });
+    }
+    return [...lastBySeason.values()].map((competition) => competition.id);
+  }
+
+  /** The league's closed years, newest first. */
+  private async closedYearNumbers(leagueId: string): Promise<number[]> {
+    const rows = await this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, orderBy: { championshipYear: 'desc' }, select: { championshipYear: true } });
+    return rows.map((row) => row.championshipYear);
+  }
+
+  /**
+   * The championship years the active sport leagues' current Seasons are in, each once: every
+   * league's, not only this league's, as a league with no contests has none of its own. An active
+   * league with no current Season yet adds no year.
+   */
+  private async currentSeasonYears(): Promise<number[]> {
+    const rows = await this.prisma.sportLeagueSeason.findMany({
+      where: { currentOf: { isActive: true } },
+      select: { championshipYear: true },
+      distinct: ['championshipYear'],
+      orderBy: { championshipYear: 'asc' },
+    });
+    return rows.map((row) => row.championshipYear);
   }
 
   async readYearState({ leagueId, championshipYear }: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState> {

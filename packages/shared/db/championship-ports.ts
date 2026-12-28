@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
+import type { BackgroundJobRequest, ChampionshipCalendarInput, CurrentChampionshipYearInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
 import type { HistoryContest } from './history-contest';
 import type { ProfileDeletion } from './sport-catalog-ports';
 
@@ -174,13 +174,25 @@ export interface LeagueChampionshipYearRepository {
   readYearState(key: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState>;
   /**
    * What the league's championship calendar is read from: its closed years, its counted contests
-   * of the other years by year (drafts that can never open aside), the slots still to finish in its open years (the
-   * ones whose phases hold the year open in `readYearState`) and the current Season year of every active sport league, not
+   * of the other years by year (drafts that can never open aside), the slots still to finish in the
+   * last competition of each of its open years' Seasons that has one (the Season's last slot is
+   * among them) and the current Season year of every active sport league, not
    * only the league's own: a league with no contests has none of its own.
+   * Don't use for: the year the league is in now alone (`readCurrentYearInput`), which needs no slot or contest.
    *
    * Due: a draft's covered slot lock passes (#3078): the lock is a time no status holds, and the draft stops counting then.
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
+  /**
+   * What the year the league is in now is worked out from (`currentChampionshipYear`), year numbers
+   * only: its closed years, the other years it has a counted contest in and a live one in (drafts
+   * that can never open aside), and every active sport league's current Season year. For the pages
+   * that name the current year and show no calendar.
+   * Don't use for: the calendar's years or what holds one open (`readCalendarInput`).
+   *
+   * Due: a draft's covered slot lock passes, as in `readCalendarInput`.
+   */
+  readCurrentYearInput(leagueId: string, now: Date): Promise<CurrentChampionshipYearInput>;
   /**
    * The year's final contests, each with everything the close copies of it into the closed year's
    * record (#3971): its names, its Season, what keys its trophy, its entries' squads and its

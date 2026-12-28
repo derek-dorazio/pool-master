@@ -4,6 +4,8 @@ import {
   getChampionshipCalendarQueryKey,
   getChampionshipOptions,
   getChampionshipQueryKey,
+  getCurrentChampionshipYearOptions,
+  getCurrentChampionshipYearQueryKey,
   getHistorySummaryOptions,
   getHistorySummaryQueryKey,
   getSquadHistoryOptions,
@@ -42,6 +44,7 @@ export function championshipReads(leagueId: string) {
   const ofLeague = { path: { id: leagueId } };
   return [
     readsOf(getChampionshipCalendarQueryKey, ofLeague),
+    readsOf(getCurrentChampionshipYearQueryKey, ofLeague),
     readsOf(getChampionshipQueryKey, ofLeague),
     readsOf(listChampionshipProfilesQueryKey, ofLeague),
     readsOf(listYearContestsQueryKey, ofLeague),
@@ -60,8 +63,8 @@ export function championshipReads(leagueId: string) {
 
 /**
  * The league's championship calendar (#2021): its years open and closed, the year it is in now and
- * what holds each open year open. Every screen that names a championship year reads it here,
- * never the clock.
+ * what holds each open year open. A screen that only names the current year reads
+ * `useCurrentChampionshipYear`; either way a year comes from the API, never the clock.
  */
 export function useChampionshipCalendarQuery(leagueId: string) {
   return useQuery({
@@ -71,10 +74,19 @@ export function useChampionshipCalendarQuery(leagueId: string) {
   });
 }
 
+/** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
+export function useCurrentChampionshipYear(leagueId: string): number | null {
+  return useQuery({
+    ...getCurrentChampionshipYearOptions({ path: { id: leagueId } }),
+    enabled: Boolean(leagueId),
+    retry: false,
+  }).data?.currentYear ?? null;
+}
+
 /**
  * What the league's championship settings pick from (#2035): its points profiles with their
  * previews, each championship profile with the contests it counts in `year`, and the custom
- * points bounds. Waits for the year, which the calendar names.
+ * points bounds. Waits for the league's current year.
  */
 export function useChampionshipProfilesQuery(leagueId: string, year: number | null) {
   return useQuery({

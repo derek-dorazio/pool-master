@@ -19,7 +19,7 @@ const NFL_2025: LeagueChampionshipYearKey = { leagueId: 'league-1', championship
 const OPEN_STATE: ChampionshipYearState = { contestCount: 2, unfinishedContestCount: 0, uncrownedCupCount: 0 };
 
 /** The port over a few rows: when each closed year closed and its record, and each year's state. */
-class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository, 'readCalendarInput'> {
+class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository, 'readCalendarInput' | 'readCurrentYearInput'> {
   closed = new Map<string, Date>();
   states = new Map<string, ChampionshipYearState>();
   records = new Map<string, LeagueChampionshipYearRecord>();
