@@ -143,7 +143,7 @@ describe('a survivor contest\'s weeks', () => {
 
   it('reads no event again when the caller already holds the contest\'s only one', async () => {
     const world = deps([], [game('g1', 'week-a')]);
-    const findByIds = jest.fn(async () => []);
+    const findContestEvents = jest.fn(async () => []);
 
     const weeks = await weeksOf(
       { ...world, reads: { ...world.reads, sportEvents: { findContestEvents } } },
@@ -152,7 +152,7 @@ describe('a survivor contest\'s weeks', () => {
     );
 
     expect(weeks.map((each) => [each.name, each.games.length])).toEqual([['week-a', 1]]);
-    expect(findByIds).not.toHaveBeenCalled();
+    expect(findContestEvents).not.toHaveBeenCalled();
   });
 
   it('reads the games of the weeks started and not settled alone, in one read, and none of a settled, cancelled or coming week (#4052)', async () => {

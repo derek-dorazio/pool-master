@@ -91,7 +91,7 @@ function service(slots: SlotStatusState[], event: WholeSportEvent | null = event
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
   const locks = { refreshHeldEventLocks: jest.fn(async (_sportEventIds: readonly string[], _created: readonly string[]) => ({ changedCount: 1 })) };
   const competitions = {
-    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => undefined),
+    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<WholeSportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => undefined),
     refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => undefined),
   };
   const tiebreakers = { refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })) };
