@@ -5,7 +5,7 @@
  * its own tier number; its tier number and price are its own.
  */
 import { isInField, TierSetKind, type SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import type { PickSheet, PickSheetRow, SportEventTierService, TierSetChoice } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
+import type { ContestSetChoice, PickSheet, PickSheetRow, SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 
 /** One row of the fixture field, with its value on the set. */
 export interface PickSheetFixtureRow {
@@ -39,7 +39,7 @@ export function fakePickSheet(fixture: {
     return { ...row, sportEventSlotTierId: tier?.tierKey ?? null };
   });
   return {
-    getPickSheet: async (sportEventId: string, choice?: TierSetChoice) => ({
+    getPickSheet: async (sportEventId: string, choice?: ContestSetChoice) => ({
       scope: { sportEventId, setKind: choice?.setKind ?? TierSetKind.FIELD, sportEventSlotId: 'slot-fixture' },
       tiers: fixture.tiers.map((tier) => ({
         id: tier.tierKey,
