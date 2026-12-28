@@ -1364,16 +1364,18 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null> {
     // Whether it covers a test slot, with its league's sync rows, which the event takes as
     // `eventSyncRowsOf` says. No slot `_count`, which groups the whole slot table and joins the
-    // groups back (#2253). Its league's row also says which family scores it, remembered for the
-    // result entry behind this read, which asks that next (`findScoringFamily`).
+    // groups back (#2253). Its own row and its league's scoring family come with it, remembered for
+    // the result entry behind this read, which asks both next (`findRowById`, `findScoringFamily`).
     const row = await this.prisma.sportEvent.findUnique({
       relationLoadStrategy: 'join',
       where: { id: sportEventId },
-      select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
+      select: { ...SPORT_EVENT_ROW_SELECT, slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
     });
     if (row === null) return null;
     await memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${sportEventId}`, () => Promise.resolve({ id: sportEventId, sport: sportOfEvent(row), scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily }));
-    return handEntryStateOfRow(row);
+    const { slots, sportLeagueSeason, _count, ...own } = row;
+    await memoizedRead(this.prisma, `${ReadMemoKey.sportEventRow}${sportEventId}`, () => Promise.resolve(own));
+    return handEntryStateOfRow({ slots, sportLeagueSeason, _count });
   }
 
   async findNameShape(sportEventId: string): Promise<EventNameShape | null> {

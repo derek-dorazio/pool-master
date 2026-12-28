@@ -124,7 +124,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     expect(point).toBe(batch[0]);
   });
 
-  it('answers a narrower question of an event from a wider read the request holds: its row, its family and its match formats after its play, and its family after its hand-entry state (#3981)', async () => {
+  it('answers a narrower question of an event from a wider read the request holds: its row, its family and its match formats after its play, and its row and family after its hand-entry state (#3981)', async () => {
     const { event } = await seed();
     const { sportEvents } = repos();
 
@@ -134,6 +134,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     }));
     const { statements: afterHandEntry } = await recordStatements(() => runWithReadMemo(async () => {
       await sportEvents.findHandEntryState(event.id);
+      expect(result.play).toMatchObject(expectDefined(await sportEvents.findRowById(event.id)));
       expect(await sportEvents.findScoringFamily(event.id)).toEqual({ id: event.id, sport: result.play.sport, scoringFamily: result.play.scoringFamily });
     }));
     // The wider question is still asked after a narrower one: a row does not hold the slots.
