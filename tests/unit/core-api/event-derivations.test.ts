@@ -1,11 +1,11 @@
-import type { UnitOfWork } from '@poolmaster/shared/db';
-import type { SportEvent } from '@poolmaster/shared/domain';
+import type { SportEventPlay, UnitOfWork } from '@poolmaster/shared/db';
 import { EventWrite, type EventChange } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { buildSportEvent } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { SlotSetByAdmin } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { sportEventPlayOf } from '../../support/sport-event-reads';
 
 // An event's derived facts are written in its writer's unit of work, each step reading what the
 // last wrote (#3111): the facts the writer's change can move first, then every status.
@@ -31,12 +31,12 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
     },
     scopeLocks: { lockEach: async (_kind, ids) => { steps.push(`rowLocks(${JSON.stringify(ids)})`); } },
     slotStatuses: {
-      refreshSlots: async (sportEventIds, held?: readonly SportEvent[], setByAdmin?: readonly SlotSetByAdmin[]) => {
+      refreshSlots: async (sportEventIds, held?: readonly SportEventPlay[], setByAdmin?: readonly SlotSetByAdmin[]) => {
         const heldIds = (held ?? []).map((event) => event.id);
         const setIds = (setByAdmin ?? []).map((set) => set.seasonSlotId);
         steps.push(`slots(${JSON.stringify(sportEventIds)}${heldIds.length > 0 ? `, held ${JSON.stringify(heldIds)}` : ''}${setIds.length > 0 ? `, set ${JSON.stringify(setIds)}` : ''})`);
         if (slotsFail) throw new Error('lost a deadlock');
-        return { changedCount: 1, movedCompetitionIds: ['playoffs'], events: sportEventIds.map((id) => buildSportEvent({ id })), followEvents: () => step('event', 1)(sportEventIds) };
+        return { changedCount: 1, movedCompetitionIds: ['playoffs'], events: sportEventIds.map((id) => sportEventPlayOf(buildSportEvent({ id }))), followEvents: () => step('event', 1)(sportEventIds) };
       },
     },
     competitions: { refreshOfEvents: async (events, moved) => { steps.push(`competitions(${JSON.stringify(events.map((event) => event.id))}, ${JSON.stringify(moved)})`); } },
@@ -67,14 +67,6 @@ describe('EventDerivations.afterWrite', () => {
       changedCount: 2, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 1, eventStatus: 1, results: 0,
     });
     expect(steps).toEqual(STATUSES);
-  });
-
-  it('hands the slot step the events the writer holds, so it reads none of them again', async () => {
-    const { service, steps } = derivations();
-
-    await service.afterWrite(['event-1'], [EventWrite.LIFECYCLE_RESUMED], [buildSportEvent({ id: 'event-1' })]);
-
-    expect(steps[0]).toBe('slots(["event-1"], held ["event-1"])');
   });
 
   // One row per change: the steps its handlers queued as jobs before #3117, then the statuses,
@@ -134,7 +126,7 @@ describe('EventDerivations.afterWrite', () => {
   it('hands the results step the result changes a write made, after the statuses, with each event they reached', async () => {
     const { service, steps } = derivations();
 
-    await expect(service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED], [], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-2' }]))
+    await expect(service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-2' }]))
       .resolves.toMatchObject({ results: 1 });
     expect(steps.slice(-2)).toEqual(['competitions([], ["playoffs"])', 'results(["event-2"], ["SPORT_EVENT_RESULTS_CHANGED"])']);
   });
@@ -182,7 +174,7 @@ describe('EventDerivations.afterWrite', () => {
   it('takes the row lock only of the events whose write made no result change, since a writer of results holds its event\'s lock from before its first write (#3113)', async () => {
     const { service, steps } = derivations();
 
-    await service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED], [], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-1' }]);
+    await service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-1' }]);
 
     expect(steps.slice(0, 2)).toEqual(['rowLocks(["event-2"])', 'locks(["event-1","event-2"])']);
   });
@@ -277,7 +269,7 @@ describe('EventDerivations.afterAdminSlotSet', () => {
   it('hands the slot step the slot the admin set with the event it holds, and reads the competitions\' champion, since a slot set COMPLETED can finish a FINAL', async () => {
     const { service, steps } = derivations();
 
-    await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: false });
+    await service.afterAdminSlotSet(set, sportEventPlayOf(buildSportEvent({ id: 'event-1' })), { startsNow: false });
 
     expect(steps).toEqual(['slots(["event-1"], held ["event-1"], set ["slot-1"])', 'event(["event-1"])', 'competitions(["event-1"], ["playoffs"])']);
   });
@@ -285,7 +277,7 @@ describe('EventDerivations.afterAdminSlotSet', () => {
   it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does, under the event\'s row lock its caller already holds, taken no second time (#3080)', async () => {
     const { service, steps } = derivations();
 
-    await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: true });
+    await service.afterAdminSlotSet(set, sportEventPlayOf(buildSportEvent({ id: 'event-1' })), { startsNow: true });
 
     expect(steps.slice(0, 3)).toEqual(['locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
     expect(steps.some((step) => step.startsWith('rowLocks'))).toBe(false);

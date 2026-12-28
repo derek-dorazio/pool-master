@@ -30,6 +30,7 @@ import type {
   SportEventRepository,
   SportEventSlotTierRepository,
   ScopeLocks,
+  SportEventWithMatchFormats,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
 import {
@@ -46,7 +47,6 @@ import {
   type SportEventParticipantStatus,
   SportEventStatus,
   tierSetSlotOf,
-  type SportEvent,
   type SportEventTierSlot,
   type SportEventParticipant,
   TierSetKind,
@@ -511,7 +511,7 @@ export class SportEventParticipantService {
    * version so its boards show it; a draft's players follow their team. What `setStatus` and an override's actions
    * write a status with (#3286).
    */
-  async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: FactSource, at: Date): Promise<void> {
+  async writeStatus(event: SportEventWithMatchFormats, rowId: string, toStatus: SportEventParticipantStatus, source: FactSource, at: Date): Promise<void> {
     await this.lockEvent(event.id);
     const fieldChanged = await this.fieldChanged(event.id);
     await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, fieldChanged.jobs);
@@ -551,7 +551,7 @@ export class SportEventParticipantService {
    * bracket's are locked, its upset bonus reading them as they stood at release (#698). What the
    * save checks and what the row's entry offers read (#3894).
    */
-  private async seedRefusalOf(event: SportEvent): Promise<SeedRefusal | null> {
+  private async seedRefusalOf(event: SportEventWithMatchFormats): Promise<SeedRefusal | null> {
     if (await this.deps.field.isSeated(event.id)) return 'SPORT_EVENT_SEEDS_FROM_SEATS';
     if (areEventSeedsLocked(event)) return 'SPORT_EVENT_SEEDS_LOCKED';
     return null;
@@ -573,7 +573,7 @@ export class SportEventParticipantService {
    * into, checked editable (409 SPORT_EVENT_TIERS_LOCKED, 409 SPORT_EVENT_HAS_NO_SLOT). Null for a
    * save that touches neither, which reads nothing.
    */
-  private async valuedSlot(event: SportEvent, updates: readonly FieldEntryUpdate[]): Promise<SportEventTierSlot | null> {
+  private async valuedSlot(event: SportEventWithMatchFormats, updates: readonly FieldEntryUpdate[]): Promise<SportEventTierSlot | null> {
     if (!updates.some((update) => update.price !== undefined || update.tierKey !== undefined)) return null;
     const slot = requireTierSetSlot(event.id, tierSetSlotOf((await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? []));
     try {
@@ -685,8 +685,8 @@ export class SportEventParticipantService {
     const byOverrides = await fieldRowsHeldByOverrides(this.deps.overrides, sportEventId, unseatedIds);
     const toRemove = unseated.filter((entry) => !held.has(entry.id) && !byOverrides.held.has(entry.id));
     // The event, read once for whichever step below needs it.
-    let event: SportEvent | null = null;
-    const eventOf = async (): Promise<SportEvent> => (event ??= await this.requireEvent(sportEventId));
+    let event: SportEventWithMatchFormats | null = null;
+    const eventOf = async (): Promise<SportEventWithMatchFormats> => (event ??= await this.requireEvent(sportEventId));
     if (toAdd.length > 0 || toRemove.length > 0) {
       await this.lockEvent(sportEventId);
       const fieldChanged = await this.fieldChanged(sportEventId);
@@ -716,7 +716,7 @@ export class SportEventParticipantService {
    * A draft's player rows follow its teams (#2025, #2031), from its Season's roster, as the field
    * sync's do; a released event keeps its rows, as for teams.
    */
-  private async followRoster(event: SportEvent): Promise<void> {
+  private async followRoster(event: SportEventWithMatchFormats): Promise<void> {
     if (event.status !== SportEventStatus.DRAFT) return;
     await this.deps.playerFieldRows({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId });
   }
@@ -744,8 +744,8 @@ export class SportEventParticipantService {
    * root admin's override of a field row's status.
    * Don't use for: a read or action outside the field. Use `SportEventService.requireEvent`.
    */
-  async requireEvent(sportEventId: string): Promise<SportEvent> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+  async requireEvent(sportEventId: string): Promise<SportEventWithMatchFormats> {
+    const event = await this.deps.sportEvents.findWithMatchFormats(sportEventId);
     if (!event) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }

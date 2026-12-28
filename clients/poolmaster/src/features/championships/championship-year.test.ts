@@ -22,8 +22,8 @@ const calendar: ChampionshipCalendarResponse = {
 
 const US: DisplayPreferences = { timeZone: 'America/New_York', locale: 'en-US', hour12: true };
 
-const slot = (sportLeagueName: string, name: string, startsAt: string | null, endsAt: string | null) => ({
-  sportLeagueId: `sport-league-${sportLeagueName}`, sportLeagueName, key: 'FINAL', name, slotKind: 'FINAL' as const, weekNumber: null, startsAt, endsAt,
+const slot = (sportLeagueName: string, name: string, startsAt: string | null, endsAt: string | null, lastDay: string | null = null) => ({
+  sportLeagueId: `sport-league-${sportLeagueName}`, sportLeagueName, key: 'FINAL', name, slotKind: 'FINAL' as const, weekNumber: null, startsAt, endsAt, lastDay,
 });
 
 const closingCalendar: ChampionshipCalendarResponse = {
@@ -48,6 +48,18 @@ const closingCalendar: ChampionshipCalendarResponse = {
 describe('championship year', () => {
   it('says an open year closes after each sport league\'s last slot, dated by its end or else its start and undated when it has neither', () => {
     expect(describeYearClose(closingCalendar, 2025, US)).toBe('2025 closes after Super Bowl (2/8/2026) and NBA Finals.');
+  });
+
+  it('dates a slot known by its last day alone with that day, for a member east of the league and one west of it', () => {
+    // 8 February in New York ends at midnight there, which is the 9th for everybody east of it.
+    const dayOnly: ChampionshipCalendarResponse = {
+      ...closingCalendar,
+      years: [{ championshipYear: 2025, isClosed: false, settlesAt: null, unfinishedContests: [], closesAfter: [slot('NFL', 'Super Bowl', '2026-02-08T05:00:00.000Z', '2026-02-09T05:00:00.000Z', '2026-02-08')] }],
+    };
+
+    for (const timeZone of ['Pacific/Auckland', 'America/New_York', 'Pacific/Honolulu']) {
+      expect(describeYearClose(dayOnly, 2025, { ...US, timeZone })).toBe('2025 closes after Super Bowl (2/8/2026).');
+    }
   });
 
   it('says an open year with no slot left closes when its contests go final, one contest or several', () => {

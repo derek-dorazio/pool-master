@@ -17,15 +17,3 @@ export function useSportLeaguesQuery() {
     retry: false,
   });
 }
-
-/**
- * Each sport with the contest types its active sport leagues offer, in the order screens list
- * them (#2020): the API's answer, from the same read as the sport leagues.
- */
-export function useSportContestTypesQuery() {
-  return useQuery({
-    ...listSportLeaguesOptions(),
-    select: (answer) => answer.sports,
-    retry: false,
-  });
-}

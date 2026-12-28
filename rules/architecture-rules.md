@@ -11,7 +11,7 @@ All plan documents and implementation work must conform to these rules. This is 
 - **[Testing Rules](testing-rules.md)** — unit, integration, contract, smoke, and browser E2E rules
 - **[Workflow Rules](workflow-rules.md)** — action-plan tracking and rule/documentation update requirements
 - **[Domain Model Concepts](domain-model-concepts.md)** — what the domain is: the entity chain, per-entity vocabulary and on-screen names, and what common phrases mean in the model
-- **[Domain Model Conventions Rules](domain-model-conventions-rules.md)** — lifecycle, enums, one canonical DTO per entity, schema design, league/squad invariants, and operation access roles
+- **[Domain Model Conventions Rules](domain-model-conventions-rules.md)** — lifecycle, enums, the two contract shapes an entity may have, schema design, league/squad invariants, and operation access roles
 
 ---
 
@@ -69,12 +69,109 @@ Required implications:
 - OpenAPI generation must be treated as part of the build contract, not optional documentation.
 - Frontend application code must consume the generated SDK/types instead of recreating API contracts locally.
 - If the generated client is wrong, fix the backend route schema or DTO first. Do not patch around it in app code.
-- **A list answers with what the list shows; detail is asked for by id.** A list, board or grid
-  answer carries the fields its rows display. Detail a viewer opens (one game's score, one
-  entry's picks, one row's history) is its own route that takes that one thing's id and is
-  called on the click or hover, never sent ahead for every row. A field no screen shows is not
-  in the answer. The return types hold the depth of a read (§5 *One function per question*);
-  the contract holds this.
+- A list route answers rows and a by-id route answers the detail of one: *A list answers
+  summaries; an id answers the detail*, next. A field no screen shows is in neither.
+
+### A list answers summaries; an id answers the detail
+
+Decided by the repo owner, 2026-12-28. Loading a list must not load the object graph behind its
+rows. Avoiding a query per row is not enough: one statement that joins every child of every row
+is itself the cost. The default is a click, hover, detail page or dialog that makes one call for
+one item. This holds for every new list and for everything a change adds. The existing lists that
+do not follow it yet are a row in `architecture-principles.md` §5 *In transition*: a change to one
+of them adds nothing this section refuses, and does not have to convert it.
+
+1. **An entity has at most two contract shapes.** `FooSummaryDto` is the row of every list of
+   foos. `FooDetailDto` is the answer of the by-id read. A write keeps the answer it has: where
+   it returns the entity, that is the Detail; a root admin action still answers its consequence
+   (`service-rules.md` §4 *A root admin action answers its consequence before it is taken*). The
+   Detail holds every Summary field with the same meaning. Its schema extends the Summary's and
+   its mapper calls the Summary's, so each fact is computed once and the two cannot drift. There
+   is no third shape for a page, a role or a caller: the API decides what a viewer may see inside
+   the one shape.
+2. **Names.**
+
+   | | Path | Operation | Envelope | Mapper |
+   |---|---|---|---|---|
+   | List | `GET /foos` or `GET /parents/{id}/foos` | `listFoos` | `FooListResponse { foos: FooSummaryDto[] }` | `toFooSummary` |
+   | Detail | `GET /foos/{id}` | `getFoo` | `FooDetailResponse { foo: FooDetailDto }` | `toFooDetail` |
+
+   "Summary" and "detail" never appear in a path. A list envelope carries one list. Two lists of
+   the same thing for two questions are two routes with two names (`listCurrentContests`,
+   `listFinishedContests`), and both answer the same `FooSummaryDto`. A page that needs a
+   different row gets a screen answer (item 8), named for the screen, never a second
+   `Foo…Summary`.
+3. **What a Summary holds.** The row's own simple fields, and the names of the things it points
+   at (a team's name beside its id). Never a list of other objects. Never a field that is filled
+   for some callers or routes and absent for others: nullable is allowed, optional is not. A list
+   of plain values is still a list: it comes from somewhere, so it is declared (item 4).
+4. **What the read behind a list may load.** The row itself, and then by level:
+
+   | The read adds | Allowed |
+   |---|---|
+   | A 1:1 join the row needs (the name of its team) | Yes, with nothing to declare |
+   | A join to child rows | Only with a written reason why the list needs it, in the plan and on the read |
+   | A grandchild, an aggregate over child rows (a count, a total, "is full", progress), or data from a second branch of the graph | Only as an exception the repo owner approved before it was built: the plan names it and justifies it, and the route's description records it with the decision's date |
+
+   A decided fact the API owes the page (a status, what this viewer may do) is declared the same
+   way when working it out reads child rows. A `total` on the envelope is an aggregate like any
+   other. **The order to try:** drop it to a click; save it on the row when it is written; only
+   then declare it and ask. A value saved on the row is the row's own field when its owner writes
+   it in the same transaction as the change that moves it. Adding that column is a model change
+   with its own review, and a value that needs a refresh job to stay right is not stored. The
+   count of a list has its own answer, and it is neither saved nor declared: §5 *Every data call
+   says what it is for*, **A list's count belongs to the page that lists it**.
+5. **Detail on demand, and children are another list.** What a row leaves out goes into the
+   Detail, read on the click, hover, expand or navigation. A list page never calls the detail read
+   for every row. A set of children is another list: its own route under the parent, with its own
+   Summary rows (`GET /contests/{id}/entries` answers `ContestEntrySummaryDto` rows), and these
+   rules apply again at that level. A child list may sit on a Detail only when something other
+   than league or season size bounds it (a contest's covered slots, a team's owners). Entries,
+   picks across a season and board rows are always their own list route.
+6. **No option changes the shape.** No `include`, `expand`, `view`, `detail` or `fields`
+   parameter. A filter narrows which rows come back, never what a row holds.
+7. **A thing with one shape keeps the plain name.** When `FooDetailDto` would add nothing (a
+   sport, a position, a conference, a plan), there is only `FooDto`, which may be both the list
+   row and the by-id answer. As a list row it is held to items 3 and 4 like a Summary.
+8. **Not every answer is an entity.** A board, a pick room, a menu, a preview or a consequence
+   answers one screen's question. It is named `get<Screen>` (`getContestLeaderboard`), has one
+   purpose and one screen, and is never named Summary or Detail. An answer that carries several
+   lists is one of these, never a `list…` route. Items 3 to 5 apply inside it: its rows load no
+   more than a Summary's may, and what a row opens is a by-id read. On a board or another screen
+   that lists rows, a list beyond the first is a second branch and needs the owner's decision. On
+   a screen about one thing opened by id (a pick room), a further list needs a written reason and
+   must be bounded as item 5 says; otherwise it is its own route. Either way the route's `Loads:`
+   line records it.
+
+How the shapes are documented is `service-rules.md` §4 *Contract Documentation Requirement*.
+
+**What the types hold, and what they do not.** The entity answers are built by four builders in
+`packages/shared/dto` (#4084): `summarySchema`, `detailSchema`, one for one-shape entities, and
+`listResponse`. In the terms of `architecture-principles.md` §3 *How a rule is enforced* this is
+step 4, a type, over step 2, the contract. Until #4084 lands them, a new or changed list writes
+the same shapes by hand and review holds the rest.
+
+- **Held by the types.** A Summary refuses every array, every optional field and every nested
+  object other than a named reference, unless it is declared in the schema's
+  `loadedFromElsewhere` member: `{ kind: CHILD_JOIN, from, why }`, or
+  `{ kind: AGGREGATE | BRANCH, from, why, decision }`, where `from` is a model name and
+  `decision` names the entry in the decisions log. So each one is visible in the diff and found
+  by one search. `listResponse` takes only a Summary or a one-shape row, so an envelope it builds
+  cannot carry Details. A Detail is built by extending its Summary. A route file on the typed
+  route declaration #4084 adds takes only an envelope `listResponse` built as the 200 of a
+  `list…` route.
+- **Not held by the types.** The compiler cannot tell a field put in the wrong member, nor an
+  approved entry from one nobody approved. Review reads each `decision` against the decisions log
+  (`review-triggers.md` §11 *Reviewing data access*), and the repeating whole-code scan lists
+  every entry. Nor do the types see what the query loads: the read's return type and its purpose
+  comment say that (§5 *Every data call says what it is for*), and the query scaling test
+  measures the statements (`testing-rules.md` §9B *Query Scaling Tests*).
+- **Held by review for now: which route files are on the typed declaration.** A new route file
+  starts on it. An existing module moves onto it as a whole, every list in the file with it, and
+  no route in a moved file opts out. The older declaration still compiles, so only review sees a
+  new file that uses it, until #4094's closing step deletes it and the typed form is the only one.
+
+There is no lint rule, check script or list of excused routes for this, and none is added.
 
 ### OpenAPI Rules
 
@@ -775,7 +872,7 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `shared/db/ports.ts` | One interface per aggregate, written entirely in domain terms; queries named for the question they answer | Paging (`domain-model-conventions-rules.md` §16 *No Paging In The API*), Prisma types, secrets | Nothing of their own. They are interfaces; their tests are their adapters' |
 | `core-api/src/adapters` | `where`, `select`, `orderBy`, row→domain mapping, the null/undefined boundary. The only place that knows a Prisma row, and the only place enum mapping happens | Business rules, authorization, anything spanning aggregates | Integration tests against **real Postgres, no mocks**. This is the one layer where a mock proves nothing |
 | `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port | Unit tests per service, with port fakes |
-| `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
+| `core-api/src/mappers` | One projection per contract shape, the Detail's calling the Summary's: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
 | `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and imports neither the Prisma client nor an adapter (the dependency-direction block in `eslint.config.js`). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
 | The composition root (`core-api/src/composition/`: `adapters.ts`, `owners.ts`, `model-owners.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once: in its owner's builder in `owners.ts` where its data has one (*One owner loads each kind of data* below), otherwise in `buildAdapters`, whose result `Adapters` names each one by its port; `buildAdapters` hands each adapter the client without raw statements (`RepositoryClient`, `core/repository-client.ts`) and builds the lock code (`RowLocks`, `DueRowClaims`) with the full client, handing it to the adapters that take a lock or claim due rows (`service-rules.md` §5 *Prisma and Persistence*); building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, adapters, owners, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
@@ -1017,6 +1114,25 @@ picked the read that was nearest, nothing on the read said what it was for, and 
   (`domain-model-conventions-rules.md` §9 *Every model and field says where its facts come
   from*). "Finds matches by event" restates the name and is not a purpose; "Each event's Games
   with kickoff, lock and status, for a rule over game times" is.
+- **`Returns:`, on every call behind a route.** The service, reader and port function each add one
+  line that names the depth in words: `Returns: each entry's own columns and its team's name; no
+  picks.` The port method behind a list also repeats each `Loads:` line of the route's description
+  (`service-rules.md` §4 *Contract Documentation Requirement*), because the cost is in the read.
+  What a list's read may load, and the order to try before it loads more (a click, a value saved
+  on the row when it is written, then a declared load), is §2 *A list answers summaries; an id
+  answers the detail*, item 4.
+- **`list` and `get` are for routes and services.** `listFoos` answers Summary rows and `getFoo`
+  one Detail. Repository ports and the owners' readers keep names that ask their question
+  (`find…`, *One function per question*); one that feeds a list returns a type named for the
+  summary row and says so in its purpose.
+- **A list's count belongs to the page that lists it** (owner, 2026-12-28). A page that does not
+  show a list does not show that list's count. The count of a list is printed by the page that
+  lists it, from the rows that page already has. No count is saved for display, no list is loaded
+  only to be counted, and there is no count route. A number the server needs for a rule (a full
+  contest, a plan limit) is checked by the server, which sends the answer and not the number. A
+  count that is part of a saved result (the ranked entries of a settled contest, the contests
+  counted in a standing) is an own field of that saved row. The counts already on screens are
+  sorted into remove and keep on #4085; until each is decided it stays as it is, and none is added.
 - **`Don't use for:`, wherever two calls could be confused.** A call with a near neighbour (the
   same rows at another depth, the same fact at another moment, a list and its by-id detail)
   carries a line starting `Don't use for:` that names the wrong use and the call to use instead:
@@ -1307,10 +1423,11 @@ date and is not a clock read.
 
 ### DTOs and routes
 
-**One canonical DTO per entity and per edge — not per caller, view or access level — and no
-viewer context on an entity DTO.** Both are stated once:
+**An entity has one Summary and one Detail, or one plain shape, and an edge has one shape: never
+one per page, caller or access level, and no viewer context on an entity DTO.** Each is stated
+once: §2 *A list answers summaries; an id answers the detail* for the shapes,
 [`domain-model-conventions-rules.md`](domain-model-conventions-rules.md) §8
-*Typed-End-to-End DTO Conventions* for the shape, and access rule A8 in
+*Typed-End-to-End DTO Conventions* for the variants that stay refused, and access rule A8 in
 [`docs/DOMAIN-OPERATIONS.md`](../docs/DOMAIN-OPERATIONS.md) for how the viewer's
 relationship travels instead (once per league, as the canonical edges). The layer
 consequence: a mapper takes the entity and nothing about who asked.

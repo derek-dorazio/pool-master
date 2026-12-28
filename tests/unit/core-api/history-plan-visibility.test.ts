@@ -1,11 +1,11 @@
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { squadHistoryInPlan, squadYearInPlan } from '../../../packages/core-api/src/modules/history/plan-visibility';
-import type { SquadChampionshipView } from '../../../packages/core-api/src/modules/championship/service';
+import type { SquadChampionshipView } from '../../../packages/core-api/src/modules/championship/championship-views';
 import type {
   SquadCupView,
   SquadHistoryView,
   SquadYearView,
-} from '../../../packages/core-api/src/modules/history/service';
+} from '../../../packages/core-api/src/modules/history/history-views';
 
 // A squad page on a lower plan (#948): its championship and cup rows are hidden, not deleted,
 // and its earlier years are left out without PAST_YEARS.

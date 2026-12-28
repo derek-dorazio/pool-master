@@ -257,7 +257,9 @@ and in the integration test app.
 
 ### Mapper File Requirement
 
-Every module that registers Fastify routes **must** have a corresponding mapper file at `packages/core-api/src/mappers/<module>.mapper.ts`. The mapper file must export named functions (e.g., `mapContestToDto`, `mapLeagueToListItem`) that handlers call to transform service/domain results into DTO shapes.
+Every module that registers Fastify routes **must** have a corresponding mapper file at `packages/core-api/src/mappers/<module>.mapper.ts`. The mapper file must export named functions that handlers call to transform service/domain results into DTO shapes.
+
+An entity with a Summary and a Detail has two, `toFooSummary` and `toFooDetail` (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). The Detail mapper calls the Summary mapper and adds to its result, so a shared field is mapped once. Each takes required inputs and no options bag: a mapper that fills a field for some callers is two shapes under one name.
 
 - Inline `.map()` transformations in route handlers or handler files are not acceptable as a substitute for a dedicated mapper.
 - The mapper is the single place where persistence/domain shapes are translated to API response shapes.
@@ -281,9 +283,11 @@ Every route must include:
 
 - `tags`
 - `summary`
-- `description` when the endpoint behavior, audience, or lifecycle context is
-  not obvious from the path and summary alone
-- `operationId`
+- `description`, with the labelled lines of *Contract Documentation Requirement*
+  below
+- `operationId`: `listFoos` for a list, `getFoo` for one by id, `get<Screen>` for a
+  screen's answer (`architecture-rules.md` §2 *A list answers summaries; an id
+  answers the detail*)
 - request schema where applicable (`body`, `params`, `querystring`)
 - `response` schema for every supported status returned by the handler
 
@@ -296,6 +300,7 @@ without reading backend service code.
 That means:
 
 - add meaningful route summaries, descriptions, and tags
+- write each route description as the labelled lines below
 - a route kept on purpose although no screen calls it declares `noScreen` beside its `access`
   (`plugins/route-access.ts`): the ticket where the owner decided it, why in one sentence, and,
   for a keep that holds only for now, the ticket that ends it. The auth guard renders it into
@@ -306,6 +311,42 @@ That means:
 - document field meaning when a consumer could plausibly misread semantics
 - document enums/status values when names alone do not explain lifecycle or
   behavior
+
+**The lines of a route description.** Someone choosing a call must be able to tell from the name
+and the first lines alone which one is for a list and which is for one item. The generated SDK
+comment carries the description, and that is what an agent building a page reads. In this order,
+each a labelled sentence:
+
+| Line | On | Says |
+|---|---|---|
+| `Purpose:` | every route | The one question it answers, and the screen and actor it is for |
+| `Returns:` | every route | A list: "`FooSummaryDto` rows: (what a row holds, in words). No (the child data it leaves out)." A detail: what it adds to the Summary. Any other: what the answer holds |
+| `Detail:` | lists | The operation that returns one row's detail, or "none: a foo has one shape" |
+| `Don't use for:` | every route with a near neighbour | Each wrong use, with the operation to use instead. A list with a Detail always says "one foo's (child data). Use `getFoo`." and the Detail always says "a list page. Use `listFoos`." |
+| `Loads:` | a list that loads more than the row and 1:1 names; a screen's answer whose rows do, or that carries a further list | Each child join and each further list with its reason; each approved exception with "approved (date)" and its entry in the decisions log |
+
+Then what a description already says: order and filters, and access. For example:
+
+```text
+Purpose: who has entered this contest, for the contest page of a member before it goes live.
+Returns: ContestEntrySummaryDto rows: each entry's name and its team's name. No picks, slots or spend.
+Detail: getContestEntry.
+Don't use for: one entry's picks. Use getContestEntry. Standings. Use getContestLeaderboard.
+```
+
+A list that loads child rows adds, for instance, `Loads: each game's two sides, a child join: a game
+cannot be shown without them.`
+
+**The lines of a schema description.** `FooSummaryDto` says which lists return it and names
+`FooDetailDto`; `FooDetailDto` says which routes return it. No field description says "present only
+on …": a field that is there on one route and not on another is a shape fault, not something to
+document.
+
+Where the schema builders take these lines as typed members, the description is generated from
+them, as `noScreen` is, and is never written by hand (`architecture-rules.md` §2 *A list answers
+summaries; an id answers the detail*). These lines bind new and changed routes; an older
+description gains them when its route is next changed. The matching lines of a service, reader or
+port function are `architecture-rules.md` §5 *Every data call says what it is for*.
 
 If a frontend question reveals that the contract meaning was not clear from the
 documented API surface, treat that as a backend documentation defect and fix it
@@ -330,7 +371,7 @@ Before finishing backend/shared contract work, explicitly verify:
    - `tags`
    - `summary`
    - `operationId`
-   - `description` when behavior, audience, lifecycle, or permissions are not obvious from the path and summary alone
+   - `description` with its labelled lines (`Purpose:`, `Returns:`, and `Detail:`, `Don't use for:` and `Loads:` where they apply)
 2. Every changed request and response schema in `packages/shared/dto/` has:
    - an object-level description when the schema represents a meaningful payload or DTO
    - field descriptions for any property whose semantics are not unmistakable from its name alone
@@ -400,8 +441,13 @@ into the contract.
 
 Rules:
 
-- Collection responses use a named DTO envelope with the item array and any metadata
-  clients need — `{ events: [...] }`, `{ leagues: [...] }` — not a bare array.
+- A list answers a named DTO envelope, `{ entries: [...] }`, not a bare array. It is built by
+  `listResponse` (#4084) and carries **one list**, of Summary rows or of a one-shape entity's
+  (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). An answer
+  with several lists is a screen's answer, not a list route.
+- **A `total` is an aggregate like any other**, declared and approved as that section says, or
+  gone. The number of rows sent is never sent beside them: the page has the list
+  (`architecture-rules.md` §5 *Every data call says what it is for*).
 - **No paging parameters and no paging envelope.** No `total`, `page`, `pageSize` or
   `totalPages` beside `items`. §16 lists what this rules out and what remains to be
   converted.

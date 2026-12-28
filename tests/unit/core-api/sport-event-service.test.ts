@@ -10,7 +10,7 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
 import { legacyMatch } from '../../support/match-sides';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -67,6 +67,7 @@ import { SportEventError } from '../../../packages/core-api/src/modules/events/e
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
 const NOW = new Date('2026-01-15T12:00:00.000Z');
@@ -151,7 +152,7 @@ type EventContext = Pick<ReturnType<typeof setup>, 'store' | 'sportLeague'>;
  * A test event, as the test data provider's documents load one: its own test slot of the league's
  * current Season, starting at `startDate`, and the event on it.
  */
-function testEventOn({ store, sportLeague }: EventContext, input: { name: string; startDate: Date; venue?: string }): { event: SportEvent } {
+function testEventOn({ store, sportLeague }: EventContext, input: { name: string; startDate: Date; venue?: string }): { event: WholeSportEvent } {
   const slotId = store.addTestSlot(sportLeague, input.startDate);
   const event = store.addEvent({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId ?? undefined, name: input.name, startDate: input.startDate, ...(input.venue !== undefined && { venue: input.venue }) });
   store.slotsByEvent.set(event.id, [expectDefined(store.seasonSlots.find((each) => each.id === slotId))]);
@@ -160,11 +161,6 @@ function testEventOn({ store, sportLeague }: EventContext, input: { name: string
 
 /** The provider the slate tests import from: BALLDONTLIE, the only provider with a row. */
 const FEED = ProviderCode.BALLDONTLIE;
-
-/** The provider's id for an event, from its one mapping. */
-function feedIdOf(event: SportEvent): string | undefined {
-  return event.providerMappings[0]?.externalId;
-}
 
 /** A root admin's edit with a note: a synced event's name or venue changed is a correction of its feed's (#3285). */
 const ADMIN_EDIT = { userId: 'admin-1', note: 'Corrected by hand' };
@@ -230,7 +226,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     expect(result.skipped).toEqual([]);
     expect(result.unmatched).toEqual([]);
-    expect(result.created.map(({ event }) => ({ externalId: feedIdOf(event), sportLeagueSeasonId: event.sportLeagueSeasonId, rounds: event.roundCount })))
+    expect(result.created.map(({ event }) => ({ externalId: store.externalIdAt(event.id, FEED), sportLeagueSeasonId: event.sportLeagueSeasonId, rounds: event.roundCount })))
       .toEqual(slate.map(({ externalId }) => ({ externalId, sportLeagueSeasonId: IN_MEMORY_SEASON_ID, rounds: 4 })));
   });
 
@@ -258,7 +254,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'FORMAT_NOT_SCORED' }]);
     expect(result.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', format: CompetitionFormat.TEAM_SCORE, linked: false }]);
-    expect(result.created.map(({ event }) => ({ externalId: feedIdOf(event), format: event.format }))).toEqual([{ externalId: 'pga-2026-b', format: CompetitionFormat.INDIVIDUAL_SCORE }]);
+    expect(result.created.map(({ event }) => ({ externalId: store.externalIdAt(event.id, FEED), format: event.format }))).toEqual([{ externalId: 'pga-2026-b', format: CompetitionFormat.INDIVIDUAL_SCORE }]);
   });
 
   it('reports an event already made whose feed now names a format its provider does not score as unscored and linked, leaving the event in place (#2430)', async () => {
@@ -480,7 +476,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     const result = await service.importProviderSeason(importOf(sportLeague, [slate[0], twin]));
 
-    expect(result.created.map(({ event }) => feedIdOf(event))).toEqual(['pga-2026-a']);
+    expect(result.created.map(({ event }) => store.externalIdAt(event.id, FEED))).toEqual(['pga-2026-a']);
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a-twin', name: 'Alpha Open', reason: 'SLOT_TAKEN' }]);
   });
 
@@ -601,7 +597,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     expect(season.created).toEqual([]);
     expect(season.slateEvents).toEqual(new Map([[created[0].event.id, '2026']]));
-    expect(await sportEvents.findByProviderRefs(FEED, sportLeague.id, ['2026'])).toEqual([]);
+    expect(await sportEvents.findIdsByProviderRefs(FEED, sportLeague.id, ['2026'])).toEqual([]);
   });
 
   it('makes one event per slot when the competition groups an event per slot, such as a regular season\'s weeks, and one event over both slots when it groups one event (#2182)', async () => {
@@ -675,7 +671,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     const result = await service.importProviderSeason(importOf(sportLeague, slate));
 
-    expect(result.created.map(({ event }) => feedIdOf(event))).toEqual(['pga-2026-b', 'pga-2026-c']);
+    expect(result.created.map(({ event }) => store.externalIdAt(event.id, FEED))).toEqual(['pga-2026-b', 'pga-2026-c']);
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'ALREADY_LINKED' }]);
   });
 
@@ -683,13 +679,13 @@ describe('SportEventService.importProviderSeason', () => {
     const { store, service, sportLeague, sportEvents } = setup();
     slotsFor(store, sportLeague, [slate[0]]);
     const { event: testEvent } = testEventOn({ store, sportLeague }, { name: 'Test- Alpha Open', startDate: slate[0].startDate });
-    const before = await sportEvents.findById(testEvent.id);
+    const before = (await sportEvents.findContestEvents([testEvent.id])).at(0);
 
     const result = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
 
-    expect(result.created.map(({ event }) => ({ name: event.name, externalId: feedIdOf(event) }))).toEqual([{ name: 'Alpha Open', externalId: 'pga-2026-a' }]);
+    expect(result.created.map(({ event }) => ({ name: event.name, externalId: store.externalIdAt(event.id, FEED) }))).toEqual([{ name: 'Alpha Open', externalId: 'pga-2026-a' }]);
     expect(result.skipped).toEqual([]);
-    expect(await sportEvents.findById(testEvent.id)).toEqual(before);
+    expect((await sportEvents.findContestEvents([testEvent.id])).at(0)).toEqual(before);
   });
 
   it('creates nothing on a second run, reporting every event as already linked', async () => {
@@ -712,7 +708,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     const result = await service.importProviderSeason(importOf(sportLeague, [past, startingNow, future]));
 
-    expect(result.created.map(({ event }) => feedIdOf(event))).toEqual(['pga-2026-a']);
+    expect(result.created.map(({ event }) => store.externalIdAt(event.id, FEED))).toEqual(['pga-2026-a']);
     expect(result.skipped).toEqual([
       { externalId: 'pga-2026-past', name: 'Winter Open', reason: 'ALREADY_STARTED' },
       { externalId: 'pga-2026-now', name: 'Noon Open', reason: 'ALREADY_STARTED' },
@@ -1055,7 +1051,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       before: { venue: 'A Links', startDate: listed.startDate, end: timedEnd(listedEnd) },
       after: { venue: 'B Links', startDate: moved.startDate, end: moved.end },
     }]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Admin Renamed Open', venue: 'B Links', startDate: moved.startDate, endDate: endAtOf(moved) }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ name: 'Admin Renamed Open', venue: 'B Links', startDate: moved.startDate, endDate: endAtOf(moved) }));
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(eventId, { kind: 'RESCHEDULED' });
   });
 
@@ -1071,7 +1067,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(changes).toEqual([expect.objectContaining({ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['startDate', 'end'], membersToldRecently: true })]);
     expect(toldRecently).toHaveBeenCalledTimes(1);
     expect(toldRecently).toHaveBeenCalledWith([eventId]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ startDate: moved.startDate, endDate: endAtOf(moved) }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ startDate: moved.startDate, endDate: endAtOf(moved) }));
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
   });
 
@@ -1255,7 +1251,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     expect(named.map((change) => change.changed)).toEqual([['format']]);
     expect(silent).toEqual([]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
   });
 
   it('keeps the name of an event its competition names, writing the provider\'s slate name over it never, though it still takes the provider\'s venue (#2154)', async () => {
@@ -1266,7 +1262,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, { name: 'Bowl Games' }]]) });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue']]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Bowl Games', venue: 'B Links' }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ name: 'Bowl Games', venue: 'B Links' }));
   });
 
   it('changes only the name, venue and end of an event under way, never the start that already happened', async () => {
@@ -1277,12 +1273,12 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [delayed] });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue', 'end']]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ venue: 'Rain Links', startDate: listed.startDate, endDate: endAtOf(delayed) }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ venue: 'Rain Links', startDate: listed.startDate, endDate: endAtOf(delayed) }));
   });
 
   it('keeps a slotted event\'s dates on its slots\' when the provider event\'s own dates differ, so they are worked out one way', async () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
-    const before = await sportEvents.findById(eventId);
+    const before = (await sportEvents.findContestEvents([eventId])).at(0);
 
     const { changes } = await service.keepProviderEventsCurrent({
       sportLeagueId: sportLeague.id,
@@ -1291,7 +1287,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     });
 
     expect(changes).toEqual([]);
-    expect(await sportEvents.findById(eventId)).toEqual(before);
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(before);
   });
 
   it('moves a slotted event\'s dates with its slots on a later sync, after the import gave the slots the games\' new dates', async () => {
@@ -1303,17 +1299,17 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     expect(changes.map((change) => change.changed)).toEqual([['startDate', 'end']]);
     const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === rescheduled.startDate.getTime()));
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ startDate: slot.startsAt, endDate: slot.endsAt }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ startDate: slot.startsAt, endDate: slot.endsAt }));
   });
 
   it.each([SportEventStatus.COMPLETED, SportEventStatus.CANCELLED])('leaves a %s event exactly as it is, whatever the provider now says', async (status) => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(status);
-    const before = await sportEvents.findById(eventId);
+    const before = (await sportEvents.findContestEvents([eventId])).at(0);
 
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [{ ...listed, name: 'Renamed', startDate: new Date(listed.startDate.getTime() + DAY) }] });
 
     expect(changes).toEqual([]);
-    expect(await sportEvents.findById(eventId)).toEqual(before);
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(before);
   });
 
   it('keeps the venue and end when the provider stops sending them, and changes nothing when the details still match', async () => {
@@ -1322,18 +1318,18 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [{ ...listed, venue: null, end: null }, { ...listed, externalId: 'not-linked' }] });
 
     expect(changes).toEqual([]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ venue: 'A Links', endDate: endAtOf(listed) }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ venue: 'A Links', endDate: endAtOf(listed) }));
   });
 
   it('never changes a "Test- " event, which no provider event is linked to, though the provider sends an event of its name (#1850)', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const { event: testEvent } = testEventOn({ store, sportLeague }, { name: 'Test- Alpha Open', startDate: listed.startDate });
-    const before = await sportEvents.findById(testEvent.id);
+    const before = (await sportEvents.findContestEvents([testEvent.id])).at(0);
 
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [{ ...listed, name: 'Test- Alpha Open', startDate: new Date(listed.startDate.getTime() + DAY) }] });
 
     expect(changes).toEqual([]);
-    expect(await sportEvents.findById(testEvent.id)).toEqual(before);
+    expect((await sportEvents.findContestEvents([testEvent.id])).at(0)).toEqual(before);
   });
 
   it('logs an event whose update a domain rule refuses and still keeps the league\'s other events current', async () => {
@@ -1356,7 +1352,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     });
 
     expect(changes).toEqual([{ sportEventId: kept, externalId: 'pga-2026-b', name: 'Bravo Classic', changed: ['name'], before: { name: 'Bravo Classic' }, after: { name: 'Bravo Renamed' }, membersToldRecently: false }]);
-    expect((await sportEvents.findById(kept))?.name).toBe('Bravo Renamed');
+    expect(((await sportEvents.findContestEvents([kept])).at(0))?.name).toBe('Bravo Renamed');
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ sportEventId: failing, externalId: 'pga-2026-a', error: 'round shift refused' }),
       'Could not keep a synced event current with its provider',
@@ -1380,7 +1376,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       providerCode: FEED,
       providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
     })).rejects.toThrow('database unavailable');
-    expect((await sportEvents.findById(expectDefined(other)))?.name).toBe('Bravo Classic');
+    expect(((await sportEvents.findContestEvents([expectDefined(other)])).at(0))?.name).toBe('Bravo Classic');
   });
 
   it('never touches an event of another sport league linked to the same provider event', async () => {
@@ -1390,7 +1386,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: otherLeague.id, providerCode: FEED, providerEvents: [{ ...listed, name: 'Renamed' }] });
 
     expect(changes).toEqual([]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Open' }));
+    expect((await sportEvents.findContestEvents([eventId])).at(0)).toEqual(expect.objectContaining({ name: 'Alpha Open' }));
   });
 });
 
@@ -1595,67 +1591,13 @@ describe('SportEventService — read, update, delete', () => {
     });
   });
 
-  // #1198, #3974 — the admin counts are grouped reads of each event's whole field and count
-  // contests across every league, and no list shows them: neither audience's list runs them.
-  it.each([
-    ['a member', (service: SportEventService) => service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false })],
-    ['a root admin', (service: SportEventService) => service.listOfferableEvents(Sport.GOLF, { isRootAdmin: true })],
-  ])('lists events for %s with only the field and tier counts, never running the admin counts', async (_audience, list) => {
-    const { store, service, sportEvents } = setup();
-    const event = store.addEvent();
-    store.contestsByEvent.set(event.id, 2);
-    store.addToField(event.id, 'participant-x');
-    const adminCounts = [
-      jest.spyOn(sportEvents, 'countUntieredActiveParticipants'),
-      jest.spyOn(sportEvents, 'countUnpricedActiveParticipants'),
-      jest.spyOn(sportEvents, 'findEmptyTierNumbers'),
-      jest.spyOn(sportEvents, 'countContests'),
-    ];
-
-    const [summary] = await list(service);
-
-    expect(summary).toMatchObject({ participantCount: 1, tierCount: 0, adminCounts: null });
-    for (const count of adminCounts) {
-      expect(count).not.toHaveBeenCalled();
-    }
-  });
-
-  it('lists a sport\'s events a contest can be made on, leaving a finished one out: the API decides which', async () => {
-    const { store, service } = setup();
-    const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    const live = store.addEvent({ status: SportEventStatus.IN_PROGRESS });
-    store.addEvent({ status: SportEventStatus.COMPLETED });
-
-    const listed = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false });
-
-    expect(listed.map(({ event }) => event.id).sort()).toEqual([scheduled.id, live.id].sort());
-  });
-
-  it('gives a member a sport\'s offerable events of sport leagues switched on, and a root admin switched-off leagues\' too, a draft to neither', async () => {
-    const { store, service } = setup();
-    const sportId = store.sports[0]?.id ?? 'sport-golf';
-    const on = store.addSportLeague(sportId, 'Tour On');
-    const off = store.addSportLeague(sportId, 'Tour Off');
-    off.isActive = false;
-    const offered = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: on.id });
-    const draft = store.addEvent({ status: SportEventStatus.DRAFT, sportLeagueId: on.id });
-    const switchedOff = store.addEvent({ status: SportEventStatus.SCHEDULED, sportLeagueId: off.id });
-
-    const forMember = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: false });
-    const forRootAdmin = await service.listOfferableEvents(Sport.GOLF, { isRootAdmin: true });
-
-    expect(forMember.map(({ event }) => event.id)).toEqual([offered.id]);
-    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([offered.id, switchedOff.id].sort());
-    expect(forRootAdmin.map(({ event }) => event.id)).not.toContain(draft.id);
-  });
-
   it('reads one event with no counts at all, and 404s a draft for a released-only read or an unknown id', async () => {
     const { store, service, sportEvents } = setup();
     const draft = store.addEvent({ status: SportEventStatus.DRAFT });
     const countParticipants = jest.spyOn(sportEvents, 'countParticipants');
     const countTiers = jest.spyOn(sportEvents, 'countTiers');
 
-    await expect(service.requireEvent(draft.id)).resolves.toMatchObject({ id: draft.id });
+    await expect(service.requireEvent(draft.id)).resolves.toBeUndefined();
     await expect(service.requireReleasedEvent(draft.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
     await expect(service.requireEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
     expect(countParticipants).not.toHaveBeenCalled();
@@ -1763,7 +1705,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
 
     await feedMovesStart(built, 7);
 
-    expect(expectDefined(await built.store.sportEventRepo().findById(built.eventId)).startDate).toEqual(new Date(listed.startDate.getTime() + 7 * DAY));
+    expect(expectDefined((await built.store.sportEventRepo().findContestEvents([built.eventId])).at(0)).startDate).toEqual(new Date(listed.startDate.getTime() + 7 * DAY));
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
     expect(noticeJobs(built.store)).toEqual([]);
   });
@@ -1776,7 +1718,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
 
     await expect(feedMovesStart(built, 7)).rejects.toThrow('database unavailable');
 
-    expect(expectDefined(await built.store.sportEventRepo().findById(built.eventId)).startDate).toEqual(listed.startDate);
+    expect(expectDefined((await built.store.sportEventRepo().findContestEvents([built.eventId])).at(0)).startDate).toEqual(listed.startDate);
     expect(roundsOf(built.store, built.eventId)).toEqual(before);
     expect(noticeJobs(built.store)).toEqual([]);
   });
@@ -1836,13 +1778,10 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
 });
 
 describe('event read handlers count admin numbers for a root admin only (#1198)', () => {
-  type ListEventsRequest = Parameters<ReturnType<typeof createEventHandlers>['listEvents']>[0];
   type GetEventRequest = Parameters<ReturnType<typeof createEventHandlers>['getEvent']>[0];
 
   const MEMBER = { userId: 'member-1', email: 'member-1@unit.test', isRootAdmin: false, sessionId: null };
   const ROOT_ADMIN = { userId: 'admin-1', email: 'admin-1@unit.test', isRootAdmin: true, sessionId: null };
-  const log = fakeLogger();
-
   function setupHandlers() {
     const context = setup();
     const listBracket = mockFn<SportEventBracketService['listBracket']>(async () => []);
@@ -1875,7 +1814,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         placeEntries: stubInstance(FieldRowPlaceEntry, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
-      eventOverviews: stubInstance(SportLeaguePageService, { listUpcomingEvents: () => Promise.resolve([]) }),
+      eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),
@@ -1888,44 +1827,6 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };
   }
-
-  it('gives a member\'s event list no admin counts, without counting contests across leagues', async () => {
-    const { store, handlers, countContests } = setupHandlers();
-    const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.contestsByEvent.set(event.id, 3);
-
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sport: Sport.GOLF }, authUser: MEMBER, log, contextLogger: log }));
-
-    expect(response.events.map((item) => ({ id: item.id, counted: 'adminCounts' in item }))).toEqual([{ id: event.id, counted: false }]);
-    expect(countContests).not.toHaveBeenCalled();
-  });
-
-  // #3974 — no list shows the counts, so a root admin's list counts nothing either.
-  it('gives a root admin\'s event list no admin counts, without counting contests across leagues', async () => {
-    const { store, handlers, countContests } = setupHandlers();
-    const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.contestsByEvent.set(event.id, 3);
-
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sport: Sport.GOLF }, authUser: ROOT_ADMIN, log, contextLogger: log }));
-
-    expect(response.events.map((item) => ({ id: item.id, counted: 'adminCounts' in item }))).toEqual([{ id: event.id, counted: false }]);
-    expect(countContests).not.toHaveBeenCalled();
-  });
-
-  it('answers a sport\'s list with only events a contest can be made on, so contest setup sends the sport alone', async () => {
-    const { store, handlers } = setupHandlers();
-    const scheduled = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.addEvent({ status: SportEventStatus.COMPLETED });
-
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({
-      query: { sport: Sport.GOLF },
-      authUser: MEMBER,
-      log,
-      contextLogger: log,
-    }));
-
-    expect(response.events.map((event) => event.id)).toEqual([scheduled.id]);
-  });
 
   it('gives a member one event with null admin counts, and a root admin the same event with them', async () => {
     const { store, handlers } = setupHandlers();

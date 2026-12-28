@@ -8,7 +8,7 @@
 
 import type { ContestResultCount, ContestType, CupName, CupStanding } from '../domain';
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearStandingRecord } from './championship-ports';
-import type { FinishedContest, HistoryContest } from './history-contest';
+import type { FinishedContest, HistoryContest, TrophyRun } from './history-contest';
 
 /** A closed championship year as its page shows it. */
 export interface ClosedYearChampionship {
@@ -104,7 +104,7 @@ export interface ClosedYearReader {
   /**
    * The places the squad finished in over the contests of the named closed years, counted in the
    * championship or not: the closed part of its all-time medals.
-   * Don't use for: the open years' (`ChampionshipRepository.findSquadPlaces`).
+   * Don't use for: the open years' (`ChampionshipRepository.findOfOpenYears`, which the page has read).
    */
   findSquadPlaces(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<number[]>;
   /**
@@ -165,10 +165,19 @@ export interface ClosedYearReader {
   /**
    * The final contests of the named closed years, each with the perpetual trophy its close keyed
    * and its squads' places, squares aside, in the order they settled: the closed part of what the
-   * record book, the perpetual trophies and a squad's recurring contests are worked out from.
-   * Don't use for: the open years' (`ChampionshipRepository.findOpenHistoryContests`), or a year's list (`findContests`).
+   * record book and a squad's recurring contests are worked out from.
+   * Don't use for: who won each trophy (`findTrophyRuns`), the open years'
+   * (`ChampionshipRepository.findOpenHistoryContests`), or a year's list (`findContests`).
    */
   findHistoryContests(leagueId: string, championshipYears: readonly number[]): Promise<HistoryContest[]>;
+  /**
+   * The final contests of the named closed years that their close keyed to a perpetual trophy, each
+   * with who won it, in the order they settled: the closed part of the trophies page and of a
+   * team's plates.
+   * Don't use for: the open years' (`ChampionshipRepository.findOpenTrophyRuns`), or the record
+   * book, which reads every squad's place (`findHistoryContests`).
+   */
+  findTrophyRuns(leagueId: string, championshipYears: readonly number[]): Promise<TrophyRun[]>;
 }
 
 /** A crowned cup as screens name and link it: the four parts of its name are the ones its crowning copied. */

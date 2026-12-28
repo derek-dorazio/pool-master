@@ -57,12 +57,11 @@ import { raiseParticipantEventVersionsJobHandler } from '../modules/events/parti
 import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
-import { HistoryService } from '../modules/history/service';
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { readPublicReadCacheTtlMs } from '../core/public-cache';
 import { ReadCache } from '../core/read-cache';
-import type { ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
@@ -75,7 +74,6 @@ import { ChampionshipYearSettleScheduler } from '../modules/championship/year-se
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
 import { CupCrowningService } from '../modules/cups/cup-crowning-service';
 import { ProviderRemapService } from '../modules/ingestion/remap/provider-remap-service';
-import { CupService } from '../modules/cups/service';
 import { createEventPageService } from '../modules/event-pages/wiring';
 import { ChampionshipCalendarService } from '../modules/championship/calendar-service';
 import { sportsModule } from '../modules/sports/routes';
@@ -182,8 +180,8 @@ import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
 import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
-import type { ContestEventListing } from '../modules/contest-management/event-list';
-import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
+import type { ContestEventList } from '../modules/contest-management/event-list';
+import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
@@ -227,6 +225,8 @@ import {
   buildBackgroundJobQueue,
   buildContestEntryPickService,
   buildChampionshipService,
+  buildCupService,
+  buildHistoryService,
   buildDrawReceipts,
   buildEventSyncJobs,
   buildLockTimeService,
@@ -486,28 +486,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
   const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
-  const cupService = new CupService({
-    now: now,
-    cups: adapters.cups,
-    crownedCups: ports.crownedCups,
-    leagues: adapters.leagues,
-    pointsProfiles: ports.pointsProfiles,
-    liveContests: contestService,
-    squads: adapters.squads,
-    sportLeagues: adapters.sportLeagues,
-    logger: app.log,
-  });
+  const cupService = buildCupService(ports, { now, liveContests: contestService, logger: app.log });
   // A league's past (#837), for its routes and the year's review.
-  const historyService = new HistoryService({
-    finishes: adapters.championships,
-    squads: adapters.squads,
-    leagues: adapters.leagues,
-    championship: championshipService,
-    cups: cupService,
-    closedYears: ports.closedYears,
-    now: now,
-    logger: app.log,
-  });
+  const historyService = buildHistoryService(ports, { championship: championshipService, cups: cupService, now, logger: app.log });
   // A closed year's review goes out by itself (#2666), on its own job.
   const yearReviews = new YearReviewService({
     history: historyService,
@@ -1147,7 +1128,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     tiers,
     contestOpened: contestNotices,
     // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
-    eventLists: new ReadCache<ContestEventListing[]>(publicReadTtlMs),
+    eventLists: new ReadCache<ContestEventList>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1186,10 +1167,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
+  // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
+  // league save clears it, since it lists only switched-on leagues.
+  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,
-    contestConfigTemplateListCache: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs),
+    contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(publicReadTtlMs), catalog: contestTypesCatalogCache },
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, leaguePollSizes, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
@@ -1222,6 +1206,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     prefix: '/api/v1/sport-leagues',
     cdn,
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
+    contestTypesCatalogCache,
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
     sportLeaguePageService,

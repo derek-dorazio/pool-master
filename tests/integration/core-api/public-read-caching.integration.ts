@@ -6,6 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
   ContestConfigTemplateListResponse,
+  ContestTypesCatalogResponse,
+  HowToPlayCatalogResponse,
   SportLeagueListResponse,
 } from '@poolmaster/shared/dto';
 import type { SettingsGroup } from '@poolmaster/shared/dto/settings.dto';
@@ -76,12 +78,12 @@ describe('public read headers (#1181)', () => {
     expect(signedIn.headers['cache-control']).toBe(PRIVATE_CACHE_CONTROL);
   });
 
-  it('serves the plans and the contest templates to a visitor with no session as public', async () => {
+  it('serves the plans and both contest types pages\' answers to a visitor with no session as public', async () => {
     const plans = await getApp().inject({ method: 'GET', url: '/api/v1/plans' });
-    const templates = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?active=true' });
+    const pages = await Promise.all(['how-to-play', 'contest-types'].map((page) => getApp().inject({ method: 'GET', url: `/api/v1/contest-config-templates/${page}` })));
 
     expect(plans.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
-    expect(templates.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
+    expect(pages.map((page) => [page.statusCode, page.headers['cache-control']])).toEqual([[200, PUBLIC_CACHE_CONTROL], [200, PUBLIC_CACHE_CONTROL]]);
   });
 
   it('never makes a member\'s own league list public', async () => {
@@ -95,7 +97,7 @@ describe('public read headers (#1181)', () => {
 });
 
 describe('admin saves clear the public reads they change (#1181)', () => {
-  it('a sport league rename clears the sport league list and the event pages at the CDN, and the next list read shows the new name', async () => {
+  it('a sport league rename clears the sport league list, the event pages and the contest types pages at the CDN, and the next list read shows the new name', async () => {
     const admin = await createTestUser({ displayName: 'Cache Sport League Admin', isRootAdmin: true });
     const sportLeagueId = await addSportLeague();
     const before = await listGolfLeagueNames();
@@ -110,9 +112,36 @@ describe('admin saves clear the public reads they change (#1181)', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.EVENT_PAGES, PublicReadPath.SPORT_LEAGUES]);
+    expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.CONTEST_CONFIG_TEMPLATES, PublicReadPath.EVENT_PAGES, PublicReadPath.SPORT_LEAGUES]);
     expect(before).not.toContain(renamed);
     expect(await listGolfLeagueNames()).toContain(renamed);
+  });
+
+  it('a sport league save clears the contest types pages at the CDN and in this task, so the next reads of both show the league as saved', async () => {
+    const admin = await createTestUser({ displayName: 'Cache Contest Types Admin', isRootAdmin: true });
+    const pga = await getPrisma().sportLeague.findFirstOrThrow({ where: { name: 'PGA TOUR' }, select: { id: true, name: true } });
+    const namesShown = async () => {
+      const [howToPlay, contestTypes] = await Promise.all([
+        getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/how-to-play' }).then((read) => read.json<HowToPlayCatalogResponse>()),
+        getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/contest-types' }).then((read) => read.json<ContestTypesCatalogResponse>()),
+      ]);
+      return [howToPlay, contestTypes].map((answer) => answer.sports.flatMap((sport) => sport.leagues).find((league) => league.sportLeagueId === pga.id)?.name);
+    };
+    // Both answers are read once first, so this task holds a copy with the old name.
+    expect(await namesShown()).toEqual([pga.name, pga.name]);
+    getCdnInvalidations().reset();
+    const renamed = `Renamed Tour ${randomUUID()}`;
+
+    try {
+      const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${pga.id}`, headers: admin.headers, payload: { name: renamed } });
+
+      expect(response.statusCode).toBe(200);
+      expect(getCdnInvalidations().paths()).toContain(PublicReadPath.CONTEST_CONFIG_TEMPLATES);
+      expect(await namesShown()).toEqual([renamed, renamed]);
+    } finally {
+      // Back through the same route, which clears the copy this test left.
+      await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${pga.id}`, headers: admin.headers, payload: { name: pga.name } });
+    }
   });
 
   it('a sport league write a member is refused clears nothing', async () => {
@@ -129,10 +158,16 @@ describe('admin saves clear the public reads they change (#1181)', () => {
     expect(getCdnInvalidations().calls).toEqual([]);
   });
 
-  it('a contest template update clears the templates and the event pages at the CDN, and the next list read shows it', async () => {
+  it('a contest template update clears the templates and the event pages at the CDN, and the next list and Contest types reads show it', async () => {
     const admin = await createTestUser({ displayName: 'Cache Template Admin', isRootAdmin: true });
-    const listed = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?active=true' });
-    const template = expectDefined(listed.json<ContestConfigTemplateListResponse>().templates.at(0), 'a golf template');
+    const pga = await getPrisma().sportLeague.findFirstOrThrow({ where: { name: 'PGA TOUR' }, select: { id: true } });
+    const listUrl = `/api/v1/contest-config-templates/?sportLeagueId=${pga.id}`;
+    const catalogDescription = async (templateId: string) => (await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/contest-types' })).json<ContestTypesCatalogResponse>().sports
+      .flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured, ...tile.variations])))
+      .find((setup) => setup.id === templateId)?.description;
+    const listed = await getApp().inject({ method: 'GET', url: listUrl });
+    const template = expectDefined(listed.json<ContestConfigTemplateListResponse>().templates.find((row) => row.active), 'an active golf template');
+    expect(await catalogDescription(template.id)).toBe(template.description);
     const description = `Cached description ${randomUUID()}`;
 
     try {
@@ -145,9 +180,10 @@ describe('admin saves clear the public reads they change (#1181)', () => {
 
       expect(response.statusCode).toBe(200);
       expect(getCdnInvalidations().paths()).toEqual([PublicReadPath.CONTEST_CONFIG_TEMPLATES, PublicReadPath.EVENT_PAGES]);
-      const relisted = await getApp().inject({ method: 'GET', url: '/api/v1/contest-config-templates/?active=true' });
+      const relisted = await getApp().inject({ method: 'GET', url: listUrl });
       const updated = relisted.json<ContestConfigTemplateListResponse>().templates.find((row) => row.id === template.id);
       expect(updated?.description).toBe(description);
+      expect(await catalogDescription(template.id)).toBe(description);
     } finally {
       await getPrisma().contestConfigTemplate.update({ where: { id: template.id }, data: { description: template.description } });
     }

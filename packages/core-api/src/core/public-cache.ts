@@ -43,6 +43,9 @@ export const PUBLIC_CACHED_READS: ReadonlySet<string> = new Set([
   '/api/v1/event-pages/:sportUrlSegment/:urlSegment',
   '/api/v1/sport-leagues',
   '/api/v1/contest-config-templates',
+  '/api/v1/contest-config-templates/how-to-play',
+  '/api/v1/contest-config-templates/contest-types',
+  '/api/v1/contest-config-templates/choices',
   '/api/v1/plans',
 ]);
 

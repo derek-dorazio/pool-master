@@ -22,6 +22,7 @@ import type {
   ContestRepository,
   SlotStatusRepository,
   SportEventRepository,
+  SportEventRow,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
 import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent } from '@poolmaster/shared/domain';
@@ -31,12 +32,10 @@ import {
   CONTEST_STATUS_MOVES,
   ContestStatus,
   isDeclaredStatusMove,
-  eventFeedRef,
   eventPlaysMatches,
   isRosterContestType,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
-  ProviderSyncKind,
   SeasonSlotStatus,
   ContestType,
   SportEventStatus,
@@ -67,7 +66,7 @@ export interface FinishedSportEventSettlement {
    */
   squaresContestsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<{ contestIds: string[]; gameCancelled: boolean }>;
   /** Settles one squares contest on its decided Game (#2691); answers whether it completed. */
-  settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean>;
+  settleGameContest(input: { contestId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean>;
 }
 
 /**
@@ -110,11 +109,11 @@ export interface SportEventStatusTransitionInput {
    * from it and reads it no second time. The write is guarded by its from-status all the same, so
    * an event moved since is found as it now stands.
    */
-  held?: SportEvent;
+  held?: Pick<SportEventRow, 'id' | 'status' | 'sportLeagueId' | 'startDate'> & { endDate?: Date | null };
 }
 
 export interface SportEventStatusTransitionResult {
-  sportEvent: SportEvent;
+  sportEvent: Pick<SportEventRow, 'id' | 'status'>;
   fromStatus: SportEventStatus;
   toStatus: SportEventStatus;
 }
@@ -188,7 +187,7 @@ export class EventLifecycleService {
   async applySportEventStatusTransition(
     input: SportEventStatusTransitionInput,
   ): Promise<SportEventStatusTransitionResult> {
-    const before = input.held?.id === input.sportEventId ? input.held : await this.sportEvents.findById(input.sportEventId);
+    const before = input.held?.id === input.sportEventId ? input.held : await this.sportEvents.findRowById(input.sportEventId);
     if (!before) {
       throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
     }
@@ -235,9 +234,8 @@ export class EventLifecycleService {
       ...(isRelease && input.release && { release: { releasedAt: now, autoReleaseCheck: input.release.autoReleaseCheck } }),
       ...(jobs.length > 0 && { jobs }),
     })).at(0);
-    const updated = moved === undefined ? null : await this.sportEvents.findById(moved);
-    if (!updated) {
-      const current = await this.sportEvents.findById(input.sportEventId);
+    if (moved === undefined) {
+      const current = await this.sportEvents.findRowById(input.sportEventId);
       if (!current) {
         // Deleted between this change's read and its write, as a root admin may delete a draft.
         this.logger?.info({ sportEventId: input.sportEventId, fromStatus, toStatus: input.toStatus }, 'Skipped a sport event status change because the event was deleted');
@@ -261,7 +259,7 @@ export class EventLifecycleService {
     followUps.queued();
 
     return {
-      sportEvent: updated,
+      sportEvent: { id: moved, status: input.toStatus },
       fromStatus,
       toStatus: input.toStatus,
     };
@@ -430,7 +428,7 @@ export class EventLifecycleService {
    * settles still OPEN with no go-live job left to take them live.
    */
   private async raiseContestNotLiveAtSettle(sportEventId: string): Promise<void> {
-    const sportEvent = await this.sportEvents.findById(sportEventId);
+    const sportEvent = await this.sportEvents.findRowById(sportEventId);
     if (!sportEvent) return;
     // The finding service logs the error once, when the finding opens.
     await this.contestDeps.findings.raise([{
@@ -458,7 +456,7 @@ export class EventLifecycleService {
    */
   async activateEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobAnswer> {
     const now = this.now();
-    const sportEvent = await this.sportEvents.findById(payload.sportEventId);
+    const sportEvent = await this.sportEvents.findRowById(payload.sportEventId);
     if (!sportEvent || !ACTIVATABLE_EVENT_STATUSES.includes(sportEvent.status)) {
       this.logger?.info(
         { action: 'events.activateContests.skipped', data: { sportEventId: payload.sportEventId, status: sportEvent?.status ?? null } },
@@ -482,7 +480,7 @@ export class EventLifecycleService {
    * when the go-live job runs next. A contest whose window has no
    * start yet (its slot not dated) has no time: its slot's start queues the job (#2013).
    */
-  private async goLive(sportEvent: SportEvent, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
+  private async goLive(sportEvent: SportEventRow, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
     const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
@@ -521,7 +519,6 @@ export class EventLifecycleService {
         const logged = {
           contestId: contest.id,
           sportEventId: sportEvent.id,
-          eventFeedRef: eventFeedRef(sportEvent, ProviderSyncKind.SCORES) ?? null,
         };
         if (!activated.has(contest.id)) {
           this.logger?.debug(logged, 'Skipped contest started email because contest was already active');
@@ -538,26 +535,27 @@ export class EventLifecycleService {
   /**
    * A draft field contest opens only once every team of its first slot is known (#2015). One whose
    * first slot, on this event, is fed by earlier slots' games (`slotWaitsForFeedingGames`) and has
-   * started with a team still undecided can never open: the league's rounds overlap. One FIELD_CONTEST_CANNOT_OPEN warning per event tells a root admin. The games
-   * are read only when such a draft is past its cutoff, and once every such draft's teams are
-   * known the event's warning resolves, since those drafts can open now.
+   * started with a team still undecided can never open: the league's rounds overlap. One
+   * FIELD_CONTEST_CANNOT_OPEN warning per event tells a root admin. The event's slots and games are
+   * read only when such a draft is past its cutoff, and once every such draft's teams are known the
+   * event's warning resolves, since those drafts can open now.
    */
   private async checkFieldContestsThatCannotOpen(
-    sportEvent: SportEvent,
+    sportEvent: SportEventRow,
     drafts: readonly ContestWithDraw[],
     now: Date,
   ): Promise<void> {
-    const played = { id: sportEvent.id, playsMatches: eventPlaysMatches(sportEvent), slotDefinitionIds: sportEvent.slotDefinitions.map((definition) => definition.id) };
-    const pastCutoff = drafts.flatMap((contest) => {
+    const started = drafts.flatMap((contest) => {
       // Only a contest whose first event is this one: covered slots are in play order (#2287), so its first is where it starts.
       const first = contest.coveredSlots.at(0);
-      const firstSlot = first?.sportEventId === sportEvent.id ? first : undefined;
-      if (!isRosterContestType(contest.contestType) || firstSlot === undefined
-        || !slotWaitsForFeedingGames(played, firstSlot.slotDefinitionId)) return [];
-      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];
+      if (!isRosterContestType(contest.contestType) || first?.sportEventId !== sportEvent.id) return [];
+      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [first] : [];
     });
-    if (pastCutoff.length === 0) return;
-    const slots = [...new Set(pastCutoff)];
+    if (started.length === 0) return;
+    const definitions = await this.sportEvents.findSlotsInPlayOrder(sportEvent.id);
+    const played = { playsMatches: eventPlaysMatches({ slotDefinitions: definitions }), slotDefinitionIds: definitions.map((definition) => definition.id) };
+    const slots = [...new Set(started.filter((slot) => slotWaitsForFeedingGames(played, slot.slotDefinitionId)).map((slot) => slot.seasonSlotId))];
+    if (slots.length === 0) return;
     const games = await this.contestDeps.eventGames.slotShapes([sportEvent.id], slots);
     const undecided = slots.filter((seasonSlotId) => !isSlotFieldDecided(games, seasonSlotId));
     const subject = { kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };

@@ -260,6 +260,13 @@ sections, each a list of lines the PR can tick:
   and not one of their tickets named a read, so each builder took the nearest
   (`architecture-rules.md` §5 *Every data call says what it is for* and *One function per
   question*).
+  **For a call that answers a list or one item, the line also names the Summary or Detail it
+  returns**, and every child join behind a list with the reason the list needs it. An aggregate
+  over child rows, a grandchild or a second branch of the graph is not the plan's to add: it goes
+  to the repo owner with its justification, and the answer is in the decisions log, **before the
+  plan is reviewed**. The plan first says why a click, or a value saved on the row when it is
+  written, will not do (`architecture-rules.md` §2 *A list answers summaries; an id answers the
+  detail*).
 - **Facts**, on a ticket that changes only one side — one line saying why nothing on the
   other side changes. A web-only ticket also names each fact its screens show or decide and
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and

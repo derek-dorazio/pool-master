@@ -17,6 +17,6 @@ const STORES_GOLF_ROUND_SCORES: Readonly<Record<ScoringFamily, boolean>> = {
 };
 
 /** Whether the event stores golf round scores, by its sport league's scoring family. */
-export function eventStoresGolfRoundScores(event: ScoringFamilyEvent): boolean {
+export function eventStoresGolfRoundScores(event: Pick<ScoringFamilyEvent, 'scoringFamily'>): boolean {
   return STORES_GOLF_ROUND_SCORES[event.scoringFamily];
 }

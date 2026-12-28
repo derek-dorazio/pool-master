@@ -280,23 +280,33 @@ variable-cardinality data), and the DTO must expose it as a typed Zod schema.
 - Drift between any two of the three layers (storage, service, wire) is a
   defect, not a tolerable trade-off.
 
-### One canonical DTO per entity
+### At most two shapes per entity: a Summary and a Detail
 
-Each domain entity has **one canonical response DTO** that represents the
-full shape of the entity for any caller with full access. It's used for list,
-detail, dashboard, and any other read view at the full-access level.
-Frontend filters fields it doesn't render.
+An entity has **at most two response shapes** on the wire: `FooSummaryDto`, the row of every list
+of foos, and `FooDetailDto`, the answer of the by-id read, built by extending the Summary. An
+entity whose Detail would add nothing has one shape and the plain name, `FooDto`. What each holds,
+what a list may load and how they are named is `architecture-rules.md` §2 *A list answers
+summaries; an id answers the detail*. An edge (a membership) has one shape.
 
-- Per-page DTO variants (`LeagueListDto`, `LeagueDashboardDto`) are forbidden.
-  They drift.
-- The canonical DTO is the single source of truth for the entity's full
-  shape on the wire.
-- **There are no supplementary variants.** Not for a page, not for a role, not
-  for an access level. One entity, one DTO. See §13 and §14.
+- Each shape is the same for every caller and every route that returns it. No field is present
+  on one route and absent on another.
+- The Detail (or the one plain shape) is the single source of truth for the entity's full shape
+  on the wire.
+- An answer to a screen's question (a board, a pick room, a menu) is not an entity shape and is
+  never named Summary or Detail.
 
-### Mutation inputs derive from the canonical DTO
+**This replaces the one-shape rule** (owner's decision, 2026-12-28, superseding #248). Until then
+one DTO served list, detail and dashboard alike, and #248 had collapsed the earlier summary and
+detail variants into it. The effect was that every list carried the whole object: a contests list
+row held the contest's events, slots and counts, an entries list loaded every entry's picks, and
+fields became optional because which route filled them varied. What the one-shape rule guarded
+against was drift between two hand-written shapes. That is now held by construction, since the
+Detail extends the Summary, and the variants below stay refused.
 
-Create / update body schemas are derived from the canonical entity Zod schema
+### Mutation inputs derive from the entity's DTO
+
+Create / update body schemas are derived from the entity's Detail schema (its
+one schema, where it has one shape)
 using `.pick()`, `.omit()`, or `.partial()` — not hand-shaped from scratch.
 The TypeScript types are inferred from the derived schema, not declared
 separately.
@@ -317,23 +327,28 @@ export const CreateLeagueBodySchema = z.object({
 });
 ```
 
-Deriving the schema means every change to the canonical DTO automatically
+Deriving the schema means every change to the entity's DTO automatically
 flows to its mutation inputs at compile time. Hand-shaping breaks that
 guarantee.
 
 ### No DTO variants — view-driven or permission-driven
 
-A list-view DTO that omits fields "for performance" is forbidden — that's view
-convenience and drifts from the canonical entity shape.
+Beyond the Summary and the Detail there is no other shape of an entity.
+
+A DTO cut for one page is forbidden: it drifts from the entity. A page that needs
+a different row asks its own question and gets a screen answer, named for the
+screen.
 
 A redacted DTO that hides fields based on the viewer's access level is **also
-forbidden**. Permission decides who may call an operation; it never justifies a
-second shape. Admin-only fields are annotated on the canonical DTO and left
-exposed — see §13.
+forbidden**. Permission decides who may call an operation; it never justifies
+another shape. Admin-only fields are annotated on the entity's Detail (or its one
+shape) and left exposed — see §13.
 
-- ❌ `LeagueSummaryDto` for list view + `LeagueDetailDto` for detail page —
-  view convenience, drifts. Both existed in the published contract until the
-  identity refactor deleted them; the comments recording why are in the DTO files.
+- ❌ `LeagueListDto`, `LeagueDashboardDto` — one per page.
+- ❌ A second summary, `ContestCardSummaryDto` beside `ContestSummaryDto` — every
+  list of a thing answers the same row.
+- ❌ A Summary and a Detail written by hand side by side, neither extending the
+  other — two statements of the same fields, which drift.
 - ❌ `AdminTeamOwnerSummaryDto` — three fields of `SquadMembership`, described in
   its own docstring as a "thin owner summary row for root-admin surfaces".
 
@@ -347,7 +362,7 @@ is withdrawn**, for a reason worth recording so it is not reinstated:
 produced **zero** of the variants it sanctioned, and exactly one artifact —
 `AdminTeamOwnerSummaryDto`, a shadow copy of `SquadMembership` written in the
 allowance's own vocabulary ("thin", role-scoped, "for root-admin surfaces") while
-violating this section's own canonical-DTO rule.
+violating this section's own rule.
 
 A rule that produced only its own abuse is not a rule worth keeping. If genuine
 field-level redaction is needed later, it is a model change requiring explicit
@@ -793,35 +808,37 @@ operation is modelled wrong, not that the vocabulary needs extending. Raise it.
 ### Access level is not a reason for a second object
 
 Permission never justifies a duplicate DTO, a duplicate route, or an `AdminXDto`
-alongside an `XDto`. The object is the object; the role decides who may call the
+beside an entity's own shapes. The object is the object; the role decides who may call the
 operation. See §8 and §14.
 
 Field-level redaction for lower-privilege callers has **no implementation yet**.
-Admin-only fields are annotated on the canonical DTO and left exposed for now — a
+Admin-only fields are annotated on the entity's Detail (or its one shape) and left exposed for now — a
 deliberate, recorded trade in exchange for a single coherent model. Do not build a
 redaction scheme, and do not create a variant DTO to avoid one.
 
 **One recorded exception: counts that cost queries on every read.** `SportEventDto.adminCounts`
 (release readiness and the contest count across every league) is filled on a root admin's read
-of one event and `null` for everyone else; the event list's items have no such field (#3974). It is still one object with one shape; the field is nullable and its
+of one event and `null` for everyone else; the event list's items have no such field (#3974). It is still one shape for every caller; the field is nullable, never optional, and its
 description says who gets it. The reason is cost, not secrecy alone: those counts were five extra
 queries on every member's event read, and the contest count crossed leagues, which are tenants.
 A new exception needs the same two things — a measured per-read cost and a nullable field on the
-canonical DTO — and is recorded here; it is never a second DTO.
+by-id answer (the Detail, or the one shape) — and is recorded here. It is never on a Summary,
+whose fields are filled alike for every caller, and never another DTO.
 
 ---
 
 ## 14. Gaps Are Requirements
 
 No shadow or derived object may be created — no per-page DTO, no projection, no "just
-for this view" shape, no `AdminXDto` beside an `XDto`.
+for this view" shape, no `AdminXDto` beside an entity's own shapes. An entity's Summary and Detail
+are its own shapes, not derived objects: §8 says which an entity has.
 
 A read or route that answers a different question is not a shadow object. An event's schedule,
 an event's results and one game's result by id are three questions, each with its own name, its
 own stated purpose and one shape for every caller
 (`architecture-rules.md` §5 *Every data call says what it is for*). What this section refuses
-is a second shape for the same question, cut for one page or one audience. It never asks every
-caller to load the widest object because only one shape may exist.
+is another shape for the same question, cut for one page or one audience. It never asks a caller
+to load the widest object: a list and a by-id read are two questions, and each has its shape.
 
 If the model appears to lack something, that is not licence to work around it. Bring it
 back as a question: **what is the new concept, and where does it fit in the core domain
@@ -829,11 +846,11 @@ model?** The answer either changes the model — a new entity, edge, field or op
 or reveals the concept already exists under another name. Both are progress. Inventing
 a parallel shape is neither.
 
-**A written convention has already proven insufficient here.** §8 forbade per-page DTO
-variants from the repository's first commit, naming `LeagueSummaryDto` /
-`LeagueDetailDto` as the explicit counter-example — and both shipped in the published
-contract anyway, until the identity refactor deleted them. Treat this section as a hard
-stop, not guidance, and prefer a mechanical guard over a restated rule.
+**A written convention has already proven insufficient here.** §8 forbade per-page and
+per-role DTO variants from the repository's first commit, and hand-written ones shipped in the
+published contract anyway. Treat this section as a hard stop, not guidance, and hold it by a
+type before a restated rule (`architecture-rules.md` §2 *A list answers summaries; an id answers
+the detail*).
 
 ---
 
@@ -905,7 +922,8 @@ a retention policy, not a page parameter.
 - Query parameters `page`, `pageSize`, `limit`, `offset`, `perPage`, `cursor`.
 - Response envelopes carrying `total`, `page`, `pageSize` or `totalPages` beside `items`.
   Use an entity-named array — `{ users: [...] }`, `{ leagues: [...] }`, `{ squads: [...] }`
-  — matching `LeagueListResponse` and `SquadListResponse`.
+  — matching `SquadListResponse`, one list to an envelope (`service-rules.md` §4 *List Envelope
+  Discipline*).
 - Repository ports that take paging arguments or return `{ items, total }`. A port is not
   a place to hide a page either: `SportLeagueParticipantRepository.search` takes a term and filters,
   and returns `Participant[]`.

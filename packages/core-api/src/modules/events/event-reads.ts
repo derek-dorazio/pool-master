@@ -24,16 +24,16 @@ export function readOncePerKey<T>(load: (key: string) => Promise<T>): (key: stri
  * the rest are read together. Answers in the order asked, leaving out the events not found.
  */
 export function readEventsOnce(
-  source: Pick<SportEventRepository, 'findByIds'>,
+  source: Pick<SportEventRepository, 'findContestEvents'>,
   known: readonly SportEvent[] = [],
-): Pick<SportEventRepository, 'findByIds'> {
+): Pick<SportEventRepository, 'findContestEvents'> {
   const answers = new Map<string, Promise<SportEvent | undefined>>(
     known.map((sportEvent) => [sportEvent.id, Promise.resolve(sportEvent)]),
   );
   return {
-    findByIds: async (ids) => {
+    findContestEvents: async (ids) => {
       const sportEvents = await Promise.all(readTogether(answers, ids, async (missing) => {
-        const found = new Map((await source.findByIds(missing)).map((sportEvent) => [sportEvent.id, sportEvent]));
+        const found = new Map((await source.findContestEvents(missing)).map((sportEvent) => [sportEvent.id, sportEvent]));
         return (id) => found.get(id);
       }));
       return sportEvents.filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);

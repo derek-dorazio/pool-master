@@ -45,6 +45,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRepository,
   ScopeLocks,
+  BracketSyncTarget,
 } from '@poolmaster/shared/db';
 import {
   AdminOverrideLockScope,
@@ -84,7 +85,6 @@ import {
   type BackgroundJobRequest,
   type GameResult,
   type GamePeriodScore,
-  type SportEvent,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
   type SportEventRoundMatchScheduledGame,
@@ -183,7 +183,7 @@ interface RecordedResults {
 }
 
 export interface MatchResultServiceDeps {
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget'>;
   matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent' | 'findResultsInRound' | 'findResultsByGameIds' | 'findMatchResults' | 'applyResults' | 'saveGamePeriodScores'>;
   /** A side's final score in a Game that is not a decided single game's result, written as the feed's Game scores are (#3284). */
   /** And the Games' ids at the field's provider, which say whether a match a result completes is linked to a feed game yet (#3734). */
@@ -420,12 +420,12 @@ export class MatchResultService {
    */
   private async enterWithFacts(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: EnterableFactsWrite): Promise<SportEventRoundMatchResults[]> {
     await this.lockEvent(sportEventId);
-    const sportEvent = this.requireAccepted(await this.deps.sportEvents.findById(sportEventId), sportEventId, (event) => this.releasedRefusal(event));
+    const sportEvent = this.requireAccepted(await this.deps.sportEvents.findBracketSyncTarget(sportEventId), sportEventId, (event) => this.releasedRefusal(event));
     const bracket = await this.deps.matches.findResultsBySportEvent(sportEventId);
     const { after, recorded: [only], decided, wrote } = await this.writeResults(sportEvent, bracket, [{ place, resultOn: () => ({ input, facts }) }], () => null);
     if (only?.outcome === 'REFUSED') throw only.refusal;
     // The same result entered again changes no result and moves no status: nothing to derive (#3113).
-    await this.deps.derivations.afterWrite([sportEventId], wrote, [], decided);
+    await this.deps.derivations.afterWrite([sportEventId], wrote, decided);
     return after;
   }
 
@@ -457,7 +457,7 @@ export class MatchResultService {
     // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
     await this.lockEvent(sportEventId);
     // The publisher hands finals only for an event it read as playing matches: anything else is a caller's bug, thrown (#3833).
-    const event = this.playsMatches(await this.deps.sportEvents.findById(sportEventId), sportEventId);
+    const event = this.playsMatches(await this.deps.sportEvents.findBracketSyncTarget(sportEventId), sportEventId);
     if (event instanceof SportEventError) throw event;
     // An event that takes no scores now refuses each final its match would take, by the same fold,
     // so each final is still read off its match (a final the match already holds is no refusal).
@@ -473,7 +473,7 @@ export class MatchResultService {
   }
 
   /** The event, when it plays matches and `accepts` takes it; else the refusal thrown, as the admin's entry answers it. */
-  private requireAccepted(event: SportEvent | null, sportEventId: string, accepts: (event: SportEvent) => SportEventError | null): SportEvent {
+  private requireAccepted(event: BracketSyncTarget | null, sportEventId: string, accepts: (event: BracketSyncTarget) => SportEventError | null): BracketSyncTarget {
     const played = this.playsMatches(event, sportEventId);
     if (played instanceof SportEventError) throw played;
     const refused = accepts(played);
@@ -489,7 +489,7 @@ export class MatchResultService {
    * the standings and the jobs.
    */
   private async writeResults<Refused extends ApiErrorCode>(
-    sportEvent: SportEvent,
+    sportEvent: BracketSyncTarget,
     bracket: SportEventRoundMatchResults[],
     finals: readonly MatchResultRecord<EnterableFactsWrite>[],
     refuse: (match: SportEventRoundMatchResults) => SportEventError<Refused> | null,
@@ -660,7 +660,7 @@ export class MatchResultService {
   async writeFedGameStatuses<Move extends FedGameStatusMove>(sportEventId: string, moves: readonly Move[], facts: EnterableFactsWrite): Promise<FedGameStatusOutcome<Move>[]> {
     if (moves.length === 0) return [];
     await this.lockEvent(sportEventId);
-    let event: SportEvent;
+    let event: BracketSyncTarget;
     try {
       event = await this.requireReleasedBracketEvent(sportEventId);
     } catch (error) {
@@ -737,22 +737,22 @@ export class MatchResultService {
     }
     if (open.length > 0) {
       // Every match written moved from a status that is not CANCELLED to CANCELLED.
-      await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], [], open.map((match) => matchDecided(sportEventId, match.id, now)));
+      await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], open.map((match) => matchDecided(sportEventId, match.id, now)));
       this.deps.logger?.info({ sportEventId, roundNumber, matches: open.length }, 'Called off a round');
     }
     return { gameIds };
   }
 
-  private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<void> {
+  private async writeGameStatusOf(event: BracketSyncTarget, gameId: string, status: MatchStatus): Promise<void> {
     const { moved } = await this.moveGameStatus(event, gameId, status, ADMIN_WRITTEN_GAME_STATUSES, null);
-    if (moved !== null) await this.deps.derivations.afterWrite([event.id], resultWrote(moved.from, status), [], moved.cancels ? [matchDecided(event.id, moved.matchId, moved.now)] : []);
+    if (moved !== null) await this.deps.derivations.afterWrite([event.id], resultWrote(moved.from, status), moved.cancels ? [matchDecided(event.id, moved.matchId, moved.now)] : []);
   }
 
   /**
    * The one write of a single game's status (#3284, #3748): the match and its Game 1 together, the
    * squares job a cancel queues with it. `moved` is null when the match already holds the status.
    */
-  private async moveGameStatus(event: SportEvent, gameId: string, status: MatchStatus, writable: readonly MatchStatus[], facts: EnterableFactsWrite | null): Promise<{ after: SportEventRoundMatchResults[]; moved: { from: MatchStatus; cancels: boolean; matchId: string; now: Date } | null }> {
+  private async moveGameStatus(event: BracketSyncTarget, gameId: string, status: MatchStatus, writable: readonly MatchStatus[], facts: EnterableFactsWrite | null): Promise<{ after: SportEventRoundMatchResults[]; moved: { from: MatchStatus; cancels: boolean; matchId: string; now: Date } | null }> {
     const sportEventId = event.id;
     const bracket = await this.deps.matches.findResultsBySportEvent(sportEventId);
     const { match } = this.requireGame(sportEventId, bracket, gameId);
@@ -998,7 +998,7 @@ export class MatchResultService {
    * feed fields.
    */
   private async placeableAfter(
-    event: SportEvent,
+    event: BracketSyncTarget,
     advanced: readonly { before: SportEventRoundMatchResults[]; match: SportEventRoundMatchResults; fills: readonly MatchSideFill[] }[],
   ): Promise<MatchesPlaceable | null> {
     const field = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.FIELD);
@@ -1019,7 +1019,7 @@ export class MatchResultService {
 
   /** Results that fill no later side (a game's status by hand, a round called off), written at once as `writeResults` writes a batch's. */
   private async write(
-    sportEvent: Pick<SportEvent, 'id' | 'roundCount'>,
+    sportEvent: Pick<BracketSyncTarget, 'id' | 'roundCount'>,
     bracket: SportEventRoundMatchResults[],
     results: readonly MatchResultWrite[],
     jobs: readonly BackgroundJobRequest[],
@@ -1041,7 +1041,7 @@ export class MatchResultService {
    * statuses that moves; any other Game's write changes only its event's results.
    */
   private async gameWritten(sportEventId: string, sportEventRoundMatchId: string, decided: boolean, at: Date): Promise<void> {
-    if (decided) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED], [], [matchDecided(sportEventId, sportEventRoundMatchId, at)]);
+    if (decided) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED], [matchDecided(sportEventId, sportEventRoundMatchId, at)]);
     else await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
   }
 
@@ -1077,17 +1077,17 @@ export class MatchResultService {
    * The event results are entered for: one that plays a bracket (422 SPORT_EVENT_NOT_BRACKET) and is
    * released (409 SPORT_EVENT_NOT_RELEASED), since a draft's pairings can still change.
    */
-  private async requireReleasedBracketEvent(sportEventId: string): Promise<SportEvent> {
-    return this.requireAccepted(await this.deps.sportEvents.findById(sportEventId), sportEventId, (event) => this.releasedRefusal(event));
+  private async requireReleasedBracketEvent(sportEventId: string): Promise<BracketSyncTarget> {
+    return this.requireAccepted(await this.deps.sportEvents.findBracketSyncTarget(sportEventId), sportEventId, (event) => this.releasedRefusal(event));
   }
 
   /** The event, which plays matches (422 SPORT_EVENT_NOT_BRACKET); 404 EVENT_NOT_FOUND. */
-  private async requireBracketEvent(sportEventId: string): Promise<SportEvent> {
-    return this.requireAccepted(await this.deps.sportEvents.findById(sportEventId), sportEventId, () => null);
+  private async requireBracketEvent(sportEventId: string): Promise<BracketSyncTarget> {
+    return this.requireAccepted(await this.deps.sportEvents.findBracketSyncTarget(sportEventId), sportEventId, () => null);
   }
 
   /** The event, when it plays matches; else 404 EVENT_NOT_FOUND for no event, 422 SPORT_EVENT_NOT_BRACKET for one that plays none. */
-  private playsMatches(event: SportEvent | null, sportEventId: string): SportEvent | SportEventError {
+  private playsMatches(event: BracketSyncTarget | null, sportEventId: string): BracketSyncTarget | SportEventError {
     if (!event) return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     if (!eventPlaysMatches(event)) {
       this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused a match result for an event that plays no bracket');
@@ -1101,12 +1101,12 @@ export class MatchResultService {
   }
 
   /** 409 SPORT_EVENT_NOT_RELEASED for a draft: its bracket can still change. */
-  private releasedRefusal(event: SportEvent): SportEventError<'SPORT_EVENT_NOT_RELEASED'> | null {
+  private releasedRefusal(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED'> | null {
     return event.status === SportEventStatus.DRAFT ? this.unreleased(event) : null;
   }
 
   /** `takesScoresRefusal`, thrown. */
-  private requireTakesScores(event: SportEvent): void {
+  private requireTakesScores(event: BracketSyncTarget): void {
     const refusal = this.takesScoresRefusal(event);
     if (refusal !== null) throw refusal;
   }
@@ -1117,7 +1117,7 @@ export class MatchResultService {
    * that plays only rounds of games, #3278; any other draft 409 SPORT_EVENT_NOT_RELEASED). A
    * cancelled event answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
-  private requireTakesAdminResults(event: SportEvent): void {
+  private requireTakesAdminResults(event: BracketSyncTarget): void {
     if (eventTakesAdminResults(event)) return;
     if (event.status === SportEventStatus.DRAFT) throw this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused an admin result for a cancelled event');
@@ -1131,14 +1131,14 @@ export class MatchResultService {
    * released event that takes none now (completed past its correction window, or called off)
    * answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
-  private takesScoresRefusal(event: SportEvent): SportEventError<'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES'> | null {
+  private takesScoresRefusal(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES'> | null {
     if (eventTakesScores(event, this.deps.now())) return null;
     if (event.status === SportEventStatus.DRAFT) return this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
     return new SportEventError(`Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
   }
 
-  private unreleased(event: SportEvent): SportEventError<'SPORT_EVENT_NOT_RELEASED'> {
+  private unreleased(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED'> {
     this.deps.logger?.warn({ sportEventId: event.id }, 'Refused a match result for an event that is not released');
     return new SportEventError(
       `Sport event ${event.id} is not released yet: its bracket can still change, so it takes no results.`,

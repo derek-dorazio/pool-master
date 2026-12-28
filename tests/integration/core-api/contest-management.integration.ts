@@ -17,6 +17,9 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ContestManagementResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import type {
   ContestConfigTemplateListResponse,
+  ContestConfigTemplateChoiceListResponse,
+  ContestTypesCatalogResponse,
+  HowToPlayCatalogResponse,
   ContestEntryResponse,
   ContestListResponse,
   ContestManagementResponse,
@@ -338,7 +341,7 @@ describe('Contest management integration', () => {
 
     const templateRes = await getApp().inject({
       method: 'GET',
-      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${pgaTourId}`,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sportLeagueId=${pgaTourId}`,
       headers: ownerHeaders,
     });
 
@@ -543,7 +546,7 @@ describe('Contest management integration', () => {
       });
       const listFor = async (sportLeagueId: string) => (await getApp().inject({
         method: 'GET',
-        url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${sportLeagueId}`,
+        url: `${CONTEST_CONFIG_TEMPLATES_URL}?sportLeagueId=${sportLeagueId}`,
         headers: ownerHeaders,
       })).json<ContestConfigTemplateListResponse>().templates.map((template) => template.id);
       expect(await listFor(otherLeague.id)).toContain(leagueTemplate.id);
@@ -576,7 +579,7 @@ describe('Contest management integration', () => {
     await addContestReadyGolfField(80);
     const templatesRes = await getApp().inject({
       method: 'GET',
-      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sport=GOLF&sportLeagueId=${pgaTourId}`,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sportLeagueId=${pgaTourId}`,
       headers: ownerHeaders,
     });
     const defaultTemplate = templatesRes.json<ContestConfigTemplateListResponse>().templates.find(
@@ -818,32 +821,40 @@ describe('Contest management integration', () => {
     });
   });
 
-  // #2984 — the list answers the three questions its callers ask, one read each, and refuses any
-  // other query.
-  it('answers each web caller\'s template query (League page, every active, Create contest\'s choices) and refuses any other with 400 CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED', async () => {
-    const list = async (query: string) => getApp().inject({ method: 'GET', url: `${CONTEST_CONFIG_TEMPLATES_URL}${query}`, headers: ownerHeaders });
+  // #2984, #3977 — each template question is its own route: the League page's list by sport
+  // league, Create contest's choices on an event's slots, and the contest types catalog. A list
+  // asked without a sport league, or choices without a slot, is refused by the query schema.
+  it('answers the League page\'s list, Create contest\'s choices and each contest types page each on its own route, and refuses a list or choices query missing what it needs with 400 FST_ERR_VALIDATION', async () => {
+    const get = async (url: string) => getApp().inject({ method: 'GET', url, headers: ownerHeaders });
     const covered = await getPrisma().contestConfigTemplateSlot.findFirstOrThrow({
       where: { sportLeagueId: pgaTourId, template: { active: true } },
       select: { templateId: true, sportLeagueCompetitionSlotId: true },
     });
 
-    const leaguePage = await list(`?sportLeagueId=${pgaTourId}`);
+    const leaguePage = await get(`${CONTEST_CONFIG_TEMPLATES_URL}?sportLeagueId=${pgaTourId}`);
     expect(leaguePage.statusCode).toBe(200);
     expect(new Set(leaguePage.json<ContestConfigTemplateListResponse>().templates.map((template) => template.sportLeagueId))).toEqual(new Set([pgaTourId]));
 
-    const everyActive = await list('?active=true');
-    expect(everyActive.statusCode).toBe(200);
-    expect(everyActive.json<ContestConfigTemplateListResponse>().templates.every((template) => template.active)).toBe(true);
-
-    const choices = await list(`?sportLeagueId=${pgaTourId}&slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`);
+    const choices = await get(`${CONTEST_CONFIG_TEMPLATES_URL}choices?sportLeagueId=${pgaTourId}&slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`);
     expect(choices.statusCode).toBe(200);
-    const chosen = choices.json<ContestConfigTemplateListResponse>().templates;
+    const chosen = choices.json<ContestConfigTemplateChoiceListResponse>().templates;
     expect(chosen.map((template) => template.id)).toContain(covered.templateId);
-    expect(chosen.every((template) => template.active && template.sportLeagueId === pgaTourId)).toBe(true);
+    expect(chosen.every((template) => template.active && template.sportLeagueId === pgaTourId && !('slots' in template))).toBe(true);
 
-    for (const query of ['', '?active=false', `?sportLeagueId=${pgaTourId}&active=true`, `?slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`]) {
-      const refused = await list(query);
-      expect([query, refused.statusCode, refused.json<ErrorEnvelope>().error.code]).toEqual([query, 400, 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED']);
+    const contestTypes = await get(`${CONTEST_CONFIG_TEMPLATES_URL}contest-types`);
+    expect(contestTypes.statusCode).toBe(200);
+    const pga = contestTypes.json<ContestTypesCatalogResponse>().sports.flatMap((sport) => sport.leagues).find((league) => league.sportLeagueId === pgaTourId);
+    expect(pga?.tiles.flatMap((tile) => [tile.featured.id, ...tile.variations.map((setup) => setup.id)])).toContain(covered.templateId);
+
+    const howToPlay = await get(`${CONTEST_CONFIG_TEMPLATES_URL}how-to-play`);
+    expect(howToPlay.statusCode).toBe(200);
+    const pgaFormats = howToPlay.json<HowToPlayCatalogResponse>().sports.flatMap((sport) => sport.leagues).find((league) => league.sportLeagueId === pgaTourId)?.tiles;
+    expect(pgaFormats?.map((tile) => tile.contestType)).toEqual(pga?.tiles.map((tile) => tile.contestType));
+    expect(pgaFormats?.every((tile) => !('variations' in tile) && tile.featured.sportLeagueId === pgaTourId)).toBe(true);
+
+    for (const url of [CONTEST_CONFIG_TEMPLATES_URL, `${CONTEST_CONFIG_TEMPLATES_URL}choices?sportLeagueId=${pgaTourId}`, `${CONTEST_CONFIG_TEMPLATES_URL}choices?slotDefinitionIds=${covered.sportLeagueCompetitionSlotId}`]) {
+      const refused = await get(url);
+      expect([url, refused.statusCode, refused.json<ErrorEnvelope>().error.code]).toEqual([url, 400, 'FST_ERR_VALIDATION']);
     }
   });
 
@@ -853,7 +864,7 @@ describe('Contest management integration', () => {
     const outsider = await createTestUser({ displayName: 'Template Reader' });
     const readRes = await getApp().inject({
       method: 'GET',
-      url: `${CONTEST_CONFIG_TEMPLATES_URL}?active=true`,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sportLeagueId=${pgaTourId}`,
       headers: outsider.headers,
     });
     expect(readRes.statusCode).toBe(200);
@@ -862,7 +873,7 @@ describe('Contest management integration', () => {
 
     const anonymousRes = await getApp().inject({
       method: 'GET',
-      url: `${CONTEST_CONFIG_TEMPLATES_URL}?active=true`,
+      url: `${CONTEST_CONFIG_TEMPLATES_URL}?sportLeagueId=${pgaTourId}`,
     });
     expect(anonymousRes.statusCode).toBe(200);
     expect(anonymousRes.json<ContestConfigTemplateListResponse>().templates).toEqual(templates);

@@ -1401,7 +1401,7 @@ describe('ContestConfigTemplateRepository', () => {
     await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).edit(templateId, { active: false });
   }
 
-  it('findActiveCoveringSlotDefinitions returns Create contest\'s choices: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
+  it('findActiveCoveringSlotDefinitions returns Create contest\'s choices without their slots: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
@@ -1415,10 +1415,9 @@ describe('ContestConfigTemplateRepository', () => {
 
     const templates = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveCoveringSlotDefinitions(pga.id, [masters, lpgaMajor]);
 
-    expect(ours(templates).map((template) => [template.templateKey, template.slots.map((slot) => slot.id)])).toEqual([
-      [`${prefix}masters`, [masters]],
-      [`${prefix}both`, expect.arrayContaining([masters, open])],
-    ]);
+    expect(ours(templates).map((template) => template.templateKey)).toEqual([`${prefix}masters`, `${prefix}both`]);
+    // Set up reads no setup's slots, so the read answers none.
+    expect(ours(templates).every((template) => !('slots' in template))).toBe(true);
   });
 
   it('findActiveCoveringSlotDefinitions returns nothing for no slot definition, without reading', async () => {
@@ -1466,15 +1465,23 @@ describe('ContestConfigTemplateRepository', () => {
     expect(offered.has(lpga.id)).toBe(false);
   });
 
-  it('findActive returns every sport league\'s active templates, leaving out a switched-off one', async () => {
+  it('findCatalogEntries returns every switched-on sport league\'s active setups in the catalog order, defaults first, with their league and sport, leaving out a switched-off setup and a switched-off league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
-    await createTemplate('lpga', [], 1, lpga.id);
-    await createTemplate('pga', [], 2, pga.id);
+    await createTemplate('pga-second', [], 2, pga.id);
+    await createTemplate('pga-default', [], 3, pga.id, { isDefault: true });
     await switchOff((await createTemplate('pga-retired', [], 0, pga.id)).id);
+    await createTemplate('lpga', [], 1, lpga.id);
+    await getPrisma().sportLeague.update({ where: { id: lpga.id }, data: { isActive: false } });
 
-    const active = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActive();
+    const entries = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findCatalogEntries();
 
-    expect(ours(active).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga`, `${prefix}pga`]);
+    expect(ours(entries).map((entry) => entry.templateKey)).toEqual([`${prefix}pga-default`, `${prefix}pga-second`]);
+    const { id, sportUrlSegment, ...named } = ours(entries)[0];
+    expect([typeof id, typeof sportUrlSegment]).toEqual(['string', 'string']);
+    expect(named).toEqual({
+      templateKey: `${prefix}pga-default`, name: 'Template pga-default', description: 'Integration template', contestType: ContestType.TIERED,
+      sportLeagueId: pga.id, sportLeagueName: pga.name, sportLeagueUrlSegment: pga.urlSegment, sport: Sport.GOLF,
+    });
   });
 
   it('findActiveOfLeagues returns the named sport leagues\' active templates, leaving out a switched-off one and another league\'s', async () => {
@@ -1614,7 +1621,7 @@ describe('ContestConfigTemplateRepository', () => {
       sortOrder: 1,
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
     }));
-    const active = await repo.findActive();
+    const active = await repo.findActiveOfLeagues([kept.sportLeagueId]);
     expect(ours(active).map((template) => template.id)).toEqual([kept.id]);
   });
 

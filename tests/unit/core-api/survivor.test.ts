@@ -505,7 +505,7 @@ describe('PredictionService — a survivor week', () => {
 
   it('reads the week once and only the season\'s other weeks for the teams used, never the week again', async () => {
     const context = beforeWeek3();
-    const eventReads = jest.spyOn(context.seasonReads.sportEvents, 'findByIds');
+    const eventReads = jest.spyOn(context.seasonReads.sportEvents, 'findContestEvents');
     const weekMatchReads = jest.spyOn(context.seasonReads.matches, 'findSchedulesInSeasonSlots');
     const openWeekReads = jest.spyOn(context.seasonReads.matches, 'findShapesInSeasonSlots');
     const scoreReads = jest.spyOn(context.seasonReads.matches, 'findResultsInSeasonSlot');
@@ -1159,9 +1159,9 @@ describe('ContestSettlementService — a survivor contest', () => {
       }),
       sportEvents: {
         ...sportEvents,
-        findByIds: async (ids) => {
+        findContestEvents: async (ids) => {
           reads.push(...ids.map((id) => `event:${id}`));
-          return sportEvents.findByIds(ids);
+          return sportEvents.findContestEvents(ids);
         },
       },
       contests: context.world.contestRepo(),

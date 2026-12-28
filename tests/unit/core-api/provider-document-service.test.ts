@@ -114,7 +114,7 @@ function setup({
     documents,
     sportLeagues: { findMappingIdsSyncing },
     seasons: { findNamedAtProviderLeague: findSeasons },
-    sportEvents: { findByIds: jest.fn().mockResolvedValue(events), findReadBy },
+    sportEvents: { findSyncDetails: jest.fn().mockResolvedValue(events), findReadBy },
     games: { findNamedAtProviderLeague: findGames },
     jobs: queue,
     findings: { resolveLoadOverdueOfLoad },

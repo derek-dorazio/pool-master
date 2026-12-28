@@ -23,6 +23,7 @@ import {
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
+  type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { contestCutoff, cutoffTiming, type ContestCutoff } from '../contests/entry-window';
@@ -33,7 +34,7 @@ import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
   configurations: Pick<ContestConfigurationRepository, 'findSummarySettingsByContest'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** The first event's sport league, for its name. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
@@ -74,7 +75,7 @@ export function shareSummaryReads(
 export async function summarizeContest(deps: ContestSummaryDeps, contest: ContestWithDraw): Promise<ContestSummary | null> {
   const [settings, found] = await Promise.all([
     deps.configurations.findSummarySettingsByContest(contest.id),
-    deps.sportEvents.findByIds(contest.sportEventIds),
+    deps.sportEvents.findContestEvents(contest.sportEventIds),
   ]);
   const byId = new Map(found.map((sportEvent) => [sportEvent.id, sportEvent]));
   const sportEvents = contest.sportEventIds
@@ -125,7 +126,7 @@ export async function contestClosesAt(
  */
 export async function describeEventFormat(
   deps: { eventGames: Pick<EventGamesReads, 'gameCounts'> },
-  sportEvent: SportEvent,
+  sportEvent: Pick<SportEventWithRoundCount, 'id' | 'roundCount'>,
 ): Promise<((locale?: string | null) => string) | null> {
   const games = (await deps.eventGames.gameCounts([sportEvent.id])).get(sportEvent.id)?.games ?? 0;
   if (games > 0) return (locale) => displayString('word.gameCount', { count: games }, locale);

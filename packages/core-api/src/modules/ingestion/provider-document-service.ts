@@ -103,7 +103,7 @@ export interface ProviderDocumentServiceDeps {
   /** What a document's ids name of ours, each asked of its owner: the leagues' mappings, their Seasons, events and Games. */
   sportLeagues: Pick<SportLeagueRepository, 'findMappingIdsSyncing'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findNamedAtProviderLeague'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds' | 'findReadBy'>;
+  sportEvents: Pick<SportEventRepository, 'findSyncDetails' | 'findReadBy'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findNamedAtProviderLeague'>;
   jobs: JobRequests & JobWake;
   /** Where a load resolves the findings that waited for it (#3282). */
@@ -232,7 +232,7 @@ export class ProviderDocumentService {
         const eventsNamed = held === null ? null : new Set(held.map((game) => game.sportEventId));
         // One read of the Season's events at most: each takes the sync only while its status does (`eventSyncKindsOf`).
         const now = this.deps.now();
-        const syncable = (await this.deps.sportEvents.findByIds(targets.map((target) => target.id)))
+        const syncable = (await this.deps.sportEvents.findSyncDetails(targets.map((target) => target.id)))
           .filter((event) => eventSyncKindsOf(event, now).includes(kind) && (eventsNamed === null || eventsNamed.has(event.id)));
         if (syncable.length === 0) {
           const message = held !== null && held.length === 0

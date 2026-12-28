@@ -60,7 +60,7 @@ function entry({ family = ScoringFamily.STROKE_PLAY, standing = fedStanding(), s
   const event = { id: EVENT_ID, sport: Sport.GOLF, scoringFamily: family } as SportEvent;
   const placeEntry = new FieldRowPlaceEntry({
     years: OPEN_CHAMPIONSHIP_YEARS,
-    sportEvents: { findById: async (id) => (id === EVENT_ID ? event : null) },
+    sportEvents: { findScoringFamily: async (id) => (id === EVENT_ID ? event : null) },
     field: { findById: async (id) => (id === ROW_ID && onField ? { id: ROW_ID, sportEventId: EVENT_ID } as Awaited<ReturnType<ConstructorParameters<typeof FieldRowPlaceEntry>[0]['field']['findById']>> : null) },
     fieldGames: { findStandingsOfRows: async (ids) => { steps.push('read standing'); return standings.filter((each) => ids.includes(each.sportEventParticipantId)); } },
     places: { writePlace },

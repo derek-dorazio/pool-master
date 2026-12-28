@@ -21,6 +21,7 @@ import type { GamePickGame, GamePickTeam, GamePicksView } from '../../../package
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
+import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { namedSlotOfRound } from '../../support/round-slots';
 import { buildSportLeague } from '../../factories';
@@ -152,6 +153,7 @@ describe('EntryReceipts', () => {
       leagues: world.leagueRepo(),
       ...reads,
       sportLeagues: { findById: async () => buildSportLeague({ name: 'NFL' }) },
+      sportEvents: world.sportEventRepo(),
       email,
       appBaseUrl: 'https://app.example.test/',
       logger,
@@ -214,7 +216,7 @@ describe('EntryReceipts', () => {
   async function submitted(picks: GamePicksView, sent: EntryReceipts = receipts()): Promise<void> {
     const [entry, sportEvent] = await Promise.all([
       world.entryRepo().findByIdWithSquad(picks.entryId),
-      world.sportEventRepo().findById(picks.sportEventId),
+      world.sportEventRepo().findContestEvents([picks.sportEventId]).then((events) => events.at(0)),
     ]);
     const contest = world.contests.get(picks.contestId);
     if (!contest || !entry || !sportEvent) throw new Error('week missing');
@@ -222,14 +224,11 @@ describe('EntryReceipts', () => {
     return sent.gamePicksSubmitted(picks, { contest, entry, sportEvent, squadMemberships });
   }
 
-  /** The drawn board with its contest's entries and event, as SquaresService hands them over. */
+  /** The drawn board with its contest's entries and its event's id, as SquaresService hands them over. */
   async function drawn(board: DrawnSquaresBoard, sent: EntryReceipts = receipts()): Promise<void> {
-    const [entries, sportEvent] = await Promise.all([
-      world.entryRepo().findByContestWithSquad(board.contest.id),
-      world.sportEventRepo().findById(world.contests.get(board.contest.id)?.sportEventIds[0] ?? ''),
-    ]);
-    if (!sportEvent) throw new Error('event missing');
-    return sent.squaresDrawn({ board, entries, sportEvent });
+    const entries = await world.entryRepo().findByContestWithSquad(board.contest.id);
+    const sportEventId = expectDefined(world.contests.get(board.contest.id)?.sportEventIds[0], 'the contest\'s event');
+    return sent.squaresDrawn({ board, entries, sportEventId });
   }
 
   function textTo(userId: string): string {

@@ -45,7 +45,7 @@ async function seedOpenContests(contests: number, { status = ContestStatus.OPEN 
   const prisma = getPrisma();
   const seeded = await seedEventWithField(0, { startsInDays: -1, status: SportEventStatus.IN_PROGRESS });
   // The event as the lifecycle reads it, the domain shape rather than the row.
-  const event = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(seeded.event.id));
+  const event = expectDefined((await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([seeded.event.id])).at(0));
   const contestIds: string[] = [];
   for (let index = 0; index < contests; index += 1) {
     const { league, suffix } = await seedLeagueWithTeams(0);

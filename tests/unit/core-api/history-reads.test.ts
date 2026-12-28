@@ -10,12 +10,12 @@ import {
   ContestType,
   SeasonSlotStatus,
   TeamIconKey,
+  type Cup,
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
-import { CupService } from '../../../packages/core-api/src/modules/cups/service';
-import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
+import { buildChampionshipService, buildCupService, buildHistoryService } from '../../../packages/core-api/src/composition/services';
+import type { HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryClosedYears, closeInMemoryYear } from '../../support/in-memory-closed-years';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryChampionshipProfiles } from '../../support/points-profiles';
@@ -62,8 +62,8 @@ function counted<T extends object>(repository: T, reads: { count: number }): T {
 
 /**
  * A league with a season per year from 2026 back: a cup per sports league each season with two
- * contests settled in it, both won by the Eagles and Birdies tied, the PGA Tour cup crowned
- * in every year before 2026, and every year before 2025 closed. The Albatross, since inactive, placed only in the oldest of those
+ * contests settled in it, both won by the Eagles and Birdies tied, 2025's PGA Tour cup crowned,
+ * and every year before 2025 closed with its every cup crowned. The Albatross, since inactive, placed only in the oldest of those
  * seasons, and the season before it has a single PGA Tour contest that went final with nobody placed.
  */
 async function leagueWithSeasons(seasonCount: number) {
@@ -79,33 +79,30 @@ async function leagueWithSeasons(seasonCount: number) {
   });
   const sportLeagues = fakeSportLeagueRepo({
     findById: jest.fn((id: string) => Promise.resolve(buildSportLeague({ id, name: SPORT_LEAGUES.get(id) ?? id }))),
+    findNames: jest.fn((ids: readonly string[]) => Promise.resolve(new Map(ids.map((id) => [id, SPORT_LEAGUES.get(id) ?? id])))),
     findByIds: jest.fn((ids: readonly string[]) => Promise.resolve(ids.map((id) => buildSportLeague({ id, name: SPORT_LEAGUES.get(id) ?? id })))),
   });
   const reads = { count: 0 };
-  const cupService = new CupService({
+  const ports = {
+    championships: counted(finishes, reads),
+    closedYears: counted(closedYears, reads),
     cups: counted(cups, reads),
     crownedCups: counted(cups.crownedCups, reads),
     leagues: counted(cups.leagues, reads),
     pointsProfiles: counted(cups.pointsProfiles, reads),
-    liveContests: { livePositionsOfMany: () => Promise.resolve(new Map()) },
+    championshipProfiles: counted(new InMemoryChampionshipProfiles(), reads),
     squads: counted(squads, reads),
     sportLeagues: counted(sportLeagues, reads),
-    now: () => NOW,
-  });
-  const championship = new ChampionshipService({ finishes: counted(finishes, reads), leagues: counted(cups.leagues, reads), squads: counted(squads, reads), closedYears: counted(closedYears, reads),
-    pointsProfiles: counted(cups.pointsProfiles, reads),
-    championshipProfiles: counted(new InMemoryChampionshipProfiles(), reads),
-  });
-  const history = new HistoryService({
-    finishes: counted(finishes, reads),
-    squads: counted(squads, reads),
-    leagues: counted(fakeLeagueRepo(), reads),
-    championship,
-    cups: cupService,
-    closedYears: counted(closedYears, reads),
-    now: () => HISTORY_NOW,
-  });
+  };
+  const cupService = buildCupService(ports, { liveContests: { livePositionsOfMany: () => Promise.resolve(new Map()) }, now: () => NOW });
+  const championship = buildChampionshipService(ports, {});
+  const history = buildHistoryService({ ...ports, leagues: counted(fakeLeagueRepo(), reads) }, { championship, cups: cupService, now: () => HISTORY_NOW });
 
+  const crown = async (cup: Cup) => {
+    const crowning = await cupService.crowningOf(cup);
+    if (crowning === null) throw new Error('A finished season\'s cup is due to crown');
+    await cups.crown(cup.id, { crownedAt: NOW, ...crowning });
+  };
   for (let index = 0; index < seasonCount; index += 1) {
     const championshipYear = 2026 - index;
     for (const sportLeagueId of SPORT_LEAGUES.keys()) {
@@ -136,18 +133,14 @@ async function leagueWithSeasons(seasonCount: number) {
         const ranked = places.map(([squadId, position]) => ({ squadId, position }));
         cups.rankedEntries.push(...ranked.map((entry) => ({ ...entry, contestId: id })));
         // Its Season slot is made and finished: a cup whose slots are not made never crowns.
-        cups.seasonSlots.push({ id: `season-slot-${id}`, sportLeagueId, championshipYear, slotDefinitionId: `slot-${String(day)}`, status: SeasonSlotStatus.COMPLETED, endsAt: completedAt, event: null });
+        cups.seasonSlots.push({ id: `season-slot-${id}`, sportLeagueId, championshipYear, slotDefinitionId: `slot-${String(day)}`, status: SeasonSlotStatus.COMPLETED, endsAt: completedAt, lastDay: null, event: null });
         cups.settle(id);
         finishes.contestSettledAt.set(id, completedAt);
         await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
       }
     }
-    const pgaCup = cups.cups.find((cup) => cup.championshipYear === championshipYear && cup.sportLeagueId === 'pga');
-    if (championshipYear < 2026 && pgaCup !== undefined) {
-      const crowning = await cupService.crowningOf(pgaCup);
-      if (crowning === null) throw new Error('The past season\'s PGA Tour cup is due to crown');
-      await cups.crown(pgaCup.id, { crownedAt: NOW, ...crowning });
-    }
+    // A year closes only once its every cup is crowned; last year, not closed yet, has one crowned.
+    for (const cup of cups.cups.filter((row) => row.championshipYear === championshipYear && (championshipYear < 2025 || (championshipYear === 2025 && row.sportLeagueId === 'pga')))) await crown(cup);
   }
   const quietYear = 2026 - seasonCount;
   await cups.ensure({ leagueId: LEAGUE, championshipYear: quietYear, sportLeagueId: 'pga', cupDefinitionId: seasonCupDefinition('pga').id });
@@ -166,9 +159,11 @@ async function leagueWithSeasons(seasonCount: number) {
     firstEventStartsAt: new Date(quietAt.getTime() - 86_400_000),
     completedAt: quietAt,
   });
+  cups.seasonSlots.push({ id: `season-slot-fun-${String(quietYear)}`, sportLeagueId: 'pga', championshipYear: quietYear, slotDefinitionId: 'slot-fun', status: SeasonSlotStatus.COMPLETED, endsAt: quietAt, lastDay: null, event: null });
   cups.settle(`fun-${String(quietYear)}`);
   finishes.contestSettledAt.set(`fun-${String(quietYear)}`, quietAt);
   await championship.recordContestFinishes({ id: `fun-${String(quietYear)}`, leagueId: LEAGUE, championshipYear: quietYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, []);
+  if (quietYear < 2025) for (const cup of cups.cups.filter((row) => row.championshipYear === quietYear)) await crown(cup);
   // Every year but this one and the one before it is closed, so a history reads both parts.
   for (let championshipYear = quietYear; championshipYear < 2025; championshipYear += 1) {
     closeInMemoryYear(closedYears, finishes, { leagueId: LEAGUE, championshipYear }, { squads: SQUADS });

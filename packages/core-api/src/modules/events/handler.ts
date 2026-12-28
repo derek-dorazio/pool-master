@@ -9,10 +9,8 @@ import type {
   AutoAssignSportEventTiersRequest,
   ReplaceSportEventTierAssignmentsRequest,
   ReplaceSportEventTiersRequest,
-  SportEventListQuery,
   SportEventsAtProviderIdQuery,
   SportEventsAtProviderIdResponse,
-  SportEventListResponse,
   EventBracketTeamListResponse,
   EventFieldTeamListResponse,
   SportEventParticipantListResponse,
@@ -56,7 +54,6 @@ import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
   mapSportEventTierToDto,
-  mapSportEventListItemToDto,
   mapSportEventToDto,
   toProviderManualSyncSubmissionResponse,
   toRoundMatchupsResponse,
@@ -84,7 +81,7 @@ import { toUnplacedGameDto } from '../../mappers/unplaced-games.mapper';
 import type { SeasonSlotWindowService } from './season-slot-window-service';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse, SportEventPlayerFieldQuery } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, mapUpcomingSportEventToDto, toSeasonSlotStartConsequenceDto, toSeasonSlotStartResponse, toSeasonSlotWindowResponse, toWeekPollFillConsequenceDto, toWeekPollResponse } from '../../mappers/sport-catalog.mapper';
+import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, toSeasonSlotStartConsequenceDto, toSeasonSlotStartResponse, toSeasonSlotWindowResponse, toWeekPollFillConsequenceDto, toWeekPollResponse } from '../../mappers/sport-catalog.mapper';
 
 type EventParams = { Params: { eventId: string } };
 /** An event and one Season slot it is played in, whose tier set a slot route reads or writes (#2044). */
@@ -106,7 +103,7 @@ export interface EventHandlerDeps {
   services: SportEventServices;
   ingestion: IngestionService;
   /** The Event page's header and sync rows (#1889), by the League page's rules. */
-  eventOverviews: Pick<SportLeaguePageService, 'getEventOverview' | 'listEventPlayerField' | 'listUpcomingEvents'>;
+  eventOverviews: Pick<SportLeaguePageService, 'getEventOverview' | 'listEventPlayerField'>;
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
@@ -156,24 +153,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
   }
 
   return {
-    /**
-     * A sport's events a contest can be made on now, and those coming up (#3974): one question,
-     * whoever asks. The service decides from the caller's access which events they see.
-     */
-    listEvents: async (request: FastifyRequest<{ Querystring: SportEventListQuery }>): Promise<SportEventListResponse> => {
-      const logger = request.contextLogger;
-      const { sport } = request.query;
-      const asOf = now();
-      const summaries = await sportEvents.listOfferableEvents(sport, { isRootAdmin: isRootAdmin(request) });
-      const events = summaries.map((summary) => mapSportEventListItemToDto(summary, asOf));
-      // What is coming up but not yet open (#3458), for Create contest.
-      const upcoming = (await eventOverviews.listUpcomingEvents(sport)).map(mapUpcomingSportEventToDto);
-      logger.info({
-        action: 'events.route.list.success',
-        data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length, upcomingCount: upcoming.length },
-      }, 'Listed sport events');
-      return { events, upcoming };
-    },
 
     /** The sport league's events a provider names by one id (#3974), for a loader of its documents. */
     findSportLeagueEventsAtProviderId: async (request: FastifyRequest<{ Querystring: SportEventsAtProviderIdQuery }>): Promise<SportEventsAtProviderIdResponse> => {
@@ -335,7 +314,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: ReplaceSportEventTiersRequest }>,
     ): Promise<SportEventTierListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.replaceTiers({ sportEventId: eventId, seasonSlotId, tiers: request.body.tiers, admin: { userId: rootAdminUserId(request) } });
       return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
     },
@@ -352,7 +330,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: AutoAssignSportEventTiersRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.autoAssignTiers({ sportEventId: eventId, seasonSlotId, ...request.body });
       return slotFieldResponse(eventId, seasonSlotId);
     },
@@ -361,7 +338,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: ReplaceSportEventTierAssignmentsRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.replaceTierAssignments({ sportEventId: eventId, seasonSlotId, assignments: request.body.assignments, admin: { userId: rootAdminUserId(request), note: request.body.note } });
       return slotFieldResponse(eventId, seasonSlotId);
     },
@@ -370,7 +346,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: AutoAssignSportEventPricesRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.autoAssignPrices({ sportEventId: eventId, seasonSlotId, pricing: request.body });
       return slotFieldResponse(eventId, seasonSlotId);
     },

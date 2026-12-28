@@ -40,23 +40,23 @@ describe('fan-out event reads', () => {
 
   describe('readEventsOnce', () => {
     it('never reads a known event, reads the rest together once, and answers in the order asked without the events not found', async () => {
-      const findByIds = jest.fn(async (ids: readonly string[]) => ids.filter((id) => id !== 'gone').map(event));
-      const sportEvents = readEventsOnce({ findByIds }, [event('known')]);
+      const findContestEvents = jest.fn(async (ids: readonly string[]) => ids.filter((id) => id !== 'gone').map(event));
+      const sportEvents = readEventsOnce({ findContestEvents }, [event('known')]);
 
-      await expect(sportEvents.findByIds(['b', 'known', 'a', 'gone'])).resolves.toEqual([event('b'), event('known'), event('a')]);
-      await expect(sportEvents.findByIds(['a', 'b'])).resolves.toEqual([event('a'), event('b')]);
-      await expect(sportEvents.findByIds(['known'])).resolves.toEqual([event('known')]);
-      expect(findByIds.mock.calls).toEqual([[['b', 'a', 'gone']]]);
+      await expect(sportEvents.findContestEvents(['b', 'known', 'a', 'gone'])).resolves.toEqual([event('b'), event('known'), event('a')]);
+      await expect(sportEvents.findContestEvents(['a', 'b'])).resolves.toEqual([event('a'), event('b')]);
+      await expect(sportEvents.findContestEvents(['known'])).resolves.toEqual([event('known')]);
+      expect(findContestEvents.mock.calls).toEqual([[['b', 'a', 'gone']]]);
     });
 
     it('reads only the events not read yet when a later contest covers more of the season', async () => {
-      const findByIds = jest.fn(async (ids: readonly string[]) => ids.map(event));
-      const sportEvents = readEventsOnce({ findByIds });
+      const findContestEvents = jest.fn(async (ids: readonly string[]) => ids.map(event));
+      const sportEvents = readEventsOnce({ findContestEvents });
 
-      await sportEvents.findByIds(['week-1']);
-      await sportEvents.findByIds(['week-1', 'week-2']);
+      await sportEvents.findContestEvents(['week-1']);
+      await sportEvents.findContestEvents(['week-1', 'week-2']);
 
-      expect(findByIds.mock.calls).toEqual([[['week-1']], [['week-2']]]);
+      expect(findContestEvents.mock.calls).toEqual([[['week-1']], [['week-2']]]);
     });
   });
 });
