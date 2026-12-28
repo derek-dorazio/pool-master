@@ -19,6 +19,7 @@ import { gameKickoffWhere } from './prisma-game-kickoff';
  * (`isScheduledGameDueForScores` in their sport league's time zone), by id: the day has begun, and
  * has not ended more than the wait ago. Only those stored within the band of the window are read: a
  * day whose UTC day is further off is not due in any zone.
+ * Due: a scheduled day-only Game whose day has begun and not ended more than the wait ago: the read that takes these ids syncs its scores.
  */
 async function dayOnlyGamesDue(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, games: Prisma.SportEventRoundMatchGameWhereInput): Promise<string[]> {
   const stored = await prisma.sportEventRoundMatchGame.findMany({

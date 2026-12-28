@@ -334,7 +334,7 @@ function setup(options: SetupOptions = {}) {
     entries: fakeContestEntryRepo({
       findByContest: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
       findByContestWithSquad: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)),
-      findByIdWithSquad: jest.fn(async (id: string) => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).filter((row) => row.id === id).map(withSquadName)[0] ?? null),
+      findToSubmit: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)),
       findToDeal: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
     }),
     memberships: fakeLeagueMembershipRepo({
@@ -1177,9 +1177,10 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     expect(receipt.configuration?.rules).toEqual(ONE_PER_TIER.rules);
     expect(receipt.valuations).toEqual(VALUATIONS);
     expect(receipt.squadMemberships).toEqual([squadMembership(SQUAD_ID, OWNER_USER_ID)]);
-    // The room names no team, so the one entry is read with its team's name; its other reads are the room's.
     expect(receipt.entries.map((row) => [row.id, row.squadName])).toEqual([[ENTRY_ID, `Team ${SQUAD_ID}`]]);
-    expect(deps.entries.findByContestWithSquad).not.toHaveBeenCalled();
+    // The submit's one read of the entries holds their teams' names, so the receipt reads none.
+    expect(deps.entries.findToSubmit).toHaveBeenCalledTimes(1);
+    expect(deps.entries.findByContest).not.toHaveBeenCalled();
     expect(receipt.contestSeasonSlotId).toBe(ENTRY_SLOT_ID);
   });
 

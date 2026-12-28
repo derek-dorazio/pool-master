@@ -394,11 +394,7 @@ export class SelectionService {
       );
       // The picks are already submitted, so a receipt that cannot be queued is logged and never fails the submit.
       try {
-        // The room names no team, and the receipt does: the one entry is read with its team's name.
-        const named = await this.deps.entries.findByIdWithSquad(entryId);
-        if (named !== null) {
-          await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(context, named, roomPicks.picks.filter((pick) => pick.entryId === entryId)));
-        }
+        await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(submittedContext, [entryId], roomPicks.picks.filter((pick) => pick.entryId === entryId)));
       } catch (error) {
         this.deps.logger?.error(
           { action: 'selection.submitEntry.receiptFailed', data: { contestId, entryId, error: errorMessage(error) } },
@@ -621,20 +617,21 @@ export class SelectionService {
    */
   private async loadRoom(contestId: string, sportEventId?: string): Promise<SelectionContext> {
     const contest = await this.findRosterContest(contestId);
-    return this.readRoom(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }));
+    return this.readRoom(contest, roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() }), (id) => this.deps.entries.findByContest(id));
   }
 
   /**
    * The room on the event of the entry slot a submit names (#2016): a roster contest's entries
    * have one row, so the slot named must be it (404 otherwise), and its lineup is picked on that
-   * slot's event. It answers the room because the submit answers with it.
+   * slot's event. It answers the room because the submit answers with it, and its entries hold
+   * their teams' names (`findToSubmit`) because the receipt of the submit names one.
    * Use it for: `submitEntry` alone.
    * Don't use it for: showing the room (`loadRoom`) or a pick change (`EntryPickChangeService`).
    */
-  private async loadEntrySlotRoom(contestId: string, contestSeasonSlotId: string): Promise<SelectionContext> {
+  private async loadEntrySlotRoom(contestId: string, contestSeasonSlotId: string): Promise<SelectionContext<ContestEntryWithSquad>> {
     const contest = await this.findRosterContest(contestId);
     if (contestSeasonSlotId !== entryOnlySlotOf(contest)) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
-    return this.readRoom(contest, roomEventIdOf(contest, { contestSeasonSlotId, now: this.now() }));
+    return this.readRoom(contest, roomEventIdOf(contest, { contestSeasonSlotId, now: this.now() }), (id) => this.deps.entries.findToSubmit(id));
   }
 
   /**
@@ -647,7 +644,7 @@ export class SelectionService {
    */
   private async loadDrawRoom(contestId: string): Promise<SelectionContext> {
     const contest = await this.findRosterContest(contestId);
-    return this.readRoom(contest, roomEventIdOf(contest, { contestSeasonSlotId: entryOnlySlotOf(contest) ?? undefined, now: this.now() }));
+    return this.readRoom(contest, roomEventIdOf(contest, { contestSeasonSlotId: entryOnlySlotOf(contest) ?? undefined, now: this.now() }), (id) => this.deps.entries.findByContest(id));
   }
 
   /**
@@ -747,9 +744,10 @@ export class SelectionService {
    * members, its field by name with its tiers and prices, and its pick window. Three parallel
    * reads, then the squad memberships, the field's participants and the event's tiers and
    * valuations, which need the entries and the field first. The field is read once and handed to
-   * the tier read (#1196). Only `loadRoom`, `loadEntrySlotRoom`, `loadDrawRoom` and `loadReceipts` call it.
+   * the tier read (#1196). `readEntries` is the caller's own read of the entries: a submit's holds
+   * their teams' names. Only `loadRoom`, `loadEntrySlotRoom` and `loadDrawRoom` call it.
    */
-  private async readRoom(contest: RosterContest, sportEventId: string | undefined): Promise<SelectionContext> {
+  private async readRoom<Entry extends ContestEntry>(contest: RosterContest, sportEventId: string | undefined, readEntries: (contestId: string) => Promise<Entry[]>): Promise<SelectionContext<Entry>> {
     const { id: contestId, contestType } = contest;
     const sportEvent = await this.findContestEvent(contest, sportEventId);
     const entrySlotId = entryOnlySlotOf(contest);
@@ -757,7 +755,7 @@ export class SelectionService {
     const now = this.now();
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
       this.deps.configurations.findPickSetupByContest(contestId),
-      this.deps.entries.findByContest(contestId),
+      readEntries(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       tierSetKindOf(contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
       // A random draw on a seated event deals only its seated teams (#2971).
@@ -986,12 +984,13 @@ function buildSelectionGroups(
 }
 
 
-/** What a submitted entry's receipt needs: the entry as read after its submit, and the rest from the room, not read again (#1196). */
+/** What an entry receipt needs from the room a submit read, so the receipt reads none of it again (#1196). */
 function receiptInput(
-  context: SelectionContext,
-  entry: ContestEntryWithSquad,
+  context: SelectionContext<ContestEntryWithSquad>,
+  entryIds: readonly string[],
   picks: readonly ContestEntryPickWithParticipant[],
 ): EntrySubmittedReceiptInput {
+  const sent = new Set(entryIds);
   return {
     picks,
     contest: context.contest,
@@ -1001,7 +1000,8 @@ function receiptInput(
     salaryCap: context.salaryCap,
     valuations: context.valuations,
     squadMemberships: context.squadMemberships,
-    entries: [entry],
+    // The entries as the room holds them, the submit's own slot write included (#2600).
+    entries: context.entries.filter((entry) => sent.has(entry.id)),
   };
 }
 
@@ -1041,7 +1041,7 @@ function withDraw(context: SelectionContext, drawnAt: Date, now: Date): Selectio
 }
 
 /** The context with one entry replaced by its freshly written row. */
-function withEntry(context: SelectionContext, updated: SelectionContext['entries'][number]): SelectionContext {
+function withEntry<Entry extends ContestEntry>(context: SelectionContext<Entry>, updated: Entry): SelectionContext<Entry> {
   return {
     ...context,
     entries: context.entries.map((entry) => (entry.id === updated.id ? updated : entry)),

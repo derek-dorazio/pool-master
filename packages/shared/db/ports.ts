@@ -1722,9 +1722,17 @@ export interface ContestEntryRepository {
    * selection room, which lists entries in this order (#324) and names no team.
    * Don't use for: anything else that reads a contest's entries. Each has its own read: a board
    * (`findByContestWithSquad`), a draw (`findToDeal`), a reminder (`findToRemind`), a settle
-   * (`findToSettleSlot`, `findToSettleWeeks`), entries by name (`findNamesByContest`).
+   * (`findToSettleSlot`, `findToSettleWeeks`), entries by name (`findNamesByContest`); or a submit,
+   * whose receipt names the team (`findToSubmit`).
    */
   findByContest(contestId: string): Promise<ContestEntry[]>;
+  /**
+   * As `findByContest`, in the room's order, each with its squad's name: a roster entry's submit,
+   * which answers with the room and sends a receipt naming the entry's team, from one read (#2600).
+   * Don't use for: the room shown or drawn (`findByContest`), or a game pick's submit, which reads
+   * its one entry (`findByIdWithSquad`).
+   */
+  findToSubmit(contestId: string): Promise<ContestEntryWithSquad[]>;
   /**
    * The contest's entries with their slot rows and no squad (#3973), in no order: what a random
    * draw deals to and submits. One statement.

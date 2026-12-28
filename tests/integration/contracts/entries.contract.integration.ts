@@ -284,6 +284,20 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntryRepository.findToSubmit', () => {
+      it('answers the contest\'s entries oldest first, each with its team\'s name, not another contest\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league, 'Birdies');
+        const first = await enter(w, contest, squad);
+        const second = await enter(w, contest, await w.squad(league, 'Eagles'));
+        await enter(w, other, squad);
+        expect((await w.entries.findToSubmit(contest.id)).map((row) => [row.id, row.squadName])).toEqual([[first, 'Birdies'], [second, 'Eagles']]);
+      });
+    });
+
     describe('ContestEntryRepository.findEntrants', () => {
       it('answers each entry of the contest submitted on any slot once, with its team, not a draft or another contest\'s', async () => {
         const w = world();

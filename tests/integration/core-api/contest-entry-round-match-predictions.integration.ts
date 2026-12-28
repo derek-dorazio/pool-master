@@ -1048,7 +1048,7 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
   });
 });
 
-describe('moveEntrySlotStatus, the one writer of an entry\'s status for a slot (#3160)', () => {
+describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSlotRows) moves an entry\'s status for a slot (#3160)', () => {
   const SUBMIT = contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED);
   const TO_DRAFT = contestEntryStatusMoveTo(ContestEntryStatus.DRAFT);
   const rowsOf = async (contestEntryId: string) => (await getPrisma().contestEntrySlot.findMany({

@@ -1814,6 +1814,8 @@ describe('ContestEntryRepository — the order entries are read in', () => {
     const early = await entry(randomUUID(), bravo.id, 2, 1);
 
     expect((await repos().entries.findByContest(contest.id)).map((row) => row.id)).toEqual([early.id, tiedLow.id, tiedHigh.id, late.id]);
+    // A submit answers with the room, so it lists them in the same order, each with its team's name.
+    expect((await repos().entries.findToSubmit(contest.id)).map((row) => [row.id, row.squadName])).toEqual([[early.id, bravo.name], [tiedLow.id, alpha.name], [tiedHigh.id, bravo.name], [late.id, alpha.name]]);
   });
 });
 

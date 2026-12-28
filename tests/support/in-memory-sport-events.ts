@@ -1522,8 +1522,7 @@ export class InMemorySportEvents {
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
         .map((game) => mapped(game, providerCode)),
-      // A game id is one league's (#2678): the league of the event scoped to, or the leagues synced
-      // from the provider league named (a league the store never made is taken to be).
+      // A game id is one league's (#2678): only the asking event's league's Games are looked in.
       findGamesHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
         const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
         return this.gameRows
@@ -1532,14 +1531,7 @@ export class InMemorySportEvents {
             .filter((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId))
             .map((mapping) => ({ providerGameId: mapping.externalId, sportEventRoundMatchGameId: game.id, sportEventId: game.sportEventId })));
       },
-      findNotifiedGames: async (providerCode, providerLeagueCode, providerGameId) => this.gameRows
-        .filter((game) => {
-          const sportLeagueId = this.events.find((event) => event.id === game.sportEventId)?.sportLeagueId;
-          const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
-          return (league === undefined || syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueCode === providerLeagueCode)
-            && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && mapping.externalId === providerGameId);
-        })
-        .map((game) => ({ sportEventRoundMatchGameId: game.id, sportEventId: game.sportEventId })),
+      findNotifiedGames: unexercised('SportEventRoundMatchGameRepository.findNotifiedGames'),
       applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods, enterableFacts }) => {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);

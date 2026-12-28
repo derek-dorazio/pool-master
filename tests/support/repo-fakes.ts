@@ -679,6 +679,7 @@ export function fakeContestEntryRepo(
     findByIdWithSquad: one(),
     findByContest: many(),
     findToDeal: many(),
+    findToSubmit: many(),
     findToRemind: many(),
     findByContestWithSquad: many(),
     findSubmittedForSlot: many(),

@@ -8,10 +8,10 @@
  * saved (`loadSettledBracket`).
  */
 import type {
-  ContestEntryRepository,
-  ContestEntryWithSquad,
   BracketSeatRepository,
+  ContestEntryRepository,
   ContestEntryRoundMatchPredictionRepository,
+  ContestEntryWithSquad,
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   SportEventParticipantRepository,

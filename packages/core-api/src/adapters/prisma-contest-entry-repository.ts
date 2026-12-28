@@ -43,6 +43,9 @@ const ENTRY_NAME = { ...ENTRY_OF_SQUAD, entryNumber: true, name: true } as const
 
 const ENTRY_ORDER = [{ entryNumber: 'asc' }, { createdAt: 'asc' }] satisfies Prisma.ContestEntryOrderByWithRelationInput[];
 
+/** Creation order, then id: the order a selection room lists entries in (#324). */
+const ROOM_ORDER = [{ createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.ContestEntryOrderByWithRelationInput[];
+
 /** The contest's entries that submitted one of its covered slots. */
 function submittedSlotWhere(contestId: string, contestSeasonSlotId: string) {
   return { contestId, slots: { some: { contestSeasonSlotId, status: ContestEntryStatus.SUBMITTED } } } satisfies Prisma.ContestEntryWhereInput;
@@ -153,14 +156,13 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   }
 
   async findByContest(contestId: string): Promise<ContestEntry[]> {
-    // Creation order, then id — the order a selection room lists entries in (#324). Previously
-    // unordered, so no caller could have depended on anything else.
-    const rows = await this.prisma.contestEntry.findMany({
-      where: { contestId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: ENTRY_SLOTS,
-    });
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, orderBy: ROOM_ORDER, include: ENTRY_SLOTS });
     return rows.map(mapToEntry);
+  }
+
+  async findToSubmit(contestId: string): Promise<ContestEntryWithSquad[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, orderBy: ROOM_ORDER, include: SQUAD_AND_SLOTS });
+    return rows.map(mapToEntryWithSquad);
   }
 
   async findToDeal(contestId: string): Promise<ContestEntry[]> {

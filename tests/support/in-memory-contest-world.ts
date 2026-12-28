@@ -767,6 +767,8 @@ export class InMemoryContestWorld {
       },
       findByContest: async (contestId) =>
         [...this.entries.values()].filter((entry) => entry.contestId === contestId),
+      findToSubmit: async (contestId) =>
+        [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => this.withSquad(entry)),
       findToRemind: async (contestId) =>
         [...this.entries.values()].filter((entry) => entry.contestId === contestId)
           .map(({ id, squadId, slots }) => ({ id, squadId, slots: slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status })) })),
