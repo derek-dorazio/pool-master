@@ -162,15 +162,15 @@ export function CreateContestListPage() {
                 size="tile"
                 testId="create-contest-events"
               >
-                {({ groups, comingSoonWithinDays, nextLaterStartDate }) => (groups.length === 0 ? (
+                {({ groups, comingSoonWithinWeeks, nextLaterStartDate }) => (groups.length === 0 ? (
                   // The window and the next date are the list's own answer (#3977): nothing more is read.
-                  <Notice data-testid="create-contest-no-events" title={displayString('page.contests.createListEmpty', { league: leagueName, days: formatNumber(comingSoonWithinDays, locale) })} tone="info">
+                  <Notice data-testid="create-contest-no-events" title={displayString('page.contests.createListEmpty', { league: leagueName, weeks: formatNumber(comingSoonWithinWeeks, locale) })} tone="info">
                     {nextLaterStartDate === null ? null : (
                       <Text as="p" data-testid="create-contest-next-event">
                         {displayString('page.contests.createListEmptyNext', { league: leagueName, date: formatDateDisplay(nextLaterStartDate, displayPreferences) })}
                       </Text>
                     )}
-                    <Text as="p">{displayString('page.contests.createListEmptyHelp', { days: formatNumber(comingSoonWithinDays, locale) })}</Text>
+                    <Text as="p">{displayString('page.contests.createListEmptyHelp', { weeks: formatNumber(comingSoonWithinWeeks, locale) })}</Text>
                   </Notice>
                 ) : (
                   <div className="space-y-6">

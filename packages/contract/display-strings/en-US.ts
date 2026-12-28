@@ -4127,8 +4127,8 @@ export const enUS = {
       // Create contest: the event list (#3960).
       createListHelp: 'Choose an event to set up a contest on. Ready events take a contest now; coming soon ones open once their field and setups are in. Choose a contest type on an event to start on it.',
       createListEvents: '{{league}} events',
-      createListEmpty: 'No {{league}} events are ready for contests or start in the next {{days}} days.',
-      createListEmptyHelp: 'An event shows here {{days}} days before it starts, and takes a contest once it is released.',
+      createListEmpty: 'No {{league}} events are ready for contests or start in the next {{weeks}} weeks.',
+      createListEmptyHelp: 'An event shows here {{weeks}} weeks before it starts, and takes a contest once it is released.',
       createListEmptyNext: 'The next {{league}} event is scheduled for {{date}}.',
       createListYourLeagues: 'Your leagues',
       createListUsedMark: 'Has a contest counted by your plan',

@@ -74,13 +74,13 @@ const PGA_EVENTS: ContestEventListResponse = {
     { group: 'READY', events: [eventFixture()] },
     { group: 'COMING_SOON', events: [eventFixture({ sportEventId: HERITAGE, name: 'RBC Heritage', startDate: '2099-04-16T12:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: [] }] })] },
   ],
-  comingSoonWithinDays: 28,
+  comingSoonWithinWeeks: 4,
   nextLaterStartDate: null,
 };
 
 /** An empty list as the API answers it: its Coming soon window, and the next later event's start if one is known. */
 function emptyEvents(nextLaterStartDate: string | null = null): ContestEventListResponse {
-  return { groups: [], comingSoonWithinDays: 28, nextLaterStartDate };
+  return { groups: [], comingSoonWithinWeeks: 4, nextLaterStartDate };
 }
 
 function primeMocks({ menu = menuFixture(), sportLeaguesPerYear = null }: { menu?: CreateContestMenuResponse; sportLeaguesPerYear?: number | null } = {}) {
@@ -162,8 +162,8 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     fireEvent.click(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour'));
 
     const empty = await screen.findByTestId('create-contest-no-events');
-    expect(empty).toHaveTextContent('No LPGA Tour events are ready for contests or start in the next 28 days.');
-    expect(empty).toHaveTextContent('An event shows here 28 days before it starts');
+    expect(empty).toHaveTextContent('No LPGA Tour events are ready for contests or start in the next 4 weeks.');
+    expect(empty).toHaveTextContent('An event shows here 4 weeks before it starts');
     expect(screen.queryByTestId('create-contest-next-event')).not.toBeInTheDocument();
     expect(leaguesRead()).toEqual([PGA, LPGA]);
   });

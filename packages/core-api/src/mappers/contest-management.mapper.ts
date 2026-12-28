@@ -139,9 +139,9 @@ export function toContestOfferingListResponse(offerings: readonly LeagueContestO
 }
 
 /** Create contest's event list (#3960): the listings in their groups, each group once, READY first, with what its empty message names (#3977). */
-export function toContestEventListResponse({ listings, comingSoonWithinDays, nextLaterStartDate }: LeagueContestEventList): ContestEventListResponse {
+export function toContestEventListResponse({ listings, comingSoonWithinWeeks, nextLaterStartDate }: LeagueContestEventList): ContestEventListResponse {
   return {
-    comingSoonWithinDays,
+    comingSoonWithinWeeks,
     nextLaterStartDate: nextLaterStartDate === null ? null : nextLaterStartDate.toISOString(),
     groups: explicitOrderValues(ContestEventGroupOrder).flatMap((group) => {
       const events = listings.filter((listing) => listing.group === group).map(({ event, contestTypes }) => ({

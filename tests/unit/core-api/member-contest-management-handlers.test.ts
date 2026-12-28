@@ -193,7 +193,7 @@ describe('contest management handlers', () => {
         { group: ContestEventGroup.COMING_SOON, event: event('e-soon', 9), contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] },
         { group: ContestEventGroup.READY, event: event('e-ready', 2), contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] },
       ],
-      comingSoonWithinDays: 28,
+      comingSoonWithinWeeks: 4,
       nextLaterStartDate: new Date(Date.UTC(2027, 1, 14)),
     }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listContestEvents }), NO_MENU);
@@ -205,7 +205,7 @@ describe('contest management handlers', () => {
     expect(reply.body).toEqual({ groups: [
       { group: ContestEventGroup.READY, events: [{ sportEventId: 'e-ready', name: 'Event e-ready', weekName: null, startDate: '2027-01-02T00:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] }] },
       { group: ContestEventGroup.COMING_SOON, events: [{ sportEventId: 'e-soon', name: 'Event e-soon', weekName: null, startDate: '2027-01-09T00:00:00.000Z', contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] }] },
-    ], comingSoonWithinDays: 28, nextLaterStartDate: '2027-02-14T00:00:00.000Z' });
+    ], comingSoonWithinWeeks: 4, nextLaterStartDate: '2027-02-14T00:00:00.000Z' });
   });
 
   it('answers with what the league already runs on a template\'s offering on a slot and whether its plan has room, and nothing when it runs none', async () => {

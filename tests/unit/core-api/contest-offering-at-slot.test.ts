@@ -22,7 +22,7 @@ import {
   SlotKind,
   SlotPairing,
   SportEventStatus,
-  COMING_SOON_WITHIN_DAYS,
+  COMING_SOON_WITHIN_WEEKS,
   TemplateCoverageMode,
   type Contest,
   type RunningContestShape,
@@ -506,6 +506,6 @@ describe('ContestManagementService.listContestEvents', () => {
 
     const list = await management.listContestEvents('league-1', NFL);
 
-    expect(list).toMatchObject({ comingSoonWithinDays: COMING_SOON_WITHIN_DAYS, nextLaterStartDate: null });
+    expect(list).toMatchObject({ comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS, nextLaterStartDate: null });
   });
 });

@@ -733,7 +733,7 @@ administration area (root admin included), reusing the same shared components.
     (the Contests list when it runs more than one). Every league sees every
     sport, league and event: nothing is hidden or locked for its plan. A league
     with no event in either group says so with the window, "No <league> events
-    are ready for contests or start in the next N days.", and, when the API
+    are ready for contests or start in the next N weeks.", and, when the API
     names one, "The next <league> event is scheduled for <date>.", both from
     the list's own answer, never a second read. Set up
     (`contests/new/<event>`, taking `?format`, `?template` and `?slot`) is a

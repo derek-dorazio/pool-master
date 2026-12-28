@@ -97,7 +97,7 @@ import {
   ContestCoverageProblem,
   compareSeasonSlots,
   compareSlotStarts,
-  COMING_SOON_WITHIN_DAYS,
+  COMING_SOON_WITHIN_WEEKS,
   ContestEventGroup,
   ContestOpeningReason,
   isRosterContestType,
@@ -308,8 +308,8 @@ export interface LeagueContestEventList {
   listings: LeagueContestEventListing[];
   /** The soonest start of an event left off for being further off; null when the Season has none. */
   nextLaterStartDate: Date | null;
-  /** How soon an event must start to be listed as Coming soon (`COMING_SOON_WITHIN_DAYS`). */
-  comingSoonWithinDays: number;
+  /** How soon an event must start to be listed as Coming soon (`COMING_SOON_WITHIN_WEEKS`). */
+  comingSoonWithinWeeks: number;
 }
 
 /** A start a contest in Set up can move to (#3960): an offering of its template, as Change event lists it. */
@@ -540,7 +540,7 @@ export class ContestManagementService {
       })),
     }));
     this.logger.debug({ leagueId, sportLeagueId, eventCount: listed.length, runningCount: listed.flatMap((listing) => listing.contestTypes).filter((type) => type.runningContestIds.length > 0).length }, 'contest management event list read');
-    return { listings: listed, nextLaterStartDate: list.nextLaterStartDate, comingSoonWithinDays: COMING_SOON_WITHIN_DAYS };
+    return { listings: listed, nextLaterStartDate: list.nextLaterStartDate, comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS };
   }
 
   /** The cached part of the event list: the sport league's offerings by the event-level step, grouped by event, and the next later event's start. */

@@ -570,8 +570,8 @@ const ContestEventGroupDtoSchema = z.object({
 
 export const ContestEventListResponseSchema = z.object({
   groups: z.array(ContestEventGroupDtoSchema).describe('The groups that hold an event, READY first, then COMING_SOON. An event in neither (closed, further off, or offered no setup) is not listed. Empty when the sport league has none. A client shows the groups and their order as given and sorts or filters nothing.'),
-  comingSoonWithinDays: z.number().int().min(1).describe('How soon an event that cannot take a contest yet must start to be listed as COMING_SOON (one rule for every league): what an empty list\'s message names, "or start in the next 4 weeks".'),
-  nextLaterStartDate: z.iso.datetime().nullable().describe('The start of the soonest event of the sport league\'s current Season left off only for being further off than comingSoonWithinDays (a setup will open on it, none does yet): what an empty list names as the next event. Null when there is none. Read with the list: no other read.'),
+  comingSoonWithinWeeks: z.number().int().min(1).describe('In weeks: how soon an event that cannot take a contest yet must start to be listed as COMING_SOON (one rule for every league): what an empty list\'s message names, "or start in the next 4 weeks".'),
+  nextLaterStartDate: z.iso.datetime().nullable().describe('The start of the soonest event of the sport league\'s current Season left off only for being further off than comingSoonWithinWeeks (a setup will open on it, none does yet): what an empty list names as the next event. Null when there is none. Read with the list: no other read.'),
 }).describe('Create contest\'s event list for one sport league (#3960): the events a contest can be set up on now or soon, each with its contest types.');
 export type ContestEventListResponse = z.infer<typeof ContestEventListResponseSchema>;
 export type ContestEventDto = z.infer<typeof ContestEventDtoSchema>;
