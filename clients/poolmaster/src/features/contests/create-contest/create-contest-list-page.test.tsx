@@ -185,11 +185,32 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(nfl).toHaveAttribute('href', expect.stringMatching(/\?sport=football&league=nfl$/));
     expect(lpga).toHaveAttribute('href', expect.stringMatching(/\?sport=golf&league=lpga-tour$/));
     expect(nfl.compareDocumentPosition(lpga) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(nfl).getByTestId('create-contest-leagues-column-pinned-football-nfl-mark')).toHaveAttribute('title', 'Has a contest this year, counted by your plan');
+    expect(within(nfl).getByTestId('create-contest-leagues-column-pinned-football-nfl-mark')).toHaveAttribute('title', 'Has a contest counted by your plan');
     expect(within(lpga).queryByTestId('create-contest-leagues-column-pinned-golf-lpga-tour-mark')).not.toBeInTheDocument();
     // On a phone the group is the first chips of the row.
     const chips = screen.getByTestId('create-contest-sport-chips');
     expect(within(chips).getAllByRole('link').map((chip) => chip.getAttribute('data-testid')).slice(0, 2)).toEqual(['create-contest-sport-chips-pinned-football-nfl', 'create-contest-sport-chips-pinned-golf-lpga-tour']);
+  });
+
+  it('marks the league it opens on as the chosen chip of "Your leagues" on a phone, not its sport\'s chip, so the row opens at the group', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [LPGA, NFL] }) });
+    renderListPage();
+
+    const chips = await screen.findByTestId('create-contest-sport-chips');
+    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-golf-lpga-tour')).toHaveAttribute('aria-current', 'page');
+    expect(within(chips).getByTestId('create-contest-sport-chips-golf')).not.toHaveAttribute('aria-current');
+    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-football-nfl')).not.toHaveAttribute('aria-current');
+    // The page shows leagues as tabs, so the row draws no league chip with a clear button.
+    expect(within(chips).queryByTestId('create-contest-sport-chips-clear')).not.toBeInTheDocument();
+  });
+
+  it('keeps its sport\'s chip chosen when the league shown is not in "Your leagues"', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [LPGA] }) });
+    renderListPage('/league/BIGDAWGS/admin/contests/new?sport=football&league=nfl');
+
+    const chips = await screen.findByTestId('create-contest-sport-chips');
+    expect(within(chips).getByTestId('create-contest-sport-chips-football')).toHaveAttribute('aria-current', 'page');
+    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-golf-lpga-tour')).not.toHaveAttribute('aria-current');
   });
 
   it('shows no "Your leagues" group when the API names none', async () => {

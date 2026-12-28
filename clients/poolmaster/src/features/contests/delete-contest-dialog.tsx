@@ -4,6 +4,7 @@ import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ConfirmDialog, showToast } from '@/features/shared/ui';
+import { createContestMenuReads } from './create-contest/use-create-contest-menu-query';
 import { leagueContestReads } from './use-league-contests-query';
 import { managedContestReads } from './use-managed-contest-query';
 
@@ -41,7 +42,7 @@ export function DeleteContestDialog({
       showToast({ title: displayString('page.contests.deleteToast', { contest: contestName }), tone: 'success' });
       onDeleted?.();
     },
-    invalidates: [...leagueContestReads(leagueId), ...managedContestReads(contestId)],
+    invalidates: [...leagueContestReads(leagueId), ...managedContestReads(contestId), ...createContestMenuReads(leagueId)],
     onError: (error) => {
       const payload = { action: 'contest.delete.failed', data: { leagueCode, contestId }, err: error };
       if (error instanceof ApiError) {

@@ -96,6 +96,8 @@ export interface LeagueContestOffering extends ContestOffering, OfferingRunning 
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {
   sportEventId: string;
+  /** Its championship year, from the event row the offerings were read with. */
+  championshipYear: number;
   /** The name of its next slot still to lock (`slotToLockNext`, #3078); null when none is ahead. */
   nextSlotName: string | null;
 }
@@ -354,13 +356,13 @@ function teamsOf(seasonSlotIds: readonly string[], teamsBySlot: ReadonlyMap<stri
 export function offeringEventsOf(
   offerings: readonly ContestOffering[],
   eventSlots: ReadonlyMap<string, readonly SportLeagueSeasonSlot[]>,
-  events: ReadonlyMap<string, OfferableEvent>,
+  events: ReadonlyMap<string, OfferableEvent & { championshipYear: number }>,
   now: Date,
 ): OfferingEvent[] {
   return [...new Set(offerings.map((offering) => offering.sportEventId))].flatMap((sportEventId) => {
     const event = events.get(sportEventId);
     if (event === undefined) return [];
     const next = slotToLockNext(eventSlots.get(sportEventId) ?? [], now);
-    return [{ sportEventId, nextSlotName: next === null ? null : testSlotName(next) }];
+    return [{ sportEventId, championshipYear: event.championshipYear, nextSlotName: next === null ? null : testSlotName(next) }];
   });
 }

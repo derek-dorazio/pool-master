@@ -55,7 +55,7 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
   };
 }
 
-/** A league's favorite sport leagues (#2709), in order, and the sports Create contest lists for it (#3953), as the service decides them. */
+/** A league's favorite sport leagues (#2709), in order, as the service reads them. Create contest's menu is `toCreateContestMenuResponse`. */
 export function toLeagueFavoriteSportLeaguesDto(favoriteSportLeagueIds: readonly string[]): LeagueFavoriteSportLeaguesResponse {
   return { favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
 }

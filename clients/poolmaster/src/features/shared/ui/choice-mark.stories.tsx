@@ -4,7 +4,7 @@ import { ChoiceMark } from "./choice-mark";
 const meta = {
   title: "Navigation/ChoiceMark",
   component: ChoiceMark,
-  args: { label: "Has a contest this year, counted by your plan" },
+  args: { label: "Has a contest counted by your plan" },
 } satisfies Meta<typeof ChoiceMark>;
 
 export default meta;

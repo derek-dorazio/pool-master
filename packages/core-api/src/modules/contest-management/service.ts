@@ -157,7 +157,6 @@ export interface OfferingsEvent extends OfferingEvent {
   weekName: EventWeekName | null;
   sport: Sport;
   startDate: Date;
-  championshipYear: number;
   /** Whether its play has begun (`hasSportEventStarted`): the header then says it is under way. */
   hasStarted: boolean;
 }
@@ -579,7 +578,7 @@ export class ContestManagementService {
       return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
     }
     const now = this.now();
-    const { offerings } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
+    const { offerings, events } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
@@ -587,7 +586,7 @@ export class ContestManagementService {
     }
     const [running, overPlanCap] = await Promise.all([
       this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
-      this.overPlanCap(input.leagueId, offering),
+      this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
     ]);
     this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, overPlanCap }, 'contest management offering at slot read');
     return { offering, overPlanCap, ...running };
@@ -596,18 +595,17 @@ export class ContestManagementService {
   /**
    * Whether createContest would refuse a contest of the offering for the plan's sports leagues a
    * year now (#947): the same cap (`yearLimits`), count (`findSportLeagueIdsByYear`, its event's
-   * championship year) and rule (`isOverSportLeagueCap`) the contest write refuses by under the
-   * league's lock. Reads nothing more without a cap.
+   * championship year, as the offerings read already has it) and rule (`isOverSportLeagueCap`) the
+   * contest write refuses by under the league's lock. Reads nothing more without a cap.
    * Use for: Start's answer for one offering. Don't use for: the sports leagues used each open year
    * (`listOpenYearSportLeagues`).
    */
-  private async overPlanCap(leagueId: string, offering: Pick<ContestOffering, 'sportLeagueId' | 'sportEventId'>): Promise<boolean> {
-    const limits = await this.yearLimits(leagueId, offering.sportLeagueId);
+  private async overPlanCap(leagueId: string, sportLeagueId: string, championshipYear: number | null): Promise<boolean> {
+    if (championshipYear === null) return false;
+    const limits = await this.yearLimits(leagueId, sportLeagueId);
     if (limits.sportLeaguesPerYear === null) return false;
-    const event = await this.sportEventReader.findById(offering.sportEventId);
-    if (event === null) return false;
-    const used = await this.contestRepo.findSportLeagueIdsByYear(leagueId, event.championshipYear);
-    return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, offering.sportLeagueId);
+    const used = await this.contestRepo.findSportLeagueIdsByYear(leagueId, championshipYear);
+    return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, sportLeagueId);
   }
 
   /**

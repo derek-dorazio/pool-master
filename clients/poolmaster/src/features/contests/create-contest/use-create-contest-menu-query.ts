@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getCreateContestMenuOptions, getCreateContestMenuQueryKey } from '@/lib/api';
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
-/** A league's Create contest menu read: what a new contest (its used marks) or new favorites ("Your leagues") make stale. */
+/** A league's Create contest menu read: what a new or deleted contest (its used marks and count) or new favorites ("Your leagues") make stale. */
 export function createContestMenuReads(leagueId: string) {
   return [readsOf(getCreateContestMenuQueryKey, { path: { id: leagueId } })];
 }

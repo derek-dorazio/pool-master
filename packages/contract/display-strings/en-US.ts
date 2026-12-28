@@ -4135,7 +4135,7 @@ export const enUS = {
       createListEmpty: 'No {{league}} events are ready for contests or coming soon.',
       createListEmptyHelp: 'An event shows here a few weeks before it starts, and takes a contest once it is released.',
       createListYourLeagues: 'Your leagues',
-      createListUsedMark: 'Has a contest this year, counted by your plan',
+      createListUsedMark: 'Has a contest counted by your plan',
       createSportLeaguesUsed: 'Sports leagues in {{year}}: {{used}} of {{cap}}.',
       createListStarts: '{{date}} · {{startsIn}}',
       createListSetUpType: 'Set up a {{contestType}} contest on {{event}}',

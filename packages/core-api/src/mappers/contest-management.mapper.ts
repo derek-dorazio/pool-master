@@ -153,7 +153,6 @@ export function toContestEventListResponse(listings: readonly LeagueContestEvent
   };
 }
 
-/** A start Change event lists (#3960). */
 /** Create contest's side menu (#3960), each sport named by its definition as the sport league list names it. */
 export function toCreateContestMenuResponse(menu: CreateContestMenu): CreateContestMenuResponse {
   return {
@@ -170,6 +169,7 @@ export function toCreateContestMenuResponse(menu: CreateContestMenu): CreateCont
   };
 }
 
+/** A start Change event lists (#3960). */
 export function toContestStartDto(start: ContestStart): ContestStartDto {
   return {
     sportEventId: start.sportEventId,

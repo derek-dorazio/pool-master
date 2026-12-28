@@ -139,7 +139,7 @@ export function CreateContestListPage() {
                 </ul>
               ) : null}
               <div className="space-y-2 md:hidden">
-                <SportChipRow choice={{ sport: shownSport, league: null }} pinned={pinned} sports={menu} testId="create-contest-sport-chips" withAllSports={false} />
+                <SportChipRow choice={shownChoice} pinned={pinned} sports={menu} testId="create-contest-sport-chips" withAllSports={false} withLeagueChip={false} />
                 {shownSport && shownSport.leagues.length > 1 ? (
                   <PageTabs
                     aria-label={displayString('page.contests.createListEvents', { league: shownSport.name })}

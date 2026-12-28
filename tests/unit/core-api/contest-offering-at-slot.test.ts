@@ -345,6 +345,8 @@ describe('ContestManagementService.offeringAtSlot', () => {
 
     expect(read.overPlanCap).toBe(true);
     expect(deps.contests.findSportLeagueIdsByYear).toHaveBeenCalledWith('league-1', 2026);
+    // The year comes from the event the offerings were read with: the event is not read again.
+    expect(deps.sportEventReader.findById).not.toHaveBeenCalled();
   });
 
   it('answers that the plan has room when the full year already uses the offering\'s own sports league, or has room to spare', async () => {
