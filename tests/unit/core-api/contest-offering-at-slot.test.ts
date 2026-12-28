@@ -22,6 +22,7 @@ import {
   SlotKind,
   SlotPairing,
   SportEventStatus,
+  COMING_SOON_WITHIN_WEEKS,
   TemplateCoverageMode,
   type Contest,
   type RunningContestShape,
@@ -50,7 +51,7 @@ import { EventGamesReader } from '../../../packages/core-api/src/modules/events/
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
-import type { ContestEventListing } from '../../../packages/core-api/src/modules/contest-management/event-list';
+import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
@@ -291,7 +292,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
     pollSizes: NO_POLL_SIZES,
     closedYears: { findYearNumbers: async () => [] },
-    eventLists: new ReadCache<ContestEventListing[]>(30_000),
+    eventLists: new ReadCache<ContestEventList>(30_000),
     domainEvents: testDomainEvents(),
     now: () => NOW,
   } satisfies ContestManagementServiceDeps;
@@ -461,7 +462,7 @@ describe('ContestManagementService.listContestStarts', () => {
 
 describe('ContestManagementService.listContestEvents', () => {
   /** The ids of what each listed contest type's icon links to, by contest type. */
-  const marks = (listings: Awaited<ReturnType<ContestManagementService['listContestEvents']>>) =>
+  const marks = ({ listings }: Awaited<ReturnType<ContestManagementService['listContestEvents']>>) =>
     listings.flatMap((listing) => listing.contestTypes.map((type) => [type.contestType, type.runningContestIds]));
 
   it('works the list out once for two leagues reading the same sport league, and marks only the asking league\'s own running contest', async () => {
@@ -473,7 +474,7 @@ describe('ContestManagementService.listContestEvents', () => {
     const second = await management.listContestEvents('league-2', NFL);
 
     expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledTimes(1);
-    expect(first.map((listing) => [listing.event.id, listing.group])).toEqual([[PLAYOFFS, ContestEventGroup.READY]]);
+    expect(first.listings.map((listing) => [listing.event.id, listing.group])).toEqual([[PLAYOFFS, ContestEventGroup.READY]]);
     expect(marks(first)).toEqual([[ContestType.CLUTCH_CARD, ['contest-sb']]]);
     expect(marks(second)).toEqual([[ContestType.CLUTCH_CARD, []]]);
   });
@@ -494,9 +495,17 @@ describe('ContestManagementService.listContestEvents', () => {
     const running = contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id);
     const { service: management } = service([running], [WHOLE_PLAYOFF, SUPER_BOWL_CARD], { eventStatus: SportEventStatus.DRAFT });
 
-    const listings = await management.listContestEvents('league-1', NFL);
+    const list = await management.listContestEvents('league-1', NFL);
 
-    expect(listings.map((listing) => listing.group)).toEqual([ContestEventGroup.COMING_SOON]);
-    expect(marks(listings)).toEqual([[ContestType.CLUTCH_CARD, []]]);
+    expect(list.listings.map((listing) => listing.group)).toEqual([ContestEventGroup.COMING_SOON]);
+    expect(marks(list)).toEqual([[ContestType.CLUTCH_CARD, []]]);
+  });
+
+  it('sends the Coming soon window it lists by, and no later start when every waiting event is listed', async () => {
+    const { service: management } = service([]);
+
+    const list = await management.listContestEvents('league-1', NFL);
+
+    expect(list).toMatchObject({ comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS, nextLaterStartDate: null });
   });
 });

@@ -11,7 +11,7 @@ import { sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } f
 import { SportLeagueColumn } from '@/features/contest-types/sport-league-column';
 import { buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { formatNumber, Heading, HelpTip, Notice, PageHeader, PageTabs, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { formatDateDisplay, formatNumber, Heading, HelpTip, Notice, PageHeader, PageTabs, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { ContestEventTile } from './contest-event-tile';
 import { useCreateContestMenuQuery } from './use-create-contest-menu-query';
 
@@ -56,7 +56,8 @@ function sportLeagueMenuOf(menu: CreateContestMenuResponse | undefined): MenuSpo
  */
 export function CreateContestListPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'create-contest-list-page' }), []);
-  const { locale } = useDisplayPreferences();
+  const displayPreferences = useDisplayPreferences();
+  const { locale } = displayPreferences;
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const [searchParams] = useSearchParams();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
@@ -161,9 +162,15 @@ export function CreateContestListPage() {
                 size="tile"
                 testId="create-contest-events"
               >
-                {({ groups }) => (groups.length === 0 ? (
-                  <Notice data-testid="create-contest-no-events" title={displayString('page.contests.createListEmpty', { league: leagueName })} tone="info">
-                    {displayString('page.contests.createListEmptyHelp')}
+                {({ groups, comingSoonWithinWeeks, nextLaterStartDate }) => (groups.length === 0 ? (
+                  // The window and the next date are the list's own answer (#3977): nothing more is read.
+                  <Notice data-testid="create-contest-no-events" title={displayString('page.contests.createListEmpty', { league: leagueName, weeks: formatNumber(comingSoonWithinWeeks, locale) })} tone="info">
+                    {nextLaterStartDate === null ? null : (
+                      <Text as="p" data-testid="create-contest-next-event">
+                        {displayString('page.contests.createListEmptyNext', { league: leagueName, date: formatDateDisplay(nextLaterStartDate, displayPreferences) })}
+                      </Text>
+                    )}
+                    <Text as="p">{displayString('page.contests.createListEmptyHelp', { weeks: formatNumber(comingSoonWithinWeeks, locale) })}</Text>
                   </Notice>
                 ) : (
                   <div className="space-y-6">

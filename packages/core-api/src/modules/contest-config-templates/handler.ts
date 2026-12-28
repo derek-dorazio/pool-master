@@ -1,14 +1,18 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
+  ContestConfigTemplateChoiceDto,
   ContestConfigTemplateDto,
+  ContestTypesCatalogResponse,
+  HowToPlayCatalogResponse,
   UpdateContestConfigTemplateRequest,
+  ListContestConfigTemplateChoicesQuery,
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
+import { toContestTypesCatalogResponse, toHowToPlayCatalogResponse } from '../../mappers/contest-management.mapper';
 import { sendError } from '../../core/error-handler';
 import type { ReadCache } from '../../core/read-cache';
 import {
-  ContestConfigTemplateListQueryError,
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateRankedTopNError,
@@ -16,37 +20,61 @@ import {
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateScoringMismatchError,
   type ContestConfigTemplateService,
+  type ContestTypeCatalogSport,
 } from './service';
 
-/** `lists` keeps the public list by its filters (#1181); an update that lands clears it. */
+/** The public reads this container answered lately (#1181), by what each asked; an update that lands clears them. */
+export interface ContestConfigTemplateReadCaches {
+  /** The root admin League page's lists, by sport league. */
+  lists: ReadCache<ContestConfigTemplateDto[]>;
+  /** Create contest's choices, by event's league and slot definitions. */
+  choices: ReadCache<ContestConfigTemplateChoiceDto[]>;
+  /**
+   * The contest types pages' one grouping, both pages' answers built from it. A sport league save
+   * clears it too, since it lists only switched-on leagues (`sportLeaguesModule`).
+   */
+  catalog: ReadCache<ContestTypeCatalogSport[]>;
+}
+
 export function createContestConfigTemplateHandlers(
   service: ContestConfigTemplateService,
-  lists: ReadCache<ContestConfigTemplateDto[]>,
+  caches: ContestConfigTemplateReadCaches,
   now: Clock,
 ) {
+  const lists = caches.lists;
   return {
+    getHowToPlayCatalog,
+    getContestTypesCatalog,
+    listChoices,
     listTemplates,
     updateTemplate,
   };
 
-  async function listTemplates(
-    request: FastifyRequest<{
-      Querystring: ListContestConfigTemplatesQuery;
-    }>,
-    reply: FastifyReply,
-  ) {
-    const { sportLeagueId, slotDefinitionIds, active } = request.query;
+  /** The contest types pages' one grouping, read once for both answers. */
+  function catalog() {
+    return caches.catalog.get('catalog', now(), () => service.contestTypeCatalog());
+  }
+
+  /** How to Play's answer, one for everyone. */
+  async function getHowToPlayCatalog(): Promise<HowToPlayCatalogResponse> {
+    return toHowToPlayCatalogResponse(await catalog());
+  }
+
+  /** A league's Contest types answer, one for everyone. */
+  async function getContestTypesCatalog(): Promise<ContestTypesCatalogResponse> {
+    return toContestTypesCatalogResponse(await catalog());
+  }
+
+  async function listChoices(request: FastifyRequest<{ Querystring: ListContestConfigTemplateChoicesQuery }>) {
+    const { sportLeagueId, slotDefinitionIds } = request.query;
     // A cache key only, never read back: the definitions in one order, so any order asked hits it.
-    const key = JSON.stringify([sportLeagueId ?? null, slotDefinitionIds === undefined ? null : [...slotDefinitionIds].sort(), active ?? null]);
-    try {
-      const templates = await lists.get(key, now(), () => service.listTemplates(request.query));
-      return { templates };
-    } catch (error) {
-      if (error instanceof ContestConfigTemplateListQueryError) {
-        return sendError(reply, 400, error.code, error.message);
-      }
-      throw error;
-    }
+    const key = JSON.stringify([sportLeagueId, [...slotDefinitionIds].sort()]);
+    return { templates: await caches.choices.get(key, now(), () => service.listChoices(sportLeagueId, slotDefinitionIds)) };
+  }
+
+  async function listTemplates(request: FastifyRequest<{ Querystring: ListContestConfigTemplatesQuery }>) {
+    const { sportLeagueId } = request.query;
+    return { templates: await lists.get(JSON.stringify(['league', sportLeagueId]), now(), () => service.listSportLeagueTemplates(sportLeagueId)) };
   }
 
   async function updateTemplate(
@@ -62,6 +90,8 @@ export function createContestConfigTemplateHandlers(
         request.body,
       );
       lists.clear();
+      caches.choices.clear();
+      caches.catalog.clear();
       return { template };
     } catch (error) {
       if (error instanceof ContestConfigTemplateNotFoundError) {

@@ -1,9 +1,9 @@
 /**
  * What names a final contest's trophy, read with the contest: the setup it was made from, the
  * definitions of the Season slots it covers in play order, its one event's name, its sports league
- * and Season, and the Season before it. One select and one assembly, shared by the two reads that
- * need them: the open years' history contests (`ChampionshipRepository.findOpenHistoryContests`) and the
- * year close's contests (`LeagueChampionshipYearRepository.readCloseContests`), so the trophy key
+ * and Season. One select and one assembly, shared by the reads that need them: the open years'
+ * history contests and trophy runs (`ChampionshipRepository.findOpenHistoryContests`,
+ * `findOpenTrophyRuns`) and the year close's contests (`LeagueChampionshipYearRepository.readCloseContests`), so the trophy key
  * the close stores is built from the same parts the open year shows.
  * Don't use for: a closed year's trophies. Those read the ids and names the close stored.
  */
@@ -51,20 +51,21 @@ export interface TrophyContestParts {
   sportLeagueId: string;
   sportLeagueName: string;
   season: { id: string; name: string; championshipYear: number };
-  /** The Season before its own in its sports league: the next lower championship year. Null for the first. */
-  previousSeasonId: string | null;
 }
 
 /**
- * Each row's trophy parts, by contest id. Two statements for any number of contests: the Seasons of
- * the rows' sports leagues, and the events' names.
+ * The Season before each contest's own in its sports league, by Season id: the next lower
+ * championship year, and no entry for the first. One statement for any number of contests.
  */
-export async function trophyContestPartsOf(prisma: RepositoryClient, rows: readonly TrophyContestRow[]): Promise<Map<string, TrophyContestParts>> {
-  const seasons = rows.length === 0 ? [] : await prisma.sportLeagueSeason.findMany({
+export async function previousSeasonsOf(prisma: RepositoryClient, rows: readonly TrophyContestRow[]): Promise<ReadonlyMap<string, string>> {
+  return previousSeasonIds(rows.length === 0 ? [] : await prisma.sportLeagueSeason.findMany({
     where: { sportLeagueId: { in: [...new Set(rows.map((row) => row.sportLeagueSeason.sportLeagueId))] } },
     select: { id: true, sportLeagueId: true, championshipYear: true },
-  });
-  const previousSeason = previousSeasonIds(seasons);
+  }));
+}
+
+/** Each row's trophy parts, by contest id. One statement for any number of contests: the events' names. */
+export async function trophyContestPartsOf(prisma: RepositoryClient, rows: readonly TrophyContestRow[]): Promise<Map<string, TrophyContestParts>> {
   const eventsOf = (row: TrophyContestRow) => row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []));
   const names = await eventNamesOf(prisma, rows.flatMap(eventsOf));
   return new Map(rows.map((row): [string, TrophyContestParts] => {
@@ -81,7 +82,6 @@ export async function trophyContestPartsOf(prisma: RepositoryClient, rows: reado
       sportLeagueId: season.sportLeagueId,
       sportLeagueName: season.sportLeague.name,
       season: { id: season.id, name: season.name, championshipYear: season.championshipYear },
-      previousSeasonId: previousSeason.get(season.id) ?? null,
     }];
   }));
 }

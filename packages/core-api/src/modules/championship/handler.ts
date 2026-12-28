@@ -2,7 +2,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sendError } from '../../core/error-handler';
 import { toChampionshipCalendarResponse, toChampionshipDto, toChampionshipProfilesResponse, toCurrentChampionshipYearResponse } from '../../mappers/championship.mapper';
 import type { ChampionshipCalendarService } from './calendar-service';
-import { ChampionshipLeagueNotFoundError, type ChampionshipService } from './service';
+import { ChampionshipLeagueNotFoundError } from './championship-views';
+import type { ChampionshipService } from './service';
 
 /**
  * The championship and calendar route handlers; each calls its service and holds no rule of its

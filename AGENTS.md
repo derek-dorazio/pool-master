@@ -41,7 +41,8 @@ The **Non-Negotiables** above apply to every slice regardless of what it touches
 
 | If the slice… | Read |
 |---|---|
-| Adds or changes a backend route, service, DTO, or mapper | `service-rules.md` — §4 *DTOs, Mappers, OpenAPI*, §7 *Error Handling*, §11 *Backend Logging*; `architecture-rules.md` §2 *Contract-First API Architecture*; a GET answering with a list, `testing-rules.md` §9B *Query Scaling Tests* |
+| Adds or changes a backend route, service, DTO, or mapper | `service-rules.md` — §4 *DTOs, Mappers, OpenAPI*, §7 *Error Handling*, §11 *Backend Logging*; `architecture-rules.md` §2 *Contract-First API Architecture* |
+| Adds or changes a list, a by-id read, or what either returns or loads | `architecture-rules.md` §2 *A list answers summaries; an id answers the detail*; `service-rules.md` §4 *Contract Documentation Requirement*, *List Envelope Discipline*; `testing-rules.md` §9B *Query Scaling Tests*; a list page, `react-ui-rules.md` §4 *A list page reads its list once* |
 | Changes the Prisma schema, a domain type, or an enum | `domain-model-concepts.md`, `model-change-rules.md`, `domain-model-conventions-rules.md`, then the backend row above |
 | Adds a sport, a sport league or a contest template (setup) | the `add-sport` skill; `ux-rules.md` §12 *League Pages and Commissioner Tools* item 12 (setup names, defaults, the How to Play and Contest types pages); `architecture-rules.md` §4 *Sport extension*, §6 *Manual-testing seed data goes through the admin API* (each league's last-season test data file) |
 | Adds or changes an event page (`/play/...`) or its link preview | the `add-event-page` skill; `ux-rules.md` §13 *Event Pages* |
@@ -132,7 +133,7 @@ has the matching surface (the hard-coded-rules lens always applies to production
 - `review-triggers.md` §8 — UI conformance, for a diff that adds or changes a screen
 - `review-triggers.md` §9 — hard-coded rules, for **every** diff that touches production source
 - `review-triggers.md` §10 — the ticket against the whole branch (every checklist line, test layer and retired name), for **every** PR that implements a ticket
-- `review-triggers.md` §11 — data access, for a diff that adds or changes a data call (two questions per call: is it the function meant for this purpose, and does the caller use everything it returns; a "no" blocks the merge), or touches an adapter, a port or a service or job's writes
+- `review-triggers.md` §11 — data access, for a diff that adds or changes a data call (two questions per call: is it the function meant for this purpose, and does the caller use everything it returns; a "no" blocks the merge; a list also answers for what its rows carry and load), or touches an adapter, a port or a service or job's writes
 
 `/security-review` covers general security classes; §6 covers what is specific to this
 codebase. What a PR must *disclose* is `review-triggers.md` §1–§4, which is a different

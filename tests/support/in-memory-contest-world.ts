@@ -74,7 +74,7 @@ import { LeagueStatus,
   SportEventStatus,
   SquadMembershipStatus,
   SquadStatus,
-  TeamIconKey, SportEventParticipantStatus, OFFERABLE_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
+  TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
@@ -173,12 +173,10 @@ export class InMemoryContestWorld {
   /** Loaded field size per sport event — what `countParticipants` answers. */
   readonly fieldSizes = new Map<string, number>();
   readonly sportEvents = new Map<string, SportEvent>();
-  /** The sport leagues switched off (#1812); every other is on. */
-  readonly switchedOffSportLeagueIds = new Set<string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
   readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date; locksAt?: Date | null }>();
-  /** The event's tiers, per sport event — what `listTiers` answers. */
+  /** The event's tiers, per sport event — what `countTiersOfSet` counts. */
   readonly eventTiers = new Map<string, SetTier[]>();
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
   readonly contestExpansions = new Map<string, number[]>();
@@ -430,10 +428,6 @@ export class InMemoryContestWorld {
       locksAt: slot.locksAt !== undefined ? slot.locksAt : slot.startsAt ?? event?.startDate ?? null,
       isTestData: false,
     }) as SportLeagueSeasonSlot);
-  }
-
-  private isSportLeagueOn(sportLeagueId: string): boolean {
-    return !this.switchedOffSportLeagueIds.has(sportLeagueId);
   }
 
   /** Whether a slot of the event, not cancelled, has a posted start after `after` and by `by` (#3010): the adapter's filter. */
@@ -938,7 +932,6 @@ export class InMemoryContestWorld {
       findById: async (id) => this.squads.get(id) ?? null,
       findByIds: unexercised('SquadRepository.findByIds'),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
-      findActiveOfLeague: unexercised('SquadRepository.findActiveOfLeague'),
       findDetailsById: unexercised('SquadRepository.findDetailsById'),
       findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
       countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
@@ -1040,10 +1033,6 @@ export class InMemoryContestWorld {
     return fakeSportEventRepo({
       findById: async (id) => this.sportEvents.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
-      // Each read ordered by start, as the database orders them.
-      findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
-      findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
-        && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
         && this.hasSlotStillToStartWithin(event.id, { after, by })),

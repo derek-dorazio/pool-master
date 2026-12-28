@@ -42,6 +42,7 @@ import {
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
 import { expectDefined } from '../../support/expect-defined';
@@ -421,6 +422,12 @@ async function seedTemplates(templates: number) {
 }
 
 const SCALING_TEMPLATE_KEY = 'query-scaling';
+
+/** The response, once it is a 200: these answers' schemas stay inside the DTO file, so the body is read by its type. */
+function answeredOk(response: Awaited<ReturnType<typeof get>>) {
+  expect(response.statusCode).toBe(200);
+  return response;
+}
 
 /**
  * A commissioner, and a golf sports league of its own whose current Season holds `events` events,
@@ -993,29 +1000,47 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
   it("GET Create contest's template choices for an event's slot definitions: the same statements for 2 templates as for 20 (#2984)", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/contest-config-templates/',
+      route: 'GET /api/v1/contest-config-templates/choices',
       seed: (templates) => seedOfferings({ templates, events: 1 }),
-      call: ({ sportLeagueId, slotDefinitionIds, commissioner }) => get(`/api/v1/contest-config-templates/?sportLeagueId=${sportLeagueId}&${slotDefinitionIds.map((id) => `slotDefinitionIds=${id}`).join('&')}`, commissioner),
-      rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.length,
+      call: ({ sportLeagueId, slotDefinitionIds, commissioner }) => get(`/api/v1/contest-config-templates/choices?sportLeagueId=${sportLeagueId}&${slotDefinitionIds.map((id) => `slotDefinitionIds=${id}`).join('&')}`, commissioner),
+      rowsShown: (response) => answeredOk(response).json<ContestConfigTemplateChoiceListResponse>().templates.length,
     });
   });
 
-  it('GET every active contest template: the same statements for 2 templates as for 20 (#2984)', async () => {
+  /**
+   * Seeds `templates` setups under a sport league of their own, then saves one, which clears the
+   * contest types pages' kept copy (#1181), so each run reads the setups afresh.
+   */
+  const seedCatalogTemplates = async (templates: number) => {
+    const seeded = await seedTemplates(templates);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const saved = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: seeded.sportLeagueId }, select: { id: true, description: true } });
+    const save = await getApp().inject({ method: 'PUT', url: `/api/v1/contest-config-templates/${saved.id}`, headers: admin.headers, payload: { description: saved.description } });
+    expect(save.statusCode).toBe(200);
+    return seeded;
+  };
+
+  it('GET How to Play\'s contest types: the same statements for 2 setups as for 20 (#3977)', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/contest-config-templates/',
-      seed: async (templates) => {
-        const seeded = await seedTemplates(templates);
-        // The list is kept by its query (#1181), and every run asks the same one: a template save
-        // clears it, so each run reads the templates afresh.
-        const admin = await createTestUser({ isRootAdmin: true });
-        const saved = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: seeded.sportLeagueId }, select: { id: true, description: true } });
-        const save = await getApp().inject({ method: 'PUT', url: `/api/v1/contest-config-templates/${saved.id}`, headers: admin.headers, payload: { description: saved.description } });
-        expect(save.statusCode).toBe(200);
-        return seeded;
-      },
-      call: ({ viewer }) => get('/api/v1/contest-config-templates/?active=true', viewer),
-      // Every league's active templates, the seeded ones among them: each seed adds its own league's.
-      rowsShown: (response) => okBody(response, ContestConfigTemplateListResponseSchema).templates.filter((template) => template.templateKey.startsWith(SCALING_TEMPLATE_KEY)).length,
+      route: 'GET /api/v1/contest-config-templates/how-to-play',
+      seed: seedCatalogTemplates,
+      call: ({ viewer }) => get('/api/v1/contest-config-templates/how-to-play', viewer),
+      // One setup shows each league's format: each seed's league adds its own.
+      rowsShown: (response) => answeredOk(response).json<HowToPlayCatalogResponse>().sports
+        .flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.map((tile) => tile.featured)))
+        .filter((setup) => setup.templateKey.startsWith(SCALING_TEMPLATE_KEY)).length,
+    });
+  });
+
+  it('GET the Contest types page\'s setups: the same statements for 2 setups as for 20 (#3977)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contest-config-templates/contest-types',
+      seed: seedCatalogTemplates,
+      call: ({ viewer }) => get('/api/v1/contest-config-templates/contest-types', viewer),
+      // Every switched-on league's setups, the seeded ones among them: each seed adds its own league's.
+      rowsShown: (response) => answeredOk(response).json<ContestTypesCatalogResponse>().sports
+        .flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured, ...tile.variations])))
+        .filter((setup) => setup.templateKey.startsWith(SCALING_TEMPLATE_KEY)).length,
     });
   });
 

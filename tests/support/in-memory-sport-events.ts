@@ -63,7 +63,7 @@ import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-
 import { factAt } from './standing-overrides';
 import { matchSpread, openingRoundNumber } from '@poolmaster/shared/domain';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -813,6 +813,7 @@ export class InMemorySportEvents {
   sportLeagueRepo(): SportLeagueRepository {
     return {
       findById: async (id) => this.sportLeagues.find((row) => row.id === id) ?? null,
+      findNames: unexercised('SportLeagueRepository.findNames'),
       findByIds: unexercised('SportLeagueRepository.findByIds'),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
@@ -833,6 +834,7 @@ export class InMemorySportEvents {
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
       findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
       findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
+      findExistingIds: unexercised('SportLeagueRepository.findExistingIds'),
     };
   }
 
@@ -929,12 +931,6 @@ export class InMemorySportEvents {
         }
         return fields;
       },
-      // A member reads released events only; a sport's, only of leagues switched on (an event's league
-      // the store never made, addEvent's default, counts as on).
-      findOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)).sort(byStartThenName),
-      findReleasedOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)
-        && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
-        .sort(byStartThenName),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
@@ -1263,6 +1259,11 @@ export class InMemorySportEvents {
       .sort((left, right) => left.tierNumber - right.tierNumber));
     return {
       findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : []])),
+      // A tier slot without how it was tiered or locks (#3988), as the adapter's narrower select answers it.
+      findPickSetSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, (this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : [])
+        .map(({ tierLayout: _tierLayout, seasonSlotStatus: _seasonSlotStatus, locksAt: _locksAt, ...slot }) => slot)])),
+      findSlotId: async (sportEventId, seasonSlotId) => (this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [])
+        .find((slot) => slot.seasonSlotId === seasonSlotId)?.id ?? null,
       findBySlot: async (slotId) => findBySlots([slotId]),
       findByKeys: async (slotId, _setKind, tierKeys) => (await findBySlots([slotId])).filter((tier) => tierKeys.includes(tier.tierKey)),
       findBySlots,
@@ -1844,11 +1845,6 @@ export class InMemorySportEvents {
 /** Text in code-point order, as Postgres compares the ids and the C-collated names these reads order by. */
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-/** The event lists' one order, as the adapter reads them: start date, then name. */
-function byStartThenName(left: SportEvent, right: SportEvent): number {
-  return left.startDate.getTime() - right.startDate.getTime() || compareText(left.name ?? '', right.name ?? '');
 }
 
 /**

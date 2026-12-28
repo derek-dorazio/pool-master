@@ -11,7 +11,6 @@ import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WI
 import type {
   SportEventPageFacts,
   SportEventPlayerFieldRow,
-  SportLeagueDrafts,
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
@@ -30,9 +29,9 @@ import type {
   SportLeagueSeasonCompetitionSlot,
   SportLeagueSeasonDetail,
   SeasonSlotEvent,
-  SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider, Sport
+  SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
-import { buildEventPagePath, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { buildEventPagePath, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
 import { BOX_SCORES_SYNC_RUNS_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { eventKindSyncProvidersOf, kindMappingIdOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
@@ -272,22 +271,6 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
               slots: slotsByCompetition.get(competition.id) ?? [],
             })),
         })),
-    }));
-  }
-
-  async readUpcomingDrafts(sport: Sport): Promise<SportLeagueDrafts[]> {
-    const leagues = await this.prisma.sportLeague.findMany({ where: { sport: { sport }, isActive: true }, select: LEAGUE_SELECT, orderBy: { id: 'asc' } });
-    if (leagues.length === 0) return [];
-    const events = await this.prisma.sportEvent.findMany({
-      where: { status: SportEventStatus.DRAFT, sportLeagueSeason: { sportLeagueId: { in: leagues.map((league) => league.id) } } },
-      select: EVENT_SELECT,
-      relationLoadStrategy: 'join',
-      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
-    });
-    const names = await eventNamesOf(this.prisma, events);
-    return leagues.map((league) => ({
-      league: toPageLeague(league),
-      events: events.filter((event) => event.sportLeagueSeason.sportLeagueId === league.id).map((event) => toPageEvent(event, names)),
     }));
   }
 

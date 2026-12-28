@@ -113,7 +113,7 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
-import type { ContestEventListing } from '../../../packages/core-api/src/modules/contest-management/event-list';
+import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { instanceOf, codeOf } from '../../support/narrow';
 import { gamesOnEverySlot } from '../../support/event-games';
 import type { EventGames, SlotGameCounts } from '../../../packages/core-api/src/modules/contest-management/event-games';
@@ -162,7 +162,7 @@ const noClosedYears = { findYearNumbers: jest.fn().mockResolvedValue([]) };
 const leaguesOf = (status: LeagueStatus = LeagueStatus.ACTIVE): ContestManagementServiceDeps['leagues'] => ({ findById: async (id) => buildLeague({ id, status }) });
 
 /** The event lists' cache (#3960): a fresh one per service, so no test reads another's list. */
-const eventLists = (): ContestManagementServiceDeps['eventLists'] => new ReadCache<ContestEventListing[]>(30_000);
+const eventLists = (): ContestManagementServiceDeps['eventLists'] => new ReadCache<ContestEventList>(30_000);
 
 const CONTEST_MANAGEMENT_TEST_NOW = new Date('2026-04-23T12:00:00.000Z');
 /** What a Platinum league's contests are made and moved under: its 50 sports leagues a year (#947, #986). */
@@ -366,7 +366,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
     findByIds: jest.fn(async (ids: readonly string[]) => ids.map(templateOf)),
     findOfferedContestTypes: jest.fn(async () => new Map()),
     findOfLeague: jest.fn().mockResolvedValue([template]),
-    findActive: jest.fn().mockResolvedValue([template]),
+    findCatalogEntries: jest.fn().mockResolvedValue([]),
     findActiveOfLeagues: jest.fn().mockResolvedValue([template]),
     findActiveDefaultsListing: jest.fn().mockResolvedValue([template]),
     findActiveCoveringSlotDefinitions: jest.fn().mockResolvedValue([template]),
@@ -4106,7 +4106,10 @@ describe('createContestSportEventReader field, game and price reads', () => {
     return createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvent: async () => entries, findBySportEvents: async () => entries }),
-      tiers: { findTierSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null }]]]) },
+      tiers: {
+        findPickSetSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, pricing: null }]]]),
+        findSlotId: async (sportEventId, seasonSlotId) => (sportEventId === EVENT && seasonSlotId === 'season-slot-1' ? 'event-slot-1' : null),
+      },
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), ids) },
@@ -4210,7 +4213,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo(),
-      tiers: { findTierSlots: async () => new Map() },
+      tiers: { findPickSetSlots: async () => new Map(), findSlotId: async () => null },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => games, findBySportEvents: async () => games, findStructuresBySportEvents: async () => structuresOf(games), findShapesBySportEvents: async () => structuresOf(games).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) },
@@ -4271,7 +4274,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvent: async () => FIELD, findBySportEvents: async () => FIELD }),
-      tiers: { findTierSlots: async () => new Map() },
+      tiers: { findPickSetSlots: async () => new Map(), findSlotId: async () => null },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => [PLAY_IN_GAME, ...OPENING], findBySportEvents: async () => [PLAY_IN_GAME, ...OPENING], findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches },
@@ -4300,7 +4303,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvents: async () => FIELD }),
-      tiers: { findTierSlots: async () => new Map() },
+      tiers: { findPickSetSlots: async () => new Map(), findSlotId: async () => null },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { ...store.matchRepo(), findBySportEvents: async () => plain, findStructuresBySportEvents: async () => structuresOf(plain), findShapesBySportEvents: async () => structuresOf(plain).matches },
