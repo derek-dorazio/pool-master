@@ -21,11 +21,13 @@ import {
   ContestType,
   contestEntrySlotStatus,
   type ContestEntry,
+  type ContestScoring,
   type SportEventRoundMatchResults,
   TiebreakerKind,
   type ContestTiebreaker,
   type SeasonSlotPoll,
 } from '@poolmaster/shared/domain';
+import { GameResultsReader } from '../../../packages/core-api/src/modules/events/game-results-reader';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
@@ -37,7 +39,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { testDomainEvents } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
-import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING } from '../../support/scoring-fixtures';
 import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
@@ -51,7 +53,7 @@ const T0 = new Date('2026-09-01T00:00:00.000Z');
 /** The pick'em tiebreaker as the templates seed it: the tiebreaker game's total points, 0 to 999. */
 const GAME_TOTAL_TIEBREAKER: ContestTiebreaker = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
 
-function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType; tiebreaker?: ContestTiebreaker | null; rankedTopN?: number } = {}) {
+function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType; tiebreaker?: ContestTiebreaker | null; rankedTopN?: number; scoring?: ContestScoring } = {}) {
   const logger = fakeLogger();
   /** When set, the next write decides its change and then fails, as a write the database refuses after the check does. */
   let failNextWrite = false;
@@ -83,7 +85,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { rules: { contestType: ContestType.PICK_EM, mode, rankedTopN: options.rankedTopN ?? null }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
+    ? { rules: { contestType: ContestType.PICK_EM, mode, rankedTopN: options.rankedTopN ?? null }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker, ...(options.scoring && { scoring: options.scoring }) }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
@@ -923,6 +925,23 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
       [monday.id, { outcome: 'BUSTED', points: 0 }],
       [sunday.id, { outcome: 'PENDING', points: null }],
     ]);
+  });
+
+  it.each([
+    ['reads the week\'s results once', PICK_EM_ATS_SCORING, 'BUSTED', 1],
+    ['reads no result', PICK_EM_SCORING, 'CORRECT', 0],
+  ] as const)('%s for a week under way scored as its pool says (#4064), a favourite that wins by less than its spread being lost only against it', async (_reads, scoring, outcome, reads) => {
+    const context = setup({ scoring });
+    const { week, service, input, games } = context;
+    await submitFullWeek(context);
+    week.putMatches([withHomeAway(games.thursday, { status: MatchStatus.COMPLETED, winnerSide: 'HOME', homeScore: 24, awayScore: 21, homeSpread: -7 })]);
+    const slotResults = jest.spyOn(GameResultsReader.prototype, 'slotResults');
+
+    const view = await service.getGamePicks(input);
+
+    expect(view.games.find((game) => game.match.id === games.thursday.id)?.pickScore?.outcome).toBe(outcome);
+    expect(slotResults).toHaveBeenCalledTimes(reads);
+    slotResults.mockRestore();
   });
 
   describe('once the week has settled (#4064)', () => {
