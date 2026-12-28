@@ -324,7 +324,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
       // 404 SPORT_EVENT_SLOT_NOT_FOUND for a Season slot the event is not played in.
-      await tiers.tierSetSlot(eventId, { seasonSlotId });
+      await tiers.requirePlayedInSlot(eventId, seasonSlotId);
       return slotFieldResponse(eventId, seasonSlotId);
     },
 

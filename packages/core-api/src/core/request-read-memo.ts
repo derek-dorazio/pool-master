@@ -199,6 +199,8 @@ export const ReadMemoKey = {
   sportEvent: 'sport-event:',
   /** An event's tier slots (#2044): under the event's prefix, so every write that forgets the event forgets them. */
   sportEventTierSlots: 'sport-event:tier-slots:',
+  /** An event's slots as a contest's set is chosen from them (#3988): under the event's prefix, as its tier slots are. */
+  sportEventPickSetSlots: 'sport-event:pick-set-slots:',
   /** A slot's tier rows, by the slot: under the event's prefix, so every write that forgets the event forgets them too. */
   sportEventSlotTiers: 'sport-event:slot-tiers:',
   /** A slot's player tier rows (#2030), by the slot: under the slot tiers' prefix, so every write that forgets a slot's tiers forgets them too. */

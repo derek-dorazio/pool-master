@@ -62,6 +62,7 @@ import type {
   SportEventRound,
   SportEventStatus,
   SportEventSlotTier,
+  SportEventPickSetSlot,
   SportEventTierSlot,
   SlotPricing,
   SlotTierSettings,
@@ -1543,10 +1544,26 @@ export interface SportEventSlotTierRepository {
   /**
    * Each event's slots as their team tier sets read them (#2044), in play order
    * (`compareSeasonSlots`) with the first marked, for each id asked about (empty where none), in a
-   * fixed number of reads however many events.
-   * Don't use for: finding the slots due a player set. Use `SportEventRepository.findPlayerSetDue`.
+   * fixed number of reads however many events. For tiering, pricing and locking a set, and the
+   * event's summary, which show or change the layout it was tiered with.
+   * Don't use for: choosing the set a contest picks from (`findPickSetSlots`), one Season slot's
+   * event slot (`findSlotId`), or finding the slots due a player set
+   * (`SportEventRepository.findPlayerSetDue`).
    */
   findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
+  /**
+   * Each event's slots as the choice of the set a contest picks from reads them (#3988): which sets
+   * each holds and its pricing, in play order, for each id asked about (empty where none), in a
+   * fixed number of reads however many events. The tier profile is not read.
+   * Don't use for: a write to a set, its lock, or the layout it was tiered with (`findTierSlots`).
+   */
+  findPickSetSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetSlot[]>>;
+  /**
+   * The event slot the event has in one Season slot (#3988), by the two ids that name it; null when
+   * the event is not played in that Season slot. What a slot route checks its Season slot with.
+   * Don't use for: which sets the slot holds (`findTierSlots`, `findPickSetSlots`).
+   */
+  findSlotId(sportEventId: string, seasonSlotId: string): Promise<string | null>;
   /**
    * The tiers of the slot's set of `setKind` (#2030), ordered by tier number.
    * Don't use for: tiers the caller can name (`findByKeys`).

@@ -108,6 +108,7 @@ import type {
   SportEventRound,
   SportEventSlotParticipantValuation,
   SportEventSlotTier,
+  SportEventPickSetSlot,
   SportEventTierSlot,
   SportLeague,
   SportLeagueSeasonSlot,
@@ -2350,27 +2351,32 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
 }
 
 /**
- * What an event slot's team tier set reads of the slot (#2044): its Season slot, for play order and
- * status, and what the set was last tiered and priced with.
+ * What the choice of the set a contest picks from reads of an event slot (#3988): its Season slot,
+ * for play order and the templates that list it, and what the set was last priced with.
  */
-const TIER_SLOT_SELECT = {
+const PICK_SET_SLOT_SELECT = {
   id: true,
   sportEventId: true,
-  tierSize: true,
-  tierSpread: true,
   salaryCap: true,
   pricingUnit: true,
   topSharePercent: true,
   floorSharePercent: true,
   steepness: true,
-  platformTierProfile: { include: TIER_PROFILE_INCLUDE },
   seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT },
   // The tier-set rule keeps a released event's built slot (#2248): it reads the event's status.
   sportEvent: { select: { status: true } },
   ...BUILT_SET_SELECT,
 } as const satisfies Prisma.SportEventSlotSelect;
 
-type TierSlotRow = Prisma.SportEventSlotGetPayload<{ select: typeof TIER_SLOT_SELECT }>;
+type PickSetSlotRow = Prisma.SportEventSlotGetPayload<{ select: typeof PICK_SET_SLOT_SELECT }>;
+
+/** What an event slot's team tier set reads of the slot (#2044): as a contest's choice reads it, and what the set was last tiered with. */
+const TIER_SLOT_SELECT = {
+  ...PICK_SET_SLOT_SELECT,
+  tierSize: true,
+  tierSpread: true,
+  platformTierProfile: { include: TIER_PROFILE_INCLUDE },
+} as const satisfies Prisma.SportEventSlotSelect;
 
 /**
  * One event's slots in play order (`compareInPlayOrder`), each with its Season slot, the active
@@ -2398,22 +2404,39 @@ function inPlayOrder<Row extends { seasonSlot: TierSetSeasonSlotRow; platformTie
     .map(({ entry }) => entry);
 }
 
-function toTierSlot(row: TierSlotRow, seasonSlot: SportLeagueSeasonSlot, set: { holdsTierSet: boolean; isTierSetSlot: boolean; holdsPlayerSet: boolean }): SportEventTierSlot {
-  return {
-    id: row.id,
-    sportEventId: row.sportEventId,
-    seasonSlotId: seasonSlot.id,
-    slotDefinitionId: seasonSlot.slotDefinitionId,
-    seasonSlotStatus: seasonSlot.status,
-    locksAt: seasonSlot.locksAt,
-    ...set,
-    tierLayout: row.platformTierProfile === null ? null : slotTierLayoutOf(toPlatformTierProfile(row.platformTierProfile), row.tierSize, row.tierSpread),
-    pricing: toSlotPricing(row),
-  };
+/**
+ * Each event's slots in play order, each with the sets it holds (`chooseTierSetSlots`,
+ * `chooseTierSetSlot`, `choosePlayerSetSlots`) and its pricing: the one place the rule is asked for
+ * an event's slot rows, however deep they were read. An event with no row has an empty list.
+ */
+function pickSetSlotsOf<Row extends PickSetSlotRow>(sportEventIds: readonly string[], rows: readonly Row[]): Array<{ id: string; slots: Array<{ row: Row; seasonSlot: SportLeagueSeasonSlot; pickSet: SportEventPickSetSlot }> }> {
+  return sportEventIds.map((id) => {
+    const eventRows = rows.filter((row) => row.sportEventId === id);
+    const ordered = inPlayOrder(eventRows);
+    // Every slot row carries its one event's status; an event covering no slot has none to choose.
+    const event = eventRows.at(0)?.sportEvent;
+    const holding = event === undefined ? [] : chooseTierSetSlots(ordered, event);
+    const tierSetSlot = event === undefined ? undefined : chooseTierSetSlot(ordered, event);
+    const holdingPlayers = choosePlayerSetSlots(ordered);
+    return { id, slots: ordered.map((slot) => ({
+      row: slot.row,
+      seasonSlot: slot.seasonSlot,
+      pickSet: {
+        id: slot.row.id,
+        sportEventId: slot.row.sportEventId,
+        seasonSlotId: slot.seasonSlot.id,
+        slotDefinitionId: slot.seasonSlot.slotDefinitionId,
+        holdsTierSet: holding.includes(slot),
+        isTierSetSlot: slot === tierSetSlot,
+        holdsPlayerSet: holdingPlayers.includes(slot),
+        pricing: toSlotPricing(slot.row),
+      },
+    })) };
+  });
 }
 
 /** The values a slot's set was priced with; the database check sets all six columns together. */
-function toSlotPricing(row: TierSlotRow): SlotPricing | null {
+function toSlotPricing(row: PickSetSlotRow): SlotPricing | null {
   const { platformPricingProfileId, salaryCap, pricingUnit, topSharePercent, floorSharePercent, steepness } = row;
   if (platformPricingProfileId === null) return null;
   if (salaryCap === null || pricingUnit === null || topSharePercent === null || floorSharePercent === null || steepness === null) {
@@ -2429,6 +2452,13 @@ function toSlotPricing(row: TierSlotRow): SlotPricing | null {
   };
 }
 
+/** Slots read per event, by event, for each id asked about (empty where none). */
+function slotsByEventId<Slot>(sportEventIds: readonly string[], events: ReadonlyArray<{ id: string; slots: Slot[] }>): Map<string, Slot[]> {
+  const slotsByEvent = new Map(sportEventIds.map((id): [string, Slot[]] => [id, []]));
+  for (const { id, slots } of events) slotsByEvent.set(id, slots);
+  return slotsByEvent;
+}
+
 export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRepository {
   constructor(private readonly prisma: Db) {}
 
@@ -2441,20 +2471,33 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
         where: { sportEventId: { in: [...missing] } },
         select: TIER_SLOT_SELECT,
       });
-      return missing.map((id) => {
-        const eventRows = rows.filter((row) => row.sportEventId === id);
-        const ordered = inPlayOrder(eventRows);
-        // Every slot row carries its one event's status; an event covering no slot has none to choose.
-        const event = eventRows.at(0)?.sportEvent;
-        const holding = event === undefined ? [] : chooseTierSetSlots(ordered, event);
-        const tierSetSlot = event === undefined ? undefined : chooseTierSetSlot(ordered, event);
-        const holdingPlayers = choosePlayerSetSlots(ordered);
-        return { id, slots: ordered.map((slot) => toTierSlot(slot.row, slot.seasonSlot, { holdsTierSet: holding.includes(slot), isTierSetSlot: slot === tierSetSlot, holdsPlayerSet: holdingPlayers.includes(slot) })) };
-      });
+      return pickSetSlotsOf(missing, rows).map(({ id, slots }) => ({ id, slots: slots.map(({ row, seasonSlot, pickSet }): SportEventTierSlot => ({
+        ...pickSet,
+        seasonSlotStatus: seasonSlot.status,
+        locksAt: seasonSlot.locksAt,
+        tierLayout: row.platformTierProfile === null ? null : slotTierLayoutOf(toPlatformTierProfile(row.platformTierProfile), row.tierSize, row.tierSpread),
+      })) }));
     });
-    const slotsByEvent = new Map(sportEventIds.map((id): [string, SportEventTierSlot[]] => [id, []]));
-    for (const { id, slots } of events) slotsByEvent.set(id, slots);
-    return slotsByEvent;
+    return slotsByEventId(sportEventIds, events);
+  }
+
+  async findPickSetSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetSlot[]>> {
+    if (sportEventIds.length === 0) return new Map();
+    // Read once per request, as the tier slots are: a contest's cap, tiers and prices each choose from them.
+    const events = await memoizedReadMany(this.prisma, ReadMemoKey.sportEventPickSetSlots, sportEventIds, async (missing) => {
+      const rows = await this.prisma.sportEventSlot.findMany({
+        where: { sportEventId: { in: [...missing] } },
+        select: PICK_SET_SLOT_SELECT,
+      });
+      return pickSetSlotsOf(missing, rows).map(({ id, slots }) => ({ id, slots: slots.map(({ pickSet }) => pickSet) }));
+    });
+    return slotsByEventId(sportEventIds, events);
+  }
+
+  async findSlotId(sportEventId: string, seasonSlotId: string): Promise<string | null> {
+    // A Season slot belongs to at most one event slot (its unique key), so there is one row or none.
+    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: { id: true } });
+    return slot?.id ?? null;
   }
 
   async findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotTier[]> {

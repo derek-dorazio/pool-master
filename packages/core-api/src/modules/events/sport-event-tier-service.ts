@@ -68,6 +68,7 @@ import {
   type SportEventParticipantStatus,
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
+  type SportEventPickSetSlot,
   type SportEventTierSlot,
   type StandingAdminOverride,
   type PlatformPricingProfile,
@@ -215,17 +216,6 @@ export interface SlotSetChoice { seasonSlotId: string; setKind?: TierSetKind }
 /** The set a contest picks from by what it covers (`contestSetChoice`): `contestTierSetSlot`'s or `contestPlayerSetSlot`'s slot. */
 export interface ContestSetChoice { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind }
 
-/** Which of an event's sets a read takes. */
-export type TierSetChoice = SlotSetChoice | ContestSetChoice;
-
-/**
- * The kind of set `choice` reads (#2030): the kind a contest picks from, or the kind a slot route
- * asks for (#2054), the team (FIELD) set when it names none.
- */
-function setKindOf(choice: TierSetChoice): TierSetKind {
-  return choice.setKind ?? TierSetKind.FIELD;
-}
-
 /** A whole-Season tiered or budget contest as its pool is checked (#3075): its event, what it covers, its type. */
 export interface SeasonPoolRequest {
   sportEventId: string;
@@ -248,11 +238,11 @@ export type SeasonPoolValue = SeasonPool;
  * one answer contest creation and the offerings both read.
  */
 export async function seasonPoolValues<Request extends SeasonPoolRequest>(
-  reads: { tiers: Pick<SportEventSlotTierRepository, 'findTierSlots'>; valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonPoolSets'> },
+  reads: { tiers: Pick<SportEventSlotTierRepository, 'findPickSetSlots'>; valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonPoolSets'> },
   requests: readonly Request[],
 ): Promise<Array<SeasonPoolValue & { request: Request }>> {
   if (requests.length === 0) return [];
-  const slotsByEvent = await reads.tiers.findTierSlots([...new Set(requests.map((request) => request.sportEventId))]);
+  const slotsByEvent = await reads.tiers.findPickSetSlots([...new Set(requests.map((request) => request.sportEventId))]);
   const chosen = requests.map((request) => ({ request, slot: contestTierSetSlot(slotsByEvent.get(request.sportEventId) ?? [], request.coveredSlotDefinitionIds) }));
   const sets = await reads.valuations.findSeasonPoolSets([...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))]);
   return chosen.map(({ request, slot }) => {
@@ -307,15 +297,18 @@ export class SportEventTierService {
   }
 
   /**
-   * Each event's slot `choice` names (#2044), with what its set was tiered and priced with: which
-   * slot a contest's picks are valued in. An event with no such slot is left out. A fixed number
-   * of reads however many events.
-   * Don't use for: a budget's cap (`salaryCaps`), or the slots holding any set (`holdingSlots`).
+   * Each event's slot whose set a contest picks from (#2044), as `choice` names it, with what the
+   * set was priced with. An event with no such slot is left out. A fixed number of reads however
+   * many events.
+   * Don't use for: a budget's cap (`salaryCaps`), the slots holding any set (`holdingSlots`), or a
+   * slot route's Season slot (`requirePlayedInSlot`).
    */
-  async tierSetSlots(sportEventIds: readonly string[], choice: TierSetChoice): Promise<Map<string, SportEventTierSlot>> {
-    const slotsByEvent = await this.deps.tiers.findTierSlots(sportEventIds);
-    return new Map([...slotsByEvent].flatMap(([sportEventId, slots]): Array<[string, SportEventTierSlot]> => {
-      const chosen = chosenSlot(sportEventId, slots, choice);
+  async tierSetSlots(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, SportEventPickSetSlot>> {
+    const slotsByEvent = await this.deps.tiers.findPickSetSlots(sportEventIds);
+    return new Map([...slotsByEvent].flatMap(([sportEventId, slots]): Array<[string, SportEventPickSetSlot]> => {
+      const chosen = choice.setKind === TierSetKind.PLAYER
+        ? contestPlayerSetSlot(slots, choice.coveredSlotDefinitionIds)
+        : contestTierSetSlot(slots, choice.coveredSlotDefinitionIds);
       return chosen === undefined ? [] : [[sportEventId, chosen]];
     }));
   }
@@ -353,29 +346,33 @@ export class SportEventTierService {
       slot.pricing === null ? [] : [[sportEventId, slot.pricing.salaryCap]]));
   }
 
-  /**
-   * The one event's slot `choice` names, or undefined when it covers none: a slot route's check
-   * that the event is played in the Season slot it names (404 SPORT_EVENT_SLOT_NOT_FOUND).
-   * Don't use for: several events (`tierSetSlots`).
-   */
-  async tierSetSlot(sportEventId: string, choice: TierSetChoice): Promise<SportEventTierSlot | undefined> {
+  /** The one event's slot whose set a contest picks from (`tierSetSlots`), or undefined when it covers none. */
+  private async contestSetSlot(sportEventId: string, choice: ContestSetChoice): Promise<SportEventPickSetSlot | undefined> {
     return (await this.tierSetSlots([sportEventId], choice)).get(sportEventId);
   }
 
-  /** The event's own tier-set slot (`tierSetSlotOf`), for a write or a setup preview that names no slot; undefined when it covers none. */
-  private async ownTierSetSlot(sportEventId: string): Promise<SportEventTierSlot | undefined> {
-    return tierSetSlotOf((await this.deps.tiers.findTierSlots([sportEventId])).get(sportEventId) ?? []);
+  /**
+   * The event slot of the Season slot a slot route names (#3988), asked of the database by the two
+   * ids. 404 SPORT_EVENT_SLOT_NOT_FOUND when the event is not played in it.
+   * Don't use for: a write to the slot's set, whose own check also refuses a slot that is locked or
+   * holds no set (`requireEditableSet`).
+   */
+  async requirePlayedInSlot(sportEventId: string, seasonSlotId: string): Promise<string> {
+    const slotId = await this.deps.tiers.findSlotId(sportEventId, seasonSlotId);
+    if (slotId === null) throw notPlayedInSlot(sportEventId, seasonSlotId);
+    return slotId;
   }
 
   /**
    * The tier definitions of the set `choice` names, in tier order, for the root admin's tier list
-   * routes; none when the event covers no slot.
+   * routes. 404 SPORT_EVENT_SLOT_NOT_FOUND for a Season slot the event is not played in.
    * Don't use for: counting tiers (`countTiersOfSet`), checking that the event is played in the
-   * slot (`tierSetSlot`), or who is placed in the tiers (`getEffectiveTiersForSportEvents`).
+   * slot (`requirePlayedInSlot`), or who is placed in the tiers (`getEffectiveTiersForSportEvents`).
    */
   async listTiers(sportEventId: string, choice: SlotSetChoice): Promise<SetTier[]> {
-    const slot = await this.tierSetSlot(sportEventId, choice);
-    return slot === undefined ? [] : setTiers(slot, await this.deps.tiers.findBySlot(slot.id, setKindOf(choice)));
+    const { seasonSlotId, setKind = TierSetKind.FIELD } = choice;
+    const slotId = await this.requirePlayedInSlot(sportEventId, seasonSlotId);
+    return setTiers({ sportEventId, seasonSlotId }, await this.deps.tiers.findBySlot(slotId, setKind));
   }
 
   /**
@@ -385,7 +382,7 @@ export class SportEventTierService {
    * Don't use for: the tiers themselves (`listTiers`), or how many are placed in each (`tierSizes`).
    */
   async countTiersOfSet(sportEventId: string, choice: ContestSetChoice): Promise<number> {
-    const slot = await this.tierSetSlot(sportEventId, choice);
+    const slot = await this.contestSetSlot(sportEventId, choice);
     if (slot === undefined) return 0;
     const counts = await this.deps.sportEvents.countTiers([slot.id], [choice.setKind]);
     return counts.get(choice.setKind)?.get(slot.id) ?? 0;
@@ -398,7 +395,7 @@ export class SportEventTierService {
    * them (`tierCounts`), however many slots; the tiers read is the one a contest's reply makes too,
    * remembered for the request. A slot with no tiers has an empty list; an empty tier counts 0.
    */
-  async tierSizesOfSlots(slots: readonly SportEventTierSlot[], setKind: TierSetKind, tierCounts?: ReadonlyMap<string, number>): Promise<Map<string, number[]>> {
+  async tierSizesOfSlots(slots: ReadonlyArray<Pick<SportEventTierSlot, 'id'>>, setKind: TierSetKind, tierCounts?: ReadonlyMap<string, number>): Promise<Map<string, number[]>> {
     const slotIds = slots.map((slot) => slot.id);
     const counted: ReadonlyMap<string, number> = tierCounts ?? await this.deps.tiers.findBySlots(slotIds, setKind)
       .then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length])));
@@ -438,7 +435,7 @@ export class SportEventTierService {
   /** Each event's tier sizes (`tierSizesOfSlots`) in the set `choice` names; an event covering no slot is left out. */
   async tierSizes(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, number[]>> {
     const slots = await this.tierSetSlots(sportEventIds, choice);
-    const sizes = await this.tierSizesOfSlots([...slots.values()], setKindOf(choice));
+    const sizes = await this.tierSizesOfSlots([...slots.values()], choice.setKind);
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, sizes.get(slot.id) ?? []]));
   }
 
@@ -489,7 +486,7 @@ export class SportEventTierService {
    * events' tiers (`getEffectiveTiersForSportEvents`), or the cap alone (`salaryCaps`).
    */
   async roomPickSet(sportEventId: string, field: readonly SportEventParticipant[], choice: ContestSetChoice): Promise<PickSet> {
-    return this.pickSetOf(await this.tierSetSlot(sportEventId, choice), choice.setKind, field);
+    return this.pickSetOf(await this.contestSetSlot(sportEventId, choice), choice.setKind, field);
   }
 
   /**
@@ -499,11 +496,12 @@ export class SportEventTierService {
    * Don't use for: a contest's room (`roomPickSet`), which picks from the first slot it covers.
    */
   async previewPickSet(sportEventId: string, field: readonly SportEventParticipant[]): Promise<PickSet> {
-    return this.pickSetOf(await this.ownTierSetSlot(sportEventId), TierSetKind.FIELD, field);
+    const slots = (await this.deps.tiers.findPickSetSlots([sportEventId])).get(sportEventId) ?? [];
+    return this.pickSetOf(tierSetSlotOf(slots), TierSetKind.FIELD, field);
   }
 
   /** The slot's set of `setKind` as a roster is picked from it: one read each of its tiers and its valuations. */
-  private async pickSetOf(slot: SportEventTierSlot | undefined, setKind: TierSetKind, field: readonly SportEventParticipant[]): Promise<PickSet> {
+  private async pickSetOf(slot: SportEventPickSetSlot | undefined, setKind: TierSetKind, field: readonly SportEventParticipant[]): Promise<PickSet> {
     if (slot === undefined) return { tiers: [], valuations: [], salaryCap: null };
     const [slotTiers, valuations] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, setKind),
@@ -543,8 +541,8 @@ export class SportEventTierService {
    * which show the field by name, or anything shown on a screen.
    */
   async getPickSheet(sportEventId: string, choice: ContestSetChoice): Promise<PickSheet> {
-    const slot = await this.tierSetSlot(sportEventId, choice);
-    const setKind = setKindOf(choice);
+    const slot = await this.contestSetSlot(sportEventId, choice);
+    const setKind = choice.setKind;
     const slotTiers = slot === undefined ? [] : await this.deps.tiers.findBySlot(slot.id, setKind);
     return {
       scope: { sportEventId, setKind, sportEventSlotId: slot?.id ?? null },
@@ -586,8 +584,8 @@ export class SportEventTierService {
     const slots = await this.tierSetSlots(sportEventIds, choice);
     const slotIds = [...slots.values()].map((slot) => slot.id);
     const [tiers, valuations, fieldRows] = await Promise.all([
-      this.deps.tiers.findBySlots(slotIds, setKindOf(choice)),
-      this.deps.valuations.findBySlots(slotIds, setKindOf(choice)),
+      this.deps.tiers.findBySlots(slotIds, choice.setKind),
+      this.deps.valuations.findBySlots(slotIds, choice.setKind),
       this.setRows(sportEventIds, choice.setKind),
     ]);
     const participantIdByEntry = new Map(fieldRows.map((entry) => [entry.id, entry.participantId]));
@@ -609,8 +607,8 @@ export class SportEventTierService {
     const slots = await this.tierSetSlots(sportEventIds, choice);
     const slotIds = [...slots.values()].map((slot) => slot.id);
     const [tiers, valuations] = await Promise.all([
-      this.deps.tiers.findBySlots(slotIds, setKindOf(choice)),
-      this.deps.valuations.findBySlots(slotIds, setKindOf(choice)),
+      this.deps.tiers.findBySlots(slotIds, choice.setKind),
+      this.deps.valuations.findBySlots(slotIds, choice.setKind),
     ]);
     const tierNumberById = new Map(tiers.map((tier) => [tier.id, tier.tierNumber]));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, {
@@ -1188,7 +1186,7 @@ export class SportEventTierService {
   }
 
   /**
-   * The event and the slot whose set a write changes (#2044, `tierSetSlot`): the one played in
+   * The event and the slot whose set a write changes (#2044): the one played in
    * `seasonSlotId`, or its tier-set slot. 404 EVENT_NOT_FOUND for an unknown event; 404
    * SPORT_EVENT_SLOT_NOT_FOUND for a Season slot it is not played in; 409 SPORT_EVENT_HAS_NO_SLOT
    * when it covers no slot; 409 SLOT_HOLDS_NO_TIER_SET for a slot no tiered or budget template
@@ -1229,7 +1227,10 @@ export class SportEventTierService {
     if (!event) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }
-    const slot = requireTierSetSlot(sportEventId, await (seasonSlotId === undefined ? this.ownTierSetSlot(sportEventId) : this.tierSetSlot(sportEventId, { seasonSlotId })));
+    const slots = (await this.deps.tiers.findTierSlots([sportEventId])).get(sportEventId) ?? [];
+    const named = seasonSlotId === undefined ? tierSetSlotOf(slots) : slots.find((candidate) => candidate.seasonSlotId === seasonSlotId);
+    if (named === undefined && seasonSlotId !== undefined) throw notPlayedInSlot(sportEventId, seasonSlotId);
+    const slot = requireTierSetSlot(sportEventId, named);
     if (!slot.holdsTierSet) {
       throw new SportEventError(
         `No tiered or budget template of sport event ${sportEventId}'s league lists Season slot ${slot.seasonSlotId}, so it holds no tier set.`,
@@ -1403,24 +1404,11 @@ function tierGroups(
 }
 
 /** A slot's tiers, with the event and the Season slot the set is of. */
-function setTiers(slot: SportEventTierSlot, tiers: readonly SportEventSlotTier[]): SetTier[] {
+function setTiers(slot: Pick<SportEventTierSlot, 'sportEventId' | 'seasonSlotId'>, tiers: readonly SportEventSlotTier[]): SetTier[] {
   return tiers.map((tier) => ({ ...tier, sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId }));
 }
 
-/**
- * The slot `choice` names among an event's slots in play order (#2044): the one played in its Season
- * slot (404 SPORT_EVENT_SLOT_NOT_FOUND when the event is not), or the one a contest picks from
- * (`contestTierSetSlot`, `contestPlayerSetSlot`).
- */
-function chosenSlot(sportEventId: string, slots: readonly SportEventTierSlot[], choice: TierSetChoice): SportEventTierSlot | undefined {
-  if ('coveredSlotDefinitionIds' in choice) {
-    return choice.setKind === TierSetKind.PLAYER
-      ? contestPlayerSetSlot(slots, choice.coveredSlotDefinitionIds)
-      : contestTierSetSlot(slots, choice.coveredSlotDefinitionIds);
-  }
-  const slot = slots.find((candidate) => candidate.seasonSlotId === choice.seasonSlotId);
-  if (slot === undefined) {
-    throw new SportEventError(`Sport event ${sportEventId} is not played in Season slot ${choice.seasonSlotId}.`, 'SPORT_EVENT_SLOT_NOT_FOUND', 404);
-  }
-  return slot;
+/** 404 SPORT_EVENT_SLOT_NOT_FOUND: the event is not played in the Season slot named. */
+function notPlayedInSlot(sportEventId: string, seasonSlotId: string): SportEventError {
+  return new SportEventError(`Sport event ${sportEventId} is not played in Season slot ${seasonSlotId}.`, 'SPORT_EVENT_SLOT_NOT_FOUND', 404);
 }
