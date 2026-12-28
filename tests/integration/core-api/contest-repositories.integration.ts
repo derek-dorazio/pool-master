@@ -1193,9 +1193,10 @@ describe('ContestConfigurationRepository', () => {
     await expect(repository.findScoringSetupByContest(contest.id)).resolves.toEqual({ contestId: contest.id, rules, coverageMode: whole.coverageMode, scoring: TEST_SCORING, tiebreaker });
     await expect(repository.findTiebreakerByContest(contest.id)).resolves.toEqual(tiebreaker);
     await expect(repository.findEntryLimitByContest(contest.id)).resolves.toEqual({ maxEntriesPerSquad: 3 });
+    await expect(repository.findSummarySettingsByContest(contest.id)).resolves.toEqual({ rules, scoring: TEST_SCORING, maxEntriesPerSquad: 3 });
   });
 
-  it('reads each part in one statement, joining the scoring settings for the scoring setup and the edit page alone', async () => {
+  it('reads each part in one statement, joining the scoring settings only for the scoring setup, an email\'s summary and the edit page', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'One statement', ContestStatus.DRAFT);
     await withFixtureConfiguration(getPrisma(), contest);
@@ -1206,6 +1207,7 @@ describe('ContestConfigurationRepository', () => {
       tiebreaker: () => repository.findTiebreakerByContest(contest.id),
       entryLimit: () => repository.findEntryLimitByContest(contest.id),
       scoringSetup: () => repository.findScoringSetupByContest(contest.id),
+      summary: () => repository.findSummarySettingsByContest(contest.id),
       forEdit: () => repository.findForEditByContest(contest.id),
     };
 
@@ -1222,6 +1224,7 @@ describe('ContestConfigurationRepository', () => {
       tiebreaker: { statements: 1, finishPoints: false, ruleSettings: false },
       entryLimit: { statements: 1, finishPoints: false, ruleSettings: false },
       scoringSetup: { statements: 1, finishPoints: true, ruleSettings: true },
+      summary: { statements: 1, finishPoints: true, ruleSettings: true },
       forEdit: { statements: 1, finishPoints: true, ruleSettings: true },
     });
   });

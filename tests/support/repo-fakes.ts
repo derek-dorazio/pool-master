@@ -807,6 +807,10 @@ export function configurationPartsOf(
       const configuration = await whole(contestId);
       return configuration === null ? null : { maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };
     },
+    findSummarySettingsByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : { rules: configuration.rules, scoring: configuration.scoring, maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };
+    },
     findEntryLimitsByContests: async (contestIds) => new Map((await eachOf(contestIds)).map(({ contestId, maxEntriesPerSquad }) => [contestId, { maxEntriesPerSquad: maxEntriesPerSquad ?? null }])),
   };
 }

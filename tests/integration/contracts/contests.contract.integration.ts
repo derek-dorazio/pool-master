@@ -548,6 +548,21 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestConfigurationRepository.findSummarySettingsByContest', () => {
+      it('answers the contest\'s rules, scoring and entry limit, no limit as null, and null for a contest with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+        const whole = expectDefined(await w.configurations.findForEditByContest(configured));
+
+        expect(await w.configurations.findSummarySettingsByContest(configured)).toEqual({ rules: whole.rules, scoring: whole.scoring, maxEntriesPerSquad: null });
+        expect(await w.configurations.findSummarySettingsByContest(bare)).toEqual(null);
+      });
+    });
+
     describe('ContestConfigurationRepository.findTiebreakerByContest', () => {
       it('answers null for a contest whose configuration has no tiebreaker, and for one with no configuration', async () => {
         const w = world();

@@ -17,6 +17,7 @@ import type {
   ContestPickSetup,
   ContestRules,
   ContestScoringSetup,
+  ContestSummarySettings,
   ContestTiebreaker,
   ContestTemplateSlot,
   MatchFormat,
@@ -110,6 +111,19 @@ export class PrismaContestConfigurationRepository
       select: { contestId: true, maxEntriesPerSquad: true },
     });
     return new Map(rows.map(({ contestId, maxEntriesPerSquad }) => [contestId, { maxEntriesPerSquad }]));
+  }
+
+  async findSummarySettingsByContest(contestId: string): Promise<ContestSummarySettings | null> {
+    const row = await this.prisma.contestConfiguration.findUnique({
+      where: { contestId },
+      select: { maxEntriesPerSquad: true, ...RULES_SELECT, scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE } },
+      relationLoadStrategy: 'join',
+    });
+    return row === null ? null : {
+      rules: toContestRules(row.rulesConfiguration),
+      scoring: mapScoring(row.scoringConfiguration),
+      maxEntriesPerSquad: row.maxEntriesPerSquad,
+    };
   }
 
   async findForEditByContest(contestId: string): Promise<ContestConfiguration | null> {

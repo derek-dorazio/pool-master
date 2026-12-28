@@ -7,6 +7,7 @@ import type {
   ContestPickSetup,
   ContestRules,
   ContestScoringSetup,
+  ContestSummarySettings,
   ContestTiebreaker,
   ContestEntryPick,
   ContestEntryStatus,
@@ -59,11 +60,9 @@ export interface ContestConfigurationRepository {
   findPickSetupByContest(contestId: string): Promise<ContestPickSetup | null>;
   /**
    * What the contest's picks are scored and ranked by (`ContestScoringSetup`): for a board, a
-   * settlement, a game pick week that shows its score, and the rules sentence of an email, which
-   * words the scoring. The one read of a contest's scoring settings and place points besides the
-   * edit page's. Null when it has no configuration.
+   * settlement, and a game pick week that shows its score. Null when it has no configuration.
    * Don't use for: the rules alone (`findRulesByContest`), a roster pick (`findPickSetupByContest`),
-   * or an entry's tiebreaker guess (`findTiebreakerByContest`).
+   * an email's summary, which ranks nothing (`findSummarySettingsByContest`), or an entry's tiebreaker guess (`findTiebreakerByContest`).
    */
   findScoringSetupByContest(contestId: string): Promise<ContestScoringSetup | null>;
   /**
@@ -82,10 +81,11 @@ export interface ContestConfigurationRepository {
   findTiebreakerByContest(contestId: string): Promise<ContestTiebreaker | null>;
   /**
    * How many entries one team may have in the contest, null for no limit: for the check before an
-   * entry is made, and the sentence of an email. The answer itself is null when the contest has no
+   * entry is made. The answer itself is null when the contest has no
    * configuration.
    * Don't use for: how many entries the whole contest takes, which its league's plan and expansion
-   * decide (`ContestService.findEntryCaps`).
+   * decide (`ContestService.findEntryCaps`), or an email that words the limit beside the rules
+   * (`findSummarySettingsByContest`).
    */
   findEntryLimitByContest(contestId: string): Promise<ContestEntryLimit | null>;
   /**
@@ -95,11 +95,18 @@ export interface ContestConfigurationRepository {
    */
   findEntryLimitsByContests(contestIds: readonly string[]): Promise<Map<string, ContestEntryLimit>>;
   /**
+   * What an email's summary of the contest words, its rules with their scoring and its entries per
+   * member (`ContestSummarySettings`): for `summarizeContest`, in the opened, reminder and expanded
+   * emails. Null when the contest has no configuration.
+   * Don't use for: a rule or a check. The rules, scoring setup and entry limit have their own reads.
+   */
+  findSummarySettingsByContest(contestId: string): Promise<ContestSummarySettings | null>;
+  /**
    * The contest's whole configuration with its template id and coverage mode: for the
    * commissioner's edit page and a check or write of the contest's coverage, such as the starts
    * Change event lists (#3960). Null when there is none.
-   * Don't use for: reading a part. The rules, pick setup, scoring setup, tiebreaker and entry limit
-   * each have their own read above.
+   * Don't use for: reading a part. The rules, pick setup, scoring setup, tiebreaker, entry limit
+   * and an email's summary each have their own read above.
    */
   findForEditByContest(contestId: string): Promise<ContestConfiguration | null>;
   /**

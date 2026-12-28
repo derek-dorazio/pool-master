@@ -34,7 +34,7 @@ import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
-  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest' | 'findEntryLimitByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findSummarySettingsByContest'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The first event's sport league, for its name. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -76,10 +76,8 @@ export function shareSummaryReads(
 
 /** The contest's summary, or null when its configuration or events are gone. */
 export async function summarizeContest(deps: ContestSummaryDeps, contest: ContestWithDraw): Promise<ContestSummary | null> {
-  const [setup, entryLimit, found] = await Promise.all([
-    // The rules sentence words the scoring too: what a pick is worth, or a finish's points.
-    deps.configurations.findScoringSetupByContest(contest.id),
-    deps.configurations.findEntryLimitByContest(contest.id),
+  const [settings, found] = await Promise.all([
+    deps.configurations.findSummarySettingsByContest(contest.id),
     deps.sportEvents.findByIds(contest.sportEventIds),
   ]);
   const byId = new Map(found.map((sportEvent) => [sportEvent.id, sportEvent]));
@@ -87,8 +85,8 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     .map((id) => byId.get(id))
     .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
   const first = sportEvents.at(0);
-  if (!first || setup === null || entryLimit === null) return null;
-  const { rules, scoring } = setup;
+  if (!first || settings === null) return null;
+  const { rules, scoring, maxEntriesPerSquad } = settings;
 
   const [closesAt, sportLeague] = await Promise.all([
     contestClosesAt(deps, contest, rules, first),
@@ -109,7 +107,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
     rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
-    entriesPerMember: (locale) => formatEntriesPerTeamSentence(entryLimit.maxEntriesPerSquad, locale),
+    entriesPerMember: (locale) => formatEntriesPerTeamSentence(maxEntriesPerSquad, locale),
     closesAt,
   };
 }

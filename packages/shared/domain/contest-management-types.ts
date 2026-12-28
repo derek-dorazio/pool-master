@@ -206,6 +206,13 @@ export type ContestPickSetup = Pick<ContestConfiguration, 'rules' | 'coverageMod
 export type ContestScoringSetup = Pick<ContestConfiguration, 'contestId' | 'rules' | 'coverageMode' | 'scoring' | 'tiebreaker'>;
 
 /**
+ * What an email's summary of a contest words (#3987): its rules, with the scoring the rules
+ * sentence tells, and its entries per member.
+ * Don't use for: ranking or settling (`ContestScoringSetup`), or the check before an entry is made.
+ */
+export type ContestSummarySettings = Pick<Required<ContestConfiguration>, 'rules' | 'scoring' | 'maxEntriesPerSquad'>;
+
+/**
  * A contest's or template's tiebreaker (#368, #2018): what an entry guesses, and the lowest and
  * highest guess taken. Entries tied on score in a slot are ordered by the guess closest to the
  * actual value. The range is the league's, seeded on its templates.

@@ -253,8 +253,7 @@ export class EntryReminders {
       ...this.deps,
       configurations: {
         findPickSetupByContest: (contestId) => this.deps.configurations.findPickSetupByContest(contestId),
-        findScoringSetupByContest: readOncePerKey((contestId) => this.deps.configurations.findScoringSetupByContest(contestId)),
-        findEntryLimitByContest: readOncePerKey((contestId) => this.deps.configurations.findEntryLimitByContest(contestId)),
+        findSummarySettingsByContest: readOncePerKey((contestId) => this.deps.configurations.findSummarySettingsByContest(contestId)),
       },
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
       matches: readEventMatchesOnce(this.deps.matches),

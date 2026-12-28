@@ -123,13 +123,9 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           reads.push(`rules:${contestId}`);
           return world.configurationRepo().findPickSetupByContest(contestId);
         },
-        findScoringSetupByContest: async (contestId) => {
-          reads.push(`scoring:${contestId}`);
-          return world.configurationRepo().findScoringSetupByContest(contestId);
-        },
-        findEntryLimitByContest: async (contestId) => {
-          reads.push(`entryLimit:${contestId}`);
-          return world.configurationRepo().findEntryLimitByContest(contestId);
+        findSummarySettingsByContest: async (contestId) => {
+          reads.push(`summary:${contestId}`);
+          return world.configurationRepo().findSummarySettingsByContest(contestId);
         },
       },
       matches: {
@@ -700,7 +696,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(outbox.rows).toHaveLength(3);
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.CONTEST_ENTRY_REMINDERS).map((row) => row.payload))
       .toEqual(contests.map((contest) => ({ contestId: contest.id })));
-    expect([...reads].sort()).toEqual(contests.flatMap((contest) => [`events:${tournament.id}`, `rules:${contest.id}`, `scoring:${contest.id}`, `entryLimit:${contest.id}`, 'sportLeague:NCAA']).sort());
+    expect([...reads].sort()).toEqual(contests.flatMap((contest) => [`events:${tournament.id}`, `rules:${contest.id}`, `summary:${contest.id}`, 'sportLeague:NCAA']).sort());
   });
 
   it('checks each contest once, then reads nothing until its next reminder time, which it stores on the contest (#1170)', async () => {
