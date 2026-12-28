@@ -127,7 +127,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { hasSeasonSlotStarted, NOT_OVER_SEASON_SLOT_STATUSES, NOT_OVER_SPORT_EVENT_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
-import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
+import { forgettingReads, fromWiderRead, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
@@ -628,7 +628,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findRowById(id: string): Promise<SportEventRow | null> {
-    return memoizedRead(this.prisma, `${ReadMemoKey.sportEventRow}${id}`, () => this.prisma.sportEvent.findUnique({ where: { id }, select: SPORT_EVENT_ROW_SELECT }));
+    // An event read with its slots carries its own row.
+    const wider = [`${ReadMemoKey.sportEventPlay}${id}`, `${ReadMemoKey.sportEventMatchFormats}${id}`];
+    const read = () => memoizedRead(this.prisma, `${ReadMemoKey.sportEventRow}${id}`, () => this.prisma.sportEvent.findUnique({ where: { id }, select: SPORT_EVENT_ROW_SELECT }));
+    return fromWiderRead<SportEventWithMatchFormats | null, SportEventRow | null>(this.prisma, wider, read);
   }
 
   async findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]> {
@@ -637,18 +640,19 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findScoringFamily(id: string): Promise<SportEventScoringFamily | null> {
-    return memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${id}`, async () => {
+    return fromWiderRead<SportEventPlay | null, SportEventScoringFamily | null>(this.prisma, [`${ReadMemoKey.sportEventPlay}${id}`], () => memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${id}`, async () => {
       const row = await this.prisma.sportEvent.findUnique({
         relationLoadStrategy: 'join',
         where: { id },
         select: { id: true, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT } } } } },
       });
       return row === null ? null : { id: row.id, sport: sportOfEvent(row), scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily };
-    });
+    }));
   }
 
   async findWithMatchFormats(id: string): Promise<SportEventWithMatchFormats | null> {
-    return (await this.findAllWithMatchFormats([id])).at(0) ?? null;
+    const read = async () => (await this.findAllWithMatchFormats([id])).at(0) ?? null;
+    return fromWiderRead<SportEventPlay | null, SportEventWithMatchFormats | null>(this.prisma, [`${ReadMemoKey.sportEventPlay}${id}`], read);
   }
 
   async findAllWithMatchFormats(ids: readonly string[]): Promise<SportEventWithMatchFormats[]> {
@@ -1360,13 +1364,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null> {
     // Whether it covers a test slot, with its league's sync rows, which the event takes as
     // `eventSyncRowsOf` says. No slot `_count`, which groups the whole slot table and joins the
-    // groups back (#2253).
+    // groups back (#2253). Its league's row also says which family scores it, remembered for the
+    // result entry behind this read, which asks that next (`findScoringFamily`).
     const row = await this.prisma.sportEvent.findUnique({
       relationLoadStrategy: 'join',
       where: { id: sportEventId },
-      select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
+      select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: { scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } } } }, _count: NAMED_AT_OUR_KEYS_COUNT },
     });
     if (row === null) return null;
+    await memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${sportEventId}`, () => Promise.resolve({ id: sportEventId, sport: sportOfEvent(row), scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily }));
     return handEntryStateOfRow(row);
   }
 

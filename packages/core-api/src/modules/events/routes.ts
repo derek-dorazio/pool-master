@@ -572,8 +572,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.patch('/:eventId/rounds/:roundNumber/golf-scores/:sportEventParticipantId', {
     ...write,
     queryCeiling: {
-      statements: 27,
-      why: 'One golfer\'s round writes the Game, the side result and the standing, with the override and its consequence, and answers the golfer\'s row as it then stands, once the event\'s lock is held and its championship year still takes a change (#4017): '
+      statements: 28,
+      why: 'One golfer\'s round writes the Game, the side result and the standing, with the override and its consequence, asks how the event is fed apart from what its slots\' statuses follow (#3981), and answers the golfer\'s row as it then stands, once the event\'s lock is held and its championship year still takes a change (#4017): '
         + 'a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a correction of a finished round.',
     },
     schema: {

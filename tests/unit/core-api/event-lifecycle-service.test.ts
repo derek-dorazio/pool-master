@@ -282,8 +282,8 @@ describe('EventLifecycleService release guard (#431)', () => {
     const service = lifecycleService(contestDeps(), repo, fakeLogger());
 
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });
-    // The one read is of the event as the move left it.
-    expect(findById).toHaveBeenCalledTimes(1);
+    // What the move wrote says where it left the event.
+    expect(findById).not.toHaveBeenCalled();
 
     const moveStatus = jest.spyOn(repo, 'moveStatus');
     const result = await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null }, held });

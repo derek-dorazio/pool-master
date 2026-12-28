@@ -47,6 +47,11 @@ class ReadMemo {
     return Promise.all(keys.map((key) => this.reads.get(key) as Promise<T | null>));
   }
 
+  /** The read held under the first of `keys` that is held, or undefined. */
+  held(keys: readonly string[]): Promise<unknown> | undefined {
+    return keys.map((key) => this.reads.get(key)).find((read) => read !== undefined);
+  }
+
   /** What the memo holds now, for `restore` to put back. */
   snapshot(): Map<string, Promise<unknown>> {
     return new Map(this.reads);
@@ -109,6 +114,20 @@ export function memoizedRead<T>(
     return load();
   }
   return memo.read(key, load);
+}
+
+/**
+ * A read answered from a wider one of the same row the request already holds, else by `load`:
+ * `widerKeys` name reads whose answer has every field this one's does (`Wider extends T`), so
+ * asking a second, narrower question of a row already read costs no statement.
+ */
+export function fromWiderRead<Wider extends T, T>(
+  client: RepositoryClient | RepositoryTransactionClient,
+  widerKeys: readonly string[],
+  load: () => Promise<T>,
+): Promise<T> {
+  const memo = isRootClient(client) ? scope.getStore() : undefined;
+  return (memo?.held(widerKeys) as Promise<Wider> | undefined) ?? load();
 }
 
 /**

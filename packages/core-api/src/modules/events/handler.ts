@@ -337,7 +337,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: ReplaceSportEventTiersRequest }>,
     ): Promise<SportEventTierListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.replaceTiers({ sportEventId: eventId, seasonSlotId, tiers: request.body.tiers, admin: { userId: rootAdminUserId(request) } });
       return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
     },
@@ -354,7 +353,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: AutoAssignSportEventTiersRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.autoAssignTiers({ sportEventId: eventId, seasonSlotId, ...request.body });
       return slotFieldResponse(eventId, seasonSlotId);
     },
@@ -363,7 +361,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: ReplaceSportEventTierAssignmentsRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.replaceTierAssignments({ sportEventId: eventId, seasonSlotId, assignments: request.body.assignments, admin: { userId: rootAdminUserId(request), note: request.body.note } });
       return slotFieldResponse(eventId, seasonSlotId);
     },
@@ -372,7 +369,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Body: AutoAssignSportEventPricesRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
       await tiers.autoAssignPrices({ sportEventId: eventId, seasonSlotId, pricing: request.body });
       return slotFieldResponse(eventId, seasonSlotId);
     },

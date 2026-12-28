@@ -234,8 +234,7 @@ export class EventLifecycleService {
       ...(isRelease && input.release && { release: { releasedAt: now, autoReleaseCheck: input.release.autoReleaseCheck } }),
       ...(jobs.length > 0 && { jobs }),
     })).at(0);
-    const updated = moved === undefined ? null : await this.sportEvents.findRowById(moved);
-    if (!updated) {
+    if (moved === undefined) {
       const current = await this.sportEvents.findRowById(input.sportEventId);
       if (!current) {
         // Deleted between this change's read and its write, as a root admin may delete a draft.
@@ -260,7 +259,7 @@ export class EventLifecycleService {
     followUps.queued();
 
     return {
-      sportEvent: updated,
+      sportEvent: { id: moved, status: input.toStatus },
       fromStatus,
       toStatus: input.toStatus,
     };
