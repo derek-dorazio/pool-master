@@ -634,7 +634,13 @@
     "findGameTargets": "epic #3975: #3999: SportEventRoundMatchGameRepository.findNamedAtProviderLeague",
     "ProviderDocumentSeasonTarget": "epic #3975: #3999: SeasonNamedAtProvider",
     "ProviderDocumentEventTarget": "epic #3975: #3999: SportEventOfLeague",
-    "ProviderDocumentGameTarget": "epic #3975: #3999: GameNamedAtProvider"
+    "ProviderDocumentGameTarget": "epic #3975: #3999: GameNamedAtProvider",
+    "ContestEntryDto": "epic #4085: #4084: ContestEntrySummaryDto (list rows) and ContestEntryDetailDto (by id)",
+    "ContestEntryDtoSchema": "epic #4085: #4084: ContestEntrySummaryDtoSchema and ContestEntryDetailDtoSchema",
+    "toContestEntryDto": "epic #4085: #4084: toContestEntrySummary and toContestEntryDetail",
+    "loadEntryDetailDtos": "epic #4085: #4084: the list reads ContestEntryRepository.findSummariesListedTo; one entry is ContestService.getEntryDetail",
+    "loadEntryDtoById": "epic #4085: #4084: ContestService.loadOwnEntryDetail",
+    "countByEntries": "epic #4085: #4084: an entry's pick count is on its Detail (getContestEntry)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1268,5 +1274,11 @@
   "findGameTargets": 0,
   "ProviderDocumentSeasonTarget": 0,
   "ProviderDocumentEventTarget": 0,
-  "ProviderDocumentGameTarget": 0
+  "ProviderDocumentGameTarget": 0,
+  "ContestEntryDto": 0,
+  "ContestEntryDtoSchema": 0,
+  "toContestEntryDto": 0,
+  "loadEntryDetailDtos": 0,
+  "loadEntryDtoById": 0,
+  "countByEntries": 0
 }

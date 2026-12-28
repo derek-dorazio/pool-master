@@ -10,6 +10,7 @@ import type {
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
   ContestEntryRepository,
+  ContestEntrySummaryRow,
   ContestEntryTotals,
   ContestEntryWithSquad,
   EntryOfSquad,
@@ -62,6 +63,18 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       orderBy: [{ entryNumber: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+  }
+
+  async findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]> {
+    const rows = await this.prisma.contestEntry.findMany({
+      where: {
+        contestId,
+        ...(viewerSquadId === null ? SUBMITTED_ENTRY_WHERE : { OR: [SUBMITTED_ENTRY_WHERE, { squadId: viewerSquadId }] }),
+      },
+      select: { id: true, name: true, squadId: true, squad: { select: { name: true } } },
+      orderBy: [{ entryNumber: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.map((row) => ({ id: row.id, name: row.name, squadId: row.squadId, squadName: row.squad.name }));
   }
 
   async findEntrants(contestId: string): Promise<EntryOfSquad[]> {

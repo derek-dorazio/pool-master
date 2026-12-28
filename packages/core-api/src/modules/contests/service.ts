@@ -103,9 +103,10 @@ import {
   PickWindowScope,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode } from '@poolmaster/contract';
-import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDto, type ContestEntryPlaceDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntrySummaryDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
-  toContestEntryDto,
+  toContestEntryDetail,
+  toContestEntrySummary,
   toContestLeaderboardResponse,
   type ContestEntryEventResultRow,
   type ContestEntryStandingRow,
@@ -680,29 +681,25 @@ export class ContestService {
   }
 
   /**
-   * The contest's entries, the requester's own squad's first. Another squad's entry is listed
-   * once it has been submitted for one of the contest's events: a draft shows only to its own
-   * squad (#1739). Each lists its picks: all of the requester's own squad's, and only the
-   * revealed events' picks of everyone else's.
-   * Don't use for: one entry's page. Use `getEntryDetail`.
+   * Who has entered the contest, for its page before the leaderboard shows: the requester's own
+   * squad's entries first. Another squad's entry is listed once it has been submitted for one of
+   * the contest's slots: a draft shows only to its own squad (#1739).
+   * Returns: each entry's list row: its id and name and its team's id and name. No slots, no
+   * picks and no pick count; it reads no pick (#4084).
+   * Don't use for: one entry's status or picks. Use `getEntryDetail`. Standings are the leaderboards.
    */
   async listEntries(
     contestId: string,
     userId: string,
-  ): Promise<{ entries: ContestEntryDto[] }> {
+  ): Promise<{ entries: ContestEntrySummaryDto[] }> {
     const context = await this.getEntryContext(contestId, userId, 'read');
     const squadId = context.squadMembership?.squadId ?? null;
-    const revealedEventIds = await this.findRevealedEventIds(context.contest);
-    const entries = await this.loadEntryDetailDtos(context.contest, {
-      requesterSquadId: squadId,
-      revealedEventIds,
-    });
-
+    const rows = await this.deps.entries.findSummariesListedTo(contestId, squadId);
     return {
       entries: [
-        ...entries.filter((entry) => entry.squadId === squadId),
-        ...entries.filter((entry) => entry.squadId !== squadId),
-      ],
+        ...rows.filter((row) => row.squadId === squadId),
+        ...rows.filter((row) => row.squadId !== squadId),
+      ].map(toContestEntrySummary),
     };
   }
 
@@ -737,15 +734,10 @@ export class ContestService {
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
     const contestsById = new Map(contests.map((contest) => [contest.id, contest]));
     const enteredLive = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && rows.some((row) => row.contestId === contest.id));
-    const [pickCounts, places] = await Promise.all([
-      this.deps.picks.countByEntries(rows.map((row) => row.id)),
-      this.placesOfEntries(enteredLive, new Set(rows.map((row) => row.id))),
-    ]);
+    const places = await this.placesOfEntries(enteredLive, new Set(rows.map((row) => row.id)));
     const entries = rows.flatMap((row) => {
       const contest = contestsById.get(row.contestId);
-      return contest
-        ? [toContestEntryDto({ ...withContestSlotOrder(row, contest), picksCount: pickCounts.get(row.id) ?? 0 }, { name: row.squadName })]
-        : [];
+      return contest ? [withContestSlotOrder(row, contest)] : [];
     });
     return { contests: myEntriesByContest(contests, entries, places) };
   }
@@ -840,19 +832,19 @@ export class ContestService {
   }
 
   /**
-   * One entry with its lineup, for the page of that entry: all its picks for its own squad, only
-   * the revealed events' picks for anyone else. 404 when the entry is not in the contest.
+   * One entry whole, for the page of that entry and for each of the viewer's own entries on the
+   * contest page: all its picks for its own squad, only the revealed events' picks for anyone
+   * else (none before any is revealed). 404 when the entry is not in the contest.
+   * Returns: the entry's detail: its list row, slots, tiebreaker, pick count, lineup and spends.
    * Don't use for: a contest's entries together. Use `listEntries`.
    */
   async getEntryDetail(
     contestId: string,
     entryId: string,
     requesterUserId: string,
-  ): Promise<{ entry: ContestEntryDto }> {
+  ): Promise<{ entry: ContestEntryDetailDto }> {
     const context = await this.getEntryContext(contestId, requesterUserId, 'read');
     const requesterSquadId = context.squadMembership?.squadId ?? null;
-    const revealedEventIds = await this.findRevealedEventIds(context.contest);
-    const picksRevealed = revealedEventIds.size > 0;
 
     const found = await this.deps.entries.findByIdWithSquad(entryId);
     const row = found?.contestId === contestId ? found : null;
@@ -861,22 +853,16 @@ export class ContestService {
     }
 
     // pool-master-dxd.13 — non-owning squad members see an entry's picks only in the events
-    // whose picks are revealed (#713); owning squad members see all of their own picks
-    // regardless of contest status.
+    // whose picks are revealed (#713), so none before any is; owning squad members see all of
+    // their own picks regardless of contest status.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
     const picks = await this.deps.picks.findByEntriesWithParticipant([row.id]);
-    const visiblePicks = isOwner ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
+    const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest);
+    const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
 
-    const entry = toContestEntryDto(
-      {
-        ...withContestSlotOrder(row, context.contest),
-        picksCount: picks.length,
-      },
-      {
-        name: row.squadName,
-      },
-      // Another squad's entry lists no picks at all (rather than none) until an event is revealed.
-      isOwner || picksRevealed ? entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)) : null,
+    const entry = toContestEntryDetail(
+      { ...withContestSlotOrder(row, context.contest), picksCount: picks.length },
+      entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
     );
 
     return { entry };
@@ -1720,7 +1706,7 @@ export class ContestService {
   async createEntry(
     contestId: string,
     userId: string,
-  ): Promise<ContestEntryDto> {
+  ): Promise<ContestEntryDetailDto> {
     this.logger.debug({ contestId, userId }, 'contest entry create start');
     const context = await this.getEntryContext(contestId, userId, 'act');
     if (!(await this.areEntriesOpen(context.contest))) {
@@ -1777,7 +1763,7 @@ export class ContestService {
       this.logger.warn({ contestId, userId }, 'contest entry create locked by draw');
       throw entriesLockedError();
     }
-    const dto = await this.loadEntryDtoById(result.entry.id, context.contest);
+    const dto = await this.loadOwnEntryDetail(result.entry.id, context.contest);
     this.logger.info({
       contestId,
       userId,
@@ -1853,7 +1839,7 @@ export class ContestService {
     entryId: string,
     userId: string,
     updates: { name?: string; tiebreakerValue?: number | null },
-  ): Promise<ContestEntryDto> {
+  ): Promise<ContestEntryDetailDto> {
     this.logger.debug({
       contestId,
       entryId,
@@ -1918,7 +1904,7 @@ export class ContestService {
         'CONTEST_ENTRY_NAME_DUPLICATE',
       );
     });
-    const dto = await this.loadEntryDtoById(entryId, context.contest);
+    const dto = await this.loadOwnEntryDetail(entryId, context.contest);
     this.logger.info({ contestId, entryId, userId }, 'contest entry update completed');
     return dto;
   }
@@ -2228,46 +2214,12 @@ export class ContestService {
     return this.deps.entries.findByContestAndSquad(contestId, squadId);
   }
 
-  private async loadEntryDetailDtos(
-    contest: ContestWithCoverage,
-    options: { requesterSquadId: string | null; revealedEventIds: ReadonlySet<string> },
-  ): Promise<ContestEntryDto[]> {
-    const rows = (await this.deps.entries.findByContestWithSquad(contest.id)).filter((row) => (
-      row.squadId === options.requesterSquadId
-      || hasSubmittedAnySlot(row)
-    ));
-
-    const entryIds = rows.map((row) => row.id);
-    const [pickCountByEntry, picks] = await Promise.all([
-      this.deps.picks.countByEntries(entryIds),
-      this.deps.picks.findByEntriesWithParticipant(entryIds),
-    ]);
-
-    // Which picks each entry lists: all of the requester's own squad's (owners see their picks
-    // pre-reveal), and everyone else's in the events whose picks are revealed (#713).
-    const ownEntryIds = new Set(options.requesterSquadId
-      ? rows.filter((row) => row.squadId === options.requesterSquadId).map((row) => row.id)
-      : []);
-    const shownByEntry = new Map<string, ContestEntryPickWithParticipant[]>();
-    for (const pick of picks) {
-      if (!ownEntryIds.has(pick.entryId) && !options.revealedEventIds.has(pick.sportEventId)) continue;
-      shownByEntry.set(pick.entryId, [...(shownByEntry.get(pick.entryId) ?? []), pick]);
-    }
-    const values = await this.lineupValuesOf(contest, [...shownByEntry.values()].flat());
-
-    return rows.map((row) => toContestEntryDto(
-      {
-        ...withContestSlotOrder(row, contest),
-        picksCount: pickCountByEntry.get(row.id) ?? 0,
-      },
-      { name: row.squadName },
-      // Another squad's entry lists no picks at all (rather than none) until an event is revealed.
-      ownEntryIds.has(row.id) || options.revealedEventIds.size > 0 ? entryLineup(contest, shownByEntry.get(row.id) ?? [], values) : null,
-    ));
-  }
-
-  /** The entry as just written, in its contest's event order. */
-  private async loadEntryDtoById(entryId: string, contest: Pick<Contest, 'coveredSlots' | 'contestType'>): Promise<ContestEntryDto> {
+  /**
+   * The entry as its own squad just wrote it, whole: the answer of an entry write, with every
+   * pick it holds, since the writer owns it.
+   * Don't use for: a read by anyone else, who sees only revealed picks. Use `getEntryDetail`.
+   */
+  private async loadOwnEntryDetail(entryId: string, contest: ContestWithCoverage): Promise<ContestEntryDetailDto> {
     const row = await this.deps.entries.findByIdWithSquad(entryId);
     if (!row) {
       throw new ContestEntryOperationError(
@@ -2276,13 +2228,11 @@ export class ContestService {
       );
     }
 
-    const pickCounts = await this.deps.picks.countByEntries([row.id]);
-    return toContestEntryDto({
-      ...withContestSlotOrder(row, contest),
-      picksCount: pickCounts.get(row.id) ?? 0,
-    }, {
-      name: row.squadName,
-    });
+    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id]);
+    return toContestEntryDetail(
+      { ...withContestSlotOrder(row, contest), picksCount: picks.length },
+      entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
+    );
   }
 
   /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */
@@ -2579,9 +2529,12 @@ function contestTimesOf(windows: readonly EventWindow<SportEvent>[]): ContestTim
   return { locksAt: first?.window.startDate ?? null, startsAt: first?.startsAt ?? null };
 }
 
+/** One of the viewer's entries as the lists of their entries read it: its contest, name and status per slot, in the contest's slot order. */
+export type MyLeagueEntry = Pick<ContestEntry, 'id' | 'contestId' | 'name' | 'slots'>;
+
 /** The viewer's entries across a league's current contests, by contest (#3317). */
 export interface MyLeagueEntries {
-  contests: { contestId: string; entries: { entry: ContestEntryDto; place: ContestEntryPlaceDto | null }[]; bestPlace: ContestEntryPlaceDto | null }[];
+  contests: { contestId: string; entries: { entry: MyLeagueEntry; place: ContestEntryPlaceDto | null }[]; bestPlace: ContestEntryPlaceDto | null }[];
 }
 
 /**
@@ -2589,7 +2542,7 @@ export interface MyLeagueEntries {
  * contest's best place among them (#3317): the lowest position, the first in entry order where two
  * share it. A contest the viewer has no entry in is left out.
  */
-function myEntriesByContest(contests: readonly Pick<Contest, 'id'>[], entries: readonly ContestEntryDto[], places: readonly ContestEntryPlaceDto[]): MyLeagueEntries['contests'] {
+function myEntriesByContest(contests: readonly Pick<Contest, 'id'>[], entries: readonly MyLeagueEntry[], places: readonly ContestEntryPlaceDto[]): MyLeagueEntries['contests'] {
   const placeOf = new Map(places.map((place) => [place.entryId, place]));
   return contests.flatMap((contest) => {
     const mine = entries.filter((entry) => entry.contestId === contest.id).map((entry) => ({ entry, place: placeOf.get(entry.id) ?? null }));

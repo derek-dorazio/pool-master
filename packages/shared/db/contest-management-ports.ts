@@ -286,7 +286,7 @@ export interface ContestEntryPickRepository {
    * The entries' picks in every event, with their field rows, of both pick kinds: a Season-team
    * pick listed once, as its team's row in the first event of its contest whose field holds it.
    * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or
-   * counts (`countByEntries`, `countByEntriesInEvent`).
+   * one event's counts (`countByEntriesInEvent`).
    */
   findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]>;
   /**
@@ -302,12 +302,6 @@ export interface ContestEntryPickRepository {
    */
   findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
   /**
-   * Picks per entry across every event; an entry with none is absent from the map.
-   * Don't use for: the picks themselves (`findByEntriesWithParticipant`), or one event's counts, a
-   * room's (`countByEntriesInEvent`).
-   */
-  countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
-  /**
    * How many picks each entry holds in one event (#3973), Season-team picks counted where the
    * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
    * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
@@ -317,8 +311,7 @@ export interface ContestEntryPickRepository {
    * Cases:
    * - event-field: the entries' field-row picks in the event
    * - season-teams: the entries' Season-team picks whose team has a row in the event's field
-   * Don't use for: the picks themselves (findByEntriesInEvent), or counts across every
-   * event (countByEntries).
+   * Don't use for: the picks themselves (findByEntriesInEvent).
    */
   countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>>;
 }

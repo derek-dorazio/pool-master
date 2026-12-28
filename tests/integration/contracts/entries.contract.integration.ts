@@ -375,6 +375,45 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntryRepository.findSummariesListedTo', () => {
+      it('[with-squad] answers a viewer with a team the contest\'s submitted entries and that team\'s own drafts, by entry number, each with its team\'s name', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const mine = await w.squad(league, 'Mine');
+        const theirs = await w.squad(league, 'Theirs');
+        const [slot] = entrySlotIdsOf(contest);
+        const myDraft = await enter(w, contest, mine);
+        const theirSubmitted = await enter(w, contest, theirs);
+        const theirDraft = await enter(w, contest, theirs);
+        await w.submit(theirSubmitted, expectDefined(slot));
+        const { contest: other } = await w.contest(league);
+        const elsewhere = await enter(w, other, mine);
+        await w.submit(elsewhere, expectDefined(entrySlotIdsOf(other)[0]));
+
+        const rows = await w.entries.findSummariesListedTo(contest.id, mine);
+
+        expect(rows.map((row) => [row.id, row.squadId, row.squadName])).toEqual([[myDraft, mine, 'Mine'], [theirSubmitted, theirs, 'Theirs']]);
+        expect(ids(rows)).not.toContain(theirDraft);
+        expect(Object.keys(expectDefined(rows[0])).sort(byText)).toEqual(['id', 'name', 'squadId', 'squadName']);
+      });
+
+      it('[no-squad] answers a viewer with no team only the submitted entries, a draft of any team left out', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const draft = await enter(w, contest, squad);
+        const submitted = await enter(w, contest, squad);
+        await w.submit(submitted, expectDefined(entrySlotIdsOf(contest)[0]));
+
+        const rows = await w.entries.findSummariesListedTo(contest.id, null);
+
+        expect(ids(rows)).toEqual([submitted]);
+        expect(ids(rows)).not.toContain(draft);
+      });
+    });
+
     describe('ContestEntryRepository.findByContestsWithSquad', () => {
       it('answers the contests\' entries contest by contest in id order, each by entry number', async () => {
         const w = world();
@@ -805,6 +844,17 @@ describe('ContestEntryRepository entrant reads, however many entries a contest h
         ...await w.entries.findEntrants(contestId),
         ...await w.entries.findEntrantsOfSlot(slotId),
         ...await w.entries.findWithTiebreakerGuessOnSlot(slotId),
+      ],
+      rowsShown: (found) => found.length,
+    });
+  });
+
+  it('ContestEntryRepository.findSummariesListedTo sends the same statements for 2 entries as for 20, with and without a viewer\'s team', async () => {
+    await expectSameStatementCount({
+      seed: submittedEntries,
+      call: async ({ w, contestId }) => [
+        ...await w.entries.findSummariesListedTo(contestId, null),
+        ...await w.entries.findSummariesListedTo(contestId, randomUUID()),
       ],
       rowsShown: (found) => found.length,
     });
