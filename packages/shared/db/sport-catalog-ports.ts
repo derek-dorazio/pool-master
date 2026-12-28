@@ -211,7 +211,16 @@ export interface SportLeagueRepository {
    * (`findNames`), and the narrow reads its other callers need, and each use moves to one of them.
    */
   findById(id: string): Promise<SportLeague | null>;
-  /** The sports leagues with these ids that exist. */
+  /**
+   * The names of the sports leagues with these ids, by id, those that exist: what a page names a
+   * cup by.
+   * Don't use for: anything else of a sports league.
+   */
+  findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
+   * The sports leagues with these ids that exist, each with its sync providers.
+   * Don't use for: their names (`findNames`).
+   */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
    * In the platform's sport league order: the sport's display order, then the league's own

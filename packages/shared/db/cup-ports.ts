@@ -15,18 +15,23 @@ import type {
 export type CupKey = Pick<Cup, 'leagueId' | 'championshipYear' | 'sportLeagueId' | 'cupDefinitionId'>;
 
 /**
- * One of the league's contests in a cup's Season, as an open cup reads it: with what the counting
- * rule (`contestCountsInCup`) reads, since a Season's cups each count only some of its contests.
+ * One of the league's contests in a cup's Season as an open cup's places are worked out from it:
+ * what the counting rule (`contestCountsInCup`) reads, since a Season's cups each count only some of
+ * its contests, and when it went final.
  */
-export interface OpenCupContest extends CupCountingContest {
+export interface CountableCupContest extends CupCountingContest {
   id: string;
-  name: string;
   status: ContestStatus;
   contestType: ContestType;
-  /** When its first event starts. */
-  firstEventStartsAt: Date;
   /** When it went COMPLETED; null before. */
   completedAt: Date | null;
+}
+
+/** One of the league's contests in a cup's Season as the Cups page lists it. */
+export interface OpenCupContest extends CountableCupContest {
+  name: string;
+  /** When its first event starts. */
+  firstEventStartsAt: Date;
 }
 
 /** One of the league's contests, with the Season whose cups can count it. */
@@ -55,6 +60,8 @@ export interface CupSeasonSlot {
   status: SeasonSlotStatus;
   /** When its last Game ends, else its published window's end; null while neither is known. */
   endsAt: Date | null;
+  /** The calendar day it is played until ("2026-02-08"), when its end states that day alone; null when it states a time, or nothing. */
+  lastDay: string | null;
   /** The name of the event that plays it ("Tour Championship"), a week event's by its parts (#2314); null before one is made. */
   event: EventNameFields | null;
 }
@@ -140,10 +147,17 @@ export interface CupRepository {
   /**
    * The league's contests of the Seasons named, drafts left out, by first event start: every one,
    * which the service narrows to those a cup's definition counts. One read however many Seasons.
-   * Don't use for: one contest (`findLeagueContest`), or a crowned cup's contests
-   * (`CrownedCupReader`).
+   * Don't use for: places without the contests' list (`findCountableContestsOfSeasons`), one
+   * contest (`findLeagueContest`), or a crowned cup's contests (`CrownedCupReader`).
    */
   findContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<LeagueCupContest[]>;
+  /**
+   * What decides whether each of the league's contests of the Seasons named counts in a cup and when
+   * it went final, in no order: the same contests `findContestsOfSeasons` lists, so a page of many
+   * cups' places agrees with the Cups page. One read however many Seasons.
+   * Don't use for: the Cups page or a crowning, which name and date each contest (`findContestsOfSeasons`).
+   */
+  findCountableContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<Array<Pick<LeagueCupContest, 'championshipYear' | 'sportLeagueId'> & { contest: CountableCupContest }>>;
   /** Each squad's settled finish in the contests, from its best entry. */
   findFinishes(contestIds: readonly string[]): Promise<CupContestFinish[]>;
   /**

@@ -36,10 +36,10 @@ import {
   toSquadHistoryDto,
   toSquadYearDto,
 } from '../../../packages/core-api/src/mappers/history.mapper';
-import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
-import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/service';
+import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/championship-views';
+import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { buildCup, buildCupContest } from '../../factories';
-import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/history-views';
 
 function squad(id: string, name: string): Squad {
   return { id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, status: SquadStatus.ACTIVE, leagueId: 'league-1', createdBy: 'user-1', createdAt: new Date(0), updatedAt: new Date(0) };
@@ -193,6 +193,7 @@ describe('cup mappers', () => {
       isShown: true,
       isOver: true,
       expectedCrowningAt: null,
+      expectedCrowningDay: null,
       expectedCrowningEvent: null,
       isRecentlyCrowned: true,
       standings: [{ squadId: 'squad-eagles', pointsAfter: [100, 250], trophy: CupTrophy.CHAMPION, movement: 1 }],
@@ -226,10 +227,10 @@ describe('cup mappers', () => {
       crownedAt: null,
       isOver: false,
       isRecentlyCrowned: false,
-      expectedCrowning: { at: new Date('2026-08-24T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } },
+      expectedCrowning: { at: new Date('2026-08-24T23:00:00.000Z'), lastDay: '2026-08-24', event: { name: 'Tour Championship', weekName: null } },
     };
 
-    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
+    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningDay: '2026-08-24', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
   });
 
   it('names a listed cup by its kind, and a named cup by its proper part (#2036)', () => {

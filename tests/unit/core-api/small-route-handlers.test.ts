@@ -9,7 +9,8 @@ import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SelectionSt
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
-import { ChampionshipLeagueNotFoundError, ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
+import { ChampionshipLeagueNotFoundError } from '../../../packages/core-api/src/modules/championship/championship-views';
+import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import {
   ContestConfigTemplateNotFoundError,
@@ -43,7 +44,6 @@ const boom = new Error('database down');
 
 describe('championship handlers', () => {
   const service = (getYear: ChampionshipService['getYear']) => stubInstance(ChampionshipService, {
-    listYears: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getYear,
   });
   const calendar = new ChampionshipCalendarService({

@@ -133,21 +133,6 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.findByLeagueYear(league.id, 2026)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
-  it('reads the places of every finish a squad has in its league, and none of another squad\'s', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
-    const { league, squads, contest } = await seedLeague();
-    const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
-    const pga = await contest('PGA', { settledAt: new Date('2026-05-12T23:00:00.000Z') });
-    const finish = (contestId: string, squadId: string, place: number) => ({
-      leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2,
-    });
-    await repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2)]);
-    await repo.replaceContestFinishes(pga.id, [finish(pga.id, squads.eagles.id, 2)]);
-
-    await expect(repo.findSquadPlaces(league.id, squads.eagles.id, []).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
-    await expect(repo.findSquadPlaces(league.id, randomUUID(), [])).resolves.toEqual([]);
-  });
-
   it('counts each named contest\'s entries, leaving out one with none', async () => {
     const prisma = getPrisma();
     const repo = new PrismaChampionshipRepository(getAppPrisma());

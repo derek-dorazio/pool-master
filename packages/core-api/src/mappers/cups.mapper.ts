@@ -1,7 +1,7 @@
 import { cupWords } from '@poolmaster/shared/display-strings';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import type { CupDto, CupProjectionDto, CupSquadPointsDto, CupPlaceDto, CupStandingRowDto } from '@poolmaster/shared/dto';
-import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/service';
+import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/cup-views';
 
 /** The cup's full name in the source language: its Season, its sports league and its own name, "2026 PGA TOUR Season Cup". */
 export function cupName(cup: Pick<CupIdentityView, 'championshipYear' | 'sportLeagueName' | 'nameKind' | 'properName'>): string {
@@ -45,6 +45,7 @@ export function toCupDto(view: CupView): CupDto {
     isShown: view.isShown,
     isOver: view.isOver,
     expectedCrowningAt: view.expectedCrowning?.at.toISOString() ?? null,
+    expectedCrowningDay: view.expectedCrowning?.lastDay ?? null,
     expectedCrowningEvent: view.expectedCrowning?.event == null ? null : { name: view.expectedCrowning.event.name, weekName: view.expectedCrowning.event.weekName },
     isRecentlyCrowned: view.isRecentlyCrowned,
     standings: view.standings.map(toCupStandingRowDto),

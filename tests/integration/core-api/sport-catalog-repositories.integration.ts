@@ -317,6 +317,17 @@ describe('Sport and SportLeague repositories', () => {
     await expect(sportLeagues.findExistingIds([])).resolves.toEqual([]);
   });
 
+  it('names the sport leagues with the ids asked for by id, no other league, none for an unknown id or no ids', async () => {
+    const sport = await golfSport();
+    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const pga = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
+    const liv = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'LIV Golf', championshipYear: 2026 });
+    await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'Korn Ferry Tour', championshipYear: 2026 });
+
+    await expect(sportLeagues.findNames([pga.id, liv.id, randomUUID()])).resolves.toEqual(new Map([[pga.id, 'PGA Tour'], [liv.id, 'LIV Golf']]));
+    await expect(sportLeagues.findNames([])).resolves.toEqual(new Map());
+  });
+
   it('reads the active event-synced sport leagues, leaving out an unsynced league and an inactive synced one', async () => {
     const sport = await golfSport();
     const prisma = getPrisma();

@@ -290,7 +290,6 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findById: one(),
     findByIds: many(),
     findAllOfLeague: many(),
-    findActiveOfLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
@@ -414,6 +413,7 @@ export function fakeSportRepo(overrides: Partial<SportRepository> = {}): SportRe
 export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = {}): SportLeagueRepository {
   return {
     findById: one(),
+    findNames: jest.fn().mockResolvedValue(new Map()),
     findByIds: many(),
     findAll: many(),
     findEventSynced: many(),

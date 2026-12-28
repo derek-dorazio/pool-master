@@ -1,6 +1,6 @@
 import { slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
-import { type DisplayPreferences, formatDateDisplay } from '@/features/shared/ui';
+import { type DisplayPreferences, formatDateDisplay, formatDayDisplay } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
 import { buildLeagueChampionshipsPath, buildLeaguePointsRaceIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 
@@ -52,8 +52,10 @@ export function describeYearClose(calendar: ChampionshipCalendarResponse | undef
   if (!row || row.isClosed) return null;
   if (row.closesAfter.length) {
     const slots = row.closesAfter.map((slot) => {
-      const date = slot.endsAt ?? slot.startsAt;
-      return date === null ? slotLabel(slot) : displayString('page.championships.yearSlotDate', { slot: slotLabel(slot), date: formatDateDisplay(date, preferences) });
+      const at = slot.endsAt ?? slot.startsAt;
+      if (at === null) return slotLabel(slot);
+      const date = slot.lastDay === null ? formatDateDisplay(at, preferences) : formatDayDisplay(slot.lastDay, preferences);
+      return displayString('page.championships.yearSlotDate', { slot: slotLabel(slot), date });
     });
     return displayString('page.championships.yearClosesAfter', { year, slots: joinNames(slots) });
   }

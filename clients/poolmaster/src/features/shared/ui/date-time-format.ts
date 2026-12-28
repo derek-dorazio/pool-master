@@ -173,6 +173,11 @@ export function formatDateDisplay(
     : emptyLabel;
 }
 
+/** A calendar day the API states alone ("2026-02-08"), e.g. "2/8/2026": the same day in every member's zone. */
+export function formatDayDisplay(day: string, preferences: DisplayPreferences) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(preferences.locale, { timeZone: "UTC" });
+}
+
 /** The month and year `value` falls in, in the member's zone, e.g. "Apr 2026". */
 export function formatMonthYearDisplay(
   value: Date | string | null | undefined,
