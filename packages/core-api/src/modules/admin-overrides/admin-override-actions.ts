@@ -9,7 +9,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, EventSlotState, SportEventRepository, SportEventSyncState, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, EventSlotState, SportEventRepository, SubjectAdminOverride } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   AdminOverrideCloseReason,
@@ -37,6 +37,7 @@ import {
   type FeedFactSource,
   type ProviderCode,
   type QueuedResettle,
+  type SportEventSyncDetail,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -406,7 +407,7 @@ export interface AdminOverrideActionsDeps {
   /** A root admin's Sync now on the override's event: how a removed correction brings the feed's value back while the event can still be synced. */
   sync: Pick<IngestionService, 'syncSportEvent' | 'eventSyncCheckOf'>;
   /** The override's event: whether its syncs can run now, and the provider each reads. */
-  events: Pick<SportEventRepository, 'findSyncState'>;
+  events: Pick<SportEventRepository, 'findSyncDetail'>;
   /** The automatic Re-settle a change to a settled result is followed by (#3060): what it reaches, and when the one queued is due. */
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;
   now: Clock;
@@ -877,14 +878,14 @@ function offeredIn<Action extends AdminOverrideAction>(view: AdminOverrideView, 
  * override of one read that asks (#3284 slices 7+8): a row's values on one event share them.
  */
 class EventSyncChecks {
-  private readonly states = new Map<string, Promise<SportEventSyncState | null>>();
+  private readonly states = new Map<string, Promise<SportEventSyncDetail | null>>();
   private readonly checks = new Map<string, Array<{ kinds: readonly EventSyncKind[]; runs: Promise<boolean> }>>();
 
   constructor(private readonly deps: Pick<AdminOverrideActionsDeps, 'events' | 'sync'>) {}
 
   /** The event's sync state and whether its sync of these kinds runs now (the one answer Sync now refuses by, #3502); null for no such event. */
-  async of(sportEventId: string, kinds: readonly EventSyncKind[]): Promise<{ event: SportEventSyncState; syncs: boolean } | null> {
-    const state = this.states.get(sportEventId) ?? this.deps.events.findSyncState(sportEventId);
+  async of(sportEventId: string, kinds: readonly EventSyncKind[]): Promise<{ event: SportEventSyncDetail; syncs: boolean } | null> {
+    const state = this.states.get(sportEventId) ?? this.deps.events.findSyncDetail(sportEventId);
     this.states.set(sportEventId, state);
     const event = await state;
     if (event === null) return null;

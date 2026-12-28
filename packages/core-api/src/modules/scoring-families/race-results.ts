@@ -17,6 +17,6 @@ const STORES_RACE_RESULTS: Readonly<Record<ScoringFamily, boolean>> = {
 };
 
 /** Whether the event stores race results, by its sport league's scoring family. */
-export function eventStoresRaceResults(event: ScoringFamilyEvent): boolean {
+export function eventStoresRaceResults(event: Pick<ScoringFamilyEvent, 'scoringFamily'>): boolean {
   return STORES_RACE_RESULTS[event.scoringFamily];
 }

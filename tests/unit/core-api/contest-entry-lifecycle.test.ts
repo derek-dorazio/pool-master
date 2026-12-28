@@ -456,7 +456,7 @@ describe('ContestService entries — confirmation email', () => {
     world.setEntrySlotStatus(entryId, contestSeasonSlotId, ContestEntryStatus.SUBMITTED, new Date());
     return {
       contest,
-      sportEvent: expectDefined(world.sportEvents.get(sportEventId), 'sport event'),
+      sportEventId,
       contestSeasonSlotId,
       configuration: [...world.configurations.values()].find((configuration) => configuration.contestId === contest.id) ?? null,
       salaryCap: null,

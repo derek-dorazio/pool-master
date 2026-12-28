@@ -11,7 +11,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SeasonSlotStatusState, ScopeLocks, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, SeasonSlotStatusState, ScopeLocks, SlotStatusRepository, SlotStatusState, SportEventRepository, SportEventPlay } from '@poolmaster/shared/db';
 import {
   AdminOverrideLockScope,
   adminSlotStatusMoves,
@@ -28,7 +28,6 @@ import {
   sportEventStatusStepsOfSlots,
   type AdminSlotStatusTarget,
   type SlotStatusMoveConsequence,
-  type SportEvent,
   onlyOne,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
@@ -43,7 +42,7 @@ export interface AdminSlotStatusServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
   slots: Pick<SlotStatusRepository, 'findBySportEvents' | 'findSeasonSlot' | 'moveStatus'>;
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findPlay'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** The contests a slot's move reaches, counted for its consequence (#3300). */
   contests: Pick<ContestRepository, 'countCoveringSeasonSlot' | 'countFinishingWithSeasonSlot'>;
@@ -64,7 +63,7 @@ export interface SlotStatusSetResult extends StatusRefreshResult {
 
 /** One slot of an event as a root admin's move reads it: the event, its slots as they stand, and the slot. */
 interface EventSlot {
-  event: SportEvent;
+  event: SportEventPlay;
   slots: readonly SlotStatusState[];
   slot: SlotStatusState;
 }
@@ -267,7 +266,7 @@ export class AdminSlotStatusService {
 
   /** The event, its slots and the one named, as a root admin's move reads them. */
   private async eventSlot(sportEventId: string, seasonSlotId: string): Promise<EventSlot> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findPlay(sportEventId);
     if (event === null) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }

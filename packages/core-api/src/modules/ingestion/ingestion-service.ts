@@ -344,7 +344,7 @@ export class IngestionService {
     rootAdminUserId: string,
     rootAdminEmail: string,
   ): Promise<ProviderManualSyncSubmissionResult> {
-    const event = await this.sportEvents.findById(sportEventId);
+    const event = await this.sportEvents.findSyncDetail(sportEventId);
     if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const check = await this.eventSyncCheckOf(event, kinds);
     if (!check.runs) {

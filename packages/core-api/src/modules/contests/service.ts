@@ -30,7 +30,6 @@ import type {
   SportLeagueParticipantRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
-  SportLeagueRepository,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
@@ -208,7 +207,8 @@ export interface ContestViewer {
  */
 export interface EntrySubmittedReceiptInput {
   contest: ContestWithDraw;
-  sportEvent: SportEvent;
+  /** The event the picks are in: the receipt reads what heads its email (`findNoticeEvents`). */
+  sportEventId: string;
   /** The rules its lineup is worded and closed by, and the tiebreaker its entry guessed. */
   configuration: Pick<ContestPickSetup, 'rules' | 'tiebreaker'> | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
@@ -273,8 +273,6 @@ export interface ContestServiceDeps {
   leagues: LeagueRepository;
   users: UserRepository;
   sportEvents: SportEventRepository;
-  /** An event's sport league, named on an entry receipt. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   eventField: LeaderboardFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
@@ -429,7 +427,7 @@ export class ContestService {
   /** The contests' sport events, by id, read once each (#577); every event of each contest (#713). */
   async findEventsForContests(contests: readonly ContestWithCoverage[]): Promise<Map<string, SportEvent>> {
     const eventIds = [...new Set(contests.flatMap((contest) => contest.sportEventIds))];
-    const events = await this.deps.sportEvents.findByIds(eventIds);
+    const events = await this.deps.sportEvents.findContestEvents(eventIds);
     return new Map(events.map((event) => [event.id, event]));
   }
 
@@ -1917,14 +1915,14 @@ export class ContestService {
    * has it sent for every entry it dealt (#867), listing the dealt picks, by the receipts sweep
    * after the draw (#1171).
    *
-   * The room passes what it already read for the pick (#1196): the contest, the event, the
-   * configuration, the event's valuations and the squads' memberships. What is read here is
-   * only what it does not hold: the entries with their squad names, the league, the sport league
-   * and the owners. One read of each, however many entries a draw dealt, and the receipts are
-   * queued in one batch (#1171). A batch that cannot be queued is thrown.
+   * The room passes what it already read for the pick (#1196): the contest, the configuration,
+   * the event's valuations and the squads' memberships. What is read here is only what it does
+   * not hold: the league, what heads the email about the event, and the owners. One read of each,
+   * however many entries a draw dealt, and the receipts are queued in one batch (#1171). A batch
+   * that cannot be queued is thrown.
    */
   async sendEntrySubmittedEmails(input: EntrySubmittedReceiptInput): Promise<void> {
-    const { contest, sportEvent, entries } = input;
+    const { contest, sportEventId, entries } = input;
     const contestId = contest.id;
     const entryIds = entries.map((entry) => entry.id);
     if (!this.deps.email) {
@@ -1939,13 +1937,13 @@ export class ContestService {
 
     // The event's games are read only when the receipt's change-until is one Game's lock.
     const cutoff = contestCutoff(input.configuration?.rules, contest);
-    const [league, sportLeague, eventGames] = await Promise.all([
+    const [league, [sportEvent], eventGames] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-      cutoff.kind === ContestCutoffKind.GAME_START ? this.deps.matches.findBySportEvent(sportEvent.id) : Promise.resolve([]),
+      this.deps.sportEvents.findNoticeEvents([sportEventId]),
+      cutoff.kind === ContestCutoffKind.GAME_START ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
     ]);
     const tiebreaker = input.configuration?.tiebreaker ?? null;
-    if (!league) {
+    if (!league || sportEvent === undefined) {
       this.logger.warn({
         action: 'contestEntry.emailDelivery.entryMissing',
         data: { contestId, entryIds },
@@ -2004,7 +2002,7 @@ export class ContestService {
       const tiebreakerValue = contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest));
       const data = {
         leagueName: league.name,
-        event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportLeague?.name ?? ''),
+        event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportEvent.sportLeagueName),
         contestName: contest.name,
         teamName: entry.squadName,
         entryName: entry.name,

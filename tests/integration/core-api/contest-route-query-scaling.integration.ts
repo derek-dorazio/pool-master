@@ -838,6 +838,20 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it.each([
+    ['its own page', ''],
+    ['its entries', '/entries'],
+    ['its leaderboard', '/leaderboard'],
+  ])('GET a contest, %s: a contest page reads no provider mapping and no sync provider of its events (#3981)', async (_page, path) => {
+    const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}${path}`, commissioner));
+
+    expect(result.statusCode).toBe(200);
+    expect(statements.map(({ sql }) => sql).filter((sql) => sql.includes('"sport_events"'))).not.toEqual([]);
+    expect(statements.map(({ sql }) => sql).filter((sql) => /"(?:sport_event_provider_mappings|sport_league_sync_providers|sport_league_provider_mappings)"/.test(sql))).toEqual([]);
+  });
+
   it("GET my entries in a league's current contests: the same statements for 2 contests as for 20 (#1197)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',

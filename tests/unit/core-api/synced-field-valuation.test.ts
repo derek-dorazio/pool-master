@@ -1,5 +1,6 @@
+import type { SportEventRow } from '@poolmaster/shared/db';
 import { overrideDepsOf } from '../../support/tier-overrides';
-import { AdminOverrideFact, AdminOverrideKind, SportEventStatus, TierSpread, type BudgetPricingProfile, type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, SportEventStatus, TierSpread, type BudgetPricingProfile, ProviderCode } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 
@@ -324,7 +325,7 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
   /** The job over a valuation that answers `outcome` for event `e`. */
   function runOf(outcome: FieldValuationOutcome) {
     const service = calledVia(new SyncedFieldValuationService({
-      sportEvents: { findById: async (id: string) => (id === 'e' ? { id, sportLeagueId: 'league' } as SportEvent : null) },
+      sportEvents: { findRowById: async (id: string) => (id === 'e' ? { id, sportLeagueId: 'league' } as SportEventRow : null) },
       tiers: { valueSyncedField: async () => outcome },
       findings: { checkEvent: async () => undefined },
     }), viaJobHandler);

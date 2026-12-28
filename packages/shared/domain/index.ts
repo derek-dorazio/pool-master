@@ -157,6 +157,8 @@ export type {
   ContestConfigurationWrite,
   ContestTiebreaker,
   SportEvent,
+  SportEventSyncDetail,
+  SportEventWithRoundCount,
   SportEventReadinessReason,
   SportEventReadinessStatus,
   SportEventParticipant,

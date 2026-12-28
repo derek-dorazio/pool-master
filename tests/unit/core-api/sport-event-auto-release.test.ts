@@ -17,7 +17,7 @@ import {
   Sport,
   SportEventStatus,
   type ReleaseAttemptResult,
-  type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
+  ProviderCode } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { releaseAttemptJobOutcome, releaseAttemptResultToJson } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
@@ -37,6 +37,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +96,7 @@ function setup() {
  * A synced DRAFT golf event starting `daysAhead` days from now with a round, a field of three
  * golfers in a tier and priced: every ready check passes.
  */
-async function readySyncedDraft(store: InMemorySportEvents, sportLeagueId: string, daysAhead: number, overrides: Partial<SportEvent> = {}) {
+async function readySyncedDraft(store: InMemorySportEvents, sportLeagueId: string, daysAhead: number, overrides: Partial<WholeSportEvent> = {}) {
   const event = store.addEvent({
     status: SportEventStatus.DRAFT,
     sportLeagueId,

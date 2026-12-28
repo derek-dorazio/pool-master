@@ -539,7 +539,7 @@ describe('a Season competition\'s champion (#2158)', () => {
     const finalMatch = expectDefined(matches[0], 'final');
     await decide(finalMatch.id, 1);
     await setSlot(final, SeasonSlotStatus.COMPLETED);
-    const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id), 'event');
+    const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findPlay(event.id), 'event');
     const fromEvent = () => statuses().refreshOfEvents([read], []);
     await fromEvent();
     await expectSecondRunWritesNothing(() => fromEvent());
@@ -559,7 +559,7 @@ describe('a Season competition\'s champion (#2158)', () => {
     const semi = await fixture.slot(SlotKind.SEMIFINAL);
     const { event } = await bracketEvent(fixture, [semi]);
 
-    const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id), 'event');
+    const read = expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findPlay(event.id), 'event');
 
     await expectSecondRunWritesNothing(() => statuses().refreshOfEvents([read], []));
   });

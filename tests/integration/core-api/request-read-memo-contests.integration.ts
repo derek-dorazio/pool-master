@@ -84,7 +84,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { contests, squadMemberships, sportEvents, sportLeagues } = repos();
 
     const read = () => runWithReadMemo(async () => {
-      const firstEvent = expectDefined(await sportEvents.findById(event.id));
+      const firstEvent = expectDefined((await sportEvents.findContestEvents([event.id])).at(0));
       const first = {
         contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
@@ -94,7 +94,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       const again = {
         contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
-        event: await sportEvents.findById(event.id),
+        event: (await sportEvents.findContestEvents([event.id])).at(0),
         sportLeague: await sportLeagues.findById(firstEvent.sportLeagueId),
       };
       return { first, again };
@@ -116,12 +116,35 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { sportEvents } = repos();
 
     const { batch, point } = await runWithReadMemo(async () => {
-      const batch = await sportEvents.findByIds([event.id, randomUUID()]);
-      return { batch, point: await sportEvents.findById(event.id) };
+      const batch = await sportEvents.findContestEvents([event.id, randomUUID()]);
+      return { batch, point: (await sportEvents.findContestEvents([event.id])).at(0) };
     });
 
     expect(batch.map((row) => row.id)).toEqual([event.id]);
     expect(point).toBe(batch[0]);
+  });
+
+  it('answers a narrower question of an event from a wider read the request holds: its row, its family and its match formats after its play, and its row and family after its hand-entry state (#3981)', async () => {
+    const { event } = await seed();
+    const { sportEvents } = repos();
+
+    const { statements: afterPlay, result } = await recordStatements(() => runWithReadMemo(async () => {
+      const play = expectDefined(await sportEvents.findPlay(event.id));
+      return { play, row: await sportEvents.findRowById(event.id), family: await sportEvents.findScoringFamily(event.id), formats: await sportEvents.findWithMatchFormats(event.id) };
+    }));
+    const { statements: afterHandEntry } = await recordStatements(() => runWithReadMemo(async () => {
+      await sportEvents.findHandEntryState(event.id);
+      expect(result.play).toMatchObject(expectDefined(await sportEvents.findRowById(event.id)));
+      expect(await sportEvents.findScoringFamily(event.id)).toEqual({ id: event.id, scoringFamily: result.play.scoringFamily });
+    }));
+    // The wider question is still asked after a narrower one: a row does not hold the slots.
+    const { statements: rowFirst } = await recordStatements(() => runWithReadMemo(async () => {
+      await sportEvents.findRowById(event.id);
+      expect(await sportEvents.findPlay(event.id)).toEqual(result.play);
+    }));
+
+    expect([result.row?.status, result.family?.scoringFamily, result.formats?.slotDefinitions.length]).toEqual([result.play.status, result.play.scoringFamily, result.play.slotDefinitions.length]);
+    expect([afterPlay.length, afterHandEntry.length, rowFirst.length]).toEqual([1, 1, 2]);
   });
 
   it('counts an event\'s field once per request, and counts it again after the request adds to or removes from the field', async () => {
@@ -156,7 +179,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const renamed = `Renamed Open ${randomUUID().slice(0, 4)}`;
 
     const after = await runWithReadMemo(async () => {
-      const before = expectDefined(await sportEvents.findById(event.id));
+      const before = expectDefined((await sportEvents.findContestEvents([event.id])).at(0));
       await contests.findWithDrawById(contest.id);
       await sportLeagues.findById(before.sportLeagueId);
       await asWriteRoute(() => contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() }));
@@ -164,7 +187,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       await asWriteRoute(() => sportLeagues.setActive(before.sportLeagueId, false));
       return {
         contest: await contests.findWithDrawById(contest.id),
-        event: await sportEvents.findById(event.id),
+        event: (await sportEvents.findContestEvents([event.id])).at(0),
         sportLeague: await sportLeagues.findById(before.sportLeagueId),
       };
     });

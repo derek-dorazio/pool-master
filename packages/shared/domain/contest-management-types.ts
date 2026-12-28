@@ -40,14 +40,15 @@ export type SportEventReadinessReason =
   | 'FIELD_NOT_LOADED'
   | 'EVENT_STARTED';
 
-/** A real-world event a contest can be run on. `DRAFT` until an admin releases it (#431). */
+/**
+ * A real-world event a contest can be run on, as contests, picks and event screens read it: what it
+ * is called, when it is played, its Season, and how its sport league plays and scores it. `DRAFT`
+ * until an admin releases it (#431).
+ *
+ * Don't use for: how a provider feeds it, or its latest automatic release check
+ * (`SportEventSyncDetail`); how many rounds it has (`SportEventWithRoundCount`).
+ */
 export interface SportEvent extends DomainEntity {
-  /**
-   * The provider ids the sync gave the event (#2004), one per provider, where the provider's id
-   * names it; empty for a test event and for an event found by its Season slots (#2338). Read its
-   * league's provider's with `eventFeedRef`.
-   */
-  providerMappings: SportEventProviderMapping[];
   /** Its sport league's sport, read through its Season (#2004, #2042); the event keeps no copy. */
   sport: Sport;
   /** That sport's stored URL segment, for the links and pictures that name the sport (#2042). */
@@ -77,12 +78,6 @@ export interface SportEvent extends DomainEntity {
    */
   endsBy?: Date;
   status: SportEventStatus;
-  /**
-   * How many rounds the event has (#2008): the count of its Round rows, read with it and never
-   * stored. A bracket has a round per slot, so its count is its FINAL slot's round. 0 before the
-   * sync or a test event gives it any.
-   */
-  roundCount: number;
   /** The slot definitions of the Season slots the event covers, in play order (#2004, #2010): where templates are offered. */
   slotDefinitions: SportEventSlotDefinition[];
   /** The Season the event is played in (#2003). */
@@ -100,6 +95,34 @@ export interface SportEvent extends DomainEntity {
    */
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;
+  /** False stops the lifecycle scheduler moving this event's status. */
+  autoLifecycleEnabled: boolean;
+}
+
+/** An event with how many rounds it has: a standings email's "round 2 of 4", and an event's own page. */
+export interface SportEventWithRoundCount extends SportEvent {
+  /**
+   * How many rounds the event has (#2008): the count of its Round rows, read with it and never
+   * stored. A bracket has a round per slot, so its count is its FINAL slot's round. 0 before the
+   * sync or a test event gives it any.
+   */
+  roundCount: number;
+}
+
+/**
+ * How an event is fed (#3981): what a sync, a release check or a provider-id screen needs to know
+ * of it. Whether each kind's sync can run now (`eventSyncKindsOf`, `eventTakesScores`), the provider
+ * it reads and the event's id there (`eventFeedRef`), and what the release job last found.
+ *
+ * Don't use for: showing or scoring an event (`SportEvent`).
+ */
+export interface SportEventSyncDetail extends Pick<SportEvent, 'id' | 'sport' | 'sportLeagueId' | 'status' | 'startDate' | 'endDate' | 'endDatePrecision' | 'endsBy'> {
+  /**
+   * The provider ids the sync gave the event (#2004), one per provider, where the provider's id
+   * names it; empty for a test event and for an event found by its Season slots (#2338). Read its
+   * league's provider's with `eventFeedRef`.
+   */
+  providerMappings: SportEventProviderMapping[];
   /**
    * The provider whose sync keeps this event (domain-model-concepts §1 *The sync owns events*, #2338): its sport league's sync provider,
    * read through the league; absent for a test event and when no provider syncs the league. Read
@@ -125,8 +148,8 @@ export interface SportEvent extends DomainEntity {
    * one still takes its feed's scores past its correction window (`eventTakesScores`).
    */
   holdsUndecidedGame: boolean;
-  /** False stops the lifecycle scheduler moving this event's status. */
-  autoLifecycleEnabled: boolean;
+  /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
+  slotDefinitions: ReadonlyArray<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
   /**
    * The latest automatic release check (#1847): when the release job last judged the event, and
    * whether it released or held it. Unset until the first check, and after a release by hand.

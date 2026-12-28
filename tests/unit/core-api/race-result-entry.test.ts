@@ -52,7 +52,6 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
       correctResult,
       requireRaceScoredEvent: async () => {
         if (!keepsRaces) throw new RaceResultError('Not a race.', 'EVENT_SCORING_FAMILY_MISMATCH', 422);
-        return null;
       },
     },
     fieldGames: {

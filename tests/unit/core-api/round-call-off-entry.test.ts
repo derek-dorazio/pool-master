@@ -7,11 +7,10 @@ import {
   ProviderSyncKind,
   ScoringFamily,
   type FactSource,
-  type SportEvent,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import type { AdminOverrideKey, ContestReach, ContestStatus } from '@poolmaster/shared/domain';
-import type { AdminOverrideEntry } from '@poolmaster/shared/db';
+import type { AdminOverrideEntry, SportEventScoringFamily } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events/round-call-off-entry';
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffPlan } from '../../../packages/core-api/src/modules/scoring-families/round-call-off';
@@ -60,12 +59,12 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
     closeByAdmin: async () => true,
     closeManyByAdmin: async (): Promise<string[]> => [],
   };
-  const scoringEvent = { id: EVENT_ID, scoringFamily: family } satisfies Pick<SportEvent, 'id' | 'scoringFamily'>;
+  const scoringEvent = { id: EVENT_ID, scoringFamily: family } satisfies SportEventScoringFamily;
   const countOnEvent = jest.fn(async (_eventId: string, _statuses: readonly ContestStatus[]): Promise<ContestReach> => ({ contests: 2, leagues: 1 }));
   const callOffs = new RoundCallOffEntry({
     years: OPEN_CHAMPIONSHIP_YEARS,
     sportEvents: {
-      findById: async (id) => (event && id === EVENT_ID ? { ...scoringEvent } as SportEvent : null),
+      findScoringFamily: async (id) => (event && id === EVENT_ID ? scoringEvent : null),
       findHandEntryState: async () => ({ testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }),
     },
     rounds: { findIdByNumber: async (_sportEventId, roundNumber) => ([1, 2].includes(roundNumber) ? `round-${String(roundNumber)}` : null) },

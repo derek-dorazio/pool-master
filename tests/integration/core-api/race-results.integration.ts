@@ -328,7 +328,7 @@ async function feedOrder(
     runners: order.rows.map((row) => ({ participantExternalId: row.participantId, status: row.resultStatus, position: row.finishPosition })),
   }], ProviderCode.BALLDONTLIE);
   // What the score publisher runs once the batch is written.
-  for (const change of changed) await derivations.afterWrite([change.sportEventId], change.wrote, [], change.results);
+  for (const change of changed) await derivations.afterWrite([change.sportEventId], change.wrote, change.results);
 }
 
 describe('horse racing contest — read and settled from the finishing order', () => {

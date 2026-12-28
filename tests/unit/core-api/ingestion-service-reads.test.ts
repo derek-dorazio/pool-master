@@ -242,7 +242,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
     id: EVENT_ID, sportLeagueId: 'pga-tour', sport: Sport.GOLF, status: SportEventStatus.IN_PROGRESS, syncProviderCode: ProviderCode.BALLDONTLIE,
     providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
   });
-  const sportEvents = () => fakeSportEventRepo({ findById: jest.fn().mockResolvedValue(event) });
+  const sportEvents = () => fakeSportEventRepo({ findSyncDetail: jest.fn().mockResolvedValue(event) });
 
   it('refuses with SportProviderNotFoundError an event whose provider is not running here, naming it, and records no run', async () => {
     const runs = syncRuns();

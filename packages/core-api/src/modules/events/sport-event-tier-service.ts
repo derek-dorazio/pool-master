@@ -38,6 +38,7 @@ import type {
   PickSheetFieldRow,
   PickSheetScope,
   ScopeLocks,
+  SportEventRow,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
 import {
@@ -186,7 +187,7 @@ export type SyncedFieldValuation =
  * Refuses a tier or price change once the slot's set is locked (#431, #2044: `isTierSetEditable`).
  * The field grid's price column goes through this too, so there is one lock rule.
  */
-export function assertTierSetEditable(event: SportEvent, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): void {
+export function assertTierSetEditable(event: SportEventRow, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): void {
   if (!isTierSetEditable(event, slot, now)) {
     throw new SportEventError(
       slot.isTierSetSlot
@@ -257,7 +258,7 @@ export interface SportEventTierServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
   /** Its events, their field versions, which every valuation write moves (#3688), and how many tiers a set has (#3988). */
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged' | 'countTiers'>;
+  sportEvents: Pick<SportEventRepository, 'findRowById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged' | 'countTiers'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
@@ -663,7 +664,7 @@ export class SportEventTierService {
    * standing tier and price overrides, read under its lock as the write began. `profile`: the
    * tier profile of the event's league, which the caller reads.
    */
-  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number; profile: PlatformTierProfile }): Promise<boolean> {
+  private async placeFieldInTiers(event: SportEventRow, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number; profile: PlatformTierProfile }): Promise<boolean> {
     const { tierSize, profile } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
@@ -938,12 +939,12 @@ export class SportEventTierService {
     // it, all in the job's one unit of work: a hand placement or a release committed before the
     // lock is read, and one after waits for the write.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
-    const event = await this.deps.sportEvents.findById(sportEventId);
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
     const now = this.deps.now();
     if (event.status === SportEventStatus.DRAFT) {
       const timing = await this.deps.sportEvents.findSlotStartTiming(event.id);
-      if (timing !== null && !hasSlotLeftToStart(timing.slots, event, timing.timeZone, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
+      if (timing !== null && !hasSlotLeftToStart(timing.slots, { ...event, kindSyncProviders: timing.kindSyncProviders }, timing.timeZone, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
     }
     const slots = (await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? [];
     const slot = tierSetSlotOf(slots);
@@ -964,7 +965,7 @@ export class SportEventTierService {
   }
 
   /** `valueSyncedField` for one slot whose set may change. */
-  private async valueSlot(event: SportEvent, slot: SportEventTierSlot): Promise<SyncedFieldValuation> {
+  private async valueSlot(event: SportEventRow, slot: SportEventTierSlot): Promise<SyncedFieldValuation> {
     const now = this.deps.now();
     const [platformTierProfile, platformPricingProfile, knockedOut] = await Promise.all([
       this.requirePlatformTierProfile(event),
@@ -1058,7 +1059,7 @@ export class SportEventTierService {
   }
 
   /** `recalculateValuation`'s write: the row's calculated tier or price, or nothing when the calculation does not place it. */
-  private async recalculateRow(event: SportEvent, slot: SportEventTierSlot, where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
+  private async recalculateRow(event: SportEventRow, slot: SportEventTierSlot, where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
     const [knockedOut, field] = await Promise.all([this.knockedOutEntering(event.id, slot), this.deps.field.findBySportEvent(event.id)]);
     const write = { source: { kind: 'SYSTEM', calculation: CALCULATION_OF[fact] }, at, overrideEffects: [] } as const;
     if (fact === AdminOverrideFact.SLOT_VALUATION_TIER) {
@@ -1192,7 +1193,7 @@ export class SportEventTierService {
    * when it covers no slot; 409 SLOT_HOLDS_NO_TIER_SET for a slot no tiered or budget template
    * lists (`chooseTierSetSlots`); 409 SPORT_EVENT_TIERS_LOCKED once the set is locked.
    */
-  private async requireEditableSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
+  private async requireEditableSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot }> {
     // The event's lock first (#3506): the editable check and every read the write decides on come
     // after it, so a field sync's valuation and a release wait for this write, or it for them.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
@@ -1203,13 +1204,13 @@ export class SportEventTierService {
    * `requireEditableSet` for a write the calculation decides (#3287): the event's lock is taken by
    * the read of its standing tier and price overrides, which the write is decided against.
    */
-  private async requireEditableSetWithOverrides(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot; standing: StandingAdminOverride[] }> {
+  private async requireEditableSetWithOverrides(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot; standing: StandingAdminOverride[] }> {
     const standing = await standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId });
     return { ...(await this.requireEditable(sportEventId, seasonSlotId)), standing };
   }
 
   /** The set's editable check, under the event's lock. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017). */
-  private async requireEditable(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
+  private async requireEditable(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot }> {
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
     await requireYearOpen(this.deps.years, { sportEventId });
     try {
@@ -1222,8 +1223,8 @@ export class SportEventTierService {
   }
 
   /** The event and the slot `seasonSlotId` names (else the tier-set slot), refused unless the slot holds a set. */
-  private async requireSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
+  private async requireSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot }> {
+    const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (!event) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }
