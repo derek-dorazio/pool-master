@@ -413,6 +413,22 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await expect(contests.findDrawReceiptsPendingOf(otherDrawn.contestId)).resolves.toEqual({ contestId: otherDrawn.contestId, sportEventId: otherDrawn.sportEventId, failedAttempts: 0 });
   });
 
+  it('lists the draws owing receipts earliest drawn first, and draws made at the same moment by contest id, whatever order they were recorded in', async () => {
+    const fixtures = [await seedRandomDrawContest(), await seedRandomDrawContest(), await seedRandomDrawContest()]
+      .sort((left, right) => left.contestId.localeCompare(right.contestId));
+    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    // The lowest contest id drawn last; the other two at one earlier moment, the higher id recorded first.
+    const [last, lower, higher] = fixtures;
+    for (const fixture of [higher, lower, last]) await integrationPickWrites().recordDraw(drawOf(fixture));
+    await getPrisma().contestDraw.updateMany({ where: { contestId: { in: [higher.contestId, lower.contestId] } }, data: { drawnAt: new Date('2026-06-07T20:00:00.000Z') } });
+    await getPrisma().contestDraw.update({ where: { contestId: last.contestId }, data: { drawnAt: new Date('2026-06-07T21:00:00.000Z') } });
+    const expected = [lower.contestId, higher.contestId, last.contestId];
+
+    const pendingIds = (await contests.findDrawReceiptsPendingIds()).filter((contestId) => expected.includes(contestId));
+
+    expect(pendingIds).toEqual(expected);
+  });
+
   it('[leaves-others] PrismaContestRepository.recordDrawReceiptsFailed counts each failed try on a draw still owing its receipts and lists the count with it, while a cleared draw counts no more and another contest\'s draw counts none', async () => {
     const fixture = await seedRandomDrawContest();
     const other = await seedRandomDrawContest();
@@ -627,6 +643,22 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
   };
 
   beforeEach(() => getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.DRAW_SWEEPSTAKES } }));
+
+  it('queues no draw for a due contest that is not a Sweepstakes, one that has ended, or one nobody has entered, only for the open Sweepstakes beside them', async () => {
+    const prisma = getPrisma();
+    const due = await seedDueDraw(3);
+    const notSweepstakes = await seedDueDraw(3);
+    const ended = await seedDueDraw(3);
+    const unentered = await seedDueDraw(3);
+    await prisma.contest.update({ where: { id: notSweepstakes.contestId }, data: { contestType: ContestType.PICK_EM } });
+    await prisma.contest.update({ where: { id: ended.contestId }, data: { status: ContestStatus.COMPLETED } });
+    await prisma.contestEntry.deleteMany({ where: { contestId: unentered.contestId } });
+
+    await sweep().runSweep();
+
+    const jobs = await drawJobsOf([due.contestId, notSweepstakes.contestId, ended.contestId, unentered.contestId]);
+    expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: due.contestId } }]);
+  });
 
   it('queues one DRAW_SWEEPSTAKES job for an undrawn Sweepstakes whose cutoff is within five minutes, none for one further off, and none more on the next tick', async () => {
     const due = await seedDueDraw(3);
