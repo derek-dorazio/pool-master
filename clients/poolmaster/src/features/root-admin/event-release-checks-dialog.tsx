@@ -3,7 +3,7 @@ import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/contract'
 import { Check, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { releaseEvent, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
+import { listContestEventsQueryKey, releaseEvent, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
 import {
   ConfirmDialog,
   formatDateTimeDisplay,
@@ -16,7 +16,7 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { offerableEventReads } from '@/features/contests/sport-events-query';
+import { readsOf } from '@/lib/api-reads';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { eventWriteKeys } from './use-sport-event';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
@@ -65,8 +65,8 @@ export function EventReleaseChecksDialog({
     invalidates: [
       ...eventWriteKeys(event.id),
       ...leagueEventOverviewReads(),
-      // A released event can now take contests: every sport's list of such events.
-      ...offerableEventReads(),
+      // A released event can now take contests: every office league's Create contest list.
+      readsOf(listContestEventsQueryKey),
     ],
     onSuccess: () => {
       logger.info({ action: 'event.release.succeeded', data: { eventId: event.id } }, 'Released event for contests');

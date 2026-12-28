@@ -184,11 +184,14 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
 
     const { created } = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate });
 
-    expect(created.map(({ event }) => [event.name, event.providerMappings, event.status, event.roundCount])).toEqual(
-      slate.map((providerEvent) => [providerEvent.name, [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: providerEvent.externalId }], 'DRAFT', 4]),
+    expect(created.map(({ event }) => [event.name, event.status, event.roundCount])).toEqual(
+      slate.map((providerEvent) => [providerEvent.name, 'DRAFT', 4]),
     );
-    for (const summary of created) {
-      expect(summary).toEqual(await sportEvents.requireAdminSummary(summary.event.id));
+    // The events just made are answered without how they are fed, which the read says.
+    for (const [index, summary] of created.entries()) {
+      const { sync, ...read } = await sportEvents.requireAdminSummary(summary.event.id);
+      expect(summary).toEqual(read);
+      expect(sync.providerMappings).toEqual([{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: slate[index]?.externalId }]);
     }
     const first = expectDefined(created[0]);
     const rounds = await getPrisma().sportEventRound.findMany({ where: { sportEventId: first.event.id }, orderBy: { roundNumber: 'asc' } });
@@ -207,7 +210,9 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
 
     const result = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked), expectDefined(fresh)] });
 
-    expect(result.created.map(({ event }) => event.providerMappings.map((mapping) => mapping.externalId))).toEqual([[expectDefined(fresh).externalId]]);
+    const made = expectDefined(result.created[0]).event.id;
+    expect(result.created).toHaveLength(1);
+    expect((await sportEvents.requireAdminSummary(made)).sync.providerMappings.map((mapping) => mapping.externalId)).toEqual([expectDefined(fresh).externalId]);
     expect(result.skipped).toEqual([{ externalId: expectDefined(linked).externalId, name: expectDefined(linked).name, reason: 'ALREADY_LINKED' }]);
   });
 });

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { refetchFailed } from '@/features/shared/ui';
-import { listEventSquaresGamesOptions, type SportEventListItemDto } from '@/lib/api';
+import { listEventSquaresGamesOptions, type SportEventDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { teamNamesById } from './squares-board';
 import { eventFieldTeamsQueryOptions } from './use-event-games';
@@ -11,7 +11,7 @@ import { eventFieldTeamsQueryOptions } from './use-event-games';
  * The Games a squares contest can be played on, for the chosen event (#711, #2050): the API's
  * choices and its default, with the field's team names. Reads nothing until an event is chosen.
  */
-export function useSquaresGameChoices(event: SportEventListItemDto | null) {
+export function useSquaresGameChoices(event: SportEventDto | null) {
   const eventId = event?.id ?? '';
   // The Games of the event a squares contest can be played on, as the API decides them (#2050).
   const choicesQuery = useQuery({

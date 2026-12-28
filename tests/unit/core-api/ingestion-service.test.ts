@@ -49,7 +49,7 @@ describe('IngestionService manual sync submission', () => {
       const service = calledVia(new IngestionService({
         years: OPEN_CHAMPIONSHIP_YEARS,
         now: () => new Date(),
-        ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findFeedScope, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
+        ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findSyncDetail: findById, findFeedScope, findIdsByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,
         logger: fakeLogger(),
         syncOrchestrator: new SyncOrchestrator({ now: () => new Date('2026-05-30T12:00:00.000Z') }),

@@ -132,7 +132,7 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
 
 export interface EntryReminderDeps {
   contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** What the contest's entries pick by: its cutoff, a draft's roster size and which table its picks are in; and what its summary reads. */
   configurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest'> & ContestSummaryDeps['configurations'];
   /** By event, for cutoffs and a week's games. */
@@ -147,7 +147,7 @@ export interface EntryReminderDeps {
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
-  tiers: Pick<SportEventTierService, 'listTiers' | 'salaryCaps'>;
+  tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
   /** The event's sport league, named on the email. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** Who holds a box on a squares grid. */
@@ -227,7 +227,7 @@ export class EntryReminders {
       return DISCARD_BACKGROUND_JOB;
     }
     try {
-      const sportEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
+      const sportEvents = await this.deps.sportEvents.findContestEvents(contest.sportEventIds);
       const deps = this.contestReads(sportEvents);
       const { due, next } = await this.remindersOf(deps, contest, sportEvents, reminderHours, now);
       for (const reminder of due) {
@@ -479,7 +479,7 @@ export class EntryReminders {
         // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
         of = rules.contestType === ContestType.BUDGET_PICK
           ? rules.rosterSize
-          : getTieredRosterSize((await deps.tiers.listTiers(sportEvent.id, contestSetChoice(rules.contestType, due.coverage.slotDefinitionIds))).length, rules.picksPerTier);
+          : getTieredRosterSize(await deps.tiers.countTiersOfSet(sportEvent.id, contestSetChoice(rules.contestType, due.coverage.slotDefinitionIds)), rules.picksPerTier);
         break;
       }
       case ContestType.PICK_EM:

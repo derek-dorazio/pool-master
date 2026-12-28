@@ -50,7 +50,6 @@ import type {
   ContestEntry,
   League,
   LeagueMembership,
-  SportEvent,
   SportLeague,
   SportLeagueSeasonSlot,
   Squad,
@@ -74,7 +73,7 @@ import { LeagueStatus,
   SportEventStatus,
   SquadMembershipStatus,
   SquadStatus,
-  TeamIconKey, SportEventParticipantStatus, OFFERABLE_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
+  TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
@@ -99,6 +98,7 @@ import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../p
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
+import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
 import { takenKeyError } from './unique-key-taken';
 import { ReadCache } from '../../packages/core-api/src/core/read-cache';
 import { UniqueKey } from '../../packages/core-api/src/core/unique-key-taken';
@@ -174,13 +174,13 @@ export class InMemoryContestWorld {
   readonly squadMemberships = new Map<string, SquadMembership>();
   /** Loaded field size per sport event — what `countParticipants` answers. */
   readonly fieldSizes = new Map<string, number>();
-  readonly sportEvents = new Map<string, SportEvent>();
-  /** The sport leagues switched off (#1812); every other is on. */
-  readonly switchedOffSportLeagueIds = new Set<string>();
+  readonly sportEvents = new Map<string, WholeSportEvent>();
+  /** The sport leagues' names by id; a league left out is named by its id. */
+  readonly sportLeagueNames = new Map<string, string>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
   readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date; locksAt?: Date | null }>();
-  /** The event's tiers, per sport event — what `listTiers` answers. */
+  /** The event's tiers, per sport event — what `countTiersOfSet` counts. */
   readonly eventTiers = new Map<string, SetTier[]>();
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
   readonly contestExpansions = new Map<string, number[]>();
@@ -372,9 +372,10 @@ export class InMemoryContestWorld {
   }
 
   /** Seeds the contest's sport event with a loaded field. Only what the entry rules read matters. */
-  addSportEvent(overrides: Partial<SportEvent> & { startDate: Date }): SportEvent {
+  addSportEvent(overrides: Partial<WholeSportEvent> & { startDate: Date }): WholeSportEvent {
     const event = {
       id: this.nextId('event'),
+      sportLeagueId: 'pga-tour',
       name: 'The Masters',
       sport: Sport.GOLF,
       sportUrlSegment: sportRowKeys(overrides.sport ?? Sport.GOLF).urlSegment,
@@ -386,7 +387,7 @@ export class InMemoryContestWorld {
       kindSyncProviders: [],
       ...sportPlay(overrides.sport ?? Sport.GOLF),
       ...overrides,
-    } as SportEvent;
+    } as WholeSportEvent;
     this.sportEvents.set(event.id, event);
     for (const definition of event.slotDefinitions) {
       this.seasonSlots.set(this.nextId('season-slot'), { sportEventId: event.id, slotDefinitionId: definition.id, status: SEASON_SLOT_STATUS_OF_EVENT[event.status] });
@@ -432,10 +433,6 @@ export class InMemoryContestWorld {
       locksAt: slot.locksAt !== undefined ? slot.locksAt : slot.startsAt ?? event?.startDate ?? null,
       isTestData: false,
     }) as SportLeagueSeasonSlot);
-  }
-
-  private isSportLeagueOn(sportLeagueId: string): boolean {
-    return !this.switchedOffSportLeagueIds.has(sportLeagueId);
   }
 
   /** Whether a slot of the event, not cancelled, has a posted start after `after` and by `by` (#3010): the adapter's filter. */
@@ -943,7 +940,6 @@ export class InMemoryContestWorld {
       findById: async (id) => this.squads.get(id) ?? null,
       findByIds: unexercised('SquadRepository.findByIds'),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
-      findActiveOfLeague: unexercised('SquadRepository.findActiveOfLeague'),
       findDetailsById: unexercised('SquadRepository.findDetailsById'),
       findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
       countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
@@ -1032,26 +1028,25 @@ export class InMemoryContestWorld {
 
   /** Every sport league, named by its id and keeping its calendar in UTC: the emails about an event name its sport league. */
   sportLeagueRepo(): Pick<SportLeagueRepository, 'findById' | 'findByIds'> {
-    const leagueOf = (id: string) => ({ id, name: id, timeZone: 'UTC' }) as SportLeague;
+    const leagueOf = (id: string) => ({ id, name: this.sportLeagueNameOf(id), timeZone: 'UTC' }) as SportLeague;
     return { findById: async (id) => leagueOf(id), findByIds: async (ids) => ids.map(leagueOf) };
   }
 
+  private sportLeagueNameOf(id: string): string {
+    return this.sportLeagueNames.get(id) ?? id;
+  }
+
   /** The events that pass, by start date as the database orders them. */
-  private eventsWhere(passes: (event: SportEvent) => boolean): SportEvent[] {
+  private eventsWhere(passes: (event: WholeSportEvent) => boolean): WholeSportEvent[] {
     return [...this.sportEvents.values()].filter(passes).sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
   }
 
   sportEventRepo(): SportEventRepository {
     return fakeSportEventRepo({
-      findById: async (id) => this.sportEvents.get(id) ?? null,
-      findByIds: async (ids) => ids.flatMap((id) => this.sportEvents.get(id) ?? []),
-      // Each read ordered by start, as the database orders them.
-      findOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)),
-      findReleasedOfferableBySport: async (sport) => this.eventsWhere((event) => event.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(event.status)
-        && event.status !== SportEventStatus.DRAFT && this.isSportLeagueOn(event.sportLeagueId)),
+      ...sportEventReadsOf(() => [...this.sportEvents.values()], undefined, (sportLeagueId) => this.sportLeagueNameOf(sportLeagueId)),
       findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       findDraftsWithSlotStartingWithin: async (after, by) => this.eventsWhere((event) => event.status === SportEventStatus.DRAFT
-        && this.hasSlotStillToStartWithin(event.id, { after, by })),
+        && this.hasSlotStillToStartWithin(event.id, { after, by })).map((event) => ({ ...event, timeZone: 'UTC', sportLeagueName: this.sportLeagueNameOf(event.sportLeagueId) })),
       findPreviousEditionIds: async (id) => previousEditionIdsAmong([...this.sportEvents.values()], id),
       findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>
@@ -1235,7 +1230,6 @@ export class InMemoryContestWorld {
       leagues: this.leagueRepo(),
       users: this.userRepo(),
       sportEvents: this.sportEventRepo(),
-      sportLeagues: this.sportLeagueRepo(),
       eventField: fieldReads(async () => []),
       tiers: { tierSetSlots: async () => new Map(), pickValuesForSportEvents: async () => new Map() },
       planEntitlements: this.planEntitlements(),

@@ -24,7 +24,7 @@ export async function createSportEventRow(events: SportEventRepository, { status
   const created = expectDefined(event, 'created sport event');
   if (status === undefined || status === SPORT_EVENT_INITIAL_STATUS) return created;
   await moveEventStatus(events, created.id, status);
-  return expectDefined(await events.findById(created.id), 'moved sport event');
+  return expectDefined((await events.findContestEvents([created.id])).at(0), 'moved sport event');
 }
 
 /**

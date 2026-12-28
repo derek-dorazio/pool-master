@@ -14,7 +14,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
@@ -34,6 +34,7 @@ import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   PickWindowScope,
   type ContestReach,
+  type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
 import { easternDateOf } from './overnight-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
@@ -69,6 +70,7 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps {
+  sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById' | 'findRowsByIds' | 'findNames'>;
   /** How many games an event has, for the email that says how it plays. */
   eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
@@ -218,7 +220,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * event, the rules and how many entries are in. No entry list: the leaderboard has it. A
    * failure to queue throws, for its job to retry. Answers how many it queued (#1861).
    */
-  async contestStarted(contest: ContestWithDraw, sportEvent: SportEvent): Promise<number> {
+  async contestStarted(contest: ContestWithDraw, sportEvent: SportEventWithRoundCount): Promise<number> {
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     // A contest goes live as its first covered slot starts (#2016): its entries are those that
     // submitted that slot, the one entry slot of a contest picked once.
@@ -278,13 +280,15 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
     if (final.entries.length === 0) {
       const [sportEvents, recipients] = await Promise.all([
-        this.deps.sportEvents.findByIds(contest.sportEventIds),
+        this.deps.sportEvents.findRowsByIds(contest.sportEventIds),
         this.commissionersAndEntrants(contest),
       ]);
       const allCancelled = sportEvents.length > 0 && sportEvents.every((sportEvent) => sportEvent.status === SportEventStatus.CANCELLED);
+      // Only an email that says its events were cancelled names them.
+      const cancelled = allCancelled ? await this.deps.sportEvents.findNames(contest.sportEventIds) : [];
       const outcome: ContestResultsOutcome = {
         kind: ContestResultsKind.NO_SCORES,
-        cancelledEvents: allCancelled ? sportEvents.map((sportEvent) => eventNameLabel(sportEvent)) : [],
+        cancelledEvents: cancelled.map((sportEvent) => eventNameLabel(sportEvent)),
       };
       return this.queueEach('CONTEST_RESULTS', recipients, (user) => resultsFor(user, outcome));
     }
@@ -383,12 +387,11 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
   /** The one rule of who the lock-moved email tells: each pick window, of each open or live contest on the event, whose close the moved locks change. */
   private async lockMovedWindows(moved: ContestLocksMoved): Promise<Array<{ contest: ContestRow; window: LockMovedWindow }>> {
-    const [contests, sportEvents] = await Promise.all([
+    const [contests, sportEvent] = await Promise.all([
       this.deps.contests.findBySportEvent(moved.sportEventId, TOLD_OF_EVENT_CHANGES),
-      this.deps.sportEvents.findByIds([moved.sportEventId]),
+      this.deps.sportEvents.findRowById(moved.sportEventId),
     ]);
-    const sportEvent = sportEvents.at(0);
-    if (contests.length === 0 || sportEvent === undefined) return [];
+    if (contests.length === 0 || sportEvent === null) return [];
     // Every contest's rules, in one read: `contestCutoff` decides from them where each window closes.
     const rulesOf = await this.deps.configurations.findRulesByContests(contests.map((contest) => contest.id));
     const now = this.deps.now();
@@ -434,17 +437,16 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * queue throws, for its job to retry; the outbox key is the contest, the change and the person,
    * so a retry queues only what the failed try did not. Answers how many it queued (#1861).
    */
-  async contestEventChanged(contest: ContestWithCoverage, sportEvent: SportEvent, change: ToldSportEventChange): Promise<number> {
-    const [league, sportLeague, told] = await Promise.all([
+  async contestEventChanged(contest: ContestWithCoverage, sportEvent: SportEventNotice, change: ToldSportEventChange): Promise<number> {
+    const [league, told] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
       this.toldOfChange(contest, sportEvent, change),
     ]);
     if (!league || told === null) {
       this.skipped('email.sportEventChanged.skipped', contest, 'Skipped the event changed email because its league or covered slot is gone');
       return 0;
     }
-    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? '');
+    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const about = eventChangeSubject(contest.id, sportEvent, change);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     return this.queueEach('CONTEST_EVENT_CHANGED', told.recipients, (user) => ({
@@ -464,7 +466,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    */
   private async toldOfChange(
     contest: ContestWithCoverage,
-    sportEvent: SportEvent,
+    sportEvent: Pick<SportEventNotice, 'startDate'>,
     change: ToldSportEventChange,
   ): Promise<{ change: ContestEventChange; recipients: User[] } | null> {
     switch (change.kind) {
@@ -525,7 +527,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   /** The contests with an event besides `sportEventId` that isn't cancelled, so they go on. */
   private async stillToPlay(contests: ContestWithCoverage[], sportEventId: string): Promise<ContestRow[]> {
     const others = [...new Set(contests.flatMap((contest) => contest.sportEventIds))].filter((id) => id !== sportEventId);
-    const playable = new Set((await this.deps.sportEvents.findByIds(others))
+    const playable = new Set((await this.deps.sportEvents.findRowsByIds(others))
       .filter((other) => other.status !== SportEventStatus.CANCELLED)
       .map((other) => other.id));
     return contests.filter((contest) => contest.sportEventIds.some((id) => playable.has(id)));

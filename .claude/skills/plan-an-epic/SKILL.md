@@ -61,6 +61,15 @@ data call it uses and its owner, or the new named call the owner adds, with its 
 the call before naming it and check its stated purpose is this need; a call that only happens
 to hold the data is not the one (`rules/workflow-rules.md` §1 *A slice ticket is a checklist*).
 
+For a list or a by-id read, that line also names the Summary or Detail the call returns and every
+child join behind a list, with the reason the list needs it. Work down the order first: can the
+fact wait for a click; if not, can its owner save it on the row when it is written; only then
+declare it. **A total or progress over child rows, a grandchild, or a second branch of the
+graph goes to the owner, with its justification, before step 5**; a plan that reaches its
+reviewers with one undecided is not ready (`rules/architecture-rules.md` §2 *A list answers
+summaries; an id answers the detail*). The count of a list is not one to ask for: the page that
+lists the rows prints it (same file, §5 *Every data call says what it is for*).
+
 A scope line that adds a lint rule, a check script or a guard first takes the earliest step
 that can hold the rule instead (the model, the API contract, structure, a type, a startup
 refusal, a real-path test), and says why each earlier one cannot; it is cross-cutting, so it
@@ -112,6 +121,9 @@ two.
 - **Naming the symbol, not its readers.** "The round-name arrays go in slice 9" leaves the six
   files that index them for the implementer to find. Paste the hits.
 - **"Slices 7 and 8 delete X."** Two owners is no owner. Name one.
+- **"The list returns the contest."** That names no shape, so the builder returns the whole
+  object and every list page loads the graph behind it. Write `ContestSummaryDto`, and what it
+  leaves out.
 - **Splitting after review.** A split moves lines; the re-map in step 6 is what proves none
   fell out.
 - **Tests as an afterthought.** A scope line with no named layer ships proven only by

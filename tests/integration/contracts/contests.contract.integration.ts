@@ -744,29 +744,6 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
-    describe('SportEventRepository.findOfferableBySport', () => {
-      it('answers the sport\'s events a contest can be made on, by start, leaving out a finished one', async () => {
-        const w = world();
-        const late = await w.event({ startDate: at(72) });
-        const early = await w.event({ startDate: at(24) });
-        const done = await w.event({ startDate: at(12), status: SportEventStatus.COMPLETED });
-        const answered = ids(await w.events.findOfferableBySport(Sport.GOLF));
-        expect(among(answered, [late.id, early.id, done.id])).toEqual([early.id, late.id]);
-        expect(among(ids(await w.events.findOfferableBySport(Sport.FOOTBALL)), [late.id, early.id])).toEqual([]);
-      });
-    });
-
-    describe('SportEventRepository.findReleasedOfferableBySport', () => {
-      it('answers the sport\'s released events a contest can be made on, by start, leaving out a draft', async () => {
-        const w = world();
-        const late = await w.event({ startDate: at(72) });
-        const early = await w.event({ startDate: at(24) });
-        const draft = await w.event({ startDate: at(48), status: SportEventStatus.DRAFT });
-        const answered = ids(await w.events.findReleasedOfferableBySport(Sport.GOLF));
-        expect(among(answered, [late.id, early.id, draft.id])).toEqual([early.id, late.id]);
-      });
-    });
-
     describe('SportEventRepository.findDraftsWithSlotStartingWithin', () => {
       it('answers the draft events with a slot not cancelled whose posted start falls in the window, by start, though the feed calls the slot under way early', async () => {
         const w = world();

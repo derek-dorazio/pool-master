@@ -42,7 +42,6 @@ import type {
   SportEventRoundMatchGameRepository,
   SlotResultsBatchRepository,
   SportEventRoundMatchRepository,
-  SportLeagueRepository,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
@@ -76,7 +75,6 @@ export interface ContestPorts {
   /** The Games' provider ids, held only to build the event games reader. */
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEvents: SportEventRepository;
-  readonly sportLeagues: SportLeagueRepository;
   readonly squadMemberships: SquadMembershipRepository;
   readonly squads: SquadRepository;
   readonly squares: ContestSquaresRepository;
@@ -115,7 +113,7 @@ const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 const contestStatusCacheTtlMs = readContestStatusCacheTtlMs(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -138,7 +136,6 @@ export function createContestService(
     leagues: ports.leagues,
     users: ports.users,
     sportEvents: ports.sportEvents,
-    sportLeagues: ports.sportLeagues,
     fieldRows: ports.sportEventParticipants,
     participants: ports.participants,
     tiers: options.tiers,

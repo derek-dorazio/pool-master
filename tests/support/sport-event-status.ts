@@ -21,11 +21,11 @@ const PATH_TO: Record<SportEventStatus, readonly SportEventStatus[]> = {
  * Throws where the table declares no way there. Test data never writes the column itself.
  */
 export async function moveEventStatus(
-  events: Pick<SportEventRepository, 'findById' | 'moveStatus'>,
+  events: Pick<SportEventRepository, 'findRowById' | 'moveStatus'>,
   sportEventId: string,
   to: SportEventStatus,
 ): Promise<void> {
-  const event = await events.findById(sportEventId);
+  const event = await events.findRowById(sportEventId);
   if (event === null) throw new Error(`No sport event ${sportEventId}`);
   const path = PATH_TO[to];
   const steps = path.includes(event.status) ? path.slice(path.indexOf(event.status) + 1) : [to];

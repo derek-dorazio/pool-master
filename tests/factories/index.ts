@@ -40,6 +40,7 @@ import type {
 import { LeagueStatus, contestRulesLimits, contestScoringBounds, ProviderSyncKind, SquadStatus } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
+import type { WholeSportEvent } from '../support/sport-event-reads';
 import { sportRowKeys } from '../support/sport-rows';
 import {
   ParticipantType,
@@ -78,8 +79,8 @@ import {
   Sport,
   SportEventStatus,
   type ContestConfiguration,
-  type SportEvent,
   type SportEventParticipant,
+  type SportEventSyncDetail,
   type SportLeague,
   type SportLeagueProviderMapping,
 } from '@poolmaster/shared/domain';
@@ -313,13 +314,13 @@ export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): Payout
 }
 
 /**
- * A sport event as the event reads return it: a scheduled golf event on its Season, with the
+ * A sport event with everything the event reads return (`WholeSportEvent`): a scheduled golf event on its Season, with the
  * sport's play and one slot unless the test gives its own. Derived fields (`roundCount`,
  * `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderCode`
  * and no `kindSyncProviders` reads every sync kind from that provider, as a league whose syncs all
  * read one provider does (#3288).
  */
-export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
+export function buildSportEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
   const sport = overrides.sport ?? Sport.GOLF;
   return {
     kindSyncProviders: eventSyncedBy(overrides.syncProviderCode),
@@ -346,7 +347,7 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
 }
 
 /** An event's provider of every sync kind (#3288): one provider for them all, or none. */
-export function eventSyncedBy(providerCode: ProviderCode | undefined): SportEvent['kindSyncProviders'] {
+export function eventSyncedBy(providerCode: ProviderCode | undefined): SportEventSyncDetail['kindSyncProviders'] {
   return providerCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode, syncStart: ProviderSyncStart.SCHEDULED }));
 }
 

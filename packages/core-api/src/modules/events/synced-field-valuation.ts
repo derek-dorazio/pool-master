@@ -12,7 +12,7 @@ interface FieldValuationReport {
 }
 
 export interface SyncedFieldValuationDeps {
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findRowById'>;
   tiers: Pick<SportEventTierService, 'valueSyncedField'>;
   /** Where a field no listed source orders is the event's FIELD_HAS_NO_ORDER finding (#2160). */
   findings: Pick<ProviderSyncFindingService, 'checkEvent'>;
@@ -72,7 +72,7 @@ export class SyncedFieldValuationService {
     const found = valuation.outcome === 'SKIPPED' && valuation.reason === 'NO_ORDER';
     const noLongerMatters = valuation.outcome === 'SKIPPED' && valuation.reason === 'NOTHING_LEFT_TO_START';
     if (!found && !noLongerMatters && valuation.outcome !== 'VALUED') return;
-    const event = await this.deps.sportEvents.findById(payload.sportEventId);
+    const event = await this.deps.sportEvents.findRowById(payload.sportEventId);
     if (event === null) return;
     await this.deps.findings.checkEvent({
       kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER,

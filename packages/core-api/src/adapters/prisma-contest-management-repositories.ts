@@ -4,6 +4,7 @@ import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
+  ContestCatalogEntry,
   ContestConfigTemplateRepository,
   ContestConfigTemplateEdit,
   ContestConfigurationEdit,
@@ -13,6 +14,7 @@ import type {
 import type {
   ContestConfigTemplate,
   OfferedTemplate,
+  TemplateChoice,
   ContestConfiguration,
   ContestBracketScoring,
   ContestPickSetup,
@@ -252,8 +254,34 @@ export class PrismaContestConfigTemplateRepository
     return this.findTemplates({ sportLeagueId });
   }
 
-  async findActive(): Promise<ContestConfigTemplate[]> {
-    return this.findTemplates({ active: true });
+  async findCatalogEntries(): Promise<ContestCatalogEntry[]> {
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      // A switched-off sport league's setups are in no catalog (#1812).
+      where: { active: true, sportLeague: { isActive: true } },
+      select: {
+        id: true,
+        templateKey: true,
+        name: true,
+        description: true,
+        contestType: true,
+        sportLeagueId: true,
+        sportLeague: { select: { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } },
+      },
+      relationLoadStrategy: 'join',
+      orderBy: TEMPLATE_ORDER,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      templateKey: row.templateKey,
+      name: row.name,
+      description: row.description,
+      contestType: row.contestType,
+      sportLeagueId: row.sportLeagueId,
+      sportLeagueName: row.sportLeague.name,
+      sportLeagueUrlSegment: row.sportLeague.urlSegment,
+      sport: row.sportLeague.sport.sport,
+      sportUrlSegment: row.sportLeague.sport.urlSegment,
+    }));
   }
 
   async findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {
@@ -273,14 +301,21 @@ export class PrismaContestConfigTemplateRepository
     return rows.map(mapOfferedTemplate);
   }
 
-  async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+  async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]> {
     if (slotDefinitionIds.length === 0) return [];
-    return this.findTemplates({
-      sportLeagueId,
-      active: true,
-      // Covering one of the slot definitions: where the template is offered (#2010).
-      slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } },
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      where: {
+        sportLeagueId,
+        active: true,
+        // Covering one of the slot definitions: where the template is offered (#2010).
+        slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } },
+      },
+      // Set up reads no setup's slots, so they are not joined (#3977).
+      include: TEMPLATE_CHOICE_INCLUDE,
+      relationLoadStrategy: 'join',
+      orderBy: TEMPLATE_ORDER,
     });
+    return rows.map(mapTemplateChoice);
   }
 
   /** The templates a fixed where picks, in the one order every template read lists them. */
@@ -462,6 +497,12 @@ const OFFERED_TEMPLATE_INCLUDE = {
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
 } as const;
 
+/** What Create contest's choices join (#3977): a template's scoring and rules, not its slots. */
+const TEMPLATE_CHOICE_INCLUDE = {
+  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+  rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
+} as const;
+
 /** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). */
 const TEMPLATE_INCLUDE = {
   ...OFFERED_TEMPLATE_INCLUDE,
@@ -480,12 +521,11 @@ function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
   };
 }
 
-/** A template row as the offerings read it (#3955): every column but its rules. */
-function mapOfferedTemplate(row: {
+/** A template row's own columns and its scoring, as every template read joins them. */
+type TemplateColumnsRow = {
   id: string;
   sportLeagueId: string;
   coverageMode: TemplateCoverageMode;
-  slots: readonly { definition: TemplateSlotDefinitionRow }[];
   contestType: ContestType;
   templateKey: string;
   name: string;
@@ -497,12 +537,14 @@ function mapOfferedTemplate(row: {
   scoringConfiguration: ScoringConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
-}): OfferedTemplate {
+};
+
+/** A template's own columns and scoring: what every template read maps, slots and rules apart. */
+function mapTemplateColumns(row: TemplateColumnsRow): Omit<ContestConfigTemplate, 'slots' | 'rules'> {
   return {
     id: row.id,
     sportLeagueId: row.sportLeagueId,
     coverageMode: row.coverageMode,
-    slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots),
     contestType: row.contestType,
     templateKey: row.templateKey,
     name: row.name,
@@ -516,6 +558,16 @@ function mapOfferedTemplate(row: {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** A template row as the offerings read it (#3955): every column but its rules. */
+function mapOfferedTemplate(row: TemplateColumnsRow & { slots: readonly { definition: TemplateSlotDefinitionRow }[] }): OfferedTemplate {
+  return { ...mapTemplateColumns(row), slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots) };
+}
+
+/** A template row as Create contest's choices read it (#3977): every column and its rules, no slots. */
+function mapTemplateChoice(row: TemplateColumnsRow & { rulesConfiguration: RulesConfigurationRow }): TemplateChoice {
+  return { ...mapTemplateColumns(row), rules: toContestRules(row.rulesConfiguration) };
 }
 
 /** A template row as the domain reads it: the offered template's columns and its rules. */

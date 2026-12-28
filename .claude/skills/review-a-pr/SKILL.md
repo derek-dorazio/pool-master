@@ -80,6 +80,19 @@ name: read each web file whose imports from `@/lib/api` or `@/lib/api-reads` the
 changes requested; say which named call fits, or that the owner of the data must add one. A
 callee with no stated purpose is a "No" in the third column.
 
+### The lists table
+
+When the diff adds or changes a list route, a list schema, a list's read, a list page or a screen's
+answer that carries rows, the review also carries this table, one row per list (`rules/review-triggers.md` §11 *Reviewing data access*,
+item 10). Open the query; the schema shows only what was declared.
+
+| List | Row type | Child joins, each with its reason | Aggregates, grandchildren and second branches, each with its decision | Detail read only on open? |
+|---|---|---|---|---|
+| the operation | the Summary, or the one-shape DTO | none, or each join and whether the reason holds | none, or each one and the decisions log entry you opened | Yes or No, naming the web caller |
+
+A row type that is the Detail, a join with no reason, an aggregate whose decision you could not
+find in the log, or a detail read per row is a blocking finding.
+
 ## Step 4 — the hard-coded-rules lens, always
 
 For every diff that touches production source, apply `rules/review-triggers.md` §9

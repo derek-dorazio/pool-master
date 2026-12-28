@@ -63,7 +63,7 @@ function ports() {
     },
     entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))) },
     picks: { ...world.pickRepo(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
-    sportEvents: { ...world.sportEventRepo(), findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
+    sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
     predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
       findMissedInSettledSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestEntryId: `entry-of-${contestId}`, seasonSlotId: 'season-week-1', participantId: 'team' }))),
@@ -142,10 +142,10 @@ describe('batchedLeaderboardDeps', () => {
   it('answers events and participants as their ports do, in one read each, and asks the games of the readers\' own batches', async () => {
     const { reads, batchedFields, deps } = ports();
 
-    const [events, people] = await Promise.all([deps.sportEvents.findByIds(['week-1']), deps.participants.findByIds(['p-1'])]);
+    const [events, people] = await Promise.all([deps.sportEvents.findContestEvents(['week-1']), deps.participants.findByIds(['p-1'])]);
 
     expect([events.map((row) => row.id), people.map((row) => row.id)]).toEqual([['week-1'], ['p-1']]);
-    expect(reads.sportEvents.findByIds).toHaveBeenCalledTimes(1);
+    expect(reads.sportEvents.findContestEvents).toHaveBeenCalledTimes(1);
     expect(deps.eventField).toBe(batchedFields);
   });
 

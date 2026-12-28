@@ -3,8 +3,8 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { CupContestFinish, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
-import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStatusMove } from '@poolmaster/shared/domain';
+import type { CountableCupContest, CupContestFinish, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
+import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, statedDayOf, type Cup, type CupDefinition, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -45,23 +45,49 @@ function toCup(row: CupRow): Cup {
   };
 }
 
-const CUP_CONTEST_SELECT = {
+/** What decides whether a contest counts in a cup and when it went final: the columns `toCountable` reads. */
+const COUNTABLE_CONTEST_SELECT = {
   id: true,
-  leagueId: true,
-  name: true,
   status: true,
   contestType: true,
   endsAt: true,
   sportLeagueSeason: { select: { championshipYear: true, sportLeagueId: true } },
+  seasonSlots: { select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } },
+  // Whether its setup can count in a cup (#2036), read through its template.
+  configuration: { select: { template: { select: { countsInCups: true } } } },
+} as const satisfies Prisma.ContestSelect;
+
+const CUP_CONTEST_SELECT = {
+  ...COUNTABLE_CONTEST_SELECT,
+  leagueId: true,
+  name: true,
   // Every covered slot, in order: the cup counting rule reads their definitions, and the first
   // one's event is when the contest starts in its cup's list.
   seasonSlots: {
     orderBy: COVERED_SLOT_ORDER,
     select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, eventSlot: { select: { sportEvent: { select: { startDate: true } } } } } } },
   },
-  // Whether its setup can count in a cup (#2036), read through its template.
-  configuration: { select: { template: { select: { countsInCups: true } } } },
 } satisfies Prisma.ContestSelect;
+
+function toCountable(row: Prisma.ContestGetPayload<{ select: typeof COUNTABLE_CONTEST_SELECT }>): CountableCupContest {
+  return {
+    id: row.id,
+    status: row.status,
+    contestType: row.contestType,
+    countsInCups: row.configuration?.template.countsInCups ?? false,
+    slotDefinitionIds: row.seasonSlots.map((covered) => covered.seasonSlot.sportLeagueCompetitionSlotId),
+    completedAt: row.status === ContestStatus.COMPLETED ? row.endsAt : null,
+  };
+}
+
+/** The league's contests of the Seasons named that a cup can list, drafts left out. */
+function contestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>) {
+  return {
+    leagueId,
+    sportLeagueSeason: { OR: seasons.map(({ sportLeagueId, championshipYear }) => ({ sportLeagueId, championshipYear })) },
+    status: { not: ContestStatus.DRAFT },
+  } satisfies Prisma.ContestWhereInput;
+}
 
 type CupContestRow = Prisma.ContestGetPayload<{ select: typeof CUP_CONTEST_SELECT }>;
 
@@ -77,14 +103,9 @@ function toCupContests(rows: readonly CupContestRow[]): LeagueCupContest[] {
         championshipYear: row.sportLeagueSeason.championshipYear,
         sportLeagueId: row.sportLeagueSeason.sportLeagueId,
         contest: {
-          id: row.id,
+          ...toCountable(row),
           name: row.name,
-          status: row.status,
-          contestType: row.contestType,
-          countsInCups: row.configuration?.template.countsInCups ?? false,
-          slotDefinitionIds: row.seasonSlots.map((covered) => covered.seasonSlot.sportLeagueCompetitionSlotId),
           firstEventStartsAt: firstEvent.startDate,
-          completedAt: row.status === ContestStatus.COMPLETED ? row.endsAt : null,
         },
       }];
     })
@@ -166,6 +187,7 @@ export class PrismaCupRepository implements CupRepository {
         slotDefinitionId: row.sportLeagueCompetitionSlotId,
         status: row.status,
         endsAt: slotEndsByOf(row) ?? row.windowEndsAt,
+        lastDay: statedDayOf(row.endsAt, row.endsAtPrecision),
         event: row.eventSlot === null ? null : eventNameIn(names, row.eventSlot.sportEvent.id),
       })),
     }));
@@ -261,14 +283,23 @@ export class PrismaCupRepository implements CupRepository {
       return [];
     }
     const rows = await this.prisma.contest.findMany({
-      where: {
-        leagueId,
-        sportLeagueSeason: { OR: seasons.map(({ sportLeagueId, championshipYear }) => ({ sportLeagueId, championshipYear })) },
-        status: { not: ContestStatus.DRAFT },
-      },
+      where: contestsOfSeasons(leagueId, seasons),
       select: CUP_CONTEST_SELECT,
     });
     return toCupContests(rows);
+  }
+
+  async findCountableContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<Array<Pick<LeagueCupContest, 'championshipYear' | 'sportLeagueId'> & { contest: CountableCupContest }>> {
+    if (seasons.length === 0) {
+      return [];
+    }
+    const rows = await this.prisma.contest.findMany({
+      // `toCupContests` lists a contest once one of its covered slots has its event (the slot order
+      // puts a slot with none last), so one with no event yet is left out here as it is there.
+      where: { ...contestsOfSeasons(leagueId, seasons), seasonSlots: { some: { seasonSlot: { eventSlot: { isNot: null } } } } },
+      select: COUNTABLE_CONTEST_SELECT,
+    });
+    return rows.map((row) => ({ ...row.sportLeagueSeason, contest: toCountable(row) }));
   }
 
   async findFinishes(contestIds: readonly string[]): Promise<CupContestFinish[]> {

@@ -95,8 +95,8 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
     const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contestId);
     if (contest === null) throw new Error('The draft was not read back.');
     const [sportEventId] = contest.sportEventIds;
-    const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(sportEventId);
-    if (sportEvent === null) throw new Error('The draft\'s event was not read back.');
+    const sportEvent = (await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([sportEventId])).at(0);
+    if (sportEvent === undefined) throw new Error('The draft\'s event was not read back.');
 
     const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), NOW);
     const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } });

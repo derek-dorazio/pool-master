@@ -104,8 +104,8 @@ describe('championship calendar response', () => {
         isClosed: false,
         settlesAt: new Date('2026-02-11T03:30:00.000Z'),
         closesAfter: [
-          { ...slot, name: 'Super Bowl', startsAt: new Date('2026-02-08T23:30:00.000Z'), endsAt: new Date('2026-02-09T03:30:00.000Z') },
-          { ...slot, sportLeagueId: 'qa', name: null, isTestData: true, label: 'QA final', startsAt: null, endsAt: null },
+          { ...slot, name: 'Super Bowl', startsAt: new Date('2026-02-08T23:30:00.000Z'), endsAt: new Date('2026-02-09T03:30:00.000Z'), lastDay: null },
+          { ...slot, sportLeagueId: 'qa', name: null, isTestData: true, label: 'QA final', startsAt: new Date('2026-02-08T05:00:00.000Z'), endsAt: null, lastDay: '2026-02-08' },
         ],
         unfinishedContests: [{ id: 'pool', name: 'Super Bowl pool' }],
       }],
@@ -119,8 +119,8 @@ describe('championship calendar response', () => {
         isClosed: false,
         settlesAt: '2026-02-11T03:30:00.000Z',
         closesAfter: [
-          { sportLeagueId: 'nfl', sportLeagueName: 'NFL', key: 'FINAL', name: 'Super Bowl', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: '2026-02-08T23:30:00.000Z', endsAt: '2026-02-09T03:30:00.000Z' },
-          { sportLeagueId: 'qa', sportLeagueName: 'NFL', key: 'FINAL', name: 'Final (QA final)', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: null, endsAt: null },
+          { sportLeagueId: 'nfl', sportLeagueName: 'NFL', key: 'FINAL', name: 'Super Bowl', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: '2026-02-08T23:30:00.000Z', endsAt: '2026-02-09T03:30:00.000Z', lastDay: null },
+          { sportLeagueId: 'qa', sportLeagueName: 'NFL', key: 'FINAL', name: 'Final (QA final)', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: '2026-02-08T05:00:00.000Z', endsAt: null, lastDay: '2026-02-08' },
         ],
         unfinishedContests: [{ contestId: 'pool', name: 'Super Bowl pool' }],
       }],

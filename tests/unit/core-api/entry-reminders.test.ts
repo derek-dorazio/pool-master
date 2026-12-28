@@ -113,9 +113,9 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     return new EntryReminders({
       contests: world.contestRepo(),
       sportEvents: {
-        findByIds: async (ids) => {
+        findContestEvents: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
-          return world.sportEventRepo().findByIds(ids);
+          return world.sportEventRepo().findContestEvents(ids);
         },
       },
       configurations: {
@@ -149,8 +149,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           predictions.filter((pick) => entryIds.includes(pick.contestEntryId) && sportEventIds.includes(pick.sportEventId)),
       },
       tiers: {
-        listTiers: async (sportEventId) =>
-          world.eventTiers.get(sportEventId) ?? [],
+        countTiersOfSet: async (sportEventId) =>
+          (world.eventTiers.get(sportEventId) ?? []).length,
         salaryCaps: async () => new Map(),
       },
       sportLeagues: {

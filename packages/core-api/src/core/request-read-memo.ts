@@ -47,6 +47,11 @@ class ReadMemo {
     return Promise.all(keys.map((key) => this.reads.get(key) as Promise<T | null>));
   }
 
+  /** The read held under the first of `keys` that is held, or undefined. */
+  held(keys: readonly string[]): Promise<unknown> | undefined {
+    return keys.map((key) => this.reads.get(key)).find((read) => read !== undefined);
+  }
+
   /** What the memo holds now, for `restore` to put back. */
   snapshot(): Map<string, Promise<unknown>> {
     return new Map(this.reads);
@@ -109,6 +114,20 @@ export function memoizedRead<T>(
     return load();
   }
   return memo.read(key, load);
+}
+
+/**
+ * A read answered from a wider one of the same row the request already holds, else by `load`:
+ * `widerKeys` name reads whose answer has every field this one's does (the caller names only such reads), so
+ * asking a second, narrower question of a row already read costs no statement.
+ */
+export function fromWiderRead<T>(
+  client: RepositoryClient | RepositoryTransactionClient,
+  widerKeys: readonly string[],
+  load: () => Promise<T>,
+): Promise<T> {
+  const memo = isRootClient(client) ? scope.getStore() : undefined;
+  return (memo?.held(widerKeys) as Promise<T> | undefined) ?? load();
 }
 
 /**
@@ -212,8 +231,26 @@ export const ReadMemoKey = {
   squad: 'squad:',
   squadMembership: 'squad-membership:',
   sportEvent: 'sport-event:',
+  /** An event's own row (#3981): under the event's prefix, as every read of it below is, so every write that forgets the event forgets it. */
+  sportEventRow: 'sport-event:row:',
+  /** Which family scores an event, and its sport (#3981). */
+  sportEventScoringFamily: 'sport-event:scoring-family:',
+  /** An event's row and its slots' match formats (#3981). */
+  sportEventMatchFormats: 'sport-event:match-formats:',
+  /** An event as its play moves it (#3981). */
+  sportEventPlay: 'sport-event:play:',
+  /** An event as a contest on it is shown and settled by (#3981). */
+  sportEventContest: 'sport-event:contest:',
+  /** An event with its round count (#3981). */
+  sportEventRoundCount: 'sport-event:round-count:',
+  /** How an event is fed (#3981): a Game's status moves it too, so it is read under the event's lock or before a write. */
+  sportEventSyncDetail: 'sport-event:sync-detail:',
+  /** How an event is fed, with its round count (#3981). */
+  sportEventBracketTarget: 'sport-event:bracket-target:',
   /** An event's tier slots (#2044): under the event's prefix, so every write that forgets the event forgets them. */
   sportEventTierSlots: 'sport-event:tier-slots:',
+  /** An event's slots as a contest's set is chosen from them (#3988): under the event's prefix, as its tier slots are. */
+  sportEventPickSetSlots: 'sport-event:pick-set-slots:',
   /** A slot's tier rows, by the slot: under the event's prefix, so every write that forgets the event forgets them too. */
   sportEventSlotTiers: 'sport-event:slot-tiers:',
   /** A slot's player tier rows (#2030), by the slot: under the slot tiers' prefix, so every write that forgets a slot's tiers forgets them too. */

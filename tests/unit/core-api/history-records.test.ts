@@ -119,7 +119,7 @@ describe('rankRecords', () => {
      * A perpetual trophy with a plate per `[year, contestId, winners]`, newest first as the trophy
      * keeps them; each Season's previous one is the year before unless `previous` names another.
      */
-    const trophy = (plates: Array<[number, string, string[]]>, previous: Record<number, number | null> = {}): PerpetualTrophy => ({
+    const trophy = (plates: Array<[number, string, string[]]>, previous: Record<number, number | null> = {}): PerpetualTrophy<HistoryContest> => ({
       templateId: 'masters-tiered',
       slotDefinitionIds: ['masters'],
       name: 'Masters Tiered',
@@ -129,10 +129,10 @@ describe('rankRecords', () => {
       contestType: ContestType.TIERED,
       plates: plates.map(([year, contestId, winnerSquadIds]) => {
         const previousYear = year in previous ? previous[year] ?? null : year - 1;
-        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}`, contests: [buildHistoryContest(contestId, year)], winnerSquadIds };
+        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, contests: [buildHistoryContest(contestId, year, [], { previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}` })], winnerSquadIds };
       }),
     });
-    const repeat = (trophies: PerpetualTrophy[]) => record(rankRecords([], [], trophies, { hallOfLame: false }), RecordType.REPEAT_WINNER);
+    const repeat = (trophies: PerpetualTrophy<HistoryContest>[]) => record(rankRecords([], [], trophies, { hallOfLame: false }), RecordType.REPEAT_WINNER);
 
     it('counts the most years in a row winning one perpetual trophy, ending in its last year and naming that year\'s contest', () => {
       const best = repeat([trophy([

@@ -45,6 +45,7 @@ import {
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
+import { sportEventPlayOf, sportEventRowOf } from '../../support/sport-event-reads';
 
 // #324 — SelectionService over port fakes.
 //
@@ -313,6 +314,8 @@ function setup(options: SetupOptions = {}) {
     return { drawnAt: RECORDED_DRAW_AT };
   });
 
+  // The events as the test has them now: `setEvents` moves a start or adds one.
+  let events: readonly SportEvent[] = [options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))];
   const deps: SelectionServiceDeps = {
     now: () => new Date(),
     seasonTeams: { findSeasonTeamIds: jest.fn().mockResolvedValue(options.seasonTeamIds ?? []) },
@@ -320,7 +323,7 @@ function setup(options: SetupOptions = {}) {
       // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
       findWithSportById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(
         options.contest === undefined ? contest() : contest(options.contest),
-        await currentEvents(),
+        [...events],
       )),
     }),
     configurations: fakeContestConfigurationRepo({
@@ -362,23 +365,23 @@ function setup(options: SetupOptions = {}) {
     tiers: stubInstance(SportEventTierService, {
       // The receipts read the set's tiers and the dealt rows by id, as a pick change does.
       ...spiedPickSheet(pickSheetOf(options)),
-      getEffectiveTiersAndValuations: jest
-        .fn()
-        .mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
+      roomPickSet: jest.fn().mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
+      previewPickSet: jest.fn().mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
     }),
     // An event that starts long after every test's clock, so only contest status gates picks.
     sportEvents: {
-      findByIds: jest.fn().mockResolvedValue([options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
+      findRowById: jest.fn(async (id: string) => {
+        const found = events.find((event) => event.id === id);
+        return found ? sportEventRowOf(found) : null;
+      }),
+      findWithMatchFormats: jest.fn(async (id: string) => {
+        const found = events.find((event) => event.id === id);
+        return found ? sportEventPlayOf(found) : null;
+      }),
     },
     drawSeed: () => 'seed-1',
     domainEvents: testDomainEvents({ queue: jobQueue }),
   };
-
-  // The events as the test has them now, read without counting as a read of the service's.
-  async function currentEvents(): Promise<readonly SportEvent[]> {
-    const read: SelectionServiceDeps['sportEvents']['findByIds'] | undefined = jest.mocked(deps.sportEvents.findByIds).getMockImplementation();
-    return read === undefined ? [] : read([EVENT_ID]);
-  }
 
   // A pick change reads one entry, the actor's seat and the event's pick sheet (#3973): each
   // answered here from the same fixtures the room reads, as the adapters would from the same rows.
@@ -395,9 +398,9 @@ function setup(options: SetupOptions = {}) {
     },
     // The event's status and start, as the room's event read has it now (tests move its start there).
     sportEvents: {
-      findPickTiming: jest.fn(async (id: string) => {
-        const found = (await currentEvents()).find((event) => event.id === id);
-        return found ? { id: found.id, status: found.status, startDate: found.startDate } : null;
+      findRowById: jest.fn(async (id: string) => {
+        const found = events.find((event) => event.id === id);
+        return found ? sportEventRowOf(found) : null;
       }),
     },
     // Which event a row is in, as the room's field row read has it (a test that moves a row moves it here too).
@@ -412,6 +415,7 @@ function setup(options: SetupOptions = {}) {
     service: calledVia(new SelectionService(deps), viaMemberRequest, { runDraw: viaCommissioner('user-commissioner') }),
     pickChanges: calledVia(new EntryPickChangeService(pickChangeDeps), viaMemberRequest),
     deps,
+    setEvents: (next: readonly SportEvent[]) => { events = next; },
     pickChangeDeps,
     addPick,
     removePick,
@@ -531,7 +535,7 @@ describe('#324 SelectionService.getSelectionState', () => {
     const revealed = { status: ContestStatus.ACTIVE };
     const liveRoom = () => {
       const room = setup({ contest: revealed, entries, squadMemberships });
-      (room.deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+      room.setEvents([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
       return room.service;
     };
     const selected = await liveRoom().getSelectionState({
@@ -582,7 +586,7 @@ describe('#324 SelectionService.getSelectionState', () => {
       squadMemberships: [squadMembership(SQUAD_ID, OWNER_USER_ID), squadMembership('squad-2', 'user-challenger')],
       picks: [pick('pick-a', 'p-a', 'sep-a'), pick('pick-b', 'p-b', 'sep-b', { entryId: OTHER_ENTRY_ID })],
     });
-    (room.deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+    room.setEvents([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
 
     const view = await room.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
@@ -842,8 +846,8 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
   });
 
   it('refuses 409 CONTEST_ENTRY_LOCKED for an unselect once the event has started, removing nothing', async () => {
-    const { pickChanges, deps, removePick } = setup({ picks: [pick('pick-a', 'p-a', 'sep-a')] });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+    const { pickChanges, removePick, setEvents } = setup({ picks: [pick('pick-a', 'p-a', 'sep-a')] });
+    setEvents([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
     await expect(pickChanges.unselectPick(pickChange())).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED', statusCode: 409 });
     expect(removePick).not.toHaveBeenCalled();
@@ -1171,7 +1175,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.contest.id).toBe(CONTEST_ID);
-    expect(receipt.sportEvent.id).toBe(EVENT_ID);
+    expect(receipt.sportEventId).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(ONE_PER_TIER.rules);
     expect(receipt.valuations).toEqual(VALUATIONS);
     expect(receipt.squadMemberships).toEqual([squadMembership(SQUAD_ID, OWNER_USER_ID)]);
@@ -1259,8 +1263,8 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it('refuses 409 CONTEST_ENTRY_LOCKED once the event has teed off, even while the contest still says OPEN', async () => {
-    const { service, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
+    const { service, writeStatus, setEvents } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    setEvents([eventStarting(new Date('2000-01-01T00:00:00.000Z'))]);
 
     await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
@@ -1634,8 +1638,8 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
   });
 
   it('refuses 409 CONTEST_EVENT_ALREADY_STARTED once the event has teed off, dealing nothing', async () => {
-    const { service, deps, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries] });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+    const { service, recordDraw, setEvents } = setup({ ...DRAW, entries: [...DRAW.entries] });
+    setEvents([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
     await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_EVENT_ALREADY_STARTED', statusCode: 409 });
     expect(recordDraw).not.toHaveBeenCalled();
@@ -1663,8 +1667,8 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
   });
 
   it('reports the draw closed in the room once the event has teed off', async () => {
-    const { service, deps } = setup({ ...DRAW, entries: [...DRAW.entries] });
-    (deps.sportEvents.findByIds as jest.Mock).mockResolvedValue([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
+    const { service, setEvents } = setup({ ...DRAW, entries: [...DRAW.entries] });
+    setEvents([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID });
 
@@ -1805,7 +1809,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
       sportEvent,
     });
 
-    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'fieldTooSmall', sportEvent, fieldSize: 4, entryCount: 3, picksPerEntry: 2 });
+    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'fieldTooSmall', sportEvent: sportEventRowOf(sportEvent), fieldSize: 4, entryCount: 3, picksPerEntry: 2 });
     expect(recordDraw).not.toHaveBeenCalled();
   });
 
@@ -1842,7 +1846,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect(sendEntrySubmittedEmails).toHaveBeenCalledTimes(1);
     const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.contest).toMatchObject({ id: CONTEST_ID, drawnAt: RECORDED_DRAW_AT });
-    expect(receipt.sportEvent.id).toBe(EVENT_ID);
+    expect(receipt.sportEventId).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(DRAWN.configuration.rules);
     expect(receipt.entries.map((row) => row.id)).toEqual([ENTRY_ID, OTHER_ENTRY_ID]);
     expect(receipt.squadMemberships).toEqual(DRAWN.squadMemberships);
@@ -1856,8 +1860,8 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
   });
 
   it('sends the receipts of the event the draw recorded, with its picks, when the sweep runs after that event started and a later event is next', async () => {
-    const { service, deps } = setup({ ...DRAWN, contest: { ...DRAWN.contest, sportEventIds: [EVENT_ID, 'event-2'] } });
-    deps.sportEvents.findByIds = jest.fn().mockResolvedValue([
+    const { service, deps, setEvents } = setup({ ...DRAWN, contest: { ...DRAWN.contest, sportEventIds: [EVENT_ID, 'event-2'] } });
+    setEvents([
       // The drawn event started just after the draw, before the sweep's clock.
       { ...eventStarting(new Date('2026-04-01T12:01:00.000Z')), status: 'IN_PROGRESS' },
       { ...eventStarting(new Date('2099-01-01T00:00:00.000Z')), id: 'event-2' },
@@ -1868,7 +1872,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
 
     const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
-    expect(receipt.sportEvent.id).toBe(EVENT_ID);
+    expect(receipt.sportEventId).toBe(EVENT_ID);
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
   });
 
@@ -1889,7 +1893,7 @@ describe('SelectionService Clutch Card rooms (#2030): one player per tier of the
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
-    expect(deps.tiers.getEffectiveTiersAndValuations).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
+    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
     expect(view.rosterSize).toBe(2);
     expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
   });
@@ -1920,8 +1924,8 @@ describe('EntryPickChangeService — what one pick reads (#1196, #3973)', () => 
     expect(deps.participants.findByIds).not.toHaveBeenCalled();
     expect(deps.entries.findByContest).not.toHaveBeenCalled();
     // The event's status and start alone, never the whole event read.
-    expect(pickChangeDeps.sportEvents.findPickTiming).toHaveBeenCalledWith(EVENT_ID);
-    expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
+    expect(pickChangeDeps.sportEvents.findRowById).toHaveBeenCalledWith(EVENT_ID);
+    expect(deps.sportEvents.findWithMatchFormats).not.toHaveBeenCalled();
   });
 
   it('asks for only the event\'s picks on every pick read, so other events\' picks are filtered in the query', async () => {
@@ -2033,8 +2037,8 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   });
 
   it('answers 404 SPORT_EVENT_NOT_FOUND for an unknown event', async () => {
-    const { service, deps } = previewSetup();
-    deps.sportEvents.findByIds = jest.fn().mockResolvedValue([]);
+    const { service, setEvents } = previewSetup();
+    setEvents([]);
 
     await expect(service.previewLineup({ sportEventId: 'missing', rules: TIERED_ONE_EACH, sportEventParticipantIds: [] }))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });

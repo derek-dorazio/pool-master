@@ -71,6 +71,7 @@ import {
   type ContestWithDraw,
   type League,
   type SportEvent,
+  type SportEventWithRoundCount,
   type User,
   isSportEventStatusFinished,
   latestParticipantRound,
@@ -122,7 +123,7 @@ export interface LiveStandingsDeps {
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findLiveIdsOnEvent'>;
   /** Where a results write's event job queues each live contest's check (#2849). */
   jobs: JobRequests;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findWithRoundCounts'>;
   /** How far each golfer of an event has played, for when a round finished. */
   eventField: Pick<EventFieldReader, 'roundProgress'>;
   /** When each covered slot of a contest settled: a season contest's events, a pick'em or survivor contest's weeks. */
@@ -268,7 +269,7 @@ export class LiveStandings {
 
   /** The standings emails of a live contest due at `now`, told or not. */
   private async dueOf(contest: ContestWithDraw, now: Date): Promise<DueStandings[]> {
-    const contestEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
+    const contestEvents = await this.deps.sportEvents.findWithRoundCounts(contest.sportEventIds);
     const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
     const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
     const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
@@ -288,7 +289,7 @@ export class LiveStandings {
   /** E2: the last finished round of each stroke-play event under way, unless it is the event's last. */
   private async dueRoundStandings(
     contest: ContestWithDraw,
-    contestEvents: SportEvent[],
+    contestEvents: SportEventWithRoundCount[],
     isDue: (at: Date) => boolean,
   ): Promise<DueStandings[]> {
     const due: DueStandings[] = [];
@@ -321,7 +322,7 @@ export class LiveStandings {
    */
   private async dueEventResults(
     contest: ContestWithDraw,
-    contestEvents: SportEvent[],
+    contestEvents: SportEventWithRoundCount[],
     window: StandingsWindow,
   ): Promise<DueStandings[]> {
     const settled = this.settledEvents(contest, contestEvents, await this.slotsSettledAt(contest));
@@ -372,7 +373,7 @@ export class LiveStandings {
    */
   private async dueWeekResults(
     contest: ContestWithDraw,
-    contestEvents: SportEvent[],
+    contestEvents: SportEventWithRoundCount[],
     window: StandingsWindow,
   ): Promise<DueStandings[]> {
     const weeks = contestWeeksOf(contest, new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent])));
@@ -422,7 +423,7 @@ export class LiveStandings {
   /** E4: the last finished round of a bracket under way, unless it is the final. */
   private async dueBracketRound(
     contest: ContestWithDraw,
-    contestEvents: SportEvent[],
+    contestEvents: SportEventWithRoundCount[],
     isDue: (at: Date) => boolean,
   ): Promise<DueStandings[]> {
     const sportEvent = contestEvents.at(0);
@@ -489,7 +490,7 @@ export class LiveStandings {
    */
   private settledEvents(
     contest: ContestWithCoverage,
-    contestEvents: SportEvent[],
+    contestEvents: SportEventWithRoundCount[],
     slotSettledAt: ReadonlyMap<string, Date>,
   ): SettledEvents | null {
     if (contestEvents.length < 2) return null;

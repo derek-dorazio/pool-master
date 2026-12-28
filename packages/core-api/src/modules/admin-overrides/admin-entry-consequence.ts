@@ -75,7 +75,7 @@ export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonSchedu
 export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;
   /** The event a result was entered on: whether it is completed, and its league (#3798). */
-  events: Pick<SportEventRepository, 'findById'>;
+  events: Pick<SportEventRepository, 'findRowById'>;
   /** Where the event's feed correction past its window is resolved once the admin has entered a result (#3798). */
   findings: Pick<ProviderSyncFindingService, 'resolveOfEvent' | 'resolveOfEventAndMatch'>;
 }
@@ -121,11 +121,11 @@ export class AdminEntryConsequences {
    * (`sportEventRoundMatchId`) resolves the event's whole-batch one and that match's, and leaves
    * another match's open; one with no match (a round, a place) resolves the event's, which is raised
    * only past the window, so only on a completed event. A later refused batch that still differs
-   * raises it again. Reads the event the entry already read (one request's memo), and writes at most
+   * raises it again. Reads the event's own row, and writes at most
    * one statement, in the entry's unit.
    */
   async resolveFeedCorrection(sportEventId: string, sportEventRoundMatchId: string | null): Promise<void> {
-    const event = await this.deps.events.findById(sportEventId);
+    const event = await this.deps.events.findRowById(sportEventId);
     if (event === null) return;
     const at = { kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, sportLeagueId: event.sportLeagueId, sportEventId };
     if (sportEventRoundMatchId !== null) await this.deps.findings.resolveOfEventAndMatch({ ...at, sportEventRoundMatchId });

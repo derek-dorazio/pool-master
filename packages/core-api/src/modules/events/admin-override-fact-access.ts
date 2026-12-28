@@ -10,8 +10,8 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
-import { AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEvent, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice, SportEventRow } from '@poolmaster/shared/db';
+import { AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
@@ -58,7 +58,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** A tier's and a price's are read from the row's valuation, many in one read (#3287). */
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findTierKeysAndPrices'>;
   /** An event's own facts (its name, venue and location, #3285, #3710) are read from its row, many in one read. */
-  events: Pick<SportEventRepository, 'findByIds'>;
+  events: Pick<SportEventRepository, 'findRowsByIds' | 'findScoringFamily'>;
   /** A player's box score stats (#3284) are read from their Games' stat rows, many Games in one read. */
   boxScores: Pick<GamePlayerStatRepository, 'findStats'>;
   /** A week's poll (#3898) is read from its rank rows, many weeks in one read. */
@@ -108,8 +108,8 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
  * has no Game status a root admin enters, so an override of one there is a broken read.
  */
 async function gameStatusOwnerOf(deps: Pick<AdminOverrideFactAccessDeps, 'events' | 'gameStatusOwners'>, sportEventId: string): Promise<RoundCallOffOwner> {
-  const [event] = await deps.events.findByIds([sportEventId]);
-  if (event === undefined) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+  const event = await deps.events.findScoringFamily(sportEventId);
+  if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
   const owner = deps.gameStatusOwners[event.scoringFamily];
   if (owner === null) throw new Error(`Sport event ${sportEventId}'s scoring family ${event.scoringFamily} writes no Game status, yet an override of one stands on it.`);
   return owner;
@@ -308,9 +308,9 @@ type EventFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.EVENT>;
 type EventWhere = AdminOverrideWhere<EventFact>;
 
 /** The overrides' events in one read. An override's event goes only with the override, so a miss is a broken read. */
-async function eventsOf(deps: Pick<AdminOverrideFactReadDeps, 'events'>, overrides: readonly EventWhere[]): Promise<{ id: string; event: SportEvent }[]> {
+async function eventsOf(deps: Pick<AdminOverrideFactReadDeps, 'events'>, overrides: readonly EventWhere[]): Promise<{ id: string; event: SportEventRow }[]> {
   if (overrides.length === 0) return [];
-  const found = new Map((await deps.events.findByIds(overrides.map(({ where }) => where.sportEventId))).map((event) => [event.id, event]));
+  const found = new Map((await deps.events.findRowsByIds(overrides.map(({ where }) => where.sportEventId))).map((event) => [event.id, event]));
   return overrides.map(({ id, where }) => {
     const event = found.get(where.sportEventId);
     if (event === undefined) throw new Error(`Override ${id} names sport event ${where.sportEventId}, which does not exist.`);
@@ -319,7 +319,7 @@ async function eventsOf(deps: Pick<AdminOverrideFactReadDeps, 'events'>, overrid
 }
 
 /** An event's own fact read from its row, many in one read. Its name and venue settle nothing: contests settle on results. */
-function eventReads(deps: AdminOverrideFactReadDeps, valueOf: (event: SportEvent) => string | null): AdminOverrideFactReads<string, EventFact> {
+function eventReads(deps: AdminOverrideFactReadDeps, valueOf: (event: SportEventRow) => string | null): AdminOverrideFactReads<string, EventFact> {
   return {
     readValues: async (overrides) => new Map((await eventsOf(deps, overrides)).map(({ id, event }) => [id, valueOf(event)] as const)),
     settledSlotsOf: settlesNothing,
@@ -327,9 +327,9 @@ function eventReads(deps: AdminOverrideFactReadDeps, valueOf: (event: SportEvent
   };
 }
 
-const eventNameOfRow = (event: SportEvent): string | null => event.name;
-const eventVenueOf = (event: SportEvent): string | null => event.venue ?? null;
-const eventLocationOf = (event: SportEvent): string | null => event.location ?? null;
+const eventNameOfRow = (event: SportEventRow): string | null => event.name;
+const eventVenueOf = (event: SportEventRow): string | null => event.venue;
+const eventLocationOf = (event: SportEventRow): string | null => event.location;
 
 const participantNationalityOf = (participant: SportLeagueParticipant): string | null => participant.nationality ?? null;
 const participantStatusOf = (participant: SportLeagueParticipant) => participant.status;
@@ -540,7 +540,7 @@ function factValuesOf(column: 'name' | 'venue' | 'location', value: string | nul
  * correction: its removal writes the feed's value it held out, or else queues the league's events
  * sync of the event's Season, which writes the feed's.
  */
-function eventAccess(deps: AdminOverrideFactAccessDeps, valueOf: (event: SportEvent) => string | null, column: 'name' | 'venue' | 'location'): AdminOverrideFactAccess<string, EventFact> {
+function eventAccess(deps: AdminOverrideFactAccessDeps, valueOf: (event: SportEventRow) => string | null, column: 'name' | 'venue' | 'location'): AdminOverrideFactAccess<string, EventFact> {
   const write = async (override: AdminOverrideRecord<EventFact>, value: string | null, source: FactSource, at: Date) => {
     // A name is never cleared: a correction's removal brings the feed's back. A venue or location a
     // fill gave is cleared by the fill's removal.

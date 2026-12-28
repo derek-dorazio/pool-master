@@ -1,26 +1,24 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ContestConfigTemplateDto } from '@/lib/api';
 import { formatContestTypeName } from '@poolmaster/contract';
 import { CONTEST_TYPE_ICONS } from '@/features/contests/contest-type-icons';
 import { Eyebrow, Heading, HelpTip, LinkButton, Text, Tile } from '@/features/shared/ui';
-import type { ContestTypeTile } from './contest-catalog';
+import type { ContestCatalogSetup, ContestTypeTile } from './contest-catalog';
 
 interface ContestTypeTileCardProps {
   tile: ContestTypeTile;
   /** Names the sport league whose section holds it, so a sport-wide type under two leagues has two ids. */
   testId: string;
   /**
-   * Where each template's "Create this contest" link goes, for a commissioner: null when no event
-   * is coming up to create it on. Left out, the tile only shows the contest type, as members see it.
+   * Where each setup's "Create this contest" link goes: every setup links, all year (#3977), and
+   * Create contest says when its next event is.
    */
-  createPathFor?: (template: ContestConfigTemplateDto) => string | null;
+  createPathFor: (setup: ContestCatalogSetup) => string;
 }
 
 /** A contest type: its format, its default template by name and description, and its variations. */
 export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestTypeTileCardProps) {
   const Icon = CONTEST_TYPE_ICONS[tile.contestType];
   const { featured, variations } = tile;
-  const featuredPath = createPathFor?.(featured);
   return (
     <Tile className="flex h-full flex-col gap-3" data-testid={`${testId}-${featured.templateKey}`} padding="sm">
       <Eyebrow className="flex items-center gap-2" tone="muted">
@@ -36,7 +34,6 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
           <Eyebrow tone="muted">{displayString('page.contestTypes.tileAlsoTry')}</Eyebrow>
           <ul className="space-y-2">
             {variations.map((variation) => {
-              const variationPath = createPathFor?.(variation);
               return (
                 <li className="flex flex-wrap items-center justify-between gap-2" key={variation.id}>
                   <span className="flex items-center">
@@ -45,35 +42,25 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
                       {variation.description}
                     </HelpTip>
                   </span>
-                  {variationPath ? (
-                    <LinkButton
-                      data-testid={`${testId}-create-${variation.templateKey}`}
-                      size="sm"
-                      to={variationPath}
-                      variant="subtle"
-                    >
-                      {displayString('page.contestTypes.tileCreate')}
-                    </LinkButton>
-                  ) : null}
+                  <LinkButton
+                    data-testid={`${testId}-create-${variation.templateKey}`}
+                    size="sm"
+                    to={createPathFor(variation)}
+                    variant="subtle"
+                  >
+                    {displayString('page.contestTypes.tileCreate')}
+                  </LinkButton>
                 </li>
               );
             })}
           </ul>
         </div>
       ) : null}
-      {createPathFor ? (
-        <div className="mt-auto pt-1">
-          {featuredPath ? (
-            <LinkButton data-testid={`${testId}-create-${featured.templateKey}`} size="sm" to={featuredPath}>
-              {displayString('page.contestTypes.tileCreateThisContest')}
-            </LinkButton>
-          ) : (
-            <Text as="p" data-testid={`${testId}-no-events-${featured.templateKey}`} variant="meta">
-              {displayString('page.contestTypes.tileNoUpcomingEvents')}
-            </Text>
-          )}
-        </div>
-      ) : null}
+      <div className="mt-auto pt-1">
+        <LinkButton data-testid={`${testId}-create-${featured.templateKey}`} size="sm" to={createPathFor(featured)}>
+          {displayString('page.contestTypes.tileCreateThisContest')}
+        </LinkButton>
+      </div>
     </Tile>
   );
 }

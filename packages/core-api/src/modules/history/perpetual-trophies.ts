@@ -8,29 +8,27 @@
  * its close saved for a closed one. Nothing here works a key out.
  */
 
-import type { HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
+import type { HistoryContest, HistoryContestTrophy, TrophyRun } from '@poolmaster/shared/db';
 import type { ContestType, TrophyKey } from '@poolmaster/shared/domain';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { inSettledOrder } from './settled-order';
 
-export interface PerpetualPlate {
+/** A contest a trophy can be built from: with its winners alone, or with every finish, for what reads more than the winners. */
+type RunContest = Omit<TrophyRun, 'trophy' | 'winnerSquadIds'> & { trophy: HistoryContestTrophy | null };
+
+export interface PerpetualPlate<Contest extends RunContest> {
   seasonId: string;
   /** The Season's name, such as "2025-26". */
   seasonName: string;
   /** The Season's championship year, which orders the plates. */
   year: number;
-  /**
-   * The Season before this one in its sports league, by championship year (the model's order, never
-   * a year minus one); null for the league's first. A repeat win runs only across adjacent Seasons.
-   */
-  previousSeasonId: string | null;
   /** The Season's contests on the trophy, the one completed last first. */
-  contests: HistoryContest[];
+  contests: Contest[];
   /** Every squad that won one of them, each once; none when nobody placed. */
   winnerSquadIds: string[];
 }
 
-export interface PerpetualTrophy {
+export interface PerpetualTrophy<Contest extends RunContest> {
   templateId: string;
   /** A ONE_SLOT trophy's slot definitions, sorted by id; empty for a trophy keyed by its template alone. */
   slotDefinitionIds: string[];
@@ -45,21 +43,21 @@ export interface PerpetualTrophy {
   sportLeagueName: string;
   contestType: ContestType;
   /** Newest Season first; a Season the league did not run it has no plate. */
-  plates: PerpetualPlate[];
+  plates: PerpetualPlate<Contest>[];
 }
 
 /** One contest on a trophy, with what its trophy is named from. */
-interface TrophyRun {
-  contest: HistoryContest;
+interface KeyedContest<Contest extends RunContest> {
+  contest: Contest;
   trophy: HistoryContestTrophy;
 }
 
 /**
  * The league's perpetual trophies, in sports league and name order. A trophy shows from its first
- * Season. A plate's winners are its contests' 1st place squads.
+ * Season. A plate's winners are its contests' 1st place squads, as `winnersOf` reads them.
  */
-export function buildPerpetualTrophies(contests: readonly HistoryContest[]): PerpetualTrophy[] {
-  const byTrophy = new Map<string, { key: TrophyKey; runs: TrophyRun[] }>();
+export function buildPerpetualTrophies<Contest extends RunContest>(contests: readonly Contest[], winnersOf: (contest: Contest) => readonly string[]): PerpetualTrophy<Contest>[] {
+  const byTrophy = new Map<string, { key: TrophyKey; runs: KeyedContest<Contest>[] }>();
   for (const contest of contests) {
     const { trophy } = contest;
     if (trophy === null) continue;
@@ -69,25 +67,24 @@ export function buildPerpetualTrophies(contests: readonly HistoryContest[]): Per
   }
 
   return [...byTrophy.values()]
-    .map(({ key, runs }): PerpetualTrophy => {
+    .map(({ key, runs }): PerpetualTrophy<Contest> => {
       const newestFirst = [...runs].sort((left, right) => right.contest.season.championshipYear - left.contest.season.championshipYear
         || (right.contest.completedAt?.getTime() ?? 0) - (left.contest.completedAt?.getTime() ?? 0)
         || inSettledOrder(right.contest, left.contest));
-      const [newest] = newestFirst as [TrophyRun, ...TrophyRun[]];
-      const plates = new Map<string, PerpetualPlate>();
+      const [newest] = newestFirst as [KeyedContest<Contest>, ...KeyedContest<Contest>[]];
+      const plates = new Map<string, PerpetualPlate<Contest>>();
       for (const { contest } of newestFirst) {
         const plate = plates.get(contest.season.id) ?? {
           seasonId: contest.season.id,
           seasonName: contest.season.name,
           year: contest.season.championshipYear,
-          previousSeasonId: contest.previousSeasonId,
           contests: [],
           winnerSquadIds: [],
         };
         plates.set(contest.season.id, {
           ...plate,
           contests: [...plate.contests, contest],
-          winnerSquadIds: [...new Set([...plate.winnerSquadIds, ...contest.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId)])],
+          winnerSquadIds: [...new Set([...plate.winnerSquadIds, ...winnersOf(contest)])],
         });
       }
       return {
@@ -103,10 +100,15 @@ export function buildPerpetualTrophies(contests: readonly HistoryContest[]): Per
     .sort((left, right) => left.sportLeagueName.localeCompare(right.sportLeagueName) || left.name.localeCompare(right.name));
 }
 
+/** The squads in 1st place of a contest read with every finish: `buildPerpetualTrophies`' winners for the record book and recurring contests. */
+export function firstPlacesOf(contest: HistoryContest): string[] {
+  return contest.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId);
+}
+
 /**
  * What a trophy is run on, from its newest run: a single slot's proper name ("Masters"), else its
  * one event's name ("NFL Playoffs"), else its sports league ("NFL") for a season-long pool.
  */
-function trophySubject({ contest, trophy }: TrophyRun): string {
+function trophySubject({ contest, trophy }: KeyedContest<RunContest>): string {
   return trophy.soleSlotName ?? (trophy.event === null ? null : eventNameLabel(trophy.event)) ?? contest.sportLeagueName;
 }
