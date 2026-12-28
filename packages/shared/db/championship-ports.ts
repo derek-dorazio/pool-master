@@ -118,9 +118,8 @@ export interface ChampionshipRepository {
   findFinalContestsSince(leagueId: string, since: Date, closedYears: readonly number[]): Promise<FinalContest[]>;
   /**
    * The championship years a contest of the league went final in, newest first, but the closed ones
-   * named: which years a team's latest past contests run back over. The closed ones are
-   * `ClosedYearReader.findYearsWithContests`.
-   * Don't use for: the years a league's Past contests page offers (`ContestRepository.findFinishedYearsByLeague`).
+   * named: the open part of the years a list of finished contests offers.
+   * Don't use for: the closed ones (`ClosedYearReader.findYearsWithContests`).
    */
   findOpenFinalYears(leagueId: string, closedYears: readonly number[]): Promise<number[]>;
   /**

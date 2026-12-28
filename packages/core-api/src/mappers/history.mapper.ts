@@ -1,5 +1,5 @@
 import { TrophyKind, isHallOfLameRecord, scoreRankOf } from '@poolmaster/shared/domain';
-import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
+import type { ContestFinishedYearsResponse, ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
 import type { ContestResultView, HistorySummaryView, PerpetualPlateView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
 import { cupName, toCupPlaceDto } from './cups.mapper';
@@ -145,4 +145,9 @@ export function toRecurringSportLeagueDto(view: RecurringSportLeagueView): Recur
       })),
     })),
   };
+}
+
+/** The years a league has finished contests in, newest first. */
+export function toContestFinishedYearsResponse(years: readonly number[]): ContestFinishedYearsResponse {
+  return { years: [...years] };
 }

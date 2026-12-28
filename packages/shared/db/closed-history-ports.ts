@@ -162,9 +162,9 @@ export interface ClosedYearReader {
    */
   findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]>;
   /**
-   * The league's closed years that hold a final contest, newest first: which years a team's latest
-   * past contests run back over.
-   * Don't use for: every closed year (`findYearNumbers`).
+   * The league's closed years that hold a final contest, newest first: the closed part of the
+   * years a list of finished contests offers.
+   * Don't use for: every closed year (`findYearNumbers`), or the open ones (`ChampionshipRepository.findOpenFinalYears`).
    */
   findYearsWithContests(leagueId: string): Promise<number[]>;
   /**

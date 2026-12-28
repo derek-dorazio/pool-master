@@ -624,6 +624,9 @@
     "PlatformLockProfileSummary": "epic #3975: #3999: PlatformLockProfile; the league count is SportLeagueRepository.countNamingLockProfiles, joined by withSportLeagueCounts",
     "PlatformRatingProfileSummary": "epic #3975: #3999: PlatformRatingProfile; the league count is SportLeagueRepository.countNamingRatingProfiles, joined by withSportLeagueCounts",
     "PlatformScoringProfileSummary": "epic #3975: #3999: PlatformScoringProfile; the league count is SportLeagueRepository.countNamingScoringProfiles, joined by withSportLeagueCounts",
+    "findFinishedByLeague": "epic #3971: #4066: listYearContests, a closed year's from ClosedYearReader.findContests",
+    "findFinishedYearsByLeague": "epic #3971: #4066: HistoryService.listContestYears, from ClosedYearReader.findYearsWithContests and ChampionshipRepository.findOpenFinalYears",
+    "ListContestsQuery": "epic #3971: #4066: listContests lists the current contests alone",
     "countSportLeaguesNaming": "epic #3975: #3999: SportLeagueRepository.countNaming<kind>Profiles, asked of the sport catalog"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
@@ -1248,5 +1251,8 @@
   "PlatformLockProfileSummary": 0,
   "PlatformRatingProfileSummary": 0,
   "PlatformScoringProfileSummary": 0,
-  "countSportLeaguesNaming": 0
+  "countSportLeaguesNaming": 0,
+  "findFinishedByLeague": 0,
+  "findFinishedYearsByLeague": 0,
+  "ListContestsQuery": 0
 }

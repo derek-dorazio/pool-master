@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ChampionshipResponseSchema,
-  ContestResultListResponseSchema,
+  ContestFinishedYearsResponseSchema, ContestResultListResponseSchema,
   CupListResponseSchema,
   CupSquadPointsResponseSchema,
   HistorySummaryResponseSchema,
@@ -94,13 +94,14 @@ function finishesOf(leagueId: string, contestId: string, placed: readonly string
   return placed.map((squadId, index) => ({ leagueId, championshipYear: YEAR, squadId, contestId, place: index + 1, tiedCount: 1, rankedEntryCount: placed.length }));
 }
 
-/** Every page that shows the year: the championship and its contest lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, latest contests, history and recurring contests. */
+/** Every page that shows the year: the championship, the years its contest lists offer and the lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, latest contests, history and recurring contests. */
 async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnType<typeof playedYear>>) {
   const read = (path: string) => get(`/api/v1/leagues/${league.id}/${path}`, commissioner);
   return {
     championship: okBody(await read(`championship/${String(YEAR)}`), ChampionshipResponseSchema).championship,
     cups: okBody(await read(`cups/?championshipYear=${String(YEAR)}`), CupListResponseSchema).cups,
     cupPoints: okBody(await read(`cups/${cup.id}/squads/${squadIds.ann}`), CupSquadPointsResponseSchema).squadPoints,
+    contestYears: okBody(await read('history/contest-years'), ContestFinishedYearsResponseSchema).years,
     yearContests: okBody(await read(`history/contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
     countedContests: okBody(await read(`history/squads/${squadIds.bo}/counted-contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
     enteredContests: okBody(await read(`history/squads/${squadIds.cy}/entered-contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
@@ -174,20 +175,21 @@ describe('the pages of a year that is over (#3971)', () => {
     expect(await pagesOf(year)).toEqual(saved);
   });
 
-  it('keep a contest that is gone by its saved name, with no contest to link to, and every place and point it gave', async () => {
+  it('keep the year\'s contests by their saved names once every one is gone, the year still offered, with no contest to link to, and every place and point they gave', async () => {
     const prisma = getPrisma();
     const year = await playedYear();
     await endTheYear(year);
     const saved = await pagesOf(year);
-    const { masters } = year;
+    const gone = [year.masters.id, year.open.id];
+    expect(saved.contestYears).toEqual([YEAR]);
 
-    await prisma.contestSquadFinish.deleteMany({ where: { contestId: masters.id } });
-    await prisma.contestConfiguration.deleteMany({ where: { contestId: masters.id } });
-    await prisma.contestEntry.deleteMany({ where: { contestId: masters.id } });
-    await prisma.contest.delete({ where: { id: masters.id } });
+    await prisma.contestSquadFinish.deleteMany({ where: { contestId: { in: gone } } });
+    await prisma.contestConfiguration.deleteMany({ where: { contestId: { in: gone } } });
+    await prisma.contestEntry.deleteMany({ where: { contestId: { in: gone } } });
+    await prisma.contest.deleteMany({ where: { id: { in: gone } } });
 
-    // Every page is as it was but for the links to the contest.
-    const unlinked: unknown = JSON.parse(JSON.stringify(saved).replaceAll(`"contestId":"${masters.id}"`, '"contestId":null'));
+    // Every page is as it was but for the links to the contests.
+    const unlinked: unknown = JSON.parse(gone.reduce((pages, id) => pages.replaceAll(`"contestId":"${id}"`, '"contestId":null'), JSON.stringify(saved)));
     expect(unlinked).not.toEqual(saved);
     expect(await pagesOf(year)).toEqual(unlinked);
     expect(saved.cups.flatMap((cup) => cup.contests.map((row) => [row.name, row.count]))).toEqual([['Masters pool', CupContestCount.COUNTED], ['Open pool', CupContestCount.COUNTED]]);

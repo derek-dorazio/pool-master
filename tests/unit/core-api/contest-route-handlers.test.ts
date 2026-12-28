@@ -64,7 +64,6 @@ function contestService(overrides: Partial<ContestService> = {}) {
       pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
       isPickingOver: false,
     })),
-    listFinishedYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
@@ -104,9 +103,9 @@ describe('contest read handlers', () => {
   it('lists a league\'s contests for the reader, with entry counts drafts included, events, entry caps, live progress, the week taking picks now and whether each takes entries', async () => {
     const fake = contestService();
 
-    const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
+    const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
-    expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false }, 2025);
+    expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false });
     expect(reply.body).toMatchObject({ contests: [{
       id: 'contest-1', entryCount: 3, allEntryCount: 5, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), openPickSlotId: 'open-week', canEnter: true, entriesOpen: true,
@@ -119,7 +118,7 @@ describe('contest read handlers', () => {
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
   });
 
-  it('answers the current contests Open first, then Live, each by its start, so no client re-sorts them; a finished year keeps the order it was read in', async () => {
+  it('answers the current contests Open first, then Live, each by its start, so no client re-sorts them', async () => {
     const live = buildContest({ id: 'live', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const openLater = buildContest({ id: 'open-later', leagueId: 'league-1', status: ContestStatus.OPEN });
     const openSoon = buildContest({ id: 'open-soon', leagueId: 'league-1', status: ContestStatus.OPEN });
@@ -134,21 +133,17 @@ describe('contest read handlers', () => {
     });
     const idsOf = (body: unknown) => ContestListResponseSchema.parse(body).contests.map((listed) => listed.id);
 
-    const current = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: {}, authUser: me }));
-    const finished = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
+    const current = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
     expect(idsOf(current.body)).toEqual(['open-soon', 'open-later', 'live']);
-    expect(idsOf(finished.body)).toEqual(['live', 'open-later', 'open-soon']);
   });
 
-  it('lists the years a league finished contests in, and the caller\'s own entries in it', async () => {
+  it('lists the caller\'s own entries in a league\'s contests', async () => {
     const fake = contestService();
     const handlers = handlersOver(fake);
 
-    const years = await callHandler(handlers.listFinishedYears, stubRequest({ params: { id: 'league-1' } }));
     const mine = await callHandler(handlers.listMyEntries, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
-    expect(years.body).toEqual({ years: [2026, 2025] });
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
     expect(mine.body).toEqual({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] });
   });

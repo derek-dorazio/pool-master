@@ -490,9 +490,7 @@ export class HistoryService {
    */
   async listSquadLatestContests(leagueId: string, squadId: string): Promise<SquadLatestContestsView> {
     await this.requireLeagueSquad(leagueId, squadId, 'history.latestContests.squadNotFound');
-    const closedYears = await this.deps.closedYears.findYearsWithContests(leagueId);
-    const openYears = await this.deps.finishes.findOpenFinalYears(leagueId, closedYears);
-    const years = [...openYears, ...closedYears].sort((left, right) => right - left);
+    const years = await this.listContestYears(leagueId);
     const newest = years.at(0);
     const previous = years.at(1);
     if (newest === undefined) return { contests: [], hasMore: false };
@@ -518,7 +516,17 @@ export class HistoryService {
     return views.sort(newestFinalFirst);
   }
 
-  /** Every contest that went final in a championship year, counted or not, newest first: the Championship page's list. */
+  /**
+   * Every championship year the league has a final contest in, newest first: the closed ones from
+   * what their closes saved, the open ones in season.
+   */
+  async listContestYears(leagueId: string): Promise<number[]> {
+    const closedYears = await this.deps.closedYears.findYearsWithContests(leagueId);
+    const openYears = await this.deps.finishes.findOpenFinalYears(leagueId, closedYears);
+    return [...openYears, ...closedYears].sort((left, right) => right - left);
+  }
+
+  /** Every contest that went final in a championship year, counted or not, newest first: the Championship page's list and Manage contests' History. */
   async listYearContests(leagueId: string, year: number): Promise<ContestResultView[]> {
     const [closed, squadById] = await Promise.all([
       this.deps.closedYears.findContests({ leagueId, championshipYear: year }),

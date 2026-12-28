@@ -4152,6 +4152,7 @@ export const enUS = {
       contestsEntriesClose: 'Entries close',
       contestsStarts: 'Starts',
       contestsStarted: 'Started',
+      contestsFinished: 'Finished',
       contestsAndMore: ' and {{n}} more',
       contestsNotOpen: 'Not open',
       contestsOfMembers: ' of {{total}} members',

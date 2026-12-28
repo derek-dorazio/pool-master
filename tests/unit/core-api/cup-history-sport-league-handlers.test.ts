@@ -123,6 +123,7 @@ describe('history handlers', () => {
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
     listSquadCountedContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     listSquadEnteredContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listContestYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     listSquadLatestContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [], hasMore: true })),
     listRecentlyFinal: jest.fn((..._args: unknown[]) => Promise.resolve([])),
@@ -186,6 +187,13 @@ describe('history handlers', () => {
 
     expect(await callHandler(notFound[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'SQUAD_NOT_FOUND' } } });
     await expect(callHandler(broken[handler], request())).rejects.toBe(boom);
+  });
+
+  it('lists the years the league has finished contests in, newest first', async () => {
+    const answer = await callHandler(handlers.listContestFinishedYears, stubRequest({ params: { id: 'league-1' } }));
+
+    expect(service.listContestYears).toHaveBeenCalledWith('league-1');
+    expect(answer.body).toEqual({ years: [2026, 2025] });
   });
 
   it('lists a year\'s contests, a squad\'s counted ones with or without a place, and the ones it entered, each from its own service read', async () => {

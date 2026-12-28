@@ -66,6 +66,11 @@ export const ContestResultListResponseSchema = z.object({
 }).describe('A list of final contests.');
 export type ContestResultListResponse = z.infer<typeof ContestResultListResponseSchema>;
 
+export const ContestFinishedYearsResponseSchema = z.object({
+  years: z.array(z.number().int()).describe('Each championship year the league has a completed contest in, newest first, a closed year\'s as its close saved them. Empty when none has finished.'),
+}).describe('The years a league has finished contests in.');
+export type ContestFinishedYearsResponse = z.infer<typeof ContestFinishedYearsResponseSchema>;
+
 export const HistorySummaryTileDtoSchema = z.object({
   tile: z.enum(SummaryTile).describe('MOST_CHAMPIONSHIPS: league championships won, years over only. MOST_CUPS: crowned cups won.'),
   count: z.number().int().describe('The most any squad has; 0 while nobody has any.'),
@@ -277,6 +282,7 @@ registerSchema('SquadRecurringContestsResponse', SquadRecurringContestsResponseS
 registerSchema('ContestResultSquadFinishDto', ContestResultSquadFinishDtoSchema);
 registerSchema('ContestResultSummaryDto', ContestResultSummaryDtoSchema);
 registerSchema('ContestResultListResponse', ContestResultListResponseSchema);
+registerSchema('ContestFinishedYearsResponse', ContestFinishedYearsResponseSchema);
 registerSchema('HistorySummaryTileDto', HistorySummaryTileDtoSchema);
 registerSchema('HistoryCupDto', HistoryCupDtoSchema);
 registerSchema('HistoryYearDto', HistoryYearDtoSchema);

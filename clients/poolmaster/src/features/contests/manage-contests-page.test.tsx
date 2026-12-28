@@ -18,7 +18,8 @@ import {
 } from '@/features/leagues/test/fixtures';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { ManageContestsPage } from './manage-contests-page';
-import type { ContestDto, SportEventDto } from '@/lib/api';
+import type { ContestDto, ContestResultSummaryDto, SportEventDto } from '@/lib/api';
+import { buildContestResult } from '@/features/championships/test/fixtures';
 import { buildContest, buildManagedContest, buildSportEvent } from './test/contest-admin-fixtures';
 
 const deleteContestMock = vi.fn();
@@ -28,6 +29,7 @@ const getEventMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const listContestFinishedYearsMock = vi.fn();
 const listContestsMock = vi.fn();
+const listYearContestsMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
 const openContestMock = vi.fn();
 const refreshTokenMock = vi.fn();
@@ -40,6 +42,7 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   listContestFinishedYears: listContestFinishedYearsMock,
   listContests: listContestsMock,
+  listYearContests: listYearContestsMock,
   listLeagueSquads: listLeagueSquadsMock,
   openContest: openContestMock,
   refreshToken: refreshTokenMock,
@@ -103,10 +106,9 @@ function primeCommonMocks({
 }
 
 /** The server's current contests, and its finished ones by the year they went final in. */
-function primeContests(current: ContestDto[], finishedByYear: Record<number, ContestDto[]> = {}) {
-  listContestsMock.mockImplementation(({ query }: { query?: { finishedYear?: number } }) => Promise.resolve(apiSuccess({
-    contests: query?.finishedYear === undefined ? current : finishedByYear[query.finishedYear] ?? [],
-  })));
+function primeContests(current: ContestDto[], finishedByYear: Record<number, ContestResultSummaryDto[]> = {}) {
+  listContestsMock.mockResolvedValue(apiSuccess({ contests: current }));
+  listYearContestsMock.mockImplementation(({ query }: { query: { year: number } }) => Promise.resolve(apiSuccess({ contests: finishedByYear[query.year] ?? [] })));
   listContestFinishedYearsMock.mockResolvedValue(apiSuccess({
     years: Object.keys(finishedByYear).map(Number).sort((left, right) => right - left),
   }));
@@ -121,7 +123,7 @@ function rowOrder() {
 
 describe('ManageContestsPage', () => {
   afterEach(() => {
-    for (const mock of [deleteContestMock, openContestMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock, listContestFinishedYearsMock, listContestsMock, listLeagueSquadsMock, refreshTokenMock]) {
+    for (const mock of [deleteContestMock, openContestMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock, listContestFinishedYearsMock, listContestsMock, listLeagueSquadsMock, listYearContestsMock, refreshTokenMock]) {
       mock.mockReset();
     }
   });
@@ -196,14 +198,17 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'draft-heritage', status: 'DRAFT', ...onEvent(heritage) })],
-      { 2099: [buildContest({ id: 'final-players', status: 'COMPLETED', ...onEvent(players) })] },
+      { 2099: [buildContestResult({ contestId: 'final-players' })] },
     );
 
     renderManageContestsPage();
 
     expect(await within(await screen.findByTestId('manage-contests-row-draft-heritage')).findAllByText('RBC Heritage')).toHaveLength(2);
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
-    expect(await within(await screen.findByTestId('manage-contests-row-final-players')).findAllByText('The Players')).toHaveLength(2);
+    const finished = within(await screen.findByTestId('manage-contests-row-final-players'));
+    expect(finished.getAllByText('PGA Tour')).toHaveLength(2);
+    expect(finished.getAllByText(/^Finished/)).toHaveLength(2);
+    expect(finished.getByText('12')).toBeInTheDocument();
     expect(getEventMock).not.toHaveBeenCalled();
   });
 
@@ -224,7 +229,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'contest-open', name: 'Heritage Tiers', status: 'OPEN', ...onEvent(heritage) })],
-      { 2099: [buildContest({ id: 'contest-final', name: 'Players Pick 6', status: 'COMPLETED', ...onEvent(players) })] },
+      { 2099: [buildContestResult({ contestId: 'contest-final', name: 'Players Pick 6' })] },
     );
 
     renderManageContestsPage();
@@ -233,19 +238,39 @@ describe('ManageContestsPage', () => {
     expect(screen.queryByTestId('manage-contests-row-contest-final')).not.toBeInTheDocument();
     expect(screen.getByTestId('manage-contests-filter-active')).toHaveTextContent('Active 1');
     expect(listContestsMock.mock.calls.map(([options]) => z.object({ query: z.unknown().optional() }).parse(options).query)).toEqual([undefined]);
+    expect(listYearContestsMock).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
 
     expect(await screen.findByTestId('manage-contests-row-contest-final')).toHaveTextContent('Final');
     expect(screen.queryByTestId('manage-contests-row-contest-open')).not.toBeInTheDocument();
-    expect(listContestsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { finishedYear: 2099 } }));
+    expect(listYearContestsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: 2099 } }));
+  });
+
+  it('opens a finished contest from its row, and shows one whose contest is gone with no link and no actions', async () => {
+    primeCommonMocks();
+    primeContests([], { 2099: [
+      buildContestResult({ contestId: 'contest-kept', name: 'Kept Pool' }),
+      buildContestResult({ id: 'saved-row', contestId: null, name: 'Gone Pool' }),
+    ] });
+
+    renderManageContestsPage();
+    await userEvent.click(await screen.findByTestId('manage-contests-filter-history'));
+
+    const kept = within(await screen.findByTestId('manage-contests-row-contest-kept'));
+    expect(kept.getByRole('link', { name: /Kept Pool/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-kept');
+    expect(kept.getByTestId('manage-contests-actions-contest-kept')).toBeInTheDocument();
+    const gone = within(screen.getByTestId('manage-contests-row-saved-row'));
+    expect(gone.getByText('Gone Pool')).toBeInTheDocument();
+    expect(gone.queryByRole('link')).not.toBeInTheDocument();
+    expect(gone.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('opens History on the newest year with finished contests and shows another year when it is picked', async () => {
     primeCommonMocks();
     primeContests([], {
-      2098: [buildContest({ id: 'contest-older', name: 'Older Pool', status: 'COMPLETED', ...onEvent(masters) })],
-      2099: [buildContest({ id: 'contest-newer', name: 'Newer Pool', status: 'COMPLETED', ...onEvent(players) })],
+      2098: [buildContestResult({ contestId: 'contest-older', name: 'Older Pool' })],
+      2099: [buildContestResult({ contestId: 'contest-newer', name: 'Newer Pool' })],
     });
 
     renderManageContestsPage();
@@ -266,7 +291,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })],
-      { 2099: [buildContest({ id: 'contest-final', status: 'COMPLETED', ...onEvent(players) })] },
+      { 2099: [buildContestResult({ contestId: 'contest-final' })] },
     );
 
     renderManageContestsPage();
@@ -284,9 +309,7 @@ describe('ManageContestsPage', () => {
   it('says a year\'s finished contests could not be loaded rather than showing none, keeping the views and search above it', async () => {
     primeCommonMocks();
     primeContests([buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })], { 2099: [] });
-    listContestsMock.mockImplementation(({ query }: { query?: { finishedYear?: number } }) => Promise.resolve(query?.finishedYear === undefined
-      ? apiSuccess({ contests: [buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })] })
-      : { error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } }));
+    listYearContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
 
     renderManageContestsPage();
 
@@ -303,7 +326,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     primeContests(
       [buildContest({ id: 'contest-open', name: 'Heritage Tiers', status: 'OPEN', ...onEvent(heritage) })],
-      { 2099: [buildContest({ id: 'contest-final', name: 'Players Pick 6', status: 'COMPLETED', ...onEvent(players) })] },
+      { 2099: [buildContestResult({ contestId: 'contest-final', name: 'Players Pick 6' })] },
     );
 
     renderManageContestsPage();

@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { GetSquadYearQuery, ListRecentlyFinalContestsQuery, ListSquadCountedContestsQuery, ListSquadEnteredContestsQuery, ListYearContestsQuery, SquadLatestContestsResponseSchema } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
 import { sendError } from '../../core/error-handler';
-import { toContestResultSummaryDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toRecurringSportLeagueDto, toSquadHistoryDto, toSquadYearDto } from '../../mappers/history.mapper';
+import { toContestFinishedYearsResponse, toContestResultSummaryDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toRecurringSportLeagueDto, toSquadHistoryDto, toSquadYearDto } from '../../mappers/history.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { squadHistoryInPlan, squadYearInPlan } from './plan-visibility';
 import { HistorySquadNotFoundError, type HistoryService } from './service';
@@ -12,7 +12,7 @@ export function createHistoryHandlers(
   service: HistoryService,
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>,
 ) {
-  return { listYearContests, listSquadCountedContests, listSquadEnteredContests, listRecentlyFinalContests, getSquadLatestContests, getHistorySummary, getSquadYear, getSquadHistory, getSquadRecurringContests, listRecords, listPerpetualTrophies };
+  return { listContestFinishedYears, listYearContests, listSquadCountedContests, listSquadEnteredContests, listRecentlyFinalContests, getSquadLatestContests, getHistorySummary, getSquadYear, getSquadHistory, getSquadRecurringContests, listRecords, listPerpetualTrophies };
 
   async function listPerpetualTrophies(
     request: FastifyRequest<{ Params: { id: string } }>,
@@ -111,6 +111,13 @@ export function createHistoryHandlers(
       }
       throw error;
     }
+  }
+
+  async function listContestFinishedYears(
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    return reply.send(toContestFinishedYearsResponse(await service.listContestYears(request.params.id)));
   }
 
   async function listYearContests(

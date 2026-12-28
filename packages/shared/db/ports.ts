@@ -1209,10 +1209,6 @@ export interface ContestRepository {
    * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
    */
   findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]>;
-  /** The league's COMPLETED contests of one championship year, however late they went final, latest finish first (#1161, #2021). */
-  findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]>;
-  /** Each championship year the league has a COMPLETED contest in, newest first (#1161, #2021). */
-  findFinishedYearsByLeague(leagueId: string): Promise<number[]>;
   /** The league's contests open for entries, oldest first, by id and name only: the welcome email lists them (#903). */
   findOpenByLeague(leagueId: string): Promise<Array<Pick<Contest, 'id' | 'name'>>>;
   /**

@@ -381,23 +381,15 @@ export class ContestService {
   }
 
   /**
-   * The league's contests the viewer can see (#1161): the current ones, or, given
-   * `finishedYear`, the ones that went final in that championship year. DRAFT contests only for
-   * its commissioners (#117).
+   * The league's current contests the viewer can see (#1161). DRAFT contests only for its
+   * commissioners (#117). A finished contest is the history module's, a championship year at a time.
    */
-  async listByLeague(leagueId: string, viewer: ContestViewer, finishedYear?: number): Promise<Contest[]> {
-    const contests = finishedYear === undefined
-      ? await this.deps.contests.findCurrentByLeague(leagueId, this.now())
-      : await this.deps.contests.findFinishedByLeague(leagueId, finishedYear);
+  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<Contest[]> {
+    const contests = await this.deps.contests.findCurrentByLeague(leagueId, this.now());
     if (await this.canManageContests(leagueId, viewer)) {
       return contests;
     }
     return contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
-  }
-
-  /** Each championship year a contest of the league went final in, newest first (#1161). */
-  async listFinishedYears(leagueId: string): Promise<number[]> {
-    return this.deps.contests.findFinishedYearsByLeague(leagueId);
   }
 
   /**

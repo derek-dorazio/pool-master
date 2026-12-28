@@ -14,6 +14,7 @@ import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ContestListResponseSchema,
+  ContestFinishedYearsResponseSchema,
   ContestResultListResponseSchema,
   SquadLatestContestsResponseSchema,
   CupListResponseSchema,
@@ -503,6 +504,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.winners.length > 0).length,
+    });
+  });
+
+  it('GET the years a league has finished contests in, each closed: the same statements for 2 years as for 20 (#4066)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/contest-years',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/contest-years`, commissioner),
+      rowsShown: (response) => okBody(response, ContestFinishedYearsResponseSchema).years.length,
     });
   });
 

@@ -559,8 +559,6 @@ export class InMemoryContestWorld {
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
           .map((contest) => runningShapeOf({ ...contest, templateId: this.presetOf(contest.id) })),
-      findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
-      findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
       findSportLeagueIdsByYear: unexercised('ContestRepository.findSportLeagueIdsByYear'),
       findSportLeagueIdsOfEveryYear: unexercised('ContestRepository.findSportLeagueIdsOfEveryYear'),

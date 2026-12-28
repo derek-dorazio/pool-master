@@ -460,6 +460,16 @@ describe('HistoryService (#837)', () => {
       expect(latest.hasMore).toBe(true);
     });
 
+    it('names the league\'s years with a final contest newest first, a closed one from what its close saved though its contests are gone', async () => {
+      const context = build();
+      entered(context, 'closed', '2025-05-10T00:00:00.000Z', 2025);
+      context.close(2025, { closed: { endedAt: new Date('2025-05-10T00:00:00.000Z') } });
+      entered(context, 'older', '2024-05-10T00:00:00.000Z', 2024);
+      entered(context, 'new', '2026-01-10T00:00:00.000Z', 2026);
+
+      await expect(context.service.listContestYears(LEAGUE)).resolves.toEqual([2026, 2025, 2024]);
+    });
+
     it('lists nothing and reads no year when the league has no final contest', async () => {
       const context = build();
       const read = jest.spyOn(context.finishes, 'findLatestFinalContestsEntered');
