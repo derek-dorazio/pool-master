@@ -4,7 +4,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ErrorDetailsArgs } from '@poolmaster/contract';
-import type { ClutchCardOfferingReader, ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ProviderSettingsRepository, SportRepository } from '@poolmaster/shared/db';
 import {
   changeTakesClutchCardAway,
   CLUTCH_CARD_STATS_SYNC,
@@ -18,6 +18,7 @@ import {
   type ProviderSettingsEdit,
 } from '@poolmaster/shared/domain';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
+import { requireSport } from '../sport-catalog/sport-row';
 import { toStrandedClutchCards } from '../../mappers/sport-catalog.mapper';
 
 export type ProviderSettingsErrorCode =
@@ -58,6 +59,8 @@ class ProviderSettingsError<C extends ProviderSettingsErrorCode = ProviderSettin
 
 export interface ProviderSettingsServiceDeps {
   repository: Pick<ProviderSettingsRepository, 'findById' | 'edit' | 'updateLeague' | 'createLeague' | 'createIfMissing'>;
+  /** The sport a league added to a provider plays. */
+  sports: Pick<SportRepository, 'findBySport'>;
   /** Whether this environment allows made-up test data (`allowsTestData`). */
   allowsTestData: boolean;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
@@ -168,7 +171,9 @@ export class ProviderSettingsService {
     if (isConnectedProvider(provider)) {
       throw new ProviderSettingsError(`${provider.name}'s leagues are the ones its feed reads, so none can be added.`, 'PROVIDER_LEAGUES_NOT_ADDABLE');
     }
-    const saved = await this.deps.repository.createLeague(providerId, league);
+    const { sport, ...settings } = league;
+    const { id: sportId } = await requireSport(this.deps.sports, sport);
+    const saved = await this.deps.repository.createLeague(providerId, { ...settings, sportId });
     if (saved === 'CODE_TAKEN') {
       throw new ProviderSettingsError(`${provider.name} already has a league with the code "${league.code}".`, 'PROVIDER_LEAGUE_CODE_TAKEN');
     }

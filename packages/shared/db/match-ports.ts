@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
 import type { SeasonSlotTeam } from './sport-catalog-ports';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
@@ -537,8 +537,44 @@ export type SportEventRoundMatchGameSync = SportEventRoundMatchGameSyncBase & (S
  */
 export type GameIdScope = { sportEventId: string } | { providerLeagueCode: string };
 
+/** A Game a provider league names by an id (#3288), with its event and league. */
+export interface GameNamedAtProvider {
+  sportLeagueId: string;
+  sportEventId: string;
+  sportEventRoundMatchGameId: string;
+  providerGameId: string;
+}
+
+/** A Game's id at a provider mapping, to add where the Game has none there (#3288). */
+export interface GameProviderIdRow {
+  sportEventRoundMatchGameId: string;
+  sportLeagueProviderMappingId: string;
+  externalId: string;
+}
+
 /** Repository port for the Games of an event's matches (#2007) and their provider ids. */
 export interface SportEventRoundMatchGameRepository {
+  /**
+   * The Games the provider league names by these ids, of leagues whose sync of `kind` reads a
+   * mapping to it (#3288), each with its event, by Game id. A moved Game's place is its newer
+   * one's. One read however many ids.
+   * Called by: `ProviderDocumentService`, for the events a SCORES or BOX_SCORES document is for.
+   * Don't use for: a Game with its scores (`findByProviderExternalIds`).
+   */
+  findNamedAtProviderLeague(providerLeagueId: string, kind: typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES, providerGameIds: readonly string[]): Promise<GameNamedAtProvider[]>;
+  /**
+   * The ids of the league's Games not moved to another (#3288), of real events only (#3290), by id.
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: one event's Games (`findBySportEvent`).
+   */
+  findIdsOfSportLeague(sportLeagueId: string): Promise<string[]>;
+  /**
+   * Adds each of these of the league's Games' ids where the Game holds none at the mapping yet, in
+   * one write, and answers how many it added: one held there already is left as it is.
+   * Called by: `ProviderIdentityMappingService`.
+   * Don't use for: the ids a feed's sync places (`applySync`).
+   */
+  addMissingProviderIds(sportLeagueId: string, rows: readonly GameProviderIdRow[]): Promise<number>;
   /**
    * The id of one side's result row in the Game (#3281): what an admin's override of the side's
    * scores hangs on. Null for a side with no result yet, and for no such Game.

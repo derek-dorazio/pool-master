@@ -41,6 +41,8 @@ import { eventSlotRowStub } from '../../support/round-slots';
 import { selectedMappingRow, syncProviderRowsOf } from '../../support/selected-mapping';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
+import { buildOwners } from '../../../packages/core-api/src/composition/owners';
+import { modulePorts } from '../../../packages/core-api/src/composition/services';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { recordingDerivations } from '../../support/event-derivations';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -115,7 +117,7 @@ const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => {
 };
 const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => {
   const client = asAppClient(withUnitOfWork(prisma));
-  const ports = buildAdapters(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+  const ports = modulePorts(buildAdapters(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), buildOwners(client));
   clientOfPorts.set(ports, client);
   return { ports, derivations: recordingDerivations() };
 };

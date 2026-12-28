@@ -421,8 +421,8 @@ function backgroundJobTypesOfKind(kind: BackgroundJobKind): BackgroundJobType[] 
  * Nothing pages it; the grid holds thousands of rows.
  */
 export interface BackgroundJobActivityFilter {
-  /** The league's own jobs and the jobs on any of its events. */
-  sportLeagueId?: string;
+  /** A league's own jobs and the jobs on any of its events, whose ids the events' owner answers. */
+  sportLeague?: { id: string; sportEventIds: readonly string[] };
   sportEventId?: string;
   createdFrom: Date;
   createdTo: Date;

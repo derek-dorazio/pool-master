@@ -6,7 +6,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderDocumentRepository, ProviderDocumentScope, ProviderSettingsRepository, SportEventRepository } from '@poolmaster/shared/db';
+import type { ProviderDocumentRepository, ProviderDocumentScope, ProviderSettingsRepository, SportEventOfLeague, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   eventSyncKindsOf,
   isConnectedProvider,
@@ -98,9 +98,13 @@ function refuseTheSample(document: ProviderDocument): void {
 
 export interface ProviderDocumentServiceDeps {
   /** The provider league a document names, read with its provider as the load runs (#3383). */
-  providers: Pick<ProviderSettingsRepository, 'findByCode' | 'findLeagueByCode'>;
-  documents: Pick<ProviderDocumentRepository, 'store' | 'findNewest' | 'findSeasonTargets' | 'findEventTargets' | 'findGameTargets'>;
-  sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  providers: Pick<ProviderSettingsRepository, 'findRowByCode' | 'findLeagueByCode'>;
+  documents: Pick<ProviderDocumentRepository, 'store'>;
+  /** What a document's ids name of ours, each asked of its owner: the leagues' mappings, their Seasons, events and Games. */
+  sportLeagues: Pick<SportLeagueRepository, 'findMappingIdsSyncing'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findNamedAtProviderLeague'>;
+  sportEvents: Pick<SportEventRepository, 'findByIds' | 'findReadBy'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findNamedAtProviderLeague'>;
   jobs: JobRequests & JobWake;
   /** Where a load resolves the findings that waited for it (#3282). */
   findings: Pick<ProviderSyncFindingService, 'resolveLoadOverdueOfLoad'>;
@@ -148,7 +152,7 @@ export class ProviderDocumentService {
     refuseTheSample(document);
     // The league and its provider as they are now (#3383): one read, and a second only to say which of the two is missing.
     const found = await this.deps.providers.findLeagueByCode(document.providerCode, document.providerLeagueCode);
-    const provider = found?.provider ?? await this.deps.providers.findByCode(document.providerCode);
+    const provider = found?.provider ?? await this.deps.providers.findRowByCode(document.providerCode);
     const league = found?.league;
     if (provider === null) throw new ProviderDocumentError(`There is no provider ${document.providerCode}.`, 'PROVIDER_NOT_FOUND');
     if (isTestDataProvider(provider) && !this.deps.allowsTestData) {
@@ -183,6 +187,18 @@ export class ProviderDocumentService {
     return { providerDocumentId: stored.id, syncsQueued: jobs.length, gamesNotHeld };
   }
 
+  /**
+   * The events read by `eventReadId` at the provider league, of leagues whose sync of `kind` reads a
+   * mapping to it (#3288): the event it names by that id, and every event of a Season it names by
+   * that id that has no id of its own there. Empty when the events sync has made none.
+   */
+  private async eventsReadBy(providerLeagueId: string, kind: typeof ProviderSyncKind.FIELD | typeof ProviderSyncKind.SCORES, eventReadId: string): Promise<SportEventOfLeague[]> {
+    const sportLeagueProviderMappingIds = await this.deps.sportLeagues.findMappingIdsSyncing(providerLeagueId, kind);
+    if (sportLeagueProviderMappingIds.length === 0) return [];
+    const seasons = await this.deps.seasons.findNamedAtProviderLeague(providerLeagueId, kind, eventReadId);
+    return this.deps.sportEvents.findReadBy({ sportLeagueProviderMappingIds, kind, eventReadId, sportLeagueSeasonIds: seasons.map((season) => season.sportLeagueSeasonId) });
+  }
+
   /** The sync jobs of the document's kind, one for each Season or event it is for, and the leagues it is for. */
   private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[]; gamesNotHeld?: string[] }> {
     const options = {};
@@ -190,7 +206,7 @@ export class ProviderDocumentService {
     switch (document.kind) {
       case ProviderSyncKind.EVENTS:
       case ProviderSyncKind.ROSTER: {
-        const seasons = await this.deps.documents.findSeasonTargets(league.id, document.kind, document.providerSeasonId);
+        const seasons = await this.deps.seasons.findNamedAtProviderLeague(league.id, document.kind, document.providerSeasonId);
         if (seasons.length === 0) {
           throw new ProviderDocumentError(`No league syncing from ${of} has a Season with the provider id "${document.providerSeasonId}". Give the Season that id first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }
@@ -204,7 +220,7 @@ export class ProviderDocumentService {
       case ProviderSyncKind.FIELD:
       case ProviderSyncKind.SCORES: {
         const { kind } = document;
-        const targets = await this.deps.documents.findEventTargets(league.id, kind, document.eventReadId);
+        const targets = await this.eventsReadBy(league.id, kind, document.eventReadId);
         if (targets.length === 0) {
           throw new ProviderDocumentError(`No event synced from ${of} is read by the id "${document.eventReadId}". Load the EVENTS document that states it first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }
@@ -212,11 +228,11 @@ export class ProviderDocumentService {
         // document is cut to each event by those ids (`StoredDocumentProvider.getLiveScores`), so an
         // event none of whose Games it names takes no sync, and a game no Game holds is said, not placed.
         const named = document.kind === ProviderSyncKind.SCORES && document.scores.category === 'GAME' ? [...new Set(document.scores.games.map((game) => game.providerGameId))] : null;
-        const held = named === null ? null : await this.deps.documents.findGameTargets(league.id, ProviderSyncKind.SCORES, named);
+        const held = named === null ? null : await this.deps.games.findNamedAtProviderLeague(league.id, ProviderSyncKind.SCORES, named);
         const eventsNamed = held === null ? null : new Set(held.map((game) => game.sportEventId));
         // One read of the Season's events at most: each takes the sync only while its status does (`eventSyncKindsOf`).
         const now = this.deps.now();
-        const syncable = (await this.deps.sportEvents.findByIds(targets.map((target) => target.sportEventId)))
+        const syncable = (await this.deps.sportEvents.findByIds(targets.map((target) => target.id)))
           .filter((event) => eventSyncKindsOf(event, now).includes(kind) && (eventsNamed === null || eventsNamed.has(event.id)));
         if (syncable.length === 0) {
           const message = held !== null && held.length === 0
@@ -232,7 +248,7 @@ export class ProviderDocumentService {
         };
       }
       case ProviderSyncKind.BOX_SCORES: {
-        const games = await this.deps.documents.findGameTargets(league.id, ProviderSyncKind.BOX_SCORES, [...new Set(document.lines.map((line) => line.providerGameId))]);
+        const games = await this.deps.games.findNamedAtProviderLeague(league.id, ProviderSyncKind.BOX_SCORES, [...new Set(document.lines.map((line) => line.providerGameId))]);
         if (games.length === 0) {
           throw new ProviderDocumentError(`No Game synced from ${of} has one of the game ids the document's lines name. Load the FIELD document that states the games first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }

@@ -2,15 +2,15 @@ import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  LeaguePhase, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
+  LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
+import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { expectDefined } from '../../support/expect-defined';
+import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements } from '../statement-log';
 import { syncLeagueTo } from '../../support/league-sync';
 import { eventsDocumentWire, fieldDocumentWire, scoresDocumentWire } from '../../support/provider-documents';
@@ -20,6 +20,7 @@ import { deleteTestSportLeagues, linkTestSlot } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
   asWriteRoute, cleanupTestData, integrationBackgroundJobs, createTestUser, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, withBackgroundJobsFailing,
+  integrationAdapters, integrationOwners,
 } from '../helpers';
 
 // A provider whose reads return loaded documents (#3282), against the shared app and real
@@ -45,6 +46,8 @@ afterEach(async () => {
   await prisma.sportEventRoundMatch.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEventRound.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await deleteTestSportLeagues(prisma, leagueIds);
   const madeProviderLeagueIds = providerLeagueIds.splice(0);
   await prisma.providerDocument.deleteMany({ where: { providerLeagueId: { in: madeProviderLeagueIds } } });
@@ -55,7 +58,7 @@ afterEach(async () => {
   await getApp().inject({ method: 'PATCH', url: `/api/v1/ingestion/provider-settings/${provider.id}`, headers: admin.headers, payload: { hasPlayerStats: provider.hasPlayerStats } });
 });
 
-const repository = () => new PrismaProviderDocumentRepository(getAppPrisma());
+const repository = () => integrationOwners().ingestion.providerDocuments;
 
 function poolmaster() {
   return getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER } });
@@ -103,6 +106,21 @@ async function event(league: { sportLeagueId: string; sportLeagueSeasonId: strin
     status: SportEventStatus.DRAFT,
     autoLifecycleEnabled: true,
   });
+}
+
+/** `count` events under way in the league's Season, each with one Game, which holds its own id at the provider league: named there by an id of their own, or read by their Season's. */
+async function eventsWithGames(league: { sportLeagueId: string; sportLeagueSeasonId: string }, count: number, named: 'BY_OWN_ID' | 'BY_SEASON'): Promise<string[]> {
+  const prisma = getPrisma();
+  const gameIds: string[] = [];
+  for (let index = 1; index <= count; index += 1) {
+    const made = await event(league, `Week ${String(index)}`, named === 'BY_OWN_ID' ? `week-${String(index)}-${randomUUID().slice(0, 8)}` : undefined);
+    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), made, [{ roundNumber: 1, scheduledDate: made.startDate }]));
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: made.id }, select: { id: true, sportEventSlotId: true } });
+    const match = await createMatchRow(prisma, { sportEventId: made.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
+    gameIds.push((await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } })).id);
+    await prisma.sportEvent.update({ where: { id: made.id }, data: { status: SportEventStatus.IN_PROGRESS } });
+  }
+  return gameIds;
 }
 
 function documentsOf(providerLeagueId: string) {
@@ -306,6 +324,25 @@ describe('loadProviderDocument (#3282)', () => {
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
+  it('queues the syncs of a Season\'s game scores in the same statements for 2 events and Games as for 20', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const providerLeague = await addedProviderLeague(admin.headers);
+        const gameIds = await eventsWithGames(await mappedLeague(providerLeague), rows, 'BY_SEASON');
+        const games = gameIds.map((providerGameId) => ({ providerGameId, homeTeamExternalId: 'home', awayTeamExternalId: 'away', state: 'FINAL' as const, homeScore: 21, awayScore: 17 }));
+        return scoresDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: SEASON_ID, scores: { category: 'GAME', games } });
+      },
+      call: async (document) => {
+        const res = await load(document, admin.headers);
+        expect(res.statusCode).toBe(202);
+        return res.json<ProviderDocumentLoadResponse>();
+      },
+      rowsShown: (loaded) => loaded.syncsQueued,
+    });
+  });
+
   it('refuses a body over 5 MB with 413 before reading it, storing nothing', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
@@ -336,7 +373,7 @@ describe('loadProviderDocument (#3282)', () => {
 /** Raises an open finding of the PoolMaster provider in the league, as its sync or check would. */
 async function raisedFinding(sportLeagueId: string, subject: { kind: ProviderSyncFindingKind; providerValue?: string; syncKind?: ProviderSyncKind; sportLeagueCompetitionId?: string }) {
   const provider = await poolmaster();
-  await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([{
+  await integrationOwners().ingestion.providerSyncFindings.raise([{
     severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue: null, providerValueName: null, ...subject,
   }], new Date('2026-07-01T00:00:00.000Z'));
 }
@@ -411,6 +448,28 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
       [second.id, ProviderSyncFindingStatus.RESOLVED],
       [groupless.id, ProviderSyncFindingStatus.OPEN],
     ]));
+  });
+
+  it('writes the ids of 20 events, Games and participants in the same statements as of 2', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const league = await mappedLeague(await addedProviderLeague(admin.headers));
+        await eventsWithGames(league, rows, 'BY_OWN_ID');
+        // A Game made at this league holds its id from the start: without it, as one made before the league read this provider.
+        await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportLeagueId: league.sportLeagueId } });
+        await prisma.sportLeagueParticipant.createMany({ data: Array.from({ length: rows }, (_, index) => ({ sportLeagueId: league.sportLeagueId, name: `Player ${String(index)}`, participantType: ParticipantType.INDIVIDUAL })) });
+        return { league, rows };
+      },
+      call: async ({ league, rows }) => {
+        const { added } = (await write(league.sportLeagueId, admin.accessToken)).json<ProviderIdentityMappingsResponse>();
+        expect(added).toMatchObject({ participants: rows, games: rows });
+        return added;
+      },
+      rowsShown: (added) => added.participants,
+    });
   });
 
   it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (422), an unknown league (404) and a member (403), writing no row', async () => {
@@ -535,7 +594,7 @@ describe('createTestDataProvider (#3282)', () => {
 
 describe('PrismaProviderDocumentRepository', () => {
   const eventsScope = { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID } as const;
-  const write = (providerLeagueId: string, loadedByUserId: string, loadedAt: Date, marker: string, scope: Parameters<PrismaProviderDocumentRepository['findNewest']>[1] = eventsScope) => ({
+  const write = (providerLeagueId: string, loadedByUserId: string, loadedAt: Date, marker: string, scope: Parameters<ProviderDocumentRepository['findNewest']>[1] = eventsScope) => ({
     providerLeagueId, scope, shapeVersion: 1, document: { marker }, loadedByUserId, loadedAt,
   });
   const store = (...args: Parameters<typeof write>) => asWriteRoute(() => repository().store(write(...args), []));
@@ -639,7 +698,7 @@ describe('PrismaProviderDocumentRepository', () => {
     expect(await getPrisma().backgroundJob.count({ where: { sportLeagueId: league.sportLeagueId, type: 'SYNC_LEAGUE_EVENTS' } })).toBe(1);
   });
 
-  it('findSeasonTargets answers the Seasons named by the id in leagues syncing from the provider league, not a league only mapped to it, another Season id or another provider league', async () => {
+  it('PrismaSportLeagueSeasonRepository.findNamedAtProviderLeague answers the Seasons named by the id in leagues syncing from the provider league, not a league only mapped to it, another Season id or another provider league', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const otherProviderLeague = await addedProviderLeague(admin.headers);
@@ -647,11 +706,11 @@ describe('PrismaProviderDocumentRepository', () => {
     await mappedLeague(providerLeague, false);
     await mappedLeague(otherProviderLeague);
 
-    await expect(repository().findSeasonTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID)).resolves.toEqual([syncing]);
-    await expect(repository().findSeasonTargets(providerLeague.id, ProviderSyncKind.SCORES, '2027')).resolves.toEqual([]);
+    await expect(integrationAdapters().sportLeagueSeasons.findNamedAtProviderLeague(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID)).resolves.toEqual([syncing]);
+    await expect(integrationAdapters().sportLeagueSeasons.findNamedAtProviderLeague(providerLeague.id, ProviderSyncKind.SCORES, '2027')).resolves.toEqual([]);
   });
 
-  it('findEventTargets answers the event the provider league names by the id, and for a Season\'s id that Season\'s events with no id of their own there: a test event among them whose Game holds the id its load wrote there, since the provider league names our keys, but not one made by hand, which holds none (#3290)', async () => {
+  it('PrismaSportEventRepository.findReadBy answers the event a mapping names by the id, and for a Season\'s id that Season\'s events with no id of their own there: a test event among them whose Game holds the id its load wrote there, since the provider league names our keys, but not one made by hand, which holds none (#3290)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
@@ -671,15 +730,16 @@ describe('PrismaProviderDocumentRepository', () => {
     const handMade = await event(league, 'Test event made by hand');
     await linkTestSlot(getPrisma(), handMade);
     await event(elsewhere, 'Another provider league', 'open-1');
-    const target = (sportEventId: string) => ({ sportLeagueId: league.sportLeagueId, sportEventId });
+    const target = (id: string) => ({ id, sportLeagueId: league.sportLeagueId });
+    const readBy = (eventReadId: string, sportLeagueSeasonIds: string[] = []) => integrationAdapters().sportEvents.findReadBy({ sportLeagueProviderMappingIds: [mapping.id], kind: ProviderSyncKind.SCORES, eventReadId, sportLeagueSeasonIds });
 
-    await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-1')).resolves.toEqual([target(own.id)]);
+    await expect(readBy('open-1')).resolves.toEqual([target(own.id)]);
     // A test event takes the documents of a provider naming our keys that can name it (`syncMayWrite`), whose leagues these are.
-    expect(new Set(await repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID))).toEqual(new Set([target(bySeason.id), target(testEvent.id)]));
-    await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-2')).resolves.toEqual([]);
+    expect(new Set(await readBy(SEASON_ID, [league.sportLeagueSeasonId]))).toEqual(new Set([target(bySeason.id), target(testEvent.id)]));
+    await expect(readBy('open-2')).resolves.toEqual([]);
   });
 
-  it('findGameTargets answers the Games the provider league names by the ids, each with its event, and none for an id it does not name', async () => {
+  it('PrismaSportEventRoundMatchGameRepository.findNamedAtProviderLeague answers the Games the provider league names by the ids, each with its event, and none for an id it does not name', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
@@ -692,11 +752,11 @@ describe('PrismaProviderDocumentRepository', () => {
     const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
 
     for (const kind of [ProviderSyncKind.SCORES, ProviderSyncKind.BOX_SCORES] as const) {
-      await expect(repository().findGameTargets(providerLeague.id, kind, [game.id, 'game-2'])).resolves.toEqual([
+      await expect(integrationAdapters().sportEventRoundMatchGames.findNamedAtProviderLeague(providerLeague.id, kind, [game.id, 'game-2'])).resolves.toEqual([
         { sportLeagueId: league.sportLeagueId, sportEventId: week.id, sportEventRoundMatchGameId: game.id, providerGameId: game.id },
       ]);
     }
-    await expect(repository().findGameTargets(providerLeague.id, ProviderSyncKind.SCORES, ['game-2'])).resolves.toEqual([]);
-    await expect(repository().findGameTargets(providerLeague.id, ProviderSyncKind.SCORES, [])).resolves.toEqual([]);
+    await expect(integrationAdapters().sportEventRoundMatchGames.findNamedAtProviderLeague(providerLeague.id, ProviderSyncKind.SCORES, ['game-2'])).resolves.toEqual([]);
+    await expect(integrationAdapters().sportEventRoundMatchGames.findNamedAtProviderLeague(providerLeague.id, ProviderSyncKind.SCORES, [])).resolves.toEqual([]);
   });
 });
