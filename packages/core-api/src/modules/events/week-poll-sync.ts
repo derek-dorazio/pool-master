@@ -223,7 +223,7 @@ export class WeekPollSync {
     if (notMissing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRow, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId, seasonSlotIds: notMissing });
     // The weeks' tiebreaker games follow the poll, under the Season lock the unit already holds.
     // A week whose event this run makes has no event id here, so nothing is derived for it now: its games are placed later (by the field sync), and that write's GAMES_CHANGED derives its tiebreaker games with the poll already stored.
-    // One derivation for both kinds of week: a second would take its events' locks after the first's status locks, last in the order.
+    // One derivation for both kinds of week, so each step reads and locks once for all of them.
     const pollEvents = whole.filter(({ week }) => written.has(week.seasonSlotId)).flatMap(({ week }) => (week.sportEventId === null ? [] : [week.sportEventId]));
     const missingEvents = missing.flatMap((week) => (week.sportEventId === null ? [] : [week.sportEventId]));
     const changes = [

@@ -1212,7 +1212,7 @@ when it answers and roll back together when it throws, so no failure leaves half
   their slots, and the phases of the competitions that moved (`RowLocks.seasonPhases`) before it
   reads their competitions, so two units finishing slots of one competition, or competitions of
   one phase, take turns and the second reads the first's move. The unit of work runs that refresh as
-  its closing step (below), and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
+  its closing step (above), and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
   delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
   the league membership writers (#3503), so a unit that seats an owner or ends a membership takes

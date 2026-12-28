@@ -103,15 +103,17 @@ export function statusLocksTaken(): boolean {
  * needed (`architecture-rules.md` §4). Until the unit closes, a competition's and a phase's status
  * read as they stood before it (`architecture-rules.md` §5 *What shares a transaction*).
  *
- * Throws with no unit open, where there is nothing to close, and once the refresh has begun, when
- * a report would be lost.
+ * Throws with no unit open, where there is nothing to close; once the refresh has begun, when a
+ * report would be lost; and when `refresh` is not the function the unit already closes with, which
+ * would never run.
  */
 export function refreshStatusesAtClose(moves: StatusMoves, refresh: StatusRefresh): void {
   const open = scope.getStore();
   if (open === undefined) throw new Error('A status refresh needs an open unit of work: it is the step that closes one');
   if (open.closing) throw new Error('A status move was reported after the unit of work began its closing refresh, so nothing would refresh it');
+  if (open.statusRefresh !== null && open.statusRefresh !== refresh) throw new Error('A unit of work closes with one status refresh, and a second, different one was given');
+  open.statusRefresh = refresh;
   open.statusMoves.push(moves);
-  open.statusRefresh ??= refresh;
 }
 
 /** Closes the unit once its work is done: the status refresh over everything reported, after which no other row lock may come. */

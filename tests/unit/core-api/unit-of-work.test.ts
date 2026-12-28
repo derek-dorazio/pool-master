@@ -254,12 +254,13 @@ describe('the status refresh that closes a unit of work (#4068)', () => {
 
   it('runs once, over every report made in the unit and in one joined to it, after the work and before the commit, with no other lock allowed from its start', async () => {
     const { client, calls } = standInClient();
+    const refresh = refreshInto(calls);
 
     await expect(run(client, async () => {
-      refreshStatusesAtClose(moved('a'), refreshInto(calls));
-      await run(client, async () => { refreshStatusesAtClose(moved('b'), refreshInto(calls)); });
+      refreshStatusesAtClose(moved('a'), refresh);
+      await run(client, async () => { refreshStatusesAtClose(moved('b'), refresh); });
       calls.push(`work ends, locks closed: ${String(statusLocksTaken())}`);
-      refreshStatusesAtClose(moved('a'), async (moves) => { await refreshInto(calls)(moves); });
+      refreshStatusesAtClose(moved('a'), refresh);
       return 'answer';
     })).resolves.toBe('answer');
     await run(client, async () => {
@@ -287,15 +288,16 @@ describe('the status refresh that closes a unit of work (#4068)', () => {
 
   it('forgets what a step that rolls back reported, whose slots did not move, keeping what was reported before it, and runs nothing when only that step reported', async () => {
     const { client, calls } = standInClient();
+    const refresh = refreshInto(calls);
     const undone = () => mayFailOnConstraint(async () => {
-      refreshStatusesAtClose(moved('undone'), refreshInto(calls));
+      refreshStatusesAtClose(moved('undone'), refresh);
       throw new Error('refused');
     });
 
     await run(client, async () => {
-      refreshStatusesAtClose(moved('before'), refreshInto(calls));
+      refreshStatusesAtClose(moved('before'), refresh);
       await expect(undone()).rejects.toThrow('refused');
-      await mayFailOnConstraint(async () => { refreshStatusesAtClose(moved('kept'), refreshInto(calls)); });
+      await mayFailOnConstraint(async () => { refreshStatusesAtClose(moved('kept'), refresh); });
     });
     await run(client, async () => { await expect(undone()).rejects.toThrow('refused'); });
 
@@ -309,6 +311,18 @@ describe('the status refresh that closes a unit of work (#4068)', () => {
     await expect(run(client, async () => {
       refreshStatusesAtClose(moved('a'), async () => { refreshStatusesAtClose(moved('b'), refreshInto(calls)); });
     })).rejects.toThrow('after the unit of work began its closing refresh');
+  });
+
+  it('refuses a second, different refresh in one unit, which would never run, and rolls the unit back', async () => {
+    const { client, calls } = standInClient();
+
+    await expect(run(client, async () => {
+      refreshStatusesAtClose(moved('a'), refreshInto(calls));
+      refreshStatusesAtClose(moved('b'), refreshInto(calls));
+    })).rejects.toThrow('closes with one status refresh');
+
+    expect(calls.slice(-1)).toEqual(['rollback']);
+    expect(calls.filter((call) => call.startsWith('refresh'))).toEqual([]);
   });
 });
 

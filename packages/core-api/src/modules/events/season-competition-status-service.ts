@@ -63,7 +63,7 @@ export class SeasonCompetitionStatusService {
 
   /** Asks for the refresh, which has not run when this answers: the unit runs it as it closes. */
   private refreshAtClose(moves: StatusMoves): Promise<void> {
-    refreshStatusesAtClose(moves, (reported) => this.refresh(reported));
+    refreshStatusesAtClose(moves, this.refresh);
     return Promise.resolve();
   }
 
@@ -79,8 +79,10 @@ export class SeasonCompetitionStatusService {
    * it moved. Each distinct competition is refreshed once, in id order, and the phases are read
    * under their rows' locks for the same reason. These are the last locks of the unit
    * (`architecture-rules.md` §5).
+   *
+   * One function per service, not one per ask: a unit of work closes with a single refresh.
    */
-  private async refresh(moves: readonly StatusMoves[]): Promise<void> {
+  private readonly refresh = async (moves: readonly StatusMoves[]): Promise<void> => {
     const finals = await this.deps.statuses.findCompetitionIdsOfEventFinals([...new Set(moves.flatMap((move) => move.finalEventIds))]);
     const locked = [...new Set(moves.flatMap((move) => move.movedCompetitionIds))].sort();
     await this.deps.statuses.lockCompetitions(locked);
@@ -90,7 +92,7 @@ export class SeasonCompetitionStatusService {
       if (phaseId !== null) movedPhaseIds.add(phaseId);
     }
     for (const phase of await this.deps.statuses.lockPhases([...movedPhaseIds].sort())) await this.movePhase(phase);
-  }
+  };
 
   /** One competition's move, answering its phase when its status moved, for the phase to follow, and null otherwise. */
   private async moveCompetition(seasonCompetitionId: string): Promise<string | null> {
