@@ -297,7 +297,7 @@ function placed(value: number | null): number {
   return value;
 }
 
-/** A saved contest with its trophy as the close keyed and named it. */
+/** What a saved contest states beside its trophy and its places, for both reads of trophy runs. */
 function trophyRunFactsOf(row: TrophyRunRow): Omit<TrophyRun, 'trophy' | 'winnerSquadIds'> {
   return {
     id: row.id,
@@ -311,7 +311,7 @@ function trophyRunFactsOf(row: TrophyRunRow): Omit<TrophyRun, 'trophy' | 'winner
   };
 }
 
-/** The trophy the contest's close keyed it to; null for none. */
+/** The trophy the contest's close keyed it to, named as it was then; null for none. */
 function trophyOf(row: TrophyRunRow): HistoryContestTrophy | null {
   return row.trophyTemplateId === null || row.setupName === null ? null : {
     key: { templateId: row.trophyTemplateId, slotDefinitionIds: row.trophySlots.map((slot) => slot.sportLeagueCompetitionSlotId) },
