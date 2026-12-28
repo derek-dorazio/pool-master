@@ -5,7 +5,7 @@
  */
 
 import type {
-  Contest,
+  ContestWithDraw,
   RosterContestType,
   ContestConfiguration,
   ContestTiebreaker,
@@ -47,6 +47,12 @@ export interface SelectionParticipant {
   isAvailable: boolean;
 }
 
+/**
+ * A field row as a pick change checks it (#3973): what the engines' tier check, the budget cap and
+ * the cheapest open fill read, and no name, ranking or seed. A `SelectionParticipant` is one.
+ */
+export type PickSheetParticipant = Pick<SelectionParticipant, 'sportEventParticipantId' | 'participantId' | 'status' | 'price' | 'tierNumber' | 'isAvailable'>;
+
 /** One field row's effective tier and price, keyed by `sportEventParticipantId`. */
 export interface ParticipantValuation {
   tierNumber: number | null;
@@ -60,7 +66,7 @@ export interface ParticipantValuation {
  * it (plans/124 §4.6b).
  */
 export interface SelectionContext {
-  contest: Contest;
+  contest: ContestWithDraw;
   /** The contest's type: the room serves roster contests only (#716). */
   contestType: RosterContestType;
   /** Which table holds its entries' picks (`rosterPickPoolOf`, #3075): read once, with the contest. */
@@ -155,7 +161,7 @@ export interface SelectionGroup {
  * submission response and the state response have always been the same shape.
  */
 export interface SelectionView {
-  contest: Contest;
+  contest: ContestWithDraw;
   /** The contest's type: the room serves roster contests only (#716). */
   contestType: RosterContestType;
   /** The event the room shows (#713). */

@@ -44,6 +44,7 @@ import {
   integrationJobUnitOfWork,
   viaRootAdminWriteRoute,
   asJobUnit,
+  integrationOwners,
 } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
@@ -52,8 +53,6 @@ import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../supp
 const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { readStoredSyncRunDetails } from '../../support/sync-run-payload';
 import {
-  PrismaBackgroundJobRepository,
-  PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -65,7 +64,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
@@ -730,7 +729,7 @@ describe('mock contest feed provider event-first verification', () => {
     registry.register(provider);
     // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
     const fieldWrite = integrationEventDetailWrite();
-    const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
+    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date());
     const configReader = {
       getConfig: async () => syncVerificationConfig,
     };
@@ -745,14 +744,15 @@ describe('mock contest feed provider event-first verification', () => {
     });
     const backgroundJobs = integrationBackgroundJobs();
     const providerService = new IngestionService({
+      years: integrationAdapters().championshipYears,
       now: () => new Date(),
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-      syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+      syncRuns: integrationOwners().ingestion.providerSyncRuns,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       providerSettings: providerRowsReading([]),
       webhooks: { isOn: () => false, isSecretSet: () => false },
-      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+      jobHistory: integrationOwners().jobQueue.backgroundJobs,
       syncRunLedger,
       jobs: backgroundJobs.queue,
     });
@@ -765,7 +765,7 @@ describe('mock contest feed provider event-first verification', () => {
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       dueWork,
-      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+      jobHistory: integrationOwners().jobQueue.backgroundJobs,
       jobs: backgroundJobs.queue,
       registry,
       // The tick here queues only fields: the leagues' events sync is not this test's.
@@ -874,11 +874,11 @@ describe('mock contest feed provider event-first verification', () => {
     });
     // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
     const fieldWrite = integrationEventDetailWrite();
-    const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
+    const syncRunLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date());
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async (result, scope) =>
-        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
+        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',
@@ -886,15 +886,16 @@ describe('mock contest feed provider event-first verification', () => {
     });
     let syncClock: Date | null = null;
     const providerService = new IngestionService({
+      years: integrationAdapters().championshipYears,
       // The test's clock: now, until the rerun below moves it to just after the event's end.
       now: () => syncClock ?? new Date(),
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-      syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+      syncRuns: integrationOwners().ingestion.providerSyncRuns,
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       providerSettings: providerRowsReading([]),
       webhooks: { isOn: () => false, isSecretSet: () => false },
-      jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+      jobHistory: integrationOwners().jobQueue.backgroundJobs,
       syncRunLedger,
       jobs: backgroundJobs.queue,
     });

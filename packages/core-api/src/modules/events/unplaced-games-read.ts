@@ -6,7 +6,7 @@
  * It writes nothing.
  */
 
-import type { SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
 import { eventFeedRef, feedEventIdOf, ProviderSyncKind, type UnplacedProviderGameReason } from '@poolmaster/shared/domain';
 import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import { feedOfEvent } from '../ingestion/persistence/ingestion-persistence';
@@ -19,7 +19,6 @@ export interface UnplacedGamesReadDeps {
   /** The provider the event's field sync reads (`EventFeedSync.fetchEventField`). */
   registry: Pick<ProviderRegistry, 'forEvent'>;
   providerGames: Pick<ProviderGameSlateService, 'unplacedGames'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The teams' names, for those on the event's field. */
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
@@ -66,7 +65,7 @@ export class UnplacedGamesRead {
     const target = detail === null ? null : await this.deps.sportEvents.findFieldSyncTarget(event.id, feedRef.providerCode);
     if (detail === null || target === null) return [];
     const games = feedOfEvent(detail, target.slots).games ?? [];
-    const unplaced = await this.deps.providerGames.unplacedGames(event, { providerCode: feedRef.providerCode, games }, await this.deps.matches.findBySportEvent(event.id));
+    const unplaced = await this.deps.providerGames.unplacedGames(event, { providerCode: feedRef.providerCode, games });
     const names = await this.namesOnField(event.id, feedRef.providerCode, unplaced.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
     const team = (feedId: string): UnplacedGameTeam => ({ feedId, name: names.get(feedId) ?? null });
     return unplaced.map((game) => ({

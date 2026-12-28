@@ -237,25 +237,25 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       const knockout = expectDefined(pick.knockout);
       return [nameOf(pick.sportEventParticipantId), {
         ...knockout,
-        games: knockout.games.map((game) => ({ round: game.roundNumber, opponent: nameOf(expectDefined(game.opponentId)), outcome: game.outcome, score: game.score, opponentScore: game.opponentScore })),
+        games: knockout.games.map((game) => ({ round: game.roundNumber, opponent: nameOf(expectDefined(game.opponentId)), outcome: game.outcome })),
       }];
     }));
     expect(picks).toEqual({
       Duke: {
         points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, nextGame: null,
-        games: [{ round: 1, opponent: 'Texas', outcome: 'WON', score: 82, opponentScore: 60 }, { round: 2, opponent: 'Vermont', outcome: 'LOST', score: 70, opponentScore: 72 }],
+        games: [{ round: 1, opponent: 'Texas', outcome: 'WON' }, { round: 2, opponent: 'Vermont', outcome: 'LOST' }],
       },
       Vermont: {
         points: 30, pointsText: '30', wins: 2, upsetBonusPoints: 27, isAlive: true, outInRoundNumber: null, nextGame: null,
-        games: [{ round: 1, opponent: 'Houston', outcome: 'WON', score: 71, opponentScore: 66 }, { round: 2, opponent: 'Duke', outcome: 'WON', score: 72, opponentScore: 70 }],
+        games: [{ round: 1, opponent: 'Houston', outcome: 'WON' }, { round: 2, opponent: 'Duke', outcome: 'WON' }],
       },
       Houston: {
         points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 1, nextGame: null,
-        games: [{ round: 1, opponent: 'Vermont', outcome: 'LOST', score: 66, opponentScore: 71 }],
+        games: [{ round: 1, opponent: 'Vermont', outcome: 'LOST' }],
       },
       Texas: {
         points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 1, nextGame: null,
-        games: [{ round: 1, opponent: 'Duke', outcome: 'LOST', score: 60, opponentScore: 82 }],
+        games: [{ round: 1, opponent: 'Duke', outcome: 'LOST' }],
       },
     });
     const champion = expectDefined(board.participants.find((row) => row.id === rowOf('Vermont')));

@@ -38,7 +38,7 @@ import { participantNamesChangedOf } from '../../participants/participant-names-
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -50,13 +50,13 @@ import {
   SyncWriteDisposition,
   SyncWriteSubject,
   type ProviderCode,
-  type ProviderSyncRun,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../../core/error-message';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../../background-jobs/background-job-runner';
 import type { DomainEvents } from '../../domain-events/domain-events';
 import { DomainEventType } from '../../domain-events/domain-event';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
+import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
@@ -68,9 +68,11 @@ const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT
 
 export interface LeagueRosterSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
+  /** Whether the current Season's championship year takes no change any more (#4017), read in the write's unit. */
+  years: ChampionshipYearFrozenRead;
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
@@ -123,8 +125,9 @@ export class LeagueRosterSync {
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.ROSTER);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
-    const seasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
-    const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);
+    const current = sportLeague.currentSeasonId === null
+      ? null
+      : await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId }, selected.id);
 
     const marked = await this.options.runMarks.start({
       providerCode: selected.providerCode,
@@ -143,7 +146,7 @@ export class LeagueRosterSync {
     };
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
-    if (current === undefined || current.providerSeasonId === null) {
+    if (current === null || current.providerSeasonId === null) {
       return async () => {
         await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, { counts: emptyCounts(), writeDiagnostics: emptySyncWriteDiagnostics() });
         return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };
@@ -185,6 +188,8 @@ export class LeagueRosterSync {
    * The roster's players on the Season's rows, in a fixed few reads and one write, with a change row
    * for each player read (#3283): their participant created or renamed, their roster row created,
    * moved or seen unchanged, or NOT_MATCHED where nothing of ours holds the player or their team.
+   * A Season whose championship year is closing or settled has none written (#4017): each player is a
+   * YEAR_CLOSED row.
    */
   private async writeRoster(
     league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
@@ -193,6 +198,14 @@ export class LeagueRosterSync {
     const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
     const players = [...new Map(roster.map((player) => [player.externalId, player])).values()];
+    if (await this.options.years.isFrozen({ sportLeagueSeasonId: league.sportLeagueSeasonId })) {
+      return {
+        counts: { ...emptyCounts(), listed: players.length },
+        writeDiagnostics: summarizeSyncWriteRows(players.map((player) => ({
+          entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: league.providerCode, externalId: player.externalId, name: player.name,
+        }))),
+      };
+    }
     // What each of the feed's position codes means for the league (#3602): a position, pickable or
     // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
     const codes = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
@@ -424,7 +437,7 @@ export class LeagueRosterSync {
     };
   }
 
-  private async complete(run: ProviderSyncRun, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<void> {
+  private async complete(run: ProviderSyncRunOfJob, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<void> {
     await this.options.runLedger.completeRun(run, startedAt, { outcomeCode, stats: { ...written.counts }, writeDiagnostics: written.writeDiagnostics });
   }
 }

@@ -72,6 +72,7 @@ export type SharedEnums = {
   SelectionStatus: Enums.SelectionStatus;
   SportEventStatus: Enums.SportEventStatus;
   ContestOpening: Enums.ContestOpening;
+  ContestEventGroup: Enums.ContestEventGroup;
   ContestOpeningReason: Enums.ContestOpeningReason;
   ProviderSyncRunStatus: Enums.ProviderSyncRunStatus;
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
@@ -182,6 +183,7 @@ export type SharedEnums = {
   PointsProfileKind: Enums.PointsProfileKind;
   ChampionshipCounting: Enums.ChampionshipCounting;
   CupContestCount: Enums.CupContestCount;
+  ClosedYearFinishOutcome: Enums.ClosedYearFinishOutcome;
   ContestResultCount: Enums.ContestResultCount;
   CupStatus: Enums.CupStatus;
   ChampionshipYearStatus: Enums.ChampionshipYearStatus;

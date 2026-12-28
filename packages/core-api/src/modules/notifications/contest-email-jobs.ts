@@ -14,7 +14,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, isSportEventStatusFinished, type BackgroundJobOutcome, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, isSportEventStatusFinished, type BackgroundJobOutcome, type ContestWithDraw, type SportEvent } from '@poolmaster/shared/domain';
 import { RunAgainLater, type BackgroundJobEnd } from '../background-jobs/background-job-outcome';
 import { areContestEntriesOpen, areEventPicksOpen, contestPickWindows, pickWindowsReadMatches, type ContestPickWindow } from '../contests/entry-window';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -29,13 +29,13 @@ import type {
 } from './contest-email-job-requests';
 
 export interface ContestEmailJobDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   finalStandings: FinalStandingsReadDeps;
   /** The event's games, where they decide a contest's pick windows (`pickWindowsReadMatches`). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
-  slots: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
+  slots: Pick<SlotTiebreakerRepository, 'findTiebreakerGame'>;
   /**
    * The start a contest's members were last told its event moved to, for whether a move still
    * stands (#3039), and the lock they were last told its entries close at (#3440).
@@ -64,7 +64,7 @@ export class ContestEmailJobs {
    */
   async contestStarted(payload: ContestStartedEmailsJobPayload): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
-      this.deps.contests.findById(payload.contestId),
+      this.deps.contests.findWithDrawById(payload.contestId),
       this.deps.sportEvents.findById(payload.sportEventId),
     ]);
     if (!contest || !sportEvent) {
@@ -84,7 +84,7 @@ export class ContestEmailJobs {
    * settlement queues its own job.
    */
   async contestSettled(payload: ContestSettledEmailsJobPayload): Promise<BackgroundJobOutcome> {
-    const contest = await this.deps.contests.findById(payload.contestId);
+    const contest = await this.deps.contests.findWithCoverageById(payload.contestId);
     if (contest?.status !== ContestStatus.COMPLETED) {
       this.skipped('email.contestSettled.skipped', payload.contestId, 'Skipped the final results email because the contest is gone or no longer completed');
       return NOTHING_SENT;
@@ -97,7 +97,7 @@ export class ContestEmailJobs {
    * the contest covers it. A contest gone, or no longer covering the slot, has nothing to tell.
    */
   async contestResultsCorrected(payload: ContestResultsCorrectedEmailsJobPayload): Promise<BackgroundJobOutcome> {
-    const contest = await this.deps.contests.findById(payload.contestId);
+    const contest = await this.deps.contests.findWithCoverageById(payload.contestId);
     const slot = contest?.coveredSlots.find((covered) => covered.seasonSlotId === payload.seasonSlotId);
     if (!contest || slot === undefined) {
       this.skipped('email.contestResultsCorrected.skipped', payload.contestId, 'Skipped the results corrected email because its contest is gone or no longer covers the slot');
@@ -115,7 +115,7 @@ export class ContestEmailJobs {
    */
   async contestEventChanged(payload: ContestEventChangedEmailsJobPayload, context: Pick<BackgroundJobContext, 'jobId'>): Promise<BackgroundJobEnd> {
     const [contest, sportEvent] = await Promise.all([
-      this.deps.contests.findById(payload.contestId),
+      this.deps.contests.findWithDrawById(payload.contestId),
       this.deps.sportEvents.findById(payload.sportEventId),
     ]);
     if (!contest || !sportEvent) {
@@ -158,10 +158,8 @@ export class ContestEmailJobs {
       case ContestEventChangeKind.CANCELLED:
         return sportEvent.status === SportEventStatus.CANCELLED ? { kind: change.kind } : null;
       case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
-        const slot = (await this.deps.slots.findBySportEvents([sportEvent.id]))
-          .find((read) => read.seasonSlotId === change.seasonSlotId && read.tiebreakerGameId === change.tiebreakerGameId);
-        const game = slot?.games.find((read) => read.id === change.tiebreakerGameId);
-        return game === undefined ? null : { ...change, gameStartsAt: game.scheduledDate };
+        const game = await this.deps.slots.findTiebreakerGame(sportEvent.id, change.seasonSlotId);
+        return game?.gameId === change.tiebreakerGameId ? { ...change, gameStartsAt: game.scheduledDate } : null;
       }
     }
   }
@@ -175,7 +173,7 @@ export class ContestEmailJobs {
    * (`RunAgainLater`), when it tells the lock as it stands then, once. An earlier deadline is told at
    * once: held, it could pass before the gap ends and never be told (#3471).
    */
-  private async lockMoved(contest: Contest, sportEvent: SportEvent, carried: LockMovedWindowOf, jobId: string): Promise<BackgroundJobEnd> {
+  private async lockMoved(contest: ContestWithDraw, sportEvent: SportEvent, carried: LockMovedWindowOf, jobId: string): Promise<BackgroundJobEnd> {
     const skip = (why: string): BackgroundJobOutcome => {
       this.skipped('email.lockMoved.skipped', contest.id, `Skipped the lock-moved email because ${why}`);
       return NOTHING_SENT;
@@ -211,13 +209,13 @@ export class ContestEmailJobs {
   }
 
   /** Whether any of the contest's pick windows on the event still takes picks now: then a moved start is told by the lock-moved email, not "Event moved" (#3440). */
-  private async takesPicksOn(contest: Contest, sportEvent: SportEvent): Promise<boolean> {
+  private async takesPicksOn(contest: ContestWithDraw, sportEvent: SportEvent): Promise<boolean> {
     const now = this.deps.now();
     return (await this.windowsOf(contest, sportEvent)).some(({ window }) => areEventPicksOpen(contest, window, now));
   }
 
   /** The contest's pick windows on the event as they stand (`contestPickWindows`), reading its rules, and its event's Games only where they decide a window. */
-  private async windowsOf(contest: Contest, sportEvent: SportEvent): Promise<Array<ContestPickWindow<SportEvent>>> {
+  private async windowsOf(contest: ContestWithDraw, sportEvent: SportEvent): Promise<Array<ContestPickWindow<SportEvent>>> {
     const rules = (await this.deps.finalStandings.configurations.findByContest(contest.id))?.rules;
     const matches = pickWindowsReadMatches(contest, rules) ? await this.deps.matches.findBySportEvent(sportEvent.id) : [];
     return contestPickWindows(contest, rules, [sportEvent], matches);

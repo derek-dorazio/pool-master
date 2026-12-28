@@ -11,7 +11,7 @@ import {
   type AdminOverrideKey,
   type AdminOverrideScope,
   type AdminOverrideStoredValue,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -21,6 +21,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import { standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin calls a single game off (#3284): written through the status owner's move, with an
 // AdminOverride on the Game on every event, a test event included (#3870), answering what the cancellation reaches.
@@ -31,7 +32,7 @@ const ADMIN = { userId: 'admin-1', note: 'Called off for weather.' };
 
 /** The entry over a bracket whose match 1 is in `status`. */
 function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: boolean | null; status?: MatchStatus } = {}) {
-  const bracket: SportEventRoundMatch[] = eightTeamBracket(EVENT_ID).map((match) => (match.roundNumber === 1 && match.matchNumber === 1 ? { ...match, status } : match));
+  const bracket: SportEventRoundMatchResults[] = eightTeamBracket(EVENT_ID).map((match) => (match.roundNumber === 1 && match.matchNumber === 1 ? { ...match, status } : match));
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
   const enterGameStatus = jest.fn(async (_sportEventId: string, _gameId: string, _status: MatchStatus) => bracket);
@@ -61,7 +62,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     matches: { findBySportEvent: async () => bracket },
     contests: { countCancellationReach },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: recording.consequences,
     now: () => NOW,
   }), viaAdmin());

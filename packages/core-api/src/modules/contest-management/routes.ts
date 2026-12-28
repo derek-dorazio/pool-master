@@ -3,15 +3,16 @@ import type { FastifyInstance } from 'fastify';
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import type { LeaguePickerOrderReader } from './picker-order';
 import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
 import type { ContestManagementService } from './service';
+import type { CreateContestMenuReader } from './create-contest-menu';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface ContestManagementModuleOptions extends LeagueScopedModuleOptions {
   contestManagementService: ContestManagementService;
-  leaguePickerOrderReader: Pick<LeaguePickerOrderReader, 'read'>;
+  /** Create contest's side menu (#3960). */
+  createContestMenu: CreateContestMenuReader;
 }
 
 export function contestManagementModule(fastify: FastifyInstance, opts: ContestManagementModuleOptions): void {
@@ -19,14 +20,49 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
 
   const membershipRepo = opts.leagueMemberships;
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
-  const handlers = createContestManagementHandlers(opts.contestManagementService, opts.leaguePickerOrderReader);
+  const handlers = createContestManagementHandlers(opts.contestManagementService, opts.createContestMenu);
+
+  fastify.get('/menu', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'Get Create contest\'s side menu for the league',
+      description:
+        'Create contest\'s side menu (#3960): every sport with an active sport league and those leagues, in the platform\'s order; each marked used when the league\'s contests use it in a championship year still open (as getLeaguePlanUsage\'s years count them, the same owner); the "Your leagues" group (the used leagues, then the league\'s favorites not already there); the league the page opens on; and each open year\'s sports leagues used, for the "Sports leagues in 2026: n of m" line. Indication only: every office league sees every sport and league, and the plan\'s cap is createContest\'s refusal. Commissioner only. Four reads whatever the league has: the sports, the sport leagues, the league\'s favorites and its open years\' sports leagues. Don\'t use for: one sport league\'s events (listContestEvents), the league\'s favorites for its settings (getLeagueFavoriteSportLeagues), or the Plan page (getLeaguePlanUsage).',
+      operationId: 'getCreateContestMenu',
+      response: {
+        200: schemaRef('CreateContestMenuResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.getCreateContestMenu,
+  });
+
+  fastify.get('/sport-leagues/:sportLeagueId/events', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'List the events of one sport league a contest can be set up on now or soon',
+      description:
+        'Create contest\'s event list (#3960): the sport league\'s events a contest can be set up on now (READY: the event-level rule opens a setup of the league on it, released, field loaded, not locked) and those that cannot yet but start within 4 weeks (COMING_SOON), soonest first, each with its name, start and the contest types the league\'s setups offer on it by the event-level rule. A type can still be waiting on the event\'s games; the Set up page (listContestOfferings) gives the reason. Every office league sees every sport league; the plan\'s sports-leagues cap is createContest\'s refusal, not this list\'s. The list is the same for every office league and is kept per sport league for 30 seconds (the public reads\' lifetime), so it shows a release or a lock within that; over it, per request, on each READY event\'s contest type, the league\'s contests already running it. Commissioner only; answers private, no-cache. An unknown sport league lists nothing. Reads no game, side or score: the templates, their current Season slots, those slots\' events and the events\' field counts, and the league\'s current contests.',
+      operationId: 'listContestEvents',
+      response: {
+        200: schemaRef('ContestEventListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.listContestEvents,
+  });
 
   fastify.get('/offerings', {
     schema: {
       tags: ['Contest Management'],
-      summary: 'List what a contest can be made of now in one sport',
+      summary: 'List what a contest can be made of now on one event',
       description:
-        'Every active template of the sport\'s sport leagues (#3953), with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, its default scoring, and the league\'s contest already running it (#3460), which createContest would refuse a second of; and each of their events once, with the name of its next slot still to start, for its card: the league\'s favorite sport leagues\' events first (#2722). `sport` is required and is Create contest\'s chosen chip; the chips themselves, and their order, are getLeagueFavoriteSportLeagues\' `sports`. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. 400 for a missing or unknown sport. The same reads however many templates, slots, events, favorites and contests: the sport and its sport leagues, the five of the offerings (the templates, their current Season slots, those slots\' events, the events\' slots, and one read of the events\' matches as their shape, with no game result, which names the teams and answers every check on the events), the league\'s current contests and its favorites; besides those, the event checks read the field, bracket seats and rounds they need, once for all the events.',
+        'Create contest\'s Set up page for one event (#3960): every active template of the event\'s sport league with an offering starting on the event, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now (the checks createContest makes, its bracket, knockout rounds, games and spreads asked of this event alone), its default scoring, and the league\'s contest already running it (#3460), which createContest would refuse a second of; and the event\'s next slot to start. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Which events to choose from is listContestEvents\'. How this differs from getContestOfferingAtSlot: this answers everything a contest on the event can be, for the Set up page; that answers whether the league already runs one offer, for an event page\'s Start button. Commissioner only. 400 for a missing sportEventId; 404 SPORT_EVENT_NOT_FOUND for an event that does not exist. The same reads however many templates, slots and contests: the event, the templates, their current Season slots and those slots\' events, the event\'s slots, one read of the covered events\' matches as their shape with no game result, and the league\'s current contests; besides those, the event checks read the field, bracket seats and rounds they need.',
       operationId: 'listContestOfferings',
       querystring: schemaRef('ListContestOfferingsQuery'),
       response: {
@@ -34,6 +70,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
         400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -45,7 +82,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
       tags: ['Contest Management'],
       summary: 'Get the league\'s contest already on a template\'s offering on one Season slot',
       description:
-        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings as listContestOfferings reads them (one read of their events\' matches, without results, #3953), and the league\'s current contests.',
+        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up; and whether createContest would refuse a contest of it now for the plan\'s sports leagues a year (overPlanCap, #947), by the count and rule createContest refuses by, so Start shows the plan\'s limit instead of Set up. How this differs from listContestOfferings: this answers whether the league already runs one offer (one preset on one Season slot), so a Start button need not load an event\'s whole detail; that answers everything a contest on an event can be. Don\'t use for a contest already in Set up moving to another start (listContestStarts). Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings by the event-level step, and for this template\'s offering on the slot alone one read of the covered events\' matches without results (#3953, #3960), and the league\'s current contests; with a capped plan also the event and its championship year\'s sports leagues used.',
       operationId: 'getContestOfferingAtSlot',
       querystring: schemaRef('GetContestOfferingAtSlotQuery'),
       response: {
@@ -57,6 +94,25 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.getOfferingAtSlot,
+  });
+
+  fastify.get('/contests/:contestId/starts', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'List the starts a contest in Set up can move to',
+      description:
+        'What Change event offers (#3960): each slot of the contest\'s Season its own template\'s contest can start at, by the rule Create contest\'s offerings start from, that setContestCoverage would take: checked by setContestCoverage\'s own checks and nothing else (the event released, its field loaded, the contest\'s window over the new slots still ahead, its rules against the new events such as a budget roster under the event\'s cap or a tiered contest\'s picks per tier, a bracket\'s games, knockout rounds, a week\'s games and spreads, a whole-Season pool valued), less any whose slots the league already runs another contest of the same preset on. Each is labelled and dated as its offering is. The contest\'s own start is marked current while it is still one of them. Empty while its coverage cannot change (open, or a squares contest). Commissioner only. The same reads however many starts: the contest with its coverage, its configuration and template, the league\'s running contests as the duplicate rule reads them, the Season\'s coverable slots, and each check\'s read once for every start, the events\' matches read once as their shape for the bracket and knockout checks and their games counted by the database. Don\'t use for Create contest (listContestOfferings) or an event page\'s Start (getContestOfferingAtSlot).',
+      operationId: 'listContestStarts',
+      response: {
+        200: schemaRef('ContestStartListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.listContestStarts,
   });
 
   fastify.get('/contests/:contestId', {

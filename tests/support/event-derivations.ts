@@ -6,7 +6,7 @@
 import type { ResultChange } from '../../packages/core-api/src/modules/domain-events';
 import type { EventDerivation, EventDerivations, EventResults, EventWrite } from '../../packages/core-api/src/modules/events/event-derivations';
 
-const NOTHING_MOVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 };
+const NOTHING_MOVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, results: 0 };
 
 export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'> {
   /** The events derived, in the order asked. */

@@ -53,7 +53,7 @@ async function scoredTournament(golfers: number) {
       sportEventParticipantId: row.id, position: index + 1, displayPosition: String(index + 1), status: ParticipantStandingStatus.ACTIVE, asOf: new Date(), total: 280 + index, scoreToPar: index - 8,
     })),
   });
-  return { event, viewer: await createTestUser({ displayName: `Gallery ${randomUUID().slice(0, 6)}` }) };
+  return { event, viewer: await createTestUser({ isRootAdmin: true, displayName: `Gallery ${randomUUID().slice(0, 6)}` }) };
 }
 
 describe('the event leaderboard read at full size', () => {

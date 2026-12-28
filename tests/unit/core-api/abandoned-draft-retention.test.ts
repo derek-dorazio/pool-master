@@ -32,7 +32,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     const deleted = await new AbandonedDraftRetention(contests, fakeLogger()).purge(NOW);
 
     expect(deleted).toBe(1);
-    expect((await contests.findByIds([abandoned.id, recentDraft.id, eventless.id, opened.id])).map((contest) => contest.id))
+    expect((await contests.findWithDrawByIds([abandoned.id, recentDraft.id, eventless.id, opened.id])).map((contest) => contest.id))
       .toEqual([recentDraft.id, eventless.id, opened.id]);
   });
 
@@ -48,7 +48,7 @@ describe('abandoned draft contest retention (#1195)', () => {
 
     expect(await new AbandonedDraftRetention(contests, fakeLogger()).purge(NOW)).toBe(1);
 
-    expect((await contests.findByIds([abandoned.id, upcoming.id])).map((contest) => contest.id)).toEqual([upcoming.id]);
+    expect((await contests.findWithDrawByIds([abandoned.id, upcoming.id])).map((contest) => contest.id)).toEqual([upcoming.id]);
   });
 
   it('asks for drafts whose last covered slot started before exactly 90 days ago, batch after batch until one comes back short', async () => {

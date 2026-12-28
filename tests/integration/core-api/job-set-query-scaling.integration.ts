@@ -27,6 +27,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
+import { championshipYearCloser } from '../closed-league-years';
 import { expectSameStatementCount } from '../query-scaling';
 import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { buildSquaresService } from '../../../packages/core-api/src/composition/services';
@@ -40,13 +41,9 @@ import { seedSquaresContest } from '../squares-fixture';
 import { YearReviewService } from '../../../packages/core-api/src/modules/history/year-review-service';
 import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { CupService } from '../../../packages/core-api/src/modules/cups/service';
-import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
-import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { integrationChampionship } from '../helpers';
-import { testDomainEvents } from '../../support/domain-events';
-import { calledVia } from '../../support/in-memory-background-jobs';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
-import { endJobAnswer, integrationContestService, integrationEventFieldCache } from '../helpers';
+import { endJobAnswer, integrationContestService } from '../helpers';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { homePicks, playGames, predictionService, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
@@ -140,7 +137,7 @@ function liveStandings() {
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
   return createLiveStandings(integrationAdapters(), {
     email, jobs: integrationBackgroundJobs().queue, readConfig: integrationEmailConfig, appBaseUrl: 'https://app.example.test', logger,
-    planEntitlements: integrationPlanEntitlements(), leaderboards: integrationContestService(), fieldCache: integrationEventFieldCache,
+    planEntitlements: integrationPlanEntitlements(), leaderboards: integrationContestService(),
   });
 }
 
@@ -174,18 +171,13 @@ function yearReviews() {
   const adapters = integrationAdapters();
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
   const championship = integrationChampionship();
-  const cups = new CupService({ now: () => new Date(), cups: adapters.cups, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, liveContests: integrationContestService(), squads: adapters.squads, sportLeagues: adapters.sportLeagues, logger });
-  const history = new HistoryService({ finishes: adapters.championships, squads: adapters.squads, leagues: adapters.leagues, championship, cups, closedYears: adapters.leagueChampionshipYears, contests: adapters.contests, now: () => new Date(), logger });
-  return new YearReviewService({ history, leagues: adapters.leagues, memberships: adapters.leagueMemberships, squadMemberships: adapters.squadMemberships, users: adapters.users, appBaseUrl: 'https://app.example.test', email, planEntitlements: integrationPlanEntitlements(), logger });
+  const cups = new CupService({ now: () => new Date(), cups: adapters.cups, crownedCups: adapters.crownedCups, leagues: adapters.leagues, pointsProfiles: adapters.pointsProfiles, liveContests: integrationContestService(), squads: adapters.squads, sportLeagues: adapters.sportLeagues, logger });
+  const history = new HistoryService({ finishes: adapters.championships, squads: adapters.squads, leagues: adapters.leagues, championship, cups, closedYears: adapters.closedYears, now: () => new Date(), logger });
+  return new YearReviewService({ history, leagues: adapters.leagues, squadMemberships: adapters.squadMemberships, users: adapters.users, appBaseUrl: 'https://app.example.test', email, planEntitlements: integrationPlanEntitlements(), logger });
 }
 
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
-const yearCloser = () => calledVia(new ChampionshipYearCloseService({
-  years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
-  standings: integrationChampionship(),
-  domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
-  now: () => new Date(),
-}), viaJobHandler);
+const yearCloser = () => championshipYearCloser(() => new Date());
 
 describe('a league\'s championship year', () => {
   it('CLOSE_LEAGUE_CHAMPIONSHIP_YEAR closes a year of 2 teams and of 20 in the same statements, every team\'s final place written with the close', async () => {

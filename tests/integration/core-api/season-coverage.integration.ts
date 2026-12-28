@@ -17,7 +17,8 @@ import { seasonTeamIdOf } from '../../support/season-team';
 import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationPickWrites, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { loadSurvivorWeeks } from '../../../packages/core-api/src/modules/contests/survivor-standings';
+import { loadSurvivorRecords, openWeekShapes } from '../../../packages/core-api/src/modules/contests/survivor-standings';
+import { createEventGamesReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
@@ -212,7 +213,7 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
     await drawSeasonTeams(fixture);
 
     const everyEvent = await picks().findByEntriesWithParticipant(fixture.entryIds);
-    const inKnockout = await picks().findByEntriesWithParticipant(fixture.entryIds, { sportEventId: knockout });
+    const inKnockout = await picks().findByEntriesInEvent(fixture.entryIds, knockout, RosterPickPool.SEASON_TEAMS);
 
     expect(everyEvent.map((pick) => [pick.entryId, pick.sportEventParticipantId])).toEqual([
       [first, fixture.fieldRowOf(groupStage, inBoth)],
@@ -253,14 +254,14 @@ async function coverSlotNoEventHolds(fixture: SeasonDraw): Promise<string> {
 const eventOnSlot = (fixture: SeasonDraw, seasonSlotId: string) => createEventOnSlots(getPrisma(), { sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Final ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', seasonSlotIds: [seasonSlotId] });
 
 describe('a whole-Season survivor or pick\'em\'s weeks as its events appear (#2971 slice E)', () => {
-  it('loadSurvivorWeeks keeps every week\'s number when a later covered slot comes to hold an event, which then joins as the next week', async () => {
+  it('loadSurvivorRecords keeps every week\'s number when a later covered slot comes to hold an event, which then joins as the next week', async () => {
     const fixture = await seedSeasonContest();
     await getPrisma().contest.update({ where: { id: fixture.contestId }, data: { contestType: ContestType.SURVIVOR } });
     const seasonSlotId = await coverSlotNoEventHolds(fixture);
     const adapters = integrationAdapters();
     const weeksOf = async () => {
-      const contest = expectDefined(await adapters.contests.findById(fixture.contestId) ?? undefined);
-      const weeks = await loadSurvivorWeeks({ sportEvents: adapters.sportEvents, matches: adapters.sportEventRoundMatches }, contest, new Date());
+      const contest = expectDefined(await adapters.contests.findWithDrawById(fixture.contestId) ?? undefined);
+      const { weeks } = await loadSurvivorRecords({ sportEvents: adapters.sportEvents, slotStandings: adapters.contestEntrySlotStandings, predictions: adapters.contestEntryRoundMatchPredictions }, contest, [], new Date(), openWeekShapes(createEventGamesReader(adapters)));
       return weeks.map((week) => [week.weekNumber, week.event.id]);
     };
 
@@ -355,14 +356,14 @@ describe('a contest\'s coverage once made (#2971)', () => {
   it('keeps the slots it covered when it was made: an event and slot added to its Season afterwards are not covered, and its first covered slot does not move', async () => {
     const fixture = await seedSeasonContest();
     const contests = integrationAdapters().contests;
-    const before = expectDefined(await contests.findById(fixture.contestId)).coveredSlots.map((slot) => slot.seasonSlotId);
+    const before = expectDefined(await contests.findWithCoverageById(fixture.contestId)).coveredSlots.map((slot) => slot.seasonSlotId);
 
     // A later load adds a slot to the same Season, earlier than every covered one.
     const added = await createSlottedEvent(getPrisma(), {
       sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, name: `Added later ${randomUUID().slice(0, 8)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date(Date.now() + DAY) }],
     });
 
-    const after = expectDefined(await contests.findById(fixture.contestId)).coveredSlots;
+    const after = expectDefined(await contests.findWithCoverageById(fixture.contestId)).coveredSlots;
     expect(after.map((slot) => slot.seasonSlotId)).toEqual(before);
     expect(before).toHaveLength(2);
     expect(after.map((slot) => slot.sportEventId)).not.toContain(added.id);

@@ -4,11 +4,12 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { type ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -142,7 +143,7 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
   let since = new Date();
   await must(syncLeagueEvents({ client: run.admin, path: { sportLeagueId: league.id }, body: {} }), `Sync ${league.name}'s events`);
   await awaitJobsIdle(run.admin, since);
-  const { events } = await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
+  const events = await leagueEventsListed(run.admin, league.id);
   since = new Date();
   for (const event of events) {
     await must(submitEventSync({ client: run.admin, path: { eventId: event.id }, body: { kinds: ['FIELD'] } }), `Sync ${event.id}'s field`);
@@ -151,7 +152,7 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
   since = new Date();
   await run.whileStopped(runReleaseSweep);
   await awaitJobsIdle(run.admin, since);
-  return (await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`)).events;
+  return leagueEventsListed(run.admin, league.id);
 }
 
 /** Sync every Season of the league now for its events (dates and status), waiting for what follows. */
@@ -355,7 +356,7 @@ export function keysLeaning(league: CastLeague, lean: Lean): string[] {
  * up), and each contest's winners by member key, sorted.
  */
 export async function settledWinners(league: CastLeague, year: number, contestIds: readonly string[], waitMs: number): Promise<(contestId: string) => string[] | undefined> {
-  const read = async () => (await must(listContestResults({ client: league.commissioner.client, path: { id: league.leagueId }, query: { year } }), `List ${league.name}'s results`)).contests;
+  const read = async () => (await must(listYearContests({ client: league.commissioner.client, path: { id: league.leagueId }, query: { year } }), `List ${league.name}'s results`)).contests;
   const by = Date.now() + waitMs;
   let results = await read();
   while (!contestIds.every((id) => results.some((each) => each.contestId === id)) && Date.now() < by) {

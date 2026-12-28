@@ -1,5 +1,5 @@
 import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
+import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { asAppClient } from '../../support/prisma-double';
 import { inUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 import type { Prisma } from '@prisma/client';
@@ -50,7 +50,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     const none = row({ id: 'none', participant: { id: 'team-1', name: 'Kansas City Chiefs' } });
     const { prisma } = fakePrisma([named, unnamed, none]);
 
-    const findings = await new PrismaProviderSyncFindingRepository(prisma).findAll();
+    const findings = await buildOwners(prisma).ingestion.providerSyncFindings.findAll();
 
     expect(findings.map((finding) => [finding.id, finding.seasonSlot, finding.participant])).toEqual([
       ['named', { id: 'slot-1', name: 'Kickoff Week', slotKind: SlotKind.WEEK, weekNumber: 5 }, null],
@@ -61,7 +61,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
 
   it('resolves a league\'s open findings of a kind but those naming a team a check still finds, and a league\'s at a Provider with no team filter', async () => {
     const { prisma, updateMany } = fakePrisma([]);
-    const repository = new PrismaProviderSyncFindingRepository(prisma);
+    const repository = buildOwners(prisma).ingestion.providerSyncFindings;
 
     await inUnitOfWorkOver(prisma, () => repository.resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT));
     await inUnitOfWorkOver(prisma, () => repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', provider: { id: 'provider-1', code: ProviderCode.BALLDONTLIE } }, AT));

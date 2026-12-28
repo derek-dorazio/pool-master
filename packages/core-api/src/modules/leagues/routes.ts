@@ -83,7 +83,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'List leagues',
       description:
-        'Returns the leagues the caller belongs to, together with the caller\'s own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer\'s relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.\n\nA root admin reads every league through `listCustomerLeagues`.',
+        'Returns the leagues the caller belongs to, together with the caller\'s own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer\'s relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.\n\nA root admin reads every league through `listCustomerLeagues`. Don\'t use for: one league and the viewer\'s place in it (getLeague), or every league on the platform (listCustomerLeagues).',
       operationId: 'listLeagues',
       response: {
         200: schemaRef('LeagueListResponse'),
@@ -117,7 +117,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Get a league and the viewer\'s context in it, by ID',
       description:
-        'Returns a league by internal league ID together with the viewer\'s own membership edges in it — their LeagueMembership and their SquadMembership — for authenticated league members, league commissioners, or root admins using platform-level override access.\n\nThe same `LeagueContextResponse` as `getLeagueByCode`: two ways to find one league, one response shape. Use this route when you hold a league ID rather than a league code, as contest-rooted surfaces do (access rule A8).\n\n404 LEAGUE_NOT_FOUND for a league that does not exist; otherwise active members only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE.',
+        'Returns a league by internal league ID together with the viewer\'s own membership edges in it — their LeagueMembership and their SquadMembership — for authenticated league members, league commissioners, or root admins using platform-level override access.\n\nThe same `LeagueContextResponse` as `getLeagueByCode`: two ways to find one league, one response shape. Use this route when you hold a league ID rather than a league code, as contest-rooted surfaces do (access rule A8).\n\n404 LEAGUE_NOT_FOUND for a league that does not exist; otherwise active members only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE. Don\'t use for: the leagues the caller belongs to (listLeagues), or a league known by its code (getLeagueByCode).',
       operationId: 'getLeague',
       response: {
         200: schemaRef('LeagueContextResponse'),
@@ -135,7 +135,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Get league details by league code',
       description:
-        'The league-context call. Returns a league by its stable league code together with the viewer\'s own membership edges in it — their LeagueMembership and their SquadMembership. This is the preferred route for bookmarkable `/league/<leagueCode>` web navigation, it allows root-admin override access without faking league membership, and it is the one response that carries viewer context: every other league-scoped response omits it because the client already holds this one (access rule A8).',
+        'The league-context call. Returns a league by its stable league code together with the viewer\'s own membership edges in it — their LeagueMembership and their SquadMembership. This is the preferred route for bookmarkable `/league/<leagueCode>` web navigation, it allows root-admin override access without faking league membership, and it is the one response that carries viewer context: every other league-scoped response omits it because the client already holds this one (access rule A8). Don\'t use for: a league known by its id (getLeague).',
       operationId: 'getLeagueByCode',
       response: {
         200: schemaRef('LeagueContextResponse'),
@@ -274,9 +274,9 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
   fastify.get('/:id/favorite-sport-leagues', {
     schema: {
       tags: ['Leagues'],
-      summary: 'Read a league\'s favorite sports and the sports Create contest lists for it',
+      summary: 'Read a league\'s favorite sport leagues',
       description:
-        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order; the sports a contest can be made in now (one of whose sport leagues is on), its favorites\' sports first and then the rest in display order, which Create contest lists as its sport chips (#2722, #3953); and the sport Create contest opens on, the first favorite\'s whose sport is offered, always one of `sports`, or null. Create contest then reads listContestOfferings for one of `sports`. Favorites never restrict anything: they come first and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.',
+        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order, for its settings page and the favorites form. Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only. One read: the league\'s favorites. Don\'t use for Create contest\'s menu (getCreateContestMenu), which gives the favorites with the sport leagues the league uses.',
       operationId: 'getLeagueFavoriteSportLeagues',
       response: {
         200: schemaRef('LeagueFavoriteSportLeaguesResponse'),

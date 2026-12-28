@@ -1,6 +1,7 @@
 import type {
   BackgroundJobRequest,
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestEntryPick,
@@ -9,6 +10,10 @@ import type {
   ContestTemplateSlot,
   ContestType,
   SportEventParticipantStatus,
+  SettledPickResult,
+  SettledRosterPick,
+  SettledSurvivorWeekOutcome,
+  SurvivorWeekCause,
 } from '../domain';
 import { TemplateCoverageMode } from '../domain';
 
@@ -18,7 +23,22 @@ export type ContestConfigurationEdit = Pick<ContestConfigurationWrite, 'rules' |
   & { contestName?: string };
 
 export interface ContestConfigurationRepository {
+  /**
+   * The contest's whole configuration, every per-type rules table and every scoring table joined.
+   * Being retired (#3987), and gains no caller: #3987 adds a named read per part and each use moves to
+   * the one for its part, the
+   * rules (`findRulesByContest`), the scoring setup (`findScoringSetupByContest`), the tiebreaker
+   * (`findTiebreakerByContest`), the entry limit (`findEntryLimitByContest`), or the commissioner's
+   * edit page (`findForEditByContest`).
+   */
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
+  /**
+   * The contest's whole configuration with its template id and coverage mode (#3987): for the
+   * commissioner's edit page and a check or write of the contest's coverage, such as the starts
+   * Change event lists (#3960). Null when there is none. Don't use for a read of the rules,
+   * scoring or entry limit alone.
+   */
+  findForEditByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
   /**
@@ -30,7 +50,20 @@ export interface ContestConfigurationRepository {
 }
 
 export interface ContestConfigTemplateRepository {
+  /**
+   * One contest setup (template) with its settings, for creating a contest from it, an event page's
+   * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
+   * against it, and the root admin's template edit.
+   * Don't use for: what a sport league or league offers (`findOfferedContestTypes`, `findActive`).
+   */
   findById(id: string): Promise<ContestConfigTemplate | null>;
+  /**
+   * The contest setups with these ids, each with its settings, in no particular order: the setups
+   * an event page's offers start as. An unknown id is left out; none for no ids. One read, however many.
+   * Called by: `EventPageReader.findOffers`.
+   * Don't use for: one setup (`findById`), or what a league offers (`findActiveOfLeagues`).
+   */
+  findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * The contest types each sport league offers (#2020): those of its active templates, in the
    * league's own order (each type where its first template sits: defaults first, then by sort
@@ -43,15 +76,39 @@ export interface ContestConfigTemplateRepository {
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league
    * name), then each league's defaults first, then sort order, name and key. None forks its where.
    */
-  /** One sport league's own templates, switched on or off: the root admin League page. */
+  /**
+   * One sport league's own templates, switched on or off: the root admin League page.
+   * Don't use for: what a league can offer, which lists only active templates
+   * (`findActiveOfLeagues`).
+   */
   findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
-  /** Every active template of every sport league: How to Play and the offerings of all leagues. */
+  /**
+   * Every active template of every sport league: the How to Play and Contest types catalog.
+   * Don't use for: one sport's or league's offerings (`findActiveOfLeagues`), the commissioner
+   * notices (`findActiveDefaultsListing`), or Create contest's choices for one event
+   * (`findActiveCoveringSlotDefinitions`).
+   */
   findActive(): Promise<ContestConfigTemplate[]>;
-  /** These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues. */
+  /**
+   * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues.
+   * Don't use for: every sport league (`findActive`), the root admin's list with switched-off
+   * templates (`findOfLeague`), one event's choices (`findActiveCoveringSlotDefinitions`), or the
+   * commissioner notices' setups (`findActiveDefaultsListing`).
+   */
   findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
+  /**
+   * The active default templates listing any of these slot definitions (#3955): the setups the
+   * commissioner notices tell of, on the slots coming up or on one notice's slot set. None for no
+   * definitions. Don't use for: Create contest's choices on an event
+   * (`findActiveCoveringSlotDefinitions`, every active template), or How to Play's catalog
+   * (`findActive`). Answers each without its rules, which no offering reads.
+   */
+  findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
+   * Don't use for: a league's whole offering (`findActiveOfLeagues`), every sport league
+   * (`findActive`), or one template (`findById`).
    */
   findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
@@ -117,19 +174,44 @@ export interface ContestEntryPickRepository {
    */
   findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]>;
   /**
-   * The entries' picks with their field rows. With a `sportEventId`, only the picks in that one
-   * event, filtered in the query (#1196): a lineup is one event's picks (#713), and a season
-   * contest holds every week's.
-   * Cases:
-   * - every-event: the entries' picks in every event
-   * - one-event: only the picks in the named event
+   * The entries' picks in every event, with their field rows, of both pick kinds: a Season-team
+   * pick listed once, as its team's row in the first event of its contest whose field holds it.
+   * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or
+   * counts (`countByEntries`, `countByEntriesInEvent`).
    */
-  findByEntriesWithParticipant(
-    entryIds: readonly string[],
-    options?: { sportEventId?: string },
-  ): Promise<ContestEntryPickWithParticipant[]>;
-  /** Picks per entry; an entry with none is absent from the map. */
+  findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * The entries' picks in one event with their field rows (#1196, #3973): a lineup is one event's
+   * picks (#713). Only the table of the contest's pick pool (`rosterPickPoolOf`) is read, one
+   * statement, since an entry holds picks of that kind alone; a Season-team pick is answered as its
+   * team's row in the event's field, and left out where the field holds no row for the team.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: other teams' pick counts in a room whose picks are hidden (`countByEntriesInEvent`),
+   * or picks across every event (`findByEntriesWithParticipant`).
+   */
+  findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
+  /**
+   * Picks per entry across every event; an entry with none is absent from the map.
+   * Don't use for: the picks themselves (`findByEntriesWithParticipant`), or one event's counts, a
+   * room's (`countByEntriesInEvent`).
+   */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many picks each entry holds in one event (#3973), Season-team picks counted where the
+   * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
+   * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
+   * every entry is full (the room's `isComplete` and status); the answer carries no count. An entry with
+   * none is absent from the map. One statement however many entries: only the table of the
+   * contest's pick pool (`rosterPickPoolOf`) is counted, since an entry holds picks of that kind alone.
+   * Cases:
+   * - event-field: the entries' field-row picks in the event
+   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
+   * Don't use for: the picks themselves (findByEntriesInEvent), or counts across every
+   * event (countByEntries).
+   */
+  countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>>;
 }
 
 /** One of an entry's picks in an event, as a pick change reads it under the entry's lock (#1259). */
@@ -243,6 +325,11 @@ export interface ContestEntryPickWriter {
    * holds no row for the team.
    */
   findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool }): Promise<EntryEventUnderLock | null>;
+  /**
+   * Deletes one roster pick from its pool's table: a member's change to a roster entry, called by
+   * `ContestEntryPickService` only, under the entry's lock. Don't use for: a whole entry's picks
+   * (withdrawing the entry deletes them) or a draw's picks.
+   */
   removePick(removal: MemberPickRemoval): Promise<void>;
   /**
    * Adds the pick and answers its id. The pick table's unique index keeps a participant (or Season
@@ -277,21 +364,56 @@ export interface ContestEntryPickWriter {
   moveDealtEntries(contestEntryIds: readonly string[], move: ContestEntryStatusMove, at: Date, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
-/** A settled entry standing, with the total its position was ranked from. */
-export interface ContestEntryStandingResult {
+/** What a settled standing holds, of the contest or of one covered slot. */
+export interface SettledStandingFacts {
   id: string;
   contestId: string;
   contestEntryId: string;
   position: number | null;
   displayPosition: string | null;
+  /** The entry's picks decided, right or wrong. */
   scoredPickCount: number;
+  /** The entry's picks that settled CORRECT (#3969); null in a format whose picks are never right or wrong (roster contests, squares). */
+  correctPickCount: number | null;
   asOf: Date | null;
   settledAt: Date;
   /** The entry's settled total in the contest's scoring-definition unit (golf's to-par, a race's points); null while unscored. */
   totalScore: number | null;
 }
 
-export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'>;
+/** A survivor entry's settled season (#3969): the outputs only survivor's contest standing has. */
+export interface SurvivorSettledSeason {
+  weeksSurvived: number;
+  /** The covered slot of the week that put the entry out; null for an entry still in at the end. */
+  outContestSeasonSlotId: string | null;
+}
+
+/** A survivor entry's settled week (#3969): the outputs only survivor's slot standing has. */
+export interface SurvivorSettledWeek {
+  outcome: SettledSurvivorWeekOutcome;
+  cause: SurvivorWeekCause;
+  /** The lives the entry had lost by the end of the week, this week's included. */
+  livesLost: number;
+}
+
+/** A settled entry standing, with the total its position was ranked from. */
+export type ContestEntryStandingResult = SettledStandingFacts;
+
+/**
+ * A settled entry standing as settlement writes it, with survivor's own season outputs (null in
+ * every other format), saved in their own row beside it. No standings read returns them: a read
+ * that needs them is its own named call (`findSettledChampions` for a bracket's).
+ */
+export type ContestEntryStandingWrite = Omit<ContestEntryStandingResult, 'id'> & {
+  survivor: SurvivorSettledSeason | null;
+  /** A bracket entry's champion pick; null in every other format, and for an entry with no pick on the final. */
+  bracket: BracketSettledSeason | null;
+};
+
+/** A bracket entry's settled champion pick (#3969): which of its picks is on the bracket's final. */
+export interface BracketSettledSeason {
+  championPredictionId: string;
+}
 
 /** An entry that finished first in its contest, named as the contest's standings name it. */
 export interface ContestWinner {
@@ -299,8 +421,20 @@ export interface ContestWinner {
   entryName: string;
 }
 
+/** An entry's settled champion pick (#3969), as a settled bracket's board shows it: the team it stood for, and how it settled. */
+export interface SettledChampion {
+  contestEntryId: string;
+  sportEventParticipantId: string;
+  result: SettledPickResult;
+}
+
 /** The frozen contest-entry standing (#246): written by settlement, read by a settled contest. */
 export interface ContestEntryStandingRepository {
+  /**
+   * The contest's frozen standings, best place first: what settlement wrote, for a settled contest's
+   * board, its final standings and a settled squares contest. Don't use for: a live board (the
+   * contest's leaderboard reads) or only each contest's winners (`findWinnersByContests`).
+   */
   findByContest(contestId: string): Promise<ContestEntryStandingResult[]>;
   /**
    * The entries in first place in each of several contests, in one read (#1336): by contest, in
@@ -308,14 +442,27 @@ export interface ContestEntryStandingRepository {
    */
   findWinnersByContests(contestIds: readonly string[]): Promise<ContestWinner[]>;
   /**
+   * Each entry's champion pick in a settled bracket contest, by entry (#4052): the pick settlement
+   * saved as the one on the final, with the team and result it saved. An entry with no pick on the
+   * final, or one never decided, has none.
+   * Don't use for: a bracket still being played (`loadBracketStandings` works the pick out).
+   */
+  findSettledChampions(contestId: string): Promise<SettledChampion[]>;
+  /**
    * How many places the squad's entries hold in COMPLETED contests (#841): a place a cup and a
    * championship year read, so a squad with one is kept, inactive, rather than deleted.
+   * Don't use for: its saved history, which outlives the contests
+   * (`LeagueChampionshipYearRepository.countSavedHistoryOfSquad`); the delete asks both.
    */
   countFinishedPlacesOfSquad(squadId: string): Promise<number>;
   /**
    * The contest's standings, one per entry, written all or none (#1172): an entry's standing is
    * created, or updated in place when it differs from the stored one, and an unchanged one is
-   * not written. Every write is of `contestId`.
+   * not written. Every write is of `contestId`. Survivor's season rows and a bracket's champion
+   * rows (#3969) are written in the same transaction and replaced whole with the standings they
+   * belong to: every write of the contest's standings replaces its champion rows, with none when
+   * no write names one. Settlement is the one writer.
+   * Don't use for: a live board's standings, which are worked out while the contest plays.
    */
   upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void>;
 }
@@ -324,27 +471,129 @@ export interface ContestEntryStandingRepository {
  * An entry's settled result in one covered slot of its contest (#713, #2016): the contest standing,
  * narrowed to the slot.
  */
-export interface ContestEntrySlotStandingResult extends ContestEntryStandingResult {
+export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
   contestSeasonSlotId: string;
 }
 
-export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'>;
+/**
+ * An entry's settled roster picks in one event (#3970): every pick it holds there, each with its
+ * result. `pool` says which table the pick ids are of (`rosterPickPoolOf`), and so where the
+ * results are kept.
+ */
+export interface SettledRosterPicks {
+  pool: RosterPickPool;
+  picks: readonly (SettledRosterPick & { pickId: string })[];
+}
+
+/**
+ * A settled slot standing as settlement writes it, with what only some formats have saved in rows
+ * of their own beside it: survivor's week outputs, and a roster contest's pick results. Each is
+ * null in every other format. No slot standings read returns them: each has a named read of its own
+ * (`findSettledSurvivorWeeks`, `findSettledPicks`, `findSettledSeasonTeamPicks`).
+ */
+export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & {
+  survivor: SurvivorSettledWeek | null;
+  rosterPicks: SettledRosterPicks | null;
+};
+
+/** What a settled slot of a contest that picks games saved for every entry alike (#3969). */
+export interface SettledGameSlot {
+  contestId: string;
+  contestSeasonSlotId: string;
+  /** What the entries' tiebreaker guesses were ranked against; null with no tiebreaker. */
+  tiebreakerActual: number | null;
+  /** The games the slot's picks were scored against, cancelled ones out. */
+  countedGameCount: number;
+}
+
+/** How a survivor entry's settled week went and why, with whose and which it is: what a season's run reads. */
+export interface EntrySettledSurvivorWeek extends Pick<SurvivorSettledWeek, 'outcome' | 'cause'> {
+  contestEntryId: string;
+  contestSeasonSlotId: string;
+}
+
+/** A roster pick's settled result in one covered slot (#3970). */
+export type SettledSlotPick = SettledRosterPick & {
+  contestSeasonSlotId: string;
+  pickId: string;
+};
 
 /** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
 export interface ContestEntrySlotStandingRepository {
-  /** Every slot's standings of the contest, best first within each slot. */
+  /**
+   * Every slot's standings of the contest, best first within each slot.
+   * Don't use for: several contests (`findByContests`).
+   */
   findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]>;
-  /** `findByContest` for several contests in one read (#1315): by contest, then in its order. */
+  /**
+   * `findByContest` for several contests in one read (#1315): by contest, then in its order.
+   * Don't use for: one contest (`findByContest`).
+   */
   findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
   /** Which of these contests' covered slots already hold standings, in one read (#1172): their play settled. */
   findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>>;
   /**
-   * The contest's slot standings, one per entry and slot, written all or none (#1172), as
-   * `ContestEntryStandingRepository.upsertMany` writes. Each slot written is replaced: a row of
-   * an entry the write leaves out of it is removed. Settlement is their one writer, and `jobs`
-   * (#1973) are written in the same transaction, rows changed or not.
+   * What settlement saved on the contests' slots that counted games (#3969, #4052): for each pick'em
+   * or survivor week and each bracket that has settled, the games it counted and what its tiebreaker
+   * guesses were ranked against. A slot not in the answer has not settled. One statement however
+   * many contests.
+   * Don't use for: a roster contest, which counts no games (its slot standings say it settled); an
+   * entry's result (`findByContest`).
    */
-  upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  findSettledGameSlots(contestIds: readonly string[]): Promise<SettledGameSlot[]>;
+  /**
+   * The entries' settled survivor weeks (#3969, #4052), by entry: how each week went and why. The
+   * lives lost follow from them. A week not settled has none, nor one the entry was out for, or had
+   * not yet entered a pick by, when it settled. One statement however many entries. For every reading of a survivor season: its board, its settlement, the
+   * pick sheet and the reminders.
+   * Don't use for: the week's place or the entry's total (`findByContest`), or a week under way.
+   */
+  findSettledSurvivorWeeks(contestEntryIds: readonly string[]): Promise<EntrySettledSurvivorWeek[]>;
+  /**
+   * How each roster pick settled in the named covered slots (#3970, #4052): counted, dropped or not
+   * scored, and its score. For the settled event a roster board shows, of a contest whose pool is
+   * EVENT_FIELD (`rosterPickPoolOf`). One statement however many slots.
+   * Don't use for: a whole-Season contest's teams (`findSettledSeasonTeamPicks`); an event still
+   * being played; the picks themselves (the entry pick repository's reads).
+   */
+  findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]>;
+  /**
+   * `findSettledPicks` for a contest that picks teams for a whole Season (pool SEASON_TEAMS), whose
+   * same picks settle again in each event it covers.
+   * Don't use for: a contest picking from one event's field (`findSettledPicks`).
+   */
+  findSettledSeasonTeamPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]>;
+  /**
+   * The contest's slot standings, one per entry and slot, written all or none (#1172), as
+   * `ContestEntryStandingRepository.upsertMany` writes. Each slot named in `contestSeasonSlotIds`
+   * is replaced: a row of an entry the write leaves out of it is removed, so a slot named with no
+   * row written is left with none (a survivor week that nobody is left in). Every write must be
+   * in a named slot. Settlement is their one writer, and `jobs`
+   * (#1973) are written in the same transaction, rows changed or not. Survivor's week rows
+   * (#3969) and a roster contest's pick results (#3970) are written in that transaction too, and
+   * replaced whole with their slot's standings, in a fixed number of statements however many
+   * entries and picks.
+   * Don't use for: a live board's week standings, which are worked out while the slot plays.
+   */
+  upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * What each covered slot's settle saved on the contest's slot (#3969): the value its tiebreaker
+   * guesses were ranked against and the games it counted (`ContestSeasonSlot.tiebreakerActual`,
+   * `countedGameCount`); null clears either. Settlement is its one writer, and a Re-settle writes
+   * it again. One statement per distinct pair of values.
+   * Don't use for: an entry's own guess (`ContestEntrySlot.tiebreakerValue`), or a live board's
+   * tiebreaker or game count while the slot plays.
+   */
+  saveSettledSlots(contestId: string, slots: readonly SettledSlot[]): Promise<void>;
+}
+
+/** What a covered slot's settle saved for every entry alike (#3969). */
+export interface SettledSlot {
+  contestSeasonSlotId: string;
+  /** What the entries' tiebreaker guesses were ranked against; null with no tiebreaker. */
+  tiebreakerActual: number | null;
+  /** The games the slot's picks were scored against, cancelled ones out; null for a format that scores no games. */
+  countedGameCount: number | null;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

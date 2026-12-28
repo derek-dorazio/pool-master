@@ -15,12 +15,10 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
-  MatchStatus,
-  SlotPollStatus,
   Sport,
   SportEventStatus,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   UserStatus,
   ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
@@ -46,7 +44,7 @@ const NOW = new Date('2026-04-02T11:40:00.000Z');
 describe('ContestNotices', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
-  let matches: SportEventRoundMatch[];
+  let matches: SportEventRoundMatchResults[];
   let tierCount: number;
   /** The cap of every event's covered slot, as the tier service reads it from the slot's pricing. */
   let salaryCap: number | null;
@@ -116,6 +114,13 @@ describe('ContestNotices', () => {
           return matches.filter((match) => sportEventIds.includes(match.sportEventId));
         },
       },
+      // How many games an event has, asked of the event games reader over the same matches (#3964).
+      eventGames: {
+        gameCounts: async (sportEventIds) => {
+          eventReads.push(...sportEventIds.map((sportEventId) => `gameCounts:${sportEventId}`));
+          return new Map(sportEventIds.map((sportEventId) => [sportEventId, { games: matches.filter((match) => match.sportEventId === sportEventId).length }]));
+        },
+      },
       tiers: {
         listTiers: async (sportEventId) => {
           eventReads.push(`tiers:${sportEventId}`);
@@ -129,7 +134,6 @@ describe('ContestNotices', () => {
       },
       entries: world.entryRepo(),
       leagues: world.leagueRepo(),
-      memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
@@ -148,10 +152,10 @@ describe('ContestNotices', () => {
       sportEvents: world.sportEventRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
-      slots: { findBySportEvents: async ([sportEventId = '']) => [...tiebreakerGames].map(([seasonSlotId, tiebreakerGameId]) => ({
-        sportEventId, sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null,
-        games: [{ id: tiebreakerGameId, scheduledDate: gameStarts.get(tiebreakerGameId) ?? null, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: 'match-1', gameNumber: 1, ranked: false }],
-      })) },
+      slots: { findTiebreakerGame: async (_sportEventId, seasonSlotId) => {
+        const gameId = tiebreakerGames.get(seasonSlotId);
+        return gameId === undefined ? null : { gameId, scheduledDate: gameStarts.get(gameId) ?? null };
+      } },
       messages: outbox,
       readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: notices(),
@@ -363,7 +367,7 @@ describe('ContestNotices', () => {
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.textBody).toContain('Event: 2 games');
-      expect(eventReads.sort()).toEqual([`matches:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
+      expect(eventReads.sort()).toEqual([`gameCounts:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
     });
 
     it('throws when the good luck email cannot be queued, so the job that asked retries it', async () => {
@@ -794,12 +798,12 @@ describe('ContestNotices', () => {
       member(office.id, 'Casey', { role: LeagueRole.COMMISSIONER });
       member(club.id, 'Robin', { role: LeagueRole.COMMISSIONER });
       const leagues = world.leagueRepo();
-      const memberships = world.membershipRepo();
+      const users = world.userRepo();
       const entries = world.entryRepo();
-      const memberReads = [jest.spyOn(leagues, 'findById'), jest.spyOn(memberships, 'findByLeagues'), jest.spyOn(entries, 'findByContest')];
+      const memberReads = [jest.spyOn(leagues, 'findById'), jest.spyOn(users, 'findActiveCommissionersAnd'), jest.spyOn(entries, 'findByContest')];
       const writes = jest.spyOn(jobRows, 'enqueueAll');
 
-      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED }, { leagues, memberships, entries });
+      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED }, { leagues, users, entries });
 
       expect(writes).toHaveBeenCalledTimes(1);
       expect(jobRows.rows.map((row) => row.payload)).toEqual([first, second, third].map((contest) => ({

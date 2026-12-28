@@ -1,6 +1,6 @@
 import { AdminEntryReach, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -11,6 +11,7 @@ import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's line for one side of one Game (#3284): on every event, a test event included
 // (#3870), the one write, after which each value sent (the side's whole set of
@@ -27,7 +28,7 @@ const FINAL = { score: 17, shootoutScore: null };
 interface SideHolds { firstPeriod: number | null; score: number | null }
 
 /** The bracket with match 1's Game 1 side 1 holding `holds`. */
-function bracketWith({ firstPeriod, score }: SideHolds): SportEventRoundMatch[] {
+function bracketWith({ firstPeriod, score }: SideHolds): SportEventRoundMatchResults[] {
   return eightTeamBracket(EVENT_ID).map((match) => {
     if (match.matchNumber !== 1 || match.roundNumber !== 1) return match;
     return {
@@ -76,7 +77,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     openMany: async () => { throw new Error('A Game entry opens one override at a time.'); },
     closeManyByAdmin: async () => { throw new Error('A Game entry closes one override at a time.'); },
   };
-  const findSideResultIds = jest.fn(async () => [{ sideNumber: 1, id: 'side-result-1' }, { sideNumber: 2, id: 'side-result-2' }]);
+  const findSideResultId = jest.fn(async (_gameId: string, sideNumber: number): Promise<string | null> => `side-result-${String(sideNumber)}`);
   const recording = recordingEntryConsequences(consequence);
   const settled: { consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'> } = refusal === undefined
     ? recording
@@ -86,21 +87,21 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }) },
     results: { saveSideLine },
     matches: { findBySportEvent: async () => bracketBefore },
-    games: { findSideResultIds },
+    games: { findSideResultId },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });
   const gameId = expectDefined(gameNumbered(expectDefined(written.find((match) => match.matchNumber === 1 && match.roundNumber === 1), 'match 1'), 1), 'game 1').id;
   const enter = (line: SideLineWrite, admin: { userId: string; note: string | null } = ADMIN, game = gameId) => lineEntry.enter(EVENT_ID, game, SIDE, line, admin);
-  return { enter, written, saveSideLine, findSideResultIds, opened, closed, gameId, locked, asked: recording.asked, bracketBefore };
+  return { enter, written, saveSideLine, findSideResultId, opened, closed, gameId, locked, asked: recording.asked, bracketBefore };
 }
 
 const subjectOf = (fact: AdminOverrideFact) => ({ fact, subjectId: 'side-result-1' });
 
 /** The bracket with match 1 and its Games COMPLETED. */
-function completeMatchOne(bracket: SportEventRoundMatch[]): SportEventRoundMatch[] {
+function completeMatchOne(bracket: SportEventRoundMatchResults[]): SportEventRoundMatchResults[] {
   return bracket.map((match) => (match.matchNumber !== 1 || match.roundNumber !== 1 ? match : {
     ...match, status: MatchStatus.COMPLETED, games: match.games.map((game) => ({ ...game, status: MatchStatus.COMPLETED })),
   }));
@@ -109,7 +110,7 @@ function completeMatchOne(bracket: SportEventRoundMatch[]): SportEventRoundMatch
 /** An automatic Re-settle of the slot, as the settled-slot step answers it. */
 const RESETTLE: SettledResultEntryConsequence = {
   reach: AdminEntryReach.SETTLED_RESULT,
-  automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+  automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 } },
   resettleQueued: { seasonSlotId: 'season-slot-1', dueAt: NOW },
 };
 
@@ -211,11 +212,11 @@ describe('GameSideLineEntry', () => {
   });
 
   it('refuses a line that sends neither value with 400 BAD_REQUEST, reading nothing', async () => {
-    const { enter, saveSideLine, findSideResultIds } = entry();
+    const { enter, saveSideLine, findSideResultId } = entry();
 
     await expect(enter({})).rejects.toMatchObject({ code: 'BAD_REQUEST', statusCode: 400 });
 
-    expect([saveSideLine.mock.calls.length, findSideResultIds.mock.calls.length]).toEqual([0, 0]);
+    expect([saveSideLine.mock.calls.length, findSideResultId.mock.calls.length]).toEqual([0, 0]);
   });
 
   it('refuses an event that does not exist with 404 EVENT_NOT_FOUND, and a Game the event does not have with 404 BRACKET_MATCH_NOT_FOUND, saving nothing', async () => {
@@ -229,8 +230,8 @@ describe('GameSideLineEntry', () => {
   });
 
   it('fails, opening no override, when the saved Game has no result row for the side, which the write itself always leaves', async () => {
-    const { enter, findSideResultIds, opened } = entry();
-    findSideResultIds.mockResolvedValue([{ sideNumber: 2, id: 'side-result-2' }]);
+    const { enter, findSideResultId, opened } = entry();
+    findSideResultId.mockResolvedValue(null);
 
     await expect(enter({ periodScores: PERIODS })).rejects.toThrow(/has no result row for side 1 after its line was saved/);
     expect(opened).toEqual([]);

@@ -14,7 +14,7 @@ import {
   type ContestScoring,
   type ContestRules,
   type PredictionContestType,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
 import type { PickWindow } from '../../contests/entry-window';
@@ -24,7 +24,7 @@ import type { ReseedBye } from '../../events/bracket-reseed';
 /** What a pick screen's game is ordered by: its kickoff and its place in the event. */
 export interface PickScreenGameOrder {
   kickoff: Date;
-  match: Pick<SportEventRoundMatch, 'roundNumber' | 'matchNumber'>;
+  match: Pick<SportEventRoundMatchResults, 'roundNumber' | 'matchNumber'>;
 }
 
 /** A bracket's games in bracket order: round, then match. */
@@ -67,34 +67,24 @@ export type PredictionIssue =
  * participant, and whether it is already out. Read only for an engine that `readsEarlierWeeks`.
  */
 export interface PredictionSeason {
-  /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. This event's own rounds are read from its picks. */
+  /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. */
   usedTeamSlots: ReadonlyMap<string, string>;
-  /** The week's place in the contest (1 for its first week) that put the entry out, compared with `weekNumberOfSlot`; null while it stands. */
+  /** The week's place in the contest (1 for its first week) that put the entry out, compared with `weekNumber`; null while it stands. */
   eliminatedInWeek: number | null;
   /** The week that put the entry out, by its covered slot, named in `slotWeeks` (#2634); null while it stands. */
   eliminatedInSlotId: string | null;
   /** Each field row of this week's event, by id, to its participant. */
   participantIdOf: ReadonlyMap<string, string>;
-  /**
-   * Each game of the event in a slot the contest covers, by match id, to that slot's
-   * `contestSeasonSlotId`: each covered slot is a week (#785, #2016). A game in a slot the contest
-   * leaves out (a play-in) has none.
-   */
-  slotOfGame: ReadonlyMap<string, string>;
-  /** The event's first covered slot, whose pick submitting the event needs; null when it covers none yet. */
-  firstSlotId: string | null;
-  /** Each of the event's covered slots to its week number in the contest (#2016). */
-  weekNumberOfSlot: ReadonlyMap<string, number>;
-  /** The event's weeks in play order, each named and flagged as the survivor season decides (#2016). */
+  /** The contest's weeks in play order, each named and flagged as the survivor season decides (#2016). */
   slotWeeks: readonly SurvivorSlotWeek[];
-  /** The week number of the event's first covered slot. */
-  firstWeekNumber: number;
+  /** This week's number in the contest: 1 for its first week. */
+  weekNumber: number;
   /**
-   * The entry's outcome for each of the event's covered slots, as its season decides it (#1992): a
-   * lost week is LIFE_LOST while the entry keeps a life, ELIMINATED when it was its last. Null for
-   * a week that has not started, is cancelled, or comes after the entry went out.
+   * The entry's outcome for this week, as its season decides it (#1992): a lost week is LIFE_LOST
+   * while the entry keeps a life, ELIMINATED when it was its last. Null for a week that has not
+   * started, is cancelled, or comes after the entry went out.
    */
-  outcomeOfSlot: ReadonlyMap<string, SurvivorWeekOutcome | null>;
+  outcome: SurvivorWeekOutcome | null;
 }
 
 /** One of an event's survivor weeks as its pick screen names it (#2016). */
@@ -154,7 +144,7 @@ export interface PredictionEngine {
    * the slot's tiebreaker (#2048), a bracket's from its FINAL slot; null while there is none. The
    * tiebreaker locks, and is revealed, with that game's pick, and every entry gives one to submit.
    */
-  tiebreakerGame(input: { games: readonly SportEventRoundMatch[] }): SportEventRoundMatch | null;
+  tiebreakerGame(input: { games: readonly SportEventRoundMatchResults[] }): SportEventRoundMatchResults | null;
 
   /**
    * The teams each game offers the entry, and which of its picks stand: the game's own two teams
@@ -162,7 +152,7 @@ export interface PredictionEngine {
    * when it was already saved, and refused when it is being saved.
    */
   resolvePicks<Pick extends WeekPrediction>(input: {
-    games: readonly SportEventRoundMatch[];
+    games: readonly SportEventRoundMatchResults[];
     predictions: readonly Pick[];
     seedOf: ReadonlyMap<string, number | null>;
     /** The field rows withdrawn after the draw (#704), out of their games. */
@@ -198,7 +188,7 @@ export interface PredictionEngine {
    */
   scorePicks(input: {
     configuration: ContestRules | undefined;
-    games: readonly SportEventRoundMatch[];
+    games: readonly SportEventRoundMatchResults[];
     predictions: readonly WeekPrediction[];
     seedOf: ReadonlyMap<string, number | null>;
     withdrawn: ReadonlySet<string>;

@@ -21,10 +21,10 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   SlotStatusRepository,
-  SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { EventGamesReads } from './event-games-reader';
+import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent } from '@poolmaster/shared/domain';
 import {
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
@@ -80,7 +80,7 @@ export interface EventSettlementDeps {
   /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
   activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
-  slots: Pick<SlotStatusRepository, 'findBySportEvents' | 'findSeasonSlot'>;
+  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSeasonSlot'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -139,7 +139,8 @@ export interface EventLifecycleContestDeps {
   contests: ContestRepository;
   /** A squares contest's rules and games: it goes live at its game's kickoff, not the event's start (#711). */
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The event's games: a squares contest goes live at its Game's lock, and a slot's teams are known from its matches. */
+  eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes'>;
   /** Where a draft field contest that can never open is raised (#2015). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
   /** Builds the go-live job's own next run, at the next contest's cutoff (#2927). */
@@ -178,6 +179,11 @@ export class EventLifecycleService {
     this.contestLifecycle = new ContestLifecycle(contestDeps.contests, domainEvents);
   }
 
+  /**
+   * Moves one event to a new status and queues what follows the move, for a release and for the
+   * slots that start, complete or cancel it. Answers the event as it stands, unchanged when another
+   * caller moved it first.
+   */
   async applySportEventStatusTransition(
     input: SportEventStatusTransitionInput,
   ): Promise<SportEventStatusTransitionResult> {
@@ -329,7 +335,7 @@ export class EventLifecycleService {
     if (!('sportEventId' in payload)) return this.settleUnplayedSlotContests(payload.seasonSlotId, new Date(payload.settleAt));
     const now = this.now();
     const settleAt = new Date(payload.settleAt);
-    const slot = (await this.settlement.slots.findBySportEvents([payload.sportEventId])).find((row) => row.seasonSlotId === payload.seasonSlotId);
+    const [slot] = await this.settlement.slots.findSlots([{ sportEventId: payload.sportEventId, seasonSlotId: payload.seasonSlotId }]);
     // A slot is settled once it is COMPLETED or CANCELLED, and stays so: only a completed slot's
     // contests wait for their go-live (a cancelled one voids them, live or not).
     if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {
@@ -479,8 +485,6 @@ export class EventLifecycleService {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
     const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
-    // The event's games, read once and only when a contest's cutoff is a game's start.
-    let games: readonly SportEventRoundMatch[] | undefined;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
     const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);
     const rulesByContest = new Map(
@@ -490,14 +494,13 @@ export class EventLifecycleService {
 
     // Each contest past its cutoff, by the moment it went live: one guarded write per moment
     // (#1199), since an NFL Sunday can start hundreds of contests on one event.
-    const dueByStart = new Map<number, Array<{ contest: Contest; cutoff: ContestCutoffKind }>>();
-    for (const contest of candidates) {
-      const cutoff = contestCutoff(contest.contestType === ContestType.SQUARES ? rulesByContest.get(contest.id) : undefined, contest);
-      const window: EventTiming = cutoffTiming(
-        cutoff,
-        sportEvent,
-        cutoff.kind === ContestCutoffKind.GAME_START ? games ??= await this.contestDeps.matches.findBySportEvent(sportEvent.id) : [],
-      );
+    const dueByStart = new Map<number, Array<{ contest: ContestRow; cutoff: ContestCutoffKind }>>();
+    const cutoffs = candidates.map((contest) => ({ contest, cutoff: contestCutoff(contest.contestType === ContestType.SQUARES ? rulesByContest.get(contest.id) : undefined, contest) }));
+    // The lock of each Game a contest closes at, asked once by the Games the contests name.
+    const lockGameIds = cutoffs.flatMap(({ cutoff }) => (cutoff.kind === ContestCutoffKind.GAME_START ? [cutoff.sportEventRoundMatchGameId] : []));
+    const locks = lockGameIds.length === 0 ? [] : await this.contestDeps.eventGames.gameLocks(lockGameIds);
+    for (const { contest, cutoff } of cutoffs) {
+      const window: EventTiming = cutoffTiming(cutoff, sportEvent, [{ games: locks }]);
       if (!hasSportEventStarted(window, now)) {
         const startsAt = window.startDate?.getTime();
         if (startsAt !== undefined && startsAt > now.getTime()) nextCutoff = Math.min(nextCutoff ?? startsAt, startsAt);
@@ -531,7 +534,7 @@ export class EventLifecycleService {
         activatedCount++;
       }
     }
-    await this.checkFieldContestsThatCannotOpen(sportEvent, atCutoff.filter((contest) => contest.status === ContestStatus.DRAFT), now, games);
+    await this.checkFieldContestsThatCannotOpen(sportEvent, atCutoff.filter((contest) => contest.status === ContestStatus.DRAFT), now);
     return { activated: activatedCount, ...(nextCutoff !== undefined && { nextCutoff: new Date(nextCutoff) }) };
   }
 
@@ -544,9 +547,8 @@ export class EventLifecycleService {
    */
   private async checkFieldContestsThatCannotOpen(
     sportEvent: SportEvent,
-    drafts: readonly Contest[],
+    drafts: readonly ContestWithDraw[],
     now: Date,
-    knownGames: readonly SportEventRoundMatch[] | undefined,
   ): Promise<void> {
     const played = { id: sportEvent.id, playsMatches: eventPlaysMatches(sportEvent), slotDefinitionIds: sportEvent.slotDefinitions.map((definition) => definition.id) };
     const pastCutoff = drafts.flatMap((contest) => {
@@ -558,8 +560,9 @@ export class EventLifecycleService {
       return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];
     });
     if (pastCutoff.length === 0) return;
-    const games = knownGames ?? await this.contestDeps.matches.findBySportEvent(sportEvent.id);
-    const undecided = [...new Set(pastCutoff)].filter((seasonSlotId) => !isSlotFieldDecided(games, seasonSlotId));
+    const slots = [...new Set(pastCutoff)];
+    const games = await this.contestDeps.eventGames.slotShapes([sportEvent.id], slots);
+    const undecided = slots.filter((seasonSlotId) => !isSlotFieldDecided(games, seasonSlotId));
     const subject = { kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };
     if (undecided.length === 0) {
       await this.contestDeps.findings.resolveOfEvent(subject);

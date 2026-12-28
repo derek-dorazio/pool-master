@@ -39,7 +39,7 @@ import {
   type AdminOverrideSyncEffect,
   type WeekPollAsk,
 } from '@poolmaster/shared/domain';
-import type { AdminOverrideRepository, SportLeagueParticipantProviderMappingRepository, PollRankReader, PollRankWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportLeagueParticipantProviderMappingRepository, WeekPollReader, WeekPollWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteDecision } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type WeekPollRank } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -49,15 +49,18 @@ import { EventWrite, type EventDerivations } from './event-derivations';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 
 interface WeekPollSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots'>;
-  polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findPolledSeasonSlotIds' | 'findWeekPolls'>;
+  /** How many teams the Season's league's poll ranks; a league with no size takes no poll. */
+  pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
+  polls: Pick<WeekPollReader, 'findPolledSeasonSlotIds' | 'findWeekPolls'>;
   /** The root admins' poll fills (#3898): which weeks hold one, before the unit of work, and each standing one under the Season's lock in it. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOn' | 'standingOverridesToWrite'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listWeekPolls'>;
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
-  writer: PollRankWriter;
+  writer: Pick<WeekPollWriter, 'writeWeekPolls'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The week's tiebreaker games, derived again in the same unit of work (#3111) once its poll is stored or found missing. */
   derivations: Pick<EventDerivations, 'afterEachWrite'>;
@@ -108,7 +111,7 @@ export class WeekPollSync {
     provider: { providerCode: ProviderCode; sportLeagueProviderMappingId: string },
     season: { id: string; providerSeasonId: string },
   ): Promise<WeekPollRead> {
-    const pollRankCount = await this.options.polls.findPollRankCountOfSeason(season.id);
+    const pollRankCount = await this.options.pollSizes.ofSeason(season.id);
     if (pollRankCount === null) return noWeekPollRead(season.id);
     const [slots, testSlots] = await Promise.all([
       this.options.seasons.findSyncSlots(season.id, provider.sportLeagueProviderMappingId),
@@ -220,7 +223,7 @@ export class WeekPollSync {
     if (notMissing.length > 0) await this.options.findings.resolveSlotsOfProvider(providerRow, { kind: ProviderSyncFindingKind.POLL_MISSING, sportLeagueId, seasonSlotIds: notMissing });
     // The weeks' tiebreaker games follow the poll, under the Season lock the unit already holds.
     // A week whose event this run makes has no event id here, so nothing is derived for it now: its games are placed later (by the field sync), and that write's GAMES_CHANGED derives its tiebreaker games with the poll already stored.
-    // One derivation for both kinds of week: a second would take its events' locks after the first's status locks, last in the order.
+    // One derivation for both kinds of week, so each step reads and locks once for all of them.
     const pollEvents = whole.filter(({ week }) => written.has(week.seasonSlotId)).flatMap(({ week }) => (week.sportEventId === null ? [] : [week.sportEventId]));
     const missingEvents = missing.flatMap((week) => (week.sportEventId === null ? [] : [week.sportEventId]));
     const changes = [

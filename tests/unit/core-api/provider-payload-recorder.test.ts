@@ -11,7 +11,6 @@ describe('ProviderPayloadRecorder', () => {
     recorder.record('/games', 10, { games: [] });
 
     expect(session.consumeProviderPayloads()).toEqual([]);
-    expect(recorder.consumeProviderPayloads()).toEqual([]);
   });
 
   it('keeps each body read inside a session, then records a body past the size budget by path and size only', async () => {

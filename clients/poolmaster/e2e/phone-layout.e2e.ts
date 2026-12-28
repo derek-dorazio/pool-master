@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { CreateContestMenuResponse, LeagueContextResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders } from './helpers/admin-api';
 import { readAdminCredentials } from './helpers/admin-session';
 import { removeLeague, removeUser, type JourneyUser } from './helpers/journey-teardown';
+import { readCsrfToken } from './helpers/browser-writes';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eEmail, e2eLeagueCode, e2eName, e2eUsername } from './helpers/test-marker';
 
@@ -132,9 +134,35 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     await page.getByTestId('league-menu-commissioner-tools').click();
     await page.getByTestId('commissioner-tools-menu-contests').click();
     await page.getByTestId('manage-contests-create-link').click();
-    await expect(page.getByTestId('create-contest-page')).toBeVisible();
+    await expect(page.getByTestId('create-contest-list-page')).toBeVisible();
     await expectFitsPhone(page);
     await expectFitsNarrowestPhone(page);
     await expectNoZoomingFields(page);
+  });
+
+  await test.step('an event tile with six or more contest types wraps its pictures under the name, so the event list still fits the phone', async () => {
+    // The loaded NFL playoffs offer the most contest types of the browser suite's leagues.
+    await page.goto(`/league/${leagueCode}/admin/contests/new?sport=football&league=nfl`);
+    await expect(page.locator('li:nth-child(6) > a[data-testid^="create-contest-event-"]').first()).toBeVisible();
+    await expectFitsPhone(page);
+    await expectFitsNarrowestPhone(page);
+  });
+
+  await test.step('Create contest opens with "Your leagues" in view: the league it opens on is the group\'s chip, not its sport\'s chip further along the row', async () => {
+    const { league } = (await (await page.request.get(`/api/v1/leagues/code/${leagueCode}`)).json()) as LeagueContextResponse;
+    const menu = (await (await page.request.get(`/api/v1/leagues/${league.id}/contest-management/menu`)).json()) as CreateContestMenuResponse;
+    // The last sport's league, whose sport chip sits at the far end of the row.
+    const lastSport = menu.sports[menu.sports.length - 1];
+    const favorite = lastSport.leagues[0];
+    const saved = await page.request.put(`/api/v1/leagues/${league.id}/event-email-settings`, {
+      headers: { 'x-csrf-token': await readCsrfToken(page) },
+      data: { favoriteSportLeagueIds: [favorite.sportLeagueId], eventEmailDelivery: 'PER_EVENT' },
+    });
+    expect(saved.ok(), `PUT event email settings answered ${saved.status()}`).toBe(true);
+    await page.goto(`/league/${leagueCode}/admin/contests/new`);
+    const pinnedChip = page.getByTestId(`create-contest-sport-chips-pinned-${lastSport.urlSegment}-${favorite.urlSegment}`);
+    await expect(pinnedChip).toHaveAttribute('aria-current', 'page');
+    await expect(pinnedChip).toBeInViewport({ ratio: 1 });
+    await expectFitsPhone(page);
   });
 });

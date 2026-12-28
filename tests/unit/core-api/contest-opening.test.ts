@@ -26,6 +26,8 @@ const EARLIER = new Date('2027-01-09T18:00:00.000Z');
 function event(overrides: Partial<ContestCreateSportEventState> = {}): ContestCreateSportEventState {
   return {
     id: 'event-1',
+    name: 'Wild Card Round',
+    weekName: null,
     status: SportEventStatus.SCHEDULED,
     startDate: LATER,
     sport: Sport.FOOTBALL,

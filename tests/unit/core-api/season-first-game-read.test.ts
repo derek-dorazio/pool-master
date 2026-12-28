@@ -8,6 +8,7 @@ import type { FirstGameCompetition } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise, StartPrecision } from '@poolmaster/shared/domain';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
+import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The read, then the write it answers, as the events sync runs them in its first-games part (#3005). */
 const readThenWrite = async (read: Pick<SeasonFirstGameRead, 'read' | 'write'>, sportLeagueId: string, mappingId: string) => read.write(sportLeagueId, await read.read(sportLeagueId, mappingId));
@@ -28,12 +29,13 @@ const COMPETITION: FirstGameCompetition = {
 const game = (startsAt: Date, completed: boolean): ProviderRegularSeasonGame => ({ providerGameId: String(startsAt.getTime()), startsAt, startsAtPrecision: StartPrecision.DATE_TIME, completed, teams: ['home', 'away'] });
 
 /** A first-game read over a schedule listing `games`, as of `now`. */
-function firstGameRead(games: ProviderRegularSeasonGame[], now: Date) {
+function firstGameRead(games: ProviderRegularSeasonGame[], now: Date, years = OPEN_CHAMPIONSHIP_YEARS) {
   const asked: ProviderDateSpan[] = [];
   const recorded: Array<{ id: string; firstGameAt: Date }> = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotId: string }> = [];
   const read = new SeasonFirstGameRead({
+    years,
     seasons: {
       findCompetitionsAwaitingFirstGame: async () => [COMPETITION],
       recordFirstGame: async (id, firstGameAt) => { recorded.push({ id, firstGameAt }); return true; },
@@ -70,6 +72,16 @@ describe('SeasonFirstGameRead read, then write', () => {
     expect(store.recorded).toEqual([{ id: 'regular-2027', firstGameAt: at(20) }]);
     expect(store.resolved).toEqual([{ kind: ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND, seasonSlotId: 'week-1' }]);
     expect(store.raised).toEqual([]);
+  });
+
+  it('records no first game and raises nothing for a Season whose championship year has begun to close, answering YEAR_CLOSED (#4017)', async () => {
+    const found = firstGameRead([game(at(1), true)], at(60), FROZEN_CHAMPIONSHIP_YEARS);
+    const missing = firstGameRead([], at(60), FROZEN_CHAMPIONSHIP_YEARS);
+
+    await expect(readThenWrite(found.read, 'league-1', 'mapping-1')).resolves.toEqual(['YEAR_CLOSED']);
+    await expect(readThenWrite(missing.read, 'league-1', 'mapping-1')).resolves.toEqual(['YEAR_CLOSED']);
+
+    expect([found.recorded, found.resolved, missing.raised]).toEqual([[], [], []]);
   });
 
   it('waits, writing nothing, while the first week\'s earliest game is not completed', async () => {

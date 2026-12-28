@@ -11,7 +11,7 @@
  */
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import type { z } from 'zod';
-import type { TestDataDocument } from './documents';
+import type { DocumentOf, TestDataDocument } from './documents';
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -22,6 +22,20 @@ export type WeekOffset = { readonly weeks: number };
 export function shiftedDocument(document: TestDataDocument, offset: WeekOffset): TestDataDocument {
   if (!Number.isInteger(offset.weeks)) throw new Error(`A document moves by whole weeks, not ${String(offset.weeks)}`);
   return shiftedValue(zProviderDocument, document, offset.weeks * WEEK_MS) as TestDataDocument;
+}
+
+/**
+ * The first moment anything in an EVENTS document starts, which the move is measured from. An
+ * event's `startDate` is its day where it is played, so a slot or session far enough east starts
+ * before it (#4028).
+ */
+export function firstStartOf(document: DocumentOf<'EVENTS'>): Date {
+  const starts = document.events.flatMap((event) => [
+    event.startDate,
+    ...event.providerSlots.map((slot) => slot.startsAt),
+    ...(event.sessions ?? []).map((session) => session.startsAt),
+  ]);
+  return new Date(Math.min(...starts.flatMap((start) => (start === null ? [] : [Date.parse(start)]))));
 }
 
 /** The weeks that move `from` to the first week boundary on or after `to`. */

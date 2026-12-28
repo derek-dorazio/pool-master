@@ -531,8 +531,8 @@ administration area (root admin included), reusing the same shared components.
     variation is added only where there is something to vary (an upset bonus,
     where the field has seeds), never for its own sake. Which formats and
     variations to offer a league is guidance, not a rule: the recommendations
-    and their reasons are `docs/CONTEST-TEMPLATE-GUIDELINES.md`. A league starts on the
-    format whose default sorts first. The seeded-template integration test
+    and their reasons are `docs/CONTEST-TEMPLATE-GUIDELINES.md`. A chosen format
+    starts on its default (item 19 for how Create contest is laid out). The seeded-template integration test
     checks all of it. The same names and descriptions are the contest types
     menu (#803): the public How to Play page shows each way to play once, as an
     illustrated card, on the first screen (#1701). On a computer the cards sit
@@ -706,6 +706,37 @@ administration area (root admin included), reusing the same shared components.
     "Chosen: By the rule" give way to these words as each screen gets the shared
     override control. "Release: Auto / Manual" is a setting, not a source, and
     stays.
+19. **Create contest is a list, then one event's Set up page.** The list
+    (`contests/new`) is for browsing; most set-ups start from an event email or
+    event page, which link straight to Set up. It uses How to Play's picker: the
+    sport column opened to its leagues on a computer, sport chips with a league
+    row of underlined tabs on a phone, with no "every sport" line. Above every
+    sport it lists **Your leagues**: the sports leagues the league already has a
+    contest in for an open championship year, then its favorites, in the API's
+    order; on a phone they are the row's first chips. It opens on the league a
+    link names, else the group's first, and on a phone that league's chip in the
+    group is the chosen one, so the row opens at the group. A sport or league in
+    use carries a small check (named "Has a contest counted by your plan"), and
+    a plan with a cap shows one line per open year, "Sports leagues in YYYY: n
+    of m.", counting exactly the leagues marked. All of it comes from one API
+    read (`getCreateContestMenu`); the page sorts and filters nothing. A league's
+    events come in the API's two groups, **Ready for contests** and **Coming
+    soon**, and a tile shows only the event's name, its start date with "in N
+    days", and at its far right its contest types as small How to Play pictures.
+    The tile opens Set up with no format chosen; a picture opens it on that
+    format, or, marked with a check, the league's contest already running it
+    (the Contests list when it runs more than one). Every league sees every
+    sport, league and event: nothing is hidden or locked for its plan. Set up
+    (`contests/new/<event>`, taking `?format`, `?template` and `?slot`) is a
+    `FormPage` titled with the event's name, a breadcrumb back to Contests and
+    Create contest, and one fact line (date, how soon or "Under way · <slot>
+    next", the year it counts toward). Format comes first; a format the event
+    cannot open yet shows disabled with the API's reason, and the presets, rules,
+    name, Preview and Create wait for a format. A create the plan refuses
+    (`PLAN_SPORTS_LEAGUE_LIMIT_REACHED`) is answered with the upgrade prompt,
+    "I'm sorry, you've used your [n] sports leagues with your Pro tier, you can
+    create this contest by upgrading to Premium", linking the Plan page, and on
+    the top plan stops at the cap.
 
 ## 13. Event Pages
 
@@ -857,6 +888,12 @@ extra text answers:
    built on; feature code never uses it. A product's own peek is a wrapper over
    `DetailsPeek` in the feature folder that owns the thing (`EntryDetailsPeek`,
    `EntryStatusPeek`).
+
+7. **Detail a viewer opens is loaded when it is opened.** A list, board or grid row shows a
+   summary from the list's own answer. What a `DetailsPeek` or an `ExpandableRow` adds about
+   one thing (one game's score, one entry's picks) is read by that thing's id when it opens,
+   never sent ahead for every row (`architecture-rules.md` §2 *Contract-First API
+   Architecture*).
 
 The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 `InfoPopover` or sets a `title=` attribute on a DOM element.

@@ -1,3 +1,4 @@
+import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -37,6 +38,7 @@ import {
   SportLeagueOverviewListResponseSchema,
   SportLeagueSyncListResponseSchema,
   SportLeagueEventOverviewListResponseSchema,
+  SportEventsAtProviderIdResponseSchema,
   SportLeagueParticipantOverviewListResponseSchema,
   SportLeagueStructureResponseSchema,
   SportListResponseSchema,
@@ -59,6 +61,7 @@ import type {
   SportLeagueSeasonSlotResponse,
   SportEventRoundListResponse,
   SportEventPricePreviewResponse,
+  SportLeagueEventOverviewListResponse,
   SportLeagueListResponse,
   SuccessResponse,
   UserResetPasswordResponse,
@@ -75,8 +78,6 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import {
-  PrismaBackgroundJobRepository,
-  PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -86,13 +87,12 @@ import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { activityModule } from '../../../packages/core-api/src/modules/activity/routes';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { ProviderPayloadRecorder } from '../../../packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder';
 import {
   cleanupTestData,
   createTestUser,
@@ -107,9 +107,10 @@ import {
   integrationEventFieldCache,
   integrationAdapters, integrationJobUnitOfWork,
   integrationEventResults,
+  integrationOwners, integrationIdentityMappings,
 } from '../helpers';
 import type {
-  ProviderPayloadCapture,
+  ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
   SportDataProvider,
   SportEvent,
@@ -122,7 +123,6 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
@@ -136,10 +136,10 @@ import { buildTestFastify } from '../../support/test-fastify';
 import { createEventOnSlots, createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
-import { NO_WEEK_POLLS } from '../../support/poll-ranks';
+import { NO_WEEK_POLLS } from '../../support/week-polls';
 
 function emptyLiveScorePersistenceResult() {
   return {
@@ -236,27 +236,14 @@ class OperationalContractProvider implements SportDataProvider {
 class EmptyDiagnosticsProvider extends OperationalContractProvider implements ProviderPayloadDiagnostics {
   override providerCode = ProviderCode.BALLDONTLIE;
   override providerName = 'Empty Diagnostics Provider';
-  private payloads: ProviderPayloadCapture[] = [];
+  private readonly payloads = new ProviderPayloadRecorder('test.scores', () => new Date('2026-04-05T12:00:00.000Z'));
 
-  clearProviderPayloads(): void {
-    this.payloads = [];
-  }
-
-  consumeProviderPayloads(): ProviderPayloadCapture[] {
-    const payloads = this.payloads;
-    this.payloads = [];
-    return payloads;
+  beginProviderPayloadCapture(): ProviderPayloadCaptureSession {
+    return this.payloads.beginProviderPayloadCapture();
   }
 
   override async getLiveScores(): Promise<LiveScoreResult> {
-    this.payloads.push({
-      operation: 'test.scores',
-      path: '/test/scores',
-      capturedAt: '2026-04-05T12:00:00.000Z',
-      raw: {
-        contestants: [],
-      },
-    });
+    this.payloads.record('/test/scores', 18, { contestants: [] });
     return { category: 'GOLF', externalEventId: 'empty-diagnostics-event', rounds: [] };
   }
 }
@@ -326,19 +313,21 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const backgroundJobs = integrationBackgroundJobs();
   const providerRows = integrationProviderSettings(getAppPrisma(), registry);
   const ingestionService = new IngestionService({
+    years: integrationAdapters().championshipYears,
     now: () => new Date(),
     registry,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     providerSettings: providerRows.rows,
     webhooks: providerRows.webhooks,
-    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+    jobHistory: integrationOwners().jobQueue.backgroundJobs,
     jobs: backgroundJobs.queue,
   });
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
+  const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
+    years: integrationAdapters().championshipYears,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
@@ -369,8 +358,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(authGuard);
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
-    jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
-    syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    jobs: integrationOwners().jobQueue.backgroundJobs,
+    syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   });
@@ -378,14 +367,14 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    documents: new PrismaProviderDocumentRepository(getAppPrisma()),
+    documents: integrationOwners().ingestion.providerDocuments,
   });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService,
     providerRegistry: registry,
     providerDocuments: providerRows.documentService,
-    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: new PrismaProviderDocumentRepository(getAppPrisma()) }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: integrationOwners().ingestion.providerDocuments }),
     sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
     leagueEventsSync,
     jobs: backgroundJobs.queue,
@@ -395,7 +384,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       schedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
       findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
-      identity: new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getAppPrisma()), findings: integrationSyncFindings(getAppPrisma(), providerRows.rows) }),
+      identity: integrationIdentityMappings(integrationSyncFindings(getAppPrisma(), providerRows.rows)),
       // A re-map targets a provider league whose reader runs, as the switch does (#3288): no adapter is built here, so every one reads.
       providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
       scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
@@ -411,7 +400,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ingestionService,
     eventFieldCache: integrationEventFieldCache,
     ...integrationEventsModuleServices(getAppPrisma(), { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
-    slotTiebreakers: new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(getAppPrisma()),
     slotResettles: integrationSlotResettles(getAppPrisma()),
     jobs: backgroundJobs.queue,
@@ -481,57 +470,51 @@ describe('Contract verification (root admin)', () => {
     await getPrisma().providerSyncRun.delete({ where: { id: run.id } });
   });
 
-  // #1180 — no searched platform list reads every row: events take a sport or a sport league.
-  // Customers reads every user and league whole.
-  it('refuses the platform lists a root admin asks for without a filter, with stable 400 codes', async () => {
+  // #1180, #3974 — no platform list reads every row: the event list names its sport, which its
+  // query schema requires.
+  it('refuses an event list naming no sport with 400 FST_ERR_VALIDATION, whoever asks', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Filter Required', isRootAdmin: true });
-    const refusals: Array<{ url: string; code: string }> = [
-      { url: '/api/v1/events', code: 'SPORT_EVENT_FILTER_REQUIRED' },
-      // #2983 — exactly one list: two lists are never mixed.
-      { url: `/api/v1/events?sportLeagueId=${randomUUID()}&sport=GOLF`, code: 'SPORT_EVENT_FILTER_REQUIRED' },
-    ];
-
-    for (const refusal of refusals) {
-      const response = await getApp().inject({ method: 'GET', url: refusal.url, headers: rootAdmin.headers });
-      expect({ url: refusal.url, status: response.statusCode }).toEqual({ url: refusal.url, status: 400 });
+    const member = await createTestUser({ displayName: 'Member Filter Required' });
+    for (const headers of [rootAdmin.headers, member.headers]) {
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/events', headers });
       expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
-      expect({ url: refusal.url, code: response.json<ErrorEnvelope>().error.code }).toEqual(refusal);
+      expect({ status: response.statusCode, code: response.json<ErrorEnvelope>().error.code }).toEqual({ status: 400, code: 'FST_ERR_VALIDATION' });
     }
   });
 
-  // #1348 — a participant's feed ids and a sport league's events across every year are the root
-  // admin's reads. A league lists only events that can still take a contest (#3142).
-  it('refuses the catalog lists to a non-root-admin with 403 and answers only the bounded event lists', async () => {
+  // #1348 — a participant's feed ids are the root admin's read. The event list is one question for
+  // everyone (#3974): a sport's events a contest can be made on, never with readiness counts.
+  it('refuses a participant\'s feed ids to a non-root-admin with 403, and answers a sport\'s event list to a member and a root admin alike, with no admin counts on any event', async () => {
     const member = await createTestUser({ displayName: 'Contract Non Admin Catalog Reader' });
-    const sportLeagueId = randomUUID();
-    const refused = [
-      `/api/v1/participants/${randomUUID()}/provider-mappings`,
-      `/api/v1/events?sportLeagueId=${sportLeagueId}`,
-    ];
-    for (const url of refused) {
-      const response = await getApp().inject({ method: 'GET', url, headers: member.headers });
-      expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
-      expect({ url, status: response.statusCode, code: response.json<ErrorEnvelope>().error.code })
-        .toEqual({ url, status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
-    }
+    const url = `/api/v1/participants/${randomUUID()}/provider-mappings`;
+    const refused = await getApp().inject({ method: 'GET', url, headers: member.headers });
+    expect(zErrorEnvelope.safeParse(refused.json()).success).toBe(true);
+    expect({ status: refused.statusCode, code: refused.json<ErrorEnvelope>().error.code }).toEqual({ status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
 
-    // The same event lists stay open to a root admin: the catalog screens ask for them.
     const rootAdmin = await createTestUser({ displayName: 'Contract Root Admin Catalog Reader', isRootAdmin: true });
-    for (const url of refused.filter((refusedUrl) => refusedUrl.startsWith('/api/v1/events'))) {
-      const response = await getApp().inject({ method: 'GET', url, headers: rootAdmin.headers });
-      expect({ url, status: response.statusCode }).toEqual({ url, status: 200 });
+    // #3142 — a sport's events a contest can be made on: the API decides which.
+    for (const headers of [member.headers, rootAdmin.headers]) {
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/events?sport=GOLF', headers });
+      expect(response.statusCode).toBe(200);
       expect(SportEventListResponseSchema.safeParse(response.json()).success).toBe(true);
+      expect(response.json<SportEventListResponse>().events.filter((event) => 'adminCounts' in event)).toEqual([]);
     }
+  });
 
-    const answered = [
-      // #3142 — a sport's events a contest can be made on: the API decides which.
-      '/api/v1/events?sport=GOLF',
-    ];
-    for (const url of answered) {
-      const response = await getApp().inject({ method: 'GET', url, headers: member.headers });
-      expect({ url, status: response.statusCode }).toEqual({ url, status: 200 });
-      expect(SportEventListResponseSchema.safeParse(response.json()).success).toBe(true);
-    }
+  // #3974 — how a loader of a provider's documents finds the event a document is for: the root admin's read alone.
+  it('answers a sport league\'s events a provider names by one id with their ids and statuses to a root admin, and 403 to a member', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Contract Root Admin Provider Id Reader', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Contract Member Provider Id Reader' });
+    const url = `/api/v1/events/at-provider-id?sportLeagueId=${randomUUID()}&providerCode=BALLDONTLIE&externalId=nothing-has-it`;
+
+    const answered = await getApp().inject({ method: 'GET', url, headers: rootAdmin.headers });
+    expect(answered.statusCode).toBe(200);
+    expect(SportEventsAtProviderIdResponseSchema.safeParse(answered.json()).success).toBe(true);
+    expect(answered.json()).toEqual({ events: [] });
+
+    const refused = await getApp().inject({ method: 'GET', url, headers: member.headers });
+    expect(zErrorEnvelope.safeParse(refused.json()).success).toBe(true);
+    expect({ status: refused.statusCode, code: refused.json<ErrorEnvelope>().error.code }).toEqual({ status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 
   it('root-admin user reads match their DTOs on happy paths', async () => {
@@ -1343,17 +1326,18 @@ describe('Contract verification (root admin)', () => {
       expect(SportEventResponseSchema.safeParse(tournamentGetRes.json()).success).toBe(true);
       expect(tournamentGetRes.json<SportEventResponse>().event).toMatchObject({ sportLeagueId: leagueId, sportLeagueSeasonId: currentSeasonId, championshipYear: 2081 });
 
-      // --- listEvents by sport league (200) -----------------------------------
+      // A root admin's read of the one event carries the admin counts a member's never does (#1198, #3974).
+      expect(tournamentGetRes.json<SportEventResponse>().event.adminCounts).toMatchObject({ contestCount: 0 });
+
+      // --- listSportLeagueEventOverviews: the league's own list of its events (200) ----
       const tournamentListRes = await getApp().inject({
         method: 'GET',
-        url: `/api/v1/events?sportLeagueId=${leagueId}`,
+        url: `/api/v1/sport-leagues/${leagueId}/events/overview`,
         headers: rootAdmin.headers,
       });
       expect(tournamentListRes.statusCode).toBe(200);
-      expect(SportEventListResponseSchema.safeParse(tournamentListRes.json()).success).toBe(true);
-      expect(tournamentListRes.json<SportEventListResponse>().events.map((e) => e.id)).toEqual([eventId]);
-      // A root admin's read carries the admin counts a member's never does (#1198).
-      expect(tournamentListRes.json<SportEventListResponse>().events[0]?.adminCounts).toMatchObject({ contestCount: 0 });
+      expect(SportLeagueEventOverviewListResponseSchema.safeParse(tournamentListRes.json()).success).toBe(true);
+      expect(tournamentListRes.json<SportLeagueEventOverviewListResponse>().events.map((e) => e.id)).toEqual([eventId]);
 
       // --- listEventParticipants / listEventSlotTiers / listEventRounds (200) ----
       const fieldRes = await getApp().inject({
@@ -1363,6 +1347,34 @@ describe('Contract verification (root admin)', () => {
       });
       expect(fieldRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(fieldRes.json()).success).toBe(true);
+
+      // --- listEventFieldTeams (200, 404): a member's read; the whole field is a root admin's (403) ----
+      const member = await createTestUser();
+      const memberFieldRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants`, headers: withoutJsonBodyHeaders(member.headers) });
+      expect(memberFieldRes.statusCode).toBe(403);
+      expect(memberFieldRes.json()).toMatchObject({ error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED' } });
+      const teamsRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/field-teams`, headers: withoutJsonBodyHeaders(member.headers) });
+      expect(teamsRes.statusCode).toBe(200);
+      const teams = zEventFieldTeamListResponse.parse(teamsRes.json()).teams;
+      const fieldRows = SportEventParticipantListResponseSchema.parse(fieldRes.json()).participants;
+      expect(new Map(teams.map((team) => [team.id, [team.participant.name, team.participant.shortName]])))
+        .toEqual(new Map(fieldRows.map((row) => [row.id, [row.participant.name, row.participant.shortName ?? null]])));
+      const unknownTeamsRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${randomUUID()}/field-teams`, headers: withoutJsonBodyHeaders(member.headers) });
+      expect(unknownTeamsRes.statusCode).toBe(404);
+      expect(unknownTeamsRes.json()).toMatchObject({ error: { code: 'EVENT_NOT_FOUND' } });
+
+      // --- listEventBracketTeams (200, 403, 404): the root admin's match labels -----------------------
+      const bracketTeamsOf = (id: string, headers: Record<string, string>) => getApp().inject({ method: 'GET', url: `/api/v1/events/${id}/bracket-teams`, headers: withoutJsonBodyHeaders(headers) });
+      const bracketTeamsRes = await bracketTeamsOf(eventId, rootAdmin.headers);
+      expect(bracketTeamsRes.statusCode).toBe(200);
+      expect(new Map(zEventBracketTeamListResponse.parse(bracketTeamsRes.json()).teams.map((team) => [team.id, [team.name, team.seedNumber]])))
+        .toEqual(new Map(fieldRows.map((row) => [row.id, [row.participant.name, row.seedNumber]])));
+      const memberBracketTeamsRes = await bracketTeamsOf(eventId, member.headers);
+      expect(memberBracketTeamsRes.statusCode).toBe(403);
+      expect(memberBracketTeamsRes.json()).toMatchObject({ error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED' } });
+      const unknownBracketTeamsRes = await bracketTeamsOf(randomUUID(), rootAdmin.headers);
+      expect(unknownBracketTeamsRes.statusCode).toBe(404);
+      expect(unknownBracketTeamsRes.json()).toMatchObject({ error: { code: 'EVENT_NOT_FOUND' } });
 
       // The field upload is gone: a field's rankings, seeds and withdrawals come from the feed (#2008).
       // Two of the players on the field, as the field sync writes them.

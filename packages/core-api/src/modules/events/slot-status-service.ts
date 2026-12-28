@@ -206,7 +206,7 @@ export class SlotStatusService {
     return this.deps.unitOfWork.run(async () => {
       const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, this.deps.now());
       if (!moved) return false;
-      // No event plays the slot, so its competition moves here, not by an event's derivation (#3111).
+      // No event plays the slot, so its competition's refresh is asked for here, not by an event's derivation (#3111).
       await this.deps.competitions.refreshCompetition(slot.seasonCompetitionId);
       this.deps.logger?.info({ action: 'events.slotStatus.cancelledUnplayed', data: slot }, 'Cancelled a Season slot whose feed lists no game in it');
       return true;

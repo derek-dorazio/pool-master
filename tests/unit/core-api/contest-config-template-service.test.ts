@@ -15,6 +15,7 @@ import {
   ContestConfigTemplateRulesProblemError,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
+import { leaguePollSizesOf } from '../../support/week-polls';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
@@ -64,11 +65,13 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
+    findByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
     hasContests: async (id) => templatesWithContests.has(id),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
     findActive: async () => listed((row) => row.active),
     findActiveOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
+    findActiveDefaultsListing: async (slotDefinitionIds) => listed((row) => row.active && row.isDefault && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
     findActiveCoveringSlotDefinitions: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
       row.active && row.sportLeagueId === sportLeagueId && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
     edit: async (id, { slotDefinitionIds, ...updates }) => {
@@ -92,7 +95,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
   };
   return { store, templatesWithContests, service: new ContestConfigTemplateService(repository, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
-  }, { findPollRankCounts: async (ids) => new Map(Object.entries(pollRankCounts).filter(([id]) => ids.includes(id))) }) };
+  }, leaguePollSizesOf(pollRankCounts)) };
 }
 
 describe('ContestConfigTemplateService.listTemplates', () => {

@@ -14,15 +14,16 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { isActiveLeague,
+import {
+  isActiveSquadMembership,
+  isActiveMembership,
+  isActiveLeague,
   EmailSubjectKind,
   formatPersonName,
   assertNever,
   invitationStateOf,
   isActiveSquad,
-  LeagueMembershipStatus,
   LeagueRole,
-  SquadMembershipStatus,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -114,11 +115,10 @@ export class SquadOwnerInvitationService {
 
   /** The league's co-owner invitations the actor sees: every team's, or an owner their own team's. */
   async listInvitationsForViewer(leagueId: string, actor: SquadActor): Promise<TeamOwnerInvitationDto[]> {
-    const invitations = await this.invitationRepo.findByLeague(leagueId);
-    const visibleInvitations = actor.role === SquadActorRole.OWNER
-      ? invitations.filter((invitation) => invitation.squadId === actor.squadId)
-      : invitations;
-    return this.mapInvitationDtos(leagueId, visibleInvitations);
+    const invitations = actor.role === SquadActorRole.OWNER
+      ? await this.invitationRepo.findBySquad(actor.squadId)
+      : await this.invitationRepo.findByLeague(leagueId);
+    return this.mapInvitationDtos(invitations);
   }
 
   /**
@@ -206,7 +206,7 @@ export class SquadOwnerInvitationService {
       input.squadId,
       input.targetUserId,
     );
-    if (!targetMembership || targetMembership.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(targetMembership)) {
       throw new SquadOwnerInvitationNotFoundError(
         `Active owner not found for user ${input.targetUserId}`,
       );
@@ -244,7 +244,7 @@ export class SquadOwnerInvitationService {
     // at once both passed the check above, and the second finds the owner gone here (#2870),
     // whatever address it names, as it does when sent again afterwards.
     const seat = await this.squadMembershipRepo.findBySquadAndUser(input.squadId, input.targetUserId);
-    if (seat?.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(seat)) {
       throw new SquadOwnerInvitationNotFoundError(`Active owner not found for user ${input.targetUserId}`);
     }
     const created = await this.invitationRepo.create({
@@ -365,6 +365,11 @@ export class SquadOwnerInvitationService {
     return this.mapInvitationDto(revoked);
   }
 
+  /**
+   * What someone holding a co-owner invite code sees before they accept: the team, its league and
+   * whether the invitation can still be used. Needs no sign-in.
+   * Don't use for: an invitation to a league. Use `InvitationService.getInvitationPreview`.
+   */
   async getInvitationPreview(inviteCode: string): Promise<TeamOwnerInvitationPreviewResponse['invitation']> {
     const invitation = await this.invitationRepo.findByCode(inviteCode);
     if (!invitation) {
@@ -448,6 +453,11 @@ export class SquadOwnerInvitationService {
     return { invitation, squad };
   }
 
+  /**
+   * Makes the signed-in user a co-owner of the team that invited them, and so a member of its
+   * league. Refused when the invitation was sent to another email address.
+   * Don't use for: an account registered from the invitation. Use `acceptForRegisteredInvitee`.
+   */
   async acceptInvitation(inviteCode: string, userId: string): Promise<TeamOwnerInvitationDto> {
     const pending = await this.requirePendingInvitation(inviteCode);
 
@@ -465,6 +475,7 @@ export class SquadOwnerInvitationService {
    * Accepts, for the account just registered with its invited address, the invitation that
    * `requireInvitationForRegistration` checked before the account was made: not looked up by its
    * code again, since the read behind the league's lock below catches any change in between.
+   * Don't use for: a user who already had an account. Use `acceptInvitation`.
    */
   async acceptForRegisteredInvitee(pending: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
     return this.acceptPending(pending, userId);
@@ -549,7 +560,7 @@ export class SquadOwnerInvitationService {
     // Fresh, not the task's membership cache (#1438): someone removed on another task moments ago
     // can be invited back at once.
     const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId, { fresh: true });
-    if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+    if (isActiveMembership(existingMembership)) {
       throw new SquadOwnerInvitationOperationError(
         'That email already belongs to a current league member',
         'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
@@ -574,7 +585,7 @@ export class SquadOwnerInvitationService {
   ): Promise<LeagueMembership> {
     const now = this.now();
     const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId, { fresh: true });
-    if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+    if (isActiveMembership(existingMembership)) {
       throw leagueMemberConflictError();
     }
     // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
@@ -591,10 +602,10 @@ export class SquadOwnerInvitationService {
     const squadMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, userId);
     // The user was no active league member a moment ago, and an active squad membership comes
     // only with an active league membership (`domain-model-conventions-rules.md` §12).
-    if (squadMembership?.status === SquadMembershipStatus.ACTIVE && squadMembership.squadId !== squadId) {
+    if (isActiveSquadMembership(squadMembership) && squadMembership.squadId !== squadId) {
       throw new Error(`User ${userId} holds an active team in league ${leagueId} without an active league membership.`);
     }
-    if (squadMembership?.status === SquadMembershipStatus.ACTIVE) {
+    if (isActiveSquadMembership(squadMembership)) {
       return membership;
     }
     // The team is read again behind its row lock: a commissioner who ended it since the check
@@ -613,15 +624,14 @@ export class SquadOwnerInvitationService {
     return membership;
   }
 
-  /** One read of the league's squads for the whole list, not one per invitation (#1182). */
+  /** The invitations, each with its team, the teams they name in one read (#1182). */
   private async mapInvitationDtos(
-    leagueId: string,
     invitations: SquadOwnerInvitation[],
   ): Promise<TeamOwnerInvitationDto[]> {
     if (invitations.length === 0) {
       return [];
     }
-    const squads = new Map((await this.squadRepo.findByLeague(leagueId, true)).map((squad) => [squad.id, squad]));
+    const squads = new Map((await this.squadRepo.findByIds(invitations.map((invitation) => invitation.squadId))).map((squad) => [squad.id, squad]));
     const now = this.now();
     return invitations.map((invitation) => toInvitationDto(invitation, squads.get(invitation.squadId), now));
   }

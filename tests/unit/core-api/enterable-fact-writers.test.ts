@@ -43,7 +43,7 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
     const edit: BracketMatchEdit = { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME } } };
     // @ts-expect-error The repository's patch: a kickoff with no source.
     const patch: SportEventRoundMatchEdit = { kickoff: { scheduled: null } };
-    const keepsKickoff: BracketMatchEdit = { isNeutralSite: true };
+    const keepsKickoff: BracketMatchEdit = { gameOneHomeAway: [] };
     expect([edit, patch, keepsKickoff]).toHaveLength(3);
   });
 

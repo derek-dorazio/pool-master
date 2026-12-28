@@ -59,7 +59,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntryRepository,
   ContestEntryStandingRepository,
-  ContestHead,
   ContestRepository,
   ContestSquaresRepository,
   LeagueInvitationRepository,
@@ -81,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -172,7 +171,9 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findByEmail: one(),
     findActiveRootAdmins: many(),
     findActiveByLeague: many(),
-    findActiveByLeagues: many(),
+    findActiveCommissioners: many(),
+    findActiveCommissionersAnd: many(),
+    findActiveMembersAmong: many(),
     findByIdentifier: one(),
     findHolderOtherThan: one(),
     create: echoCreate('user'),
@@ -247,6 +248,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findPage: many(),
     findByUser: many(),
     create: echoCreate('league'),
+    lockForYearClose: jest.fn().mockResolvedValue(true),
     deleteLeagueCascade: jest.fn().mockResolvedValue(true),
     replaceDetails: echoUpdate(),
     replaceCupSettings: echoUpdate(),
@@ -267,12 +269,14 @@ export function fakeLeagueMembershipRepo(
 ): LeagueMembershipRepository {
   return {
     findByLeague: many(),
+    findCommissioners: many(),
     lockLeague: nothing(),
-    findByLeagues: many(),
     findByUser: many(),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findByLeagueAndUser: one(),
-    findActiveJoinedSince: many(),
+    findMembersJoinedBetween: many(),
+    findLeagueMembersJoinedBetween: many(),
+    countMemberJoinsBefore: jest.fn().mockResolvedValue(0),
     create: echoCreate('league-membership'),
     changeRole: echoChange((role: LeagueRole) => ({ role })),
     rejoinAsMember: echoChange((joinedAt: Date) => ({ role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })),
@@ -284,7 +288,9 @@ export function fakeLeagueMembershipRepo(
 export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRepository {
   return {
     findById: one(),
-    findByLeague: many(),
+    findByIds: many(),
+    findAllOfLeague: many(),
+    findActiveOfLeague: many(),
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
@@ -333,6 +339,7 @@ export function fakeSquadOwnerInvitationRepo(
   const repo: SquadOwnerInvitationRepository = {
     findById: one(),
     findByLeague: many(),
+    findBySquad: many(),
     findByCode: one(),
     findPendingByLeagueAndEmail: one(),
     revokePendingBySquad: jest.fn().mockResolvedValue(0),
@@ -418,6 +425,15 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     setSyncProviders: one(),
     ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
+    findEventsProviderLeagueIds: jest.fn().mockResolvedValue(new Map()),
+    countNamingTierProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingPricingProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingScoringProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingRatingProfiles: jest.fn().mockResolvedValue(new Map()),
+    countNamingLockProfiles: jest.fn().mockResolvedValue(new Map()),
+    findAddresses: jest.fn().mockResolvedValue(new Map()),
+    findMappingIdsSyncing: many(),
+    findMappingDefinitions: one(),
     ...overrides,
   };
 }
@@ -429,8 +445,15 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findSyncState: one(),
     findFieldSyncTarget: one(),
     findByIds: many(),
+    findPickTiming: one(),
     findLinks: many(),
+    findSlotsNotOver: many(),
     findByProviderRefs: many(),
+    findIdsAtProviderId: many(),
+    findIdsOfSportLeague: many(),
+    findIdsNamedByEventsProvider: many(),
+    findReadBy: many(),
+    addMissingProviderIds: jest.fn().mockResolvedValue(0),
     deleteProviderRefs: async () => undefined,
     findCoveredAtProvider: many(),
     findFieldFeedIds: async () => new Map(),
@@ -438,7 +461,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findPlacedGames: async () => [],
     findOfferableBySport: many(),
     findReleasedOfferableBySport: many(),
-    findBySportLeague: many(),
+    findPlayerSetDue: many(),
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
     createMany: echoCreateMany('sport-event'),
@@ -447,8 +470,8 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     delete: nothing(),
     deleteTestSlot: jest.fn().mockResolvedValue(0),
     countParticipants: noCounts(),
-    countUntieredActiveParticipants: noCounts(),
-    countUnpricedActiveParticipants: noCounts(),
+    countUntieredActiveParticipants: jest.fn().mockResolvedValue(0),
+    countUnpricedActiveParticipants: jest.fn().mockResolvedValue(0),
     countTiers: noCounts(),
     findSlots: noCounts(),
     findSlotStartTiming: jest.fn().mockResolvedValue(null),
@@ -461,7 +484,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findIdsPlayingIn: jest.fn().mockResolvedValue([]),
     findNameShape: jest.fn().mockResolvedValue(null),
     writeFacts: one(),
-    findEmptyTierNumbers: noCounts(),
+    findEmptyTierNumbers: jest.fn().mockResolvedValue([]),
     countContests: noCounts(),
     countBySportLeagues: noCounts(),
     summarizeByProviders: noCounts(),
@@ -481,6 +504,9 @@ export function fakeSportEventParticipantRepo(
 ): SportEventParticipantRepository {
   return {
     findById: one(),
+    findSportEventIdOf: one(),
+    findOnField: one(),
+    findFieldRowStatus: one(),
     findByIds: many(),
     findBySportEvent: many(),
     findPlayersBySportEvent: many(),
@@ -491,8 +517,17 @@ export function fakeSportEventParticipantRepo(
     findSeatedTeams: jest.fn().mockResolvedValue(null),
     findFieldForEvent: many(),
     findFieldsForEvents: many(),
+    findSlotField: many(),
+    findScoringFields: many(),
+    findScoringPlayers: many(),
+    findRoundProgress: many(),
+    findBracketTeams: many(),
+    findFieldTeams: many(),
     findFieldRow: one(),
     countDistinctParticipants: jest.fn().mockResolvedValue(0),
+    findPickSheetRows: many(),
+    findCheapestOpenRows: many(),
+    findDrawRows: many(),
     createMany: nothing(),
     updateMany: nothing(),
     delete: nothing(),
@@ -539,13 +574,16 @@ export function fakeParticipantProviderMappingRepo(
     findProvider: jest.fn().mockResolvedValue({ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }),
     bind: echoCreate('participant-provider-mapping'),
     findFedMappings: many(),
+    findWithoutIdAtProviders: many(),
+    addMissingProviderIds: jest.fn().mockResolvedValue(0),
     ...overrides,
   };
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds'> & Partial<ContestRepository> = {
-    findById: one(),
+  const repo: Omit<ContestRepository, 'findRowById' | 'findWithCoverageById' | 'findWithDrawById' | 'findRowsByIds' | 'findWithDrawByIds'> & Partial<ContestRepository> = {
+    // The deepest read: every shallower one answers from it, below.
+    findWithSportById: one(),
     findSquadsYetToEnter: many(),
     // Each contest asked about, with results newer on every read: a fake service computes every
     // board it reads, as the in-memory world's does (#3114).
@@ -556,14 +594,14 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findByLeague: many(),
     findByLeagues: many(),
     findCurrentByLeague: many(),
-    findCurrentWithPresetByLeague: many(),
-    findFinishedByLeague: many(),
-    findFinishedYearsByLeague: many(),
+    findRunningShapesByLeague: many(),
     findOpenByLeague: many(),
     findSportLeagueIdsByYear: many(),
     findSportLeagueIdsOfEveryYear: jest.fn().mockResolvedValue(new Map()),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findBySportEvent: many(),
+    findCoveringEvent: many(),
+    findLiveIdsOnEvent: many(),
     findSquaresOnGames: many(),
     countCancellationReach: jest.fn().mockResolvedValue({ pickContestCount: 0, pickCount: 0, squaresContestCount: 0 }),
     findIdsCoveringSeasonSlot: many(),
@@ -574,6 +612,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findDraftsLockingBy: many(),
     findLeagueDraftsLockingBy: many(),
     findLeagueContestsOnSportEvents: many(),
+    findLeagueCompletedOneEventContests: many(),
     findSweepstakesDueForDraw: many(),
     findReminderCheckIdsDue: many(),
     findReminderCheckDue: one(),
@@ -588,29 +627,61 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     moveStatus: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),
+    findUnfinishedRankedContests: many(),
+    findRankedWeeksPastRemoval: jest.fn().mockResolvedValue(new Set()),
+    lockRankedContestsOfWeek: nothing(),
     ...overrides,
   };
-  // The head is the stubbed contest's own fields unless a test stubs it.
+  const each = <C>(read: (id: string) => Promise<C | null>) => jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map(read))).flatMap((contest) => (contest === null ? [] : [contest])));
+  // Each shallower read answers what it reads of the contest `findWithSportById` gives, unless a test stubs it.
+  const findRowById = repo.findRowById ?? jest.fn(async (id: string) => rowOf(await repo.findWithSportById(id)));
+  const findWithDrawById = repo.findWithDrawById ?? jest.fn(async (id: string) => withDrawOf(await repo.findWithSportById(id)));
   return {
-    findHeadById: async (id: string) => headOf(await repo.findById(id)),
-    // The contests `findById` answers, as a batched read of them does (#3114: a board's computation reads its contest that way).
+    findWithCoverageById: jest.fn(async (id: string) => withCoverageOf(await repo.findWithSportById(id))),
+    findRowsByIds: each((id) => findRowById(id)),
+    findWithDrawByIds: each((id) => findWithDrawById(id)),
     ...repo,
-    findByIds: repo.findByIds ?? jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map((id) => repo.findById(id)))).flatMap((contest) => (contest ? [contest] : []))),
+    findRowById,
+    findWithDrawById,
   };
 }
 
-function headOf(contest: Contest | null): ContestHead | null {
-  return contest && { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt };
+/** The contest as `findRowById` reads it: its own columns, nothing joined. */
+export function rowOf(contest: ContestRow | null): ContestRow | null {
+  if (contest === null) return null;
+  const { id, leagueId, name, status, contestType, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt } = contest;
+  return { id, leagueId, name, status, contestType, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt };
+}
+
+/** The contest as `findWithCoverageById` reads it: its own row and its covered slots. */
+export function withCoverageOf(contest: ContestWithCoverage | null): ContestWithCoverage | null {
+  const row = rowOf(contest);
+  if (contest === null || row === null) return null;
+  const { sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds, coveredSlots } = contest;
+  return { ...row, sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds, coveredSlots };
+}
+
+/** The contest as `findWithDrawById` reads it: with its coverage, league status, draw and squares Game. */
+export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | null {
+  const covered = withCoverageOf(contest);
+  if (contest === null || covered === null) return null;
+  const { leagueStatus, drawnAt, squaresGame } = contest;
+  return { ...covered, leagueStatus, drawnAt, squaresGame };
 }
 
 export function fakeContestEntryRepo(
   overrides: Partial<ContestEntryRepository> = {},
 ): ContestEntryRepository {
   return {
+    findById: one(),
     findByIdWithSquad: one(),
     findByContest: many(),
+    findToDeal: many(),
     findByContestWithSquad: many(),
     findByContestsWithSquad: many(),
+    findEntrants: many(),
+    findEntrantsOfSlot: many(),
+    findWithTiebreakerGuessOnSlot: many(),
     findByContestAndSquad: many(),
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),
@@ -631,7 +702,7 @@ export function fakeContestEntryRepo(
  * cannot see; a test that reads them passes its own `create`.
  */
 /** Wraps an echoed contest in the created result `create` answers with when the season has room. */
-function createdContest(create: (input: ContestCreate) => Promise<Contest>): ContestRepository['create'] {
+function createdContest(create: (input: ContestCreate) => Promise<ContestRow>): ContestRepository['create'] {
   return jest.fn(async (input: ContestCreate) => ({ status: 'created' as const, contest: await create(input) }));
 }
 
@@ -643,12 +714,25 @@ function createdEntry(create: (input: ContestEntryCreate) => Promise<Omit<Contes
 export function fakeContestEntryPickRepo(
   overrides: Partial<ContestEntryPickRepository> = {},
 ): ContestEntryPickRepository {
-  return {
+  const repo: Omit<ContestEntryPickRepository, 'countByEntriesInEvent'> & Partial<ContestEntryPickRepository> = {
     findByEntriesAndEvents: many(),
     findByEntriesWithParticipant: many(),
+    findByEntriesInEvent: many(),
     countByEntries: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
+  // One event's counts, by default those of the picks the fake's own pick read answers there,
+  // read without counting as a call to it, so a test's pick read and its counts never disagree.
+  const countByEntriesInEvent = jest.fn(async (entryIds: readonly string[], sportEventId: string, pool: Parameters<ContestEntryPickRepository['countByEntriesInEvent']>[2]) => {
+    const read = repo.findByEntriesInEvent;
+    const answer: ContestEntryPickRepository['findByEntriesInEvent'] | undefined = jest.isMockFunction(read) ? read.getMockImplementation() : read;
+    const counts = new Map<string, number>();
+    for (const pick of (await answer?.(entryIds, sportEventId, pool)) ?? []) {
+      if (entryIds.includes(pick.entryId)) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
+    }
+    return counts;
+  });
+  return { countByEntriesInEvent, ...repo };
 }
 
 export function fakeContestEntryStandingRepo(
@@ -657,6 +741,7 @@ export function fakeContestEntryStandingRepo(
   return {
     findByContest: many(),
     findWinnersByContests: many(),
+    findSettledChampions: many(),
     countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
@@ -670,7 +755,12 @@ export function fakeContestEntrySlotStandingRepo(
     findByContest: many(),
     findByContests: many(),
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
+    findSettledGameSlots: many(),
+    findSettledSurvivorWeeks: many(),
+    findSettledPicks: many(),
+    findSettledSeasonTeamPicks: many(),
     upsertMany: nothing(),
+    saveSettledSlots: nothing(),
     ...overrides,
   };
 }
@@ -678,12 +768,14 @@ export function fakeContestEntrySlotStandingRepo(
 export function fakeContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
-  return {
+  const repo: Omit<ContestConfigurationRepository, 'findForEditByContest'> & Partial<ContestConfigurationRepository> = {
     findByContest: one(),
     findByContests: many(),
     editSettings: echoUpdate(),
     ...overrides,
   };
+  // The same configuration `findByContest` answers, unless a test stubs it.
+  return { findForEditByContest: (contestId: string) => repo.findByContest(contestId), ...repo };
 }
 
 export function fakeContestConfigTemplateRepo(
@@ -691,10 +783,12 @@ export function fakeContestConfigTemplateRepo(
 ): ContestConfigTemplateRepository {
   return {
     findById: one(),
+    findByIds: many(),
     findOfferedContestTypes: async () => new Map(),
     findOfLeague: many(),
     findActive: many(),
     findActiveOfLeagues: many(),
+    findActiveDefaultsListing: many(),
     findActiveCoveringSlotDefinitions: many(),
     edit: echoUpdate(),
     hasContests: async () => false,

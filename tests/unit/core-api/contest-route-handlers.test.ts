@@ -12,7 +12,6 @@ import {
   createContestHandlers,
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
-  createListSportLeaguesUsedHandler,
 } from '../../../packages/core-api/src/modules/contests/handler';
 import {
   ContestEntryAccessError,
@@ -55,7 +54,7 @@ function contestService(overrides: Partial<ContestService> = {}) {
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
     findContestTimes: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', { locksAt: CONTEST_LOCK, startsAt: CONTEST_START }]]))),
     findCanEnter: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', true]]))),
-    filterEntriesOpen: jest.fn((..._args: unknown[]) => Promise.resolve([contest])),
+    filterEntriesOpen: <C>(contests: readonly C[]) => Promise.resolve([...contests]),
     findEntryChoices: jest.fn((..._args: unknown[]) => Promise.resolve({ entriesOpen: true, canEnter: true, canWithdraw: true, canEditPicks: true })),
     canManageContests: jest.fn((..._args: unknown[]) => Promise.resolve(false)),
     findOpenPickSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', 'open-week']]))),
@@ -64,7 +63,6 @@ function contestService(overrides: Partial<ContestService> = {}) {
       pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
       isPickingOver: false,
     })),
-    listFinishedYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
@@ -86,7 +84,6 @@ function contestService(overrides: Partial<ContestService> = {}) {
 function managementService(overrides: Partial<ContestManagementService> = {}) {
   return {
     createContest: jest.fn((..._args: unknown[]) => Promise.resolve('contest-1')),
-    listSportLeaguesUsed: jest.fn((..._args: unknown[]) => Promise.resolve({ sportLeagueIds: ['sl-1'], overCapSportLeagueIds: ['sl-2'] })),
     listOpenYearSportLeagues: jest.fn((..._args: unknown[]) => Promise.resolve([{ championshipYear: 2025, sportLeagueIds: ['sl-1'] }])),
     ...overrides,
   };
@@ -104,9 +101,9 @@ describe('contest read handlers', () => {
   it('lists a league\'s contests for the reader, with entry counts drafts included, events, entry caps, live progress, the week taking picks now and whether each takes entries', async () => {
     const fake = contestService();
 
-    const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
+    const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
-    expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false }, 2025);
+    expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false });
     expect(reply.body).toMatchObject({ contests: [{
       id: 'contest-1', entryCount: 3, allEntryCount: 5, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), openPickSlotId: 'open-week', canEnter: true, entriesOpen: true,
@@ -119,7 +116,7 @@ describe('contest read handlers', () => {
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
   });
 
-  it('answers the current contests Open first, then Live, each by its start, so no client re-sorts them; a finished year keeps the order it was read in', async () => {
+  it('answers the current contests Open first, then Live, each by its start, so no client re-sorts them', async () => {
     const live = buildContest({ id: 'live', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const openLater = buildContest({ id: 'open-later', leagueId: 'league-1', status: ContestStatus.OPEN });
     const openSoon = buildContest({ id: 'open-soon', leagueId: 'league-1', status: ContestStatus.OPEN });
@@ -134,21 +131,17 @@ describe('contest read handlers', () => {
     });
     const idsOf = (body: unknown) => ContestListResponseSchema.parse(body).contests.map((listed) => listed.id);
 
-    const current = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: {}, authUser: me }));
-    const finished = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
+    const current = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
     expect(idsOf(current.body)).toEqual(['open-soon', 'open-later', 'live']);
-    expect(idsOf(finished.body)).toEqual(['live', 'open-later', 'open-soon']);
   });
 
-  it('lists the years a league finished contests in, and the caller\'s own entries in it', async () => {
+  it('lists the caller\'s own entries in a league\'s contests', async () => {
     const fake = contestService();
     const handlers = handlersOver(fake);
 
-    const years = await callHandler(handlers.listFinishedYears, stubRequest({ params: { id: 'league-1' } }));
     const mine = await callHandler(handlers.listMyEntries, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
-    expect(years.body).toEqual({ years: [2026, 2025] });
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
     expect(mine.body).toEqual({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] });
   });
@@ -408,15 +401,6 @@ describe('contest create handler', () => {
 });
 
 describe('league plan usage handlers', () => {
-  it('lists the sports leagues a league\'s contests use in the championship year the query names, and which offered ones are over the cap', async () => {
-    const management = managementService();
-
-    const reply = await callHandler(createListSportLeaguesUsedHandler(asManagement(management)), stubRequest({ params: { id: 'league-1' }, query: { championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'] } }));
-
-    expect(management.listSportLeaguesUsed).toHaveBeenCalledWith('league-1', 2026, ['sl-1', 'sl-2']);
-    expect(reply.body).toEqual({ championshipYear: 2026, sportLeagueIds: ['sl-1'], overCapSportLeagueIds: ['sl-2'] });
-  });
-
   it('answers a league\'s plan usage with each open championship year\'s sports leagues and its open contests, never the clock\'s year', async () => {
     const management = managementService();
 

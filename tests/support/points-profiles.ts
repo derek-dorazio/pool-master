@@ -2,7 +2,7 @@
  * The platform points and championship profiles (#2035) as the migration seeds them, with the
  * same ids, and in-memory profile repositories a service test reads them from.
  */
-import type { ChampionshipProfileRepository, PointsProfileRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, LeagueChampionshipYearRecord, PointsProfileRepository, ProfileDeletion } from '@poolmaster/shared/db';
 import {
   ChampionshipCounting,
   isPlatformPointsProfile,
@@ -67,7 +67,7 @@ export function customProfile(id: string, ownerLeagueId: string, points: readonl
 
 /**
  * Points profiles in memory: the platform ones, plus any a test adds. `leagueProfileIds` names the
- * profile each league is on, which `findForLeague` and `deleteUnlessUsed` read as the leagues table.
+ * profile each league is on, which `findForLeague`, `isPickableByLeague` and `deleteUnlessUsed` read as the leagues table.
  */
 export class InMemoryPointsProfiles implements PointsProfileRepository {
   readonly profiles: PointsProfile[] = [...PLATFORM_POINTS_PROFILES];
@@ -90,6 +90,10 @@ export class InMemoryPointsProfiles implements PointsProfileRepository {
     return this.profiles.filter((profile) => profile.ownerLeagueId === null || (profile.ownerLeagueId === leagueId && profile.id === current));
   }
 
+  async isPickableByLeague(leagueId: string, platformPointsProfileId: string): Promise<boolean> {
+    return (await this.findForLeague(leagueId)).some((profile) => profile.id === platformPointsProfileId);
+  }
+
   async findPlatform(): Promise<PlatformPointsProfile[]> {
     return this.profiles.filter(isPlatformPointsProfile).sort((left, right) => (left.code < right.code ? -1 : 1));
   }
@@ -109,13 +113,12 @@ export class InMemoryPointsProfiles implements PointsProfileRepository {
     return created;
   }
 
-  async deleteUnlessUsed(id: string): Promise<number | null> {
+  async deleteUnlessUsed(id: string): Promise<ProfileDeletion> {
     const profile = this.profiles.find((candidate) => candidate.id === id && candidate.ownerLeagueId !== null);
-    if (profile === undefined) return null;
-    const users = [...this.named().values()].filter((named) => named === id).length + (this.frozenIds.has(id) ? 1 : 0);
-    if (users > 0) return users;
+    if (profile === undefined) return 'NOT_FOUND';
+    if (this.frozenIds.has(id) || [...this.named().values()].includes(id)) return 'IN_USE';
     this.profiles.splice(this.profiles.indexOf(profile), 1);
-    return 0;
+    return 'DELETED';
   }
 }
 
@@ -131,10 +134,18 @@ export class InMemoryChampionshipProfiles implements ChampionshipProfileReposito
   }
 }
 
-/** A league scoring every year on these profiles, none closed, no contest in a cup: a `scoringOf` answer. */
+/** A year scored on these profiles, no contest in a cup: a `scoringOf` answer. */
 export function scoringOn(points: PointsProfile = STANDARD_PROFILE, championship: ChampionshipProfile = ALL_CONTESTS_PROFILE, cupContestIds: ReadonlySet<string> = new Set()): ChampionshipScoring {
-  return { profilesOf: () => ({ points, championship }), closedYearOf: () => null, cupContestIds };
+  return { profiles: { points, championship }, cupContestIds };
 }
 
 /** The profile ids a closed year a test writes froze: the league defaults, Standard and All contests. */
 export const CLOSED_ON_DEFAULTS = { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id } as const;
+
+/** A closed year's row as a test writes it directly: the default profiles and a championship name, which the close copies from the league. */
+export const CLOSED_YEAR_ROW = { ...CLOSED_ON_DEFAULTS, cupName: 'Closed Year Cup' } as const;
+
+/** A year's close record with nothing in it, scored on the given profile ids (the league defaults unless told): a close that only closes. */
+export function emptyYearRecord(profiles: { platformPointsProfileId: string; platformChampionshipProfileId: string } = CLOSED_ON_DEFAULTS): LeagueChampionshipYearRecord {
+  return { ...profiles, standings: [], contests: [] };
+}

@@ -5,9 +5,9 @@
  */
 import { expect } from '@jest/globals';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
+import { CreateContestMenuReader } from '../../../packages/core-api/src/modules/contest-management/create-contest-menu';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
-import { LeaguePickerOrderReader, type LeaguePickerOrder } from '../../../packages/core-api/src/modules/contest-management/picker-order';
-import { ContestType, ScoringDefinition, Sport } from '@poolmaster/shared/domain';
+import { ContestEventGroup, ContestType, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
 import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
@@ -20,14 +20,9 @@ import { fakeUserRepo } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
-/** The picker order a reader answers for a league with these favorites. */
-function pickerOrderFor(favorites: { sportLeagueId: string; sport: Sport }[]): Promise<LeaguePickerOrder> {
-  return new LeaguePickerOrderReader({ favorites: { findByLeague: async () => favorites } }).read('league-1');
-}
 
-/** A league with no favorites. */
-const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([]) };
-
+/** A menu reader no case here reads. */
+const NO_MENU = stubInstance(CreateContestMenuReader, {});
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
   const membership = buildMembership({ userId: 'user-2' });
@@ -142,7 +137,7 @@ describe('contest management handlers', () => {
 
   it('answers each read and change with the contest, passing the path and body through', async () => {
     const fake = service();
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), NO_MENU);
 
     for (const name of names) {
       expect((await callHandler(handlers[name], requests[name]())).body).toEqual({ contest });
@@ -155,7 +150,7 @@ describe('contest management handlers', () => {
 
   it('refuses a rules change whose place points rise with 400 FST_ERR_VALIDATION, naming the places, and changes nothing', async () => {
     const fake = service();
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), NO_MENU);
     const rising = { ...tieredEdit, scoring: { ...tieredEdit.scoring, settings: { ...tieredEdit.scoring.settings, places: [{ place: 1, points: 3 }, { place: 2, points: 5 }] } } };
 
     const reply = await callHandler(handlers.updateContestConfiguration, stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: rising }));
@@ -168,62 +163,85 @@ describe('contest management handlers', () => {
   });
 
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open'))), noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open'))), NO_MENU);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (name) => {
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(boom)), noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(boom)), NO_MENU);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
 
-  it('lists the asked sport\'s offerings, with their dates as ISO strings, and the events they draw on (#3953)', async () => {
-    const events = [{ sportEventId: 'event-1', nextSlotName: null }];
+  it('lists the asked event\'s offerings, with their dates as ISO strings, and the event they are made on', async () => {
+    const event = { sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2027-01-09T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: 'Divisional round' };
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
-    const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({ offerings: [offering], events }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), noFavorites);
+    const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU);
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sport: Sport.GOLF } }));
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
 
-    expect(listOfferings).toHaveBeenCalledWith('league-1', Sport.GOLF);
-    expect(reply.body).toEqual({ offerings: [{ ...offering, openingReason: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events });
+    expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
+    expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' } });
   });
 
-  it('lists the league\'s favorite sport leagues\' events first, reading the order for the league asked about (#2722)', async () => {
-    const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({
-      offerings: [
-        buildContestOffering({ templateId: 'nfl-t', sportLeagueId: 'nfl', sportEventId: 'nfl-e', seasonSlotIds: ['s1'], teams: [], startsAt: null, endsAt: null }),
-        buildContestOffering({ templateId: 'pga-t', sportLeagueId: 'pga', sportEventId: 'pga-e', seasonSlotIds: ['s2'], teams: [], startsAt: null, endsAt: null }),
-      ],
-      events: [{ sportEventId: 'nfl-e', nextSlotName: null }, { sportEventId: 'pga-e', nextSlotName: null }],
-    }));
-    const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }]));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferings }), { read });
+  it('lists a sport league\'s events in their groups, Ready first, each start date as an ISO string, and tells the browser to ask again before reusing it', async () => {
+    const event = (id: string, days: number) => ({ id, name: `Event ${id}`, weekName: null, status: SportEventStatus.SCHEDULED, startDate: new Date(Date.UTC(2027, 0, days)), participantCount: 8, playsMatches: true });
+    const listContestEvents = mockFn<ContestManagementService['listContestEvents']>(() => Promise.resolve([
+      { group: ContestEventGroup.COMING_SOON, event: event('e-soon', 9), contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] },
+      { group: ContestEventGroup.READY, event: event('e-ready', 2), contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] },
+    ]));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listContestEvents }), NO_MENU);
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sport: Sport.FOOTBALL } }));
+    const reply = await callHandler(handlers.listContestEvents, stubRequest({ params: { id: 'league-1', sportLeagueId: 'nfl' } }));
 
-    expect(read).toHaveBeenCalledWith('league-1');
-    expect(reply.body).toEqual(expect.objectContaining({ events: [{ sportEventId: 'pga-e', nextSlotName: null }, { sportEventId: 'nfl-e', nextSlotName: null }] }));
-    expect(reply.body).not.toHaveProperty('sports');
+    expect(listContestEvents).toHaveBeenCalledWith('league-1', 'nfl');
+    expect(reply.headers['cache-control']).toBe('private, no-cache');
+    expect(reply.body).toEqual({ groups: [
+      { group: ContestEventGroup.READY, events: [{ sportEventId: 'e-ready', name: 'Event e-ready', weekName: null, startDate: '2027-01-02T00:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] }] },
+      { group: ContestEventGroup.COMING_SOON, events: [{ sportEventId: 'e-soon', name: 'Event e-soon', weekName: null, startDate: '2027-01-09T00:00:00.000Z', contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] }] },
+    ] });
   });
 
-  it('answers with only what the league already runs on a template\'s offering on a slot, and nothing when it runs none', async () => {
+  it('answers with what the league already runs on a template\'s offering on a slot and whether its plan has room, and nothing when it runs none', async () => {
     const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
       offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
       sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }],
+      overPlanCap: true,
     }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), noFavorites);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), NO_MENU);
 
     const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
 
     expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
-    expect(reply.body).toEqual({ existingContestId: 'c1', sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }] });
+    expect(reply.body).toEqual({ existingContestId: 'c1', sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }], overPlanCap: true });
 
-    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null, sameFormatRunning: [] });
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
     const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
-    expect(none.body).toEqual({ existingContestId: null, sameFormatRunning: [] });
+    expect(none.body).toEqual({ existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+  });
+
+  it('answers Create contest\'s menu as the reader gives it for the path\'s league, and tells the browser to ask again before reusing it', async () => {
+    const league = { sportLeagueId: 'nfl', name: 'NFL', urlSegment: 'nfl', sportUrlSegment: 'football', isUsed: true };
+    const menuOf = mockFn<CreateContestMenuReader['menuOf']>(() => Promise.resolve({
+      yourLeagues: [league],
+      sports: [{ sport: Sport.FOOTBALL, urlSegment: 'football', isUsed: true, leagues: [league] }],
+      openingSportLeagueId: 'nfl',
+      years: [{ championshipYear: 2026, sportLeagueIds: ['nfl'] }],
+    }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, {}), stubInstance(CreateContestMenuReader, { menuOf }));
+
+    const reply = await callHandler(handlers.getCreateContestMenu, stubRequest({ params: { id: 'league-1' } }));
+
+    expect(menuOf).toHaveBeenCalledWith('league-1');
+    expect(reply.headers['cache-control']).toBe('private, no-cache');
+    expect(reply.body).toEqual({
+      yourLeagues: [league],
+      sports: [{ sport: Sport.FOOTBALL, name: 'Football', urlSegment: 'football', isUsed: true, leagues: [league] }],
+      openingSportLeagueId: 'nfl',
+      years: [{ championshipYear: 2026, sportLeagueIds: ['nfl'] }],
+    });
   });
 });

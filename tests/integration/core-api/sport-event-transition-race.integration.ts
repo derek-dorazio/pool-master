@@ -1,9 +1,11 @@
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { testDomainEvents } from '../../support/domain-events';
 import { SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
+  PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -45,7 +47,7 @@ function lifecycleCountingSettlements() {
     {
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
-      matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()),
+      eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()), games: new PrismaSportEventRoundMatchGameRepository(getAppPrisma()) }),
       findings: integrationSyncFindings(),
       goLiveJobs: queue,
     },

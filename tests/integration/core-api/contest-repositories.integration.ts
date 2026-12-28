@@ -1,8 +1,8 @@
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
-import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
+import { RosterPickPool, type ContestCreate, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -11,14 +11,19 @@ import {
   PrismaContestEntryRepository,
   PrismaContestEntryStandingRepository,
   PrismaContestRepository,
-  PrismaEmailMessageRepository,
+  type PrismaEmailMessageRepository,
   PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
+import { expectSameStatementCount } from '../query-scaling';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring,
+import {
+  asJobUnit,
+  asWriteRouteCalls,
+  asWriteRoute,
+  integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -29,12 +34,14 @@ import { asJobUnit, asWriteRouteCalls, asWriteRoute, integrationSettlementWiring
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
-  endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
-  integrationEventFieldCache,
+  endJobAnswer, integrationAdapters, integrationContestService, integrationNoticeOfferings, integrationTiers,
   asRootAdminRequest,
   integrationEmailOutboxDeps,
+  integrationOwners,
 } from '../helpers';
-import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
+import { createEventOnRoundSlots, fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
+import { makeSeasonCurrent } from '../../support/current-season';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { mockFn } from '../../support/mock-fn';
 import { eventLocksAt } from '../../support/lock-rows';
 import { refreshEventLocks } from '../event-locks';
@@ -46,7 +53,7 @@ import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/sr
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
-import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, commissionerNoticeJob } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { whileTableRefuses } from '../refused-writes';
 import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders, createLiveStandings } from '../../../packages/core-api/src/modules/notifications';
@@ -66,9 +73,10 @@ import { newRulesConfigurationId, templateRulesConfigurationId } from '../../sup
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { createMatchRow } from '../../support/match-rows';
+import { createMatchRow, rowSideId, rowSideTeam } from '../../support/match-rows';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
@@ -172,12 +180,12 @@ async function addExpansion(leagueId: string, contestId: string, entriesPerConte
 
 /** The contest's covered slots an entry gets a row for (`entrySlotIdsOf`), as the service hands them to the port. */
 async function entrySlotIdsOfContest(contestId: string): Promise<string[]> {
-  return entrySlotIdsOf(expectDefined(await repos().contests.findById(contestId)));
+  return entrySlotIdsOf(expectDefined(await repos().contests.findWithCoverageById(contestId)));
 }
 
 /** The contest's covered slot that holds an entry's status for the event (#2016). */
 async function entrySlotOf(contestId: string, sportEventId: string): Promise<string> {
-  return expectDefined(entrySlotOfEventInFixture(expectDefined(await repos().contests.findById(contestId)), sportEventId));
+  return expectDefined(entrySlotOfEventInFixture(expectDefined(await repos().contests.findWithCoverageById(contestId)), sportEventId));
 }
 
 /** An entry made through the port, so it carries a DRAFT status row on each of its contest's entry slots, as production's do. */
@@ -209,7 +217,7 @@ async function setReminderCheck(contestIds: readonly string[], at: Date) {
 }
 
 async function byEvent(entry: ContestEntry) {
-  const contest = expectDefined(await repos().contests.findById(entry.contestId));
+  const contest = expectDefined(await repos().contests.findWithDrawById(entry.contestId));
   return entry.slots
     .map((row) => [expectDefined(eventOfCoveredSlot(contest, row.contestSeasonSlotId)), row.status])
     .sort(([left], [right]) => left.localeCompare(right));
@@ -251,7 +259,36 @@ describe('ContestRepository', () => {
       contestType: 'TIERED',
       sport: Sport.GOLF,
     }));
-    await expect(repos().contests.findById(created.id)).resolves.toEqual(created);
+    await expect(repos().contests.findWithSportById(created.id)).resolves.toEqual(created);
+  });
+
+  describe('by its id, at each depth a caller reads it (#3986)', () => {
+    it('reads a contest covering no slot at every depth: empty coverage, no draw and no Game, and still its Season\'s sport', async () => {
+      const { league } = await createLeagueAndEvent();
+      const { id } = await createContest(league.id, [], 'Covers Nothing', ContestStatus.DRAFT);
+      const { contests } = repos();
+
+      const row = expectDefined(await contests.findRowById(id));
+      expect(row).toMatchObject({ id, leagueId: league.id, name: 'Covers Nothing', status: ContestStatus.DRAFT });
+      const covered = { ...row, sportEventIds: [], coveredSlotDefinitionIds: [], coveredSeasonSlotIds: [], coveredSlots: [] };
+      const withDraw = { ...covered, leagueStatus: LeagueStatus.ACTIVE, drawnAt: undefined, squaresGame: undefined };
+      await expect(contests.findWithCoverageById(id)).resolves.toEqual(covered);
+      await expect(contests.findWithDrawById(id)).resolves.toEqual(withDraw);
+      await expect(contests.findWithSportById(id)).resolves.toEqual({ ...withDraw, sport: Sport.GOLF, sportUrlSegment: 'golf' });
+    });
+
+    it('reads a contest\'s row in one statement on contests alone, and its page in one joined statement', async () => {
+      const { league, event } = await createLeagueAndEvent();
+      const { id } = await createContest(league.id, event.id, 'Counted Reads', ContestStatus.OPEN);
+
+      const selectsOf = async (read: () => Promise<unknown>) => (await recordStatements(read)).statements.map(({ sql }) => sql).filter((sql) => sql.startsWith('SELECT "'));
+
+      const row = await selectsOf(() => repos().contests.findRowById(id));
+      const page = await selectsOf(() => repos().contests.findWithSportById(id));
+
+      expect([row.length, page.length]).toEqual([1, 1]);
+      expect([row.join().includes('JOIN'), page.join().includes('JOIN')]).toEqual([false, true]);
+    });
   });
 
   it('finds an event\'s contests in the statuses asked for, oldest first, and leaves the others out', async () => {
@@ -264,6 +301,8 @@ describe('ContestRepository', () => {
     const pending = await repos().contests.findBySportEvent(event.id, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
 
     expect(pending.map((contest) => contest.id)).toEqual([open.id, live.id]);
+    const covering = await repos().contests.findCoveringEvent(event.id, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
+    expect(covering.map((contest) => [contest.id, contest.sportEventIds])).toEqual([[open.id, [event.id]], [live.id, [event.id]]]);
   });
 
   describe('entry reminder checks (#1170)', () => {
@@ -638,44 +677,6 @@ describe('ContestRepository', () => {
     expect(await repos().contests.findByLeagues([], [ContestStatus.OPEN])).toEqual([]);
   });
 
-  it("lists a league's completed contests of a championship year however late they went final, latest finish first, and the championship years it has them in (#1161, #2021)", async () => {
-    const { league, event, suffix } = await createLeagueAndEvent();
-    const other = await createLeagueAndEvent();
-    const finishAt = async (name: string, endsAt: Date, status: ContestStatus = ContestStatus.COMPLETED) => {
-      const contest = await createContest(league.id, event.id, name, status);
-      await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt } });
-      return contest;
-    };
-    // In a Season of the year before, and stored first.
-    const yearBefore = await createLaterEvent(suffix, new Date('2025-07-16T12:00:00.000Z'));
-    const earlierYear = await createContest(league.id, yearBefore.event.id, 'A year before', ContestStatus.COMPLETED);
-    await getPrisma().contest.update({ where: { id: earlierYear.id }, data: { endsAt: new Date('2025-07-20T00:00:00.000Z') } });
-    const spring = await finishAt('Spring', new Date('2026-04-14T00:00:00.000Z'));
-    const year = (await getPrisma().contest.findUniqueOrThrow({ where: { id: spring.id }, select: { championshipYear: true } })).championshipYear;
-    // Went final well into the next calendar year, as a Super Bowl pool does: still its Season's year.
-    const nextFebruary = await finishAt('Next February', new Date(`${String(year + 1)}-02-09T04:00:00.000Z`));
-    const summer = await finishAt('Summer', new Date('2026-07-20T00:00:00.000Z'));
-    await finishAt('Live, ends later', new Date('2026-06-01T00:00:00.000Z'), ContestStatus.ACTIVE);
-    // Two that went final at the same moment: the lower id first, though stored second.
-    const [tiedLowerId, tiedHigherId] = [randomUUID(), randomUUID()].sort((left, right) => left.localeCompare(right));
-    for (const [id, name] of [[tiedHigherId, 'Tied, higher id'], [tiedLowerId, 'Tied, lower id']] as const) {
-      const contest = await finishAt(name, new Date('2026-05-01T00:00:00.000Z'));
-      await getPrisma().$executeRaw`UPDATE contests SET id = ${id}::uuid WHERE id = ${contest.id}::uuid`;
-    }
-    // A live contest and another league's finished one, each in a year of their own, so neither year is the league's.
-    const laterYear = await createLaterEvent(suffix, new Date('2028-07-16T12:00:00.000Z'));
-    await createContest(league.id, laterYear.event.id, 'Live, a later year', ContestStatus.ACTIVE);
-    const elsewhereYear = await createLaterEvent(other.suffix, new Date('2027-07-16T12:00:00.000Z'));
-    const elsewhere = await createContest(other.league.id, elsewhereYear.event.id, 'Elsewhere', ContestStatus.COMPLETED);
-    await getPrisma().contest.update({ where: { id: elsewhere.id }, data: { endsAt: new Date('2027-08-01T00:00:00.000Z') } });
-
-    const finished = await repos().contests.findFinishedByLeague(league.id, year);
-
-    expect(finished.map((contest) => contest.id)).toEqual([nextFebruary.id, summer.id, tiedLowerId, tiedHigherId, spring.id]);
-    await expect(repos().contests.findFinishedByLeague(league.id, year + 1)).resolves.toEqual([]);
-    await expect(repos().contests.findFinishedYearsByLeague(league.id)).resolves.toEqual([year, year - 1]);
-  });
-
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'To Start', ContestStatus.OPEN);
@@ -683,14 +684,14 @@ describe('ContestRepository', () => {
 
     await asWriteRoute(() => expect(repos().contests.moveStatus([contest.id], start)).resolves.toEqual([contest.id]));
     await expect(repos().contests.moveStatus([contest.id], start)).resolves.toEqual([]);
-    const started = await repos().contests.findById(contest.id);
+    const started = await repos().contests.findWithDrawById(contest.id);
     expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
 
     const endsAt = new Date('2026-06-07T22:00:00.000Z');
     await expect(repos().contests.moveStatus([contest.id], {
       from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED, endsAt,
     })).resolves.toEqual([contest.id]);
-    const completed = await repos().contests.findById(contest.id);
+    const completed = await repos().contests.findWithDrawById(contest.id);
     expect(completed).toEqual(expect.objectContaining({ status: ContestStatus.COMPLETED, endsAt }));
   });
 
@@ -701,8 +702,8 @@ describe('ContestRepository', () => {
 
     await asWriteRoute(() => expect(repos().contests.moveStatus([named.id], { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE })).resolves.toEqual([named.id]));
 
-    await expect(repos().contests.findById(named.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
-    await expect(repos().contests.findById(other.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN, updatedAt: other.updatedAt }));
+    await expect(repos().contests.findRowById(named.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
+    await expect(repos().contests.findRowById(other.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN, updatedAt: other.updatedAt }));
   });
 
   it('transitions several contests in one write, only those still in the given statuses, and answers the ids it moved', async () => {
@@ -718,7 +719,7 @@ describe('ContestRepository', () => {
     await expect(repos().contests.moveStatus([first.id, second.id], start)).resolves.toEqual([]);
     await expect(repos().contests.moveStatus([], start)).resolves.toEqual([]);
     for (const id of [first.id, second.id]) {
-      await expect(repos().contests.findById(id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
+      await expect(repos().contests.findRowById(id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
     }
   });
 
@@ -760,7 +761,7 @@ describe('ContestRepository', () => {
       jobs: () => { throw new Error('job not built'); },
     })).rejects.toThrow('job not built');
 
-    await expect(repos().contests.findById(contest.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
+    await expect(repos().contests.findRowById(contest.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
     await expect(getPrisma().backgroundJob.count()).resolves.toBe(0);
   });
 
@@ -789,7 +790,7 @@ describe('ContestRepository', () => {
       contestEntryId: entry.id,
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 1,
+      scoredPickCount: 1, correctPickCount: null, survivor: null, bracket: null,
       asOf: null,
       settledAt: new Date(),
       totalScore: -3,
@@ -804,7 +805,7 @@ describe('ContestRepository', () => {
 
     await repos().contests.delete(contest.id);
 
-    await expect(repos().contests.findById(neighbour.id)).resolves.not.toBeNull();
+    await expect(repos().contests.findRowById(neighbour.id)).resolves.not.toBeNull();
     await expect(Promise.all([
       prisma.contestConfiguration.count({ where: { id: neighbourConfiguration.id } }),
       prisma.contestScoringConfiguration.count({ where: { id: neighbourConfiguration.scoringConfigurationId } }),
@@ -812,7 +813,7 @@ describe('ContestRepository', () => {
       prisma.contestEntry.count({ where: { contestId: neighbour.id } }),
       prisma.contestEntryPick.count({ where: { entryId: neighbourEntry.id } }),
     ])).resolves.toEqual([1, 1, 1, 1, 1]);
-    await expect(repos().contests.findById(contest.id)).resolves.toBeNull();
+    await expect(repos().contests.findRowById(contest.id)).resolves.toBeNull();
     const remaining = await Promise.all([
       prisma.contestConfiguration.count({ where: { id: configuration.id } }),
       prisma.contestScoringConfiguration.count({ where: { id: configuration.scoringConfigurationId } }),
@@ -846,7 +847,7 @@ describe('ContestRepository', () => {
 
     await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [later.event.id, event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
-    expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id, later.event.id]);
+    expect((await repos().contests.findWithCoverageById(contest.id))?.sportEventIds).toEqual([event.id, later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
     expect(await byEvent(reread)).toEqual([
       [event.id, 'SUBMITTED'],
@@ -877,12 +878,12 @@ describe('ContestRepository', () => {
 
     await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
-    expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([later.event.id]);
+    expect((await repos().contests.findWithCoverageById(contest.id))?.sportEventIds).toEqual([later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
     expect(await byEvent(reread)).toEqual([[later.event.id, 'DRAFT']]);
     const picks = await repos().picks.findByEntriesWithParticipant([entry.id]);
     expect(picks.map((pick) => [pick.sportEventParticipantId, pick.sportEventId])).toEqual([[later.field[0].id, later.event.id]]);
-    expect((await repos().contests.findById(neighbour.id))?.sportEventIds).toEqual([event.id, later.event.id]);
+    expect((await repos().contests.findWithCoverageById(neighbour.id))?.sportEventIds).toEqual([event.id, later.event.id]);
     await expect(byEvent(expectDefined(await repos().entries.findByIdWithSquad(neighbourEntry.id)))).resolves.toEqual(neighbourBefore);
     expect(await prisma.contestEntryPick.count({ where: { entryId: neighbourEntry.id } })).toBe(2);
   });
@@ -899,7 +900,7 @@ describe('ContestRepository', () => {
     await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.DRAFT], new Date(), []))
       .resolves.toEqual({ status: 'notInStatus' });
 
-    expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id]);
+    expect((await repos().contests.findWithCoverageById(contest.id))?.sportEventIds).toEqual([event.id]);
     expect((await repos().picks.findByEntriesWithParticipant([entry.id])).map((pick) => pick.sportEventParticipantId)).toEqual([field[0].id]);
   });
 });
@@ -1009,10 +1010,10 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
 
     await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents, []))
       .resolves.toMatchObject({ status: 'alreadyRunning', contest: { id: running.contest.id } });
-    expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
+    expect((await repos().contests.findWithCoverageById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
 
     // Its own slots are not another contest's: it may be moved onto the slots it already has.
-    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, moving.contest.coveredSeasonSlotIds, [ContestStatus.DRAFT], beforeEvents, []))
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, (await repos().contests.findWithCoverageById(moving.contest.id))?.coveredSeasonSlotIds ?? [], [ContestStatus.DRAFT], beforeEvents, []))
       .resolves.toEqual({ status: 'replaced' });
   });
 
@@ -1051,20 +1052,20 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
 
     await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents, []))
       .resolves.toMatchObject({ status: 'sameFormatRunning', contests: [{ id: running.contest.id }] });
-    expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
+    expect((await repos().contests.findWithCoverageById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
 
     await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents, [running.contest.id]))
       .resolves.toEqual({ status: 'replaced' });
-    expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([later.event.id]);
+    expect((await repos().contests.findWithCoverageById(moving.contest.id))?.sportEventIds).toEqual([later.event.id]);
   });
 
-  it('reads each current contest of the league with the preset it was made from', async () => {
+  it('reads each current contest of the league with the preset it was made from, as the one-contest-per-format rule reads it', async () => {
     const { league, event } = await createLeagueAndEvent();
     const draft = await draftOn(league.id, event.id, 'Preset Read');
     const made = await repos().contests.create(draft, noLimit, beforeEvents, []);
     if (made.status !== 'created') throw new Error('the contest is made');
 
-    expect((await repos().contests.findCurrentWithPresetByLeague(league.id, beforeEvents)).map((contest) => [contest.id, contest.templateId])).toEqual([[made.contest.id, draft.configuration.templateId]]);
+    expect((await repos().contests.findRunningShapesByLeague(league.id, beforeEvents)).map((contest) => [contest.id, contest.templateId])).toEqual([[made.contest.id, draft.configuration.templateId]]);
   });
 });
 
@@ -1392,6 +1393,95 @@ describe('ContestConfigTemplateRepository', () => {
     expect(ours(await templates.findActiveOfLeagues([pga.id])).map((template) => template.templateKey)).toEqual([`${prefix}pga`]);
     expect(ours(await templates.findActiveOfLeagues([pga.id, lpga.id])).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga`, `${prefix}pga`]);
     expect(await templates.findActiveOfLeagues([])).toEqual([]);
+  });
+
+  it('findActiveDefaultsListing returns the active default templates listing any of the slot definitions, leaving out a default listing none of them and one that is not a default (#3955)', async () => {
+    const { pga } = await createGolfLeagues();
+    const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
+    const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
+    await createTemplate('masters-default', [masters], 0, pga.id, { isDefault: true });
+    await createTemplate('open-default', [open], 1, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('masters-other', [masters], 2, pga.id);
+    const templates = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+
+    expect(ours(await templates.findActiveDefaultsListing([masters])).map((template) => template.templateKey)).toEqual([`${prefix}masters-default`]);
+    expect(await templates.findActiveDefaultsListing([])).toEqual([]);
+  });
+
+  it('findFirstSetUpWeekSlotIds answers each competition\'s first week that an active setup lists, default or not, passing over a week only a switched-off setup lists and a cancelled week, and nothing for no competitions (#2020, #3955)', async () => {
+    const prisma = getPrisma();
+    const { pga } = await createGolfLeagues();
+    const startsAt = new Date(Date.now() + 30 * 86_400_000);
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, pga.id, startsAt.getUTCFullYear());
+    const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId: pga.id, sportLeagueSeasonId, name: `Weeks ${prefix}`, status: 'SCHEDULED' }, [1, 2, 3, 4].map((weekNumber) => ({
+      slotKind: 'WEEK' as const, weekNumber, key: `WEEK_${String(weekNumber)}`, name: `Week ${String(weekNumber)}`, startsAt: new Date(startsAt.getTime() + weekNumber * 7 * 86_400_000),
+    })));
+    await makeSeasonCurrent(prisma, pga.id, sportLeagueSeasonId);
+    const week = (weekNumber: number) => keyedSlotDefinitionId(prisma, pga.id, `WEEK_${String(weekNumber)}`, { slotKind: 'WEEK', weekNumber });
+    await switchOff((await createTemplate('week-1-retired', [await week(1)], 0, pga.id, { pickEm: true })).id);
+    await createTemplate('week-2-other', [await week(2), await week(3)], 1, pga.id, { pickEm: true });
+    await createTemplate('week-3-default', [await week(3)], 0, pga.id, { isDefault: true, pickEm: true });
+    const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueSeasonCompetitionId: true, definition: { select: { weekNumber: true } } } });
+    const slotOfWeek = (weekNumber: number) => slots.find((slot) => slot.definition.weekNumber === weekNumber)?.id;
+    const competitionIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const first = await repository.findFirstSetUpWeekSlotIds(competitionIds);
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotOfWeek(2) }, data: { status: 'CANCELLED' } });
+    const afterCancelling = await repository.findFirstSetUpWeekSlotIds(competitionIds);
+
+    expect(first).toEqual([slotOfWeek(2)]);
+    expect(afterCancelling).toEqual([slotOfWeek(3)]);
+    expect(await repository.findFirstSetUpWeekSlotIds([])).toEqual([]);
+  });
+
+  it('findDefaultListedSlotsStartingBetween returns the current Season\'s slots an active default setup lists that start after the first time and by the second, leaving out one starting later, one only a setup that is not a default lists, and one only a switched-off default lists (#3955)', async () => {
+    const prisma = getPrisma();
+    const { pga } = await createGolfLeagues();
+    const now = new Date();
+    const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, pga.id, inDays(5).getUTCFullYear());
+    const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId: pga.id, sportLeagueSeasonId, name: `Window ${prefix}`, status: 'SCHEDULED' }, [
+      { slotKind: 'WEEK' as const, weekNumber: 1, key: 'WEEK_1', name: 'Week 1', startsAt: inDays(5) },
+      { slotKind: 'WEEK' as const, weekNumber: 2, key: 'WEEK_2', name: 'Week 2', startsAt: inDays(6) },
+      { slotKind: 'WEEK' as const, weekNumber: 3, key: 'WEEK_3', name: 'Week 3', startsAt: inDays(7) },
+      { slotKind: 'WEEK' as const, weekNumber: 4, key: 'WEEK_4', name: 'Week 4', startsAt: inDays(20) },
+    ]);
+    await makeSeasonCurrent(prisma, pga.id, sportLeagueSeasonId);
+    const week = (weekNumber: number) => keyedSlotDefinitionId(prisma, pga.id, `WEEK_${String(weekNumber)}`, { slotKind: 'WEEK', weekNumber });
+    await createTemplate('weeks-1-and-4', [await week(1), await week(4)], 0, pga.id, { isDefault: true, pickEm: true });
+    await createTemplate('week-2-other', [await week(2)], 1, pga.id, { pickEm: true });
+    await switchOff((await createTemplate('week-3-retired', [await week(3)], 0, pga.id, { isDefault: true })).id);
+
+    const found = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findDefaultListedSlotsStartingBetween(now, inDays(14));
+
+    expect(found.filter((row) => row.sportEventId === event.id).map((row) => row.slot.weekNumber)).toEqual([1]);
+  });
+
+  it('findDefaultListedSlotsOfSportLeaguesStartingBetween returns the in-window default-listed slots of the sport leagues named and none of another\'s, and nothing for no sport leagues (#3955)', async () => {
+    const prisma = getPrisma();
+    const { pga, lpga } = await createGolfLeagues();
+    const now = new Date();
+    const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
+    const eventOf = async (sportLeagueId: string) => {
+      const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, inDays(5).getUTCFullYear());
+      const { event } = await createEventOnRoundSlots(prisma, { sportLeagueId, sportLeagueSeasonId, name: `Favored ${prefix} ${sportLeagueId}`, status: 'SCHEDULED' }, [
+        { slotKind: 'WEEK' as const, weekNumber: 1, key: 'WEEK_1', name: 'Week 1', startsAt: inDays(5) },
+      ]);
+      await makeSeasonCurrent(prisma, sportLeagueId, sportLeagueSeasonId);
+      await createTemplate(`default-${sportLeagueId}`, [await keyedSlotDefinitionId(prisma, sportLeagueId, 'WEEK_1', { slotKind: 'WEEK', weekNumber: 1 })], 0, sportLeagueId, { isDefault: true, pickEm: true });
+      return event;
+    };
+    const pgaEvent = await eventOf(pga.id);
+    const lpgaEvent = await eventOf(lpga.id);
+    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const found = await repository.findDefaultListedSlotsOfSportLeaguesStartingBetween([pga.id], now, inDays(14));
+
+    expect(found.map((row) => row.sportEventId)).toContain(pgaEvent.id);
+    expect(found.map((row) => row.sportEventId)).not.toContain(lpgaEvent.id);
+    expect(found.every((row) => row.sportLeagueId === pga.id)).toBe(true);
+    expect(await repository.findDefaultListedSlotsOfSportLeaguesStartingBetween([], now, inDays(14))).toEqual([]);
   });
 
   it("refuses a template covering another sport league's slot definition", async () => {
@@ -1740,6 +1830,51 @@ describe('ContestEntryRepository', () => {
     expect(entry.slots.every((row) => row.submittedAt === undefined)).toBe(true);
   });
 
+  describe('PrismaContestEntryRepository.findById (#3973)', () => {
+    it('reads one entry with its slot rows and no squad name, and answers null for an unknown id', async () => {
+      const { league, squads, event } = await createLeagueAndEvent();
+      const contest = await createContest(league.id, [event.id], 'One entry', ContestStatus.ACTIVE, ContestType.PICK_EM);
+      const entry = await createEntry(contest.id, squads[0].id, 1, 'Only');
+      await submitEntryEvent(entry.id, event.id, new Date());
+
+      const found = expectDefined(await repos().entries.findById(entry.id));
+
+      expect(found).toEqual(expect.objectContaining({ id: entry.id, contestId: contest.id, squadId: squads[0].id, entryNumber: 1 }));
+      expect(found).not.toHaveProperty('squadName');
+      expect(found.slots.map((slot) => slot.status)).toEqual(['SUBMITTED']);
+      await expect(repos().entries.findById(randomUUID())).resolves.toBeNull();
+    });
+  });
+
+  describe('PrismaContestEntryRepository.findToDeal (#3973)', () => {
+    it('reads every entry of the contest with its slot rows and no squad name, leaving another contest\'s entries out', async () => {
+      const { league, squads, event } = await createLeagueAndEvent();
+      const contest = await createContest(league.id, [event.id], 'To deal', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+      const other = await createContest(league.id, [event.id], 'Other', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+      const first = await createEntry(contest.id, squads[0].id, 1, 'First');
+      const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
+      await createEntry(other.id, squads[0].id, 1, 'Elsewhere');
+
+      const dealt = await repos().entries.findToDeal(contest.id);
+
+      expect(dealt.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
+      expect(dealt.every((row) => !('squadName' in row) && row.slots.length === 1)).toBe(true);
+    });
+
+    it('reads the entries in the same statements for 2 entries and for 20', async () => {
+      await expectSameStatementCount({
+        seed: async (count) => {
+          const { league, squads, event } = await createLeagueAndEvent();
+          const contest = await createContest(league.id, [event.id], 'Deal scale', ContestStatus.OPEN, ContestType.RANDOM_DRAW);
+          for (let index = 0; index < count; index += 1) await createEntry(contest.id, expectDefined(squads[index % squads.length]).id, index + 1, `Entry ${String(index)}`);
+          return contest.id;
+        },
+        call: (contestId) => repos().entries.findToDeal(contestId),
+        rowsShown: (rows) => rows.length,
+      });
+    });
+  });
+
   describe('PrismaContestEntryRepository.findByContestWithSquad', () => {
     /** A pick'em on two events with three entries made out of number order, two submitted on the first event and one on the later one. */
     async function entriesOnTwoEvents() {
@@ -2047,7 +2182,7 @@ describe('EmailMessageRepository.findTold (#877, #2418)', () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Outbox');
     const other = await createContest(league.id, event.id, 'Other Outbox');
-    const outbox = asWriteRouteCalls(new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())));
+    const outbox = asWriteRouteCalls(integrationOwners().email.emailMessages);
     const afterEvent = (contestId: string): EmailSubject => ({ kind: EmailSubjectKind.CONTEST_EVENT, contestId, sportEventId: event.id });
     await outbox.record(skippedEmail('CONTEST_STANDINGS', afterEvent(contest.id), 'casey', suffix, { leagueId: league.id, contestId: contest.id }));
 
@@ -2062,7 +2197,7 @@ describe('EmailMessageRepository.findLeaguesTold (#893, #1169, #2418)', () => {
     const first = await createLeagueAndEvent();
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const outbox = integrationOwners().email.emailMessages;
     const [slotA, slotB, slotC] = [randomUUID(), randomUUID(), randomUUID()];
     const aboutSet = (leagueId: string, ids: string[]): EmailSubject => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet(ids) });
     const record = (templateKey: 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS', leagueId: string, ids: string[], user: string) =>
@@ -2112,7 +2247,7 @@ describe('EmailMessageRepository.findEventsToldOfMoveSince (#1735)', () => {
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const contest = await createContest(first.league.id, first.event.id, 'Moved');
-    const outbox = asWriteRouteCalls(new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())));
+    const outbox = asWriteRouteCalls(integrationOwners().email.emailMessages);
     const at = { leagueId: first.league.id, contestId: contest.id, suffix: first.suffix };
     const movedTo = new Date('2027-06-11T12:00:00.000Z');
     await toldMove(outbox, at, first.event.id, movedTo, 'casey', 0);
@@ -2134,7 +2269,7 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const contest = await createContest(first.league.id, first.event.id, 'Moved twice');
-    const outbox = new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const outbox = integrationOwners().email.emailMessages;
     const at = { leagueId: first.league.id, contestId: contest.id, suffix: first.suffix };
     const earlier = new Date('2027-06-11T12:00:00.000Z');
     const later = new Date('2027-06-12T12:00:00.000Z');
@@ -2224,22 +2359,32 @@ describe('ContestEntryPickRepository — read-only', () => {
     return { event, later, entry, first, second };
   }
 
-  it('[one-event] findByEntriesWithParticipant reads only the named event\'s picks, leaving out the other event\'s (#1196)', async () => {
+  it('[event-field] findByEntriesInEvent reads only the named event\'s field-row picks, leaving out the other event\'s, and the Season-team table holds none of them (#1196, #3973)', async () => {
     const { event, later, entry, first, second } = await seasonPicks();
 
-    const inFirst = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: event.id });
-    const inLater = await repos().picks.findByEntriesWithParticipant([entry.id], { sportEventId: later.event.id });
+    const inFirst = await repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.EVENT_FIELD);
+    const inLater = await repos().picks.findByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD);
 
     expect(inFirst.map((pick) => [pick.id, pick.sportEventId])).toEqual([[first.id, event.id]]);
     expect(inLater.map((pick) => [pick.id, pick.sportEventId])).toEqual([[second.id, later.event.id]]);
+    await expect(repos().picks.findByEntriesInEvent([entry.id], event.id, RosterPickPool.SEASON_TEAMS)).resolves.toEqual([]);
   });
 
-  it('[every-event] findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
+  it('findByEntriesWithParticipant reads every event\'s picks when no event is named (#1196)', async () => {
     const { entry, first, second } = await seasonPicks();
 
     const all = await repos().picks.findByEntriesWithParticipant([entry.id]);
 
     expect(all.map((pick) => pick.id)).toEqual([first.id, second.id]);
+  });
+
+  it('[event-field] countByEntriesInEvent counts each entry\'s picks in the named event only, leaving an entry with none there out (#3973)', async () => {
+    const { event, later, entry } = await seasonPicks();
+    const other = await getPrisma().contestEntry.create({ data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Other' } });
+
+    await expect(repos().picks.countByEntriesInEvent([entry.id, other.id], event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([entry.id], later.event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map([[entry.id, 1]]));
+    await expect(repos().picks.countByEntriesInEvent([], event.id, RosterPickPool.EVENT_FIELD)).resolves.toEqual(new Map());
   });
 
   it('has no write method, so ContestEntryPickService stays the only way a pick is inserted or deleted (plans/117 §7.1)', () => {
@@ -2264,6 +2409,9 @@ describe('ContestEntryStandingRepository', () => {
       contestId: contest.id,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt,
+      correctPickCount: null,
+      survivor: null,
+      bracket: null,
     };
     return { contest, event, ranked, unranked, settledAt, base };
   }
@@ -2288,7 +2436,7 @@ describe('ContestEntryStandingRepository', () => {
         [ranked.id, 1, '1', -4],
         [unranked.id, null, null, null],
       ]);
-    expect(standings[0]).toEqual(expect.objectContaining({ scoredPickCount: 2, settledAt }));
+    expect(standings[0]).toEqual(expect.objectContaining({ scoredPickCount: 2, correctPickCount: null, settledAt }));
     expect(new Map(standings.map((standing) => [standing.contestEntryId, standing.id])))
       .toEqual(new Map(firstIds.map((standing) => [standing.contestEntryId, standing.id])));
     await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(2);
@@ -2350,7 +2498,7 @@ describe('ContestEntryStandingRepository', () => {
     expect(rows.map((row) => [row.contestEntryId, row.position, row.totalScore])).toEqual([[ranked.id, 1, -4]]);
   });
 
-  it('costs the same statements to settle 2 entries as 5, and only the one read to re-settle them unchanged', async () => {
+  it('costs the same statements to settle 2 entries as 5, and only the reads of the standings and their champion picks to re-settle them unchanged', async () => {
     const prisma = getPrisma();
     const { league, squads, event } = await createLeagueAndEvent();
     const settle = async (entries: number) => {
@@ -2363,7 +2511,7 @@ describe('ContestEntryStandingRepository', () => {
         contestEntryId: entry.id,
         position: index + 1,
         displayPosition: String(index + 1),
-        scoredPickCount: 2,
+        scoredPickCount: 2, correctPickCount: null, survivor: null, bracket: null,
         asOf: new Date('2026-06-07T21:00:00.000Z'),
         settledAt: new Date('2026-06-07T22:00:00.000Z'),
         totalScore: index,
@@ -2379,11 +2527,12 @@ describe('ContestEntryStandingRepository', () => {
     const two = await settle(2);
     const five = await settle(5);
 
-    const read = 'SELECT FROM "public"."contest_entry_standings"';
+    // The stored standings, then their champion picks (#3969) once there are standings to have one.
+    const read = ['SELECT FROM "public"."contest_entry_standings"', 'SELECT FROM "public"."contest_entry_bracket_standings"'];
     // Each settle is one write route's unit of work: its transaction, its lock limit, then the repository's own statements.
-    expect(two.first).toEqual(['BEGIN', LOCK_LIMIT, read, 'INSERT INTO "public"."contest_entry_standings"', 'COMMIT']);
+    expect(two.first).toEqual(['BEGIN', LOCK_LIMIT, read[0], 'INSERT INTO "public"."contest_entry_standings"', 'COMMIT']);
     expect(five.first).toEqual(two.first);
-    expect(two.again).toEqual(['BEGIN', LOCK_LIMIT, read, 'COMMIT']);
+    expect(two.again).toEqual(['BEGIN', LOCK_LIMIT, ...read, 'COMMIT']);
     expect(five.again).toEqual(two.again);
   });
 
@@ -2445,15 +2594,15 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestEntryId: entry.id,
       position: 2,
       displayPosition: '2',
-      scoredPickCount: 16,
+      scoredPickCount: 16, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 9,
     };
-    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [{ ...write, contestSeasonSlotId: firstSlot }, { ...write, contestSeasonSlotId: secondSlot, totalScore: 11 }], []));
+    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [firstSlot, secondSlot], [{ ...write, contestSeasonSlotId: firstSlot }, { ...write, contestSeasonSlotId: secondSlot, totalScore: 11 }], []));
     const [first] = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id, contestSeasonSlotId: firstSlot } });
 
-    await repos().slotStandings.upsertMany(contest.id, [{ ...write, contestSeasonSlotId: firstSlot, position: 1, displayPosition: '1', totalScore: 12 }], []);
+    await repos().slotStandings.upsertMany(contest.id, [firstSlot], [{ ...write, contestSeasonSlotId: firstSlot, position: 1, displayPosition: '1', totalScore: 12 }], []);
 
     const rows = await repos().slotStandings.findByContest(contest.id);
     expect(rows.map((row) => [row.contestSeasonSlotId, row.position, row.totalScore]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
@@ -2470,9 +2619,9 @@ describe('ContestEntrySlotStandingRepository', () => {
     const slot = await standingSlotOfEventRow(prisma, contest.id, event.id);
     const write = (contestEntryId: string, position: number) => ({
       contestId: contest.id, contestEntryId, contestSeasonSlotId: slot, position, displayPosition: String(position), scoredPickCount: 1,
-      asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
+      correctPickCount: null, asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position, survivor: null, rosterPicks: null,
     });
-    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [write(second, 2), write(higher, 1), write(lower, 1)], []));
+    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [slot], [write(second, 2), write(higher, 1), write(lower, 1)], []));
 
     const rows = await repos().slotStandings.findByContests([contest.id]);
 
@@ -2488,13 +2637,13 @@ describe('ContestEntrySlotStandingRepository', () => {
     const firstSlot = await standingSlotOfEventRow(prisma, contest.id, event.id);
     const secondSlot = await standingSlotOfEventRow(prisma, contest.id, second.id);
     const write = (contestEntryId: string, contestSeasonSlotId: string, position: number) => ({
-      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4,
+      contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
     });
-    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)], []));
+    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [firstSlot, secondSlot], [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)], []));
 
     // A corrected result puts the second entry out before the first week.
-    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1)], []);
+    await repos().slotStandings.upsertMany(contest.id, [firstSlot], [write(kept.id, firstSlot, 1)], []);
 
     const rows = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, contestSeasonSlotId: true } });
     expect(rows).toEqual(expect.arrayContaining([
@@ -2515,7 +2664,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 4,
+      scoredPickCount: 4, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
@@ -2523,17 +2672,17 @@ describe('ContestEntrySlotStandingRepository', () => {
     const rebuild = eventLiveStandingsJob(event.id, TEST_JOB_START);
     const rebuilds = () => prisma.backgroundJob.findMany({ where: { dedupeKey: rebuild.dedupeKey } });
 
-    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [write], [rebuild]));
+    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, [write.contestSeasonSlotId], [write], [rebuild]));
     const [written] = await rebuilds();
     expect(written).toMatchObject({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: event.id } });
     await expect(prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id } })).resolves.toBe(1);
 
     await prisma.backgroundJob.deleteMany({ where: { dedupeKey: rebuild.dedupeKey } });
-    await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
+    await repos().slotStandings.upsertMany(contest.id, [write.contestSeasonSlotId], [write], [rebuild]);
     await expect(rebuilds()).resolves.toHaveLength(1);
 
     await prisma.backgroundJob.deleteMany({ where: { dedupeKey: rebuild.dedupeKey } });
-    await repos().slotStandings.upsertMany(contest.id, [], [rebuild]);
+    await repos().slotStandings.upsertMany(contest.id, [], [], [rebuild]);
     await expect(rebuilds()).resolves.toHaveLength(1);
   });
 
@@ -2547,7 +2696,7 @@ describe('ContestEntrySlotStandingRepository', () => {
     const write = {
       position: 1,
       displayPosition: '1',
-      scoredPickCount: 2,
+      scoredPickCount: 2, correctPickCount: null, survivor: null, rosterPicks: null,
       asOf: new Date('2026-06-07T21:00:00.000Z'),
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 3,
@@ -2557,7 +2706,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       const rows = await Promise.all(Array.from({ length: entries }, (_, index) => prisma.contestEntry.create({
         data: { contestId, squadId: squads[index % 2].id, entryNumber: index + 1, name: `Entry ${String(index + 1)}` },
       })));
-      await asWriteRoute(() => repos().slotStandings.upsertMany(contestId, rows.map((entry) => ({ ...write, contestId, contestEntryId: entry.id, contestSeasonSlotId })), []));
+      await asWriteRoute(() => repos().slotStandings.upsertMany(contestId, [contestSeasonSlotId], rows.map((entry) => ({ ...write, contestId, contestEntryId: entry.id, contestSeasonSlotId })), []));
       return contestSeasonSlotId;
     };
     const here = await settleOn(settledHere.id, event.id, 3);
@@ -2572,6 +2721,127 @@ describe('ContestEntrySlotStandingRepository', () => {
 
     expect([...settled]).toEqual([here]);
     await expect(repos().slotStandings.findSlotsSettled([])).resolves.toEqual(new Set());
+  });
+});
+
+describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (#3969)', () => {
+  const AS_OF = new Date('2026-06-07T21:00:00.000Z');
+  const SETTLED = new Date('2026-06-07T22:00:00.000Z');
+
+  async function twoWeeks(name: string) {
+    const prisma = getPrisma();
+    const { league, squads, event, suffix } = await createLeagueAndEvent();
+    const { event: second } = await createLaterEvent(suffix);
+    const contest = await createContest(league.id, [event.id, second.id], name);
+    const [alive, out] = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: index + 1, name: `Survivor ${String(index + 1)}` } })));
+    const firstSlot = await standingSlotOfEventRow(prisma, contest.id, event.id);
+    const secondSlot = await standingSlotOfEventRow(prisma, contest.id, second.id);
+    const base = { contestId: contest.id, displayPosition: '1', position: 1, scoredPickCount: 1, asOf: AS_OF, settledAt: SETTLED };
+    return { contest, alive: expectDefined(alive), out: expectDefined(out), firstSlot, secondSlot, base };
+  }
+
+  /** Each slot standing's correct pick count and its saved survivor week row, read straight from the tables (no standings read returns the rows). */
+  async function savedSurvivorWeeks(contestId: string) {
+    const rows = await getPrisma().contestEntrySlotStanding.findMany({ where: { contestId }, select: { contestEntryId: true, contestSeasonSlotId: true, correctPickCount: true, survivorWeek: { select: { outcome: true, cause: true, livesLost: true } } } });
+    return rows.map(({ survivorWeek, ...row }) => ({ ...row, survivor: survivorWeek }));
+  }
+
+  /** Each contest standing's correct pick count and its saved survivor season row, read straight from the tables. */
+  async function savedSurvivorSeasons(contestId: string) {
+    const rows = await getPrisma().contestEntryStanding.findMany({ where: { contestId }, select: { contestEntryId: true, correctPickCount: true, survivor: { select: { weeksSurvived: true, outContestSeasonSlotId: true } } } });
+    return rows;
+  }
+
+  it('[leaves-others] ContestEntrySlotStandingRepository.upsertMany writes a survivor week\'s outcome, cause and lives lost with its slot standing, and replaces them whole on a re-settle of the slot, keeping another slot\'s', async () => {
+    const { contest, alive, out, firstSlot, secondSlot, base } = await twoWeeks('Survivor weeks');
+    const week = (contestEntryId: string, contestSeasonSlotId: string, survivor: SurvivorSettledWeek) =>
+      ({ ...base, contestEntryId, contestSeasonSlotId, correctPickCount: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, totalScore: survivor.outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0, survivor, rosterPicks: null });
+    const survived = { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0 } as const;
+    await repos().slotStandings.upsertMany(contest.id, [firstSlot, secondSlot], [week(alive.id, firstSlot, survived), week(out.id, firstSlot, survived), week(alive.id, secondSlot, survived)], []);
+
+    // The re-settle of week 1 puts the second entry out there with no pick.
+    await repos().slotStandings.upsertMany(contest.id, [firstSlot], [week(alive.id, firstSlot, survived), week(out.id, firstSlot, { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 1 })], []);
+
+    const rows = await savedSurvivorWeeks(contest.id);
+    const weekOf = (row: (typeof rows)[number]) => (row.contestSeasonSlotId === firstSlot ? 'week 1' : 'week 2');
+    expect(Object.fromEntries(rows.map((row) => [`${weekOf(row)} ${row.contestEntryId}`, [row.correctPickCount, row.survivor]]))).toEqual({
+      [`week 1 ${alive.id}`]: [1, survived],
+      [`week 1 ${out.id}`]: [0, { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 1 }],
+      [`week 2 ${alive.id}`]: [1, survived],
+    });
+  });
+
+  it('[leaves-others] ContestEntryStandingRepository.upsertMany writes a survivor entry\'s weeks survived and week out with its contest standing, replaces them on a re-settle, and leaves another contest\'s alone', async () => {
+    const { contest, alive, out, firstSlot, base } = await twoWeeks('Survivor season');
+    const standing = (contestEntryId: string, survivor: SurvivorSettledSeason) => ({ ...base, contestEntryId, correctPickCount: survivor.weeksSurvived, totalScore: survivor.weeksSurvived, survivor, bracket: null });
+    const other = await twoWeeks('Other survivor season');
+    const otherSeason = { weeksSurvived: 1, outContestSeasonSlotId: other.secondSlot };
+    await repos().standings.upsertMany(other.contest.id, [{ ...other.base, contestEntryId: other.alive.id, correctPickCount: 1, totalScore: 1, survivor: otherSeason, bracket: null }]);
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, { weeksSurvived: 2, outContestSeasonSlotId: null }), standing(out.id, { weeksSurvived: 1, outContestSeasonSlotId: null })]);
+
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, { weeksSurvived: 2, outContestSeasonSlotId: null }), standing(out.id, { weeksSurvived: 0, outContestSeasonSlotId: firstSlot })]);
+
+    const rows = await savedSurvivorSeasons(contest.id);
+    expect(Object.fromEntries(rows.map((row) => [row.contestEntryId, [row.correctPickCount, row.survivor]]))).toEqual({
+      [alive.id]: [2, { weeksSurvived: 2, outContestSeasonSlotId: null }],
+      [out.id]: [0, { weeksSurvived: 0, outContestSeasonSlotId: firstSlot }],
+    });
+    expect((await savedSurvivorSeasons(other.contest.id)).map((row) => row.survivor)).toEqual([otherSeason]);
+  });
+
+  it('[leaves-others] ContestEntryStandingRepository.upsertMany writes a bracket entry\'s champion pick with its contest standing, replaces it on a re-settle, writes none for an entry with no pick on the final, and leaves another contest\'s alone', async () => {
+    const prisma = getPrisma();
+    const { contest, alive, out, base } = await twoWeeks('Bracket champions');
+    const other = await twoWeeks('Other bracket champions');
+    // One game of the first event, and each entry's pick of either side of it.
+    const eventId = expectDefined(expectDefined(await repos().contests.findWithDrawById(contest.id)).sportEventIds[0]);
+    await createEventRounds(prisma, eventId, 1);
+    const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: eventId, roundNumber: 1 } } });
+    const [home, away] = await prisma.sportEventParticipant.findMany({ where: { sportEventId: eventId }, take: 2, orderBy: { id: 'asc' } });
+    const game = await createMatchRow(prisma, { sportEventId: eventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [expectDefined(away).id, expectDefined(home).id], isNeutralSite: false });
+    const pick = (contestEntryId: string, side: number) => prisma.contestEntryRoundMatchPrediction.create({
+      data: { contestEntryId, sportEventRoundMatchId: game.id, sportEventRoundMatchSideId: rowSideId(game, side), sportEventParticipantId: rowSideTeam(game, side), pickedAt: new Date() },
+    });
+    const [alivePick, outPick, otherPick] = [await pick(alive.id, HOME_SIDE), await pick(out.id, AWAY_SIDE), await pick(other.alive.id, HOME_SIDE)];
+    const standing = (contestEntryId: string, championPredictionId: string | null) => ({ ...base, contestEntryId, correctPickCount: 1, totalScore: 1, survivor: null, bracket: championPredictionId === null ? null : { championPredictionId } });
+    await repos().standings.upsertMany(other.contest.id, [{ ...other.base, contestEntryId: other.alive.id, correctPickCount: 1, totalScore: 1, survivor: null, bracket: { championPredictionId: otherPick.id } }]);
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, alivePick.id), standing(out.id, outPick.id)]);
+
+    // The re-settle finds the second entry's pick no longer on the final: it has no champion row.
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, alivePick.id), standing(out.id, null)]);
+
+    const champions = async (contestId: string) => Object.fromEntries((await prisma.contestEntryStanding.findMany({ where: { contestId }, select: { contestEntryId: true, bracket: { select: { championPredictionId: true } } } }))
+      .map((row) => [row.contestEntryId, row.bracket?.championPredictionId ?? null]));
+    expect(await champions(contest.id)).toEqual({ [alive.id]: alivePick.id, [out.id]: null });
+    expect(await champions(other.contest.id)).toEqual({ [other.alive.id]: otherPick.id });
+
+    // Another re-settle finds no entry with a pick on the final (its game called off): no champion row is left.
+    await repos().standings.upsertMany(contest.id, [standing(alive.id, null), standing(out.id, null)]);
+    expect(await champions(contest.id)).toEqual({ [alive.id]: null, [out.id]: null });
+    expect(await champions(other.contest.id)).toEqual({ [other.alive.id]: otherPick.id });
+  });
+
+  it('writes no survivor row for a format with no outputs of its own', async () => {
+    const { contest, alive, firstSlot, base } = await twoWeeks('Pick em weeks');
+    await repos().slotStandings.upsertMany(contest.id, [firstSlot], [{ ...base, contestEntryId: alive.id, contestSeasonSlotId: firstSlot, correctPickCount: 3, totalScore: 3, survivor: null, rosterPicks: null }], []);
+    await repos().standings.upsertMany(contest.id, [{ ...base, contestEntryId: alive.id, correctPickCount: 3, totalScore: 3, survivor: null, bracket: null }]);
+
+    expect((await savedSurvivorWeeks(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
+    expect((await savedSurvivorSeasons(contest.id)).map((row) => [row.correctPickCount, row.survivor])).toEqual([[3, null]]);
+  });
+
+  it('[leaves-others] ContestEntrySlotStandingRepository.saveSettledSlots (settledSlotsUpdate) saves each covered slot\'s tiebreaker value and counted games, null clearing either, and leaves another contest\'s slots alone', async () => {
+    const { contest, firstSlot, secondSlot } = await twoWeeks('Tiebreakers');
+    const { contest: other, firstSlot: otherSlot, secondSlot: otherSecondSlot } = await twoWeeks('Other tiebreakers');
+    await repos().slotStandings.saveSettledSlots(other.id, [{ contestSeasonSlotId: otherSlot, tiebreakerActual: 51, countedGameCount: 16 }]);
+    await repos().slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: firstSlot, tiebreakerActual: 41, countedGameCount: 14 }, { contestSeasonSlotId: secondSlot, tiebreakerActual: 41, countedGameCount: 14 }]);
+
+    await repos().slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: secondSlot, tiebreakerActual: null, countedGameCount: 13 }, { contestSeasonSlotId: otherSlot, tiebreakerActual: 7, countedGameCount: 1 }]);
+
+    const saved = await getPrisma().contestSeasonSlot.findMany({ where: { contestId: { in: [contest.id, other.id] } }, select: { id: true, tiebreakerActual: true, countedGameCount: true } });
+    expect(Object.fromEntries(saved.map((slot) => [slot.id, [slot.tiebreakerActual, slot.countedGameCount]]))).toEqual({
+      [firstSlot]: [41, 14], [secondSlot]: [null, 13], [otherSlot]: [51, 16], [otherSecondSlot]: [null, null],
+    });
   });
 });
 
@@ -2633,14 +2903,14 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     // The event's status takes no contest live (#3078), and queues no board rebuild (#3114): its one
     // job is the event pages' clear, as a page shows the event's status (#3884).
     await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([{ type: BackgroundJobType.CLEAR_EVENT_PAGES, payload: { round: 'FIRST' }, status: BackgroundJobStatus.QUEUED }]);
-    await expect(repos().contests.findById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
+    await expect(repos().contests.findRowById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
     // The go-live job the contest's lock queued, run by the runner.
     await asJobUnit(() => enqueueOne(jobs.queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id }));
     await runner.drain();
 
     const [started, untouched] = await Promise.all([
-      repos().contests.findById(open.id),
-      repos().contests.findById(draft.id),
+      repos().contests.findWithDrawById(open.id),
+      repos().contests.findWithDrawById(draft.id),
     ]);
     expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
     expect(untouched?.status).toBe(ContestStatus.DRAFT);
@@ -2740,7 +3010,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
 describe('Live standings, a job per live contest (#2849)', () => {
   function liveStandings() {
     const jobs = integrationBackgroundJobs();
-    return createLiveStandings(integrationAdapters(), { fieldCache: integrationEventFieldCache, leaderboards: integrationContestService(),
+    return createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -2851,7 +3121,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
   describe('RECHECK_EVENT_REMINDERS job', () => {
     it('[run-twice] a second recheck of the event at the same moment marks no contest due again and writes nothing', async () => {
       const { open, before } = await remindedContest('Recheck Event Twice Pool');
-      const [sportEventId] = (await repos().contests.findById(open.id))?.sportEventIds ?? [];
+      const [sportEventId] = (await repos().contests.findWithCoverageById(open.id))?.sportEventIds ?? [];
       const recheck = recheckEventRemindersJobHandler(repos().contests, () => before(72, 2));
       await asWriteRoute(() => recheck({ sportEventId: expectDefined(sportEventId, 'event') }));
 
@@ -3006,7 +3276,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
 
   /** The notices, with an in-memory outbox over `send`, or `email` when a test watches the email tables. */
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })), email = emailServiceOver({ providerName: 'smtp', send })) {
-    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
+    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationNoticeOfferings(),
       jobs: integrationBackgroundJobs().queue,
       email,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
@@ -3137,5 +3407,22 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     const again = await notices.noticeLeague(league.id, NOW);
     expect(again instanceof QueuesJobs ? again.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload)) : [])
       .toEqual([{ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: refused.id }]);
+  });
+
+  it('queues a slot set notice of a whole season\'s 18 slots as one waiting job, and the same set listed in another order joins it rather than failing its league\'s job', async () => {
+    const leagueId = randomUUID();
+    const seasonSlotIds = Array.from({ length: 18 }, () => randomUUID());
+    const queue = integrationBackgroundJobs().queue;
+    const queueSlotSet = (ids: readonly string[]) => endJobAnswer(async () => new QueuesJobs(
+      [commissionerNoticeJob(queue, { of: CommissionerNoticeOf.SLOT_SET, leagueId, seasonSlotIds: [...ids] })],
+      (queuedCount) => ({ changedCount: queuedCount, result: {} }),
+    ));
+
+    await queueSlotSet(seasonSlotIds);
+    await queueSlotSet([...seasonSlotIds].reverse());
+
+    const waiting = (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICE' }, select: { payload: true, status: true } }))
+      .filter(({ payload }) => CommissionerNoticeJobPayloadSchema.parse(payload).leagueId === leagueId);
+    expect(waiting).toEqual([{ payload: { of: CommissionerNoticeOf.SLOT_SET, leagueId, seasonSlotIds }, status: 'QUEUED' }]);
   });
 });

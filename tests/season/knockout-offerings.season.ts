@@ -46,10 +46,10 @@ async function releasedPostseason(folder: string): Promise<{ sportLeagueId: stri
 }
 
 /** The league's offerings on the event, each with its template's key. */
-async function offeringsOn(commissioner: Client, leagueId: string, { sportLeagueId, sport, eventId }: { sportLeagueId: string; sport: Sport; eventId: string }) {
+async function offeringsOn(commissioner: Client, leagueId: string, { sportLeagueId, eventId }: { sportLeagueId: string; eventId: string }) {
   const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId } }), 'List the setups');
   const keyOf = new Map(templates.map((template) => [template.id, template.templateKey]));
-  const { offerings } = await must(listContestOfferings({ client: commissioner, path: { id: leagueId }, query: { sport } }), 'List the offerings');
+  const { offerings } = await must(listContestOfferings({ client: commissioner, path: { id: leagueId }, query: { sportEventId: eventId } }), 'List the offerings');
   return offerings.filter((offering) => offering.sportEventId === eventId).map((offering) => ({ ...offering, templateKey: keyOf.get(offering.templateId) ?? '' }));
 }
 

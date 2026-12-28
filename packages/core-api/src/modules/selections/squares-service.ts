@@ -44,12 +44,13 @@ import {
   squaresScoringMoments,
   squaresWinners,
   isLocked,
-  type Contest,
+  type ContestRow,
+  type ContestWithDraw,
   type ContestEntrySquare,
   type ContestSquaresDraw,
   type SlotPeriods,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
   type SquaresLiveBox,
   type SquaresScoreLines,
@@ -75,7 +76,7 @@ type SquaresReader = SquaresActor | typeof AUTOMATIC_DRAW;
 const AUTOMATIC_DRAW = Symbol('automatic squares draw');
 
 export interface SquaresServiceDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
@@ -130,12 +131,12 @@ export interface SquaresBoardEntry {
 
 /** The grid as the board read answers it. */
 export interface SquaresBoard {
-  contest: Contest;
+  contest: ContestRow;
   maxSquaresPerEntry: number;
   /** The periods the game is played in, its slot's (#2047): its scoring moments are each period's end. */
   periods: SlotPeriods;
   /** The match the contest's Game is a Game of, with its sides and every Game. */
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchResults;
   /** The Game the contest is played on. */
   game: SportEventRoundMatchGame;
   /** The Game's score by period, side 1's and side 2's, and the period being played (#2019). */
@@ -156,10 +157,10 @@ export interface SquaresBoard {
 
 /** Everything one squares operation reads about its contest. */
 interface SquaresContext {
-  contest: Contest;
+  contest: ContestWithDraw;
   maxSquaresPerEntry: number;
   sportEvent: SportEvent;
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchResults;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
   entries: ContestEntryWithSquad[];
@@ -342,7 +343,7 @@ export class SquaresService {
   }
 
   private async loadContext(contestId: string, actor: SquaresReader): Promise<SquaresContext> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType !== ContestType.SQUARES) throw squaresErrors.notSquares(contestId);
     const isCommissioner = await this.isCommissioner(contest, actor);
@@ -428,7 +429,7 @@ export class SquaresService {
   }
 
   /** The match's two teams' names, side 1's down the side and side 2's across the top, from their two field rows alone (#1201). */
-  private async findTeamNames(game: SportEventRoundMatch): Promise<{ row: string | null; column: string | null }> {
+  private async findTeamNames(game: SportEventRoundMatchResults): Promise<{ row: string | null; column: string | null }> {
     const field = await this.deps.field.findByIds(matchParticipantIds(game));
     const fieldRowOn = (sideNumber: number) => field.find((row) => row.id === sideParticipantId(game, sideNumber));
     const [row, column] = [fieldRowOn(1), fieldRowOn(2)];
@@ -474,7 +475,7 @@ export class SquaresService {
   }
 
   /** An active commissioner of the contest's league, or a root admin, who may act for anyone. */
-  private async isCommissioner(contest: Contest, actor: SquaresReader): Promise<boolean> {
+  private async isCommissioner(contest: ContestRow, actor: SquaresReader): Promise<boolean> {
     if (actor === AUTOMATIC_DRAW || actor.isRootAdmin) return true;
     return managesLeague(actor, await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId));
   }

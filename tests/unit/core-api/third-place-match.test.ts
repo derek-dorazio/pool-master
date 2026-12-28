@@ -4,12 +4,12 @@
  * a champion nor carries anyone further. The Prisma adapter and the database checks are covered in
  * sport-event-matches.integration.
  */
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
@@ -18,6 +18,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { recordingDerivations } from '../../support/event-derivations';
 import { FED_FACTS } from '../../support/fed-facts';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const AS_OF = new Date('2030-07-18T20:00:00.000Z');
 // The semifinals are round 1, the third-place match round 2, the final round 3.
@@ -57,7 +58,7 @@ async function setup() {
     return store.addToField(event.id, team.id, { seedNumber: index + 1 }).id;
   });
   let sequence = 0;
-  const brackets = calledVia(new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
+  const brackets = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
@@ -70,7 +71,8 @@ async function setup() {
       return `match-${String(sequence)}`;
     },
   }), viaAdmin());
-  const { matches: loaded } = await brackets.loadBracket(event.id, feedLoad(knockout({ a, b, c, d })));
+  await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad(knockout({ a, b, c, d })));
+  const loaded = await store.matchRepo().findBySportEvent(event.id);
   event.status = SportEventStatus.IN_PROGRESS;
   const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {
@@ -80,11 +82,11 @@ async function setup() {
   return { store, event, loaded, win, teams: { a, b, c, d } };
 }
 
-function at(matches: readonly SportEventRoundMatch[], roundNumber: number): SportEventRoundMatch {
+function at(matches: readonly SportEventRoundMatchResults[], roundNumber: number): SportEventRoundMatchResults {
   return expectDefined(matches.find((match) => match.roundNumber === roundNumber && match.matchNumber === 1), `round ${String(roundNumber)}'s match 1`);
 }
 
-function teamsOf(match: SportEventRoundMatch): (string | null)[] {
+function teamsOf(match: SportEventRoundMatchResults): (string | null)[] {
   return match.sides.map((side) => side.sportEventParticipantId);
 }
 

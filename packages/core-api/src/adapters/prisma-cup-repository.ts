@@ -3,8 +3,8 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { CupContest, CupContestFinish, CupCrownResult, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
-import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
+import type { CupContestFinish, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
+import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -22,7 +22,6 @@ const CUP_SELECT = {
   cupDefinitionId: true,
   status: true,
   crownedAt: true,
-  crownedPointsProfileId: true,
   createdAt: true,
 } as const;
 
@@ -42,7 +41,6 @@ function toCup(row: CupRow): Cup {
     cupDefinitionId: row.cupDefinitionId,
     status: row.status,
     crownedAt: row.crownedAt,
-    crownedPointsProfileId: row.crownedPointsProfileId,
     createdAt: row.createdAt,
   };
 }
@@ -230,42 +228,42 @@ export class PrismaCupRepository implements CupRepository {
     return rows.map(toCup);
   }
 
-  async findByLeague(leagueId: string): Promise<Cup[]> {
+  async findOpenByLeagueYear(leagueId: string, championshipYear: number): Promise<Cup[]> {
     const rows = await this.prisma.cup.findMany({
-      where: { leagueId },
+      where: { leagueId, status: CupStatus.OPEN, sportLeagueSeason: { championshipYear } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CUP_SELECT,
     });
     return rows.map(toCup);
   }
 
-  async findChampionshipYears(leagueId: string): Promise<number[]> {
-    // A cup is made with a contest it counts (#2036), so the Seasons with one of the league's cups
-    // and a listed contest are the seasons with a cup to show.
+  async findOpenByLeague(leagueId: string): Promise<Cup[]> {
+    const rows = await this.prisma.cup.findMany({
+      where: { leagueId, status: CupStatus.OPEN },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: CUP_SELECT,
+    });
+    return rows.map(toCup);
+  }
+
+  async findOpenCupYears(leagueId: string): Promise<number[]> {
+    // A cup is made with a contest it counts (#2036), so the Seasons with one of the league's open
+    // cups and a listed contest are the seasons with an open cup to show.
     const rows = await this.prisma.sportLeagueSeason.findMany({
-      where: { cups: { some: { leagueId } }, contests: { some: { leagueId, status: { not: ContestStatus.DRAFT } } } },
+      where: { cups: { some: { leagueId, status: CupStatus.OPEN } }, contests: { some: { leagueId, status: { not: ContestStatus.DRAFT } } } },
       select: { championshipYear: true },
     });
     return [...new Set(rows.map((row) => row.championshipYear))].sort((left, right) => right - left);
   }
 
-  async findContests(key: Pick<CupKey, 'leagueId' | 'championshipYear' | 'sportLeagueId'>): Promise<CupContest[]> {
-    const rows = await this.prisma.contest.findMany({
-      where: {
-        leagueId: key.leagueId,
-        sportLeagueSeason: { sportLeagueId: key.sportLeagueId, championshipYear: key.championshipYear },
-        status: { not: ContestStatus.DRAFT },
-      },
-      select: CUP_CONTEST_SELECT,
-    });
-    return toCupContests(rows).map((row) => row.contest);
-  }
-
-  async findLeagueContests(leagueId: string, championshipYear?: number): Promise<LeagueCupContest[]> {
+  async findContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<LeagueCupContest[]> {
+    if (seasons.length === 0) {
+      return [];
+    }
     const rows = await this.prisma.contest.findMany({
       where: {
         leagueId,
-        ...(championshipYear !== undefined && { sportLeagueSeason: { championshipYear } }),
+        sportLeagueSeason: { OR: seasons.map(({ sportLeagueId, championshipYear }) => ({ sportLeagueId, championshipYear })) },
         status: { not: ContestStatus.DRAFT },
       },
       select: CUP_CONTEST_SELECT,
@@ -277,53 +275,61 @@ export class PrismaCupRepository implements CupRepository {
     if (contestIds.length === 0) {
       return [];
     }
-    const rows = await this.prisma.contestSquadFinish.findMany({
+    return this.prisma.contestSquadFinish.findMany({
       where: { contestId: { in: [...contestIds] } },
-      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true, createdAt: true },
-    });
-    return rows.map(({ createdAt, ...row }) => ({ ...row, recordedAt: createdAt }));
-  }
-
-  async findStandings(cupIds: readonly string[]): Promise<CupStanding[]> {
-    if (cupIds.length === 0) {
-      return [];
-    }
-    return this.prisma.cupStanding.findMany({
-      where: { cupId: { in: [...cupIds] } },
-      orderBy: [{ cupId: 'asc' }, { position: 'asc' }, { squadId: 'asc' }],
-      select: {
-        cupId: true,
-        squadId: true,
-        position: true,
-        displayPosition: true,
-        points: true,
-        wins: true,
-        podiums: true,
-        contestsCounted: true,
-        trophy: true,
-      },
+      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true },
     });
   }
 
-  async crown(
-    cupId: string,
-    crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-  ): Promise<CupCrownResult> {
+  async crown(cupId: string, crowning: CupCrowningRecord): Promise<CupCrownResult> {
     return this.prisma.$transaction(async (tx): Promise<CupCrownResult> => {
       // The league and the teams its standings name first, by key share, before the cup (#3572):
       // a league's delete holds the league and then its teams, then takes its cups, so a crowning
       // and a delete take turns there (`architecture-rules.md` §5). A league a delete took first is
       // gone with its cup: nothing to crown. A team its standings name that a delete took first
       // (#3592) leaves them out of date: nothing written, and the caller works them out again.
-      const cup = await tx.cup.findUnique({ where: { id: cupId }, select: { leagueId: true } });
+      // With the cup, the four parts of its name as they read now (#3971), which the move copies
+      // onto it so a crowned cup's pages read no Season, sports league or cup definition.
+      const cup = await tx.cup.findUnique({
+        where: { id: cupId },
+        select: {
+          leagueId: true,
+          sportLeagueSeason: { select: { championshipYear: true } },
+          sportLeague: { select: { name: true } },
+          cupDefinition: { select: { nameKind: true, properName: true } },
+        },
+      });
       if (cup === null) return NOT_CROWNED;
       const held = await this.locks.leagueAndTeams(cup.leagueId, crowning.standings.map((standing) => standing.squadId));
       if (!held.league) return NOT_CROWNED;
       if (held.goneSquadIds.length > 0) return { status: 'standingsOutOfDate' };
       // Guarded on OPEN, so of two crownings racing only one writes.
-      const moved = await moveCupStatus(tx, cupId, CROWN, { crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId });
+      const moved = await moveCupStatus(tx, cupId, CROWN, {
+        crownedAt: crowning.crownedAt,
+        crownedPointsProfileId: crowning.pointsProfileId,
+        crownedChampionshipYear: cup.sportLeagueSeason.championshipYear,
+        crownedSportLeagueName: cup.sportLeague.name,
+        crownedNameKind: cup.cupDefinition.nameKind,
+        crownedProperName: cup.cupDefinition.properName,
+      });
       if (!moved) return NOT_CROWNED;
-      await tx.cupStanding.createMany({ data: crowning.standings.map((standing) => ({ ...standing, cupId })) });
+      // The cup's whole record with the move (#3971): one multi-row insert per table, however many
+      // squads and contests, so a crowned cup's pages never go back to its contests.
+      const standings = await tx.cupStanding.createManyAndReturn({ data: crowning.standings.map((standing) => ({ ...standing, cupId })), select: { id: true, squadId: true } });
+      const contests = await tx.cupContest.createManyAndReturn({
+        data: crowning.contests.map(({ finishes: _finishes, ...contest }) => ({ ...contest, cupId })),
+        select: { id: true, contestId: true },
+      });
+      const standingIdOf = new Map(standings.map((row) => [row.squadId, row.id]));
+      const contestRowIdOf = new Map(contests.map((row) => [row.contestId, row.id]));
+      const finishes = crowning.contests.flatMap((contest) => contest.finishes.map(({ squadId, ...finish }) => {
+        const cupStandingId = standingIdOf.get(squadId);
+        const cupContestId = contestRowIdOf.get(contest.contestId);
+        // Every squad placed in a counted contest has a standing (`cupSquads`): a miss is a broken crowning, and nothing is written.
+        if (cupStandingId === undefined || cupContestId === undefined) throw new Error(`Cup ${cupId}'s crowning names squad ${squadId} in contest ${contest.contestId} without a standing or a contest row.`);
+        return { cupId, cupStandingId, cupContestId, ...finish };
+      }));
+      if (finishes.length > 0) await tx.cupStandingContest.createMany({ data: finishes });
       return { status: 'crowned', cup: toCup(await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT })) };
     });
   }
@@ -337,7 +343,7 @@ async function moveCupStatus(
   tx: RepositoryTransactionClient,
   cupId: string,
   move: CupStatusMove,
-  riders: { crownedAt: Date; crownedPointsProfileId: string },
+  riders: Required<Pick<Prisma.CupUncheckedUpdateManyInput, 'crownedAt' | 'crownedPointsProfileId' | 'crownedChampionshipYear' | 'crownedSportLeagueName' | 'crownedNameKind' | 'crownedProperName'>>,
 ): Promise<boolean> {
   const { count } = await tx.cup.updateMany({ where: { id: cupId, status: { in: [...move.from] } }, data: { status: move.to, ...riders } });
   return count === 1;

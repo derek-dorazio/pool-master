@@ -13,11 +13,10 @@
  *   invents a place for a runner the admin did not enter.
  */
 import { GameSideStatus, MatchStatus, assertNever, isInField, type FinishPositionPointsSettings } from '@poolmaster/shared/domain';
-import type { FieldGameResultView } from '@poolmaster/shared/db';
-import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
+import type { FieldGameResultView, ScoringFieldRow } from '@poolmaster/shared/db';
 
 /** A runner's result in its race (#2008): its side result in the race's one FIELD Game, if it has one. */
-export function raceResultOf(row: Pick<SportEventParticipantView, 'fieldResults'>): FieldGameResultView | null {
+export function raceResultOf(row: Pick<ScoringFieldRow, 'fieldResults'>): FieldGameResultView | null {
   return row.fieldResults[0] ?? null;
 }
 
@@ -27,7 +26,7 @@ export function isRaceOfficial(result: Pick<FieldGameResultView, 'gameStatus'> |
 }
 
 /** Whether the race's result is official, read off any runner with a result. */
-export function isRaceResultOfficial(field: readonly SportEventParticipantView[]): boolean {
+export function isRaceResultOfficial(field: readonly ScoringFieldRow[]): boolean {
   return field.some((row) => isRaceOfficial(raceResultOf(row)));
 }
 
@@ -38,7 +37,7 @@ export function pointsForPlace(settings: FinishPositionPointsSettings, finishPos
 
 /** One runner's points in a contest under its settings, or null while unscored. */
 export function scoreRunner(
-  row: SportEventParticipantView,
+  row: ScoringFieldRow,
   settings: FinishPositionPointsSettings,
   raceOfficial: boolean,
 ): number | null {

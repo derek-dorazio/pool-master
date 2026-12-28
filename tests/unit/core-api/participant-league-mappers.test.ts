@@ -13,7 +13,7 @@ import {
   mapSportLeagueParticipantToDto,
 } from '../../../packages/core-api/src/mappers/participants.mapper';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
-import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { golfRound } from '../../support/golf-rounds';
 
 const created = new Date('2026-01-01T00:00:00.000Z');
@@ -57,7 +57,7 @@ describe('field row mappers', () => {
   };
 
   it('gives a bare field row null ranking, odds, seed, valuation, standing and race, and no rounds', () => {
-    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true, holdsSeat: null });
+    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null });
 
     expect(dto).toMatchObject({
       id: 'sep-1',
@@ -75,7 +75,7 @@ describe('field row mappers', () => {
   });
 
   it('says a field row is in the field while it is ACTIVE and out once withdrawn, eliminated or disqualified, with the answer the pick room gives (#3708)', () => {
-    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true, holdsSeat: null }).inField;
+    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null }).inField;
 
     expect((['ACTIVE', 'WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED'] as const).map(inField)).toEqual([true, false, false, false]);
   });
@@ -96,7 +96,6 @@ describe('field row mappers', () => {
         },
         { ...golfRound({ roundNumber: 2, strokes: 33, scoreToPar: -1, thru: 9, status: null }), sportEventRoundId: 'er-2' },
       ],
-      matches: [],
       affiliatedWithSportLeague: false, holdsSeat: null,
     };
 
@@ -136,10 +135,9 @@ describe('field row mappers', () => {
         roundNumber: 1,
         gameStatus: 'COMPLETED',
         gameCompletedAt: null,
-        result: { sportEventRoundMatchSideId: 'side-1', sideNumber: 1, score: null, homeAway: 'NONE', position: 2, startPosition: 5, scoreToPar: null, periodsCompleted: null, status: 'FINISHED', periodScores: [] },
+        result: { sportEventRoundMatchSideId: 'side-1', sideNumber: 1, score: null, position: 2, startPosition: 5, scoreToPar: null, periodsCompleted: null, status: 'FINISHED', periodScores: [] },
         updatedAt: new Date('2026-04-12T20:00:00.000Z'),
       }],
-      matches: [],
       affiliatedWithSportLeague: true, holdsSeat: null,
     });
 
@@ -155,7 +153,6 @@ describe('field row mappers', () => {
       handValues: { tierOverrideId: null, priceOverrideId: null },
       standing: { id: 's-1', sportEventParticipantId: 'sep-1', position: null, displayPosition: null, status: 'ACTIVE', asOf: null, total: null, scoreToPar: null, createdAt: created, updatedAt: updated },
       fieldResults: [],
-      matches: [],
       affiliatedWithSportLeague: true, holdsSeat: null,
     });
 

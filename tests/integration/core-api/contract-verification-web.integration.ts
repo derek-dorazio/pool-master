@@ -15,6 +15,8 @@ import {
   AuthResponseSchema,
   ContestConfigTemplateListResponseSchema,
   ContestFinishedYearsResponseSchema,
+  ContestResultListResponseSchema,
+  FinishedContestListResponseSchema,
   ContestListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
@@ -346,9 +348,10 @@ describe('Contract verification (web)', () => {
         contestEligible: true,
         readinessStatus: 'CONTEST_ELIGIBLE',
         participantCount: 1,
-        // A member's read counts no admin numbers (#1198).
-        adminCounts: null,
       });
+      // The list carries no admin counts for anyone (#1198, #3974).
+      // Read off the raw answer: the schema's parse would drop a field it does not name.
+      expect(res.json<{ events: Array<Record<string, unknown>> }>().events.filter((item) => 'adminCounts' in item)).toEqual([]);
 
       const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({
         where: { id: eventId },
@@ -665,7 +668,7 @@ describe('Contract verification (web)', () => {
     });
     const yearsRes = await getApp().inject({
       method: 'GET',
-      url: `${API_ROUTES.leagues.contests(leagueId)}finished-years`,
+      url: `/api/v1/leagues/${leagueId}/history/contest-years`,
       headers: withoutJsonBodyHeaders(owner.headers),
     });
     expect(yearsRes.statusCode).toBe(200);
@@ -680,13 +683,22 @@ describe('Contract verification (web)', () => {
     expect(ContestListResponseSchema.parse(currentRes.json()).contests.map((contest) => contest.id)).not.toContain(contestId);
     const finishedRes = await getApp().inject({
       method: 'GET',
-      url: `${API_ROUTES.leagues.contests(leagueId)}?finishedYear=${String(championshipYear)}`,
+      url: `/api/v1/leagues/${leagueId}/history/contests?year=${String(championshipYear)}`,
       headers: withoutJsonBodyHeaders(owner.headers),
     });
     expect(finishedRes.statusCode).toBe(200);
-    const finishedParsed = ContestListResponseSchema.safeParse(finishedRes.json());
+    const finishedParsed = ContestResultListResponseSchema.safeParse(finishedRes.json());
     expect(finishedParsed.success).toBe(true);
-    expect(finishedParsed.data?.contests.map((contest) => contest.id)).toEqual([contestId]);
+    expect(finishedParsed.data?.contests.map((contest) => contest.contestId)).toEqual([contestId]);
+    const namedRes = await getApp().inject({
+      method: 'GET',
+      url: `/api/v1/leagues/${leagueId}/history/finished-contests?year=${String(championshipYear)}`,
+      headers: withoutJsonBodyHeaders(owner.headers),
+    });
+    expect(namedRes.statusCode).toBe(200);
+    const namedParsed = FinishedContestListResponseSchema.safeParse(namedRes.json());
+    expect(namedParsed.success).toBe(true);
+    expect(namedParsed.data?.contests.map((contest) => contest.contestId)).toEqual([contestId]);
   });
 
   it('account lifecycle routes match their shared response DTOs', async () => {

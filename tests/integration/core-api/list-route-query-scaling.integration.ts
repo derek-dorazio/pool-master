@@ -5,15 +5,18 @@
  * Each case seeds one fresh league (or event) holding `rows` child rows and reads it through the
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
+import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
 import { randomUUID } from 'crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition, withoutJsonBodyHeaders } from '../helpers';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ContestListResponseSchema,
+  ContestFinishedYearsResponseSchema,
   ContestResultListResponseSchema,
+  FinishedContestListResponseSchema,
   SquadLatestContestsResponseSchema,
   CupListResponseSchema,
   CupSquadPointsResponseSchema,
@@ -27,11 +30,15 @@ import {
   SquadHistoryResponseSchema,
   SquadListResponseSchema,
   SquadYearResponseSchema,
+  type ReleaseEventResponse,
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { expectConstantQueries, expectFixedQueries, expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
 import { competitionFor } from '../../support/competitions';
-import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { crownAndCloseYears } from '../closed-league-years';
+import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
+import { tierSetSlotRoute } from '../../support/event-tier-sets';
+import { standardPricingIn } from '../../support/budget-pricing';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -133,14 +140,16 @@ const LAST_SEEDED_YEAR = new Date().getUTCFullYear() - 1;
  * sports league and a cup of its own. With `recurring` the year's Nth contest is on the same
  * slot definition every year, one that awards a trophy, from a template, so each earns a perpetual trophy. Finishes are written as settlement
  * leaves them. With `squares` each contest is a squares contest, which settlement leaves with no
- * finishes, only its entries.
+ * finishes, only its entries. With `closed` every year's cups are crowned and the year is closed,
+ * so its pages read the saved rows.
  */
-async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, squares = false, teams = 2 }: {
+async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, recurring = false, squares = false, closed = false, teams = 2 }: {
   years: number;
   contestsPerYear: number;
   cupPerContest?: boolean;
   recurring?: boolean;
   squares?: boolean;
+  closed?: boolean;
   teams?: number;
 }) {
   const prisma = getPrisma();
@@ -208,6 +217,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
       }
     }
   }
+  if (closed) await crownAndCloseYears(seeded.league.id, Array.from({ length: years }, (_unused, offset) => LAST_SEEDED_YEAR - offset));
   return seeded;
 }
 
@@ -347,9 +357,27 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
   it("GET an event's field: the same statements for 2 players as for 20 (#1214)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/events/{eventId}/participants',
-      seed: async (golfers) => ({ ...(await seedEventWithField(golfers)), viewer: await createTestUser() }),
+      seed: async (golfers) => ({ ...(await seedEventWithField(golfers)), viewer: await createTestUser({ isRootAdmin: true }) }),
       call: ({ event, viewer }) => get(`/api/v1/events/${event.id}/participants`, viewer),
       rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.length,
+    });
+  });
+
+  it("GET who is on an event's field: the same statements for 2 players as for 20 (#3985)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/field-teams',
+      seed: async (golfers) => ({ ...(await seedEventWithField(golfers)), viewer: await createTestUser() }),
+      call: ({ event, viewer }) => get(`/api/v1/events/${event.id}/field-teams`, viewer),
+      rowsShown: (response) => okBody(response, zEventFieldTeamListResponse).teams.length,
+    });
+  });
+
+  it("GET the teams of an event's matches: the same statements for 2 teams as for 20 (#3985)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/bracket-teams',
+      seed: async (teams) => ({ ...(await seedEventWithField(teams)), viewer: await createTestUser({ isRootAdmin: true }) }),
+      call: ({ event, viewer }) => get(`/api/v1/events/${event.id}/bracket-teams`, viewer),
+      rowsShown: (response) => okBody(response, zEventBracketTeamListResponse).teams.length,
     });
   });
 
@@ -382,6 +410,24 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a league's All years summary of closed years: the same statements for 2 years as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/summary',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/summary`, commissioner),
+      rowsShown: (response) => okBody(response, HistorySummaryResponseSchema).summary.years.filter((year) => year.isOver && year.champions.length > 0 && year.cups.length > 0).length,
+    });
+  });
+
+  it("GET a team's history of closed years: the same statements for 2 years as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/years',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
+      call: ({ league, squads, commissioner }) => get(`/api/v1/leagues/${league.id}/history/squads/${squads[0].id}/years`, commissioner),
+      rowsShown: (response) => okBody(response, SquadHistoryResponseSchema).squadHistory.years.filter((year) => year.isOver && year.championship !== null && year.cups.length > 0).length,
+    });
+  });
+
   it("GET a year's final contests: the same statements for 2 contests as for 20 (#1213)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/contests',
@@ -391,12 +437,21 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a year's final contests with one team's finish on each: the same statements for 2 contests as for 20 (#1570)", async () => {
+  it.each([['an open', false], ['a closed', true]] as const)("GET %s year's finished contests without their winners: the same statements for 2 contests as for 20 (#4066)", async (_name, closed) => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/history/contests',
+      route: 'GET /api/v1/leagues/{id}/history/finished-contests',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, closed }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/finished-contests?year=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, FinishedContestListResponseSchema).contests.filter((contest) => contest.rankedEntryCount > 0).length,
+    });
+  });
+
+  it("GET a team's counted contests of a year: the same statements for 2 contests as for 20 (#1570)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/counted-contests',
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
       call: ({ league, commissioner, squads }) => get(
-        `/api/v1/leagues/${league.id}/history/contests?year=${String(LAST_SEEDED_YEAR)}&finishOf=${expectDefined(squads[0]).id}`,
+        `/api/v1/leagues/${league.id}/history/squads/${expectDefined(squads[0]).id}/counted-contests?year=${String(LAST_SEEDED_YEAR)}`,
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.squadFinish !== null).length,
@@ -434,16 +489,40 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a year's final squares contests marked entered for one team: the same statements for 2 contests as for 20", async () => {
+  it("GET a team's entered contests of a year, squares it takes no place in: the same statements for 2 contests as for 20", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/history/contests',
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/entered-contests',
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, squares: true }),
       call: ({ league, commissioner, squads }) => get(
-        `/api/v1/leagues/${league.id}/history/contests?year=${String(LAST_SEEDED_YEAR)}&finishOf=${expectDefined(squads[0]).id}`,
+        `/api/v1/leagues/${league.id}/history/squads/${expectDefined(squads[0]).id}/entered-contests?year=${String(LAST_SEEDED_YEAR)}`,
         commissioner,
       ),
-      rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests
-        .filter((contest) => contest.squadEntered && contest.squadFinish === null).length,
+      rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.squadFinish === null && contest.rankedEntryCount > 0).length,
+    });
+  });
+
+  it.each([
+    ["a year's final contests", 'contests', 'GET /api/v1/leagues/{id}/history/contests'],
+    ["a team's counted contests of a year", 'counted-contests', 'GET /api/v1/leagues/{id}/history/squads/{squadId}/counted-contests'],
+    ["a team's entered contests of a year", 'entered-contests', 'GET /api/v1/leagues/{id}/history/squads/{squadId}/entered-contests'],
+  ] as const)('GET %s of a closed year: the same statements for 2 contests as for 20 (#3971)', async (_name, list, route) => {
+    await expectConstantQueries({
+      route,
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, closed: true }),
+      call: ({ league, commissioner, squads }) => get(
+        `/api/v1/leagues/${league.id}/history/${list === 'contests' ? list : `squads/${expectDefined(squads[0]).id}/${list}`}?year=${String(LAST_SEEDED_YEAR)}`,
+        commissioner,
+      ),
+      rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.winners.length > 0).length,
+    });
+  });
+
+  it('GET the years a league has finished contests in, each closed: the same statements for 2 years as for 20 (#4066)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/contest-years',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/contest-years`, commissioner),
+      rowsShown: (response) => okBody(response, ContestFinishedYearsResponseSchema).years.length,
     });
   });
 
@@ -462,6 +541,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
       rowsShown: (response) => okBody(response, CupListResponseSchema).cups.reduce((total, cup) => total + cup.contests.length, 0),
+    });
+  });
+
+  it("GET a season's crowned cups: the same statements for 2 cups as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/cups/',
+      seed: (cups) => seedTrophyRoom({ years: 1, contestsPerYear: cups, cupPerContest: true, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, CupListResponseSchema).cups.filter((cup) => cup.crownedAt !== null && cup.contests.length > 0).length,
     });
   });
 
@@ -516,6 +604,18 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it('GET a closed championship year: the same statements for 2 teams as for 20 (#3971)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/championship/{year}',
+      seed: (teams) => seedTrophyRoom({ years: 1, contestsPerYear: 2, teams, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/championship/${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => {
+        const { championship } = okBody(response, ChampionshipResponseSchema);
+        return championship.isOver ? championship.standings.length : 0;
+      },
+    });
+  });
+
   it("GET a league's perpetual trophies: the same statements for 2 trophies as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/trophies',
@@ -554,10 +654,40 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a league's perpetual trophies of closed years: the same statements for 2 years' plates as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/trophies',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, recurring: true, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/trophies`, commissioner),
+      rowsShown: (response) => okBody(response, PerpetualTrophyListResponseSchema).trophies.reduce((total, trophy) => total + trophy.plates.filter((plate) => plate.winners.length > 0).length, 0),
+    });
+  });
+
+  it("GET a team's recurring contests of closed years: the same statements for 2 Seasons' rows as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/recurring-contests',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, recurring: true, closed: true }),
+      call: ({ league, squads, commissioner }) => get(`/api/v1/leagues/${league.id}/history/squads/${squads[0].id}/recurring-contests`, commissioner),
+      rowsShown: (response) => okBody(response, SquadRecurringContestsResponseSchema).sportLeagues
+        .flatMap((sportLeague) => sportLeague.recurringContests.flatMap((recurring) => recurring.seasons.flatMap((season) => season.finishes))).length,
+    });
+  });
+
   it("GET a league's record book: the same statements for 2 years' wins as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/records',
       seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1 }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/records`, commissioner),
+      rowsShown: (response) => expectDefined(
+        okBody(response, RecordListResponseSchema).records.find((record) => record.type === RecordType.MOST_WINS_ALL_TIME),
+      ).best.value,
+    });
+  });
+
+  it("GET a league's record book of closed years: the same statements for 2 years' wins as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/records',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/records`, commissioner),
       rowsShown: (response) => expectDefined(
         okBody(response, RecordListResponseSchema).records.find((record) => record.type === RecordType.MOST_WINS_ALL_TIME),
@@ -574,6 +704,21 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, SquadYearResponseSchema).squadYear.cups.length,
+    });
+  });
+
+  it("GET a team's closed year: the same statements for 2 crowned cups as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}',
+      seed: (cups) => seedTrophyRoom({ years: 1, contestsPerYear: cups, cupPerContest: true, closed: true }),
+      call: ({ league, squads, commissioner }) => get(
+        `/api/v1/leagues/${league.id}/history/squads/${expectDefined(squads[0]).id}?year=${String(LAST_SEEDED_YEAR)}`,
+        commissioner,
+      ),
+      rowsShown: (response) => {
+        const { squadYear } = okBody(response, SquadYearResponseSchema);
+        return squadYear.isOver ? squadYear.cups.length : 0;
+      },
     });
   });
 });
@@ -593,6 +738,29 @@ describe('write routes with a query ceiling cost the same statements for 2 rows 
       }),
       rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.ranking !== null).length,
       perRowWrite: { table: 'sport_event_participants', perRow: 1, waitsOn: '#1308' },
+    });
+  });
+
+  it('POST a release of a draft event with its tiers and prices: the same statements for a field of 2 as of 20', async () => {
+    await expectSameStatementCount({
+      route: 'POST /api/v1/events/{eventId}/release',
+      seed: async (golfers) => {
+        const { event, field } = await seedEventWithField(golfers, { status: SportEventStatus.DRAFT, onPgaTour: true });
+        const rootAdmin = await createTestUser({ isRootAdmin: true });
+        // A rank gives the field the order its prices are worked out in.
+        await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { ranking: index + 1 } })));
+        await seedTiers(event.id, field, 2);
+        const priced = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(getPrisma(), event.id, 'prices/auto-assign'), headers: rootAdmin.headers, payload: await standardPricingIn(getPrisma()) });
+        return { event, rootAdmin, pricedGolfers: okBody(priced, SportEventParticipantListResponseSchema).participants.length };
+      },
+      call: async ({ event, rootAdmin, pricedGolfers }) => ({
+        released: await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/release`, headers: withoutJsonBodyHeaders(rootAdmin.headers) }),
+        pricedGolfers,
+      }),
+      rowsShown: ({ released, pricedGolfers }) => {
+        expect([released.statusCode, released.json<ReleaseEventResponse>().consequence.eventBecomes]).toEqual([200, SportEventStatus.SCHEDULED]);
+        return pricedGolfers;
+      },
     });
   });
 });

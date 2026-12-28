@@ -69,6 +69,12 @@ Required implications:
 - OpenAPI generation must be treated as part of the build contract, not optional documentation.
 - Frontend application code must consume the generated SDK/types instead of recreating API contracts locally.
 - If the generated client is wrong, fix the backend route schema or DTO first. Do not patch around it in app code.
+- **A list answers with what the list shows; detail is asked for by id.** A list, board or grid
+  answer carries the fields its rows display. Detail a viewer opens (one game's score, one
+  entry's picks, one row's history) is its own route that takes that one thing's id and is
+  called on the click or hover, never sent ahead for every row. A field no screen shows is not
+  in the answer. The return types hold the depth of a read (§5 *One function per question*);
+  the contract holds this.
 
 ### OpenAPI Rules
 
@@ -397,7 +403,9 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
 - **Season slot → Season competition → Season phase** is
   `SeasonCompetitionStatusService.refreshOfEvents` (#2158), the one writer of both: a competition
   takes `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and
-  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. Both
+  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. A
+  derivation only asks for it: the unit of work runs it once, as its closing step (§5 *What shares
+  a transaction*, #4068), so a unit that moved slots reads both as they stood before it. Both
   move either way, as their slots do. A COMPLETED competition's champion is its FINAL slot's
   winner as the feed states it (`seasonChampionOf`); a derivation refreshes the competitions whose
   FINAL the event plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL
@@ -770,8 +778,43 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `core-api/src/mappers` | One projection per object: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
 | `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and imports neither the Prisma client nor an adapter (the dependency-direction block in `eslint.config.js`). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
-| The composition root (`core-api/src/composition/`: `adapters.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once, in `buildAdapters`, whose result `Adapters` names each one by its port; `buildAdapters` hands each adapter the client without raw statements (`RepositoryClient`, `core/repository-client.ts`) and builds the lock code (`RowLocks`, `DueRowClaims`) with the full client, handing it to the adapters that take a lock or claim due rows (`service-rules.md` §5 *Prisma and Persistence*); building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, adapters, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
+| The composition root (`core-api/src/composition/`: `adapters.ts`, `owners.ts`, `model-owners.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once: in its owner's builder in `owners.ts` where its data has one (*One owner loads each kind of data* below), otherwise in `buildAdapters`, whose result `Adapters` names each one by its port; `buildAdapters` hands each adapter the client without raw statements (`RepositoryClient`, `core/repository-client.ts`) and builds the lock code (`RowLocks`, `DueRowClaims`) with the full client, handing it to the adapters that take a lock or claim due rows (`service-rules.md` §5 *Prisma and Persistence*); building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, adapters, owners, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
+
+**One owner loads each kind of data (#3975).** Every Prisma model has exactly one owner, named in
+the `ModelOwners` type (`composition/model-owners.ts`): a table keyed by `Prisma.ModelName`, so a new model
+does not compile until it is given one, and there is no shared or catch-all owner. An owner's
+adapters are built in one place, its builder in `composition/owners.ts`, which is handed
+`ClientFor<owner>`: the repository client with that owner's model delegates and no other, so a
+query on another owner's table in one of its adapters does not compile. The builder returns only
+named readers and writers, and they are all anything else can hold: a service of any module, the
+owning module's own included, is given a reader or writer (usually a `Pick` of it) and never an
+adapter, its client or a port wider than its question. A reader is the port itself where each of
+its methods already answers one question with a type shaped for it; a reader class is written only
+where the answer is computed from rows or joins reads, never to forward a call. A read that needs
+another owner's facts asks that owner by id and joins the answers in a service or reader class
+(`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
+the providers each one's poll size); a return type carries another owner's ids, never its rows. A
+`where` filter on another owner's column is fine. **An adapter writes only its owner's tables: it
+names another owner's row by id, and never creates, connects, updates or deletes it through a
+relation.** `ClientFor` holds that too: in the data of every write of an owned model, a relation
+field that leads to another owner's model is `never`, at any depth, so the nested write does not
+compile; a foreign key id and a nested write of the owner's own rows do. Where two owners' rows
+must be written together, the service calls both owners' writers in one unit of work; if that is
+awkward for rows always written as one thing, the owner table is wrong and is what changes. Two
+ways of reading another owner's table from an owned model are not held by the compiler, so review
+holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select`, `include` or
+`_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write
+that must change another owner's table in the same unit of work is handed that owner's named writer
+by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
+abilities away; the root makes it with the one cast of the hold (`clientFor` in
+`composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
+after it, so two owners cannot need each other. The move is per kind of data: each ticket takes its
+ports' keys off the flat `Adapters` type, whose remaining keys are the work left, and there is no
+list of exceptions. Until that type is empty the block is one-sided for a moved table: its owner's
+adapters cannot reach out and nobody else can hold its port, but an adapter still built on the whole
+`RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the
+events owner's `weekPolls` and `weekPollWriter`) is the built example.
 
 ### Traps in the service layers
 
@@ -821,6 +864,23 @@ situation silently depends on the code of all the others.
   A private query builder that several named repository methods call, each passing its own
   fixed shape, is that helper and is fine; copying the `where` into each method instead is the
   other failure (`domain-model-conventions-rules.md` §17 *One computation per fact*).
+- **A closed year and an open year are two questions.** History, trophies, records and a
+  crowned cup are read by functions that touch only the rows the year close and the crowning
+  wrote; the year in play is read by others, from the in-season rows. Neither falls back to the
+  other, and no function serves both through a parameter
+  (`domain-model-concepts.md` §1 *A closed year is read from its own record*).
+- **A read loads what its question needs, and no more.** A repository method, a reader method
+  and a route are each named for one question and select only the rows and columns that answer
+  it. A read that many callers share because it "has everything" is the failure: each caller
+  pays for all of it, and none can tell from the name what it is for. When two callers need
+  different depths of the same thing (its shape, its schedule, its results), they are
+  different questions with different names and different return types, so a caller cannot
+  read what it did not ask for. An event's matches are the worked case (#3964):
+  `SportEventRoundMatchStructure`, `SportEventRoundMatchSchedule` and
+  `SportEventRoundMatchResults` are three types, a score helper takes only the last, and only
+  a read of one event's results, or of the Games a row names, answers with it.
+  How each read states its purpose and its `Don't use for:` line is *Every data call says what
+  it is for*, below.
 - **No mode parameters.** A boolean, an optional field or a union that switches which rows, rules
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a
@@ -944,6 +1004,68 @@ shapes in one method. The game case kept a filter only the event case needed, so
 synced nothing for any game league. Neither case had its own test. It is now two methods,
 `findNotifiedEventsByProviderId` and `findNotifiedEventsOfGames`, each with its two cases tested.
 
+### Every data call says what it is for
+
+A data call is anything that hands data to another piece of code: a repository port method, a
+reader or service function another module calls, a route, and a model or column of the schema. The 12-26 count that prompted this: one game read that "had
+everything" grew to 80 callers, about 50 of which never read the scores it loaded. Each caller
+picked the read that was nearest, nothing on the read said what it was for, and no review asked.
+
+- **Purpose, on the thing itself.** Each says in one or two sentences the question it answers or
+  the fact it holds, and who it is for: a port method, reader or service function in its doc
+  comment, a route in its OpenAPI description, a model or column in its schema `///`
+  (`domain-model-conventions-rules.md` §9 *Every model and field says where its facts come
+  from*). "Finds matches by event" restates the name and is not a purpose; "Each event's Games
+  with kickoff, lock and status, for a rule over game times" is.
+- **`Don't use for:`, wherever two calls could be confused.** A call with a near neighbour (the
+  same rows at another depth, the same fact at another moment, a list and its by-id detail)
+  carries a line starting `Don't use for:` that names the wrong use and the call to use instead:
+  `Don't use for: scores. Use the game results reader's eventResults.` The neighbour carries the
+  line pointing back. A route's description and a model's `///` carry it the same way.
+- **Pick the call by its purpose, never by what it happens to return.** A caller whose need is
+  not the call's stated purpose does not use it, even when the data is in there. It uses the
+  call that is for its need, or the owner of the data adds a named one. Nobody widens a call's
+  purpose, or adds a relation, joined table or row list to its `select` or return type, to
+  serve a second caller. Adding a column of the same row is fine.
+- **Reuse is for the same question only.** "Call the owner", "one computation per fact" and
+  "name the route and service method it reuses" mean: one place answers each question. They
+  never mean: use the read that already exists because it holds the data. A second question
+  about the same rows is a new named call by the same owner, sharing a private helper where the
+  bodies overlap. "No new repository question is needed" is a reason only when the question is
+  the same one. The same holds inside the owning module and for a service's own loaders: an
+  owner's one `read`, or a `loadContext` behind several actions, is a catch-all like any other,
+  and a mode parameter on it is refused as on a repository method (*One function per
+  question*).
+- **A caller uses everything the call returns.** Every relation, every joined table and every
+  list of rows a call loads is read by the caller that asked. A caller that reads part of an
+  answer has asked the wrong question: it gets a narrower named call. Columns of a row the
+  caller does read are not counted, in one row or in each row of a list: it is the same row and
+  the same read. An unread relation, joined table or row list always is counted.
+- **Two things always fail the second question**, whatever else is true of the call:
+  1. **It loads rows it does not need.** The caller uses a call that returns a list, a whole
+     season or a whole event, then picks out one row or filters the list in code. It has to
+     call one that asks the database for exactly those rows. Example: `ContestRepository.findByLeague`
+     for every contest of a league, then `.find(...)` for the one to show, where
+     `ContestRepository.findWithDrawById` asks for that one; or
+     `SportLeagueSeasonRepository.findForSync` for all of a league's Seasons, then `.find((season) => season.id === id)`. Regrouping the answer of a read that
+     was asked by exactly the ids needed (one batched read for several events, grouped back per
+     event) is not this.
+  2. **It loads levels it does not read.** The call joins down to child records the caller
+     never uses. It has to call one that stops at the lowest level the caller reads. Example:
+     `SportEventRoundMatchRepository.findBySportEvent`, which loads each match with its sides, Games, side results and
+     period scores, to read a kickoff or count the games; or an event read with its rounds,
+     games and scores to show the event's name and start date, where a read that stops at the
+     event is the right one.
+
+  Unused columns on a row the caller does need are fine.
+- **The catch-all goes.** A multi-purpose function, read or route that named ones replace is
+  deleted in the PR that moves its last caller, never left beside them. Until then its doc
+  comment says it is being retired and names the replacement for each use, and it gains no
+  caller.
+
+Review holds this for every data call a diff adds or changes, and a "no" to either question
+blocks the merge (`review-triggers.md` §11 *Reviewing data access*, item 1).
+
 ### What shares a transaction
 
 **Every write request and every job is one unit of work** (#3005): its writes commit together
@@ -1033,6 +1155,18 @@ when it answers and roll back together when it throws, so no failure leaves half
   and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept
   records stay, by their own promise). With no unit open it throws: a write route or job always
   has one.
+- **The unit's one closing step refreshes Season competition and phase status** (#4068). Those rows
+  are the last locks, so a refresh run where a derivation ends would refuse every lock of the steps
+  after it. What moves a slot reports its competition (`refreshStatusesAtClose`), and the unit runs
+  one refresh over every report once its work returns, inside the transaction and before the
+  commit: each competition once, in id order, then the phases that move. Its writes commit with the
+  unit's and its failure rolls them back. A step undone by a savepoint takes its reports with it.
+  Until the unit closes, a competition's and a phase's status read as they stood before it, and
+  there is no way to refresh early: code that needs the new status does its work in the closing
+  refresh. The step is for the work that takes the unit's final locks and nothing else. It is not a
+  place for follow-up work before a commit (§4 *Follow-up work is a domain event handler*), and a
+  second use of it goes to an architecture review first (`workflow-rules.md` §2 *Architecture review
+  before a cross-cutting change*).
 - **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
   an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
@@ -1077,8 +1211,8 @@ when it answers and roll back together when it throws, so no failure leaves half
   competitions' rows (`RowLocks.seasonCompetitions`, id order, `FOR NO KEY UPDATE`) before it reads
   their slots, and the phases of the competitions that moved (`RowLocks.seasonPhases`) before it
   reads their competitions, so two units finishing slots of one competition, or competitions of
-  one phase, take turns and the second reads the first's move. The status refresh is the last step
-  of its unit that locks, and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
+  one phase, take turns and the second reads the first's move. The unit of work runs that refresh as
+  its closing step (above), and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
   delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
   the league membership writers (#3503), so a unit that seats an owner or ends a membership takes

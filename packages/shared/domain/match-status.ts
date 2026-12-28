@@ -1,5 +1,5 @@
 import { MatchStatus, PredictionVoidReason } from '@poolmaster/contract';
-import type { SportEventRoundMatch } from './sport-catalog-types';
+import type { SportEventRoundMatchSchedule } from './sport-catalog-types';
 import type { PredictionVoid } from './types';
 import { statusMoveTo, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
@@ -89,9 +89,11 @@ export function isRoundOfMatchesCalledOff(statuses: readonly MatchStatus[]): boo
  * event's scoring family has no called-off round, or a head-to-head round played in series, whose
  * call-off is not supported yet (#3796); a head-to-head round with no Games; a round whose match
  * sends its winner on; a game of it played or under way; the round already
- * called off; or the call-off its standing correction's removal writes.
+ * called off; the call-off its standing correction's removal writes; or an event whose championship
+ * year takes no change any more (#4017).
  */
 export const ROUND_CALL_OFF_REFUSALS = [
+  'CHAMPIONSHIP_YEAR_CLOSED',
   'ROUND_CALL_OFF_NOT_SUPPORTED',
   'ROUND_HOLDS_NO_GAMES',
   'MATCH_IN_BRACKET',
@@ -106,7 +108,7 @@ export type RoundCallOffRefusalCode = (typeof ROUND_CALL_OFF_REFUSALS)[number];
  * postponed it (only on its POSTPONED, never on silence), or moved it to another slot, its every
  * Game played elsewhere now. A bracket's postponed game is still played, so a bracket voids nothing.
  */
-export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatch, 'status' | 'games'>): PredictionVoidReason | null {
+export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatchSchedule, 'status' | 'games'>): PredictionVoidReason | null {
   if (match.status === MatchStatus.POSTPONED) return PredictionVoidReason.GAME_POSTPONED;
   if (match.games.length > 0 && match.games.every((game) => game.movedToGameId !== null)) return PredictionVoidReason.GAME_MOVED;
   return null;

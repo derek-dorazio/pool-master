@@ -11,9 +11,11 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
  * before applying any, and orderings follow each port's documented contract.
  */
 
+import { inMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
+import type { EventGames, SlotGameCounts } from '@poolmaster/shared/db';
 import type {
   CoveredProviderEvent,
   SportLeagueParticipantProviderMappingRepository,
@@ -26,6 +28,7 @@ import type {
   FieldSideResult,
   SportEventParticipantRepository,
   SportEventSlotParticipantValuationRepository,
+  ScoringFieldRow,
   SportEventParticipantView,
   GameSideScoreWrite,
   MatchSideTeam,
@@ -54,11 +57,13 @@ import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
+import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
+import { matchSpread, openingRoundNumber } from '@poolmaster/shared/domain';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -67,7 +72,7 @@ import type {
   SportLeagueParticipantProviderMapping,
   SportConfig,
   SportEvent,
-  SportEventRoundMatch,
+  SportEventRoundMatchResults,
   SportEventRoundMatchGame,
   SportEventParticipant,
   SportEventParticipantStanding,
@@ -89,6 +94,7 @@ import type {
   ProviderPlace,
 } from '@poolmaster/shared/domain';
 import { sportRowKeys } from './sport-rows';
+import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -101,6 +107,7 @@ function roundSlotOf({ id, slotDefinitionId, name, slotKind, weekNumber, seriesG
 function copyGame(game: SportEventRoundMatchGame): SportEventRoundMatchGame {
   return {
     ...game,
+    sides: [...game.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({ ...side })),
     sideResults: [...game.sideResults]
       .sort((left, right) => left.sideNumber - right.sideNumber)
       .map((result) => ({
@@ -113,7 +120,7 @@ function copyGame(game: SportEventRoundMatchGame): SportEventRoundMatchGame {
 }
 
 /** A match read back: a copy, with its sides and its Games in order. */
-function copyMatch(match: SportEventRoundMatch): SportEventRoundMatch {
+function copyMatch(match: SportEventRoundMatchResults): SportEventRoundMatchResults {
   return {
     ...match,
     sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({ ...side })),
@@ -122,17 +129,20 @@ function copyMatch(match: SportEventRoundMatch): SportEventRoundMatch {
 }
 
 /** A Game with each side's score written, where it played when given, and its shoot-out or none (as the Prisma adapter's writeSideScores). */
-function withSideScores(match: SportEventRoundMatch, game: SportEventRoundMatchGame, scores: readonly (GameSideScoreWrite & { homeAway?: HomeAway })[]): SportEventRoundMatchGame {
+function withSideScores(match: SportEventRoundMatchResults, game: SportEventRoundMatchGame, scores: readonly (GameSideScoreWrite & { homeAway?: HomeAway })[]): SportEventRoundMatchGame {
   const results = [...game.sideResults];
+  let sides = game.sides;
   for (const { sideNumber, score, shootoutScore, homeAway } of scores) {
+    // Where the side plays is the Game's side row's: kept when the write leaves it out, NONE for a side first written here.
+    sides = [...sides.filter((each) => each.sideNumber !== sideNumber), { sideNumber, homeAway: homeAway ?? sides.find((each) => each.sideNumber === sideNumber)?.homeAway ?? HomeAway.NONE }]
+      .sort((left, right) => left.sideNumber - right.sideNumber);
     const side = match.sides.find((each) => each.sideNumber === sideNumber);
     if (!side) throw new Error('unknown side');
     const index = results.findIndex((result) => result.sideNumber === sideNumber);
-    const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, homeAway: HomeAway.NONE, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
+    const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
     const written = {
       ...stored,
       score,
-      homeAway: homeAway ?? stored.homeAway,
       periodScores: [
         ...stored.periodScores.filter((period) => period.kind !== PeriodKind.SHOOTOUT),
         ...(shootoutScore === null ? [] : [{ kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: shootoutScore }]),
@@ -141,7 +151,7 @@ function withSideScores(match: SportEventRoundMatch, game: SportEventRoundMatchG
     if (index === -1) results.push(written);
     else results[index] = written;
   }
-  return { ...game, sideResults: results };
+  return { ...game, sides, sideResults: results };
 }
 
 /** The profiles every in-memory sport league names (#1844); `platformTierProfileRepo` and `platformPricingProfileRepo` serve them. */
@@ -170,7 +180,7 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
 
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
 export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
-  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findTiebreakerGameIds: async () => [] } },
 };
 
 /**
@@ -201,6 +211,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
         return row;
   };
   const entries = new AdminOverrideEntries({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     overrides: {
       open,
       openMany: async (many) => { for (const entry of many) await open(entry); },
@@ -537,7 +548,7 @@ export class InMemorySportEvents {
    */
   fieldSideRows: Array<FieldSideResult & { sportEventId: string; sportEventRoundId: string; gameCompletedAt: Date | null }> = [];
   /** Each match with its sides and its Games (#2007, #2046). */
-  matchRows: SportEventRoundMatch[] = [];
+  matchRows: SportEventRoundMatchResults[] = [];
   /** Every match's Games (#2007): read from `matchRows`, where they are kept. */
   get gameRows(): SportEventRoundMatchGame[] {
     return this.matchRows.flatMap((match) => match.games);
@@ -815,6 +826,15 @@ export class InMemorySportEvents {
       setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
       ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
       findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
+      findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
+      countNamingTierProfiles: unexercised('SportLeagueRepository.countNamingTierProfiles'),
+      countNamingPricingProfiles: unexercised('SportLeagueRepository.countNamingPricingProfiles'),
+      countNamingScoringProfiles: unexercised('SportLeagueRepository.countNamingScoringProfiles'),
+      countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
+      countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
+      findAddresses: unexercised('SportLeagueRepository.findAddresses'),
+      findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
+      findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
     };
   }
 
@@ -848,6 +868,8 @@ export class InMemorySportEvents {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
+      findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
+      addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
@@ -874,10 +896,20 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => this.events.find((row) => row.id === id) ?? null,
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
+      findPickTiming: unexercised('SportEventRepository.findPickTiming'),
       findLinks: unexercised('SportEventRepository.findLinks'),
+      findIdsOfSportLeague: unexercised('SportEventRepository.findIdsOfSportLeague'),
+      findIdsNamedByEventsProvider: unexercised('SportEventRepository.findIdsNamedByEventsProvider'),
+      findReadBy: unexercised('SportEventRepository.findReadBy'),
+      addMissingProviderIds: unexercised('SportEventRepository.addMissingProviderIds'),
+      findSlotsNotOver: unexercised('SportEventRepository.findSlotsNotOver'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
+      findIdsAtProviderId: async (providerCode, sportLeagueId, externalId) => this.events
+        .filter((row) => row.sportLeagueId === sportLeagueId && this.externalIdAt(row.id, providerCode) === externalId)
+        .sort((left, right) => left.startDate.getTime() - right.startDate.getTime() || left.id.localeCompare(right.id))
+        .map((row) => ({ id: row.id, status: row.status })),
       findByProviderRefs: async (providerCode, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerCode) ?? '')),
       deleteProviderRefs: async (providerCode, sportEventIds) => {
         this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row
@@ -905,8 +937,7 @@ export class InMemorySportEvents {
       findReleasedOfferableBySport: async (sport) => this.events.filter((row) => row.sport === sport && OFFERABLE_SPORT_EVENT_STATUSES.includes(row.status)
         && row.status !== SportEventStatus.DRAFT && !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
         .sort(byStartThenName),
-      findBySportLeague: async (sportLeagueId, statuses) => this.events.filter((row) => row.sportLeagueId === sportLeagueId
-        && (statuses === undefined || statuses.includes(row.status))).sort(byStartThenName),
+      findPlayerSetDue: unexercised('SportEventRepository.findPlayerSetDue'),
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
@@ -971,25 +1002,25 @@ export class InMemorySportEvents {
         this.events = this.events.filter((row) => row.id !== id);
       },
       countParticipants: async (ids) => count(ids, (id) => this.field.filter((row) => row.sportEventId === id).length),
-      countUntieredActiveParticipants: async (slots: readonly ValuedSlot[]) => new Map(slots.map((slot) => [slot.id, this.field.filter((row) => (
+      countUntieredActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && (valuation.sportEventSlotTierId || valuation.tierAssignedSource))
-      )).length])),
-      countUnpricedActiveParticipants: async (slots: readonly ValuedSlot[]) => new Map(slots.map((slot) => [slot.id, this.field.filter((row) => (
+      )).length,
+      countUnpricedActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && valuation.price !== null)
-      )).length])),
+      )).length,
       // The fake keeps team (FIELD) sets only, as its tier reads do.
       countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
-      findEmptyTierNumbers: async (ids) => new Map(ids.map((id) => [id, this.tierRows
+      findEmptyTierNumbers: async (id) => this.tierRows
         .filter((tier) => tier.sportEventSlotId === id && !this.valuationRows.some((valuation) => (
           valuation.sportEventSlotTierId === tier.id
           && this.field.some((row) => row.id === valuation.sportEventParticipantId && row.status === SportEventParticipantStatus.ACTIVE)
         )))
         .sort((left, right) => left.tierNumber - right.tierNumber)
-        .map((tier) => tier.tierNumber)])),
+        .map((tier) => tier.tierNumber),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       // As the adapter: in the one play order, each slot placed in its phase's one competition.
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])].sort((left, right) => compareInPlayOrder(this.playPlaceOf(left), this.playPlaceOf(right)))])),
@@ -1082,6 +1113,8 @@ export class InMemorySportEvents {
       findBySportEvent: async (sportEventId) => this.roundRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber),
+      findByNumber: async (sportEventId, roundNumber) => this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === roundNumber) ?? null,
+      findIdByNumber: async (sportEventId, roundNumber) => this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === roundNumber)?.id ?? null,
       findBySportEvents: async (sportEventIds) => this.roundRows
         .filter((row) => sportEventIds.includes(row.sportEventId))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
@@ -1146,6 +1179,9 @@ export class InMemorySportEvents {
       .sort((left, right) => (left.seedNumber ?? Infinity) - (right.seedNumber ?? Infinity) || compareText(nameOf(left.participantId), nameOf(right.participantId)));
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
+      findSportEventIdOf: unexercised('SportEventParticipantRepository.findSportEventIdOf'),
+      findCheapestOpenRows: unexercised('SportEventParticipantRepository.findCheapestOpenRows'),
+      findDrawRows: unexercised('SportEventParticipantRepository.findDrawRows'),
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
       findRowLinks: unexercised('SportEventParticipantRepository.findRowLinks'),
       writePlayerRows: unexercised('SportEventParticipantRepository.writePlayerRows'),
@@ -1155,19 +1191,49 @@ export class InMemorySportEvents {
       writeFedField: unexercised('SportEventParticipantRepository.writeFedField'),
       findBySportEvent: async (sportEventId) => bySeed(sportEventId),
       // The store holds team and golfer rows only, never a player row (#2025).
+      findOnField: async (sportEventId, sportEventParticipantId) => bySeed(sportEventId).find((row) => row.id === sportEventParticipantId) ?? null,
+      findFieldRowStatus: async (sportEventId, sportEventParticipantId) => bySeed(sportEventId).find((row) => row.id === sportEventParticipantId)?.status ?? null,
       findPlayersBySportEvent: async () => [],
       findPlayersBySportEvents: async () => [],
       findPlayerFieldForEvent: async () => [],
       findBySportEvents: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
       findSeatedTeams: async (sportEventId) => this.seatedTeamsOf(sportEventId),
-      findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
+      findScoringPlayers: async () => [],
+      findFieldForEvent: async ({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId)),
+      findSlotField: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
+      findScoringFields: async (events) => events.flatMap(({ sportEventId }) => bySeed(sportEventId).map((row): ScoringFieldRow => {
+        const { entry: { id, participantId, status, seedNumber }, participant, standing, fieldResults, holdsSeat } = this.fieldRow(row, '');
+        return {
+          entry: { id, sportEventId, participantId, status, seedNumber },
+          participant: { id: participant.id, name: participant.name },
+          standing: standing && { position: standing.position, status: standing.status, scoreToPar: standing.scoreToPar, asOf: standing.asOf },
+          fieldResults,
+          holdsSeat,
+        };
+      })),
+      findRoundProgress: async ({ sportEventId }) => bySeed(sportEventId).map((row) => {
+        const { entry: { id, status }, standing, fieldResults } = this.fieldRow(row, '');
+        return { entry: { id, status }, standing: standing && { status: standing.status }, fieldResults };
+      }),
+      findBracketTeams: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)
+        .map(({ id, participantId, status, seedNumber }) => ({ id, sportEventId, participantId, status, seedNumber, name: nameOf(participantId) }))),
+      findFieldTeams: async (sportEventId) => {
+        if (!this.events.some((event) => event.id === sportEventId)) return null;
+        return bySeed(sportEventId)
+          .map((row) => {
+            const { entry: { id }, participant } = this.fieldRow(row, '');
+            return { id, participant: { id: participant.id, name: participant.name, shortName: participant.shortName } };
+          })
+          .sort((left, right) => compareText(left.participant.name, right.participant.name));
+      },
       findFieldsForEvents: async (events) => events.flatMap(({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId))),
       findFieldRow: async ({ sportEventId, sportLeagueId }, sportEventParticipantId) => {
         const entry = this.field.find((row) => row.id === sportEventParticipantId && row.sportEventId === sportEventId);
         return entry ? this.fieldRow(entry, sportLeagueId) : null;
       },
       countDistinctParticipants: unexercised('SportEventParticipantRepository.countDistinctParticipants'),
+      findPickSheetRows: unexercised('SportEventParticipantRepository.findPickSheetRows'),
       createMany: async (sportEventId, rows: readonly SportEventParticipantCreate[], jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { participantId } of rows) this.addToField(sportEventId, participantId);
@@ -1207,6 +1273,7 @@ export class InMemorySportEvents {
     return {
       findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : []])),
       findBySlot: async (slotId) => findBySlots([slotId]),
+      findByKeys: async (slotId, _setKind, tierKeys) => (await findBySlots([slotId])).filter((tier) => tierKeys.includes(tier.tierKey)),
       findBySlots,
       createMany: async (tiers) => {
         for (const tier of tiers) this.tierRows.push(stamp({ id: this.id('tier'), ...tier }));
@@ -1231,6 +1298,7 @@ export class InMemorySportEvents {
         this.tierRows = this.tierRows.filter((row) => !removed.has(row.id));
       },
       // The fake keeps team (FIELD) sets only.
+      countSlotsNamingTierProfile: unexercised('SportEventSlotTierRepository.countSlotsNamingTierProfile'),
       countValuations: async (sportEventSlotIds, setKinds) => this.tierRows
         .filter((row) => setKinds.includes(TierSetKind.FIELD) && sportEventSlotIds.includes(row.sportEventSlotId))
         .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id && this.field.some((row) => row.id === valuation.sportEventParticipantId && isInField(row))).length }))
@@ -1260,10 +1328,10 @@ export class InMemorySportEvents {
   }
 
   /** The pricing profile each sport league names, by league id. */
-  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'> {
+  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'> {
     return {
       findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformPricingProfiles, sportLeagueId, 'platformPricingProfileId'),
-      findById: async (id) => this.platformPricingProfiles.find((row) => row.id === id) ?? null,
+      exists: async (id) => this.platformPricingProfiles.some((row) => row.id === id),
     };
   }
 
@@ -1337,6 +1405,20 @@ export class InMemorySportEvents {
     return {
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
+      findLastPlaces: async (tierIds, exceptRowIds) => {
+        const last = new Map<string, number>();
+        for (const { sportEventSlotTierId, sportEventParticipantId, tierOrderIndex } of this.valuationRows) {
+          if (sportEventSlotTierId === null || tierOrderIndex === null || !tierIds.includes(sportEventSlotTierId) || exceptRowIds.includes(sportEventParticipantId)) continue;
+          last.set(sportEventSlotTierId, Math.max(last.get(sportEventSlotTierId) ?? tierOrderIndex, tierOrderIndex));
+        }
+        return last;
+      },
+      findOfRows: async (slotId, _setKind, rowIds) => this.valuationRows
+        .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
+        .map((row) => ({ id: row.id, sportEventParticipantId: row.sportEventParticipantId, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),
+      findIdsOfRows: async (slotId, _setKind, rowIds) => new Map(this.valuationRows
+        .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
+        .map((row) => [row.sportEventParticipantId, row.id])),
       findSeasonPoolSets: async () => {
         throw new Error('in-memory sport events do not model Season teams');
       },
@@ -1351,6 +1433,7 @@ export class InMemorySportEvents {
         }
         this.slotPricings.set(slot.id, { ...pricing });
       },
+      countSlotsNamingPricingProfile: unexercised('SportEventSlotParticipantValuationRepository.countSlotsNamingPricingProfile'),
       findTierKeysAndPrices: async (valuationIds) => this.valuationRows
         .filter((row) => valuationIds.includes(row.id))
         .map((row) => ({ id: row.id, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),
@@ -1384,22 +1467,18 @@ export class InMemorySportEvents {
           gameStatus: row.gameStatus,
           gameCompletedAt: row.gameCompletedAt,
           result: {
-            sportEventRoundMatchSideId: `field-side-${entry.id}-${row.roundNumber}`, sideNumber: 1, score: row.score, homeAway: HomeAway.NONE,
+            sportEventRoundMatchSideId: `field-side-${entry.id}-${row.roundNumber}`, sideNumber: 1, score: row.score,
             position: row.position, startPosition: row.startPosition, scoreToPar: row.scoreToPar, periodsCompleted: row.periodsCompleted, status: row.status, periodScores: [],
           },
           updatedAt: row.updatedAt,
         })),
-      matches: this.matchRows
-        .filter((match) => match.sides.some((side) => side.sportEventParticipantId === entry.id))
-        .sort(compareMatchPlaces)
-        .map(copyMatch),
       affiliatedWithSportLeague: this.participants.some((row) => row.id === entry.participantId && row.sportLeagueId === sportLeagueId),
       holdsSeat: this.seatedTeamsOf(entry.sportEventId)?.has(entry.participantId) ?? null,
     };
   }
 
   /** The match a Game is on, and the Game. */
-  private requireGame(id: string): { match: SportEventRoundMatch; game: SportEventRoundMatchGame } {
+  private requireGame(id: string): { match: SportEventRoundMatchResults; game: SportEventRoundMatchGame } {
     for (const match of this.matchRows) {
       const game = match.games.find((each) => each.id === id);
       if (game) return { match, game };
@@ -1408,7 +1487,7 @@ export class InMemorySportEvents {
   }
 
   /** Replaces one Game of its match. */
-  private putGame(match: SportEventRoundMatch, game: SportEventRoundMatchGame): void {
+  private putGame(match: SportEventRoundMatchResults, game: SportEventRoundMatchGame): void {
     match.games = [...match.games.filter((each) => each.id !== game.id), game].sort((left, right) => left.gameNumber - right.gameNumber);
   }
 
@@ -1420,7 +1499,22 @@ export class InMemorySportEvents {
     return {
       // In memory a Provider is named by its code alone, which stands for its id.
       // In memory a side result has no id of its own: nothing here hangs an override on one.
-      findSideResultIds: unexercised('SportEventRoundMatchGameRepository.findSideResultIds'),
+      findSideResultId: unexercised('SportEventRoundMatchGameRepository.findSideResultId'),
+      findNamedAtProviderLeague: unexercised('SportEventRoundMatchGameRepository.findNamedAtProviderLeague'),
+      findIdsOfSportLeague: unexercised('SportEventRoundMatchGameRepository.findIdsOfSportLeague'),
+      addMissingProviderIds: unexercised('SportEventRoundMatchGameRepository.addMissingProviderIds'),
+      // As the Prisma adapter answers them (#4035): the event's Games' ids at the provider, and the asked ids a Game of another event of its league holds.
+      findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
+        const games = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
+        return this.gameMappings.filter((mapping) => mapping.providerCode === providerCode && games.has(mapping.sportEventRoundMatchGameId))
+          .map((mapping) => ({ gameId: mapping.sportEventRoundMatchGameId, externalId: mapping.externalId }))
+          .sort((left, right) => left.gameId.localeCompare(right.gameId));
+      },
+      findProviderIdsHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
+        const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
+        const elsewhere = new Set(this.gameRows.filter((game) => game.sportEventId !== sportEventId && leagueOf(game.sportEventId) === leagueOf(sportEventId)).map((game) => game.id));
+        return [...new Set(externalIds)].filter((id) => this.gameMappings.some((mapping) => mapping.providerCode === providerCode && mapping.externalId === id && elsewhere.has(mapping.sportEventRoundMatchGameId))).sort();
+      },
       findBySportEvent: async (sportEventId, providerCode) => this.gameRows
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
@@ -1443,7 +1537,7 @@ export class InMemorySportEvents {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
-          this.putGame(match, stamp({ ...game, locksAt: game.scheduledDate ?? (game.gameNumber === 1 ? match.scheduledDate : null), status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sideResults: [] }));
+          this.putGame(match, stamp({ ...game, locksAt: game.scheduledDate ?? (game.gameNumber === 1 ? match.scheduledDate : null), status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sides: [], sideResults: [] }));
         }
         const ids = new Set(maps.map((each) => each.externalId));
         const games = new Set(maps.map((each) => each.sportEventRoundMatchGameId));
@@ -1483,7 +1577,7 @@ export class InMemorySportEvents {
       },
       recordEventNotification: async (sportEventIds, receivedAt) => {
         // The Games in play, as `gameInPlayWhere` picks them.
-        const inPlay = (game: SportEventRoundMatchGame, match: SportEventRoundMatch) => {
+        const inPlay = (game: SportEventRoundMatchGame, match: SportEventRoundMatchResults) => {
           if (game.status === MatchStatus.IN_PROGRESS) return true;
           const kickoff = gameKickoffWithPrecisionOf(game, match);
           const event = this.events.find((row) => row.id === game.sportEventId);
@@ -1497,6 +1591,16 @@ export class InMemorySportEvents {
     };
   }
 
+  /** The event games reader over this store (#3964), as the composition root builds it over the database. */
+  eventGames(): EventGamesReader {
+    return new EventGamesReader({ matches: this.matchRepo(), games: this.gameRepo() });
+  }
+
+  /** Every stored match, whole: what the reads by shape, schedule and result are cut from. */
+  wholeMatches(): Promise<SportEventRoundMatchResults[]> {
+    return this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]);
+  }
+
   matchRepo(): SportEventRoundMatchRepository {
     const findBySportEvents = async (sportEventIds: readonly string[]) => this.matchRows
       .filter((row) => sportEventIds.includes(row.sportEventId))
@@ -1508,7 +1612,7 @@ export class InMemorySportEvents {
       return row;
     };
     // As the Prisma adapter does: a side given a new team takes its time (or the time of the write); the same team keeps it.
-    const setTeams = (row: SportEventRoundMatch, teams: ReadonlyArray<MatchSideTeam & { teamSetAt?: Date | null }>) => {
+    const setTeams = (row: SportEventRoundMatchResults, teams: ReadonlyArray<MatchSideTeam & { teamSetAt?: Date | null }>) => {
       row.sides = row.sides.map((side) => {
         const team = teams.find((each) => each.sideNumber === side.sideNumber);
         if (team === undefined || team.sportEventParticipantId === side.sportEventParticipantId) return side;
@@ -1544,7 +1648,8 @@ export class InMemorySportEvents {
               games: [stamp({
                 id: `${match.id}-g1`, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: `event-slot-${String(match.roundNumber)}`, gameNumber: 1,
                 scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, locksAt: match.scheduledDate, isNeutralSite, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null,
-                sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, homeAway: side.homeAway, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
+                sides: sides.map((side) => ({ sideNumber: side.sideNumber, homeAway: side.homeAway })),
+                sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
               })],
             });
           });
@@ -1554,7 +1659,9 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
+      ...inMemoryMatchReads(() => this.wholeMatches()),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
+      countWeekGamesBySportEvents: async (sportEventIds) => countWeekGames(await findBySportEvents(sportEventIds), sportEventIds),
       findStructuresBySportEvents: async (sportEventIds) => {
         const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);
         // Every match's sides seat their slot's teams, a FIELD round's too (the store keeps those as
@@ -1592,17 +1699,14 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      edit: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
+      edit: async (id, { spread, gameOneHomeAway = [], kickoff }, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
-        Object.assign(row, patch);
         if (kickoff !== undefined) Object.assign(row, kickoff.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
-        setTeams(row, sides);
         if (spread !== undefined) row.sides = row.sides.map((side) => (side.sideNumber === 1 ? { ...side, spread } : side));
-        row.games = row.games.map((game) => ({ ...game, isNeutralSite: isNeutralSite ?? game.isNeutralSite }));
         row.games = row.games.map((game) => (game.gameNumber !== 1 ? game : {
           ...game,
-          sideResults: game.sideResults.map((result) => ({ ...result, homeAway: gameOneHomeAway.find((each) => each.sideNumber === result.sideNumber)?.homeAway ?? result.homeAway })),
+          sides: game.sides.map((side) => ({ ...side, homeAway: gameOneHomeAway.find((each) => each.sideNumber === side.sideNumber)?.homeAway ?? side.homeAway })),
         }));
       },
       applyResults: async ({ results, sideFills, standings, jobs }) => {
@@ -1640,12 +1744,13 @@ export class InMemorySportEvents {
           const side = row.sides.find((each) => each.sideNumber === sideNumber);
           if (!side) throw new Error('unknown side');
           const index = results.findIndex((each) => each.sideNumber === sideNumber);
-          const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, homeAway: HomeAway.NONE, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
+          const stored = index === -1 ? { sportEventRoundMatchSideId: side.id, sideNumber, score: null, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] } : results[index];
           const written = { ...stored, periodScores: [...stored.periodScores.filter((period) => period.kind === PeriodKind.SHOOTOUT), ...periodScores.map((period) => ({ ...period }))] };
           if (index === -1) results.push(written);
           else results[index] = written;
         }
-        this.putGame(row, { ...game, sideResults: results });
+        // A side first written here plays NONE, as the side result row's column defaults.
+        this.putGame(row, { ...game, sides: results.map(({ sideNumber }) => ({ sideNumber, homeAway: homeAwayOf(game, sideNumber) })), sideResults: results });
       },
     };
   }
@@ -1653,13 +1758,17 @@ export class InMemorySportEvents {
   /** The FIELD Game port (#2008): a race's or a golf round's side results, and the event's standings. */
   fieldGameRepo(): FieldGameRepository {
     const entryIdsOf = (sportEventId: string) => new Set(this.field.filter((row) => row.sportEventId === sportEventId).map((row) => row.id));
+    const roundGames = () => this.roundRows
+      .filter((round) => this.fieldMatchStatusByRound.has(round.id))
+      .map((round) => ({ seasonSlotId: round.slot.seasonSlotId, game: { sportEventId: round.sportEventId, roundNumber: round.roundNumber, gameId: `field-game-${round.id}`, status: this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED } }))
+      .sort((left, right) => left.game.roundNumber - right.game.roundNumber || left.game.gameId.localeCompare(right.game.gameId));
     return {
       findResults: async (sportEventId) => this.fieldSideRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber || left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
         .map(({ sportEventId: _event, sportEventRoundId: _round, ...row }) => ({ ...row })),
-      findResultsOfGames: async (gameIds) => this.fieldSideRows
-        .filter((row) => gameIds.includes(row.gameId))
+      findSideResults: async (sides) => this.fieldSideRows
+        .filter((row) => sides.some((side) => side.gameId === row.gameId && side.sideNumber === row.sideNumber))
         .map(({ sportEventId: _event, sportEventRoundId: _round, ...row }) => ({ ...row })),
       findStandings: async (sportEventId) => {
         const entryIds = entryIdsOf(sportEventId);
@@ -1679,10 +1788,10 @@ export class InMemorySportEvents {
         .filter((round) => sportEventIds.includes(round.sportEventId))
         .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: ((status) => status !== undefined && isRoundCalledOff(status))(this.fieldMatchStatusByRound.get(round.id)) }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
-      findRoundGames: async (sportEventIds) => this.roundRows
-        .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.has(round.id))
-        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, gameId: `field-game-${round.id}`, status: this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED, seasonSlotId: round.slot.seasonSlotId }))
-        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
+      findRoundGame: async (sportEventId, roundNumber) => roundGames().find(({ game }) => game.sportEventId === sportEventId && game.roundNumber === roundNumber)?.game ?? null,
+      findRoundGameById: async (sportEventId, gameId) => roundGames().find(({ game }) => game.sportEventId === sportEventId && game.gameId === gameId)?.game ?? null,
+      findRoundGamesByIds: async (gameIds) => roundGames().flatMap(({ game }) => (gameIds.includes(game.gameId) ? [game] : [])),
+      findRoundGamesInSlots: async (gameIds) => roundGames().flatMap(({ game, seasonSlotId }) => (gameIds.includes(game.gameId) ? [{ ...game, seasonSlotId }] : [])),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);
         if ([...games.flatMap((game) => game.sides), ...standings].some((write) => !entryIds.has(write.sportEventParticipantId))) {
@@ -1754,4 +1863,25 @@ export function slotDatesOver(seasons: Pick<SportLeagueSeasonRepository, 'record
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
     now: () => new Date(),
   });
+}
+
+/**
+ * Each event's games as the adapter's `countWeekGamesBySportEvents` counts them in the database
+ * (#3956), counted here over matches in memory: head-to-head games not cancelled, by slot
+ * definition, those with no spread on either side, and the opening round's with a side still to be
+ * decided. The match-structures integration test holds the adapter to the same answer.
+ */
+export function countWeekGames(matches: readonly SportEventRoundMatchResults[], sportEventIds: readonly string[]): Map<string, EventGames> {
+  const played = matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+  return new Map(sportEventIds.map((sportEventId) => {
+    const games = played.filter((match) => match.sportEventId === sportEventId);
+    const openingRound = openingRoundNumber(games);
+    const bySlotDefinition = new Map<string, SlotGameCounts>();
+    for (const match of games) {
+      const counts = bySlotDefinition.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
+      bySlotDefinition.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
+    }
+    const undecidedOpeningRound = games.filter((match) => match.roundNumber === openingRound && match.sides.some((side) => side.sportEventParticipantId === null)).length;
+    return [sportEventId, { bySlotDefinition, undecidedOpeningRound }] as const;
+  }));
 }

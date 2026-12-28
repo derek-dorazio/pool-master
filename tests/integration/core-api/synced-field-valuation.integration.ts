@@ -2,13 +2,12 @@ import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, createTestUser, integrationParticipantService, integrationEventDerivations, integrationPlayerFieldRows } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, createTestUser, integrationParticipantService, integrationEventDerivations, integrationPlayerFieldRows, integrationOwners } from '../helpers';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { seedEventWithField } from '../list-route-seeds';
@@ -74,7 +73,7 @@ async function withFindings() {
   const followUps = valuationService(new ProviderSyncFindingService({
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
-    repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+    repository: integrationOwners().ingestion.providerSyncFindings,
     offers: integrationOverrideOffers(getAppPrisma()),
     queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
     providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
@@ -150,7 +149,7 @@ describe('Synced field valuation (#1822)', () => {
     // A tier held by hand where the calculation places it anyway.
     const held = await getPrisma().adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: row.id }, select: { id: true } });
     const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const handTier = async () => (await otherTask.listCachedEventParticipants(event.id)).find((each) => each.entry.id === row.sportEventParticipantId)?.handValues.tierOverrideId;
+    const handTier = async () => (await otherTask.adminField(event.id)).find((each) => each.entry.id === row.sportEventParticipantId)?.handValues.tierOverrideId;
 
     expect(await handTier()).toBe(held.id);
     await service.value(ref.sportEventId);

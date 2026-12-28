@@ -121,7 +121,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
   });
 
   // 6 since #3894: the row's value entries read the event (its seeds locked or not) and its seats (taken from them or not), and its overrides of every fact in the one read the status's took.
-  it('reads a row\'s moves and value entries in 6 statements whatever the number of moves offered, whether a move needs a note one of them', async () => {
+  it('reads a row\'s moves and value entries in 7 statements whatever the number of moves offered, whether a move needs a note one of them', async () => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
@@ -137,7 +137,8 @@ describe('a root admin is told what a field row\'s status move will do before ma
         expect(moves.every((each) => each.boardsShowingIt.contests === 1)).toBe(true);
         return moves.length;
       },
-      statements: 6,
+      // One is whether the event's championship year still takes a change (#4017).
+      statements: 7,
     });
   });
 });

@@ -467,7 +467,8 @@ Season is read by itself, with no slate of that Season, so nothing else of it is
 judged for findings. The next run names the next week while a window is still short. An ended week
 the feed lists no game in (a week after the regular season ends, a break) was not played: its slot
 is cancelled (`SlotStatusService.cancelUnplayedWeek`, CANCELLED is "not played: set from the feed"),
-so the window names the week before it next instead of this one forever. Only a slot no event plays
+so the window names the week before it next instead of this one forever. The cancel
+comes after the import, which may still put an event on the slot from the slate. Only a slot no event plays
 and no contest covers is cancelled so; a covered slot's play is a root admin's call. Such an event
 offers nothing: no template covers it, and its slot's games are over, so the automatic release and
 the still-in-draft notice (both read slots still to start) never reach it.
@@ -521,7 +522,7 @@ only on the games of the poll's ranked teams. The events sync stores each week's
 (`WeekPollSync`, in the Season's unit of work): every run asks the provider (`getWeekPolls`, an
 optional read: BALLDONTLIE's `/ncaaf/v1/rankings` by season and week, or a loaded EVENTS
 document's `weekPolls`) for each scheduled week slot that has its event, its games placed and no
-poll stored yet. A poll is stored once, whole, by the one writer (`PollRankWriter`), keeping ranks
+poll stored yet. A poll is stored once, whole, by the one writer (`WeekPollWriter`, built by the events owner), keeping ranks
 1 to the poll size, and never changed; its earliest row's time is when the week's slate was set.
 While a team in it maps no participant the whole poll is held, an `UNMAPPED_PARTICIPANT` WARNING
 with reason `WEEK_POLL_WAITING` names the team, and the first run after the team is mapped writes
@@ -817,7 +818,9 @@ games are already written.
 
 In each field load's unit of work, after the field, `ProviderGameSlateService.syncGames`
 (`events/provider-game-slate.ts`) turns the provider's games into the event's matches. A game is matched to a stored match by its
-two teams. Nothing loads while a team is missing from the field. A load a domain rule refuses (a
+two teams. The run reads the event's stored games once, as their schedule and never a score
+(`EventGamesReader.gameSchedules`, #4035), and again only after a step that wrote them. Nothing
+loads while a team is missing from the field. A load a domain rule refuses (a
 `SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
 load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
@@ -1209,7 +1212,7 @@ posted start, so the same check watches the starts themselves, under the same ru
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
 - `FEED_RESULT_NOT_APPLIED` (#3798, #3833, WARNING): a fed result the scores write did not take,
-  that differs from the stored one. Two subjects:
+  that differs from the stored one. Three cases:
   - **A match's final refused** (#3833), one per match, keyed by
     `provider_sync_findings.sport_event_round_match_id` (its CHECK allows the column on this kind
     and requires it on `SERIES_GAMES_DO_NOT_FIT`): the head-to-head writer's batch
@@ -1237,6 +1240,13 @@ posted start, so the same check watches the starts themselves, under the same ru
     resolves it in the entry's unit, since past the window the feed may never send the batch again.
     A later refused batch that agrees with the stored result also resolves it, and one that still
     differs raises it again; a root admin may waive it. No action.
+  - **A batch of a championship year that is over** (#4017), one per event, no match: the year is
+    closing or settled, so the publisher writes nothing whatever the event's window says, and
+    raises it by the same count with `reason` CHAMPIONSHIP_YEAR_CLOSED. It offers Waive alone:
+    nothing can apply the result, and a waived one stays waived when the feed sends it again.
+    Only results raise it. Every other row a sync leaves for the closed year (a box score, a field
+    row, a new game, a Season's team, event or roster player) is a `YEAR_CLOSED` row of the run
+    and raises nothing.
 - `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
   `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
   not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none

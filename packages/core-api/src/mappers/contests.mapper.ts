@@ -7,7 +7,6 @@ import type {
   ContestCoveredSlotDto,
   ContestSportEventDto,
   ContestResponse,
-  ContestFinishedYearsResponse,
   ContestListResponse,
   ContestEntryDto,
   ContestEntryParticipantDetailDto,
@@ -29,7 +28,7 @@ import type { EventWeekName,
   ContestType,
   LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
-import type { ContestEntryTotals } from '@poolmaster/shared/db';
+import type { ContestEntryTotals, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
@@ -47,7 +46,6 @@ import {
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
-import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
@@ -60,8 +58,8 @@ interface ContestRow {
   name: string;
   status: ContestStatus;
   contestType: ContestType;
-  sport?: Contest['sport'] | null;
-  sportUrlSegment?: string | null;
+  sport: Contest['sport'];
+  sportUrlSegment: string;
   endsAt?: Date | null;
   drawnAt?: Date | null;
   createdAt: Date;
@@ -261,8 +259,8 @@ export function toContestDto(
     coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(contest, slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
     currentSlotId: opts.currentSlotId,
     ...(opts.openPickSlotId === undefined ? {} : { openPickSlotId: opts.openPickSlotId }),
-    sport: contest.sport ?? null,
-    sportUrlSegment: contest.sportUrlSegment ?? null,
+    sport: contest.sport,
+    sportUrlSegment: contest.sportUrlSegment,
     entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
     enteredSquadCount: opts.detail?.totals.enteredSquadCount,
     allEntryCount,
@@ -347,11 +345,6 @@ export function toContestListResponse(
       times: counts.times.get(c.id) ?? null,
     })),
   };
-}
-
-/** The years a league has finished contests in, newest first. */
-export function toContestFinishedYearsResponse(years: readonly number[]): ContestFinishedYearsResponse {
-  return { years: [...years] };
 }
 
 /** An entry, with its lineup (its picked participants and spends) when the viewer may see it (`null` hides it). */

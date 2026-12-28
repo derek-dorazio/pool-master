@@ -8,6 +8,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { gameReadersOver, inMemoryMatchReads, type InMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import type {
@@ -25,22 +26,23 @@ import {
   MatchStatus,
   ParticipantStatus,
   PeriodUnit,
+  PickOutcome,
   type BackgroundJobRequest,
   type ContestEntryRoundMatchPrediction,
   type SportLeagueParticipant,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventParticipant, SportEventParticipantStatus, SeasonSlotStatus, CONTEST_ENTRY_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { weekRoundSlot, withSlotTiebreakers } from './round-slots';
 import { legacyMatch } from './match-sides';
 import { expectDefined } from './expect-defined';
-import type { EventFieldReads } from '../../packages/core-api/src/modules/events/sport-event-participant-service';
+import type { LeaderboardFieldReads } from '../../packages/core-api/src/modules/events/event-field-reader';
 import { fieldReads } from './field-reads';
 import type { InMemoryContestWorld } from './in-memory-contest-world';
 
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 
 export class InMemoryGamePicks {
-  readonly matches = new Map<string, SportEventRoundMatch>();
+  readonly matches = new Map<string, SportEventRoundMatchResults>();
   readonly field = new Map<string, SportEventParticipant>();
   readonly participants = new Map<string, SportLeagueParticipant>();
   readonly predictions = new Map<string, ContestEntryRoundMatchPrediction>();
@@ -50,7 +52,9 @@ export class InMemoryGamePicks {
   readonly writtenJobs: BackgroundJobRequest[] = [];
   private sequence = 0;
 
-  constructor(private readonly world: InMemoryContestWorld) {}
+  constructor(private readonly world: InMemoryContestWorld) {
+    world.gamePredictions = this.predictions;
+  }
 
   /**
    * A team in the event's field. `id` names the field row; by default it is numbered. `participantId`
@@ -90,7 +94,7 @@ export class InMemoryGamePicks {
     kickoff: Date | null,
     status: MatchStatus = MatchStatus.SCHEDULED,
     teams?: { home: string; away: string },
-  ): SportEventRoundMatch {
+  ): SportEventRoundMatchResults {
     const home = this.addTeam(sportEventId, `Home ${matchNumber}`, { participantId: teams?.home });
     const away = this.addTeam(sportEventId, `Away ${matchNumber}`, { participantId: teams?.away });
     // A football week's game, played in four quarters (#2047), in its event's Season slot (#2016),
@@ -122,7 +126,7 @@ export class InMemoryGamePicks {
   }
 
   /** Stores games as they are, replacing any with the same id: a bracket, or its results. */
-  putMatches(matches: readonly SportEventRoundMatch[]): void {
+  putMatches(matches: readonly SportEventRoundMatchResults[]): void {
     for (const match of matches) {
       this.matches.set(match.id, match);
       // A game's slot is a Season slot of its event, so a contest added on the event covers it.
@@ -137,7 +141,7 @@ export class InMemoryGamePicks {
   }
 
   /** The earliest Game 1 lock among the slot's stored games and `match`, or null while none has one. */
-  private earliestLockOf(seasonSlotId: string, match: SportEventRoundMatch): Date | null {
+  private earliestLockOf(seasonSlotId: string, match: SportEventRoundMatchResults): Date | null {
     const locks = [...this.matches.values(), match]
       .filter((each) => each.slot.seasonSlotId === seasonSlotId)
       .flatMap((each) => each.games.flatMap((game) => (game.gameNumber === 1 && game.locksAt !== null ? [game.locksAt.getTime()] : [])));
@@ -148,7 +152,7 @@ export class InMemoryGamePicks {
    * Stores a bracket and a field row for every team it names, the row id being the team's id and
    * its seed taken from `seedOf`.
    */
-  addBracket(matches: readonly SportEventRoundMatch[], seedOf: ReadonlyMap<string, number | null>): void {
+  addBracket(matches: readonly SportEventRoundMatchResults[], seedOf: ReadonlyMap<string, number | null>): void {
     this.putMatches(matches);
     for (const match of matches) {
       for (const team of matchParticipantIds(match)) {
@@ -158,17 +162,23 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> {
+  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> & InMemoryMatchReads {
     // Read as the stored rows are once each slot's rule has run (#2048).
     const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
       .filter((match) => sportEventIds.includes(match.sportEventId))
       .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right)));
     return {
       findByGameId: async (gameId) => [...this.matches.values()].find((match) => match.games.some((game) => game.id === gameId)) ?? null,
+      ...inMemoryMatchReads(async () => findBySportEvents([...new Set([...this.matches.values()].map((match) => match.sportEventId))])),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
       findMovedToSlots: async (ids) => movedToSlotsOf([...this.matches.values()], ids),
     };
+  }
+
+  /** The readers ContestService, the pick sheet, settlement and the reminders ask about these games, over `matchRepo`. */
+  gameReaders() {
+    return gameReadersOver(this.matchRepo());
   }
 
   fieldRepo(): Pick<SportEventParticipantRepository, 'findByIds' | 'findBySportEvent' | 'countDistinctParticipants'> {
@@ -186,8 +196,8 @@ export class InMemoryGamePicks {
    * The event's field as the field service publishes it: only the rows, their teams and their
    * seeds matter here. Nothing is kept, so the shared read is the current one too.
    */
-  fieldService(): EventFieldReads {
-    const listEventParticipants = async (sportEventId: string) => [...this.field.values()]
+  fieldService(): LeaderboardFieldReads {
+    const field = async (sportEventId: string) => [...this.field.values()]
       .filter((row) => row.sportEventId === sportEventId)
       .map((row) => ({
         entry: row,
@@ -197,10 +207,9 @@ export class InMemoryGamePicks {
         standing: null,
         rounds: [],
         fieldResults: [],
-        matches: [],
         affiliatedWithSportLeague: true, holdsSeat: null,
       }));
-    return fieldReads(listEventParticipants);
+    return fieldReads(field);
   }
 
   participantRepo(): Pick<SportLeagueParticipantRepository, 'findByIds'> {
@@ -212,7 +221,7 @@ export class InMemoryGamePicks {
   }
 
   /** The pick's game's round and number: picks read in game order, round first, as the Prisma adapter orders them. */
-  private matchOf(row: ContestEntryRoundMatchPrediction): SportEventRoundMatch {
+  private matchOf(row: ContestEntryRoundMatchPrediction): SportEventRoundMatchResults {
     return expectDefined(this.matches.get(row.sportEventRoundMatchId));
   }
 
@@ -220,15 +229,15 @@ export class InMemoryGamePicks {
   predictionRepo(): ContestEntryRoundMatchPredictionRepository {
     const key = (entryId: string, matchId: string) => `${entryId}:${matchId}`;
     // As the adapter orders them: by entry, then by round and game number, whatever the game's event.
-    const seasonPredictions = (contestEntryIds: readonly string[], sportEventIds: readonly string[]) => [...this.predictions.values()]
-      .filter((row) => contestEntryIds.includes(row.contestEntryId)
-        && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
+    const predictionsOn = (contestEntryIds: readonly string[], counts: (match: SportEventRoundMatchResults) => boolean) => [...this.predictions.values()]
+      .filter((row) => contestEntryIds.includes(row.contestEntryId) && counts(this.matchOf(row)))
       .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId) || compareMatchPlaces(this.matchOf(left), this.matchOf(right)))
       .map((row): ContestEntrySeasonPrediction => {
-        const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
+        const { sportEventId, slot: { seasonSlotId } } = this.matchOf(row);
         // Mirrors the adapter: a seat pick names no field row, so no participant (10h.2f.2).
-        return { ...row, sportEventId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
+        return { ...row, sportEventId, seasonSlotId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
       });
+    const seasonPredictions = (contestEntryIds: readonly string[], sportEventIds: readonly string[]) => predictionsOn(contestEntryIds, (match) => sportEventIds.includes(match.sportEventId));
     return {
       findByEntryAndEvent: async (contestEntryId, sportEventId) => [...this.predictions.values()]
         .filter((row) => row.contestEntryId === contestEntryId && this.inEvent(row, sportEventId))
@@ -238,7 +247,22 @@ export class InMemoryGamePicks {
         .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId)
           || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
+      findInSeasonSlots: async (contestEntryIds, seasonSlotIds) => predictionsOn(contestEntryIds, (match) => seasonSlotIds.includes(match.slot.seasonSlotId)),
+      // Mirrors the adapter: the picks saved as wrong of every entry of the contests, whatever the week.
+      findMissedInSettledSlots: async (contestIds) => {
+        const contestOf = new Map([...this.world.entries.values()].filter((entry) => contestIds.includes(entry.contestId)).map((entry) => [entry.id, entry.contestId]));
+        return predictionsOn([...contestOf.keys()], () => true).flatMap(({ settled, participantId, contestEntryId, seasonSlotId }) => (
+          settled?.result !== PickOutcome.BUSTED || participantId === null ? [] : [{ contestId: expectDefined(contestOf.get(contestEntryId)), contestEntryId, seasonSlotId, participantId }]));
+      },
       hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
+      // Mirrors the adapter: every pick of the contest's entries on the games is written, one not named cleared.
+      saveSettled: async ({ contestId, sportEventRoundMatchIds, picks }) => {
+        const settledOf = new Map(picks.map((pick) => [pick.predictionId, pick.settled]));
+        for (const [rowKey, row] of this.predictions) {
+          if (!sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || this.world.entries.get(row.contestEntryId)?.contestId !== contestId) continue;
+          this.predictions.set(rowKey, { ...row, settled: settledOf.get(row.id) ?? null });
+        }
+      },
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
@@ -293,6 +317,7 @@ export class InMemoryGamePicks {
             ...save,
             pickedAt: when,
             void: null,
+            settled: existing?.settled ?? null,
             createdAt: existing?.createdAt ?? when,
             updatedAt: when,
           });

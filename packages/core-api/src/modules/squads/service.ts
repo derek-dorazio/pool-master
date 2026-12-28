@@ -2,17 +2,18 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryStandingRepository,
+  LeagueChampionshipYearRepository,
   LeagueMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Squad } from '@poolmaster/shared/domain';
+import type { Squad, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import {
+  isActiveSquadMembership,
+  isActiveMembership,
   isActiveSquad,
-  LeagueMembershipStatus,
-  SquadMembershipStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
@@ -56,6 +57,8 @@ export interface SquadServiceDeps {
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
   standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
+  /** The squad's saved history, which keeps it from being deleted (#4017). */
+  closedYears: Pick<LeagueChampionshipYearRepository, 'countSavedHistoryOfSquad'>;
   squadOwnerInvitations: SquadOwnerInvitationRepository;
   logger?: FastifyBaseLogger;
 }
@@ -67,6 +70,7 @@ export class SquadService {
   private readonly leagueMembershipRepo: LeagueMembershipRepository;
   private readonly users: UserRepository;
   private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
+  private readonly closedYears: SquadServiceDeps['closedYears'];
   private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -78,10 +82,16 @@ export class SquadService {
     this.leagueMembershipRepo = deps.leagueMemberships;
     this.users = deps.users;
     this.standings = deps.standings;
+    this.closedYears = deps.closedYears;
     this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
 
+  /**
+   * Every squad of a league, active or not, each with its owners, for the Teams page and Manage
+   * teams.
+   * Don't use for: a page about one squad. Use `getSquad`.
+   */
   async listSquads(leagueId: string, userId: string): Promise<SquadDto[]> {
     this.logger?.debug({
       action: 'squad.list.enter',
@@ -96,6 +106,10 @@ export class SquadService {
     return result;
   }
 
+  /**
+   * One squad with its owners, for that team's page. 404 when it is not in the league.
+   * Don't use for: a league's squads together. Use `listSquads`.
+   */
   async getSquad(leagueId: string, squadId: string, userId: string): Promise<SquadDto> {
     this.logger?.debug({
       action: 'squad.get.enter',
@@ -109,6 +123,10 @@ export class SquadService {
     return squad;
   }
 
+  /**
+   * Gives a league member with no team a new one that they own, under the name they chose or a
+   * default built from their own name. All or nothing.
+   */
   async createSquad(leagueId: string, userId: string, input: CreateSquadInput): Promise<SquadDto> {
     this.logger?.debug({
       action: 'squad.create.enter',
@@ -161,6 +179,7 @@ export class SquadService {
     return squadDto;
   }
 
+  /** Changes a team's name or icon, for one of its owners, a commissioner or a root admin. */
   async updateSquad(
     leagueId: string,
     squadId: string,
@@ -265,6 +284,10 @@ export class SquadService {
     return squadDto;
   }
 
+  /**
+   * Takes a co-owner off a team and ends their league membership with it; they can be invited
+   * again. Refused for the team's only owner, whose team is inactivated instead.
+   */
   async removeOwner(
     leagueId: string,
     squadId: string,
@@ -278,7 +301,7 @@ export class SquadService {
     }, 'Removing squad owner');
     await this.requireLeagueScopedSquad(leagueId, squadId);
     const membership = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
-    if (!membership || membership.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(membership)) {
       this.logger?.warn({
         action: 'squad.removeOwner.notFound',
         data: { leagueId, squadId, actorUserId, targetUserId },
@@ -286,9 +309,7 @@ export class SquadService {
       throw new SquadNotFoundError(`Active squad membership not found for user ${targetUserId}`);
     }
 
-    const activeMemberships = (await this.squadMembershipRepo.findBySquad(squadId)).filter(
-      (item) => item.status === SquadMembershipStatus.ACTIVE,
-    );
+    const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
     if (activeMemberships.length <= 1) {
       this.logger?.warn({
         action: 'squad.removeOwner.requiresMultipleOwners',
@@ -345,6 +366,12 @@ export class SquadService {
     return membershipDto;
   }
 
+  /**
+   * Permanently deletes a team and its entries, for a root admin. Refused while the team is active,
+   * or when it placed in a finished contest or a closed championship year or crowned cup names it,
+   * which past standings need. Being inactive says nothing about history: a team goes inactive when
+   * its last owner leaves, whatever it played.
+   */
   async deleteInactiveSquad(
     leagueId: string,
     squadId: string,
@@ -370,13 +397,15 @@ export class SquadService {
     // them in, so a delete racing a draw waits for it instead of deadlocking (#646).
     await this.squadRepo.lockEnteredContests(squadId);
     // A place in a finished contest is a cup's and a championship year's input (#841): the team
-    // that earned it stays, inactive, so no past standing loses a finisher.
+    // that earned it stays, inactive, so no past standing loses a finisher. So does a team any
+    // closed year or crowned cup names, one that only entered a contest there included (#4017).
     const finishedPlaces = await this.standings.countFinishedPlacesOfSquad(squadId);
-    if (finishedPlaces > 0) {
+    const savedHistory = await this.closedYears.countSavedHistoryOfSquad(squadId);
+    if (finishedPlaces > 0 || savedHistory > 0) {
       this.logger?.warn({
         action: 'squad.delete.hasResults',
-        data: { leagueId, squadId, userId, finishedPlaces },
-      }, 'Rejected squad delete because the team has places in finished contests');
+        data: { leagueId, squadId, userId, finishedPlaces, savedHistory },
+      }, 'Rejected squad delete because the team has results or saved history');
       throw new SquadOperationError(
         `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
         'SQUAD_DELETE_HAS_RESULTS',
@@ -443,7 +472,7 @@ export class SquadService {
 
   private async requireActiveLeagueMembership(memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>, leagueId: string, userId: string) {
     const membership = await memberships.findByLeagueAndUser(leagueId, userId);
-    if (!membership || membership.status !== LeagueMembershipStatus.ACTIVE) {
+    if (!isActiveMembership(membership)) {
       this.logger?.warn({
         action: 'squad.requireLeagueMembership.missing',
         data: {
@@ -467,7 +496,7 @@ export class SquadService {
    */
   private async ensureUserCanJoinLeagueSquad(leagueId: string, userId: string): Promise<void> {
     const existing = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, userId);
-    if (existing && existing.status === SquadMembershipStatus.ACTIVE) {
+    if (isActiveSquadMembership(existing)) {
       this.logger?.warn({
         action: 'squad.ensureJoinable.activeConflict',
         data: { leagueId, userId, squadId: existing.squadId },

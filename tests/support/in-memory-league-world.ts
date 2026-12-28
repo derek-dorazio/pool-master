@@ -11,7 +11,7 @@
  *     `findByLeague` earliest joiner first
  *   - `memberships.findByLeagueAndUser` → any status (unique on league + user)
  *   - `leagues.findByUser` → leagues where the user holds an ACTIVE membership
- *   - `squads.findByLeague` → active squads unless `includeInactive`
+ *   - `squads.findAllOfLeague` → every squad, inactive ones too; `squads.findActiveOfLeague` → active ones only
  *   - `squadMemberships.findBySquad(s)` → ACTIVE rows
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
@@ -55,6 +55,7 @@ import {
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
+  isActiveAccount,
   SquadMembershipStatus,
   SquadStatus,
   SquadOwnerInvitationStatus,
@@ -184,7 +185,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const userRepo: UserRepository = {
     findById: async (id) => users.get(id),
-    findByIds: unexercised('UserRepository.findByIds'),
+    findByIds: async (ids) => users.where((row) => ids.includes(row.id)),
     findByEmail: async (email) => one(users.where((row) => row.email === email)),
     findActiveRootAdmins: unexercised('UserRepository.findActiveRootAdmins'),
     holdActor: unexercised('UserRepository.holdActor'),
@@ -192,11 +193,19 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       const userIds = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
       return users.where((row) => userIds.has(row.id)).sort(byName);
     },
-    findActiveByLeagues: async (leagueIds, roles) => {
-      const userIds = new Set(memberships
-        .where((row) => leagueIds.includes(row.leagueId) && isActiveMembership(row) && (roles === undefined || roles.includes(row.role)))
+    findActiveCommissioners: async (leagueId) => {
+      const bosses = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row) && row.role === LeagueRole.COMMISSIONER).map((row) => row.userId));
+      return users.where((row) => bosses.has(row.id) && isActiveAccount(row)).sort(byName);
+    },
+    findActiveCommissionersAnd: async (leagueId, userIds) => {
+      const told = new Set(memberships
+        .where((row) => row.leagueId === leagueId && isActiveMembership(row) && (row.role === LeagueRole.COMMISSIONER || userIds.includes(row.userId)))
         .map((row) => row.userId));
-      return users.where((row) => userIds.has(row.id)).sort(byName);
+      return users.where((row) => told.has(row.id) && isActiveAccount(row)).sort(byName);
+    },
+    findActiveMembersAmong: async (leagueId, userIds) => {
+      const members = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
+      return users.where((row) => userIds.includes(row.id) && members.has(row.id) && isActiveAccount(row)).sort(byName);
     },
     findByIdentifier: unexercised('UserRepository.findByIdentifier'),
     findHolderOtherThan: unexercised('UserRepository.findHolderOtherThan'),
@@ -226,6 +235,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const leagueRepo: LeagueRepository = {
     findById: async (id) => leagues.get(id),
+    lockForYearClose: async (id) => leagues.get(id) !== null,
     findByIds: unexercised('LeagueRepository.findByIds'),
     deleteLeagueCascade: unexercised('LeagueRepository.deleteLeagueCascade'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
@@ -301,14 +311,19 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }),
   };
 
+  /** The active members who joined in the window, a commissioner being no join, in the order they joined. */
+  const joinsIn = ({ from, to }: { from: Date; to: Date }) => memberships
+    .where((row) => isActiveMembership(row) && row.role === LeagueRole.MEMBER && row.joinedAt >= from && row.joinedAt < to)
+    .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id));
+
   const membershipRepo: LeagueMembershipRepository = {
     // One test at a time here: there is no other writer to wait for.
     lockLeague: async () => undefined,
     findByLeague: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
-    findByLeagues: async (leagueIds, roles) =>
-      memberships.where((row) => leagueIds.includes(row.leagueId) && isActiveMembership(row) && (roles === undefined || roles.includes(row.role)))
+    findCommissioners: async (leagueId) =>
+      memberships.where((row) => row.leagueId === leagueId && row.role === LeagueRole.COMMISSIONER && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
     findByUser: async (userId) =>
       memberships.where((row) => row.userId === userId && isActiveMembership(row))
@@ -322,9 +337,10 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     },
     findByLeagueAndUser: async (leagueId, userId) =>
       one(memberships.where((row) => row.leagueId === leagueId && row.userId === userId)),
-    findActiveJoinedSince: async (since) => memberships
-      .where((row) => isActiveMembership(row) && row.joinedAt >= since)
-      .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id)),
+    findMembersJoinedBetween: async (window) => joinsIn(window),
+    findLeagueMembersJoinedBetween: async (leagueId, window) => joinsIn(window).filter((row) => row.leagueId === leagueId),
+    countMemberJoinsBefore: async (join, since) => joinsIn({ from: since, to: new Date(join.joinedAt.getTime() + 1) })
+      .filter((row) => row.leagueId === join.leagueId && (row.joinedAt < join.joinedAt || row.id.localeCompare(join.id) < 0)).length,
     create: async (row, jobs = []) => {
       if (memberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: membership for ${row.userId} in ${row.leagueId} exists`);
@@ -362,8 +378,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     squads.where((row) => row.leagueId === leagueId && row.name.toLowerCase() === name.toLowerCase() && row.id !== exceptId).length > 0;
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
-    findByLeague: async (leagueId, includeInactive = false) =>
-      squads.where((row) => row.leagueId === leagueId && (includeInactive || isActiveSquad(row))),
+    findByIds: async (ids) => squads.where((row) => ids.includes(row.id)),
+    findAllOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId),
+    findActiveOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId && isActiveSquad(row)),
     findDetailsById: async (id) => {
       const squad = squads.get(id);
       return squad ? squadDetails(squad) : null;
@@ -471,6 +488,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const ownerInvitationRepo: SquadOwnerInvitationRepository = {
     findById: async (id) => ownerInvitations.get(id),
     findByLeague: async (leagueId) => ownerInvitations.where((row) => row.leagueId === leagueId).sort(newestFirst),
+    findBySquad: async (squadId) => ownerInvitations.where((row) => row.squadId === squadId).sort(newestFirst),
     findByCode: async (code) => one(ownerInvitations.where((row) => row.inviteCode === code)),
     findPendingByLeagueAndEmail: async (leagueId, email) =>
       one(ownerInvitations.where((row) =>

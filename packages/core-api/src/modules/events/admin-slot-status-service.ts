@@ -37,8 +37,11 @@ import { SportEventError } from './errors';
 import type { EventDerivations } from './event-derivations';
 import type { StatusRefreshResult } from './slot-status-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 export interface AdminSlotStatusServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   slots: Pick<SlotStatusRepository, 'findBySportEvents' | 'findSeasonSlot' | 'moveStatus'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
@@ -89,7 +92,7 @@ export class AdminSlotStatusService {
    * SEASON_SLOT_NOT_FOUND for a slot the event does not cover; 409
    * SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status the slot cannot be set to now
    * (`adminSlotStatusMoves`), or when it moved elsewhere while this ran. Setting the status it
-   * already has changes nothing.
+   * already has changes nothing. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    *
    * A test slot has no feed, so a root admin who starts it, or completes it before it started, is
    * its start (#3078): its posted start
@@ -104,6 +107,7 @@ export class AdminSlotStatusService {
     // round deadlocks against it.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const eventSlot = await this.eventSlot(sportEventId, seasonSlotId);
+    await requireYearOpen(this.deps.years, { sportEventId });
     const { event, slots, slot } = eventSlot;
     if (slot.status === toStatus) return { changedCount: 0, consequence: null };
     const target = adminSlotStatusMoves(slot.status, { playedByEvent: true }).find((each) => each === toStatus);
@@ -152,11 +156,13 @@ export class AdminSlotStatusService {
   /**
    * The statuses a root admin may set one of the event's slots to now, each with what setting it
    * will do (#3300): the read that offers the moves `setSlotStatus` makes, worked out by the one
-   * function it answers with. None for a slot that is over. 404 EVENT_NOT_FOUND, and
+   * function it answers with. None for a slot that is over, or in a championship year that is closing
+   * or settled (#4017). 404 EVENT_NOT_FOUND, and
    * SEASON_SLOT_NOT_FOUND for a slot the event does not cover.
    */
   async statusMoves(sportEventId: string, seasonSlotId: string): Promise<SlotStatusMoveConsequence[]> {
     const eventSlot = await this.eventSlot(sportEventId, seasonSlotId);
+    if (await this.deps.years.isFrozen({ sportEventId })) return [];
     return this.consequencesOf(eventSlot, adminSlotStatusMoves(eventSlot.slot.status, { playedByEvent: true }));
   }
 
@@ -170,11 +176,12 @@ export class AdminSlotStatusService {
    * league's Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (its event's route is the
    * way in); 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status it cannot be set to now
    * (`adminSlotStatusMoves` with no event: never IN_PROGRESS), or when it moved meanwhile. Setting
-   * the status it already has changes nothing.
+   * the status it already has changes nothing. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async setUnplayedSlotStatus(input: { sportLeagueId: string; sportLeagueSeasonId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<SlotStatusSetResult> {
     const { seasonSlotId, toStatus, actorUserId } = input;
     const slot = await this.unplayedSlot(input);
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     if (slot.status === toStatus) return { changedCount: 0, consequence: null };
     const target = adminSlotStatusMoves(slot.status, { playedByEvent: false }).find((each) => each === toStatus);
     const move = target === undefined ? null : declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, target);
@@ -201,7 +208,7 @@ export class AdminSlotStatusService {
     }
     const consequence = onlyOne(await this.unplayedConsequencesOf(slot, [target]), 'slot status consequence');
     followUps.queued();
-    // No event plays the slot, so its competition moves here, not by an event's derivation (#3111).
+    // No event plays the slot, so its competition's refresh is asked for here, not by an event's derivation (#3111).
     await this.deps.competitions.refreshCompetition(slot.seasonCompetitionId);
     this.deps.logger?.info(
       { action: 'events.slotStatus.setUnplayedByAdmin', userId: actorUserId, data: { seasonSlotId, from: slot.status, to: toStatus } },
@@ -217,6 +224,7 @@ export class AdminSlotStatusService {
    */
   async unplayedSlotMoves(where: { sportLeagueId: string; sportLeagueSeasonId: string; seasonSlotId: string }): Promise<SlotStatusMoveConsequence[]> {
     const slot = await this.unplayedSlot(where);
+    if (await this.deps.years.isFrozen({ seasonSlotId: slot.seasonSlotId })) return [];
     return this.unplayedConsequencesOf(slot, adminSlotStatusMoves(slot.status, { playedByEvent: false }));
   }
 

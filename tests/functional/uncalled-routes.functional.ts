@@ -3,7 +3,7 @@ import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { awaitJobsIdle } from '@poolmaster/test-data-documents';
 import { GamePickPreviewResponseSchema, ProviderManualSyncSubmissionResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
-import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
+import { awaitEventJobsStopped, cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -25,6 +25,8 @@ const created = { sportEventIds: new Set<string>() };
 afterAll(async () => {
   const db = getFunctionalPrisma();
   const eventIds = [...created.sportEventIds];
+  // The field refresh a test queued writes the event's field: it stops before the field is deleted.
+  await awaitEventJobsStopped(eventIds);
   if (eventIds.length) await unlinkContestsFromSportEvents(db, eventIds);
   await cleanupFunctionalData();
   await deleteTestDataLeagues(db);

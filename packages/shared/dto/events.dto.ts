@@ -133,7 +133,7 @@ const SportEventTierSetDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot the event plays in this slot: the slot tier routes take it.'),
   setKind: z.enum(TierSetKind).describe('Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read lists the FIELD set.'),
   isTierSetSlot: z.boolean().describe('Whether this is the event\'s tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.'),
-  tiersLocked: z.boolean().describe('Whether its tiers and prices are locked: the tier-set slot\'s at release, another slot\'s once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players\' ratings and never edited by hand.'),
+  tiersLocked: z.boolean().describe('Whether its tiers and prices are locked: the tier-set slot\'s at release, another slot\'s once it starts, and every set\'s, on a root admin\'s read of the one event, once its championship year is closing or settled. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players\' ratings and never edited by hand.'),
   tierCount: z.number().int().describe('Tiers in the set.'),
   pricing: SlotPricingSchema.nullable().describe('The values the set was last priced with, or null until it is priced.'),
   tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the set was last auto-tiered with, or null until it first is.'),
@@ -159,7 +159,7 @@ export const SportEventDtoSchema = z.object({
   readinessStatus: EventReadinessStatusDtoSchema.describe('Contest-setup readiness right now.'),
   contestEligible: z.boolean().describe('Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.'),
   contestOpenings: z.array(SportEventContestOpeningDtoSchema).describe('One row per contest type the event\'s sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.'),
-  tiersLocked: z.boolean().describe('Whether the tiers and prices of the event\'s first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.'),
+  tiersLocked: z.boolean().describe('Whether the tiers and prices of the event\'s first slot are locked: true once the event is released (#431, #2044), and on a root admin\'s read of the one event once its championship year is closing or settled. A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.'),
   tierSets: z.array(SportEventTierSetDtoSchema).describe('Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot\'s tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot.'),
   slotDefinitionIds: z.array(z.uuid()).describe('The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots.'),
   sportLeagueSeasonId: z.uuid().describe('The Season the event is played in (SportLeagueSeasonDto).'),
@@ -176,20 +176,23 @@ export const SportEventDtoSchema = z.object({
   releaseChecks: z.array(ReleaseCheckDtoSchema).nullable().describe('A DRAFT event\'s ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin\'s release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin\'s read of the one event; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
   releaseConsequence: EventReleaseConsequenceDtoSchema.nullable().describe('What a root admin\'s release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin\'s read of the one event, beside releaseChecks; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
   nameSetBy: z.enum(EventNameSetBy).nullable().describe(`Who sets the event's own name (#3285): FEED where its league's events sync takes it from the feed, and only there a root admin may correct it (updateEvent with a note); ADMIN for a test event, named by hand; COMPETITION or SLOT_DEFINITION where the model names it, changed there. Filled on a root admin's read of the one event; null on lists, on an admin action's answer and for anyone but a root admin. ${ADMIN_ONLY}`),
-  factEntries: EventFactEntryOffersDtoSchema.nullable().describe(`What a root admin's entry of each of the event's own name, venue and location may do (#3894), by updateEvent's own rule: on an event no feed states (nameSetBy ADMIN) each is offered with no note and a venue or location may be cleared; elsewhere each is a correction, with a note and no clear, and the name is refused where its competition or slot definition names it. A name is never cleared. Filled on a root admin's read of the one event, beside nameSetBy; null where nameSetBy is. ${ADMIN_ONLY}`),
+  factEntries: EventFactEntryOffersDtoSchema.nullable().describe(`What a root admin's entry of each of the event's own name, venue and location may do (#3894), by updateEvent's own rule: on an event no feed states (nameSetBy ADMIN) each is offered with no note and a venue or location may be cleared; elsewhere each is a correction, with a note and no clear, and the name is refused where its competition or slot definition names it; every one is refused once the event's championship year is closing or settled. A name is never cleared. Filled on a root admin's read of the one event, beside nameSetBy; null where nameSetBy is. ${ADMIN_ONLY}`),
   lastAutoReleaseCheck: SportEventAutoReleaseCheckDtoSchema.nullable().describe(`The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. ${ADMIN_ONLY}`),
   adminCounts: SportEventAdminCountsDtoSchema.nullable().describe('The root admin\'s counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.'),
-  syncKinds: z.array(EventSyncKindSchema).describe(`The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. ${ADMIN_ONLY}`),
+  syncKinds: z.array(EventSyncKindSchema).describe(`The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event, and, on a root admin's read of the one event, once its championship year is closing or settled. ${ADMIN_ONLY}`),
   createdAt: DateTimeSchema.describe('When the event row was created.'),
   updatedAt: DateTimeSchema.describe('When the event row was last updated.'),
 }).describe('A real-world event a contest can be run on — a golf tournament, a race, a match.');
 export type SportEventDto = z.infer<typeof SportEventDtoSchema>;
 
-/** Which events to list, never paged (§16): exactly one list, a sport league or a sport (#1180, #2983, #3142). */
-export const SportEventListQuerySchema = z.object({
-  sport: z.enum(Sport).optional().describe('A sport\'s events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify (not finished or called off; for anyone but a root admin, also released and only of sport leagues switched on).'),
-  sportLeagueId: z.uuid().optional().describe('One sport league\'s events, every Season (root admin only).'),
-}).describe('Which events to list: exactly one of a sport league or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
+/**
+ * The one list `listEvents` answers (#3974): a sport's events a contest can be made on now. The
+ * sport is required, so the list never reads every event (#1180). Don't use it for one sport
+ * league's whole list of events: that is the sport league page's own (`listSportLeagueEventOverviews`).
+ */
+const SportEventListQuerySchema = z.object({
+  sport: z.enum(Sport).describe('The sport whose events a contest can be made on now, soonest first: what contest setup chooses from. The API decides which events qualify: only events scheduled or in play, never a draft; for anyone but a root admin, only those of sport leagues switched on, and a root admin\'s list also holds switched-off sport leagues\' (#3142).'),
+}).describe('Which sport\'s events open for contests to list.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 
 const UpcomingSportEventDtoSchema = z.object({
@@ -202,11 +205,36 @@ const UpcomingSportEventDtoSchema = z.object({
 }).describe('An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on sport league of the sport with a dated slot still to start.');
 export type UpcomingSportEventDto = z.infer<typeof UpcomingSportEventDtoSchema>;
 
+/**
+ * One event of `listEvents` (#3974): every field of an event read but a root admin's readiness
+ * counts, which only the one-event read (`getEvent`) carries. Don't use it for an event's
+ * readiness: read `getEvent` (SportEventDto.adminCounts).
+ */
+const SportEventListItemDtoSchema = SportEventDtoSchema.omit({ adminCounts: true })
+  .describe('An event a contest can be made on now, as the event list gives it: an event read without the root admin\'s readiness counts, which only getEvent carries.');
+export type SportEventListItemDto = z.infer<typeof SportEventListItemDtoSchema>;
+
 export const SportEventListResponseSchema = z.object({
-  events: z.array(SportEventDtoSchema).describe('Matching events, earliest start first.'),
-  upcoming: z.array(UpcomingSportEventDtoSchema).describe('For a sport\'s list (`sport`) only: its events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for every other list, and for a sport with none.'),
-}).describe('Sport events matching the filters.');
+  events: z.array(SportEventListItemDtoSchema).describe('The sport\'s events a contest can be made on now, earliest start first.'),
+  upcoming: z.array(UpcomingSportEventDtoSchema).describe('The sport\'s events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for a sport with none.'),
+}).describe('A sport\'s events open for contests, and those coming up.');
 export type SportEventListResponse = z.infer<typeof SportEventListResponseSchema>;
+
+/** Which of a sport league's events a provider names by one id (#3974): what a loader of its documents asks. */
+const SportEventsAtProviderIdQuerySchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league whose events are looked through.'),
+  providerCode: z.enum(ProviderCode).describe('The provider whose id it is.'),
+  externalId: z.string().min(1).describe('The provider\'s own id for the event, as its documents name it.'),
+}).describe('A provider\'s id for an event of one sport league.');
+export type SportEventsAtProviderIdQuery = z.infer<typeof SportEventsAtProviderIdQuerySchema>;
+
+export const SportEventsAtProviderIdResponseSchema = z.object({
+  events: z.array(z.object({
+    id: z.uuid().describe('The event (SportEventDto).'),
+    status: EventStatusDtoSchema.describe('Its status now.'),
+  }).describe('One event the provider names by the id.')).describe('The sport league\'s events the provider names by the id, by start, earliest first: one per competition its games reach, so usually one. Empty where none.'),
+}).describe('The sport league\'s events a provider names by one id, each its id and status only.');
+export type SportEventsAtProviderIdResponse = z.infer<typeof SportEventsAtProviderIdResponseSchema>;
 
 export const SportEventResponseSchema = z.object({
   event: SportEventDtoSchema,
@@ -424,8 +452,33 @@ export const SportEventParticipantListResponseSchema = z.object({
 }).describe('An event\'s field.');
 export type SportEventParticipantListResponse = z.infer<typeof SportEventParticipantListResponseSchema>;
 
-/** The largest value the 32-bit integer columns behind ranking and seed number can hold (#437). */
-const MAX_INT32 = 2147483647;
+const EventFieldTeamDtoSchema = z.object({
+  id: z.uuid().describe('Field row identifier: what a pick or a game side names the team by.'),
+  participant: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    shortName: z.string().nullable().describe('Null for a participant with none.'),
+  }).describe('Who the row is.'),
+}).describe('One team or competitor on an event\'s field, by name. Not for a seed, price, tier or result: those are SportEventParticipantDto\'s.');
+
+const EventFieldTeamListResponseSchema = z.object({
+  teams: z.array(EventFieldTeamDtoSchema).describe('By name.'),
+}).describe('Who is on an event\'s field.');
+export type EventFieldTeamListResponse = z.infer<typeof EventFieldTeamListResponseSchema>;
+
+const EventBracketTeamDtoSchema = z.object({
+  id: z.uuid().describe('Field row identifier: what a match side names the team by.'),
+  name: z.string(),
+  seedNumber: z.number().int().nullable().describe('A seated event\'s seed is its Season seat\'s. Null for a team with none.'),
+}).describe('One team of an event\'s matches as the root admin\'s screens label it. Not for a price, tier or result: those are SportEventParticipantDto\'s.');
+
+const EventBracketTeamListResponseSchema = z.object({
+  teams: z.array(EventBracketTeamDtoSchema).describe('In seed order, unseeded last.'),
+}).describe('The teams an event\'s matches are played between.');
+export type EventBracketTeamListResponse = z.infer<typeof EventBracketTeamListResponseSchema>;
+
+/** The largest value a 32-bit integer column (a ranking, a seed, a round number) can hold (#437). */
+export const MAX_INT32 = 2147483647;
 
 /** The field-row values a root admin's grid save patches. */
 const SportEventParticipantPatchShape = {
@@ -460,7 +513,7 @@ const FieldRowPlaceDtoSchema = z.object({
 const FieldRowPlaceResponseSchema = z.object({
   sportEventParticipantId: z.uuid(),
   place: FieldRowPlaceDtoSchema.nullable().describe('The row\'s place now; null while it has none.'),
-  enterable: z.boolean().describe('Whether a root admin may enter the row\'s place (enterEventParticipantPlace): only where the event\'s place is fed, a stroke play event a feed syncs, and the row has a standing. A place worked out from results (a race, a bracket, a test event) is never entered: the result it is worked out from is corrected instead.'),
+  enterable: z.boolean().describe('Whether a root admin may enter the row\'s place (enterEventParticipantPlace): only where the event\'s place is fed, a stroke play event a feed syncs, the row has a standing, and the event\'s championship year is not closing or settled. A place worked out from results (a race, a bracket, a test event) is never entered: the result it is worked out from is corrected instead.'),
   adminOverrideId: z.uuid().nullable().describe('The standing override that holds the place (getAdminOverride); null where the place, if any, is the feed\'s. Removing the override (removeAdminOverride) brings the feed\'s place back.'),
 }).describe('What a field row\'s place entry offers now (#3284).');
 export type FieldRowPlaceResponse = z.infer<typeof FieldRowPlaceResponseSchema>;
@@ -499,9 +552,12 @@ registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchem
 registerSchema('SportEventTierSetDto', SportEventTierSetDtoSchema);
 registerSchema('SportEventDto', SportEventDtoSchema);
 registerSchema('SportEventListQuery', SportEventListQuerySchema);
+registerSchema('SportEventListItemDto', SportEventListItemDtoSchema);
 registerSchema('UpcomingSportEventDto', UpcomingSportEventDtoSchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
+registerSchema('SportEventsAtProviderIdQuery', SportEventsAtProviderIdQuerySchema);
+registerSchema('SportEventsAtProviderIdResponse', SportEventsAtProviderIdResponseSchema);
 registerSchema('UpdateSportEventRequest', UpdateSportEventRequestSchema);
 registerSchema('SportEventRoundDto', SportEventRoundDtoSchema);
 registerSchema('SportEventRoundListResponse', SportEventRoundListResponseSchema);
@@ -525,6 +581,10 @@ registerSchema('SportEventParticipantStandingDto', SportEventParticipantStanding
 registerSchema('SportEventParticipantRoundDto', SportEventParticipantRoundDtoSchema);
 registerSchema('SportEventParticipantDto', SportEventParticipantDtoSchema);
 registerSchema('SportEventParticipantListResponse', SportEventParticipantListResponseSchema);
+registerSchema('EventFieldTeamDto', EventFieldTeamDtoSchema);
+registerSchema('EventFieldTeamListResponse', EventFieldTeamListResponseSchema);
+registerSchema('EventBracketTeamDto', EventBracketTeamDtoSchema);
+registerSchema('EventBracketTeamListResponse', EventBracketTeamListResponseSchema);
 registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipantsRequestSchema);
 registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);

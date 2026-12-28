@@ -6,7 +6,7 @@ import type {
   GamePicksResponse,
   PickEmLeaderboardResponse,
   SportEventRoundMatchDto,
-  SportEventParticipantDto,
+  EventFieldTeamDto,
   SurvivorLeaderboardResponse,
 } from '@/lib/api';
 import { awayAtHomeSides } from './game-pick-sides';
@@ -226,11 +226,11 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
     weeks: [
       {
         contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', name: 'Week 1', startDate: WEEK_1_START, status: 'COMPLETED',
-        started: true, settled: true, gameCount: 3, tiebreakerTotalPoints: 41, placedEntryCount: 1, winnerEntryIds: ['entry-2'],
+        started: true, settled: true, gameCount: 3, placedEntryCount: 1, winnerEntryIds: ['entry-2'],
       },
       {
         contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', name: 'Week 2', startDate: WEEK_2_START, status: 'IN_PROGRESS',
-        started: true, settled: false, gameCount: 3, tiebreakerTotalPoints: null, placedEntryCount: 2, winnerEntryIds: [],
+        started: true, settled: false, gameCount: 3, placedEntryCount: 2, winnerEntryIds: [],
       },
     ],
     entries: [
@@ -419,36 +419,11 @@ export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse
   });
 }
 
-/** The short names the teams go by on the leaderboard, as the field carries them. */
-/** A week's field as the event's field read returns it: every team, by its short name too. */
-export function pickEmEventFieldFixture(sportEventId: string): SportEventParticipantDto[] {
-  return (Object.keys(NFL_TEAMS) as Array<keyof typeof NFL_TEAMS>).map((key) => ({
-    id: NFL_TEAMS[key].sportEventParticipantId,
-    sportEventId,
-    participantId: NFL_TEAMS[key].participantId,
-    status: 'ACTIVE',
-    ranking: null,
-    oddsToWin: null,
-    seedNumber: null,
-    participant: {
-      id: NFL_TEAMS[key].participantId,
-      sportLeagueId: 'league-nfl',
-      ranking: null,
-      name: NFL_TEAMS[key].name,
-      shortName: NFL_TEAMS[key].shortName,
-      participantType: 'TEAM',
-      status: 'ACTIVE',
-      createdAt: '2099-01-01T00:00:00.000Z',
-      updatedAt: '2099-01-01T00:00:00.000Z',
-    },
-    valuation: null,
-    standing: null,
-    rounds: [],
-    race: null,
-    affiliatedWithSportLeague: true,
-    inField: true,
-    createdAt: '2099-01-01T00:00:00.000Z',
-    updatedAt: '2099-01-01T00:00:00.000Z',
+/** Every team of the league as an event's field teams read names them, by its short name too. */
+export function eventFieldTeamsFixture(): EventFieldTeamDto[] {
+  return Object.values(NFL_TEAMS).map((team) => ({
+    id: team.sportEventParticipantId,
+    participant: { id: team.participantId, name: team.name, shortName: team.shortName },
   }));
 }
 

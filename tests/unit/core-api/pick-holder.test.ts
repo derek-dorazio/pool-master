@@ -3,14 +3,14 @@
  * field row or a play-in-fed seat, and `pickedTeamOf` the team a holder means now.
  */
 import { expect } from '@jest/globals';
-import { MatchSideOutcome, type SportEventRoundMatch, type SportEventRoundMatchSide } from '@poolmaster/shared/domain';
+import { MatchSideOutcome, type SportEventRoundMatchResults, type SportEventRoundMatchSide } from '@poolmaster/shared/domain';
 import { holderIdOf, holderOf, PickHolderKind } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { pickedTeamOf, type FedSeat } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 
 const SEAT: FedSeat = { seasonSeatId: 'seat-16', sportEventRoundMatchId: 'm1', sideNumber: 2, seed: 16, seedGroupId: null, candidateParticipantIds: ['howard', 'wagner'] };
 
 /** The first-round game the seat is on: the 1 seed on side 1, and on side 2 whoever came through the seat, or no one yet. */
-function bracket(cameThrough: string | null): Pick<SportEventRoundMatch, 'id' | 'sides'>[] {
+function bracket(cameThrough: string | null): Pick<SportEventRoundMatchResults, 'id' | 'sides'>[] {
   const side = (sideNumber: number, sportEventParticipantId: string | null): SportEventRoundMatchSide => ({
     id: `side-${String(sideNumber)}`, sideNumber, sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: null,
   });

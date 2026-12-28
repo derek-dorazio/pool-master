@@ -2,13 +2,14 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { HomeAway, LockSource, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import type { FeedBracketLoad } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import { loadBracketOver } from '../../support/feed-bracket-load';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests, teardownIntegrationTests, type TestUserResult, integrationSportEventServices, viaFieldSyncUnit } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests, teardownIntegrationTests, type TestUserResult, integrationEventGames, integrationSportEventServices, viaFieldSyncUnit } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { resultsVersionsSince } from '../results-version';
 
@@ -111,7 +112,7 @@ function knockout(field: readonly string[], rounds: number, startsAt: Date): Fee
  * held, so what the load leaves is its own work, and its statements its own.
  */
 async function loadBracket(sportEventId: string, _rootAdmin: TestUserResult, load: FeedBracketLoad) {
-  return holdingBackgroundJobs(() => calledVia(integrationSportEventServices().bracket, viaFieldSyncUnit).loadBracket(sportEventId, load));
+  return holdingBackgroundJobs(() => loadBracketOver(calledVia(integrationSportEventServices().bracket, viaFieldSyncUnit), integrationEventGames(), sportEventId, load));
 }
 
 async function gameOf(sportEventId: string, matchNumber: number) {

@@ -46,7 +46,7 @@ function lineOf(rows: ReadonlyArray<{ stat: SportStat; value: number }>): Player
 
 export interface BoxScoreStatEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findById'>;
-  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findGameStats' | 'findLeagueParticipantIds'>;
+  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats' | 'findLeagueParticipantIds'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
@@ -70,8 +70,8 @@ export class BoxScoreStatEntry {
    * stats are then the admin's (see the file comment), which needs the admin's note: 422
    * ADMIN_OVERRIDE_NOTE_REQUIRED without one; 409 ADMIN_OVERRIDE_SAME_AS_FEED for a stat the
    * player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed's value
-   * a standing correction holds out; 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only
-   * contests of a closed championship year. Answers the player's line as stored after, and what the
+   * a standing correction holds out; 409 CHAMPIONSHIP_YEAR_CLOSED once the event's championship
+   * year is closing or settled. Answers the player's line as stored after, and what the
    * entry did to a settled slot (null where it reached none).
    */
   async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence; stats: PlayerStatValue[] }> {
@@ -85,9 +85,9 @@ export class BoxScoreStatEntry {
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PLAYER_STAT], { sportEventId });
     const [standing, kept] = await Promise.all([
       standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.GAME_PLAYER_STAT], { sportEventId }),
-      this.deps.stats.findGameStats([gameId]),
+      this.deps.stats.findStats(stats.map(({ stat }) => ({ sportEventRoundMatchGameId: gameId, participantId, stat }))),
     ]);
-    const rowOf = (stat: SportStat) => kept.find((row) => row.participantId === participantId && row.stat === stat);
+    const rowOf = (stat: SportStat) => kept.find((row) => row.stat === stat);
     const decisions = new Map<SportStat, Extract<AdminEntryDecision, { refused: null }>>();
     for (const { stat, value } of stats) {
       const row = rowOf(stat);
@@ -128,7 +128,7 @@ export class BoxScoreStatEntry {
       await this.write(game, place.participantId, [{ stat: place.stat, value }], source);
       return;
     }
-    const row = (await this.deps.stats.findGameStats([place.gameId])).find((each) => each.participantId === place.participantId && each.stat === place.stat);
+    const [row] = await this.deps.stats.findStats([{ sportEventRoundMatchGameId: place.gameId, participantId: place.participantId, stat: place.stat }]);
     if (row !== undefined) await this.deps.writer.emptyAdminStat({ sportLeagueId: game.sportLeagueId, game, statRowId: row.id });
   }
 

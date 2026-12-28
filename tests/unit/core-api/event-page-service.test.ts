@@ -3,7 +3,7 @@
  * able to take the contest (#2010), and retired pages and unknown addresses.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import type { EventPageRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import {
 
   ContestOpening,
@@ -20,7 +20,8 @@ import {
   type EventPageOffer,
 } from '@poolmaster/shared/domain';
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
-import { EventPageNotFoundError, EventPageService, eventPagesChangeAt } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageNotFoundError, EventPageService, eventPagesChangeAt, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
+import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
@@ -98,12 +99,16 @@ function build(options: {
 }) {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
-  const repo: EventPageRepository = {
+  const repo: EventPageServiceDeps['pages'] = {
     findByUrlSegments: (lookup) => Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
       && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
       && page.urlSegment === lookup.urlSegment) ?? null),
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
+    findActiveOfEvents: (sportEventIds) => Promise.resolve(pages.filter((page) => page.isActive
+      && (options.slots?.[page.sportLeagueCompetitionSlotId] ?? []).some((slot) => sportEventIds.includes(slot.sportEventId)))),
     findOffers: (ids) => Promise.resolve(offers.filter((each) => ids.includes(each.eventPageId))),
+  };
+  const sportEvents: EventPageServiceDeps['sportEvents'] = {
     findSlotsNotOver: (definitionIds) => {
       reads.slots += 1;
       return Promise.resolve(definitionIds.map((definitionId) => options.slots?.[definitionId] ?? []));
@@ -113,13 +118,14 @@ function build(options: {
   const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
   const service = new EventPageService({ now: () => new Date(),
     pages: repo,
+    sportEvents,
     clutchCardOffering: {
       findOfferingLeagueIds: (ids) => {
         reads.offering += 1;
         return Promise.resolve(new Set(ids.filter((id) => options.offeringLeagueIds === undefined || options.offeringLeagueIds.includes(id))));
       },
     },
-    polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
+    pollSizes: NO_POLL_SIZES,
     scoringProfiles: {
       findBySportLeague: (ids) => {
         reads.profiles += 1;
@@ -451,10 +457,24 @@ describe('EventPageService', () => {
       },
     });
 
-    const pages = await service.pagesByEvent();
+    const pages = await service.pagesByEvent(['cw-2027', 'cw-2028']);
 
     expect([...pages].map(([sportEventId, page]) => [sportEventId, page.id])).toEqual([
       ['cw-2027', PAGE.id],
     ]);
+  });
+
+  it('answers only the events asked about, though their page shows another event, reads no scoring profile, and asks for no offer or slot when no page shows them', async () => {
+    const { service, reads } = build({
+      offers: [TIERED],
+      slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z'), nextSlot('cw-2028', '2028-01-23T20:00:00.000Z')] },
+    });
+
+    // The page shows the 2027 event now, so the 2028 one is offered on no page yet.
+    await expect(service.pagesByEvent(['cw-2028'])).resolves.toEqual(new Map());
+    expect(reads.slots).toBe(1);
+    await expect(service.pagesByEvent(['another-event'])).resolves.toEqual(new Map());
+    expect(reads.slots).toBe(1);
+    expect(reads.profiles).toBe(0);
   });
 });

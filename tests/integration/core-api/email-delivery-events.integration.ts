@@ -11,24 +11,23 @@ import {
   type SendLeagueInvitationsResponse,
   type SnsMessage,
 } from '@poolmaster/shared/dto';
-import { PrismaEmailMessageRepository, PrismaEmailSuppressionRepository } from '../../../packages/core-api/src/adapters';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { complaint, permanentBounce, sesEvent, TEST_TOPIC_ARN } from '../../support/sns-messages';
-import { asWriteRoute,
+import {
+  asWriteRoute,
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
   deliverQueuedIntegrationEmail,
   getApp,
-  getAppPrisma,
   getConfirmedSnsSubscriptions,
   getPrisma,
   getSnsSigner,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
+  integrationOwners,
 } from '../helpers';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
 
@@ -186,8 +185,8 @@ describe('SES delivery events route', () => {
 });
 
 describe('email suppression and delivery outcome queries', () => {
-  const suppressions = () => new PrismaEmailSuppressionRepository(getAppPrisma());
-  const messages = () => new PrismaEmailMessageRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+  const suppressions = () => integrationOwners().email.emailSuppressions;
+  const messages = () => integrationOwners().email.emailMessages;
 
   it('suppresses an address once, lower-cased, keeps the first reason, and finds it whatever its case', async () => {
     const address = `Suppressed-${String(Date.now())}@Integration.Test`;

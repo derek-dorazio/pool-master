@@ -8,6 +8,8 @@ import type {
   GamePickVoid,
   LockedPredictionSeason,
   LockedPredictionWeek,
+  MissedPick,
+  SettledPicksWrite,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
 import {
@@ -16,6 +18,8 @@ import {
   type ContestType,
   type ContestEntryRoundMatchPrediction,
   type MatchPlace,
+  PickOutcome,
+  type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
@@ -56,9 +60,70 @@ function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
     pickedAt: row.pickedAt,
     // The database keeps the two set together.
     void: row.voidedAt === null || row.voidReason === null ? null : { at: row.voidedAt, reason: row.voidReason },
+    // The database keeps the result and its team set together.
+    settled: row.settledResult === null || row.settledSportEventParticipantId === null
+      ? null
+      : { result: row.settledResult, points: row.settledPoints, sportEventParticipantId: row.settledSportEventParticipantId },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** The Season slot a match's round is played in: the week a pick on the match is of. */
+const SEASON_SLOT_OF_ROUND = { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } as const;
+const SEASON_SLOT_OF_MATCH = { sportEventRound: { select: SEASON_SLOT_OF_ROUND } } as const;
+/** A pick with its game's event and week and its team's participant. */
+const WITH_SEASON_WEEK = {
+  sportEventRoundMatch: { select: { sportEventId: true, ...SEASON_SLOT_OF_MATCH } },
+  sportEventParticipant: { select: { participantId: true } },
+} as const;
+
+type MatchInSeasonSlot = { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: string } } };
+
+function seasonSlotOf(match: MatchInSeasonSlot): string {
+  return match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId;
+}
+
+/** The matches played in the given Season slots. */
+function inSeasonSlots(sportLeagueSeasonCompetitionSlotId: { in: string[] }): Prisma.SportEventRoundMatchWhereInput {
+  return { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId } } };
+}
+
+function toSeasonPrediction(row: PredictionRow & { sportEventRoundMatch: MatchInSeasonSlot & { sportEventId: string }; sportEventParticipant: { participantId: string } | null }): ContestEntrySeasonPrediction {
+  return {
+    ...toPrediction(row),
+    sportEventId: row.sportEventRoundMatch.sportEventId,
+    seasonSlotId: seasonSlotOf(row.sportEventRoundMatch),
+    participantId: row.sportEventParticipant?.participantId ?? null,
+  };
+}
+
+/**
+ * Pick ids per settle statement (#3969): far under PostgreSQL's 32,767 bind variables, so the
+ * statement count grows by one per batch and never per pick.
+ */
+const SETTLED_IDS_PER_STATEMENT = 10_000;
+
+/** The ids in batches of at most `SETTLED_IDS_PER_STATEMENT`. */
+function batchesOf(ids: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let start = 0; start < ids.length; start += SETTLED_IDS_PER_STATEMENT) batches.push(ids.slice(start, start + SETTLED_IDS_PER_STATEMENT));
+  return batches;
+}
+
+/**
+ * The one statement that saves a batch of picks' shared result, points and team (#3969). Its picks
+ * are held to the settled games of the contest, so a stray id writes nothing.
+ */
+function settledGroupUpdate(
+  prisma: RepositoryClient,
+  settledGames: Prisma.ContestEntryRoundMatchPredictionWhereInput,
+  { settled, predictionIds }: { settled: SettledPick; predictionIds: readonly string[] },
+) {
+  return prisma.contestEntryRoundMatchPrediction.updateMany({
+    where: { ...settledGames, id: { in: [...predictionIds] } },
+    data: { settledResult: settled.result, settledPoints: settled.points, settledSportEventParticipantId: settled.sportEventParticipantId },
+  });
 }
 
 /** A prediction contest entry's game picks (#716). */
@@ -90,20 +155,71 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     }
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: { sportEventId: { in: [...sportEventIds] } } },
-      include: { sportEventRoundMatch: { select: { sportEventId: true } }, sportEventParticipant: { select: { participantId: true } } },
+      include: WITH_SEASON_WEEK,
       orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
-    return rows.map((row): ContestEntrySeasonPrediction => {
-      const prediction = toPrediction(row);
-      const sportEventId = row.sportEventRoundMatch.sportEventId;
-      return { ...prediction, sportEventId, participantId: row.sportEventParticipant?.participantId ?? null };
+    return rows.map(toSeasonPrediction);
+  }
+
+  async findInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]> {
+    if (contestEntryIds.length === 0 || seasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
+      where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: inSeasonSlots({ in: [...new Set(seasonSlotIds)] }) },
+      include: WITH_SEASON_WEEK,
+      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
+    return rows.map(toSeasonPrediction);
+  }
+
+  async findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
+      where: { settledResult: PickOutcome.BUSTED, contestEntry: { contestId: { in: [...new Set(contestIds)] } } },
+      select: {
+        contestEntryId: true,
+        contestEntry: { select: { contestId: true } },
+        sportEventParticipant: { select: { participantId: true } },
+        sportEventRoundMatch: { select: SEASON_SLOT_OF_MATCH },
+      },
+      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
+    });
+    // A pick of a play-in-fed seat names no team; only a bracket holds one, and no weekly board reads it.
+    return rows.flatMap(({ contestEntryId, contestEntry, sportEventParticipant, sportEventRoundMatch }) => (sportEventParticipant === null ? [] : [{
+      contestId: contestEntry.contestId,
+      contestEntryId,
+      seasonSlotId: seasonSlotOf(sportEventRoundMatch),
+      participantId: sportEventParticipant.participantId,
+    }]));
   }
 
   async hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean> {
     const row = await this.prisma.contestEntryRoundMatchPrediction.findFirst({ where: { sportEventRoundMatchId }, select: { id: true } });
     return row !== null;
   }
+
+  async saveSettled(write: SettledPicksWrite): Promise<void> {
+    if (write.sportEventRoundMatchIds.length === 0) return;
+    const settledGames = { contestEntry: { contestId: write.contestId }, sportEventRoundMatchId: { in: [...new Set(write.sportEventRoundMatchIds)] } };
+    // One statement per distinct saved value over a batch of pick ids, never one per pick.
+    const groups = new Map<string, { settled: SettledPick; predictionIds: string[] }>();
+    for (const { predictionId, settled } of write.picks) {
+      const key = `${settled.result}:${settled.points ?? ''}:${settled.sportEventParticipantId}`;
+      const group = groups.get(key);
+      if (group) group.predictionIds.push(predictionId);
+      else groups.set(key, { settled, predictionIds: [predictionId] });
+    }
+    const batches = [...groups.values()].flatMap(({ settled, predictionIds }) => batchesOf(predictionIds).map((batch) => ({ settled, predictionIds: batch })));
+    // Every saved value of the games is cleared first, by contest and games alone, and the named
+    // picks are written again: a Re-settle replaces them whole, and no list of ids is bound twice.
+    await this.prisma.$transaction([
+      this.prisma.contestEntryRoundMatchPrediction.updateMany({
+        where: settledGames,
+        data: { settledResult: null, settledPoints: null, settledSportEventParticipantId: null },
+      }),
+      ...batches.map((batch) => settledGroupUpdate(this.prisma, settledGames, batch)),
+    ]);
+  }
+
 
   async findContestsToVoid(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<string[]> {
     if (sportEventRoundMatchIds.length === 0) return [];
@@ -176,7 +292,10 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
           slots: { ...(seasonEventIds === null && { where: { contestSeasonSlotId } }), select: WEEK_SLOT },
           predictions: {
             where: { sportEventRoundMatch: { sportEventId: seasonEventIds === null ? sportEventId : { in: seasonEventIds } } },
-            include: { sportEventRoundMatch: { select: { matchNumber: true, sportEventId: true, sportEventRound: { select: { roundNumber: true } } } }, sportEventParticipant: { select: { participantId: true } } },
+            include: {
+              sportEventRoundMatch: { select: { matchNumber: true, sportEventId: true, sportEventRound: { select: { roundNumber: true, ...SEASON_SLOT_OF_ROUND } } } },
+              sportEventParticipant: WITH_SEASON_WEEK.sportEventParticipant,
+            },
           },
         },
       });
@@ -187,7 +306,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
         slots: locked.slots.map(toEntrySlotStatus),
         predictions: [...locked.predictions]
           .sort((left, right) => compareMatchPlaces(placeOf(left), placeOf(right)))
-          .map((row): ContestEntrySeasonPrediction => ({ ...toPrediction(row), sportEventId: row.sportEventRoundMatch.sportEventId, participantId: row.sportEventParticipant?.participantId ?? null })),
+          .map(toSeasonPrediction),
       };
       const before: LockedPredictionWeek = {
         predictions: inGameOrder(weekRows),

@@ -1,110 +1,147 @@
 /**
- * An event's field as readers read it (#1163, #1315): now, from this container's cache, or
- * batched for a fan-out. The field admin service answers its reads through this, and the contest
- * and email readers, which write nothing, are built with it alone.
+ * An event's field as the contests module and the emails read it (#1163, #1315, #3985): one read per
+ * question, each answering only what its askers use, always read now. They write nothing, so they are
+ * built with this alone. The events module's own screens read through `SportEventParticipantService`.
  */
 
-import type { FieldReadEvent, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository } from '@poolmaster/shared/db';
+import type { BracketTeam, FieldReadEvent, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository } from '@poolmaster/shared/db';
 import { eventPlaysField, type SportEvent } from '@poolmaster/shared/domain';
-import { BatchedRead } from '../../core/batched-read';
+import { BatchedRead, batchedByKey } from '../../core/batched-read';
 import { SportEventError } from './errors';
-import type { EventFieldCache } from './event-field-cache';
 
 /** The event as a field read takes it (#2227): whether it plays FIELD is read from its slot definitions. */
 export function fieldReadEventOf(event: Pick<SportEvent, 'id' | 'sportLeagueId' | 'slotDefinitions'>): FieldReadEvent {
   return { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: eventPlaysField(event) };
 }
 
-/** An event's field as readers read it: now, from this container's cache, or batched for a fan-out. */
-export interface EventFieldReads {
-  listEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]>;
+/** What settling a contest reads of an event's field: who scored what, or a bracket's teams. No price, tier or screen's row. */
+export interface SettlementFieldReads {
   /**
-   * The event's player rows (#2030), which a contest picking players ranks, valued in the player set
-   * of the first of `coveredSeasonSlotIds` holding one; read now, never kept.
+   * The event's field as scoring reads it, in seed order: standing, own FIELD results and whether
+   * each row is still in. Settlement ranks a roster contest from it, and a leaderboard its events
+   * that are scored and not shown. 404 EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: the event a leaderboard shows (use `leaderboardField`), a player-pick contest (use
+   * `scoringPlayers`), a bracket (use `bracketTeams`), or the last finished round (use `roundProgress`).
    */
-  listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]>;
-  listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]>;
-  batchedFieldReads(): EventFieldReads;
+  scoringField(sportEventId: string): Promise<ScoringFieldRow[]>;
+  /**
+   * The event's players as a contest picking players scores them (#2030); their Game scores are read
+   * apart. None for an event with no player rows.
+   *
+   * Don't use for: the players a leaderboard shows with their tiers (use `leaderboardPlayers`), or an
+   * event's teams (use `scoringField`).
+   */
+  scoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]>;
+  /**
+   * The teams of the event's bracket: name, seed and status, by seed. What a bracket contest's picks
+   * are scored against, live and at settlement. None for an event with no field.
+   *
+   * Don't use for: a roster contest on a bracket event, which scores its field (use `scoringField`).
+   */
+  bracketTeams(sportEventId: string): Promise<BracketTeam[]>;
+}
+
+/** What a contest's leaderboard reads of an event's field: what settling reads, and the rows of the event it shows. */
+export interface LeaderboardFieldReads extends SettlementFieldReads {
+  /**
+   * The whole field rows of the event a roster leaderboard shows, in seed order: the board lists each
+   * row with its price or tier, standing and rounds. 404 EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: an event scored and not shown, or settlement (use `scoringField`).
+   */
+  leaderboardField(sportEventId: string): Promise<SportEventParticipantView[]>;
+  /**
+   * The player rows of the event a player-pick contest's leaderboard shows (#2030), each valued in the
+   * player set of the first of `coveredSeasonSlotIds` holding one, the set the contest picks from. 404
+   * EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: settlement, which reads no tier (use `scoringPlayers`), or an event's teams (use
+   * `leaderboardField`).
+   */
+  leaderboardPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]>;
+  /**
+   * These same reads for one fan-out over many contests' leaderboards (#1315): the fields asked for
+   * together are read together, in the same few statements however many events. Build one for a
+   * fan-out and let it go with it.
+   *
+   * Don't use for: one contest's leaderboard, or settling one (use the reads themselves).
+   */
+  batchedForLeaderboards(): LeaderboardFieldReads;
 }
 
 export interface EventFieldReaderDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds' | 'findFieldKey'>;
-  field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent'>;
-  /** The fields read lately: the app's one cache, which every field write forgets. */
-  fieldCache: EventFieldCache;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds'>;
+  field: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
 }
 
-export class EventFieldReader implements EventFieldReads {
-  private readonly fieldCache: EventFieldCache;
+export class EventFieldReader implements LeaderboardFieldReads {
+  constructor(private readonly deps: EventFieldReaderDeps) {}
 
-  constructor(private readonly deps: EventFieldReaderDeps) {
-    this.fieldCache = deps.fieldCache;
+  async leaderboardField(sportEventId: string): Promise<SportEventParticipantView[]> {
+    return this.deps.field.findFieldForEvent(await this.eventToRead(sportEventId));
+  }
+
+  async leaderboardPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
+    return this.deps.field.findPlayerFieldForEvent(await this.eventToRead(sportEventId), coveredSeasonSlotIds);
+  }
+
+  async scoringField(sportEventId: string): Promise<ScoringFieldRow[]> {
+    return this.deps.field.findScoringFields([await this.eventToRead(sportEventId)]);
+  }
+
+  scoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]> {
+    return this.deps.field.findScoringPlayers(sportEventId);
+  }
+
+  bracketTeams(sportEventId: string): Promise<BracketTeam[]> {
+    return this.deps.field.findBracketTeams([sportEventId]);
   }
 
   /**
-   * The field in seed order, unseeded last, read now in one repository call (#1163). What a
-   * write answers with, and what settlement and the emails read. 404 EVENT_NOT_FOUND for an
-   * unknown event. Each row's valuation is the event's tier-set slot's, or that of the slot played in
-   * `seasonSlotId` (#2044).
+   * How far each row of the event's field has played, round by round: what a standings email tells
+   * the last finished round by. 404 EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: scores or places (use `scoringField`).
    */
-  async listEventParticipants(sportEventId: string, seasonSlotId?: string): Promise<SportEventParticipantView[]> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    }
-    return this.deps.field.findFieldForEvent(fieldReadEventOf(event), seasonSlotId);
+  async roundProgress(sportEventId: string): Promise<RoundProgressRow[]> {
+    return this.deps.field.findRoundProgress(await this.eventToRead(sportEventId));
   }
 
-  /** The event's player rows (#2030), read now. 404 EVENT_NOT_FOUND for an unknown event. */
-  async listEventPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    }
-    return this.deps.field.findPlayerFieldForEvent(fieldReadEventOf(event), coveredSeasonSlotIds);
-  }
-
-  /**
-   * The same field, as viewers poll it (#1163): the copy this container keeps at the field's key
-   * (#3688: the event's results and field versions and its participants' versions, read in one
-   * statement), else read now and kept. Every contest on the event shares it, and a write on any
-   * task to a result, a valuation, a hand value or a participant's own fact gives the next poll a
-   * new key, so the field never lags what was written. A write through the events routes or
-   * ingestion also forgets it on this container at once.
-   */
-  async listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
-    const key = await this.deps.sportEvents.findFieldKey(sportEventId);
-    // An unknown event is refused by the read itself, and nothing is kept for it.
-    if (key === null) return this.listEventParticipants(sportEventId);
-    const version = `${key.resultsVersion}:${key.fieldVersion}:${key.participantVersions}`;
-    return this.fieldCache.get(sportEventId, version, () => this.listEventParticipants(sportEventId));
-  }
-
-  /**
-   * The same two reads for one fan-out (#1315), batched: the fields asked for together are read
-   * together, with their events, in the same few statements however many events, the cached read
-   * among them.
-   */
-  batchedFieldReads(): EventFieldReads {
-    const fields = new BatchedRead<string, SportEventParticipantView[]>(async (sportEventIds) => {
-      const events = new Map((await this.deps.sportEvents.findByIds([...new Set(sportEventIds)])).map((event) => [event.id, event]));
-      const missing = sportEventIds.find((sportEventId) => !events.has(sportEventId));
-      if (missing !== undefined) {
-        throw new SportEventError(`Sport event ${missing} was not found.`, 'EVENT_NOT_FOUND', 404);
-      }
-      const rows = await this.deps.field.findFieldsForEvents([...events.values()].map(fieldReadEventOf));
-      return sportEventIds.map((sportEventId) => rows.filter((row) => row.entry.sportEventId === sportEventId));
-    });
-    const reads: EventFieldReads = {
-      listEventParticipants: (sportEventId) => fields.load(sportEventId),
+  batchedForLeaderboards(): LeaderboardFieldReads {
+    const shown = this.batchedByEvent((events) => this.deps.field.findFieldsForEvents(events));
+    const scored = this.batchedByEvent((events) => this.deps.field.findScoringFields(events));
+    const teams = batchedByKey((sportEventIds) => this.deps.field.findBracketTeams(sportEventIds), (team) => team.sportEventId);
+    const reads: LeaderboardFieldReads = {
+      leaderboardField: (sportEventId) => shown.load(sportEventId),
+      scoringField: (sportEventId) => scored.load(sportEventId),
+      bracketTeams: (sportEventId) => teams.load(sportEventId),
       // A contest picks from one event's players, so there is nothing to batch.
-      listEventPlayers: (sportEventId, coveredSeasonSlotIds) => this.listEventPlayers(sportEventId, coveredSeasonSlotIds),
-      // A fan-out reads its fields now and together: asking each event's version first would split
-      // the batch, and what it reads is current anyway.
-      listCachedEventParticipants: (sportEventId) => fields.load(sportEventId),
-      batchedFieldReads: () => reads,
+      leaderboardPlayers: (sportEventId, coveredSeasonSlotIds) => this.leaderboardPlayers(sportEventId, coveredSeasonSlotIds),
+      scoringPlayers: (sportEventId) => this.scoringPlayers(sportEventId),
+      batchedForLeaderboards: () => reads,
     };
     return reads;
   }
+
+  /** One read of the rows of every event asked for together, with their events; 404 EVENT_NOT_FOUND when one is unknown. */
+  private batchedByEvent<Row extends { entry: { sportEventId: string } }>(readRows: (events: readonly FieldReadEvent[]) => Promise<Row[]>): BatchedRead<string, Row[]> {
+    return new BatchedRead(async (sportEventIds) => {
+      const events = new Map((await this.deps.sportEvents.findByIds([...new Set(sportEventIds)])).map((event) => [event.id, event]));
+      const missing = sportEventIds.find((sportEventId) => !events.has(sportEventId));
+      if (missing !== undefined) throw eventNotFound(missing);
+      const rows = await readRows([...events.values()].map(fieldReadEventOf));
+      return sportEventIds.map((sportEventId) => rows.filter((row) => row.entry.sportEventId === sportEventId));
+    });
+  }
+
+  private async eventToRead(sportEventId: string): Promise<FieldReadEvent> {
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (!event) throw eventNotFound(sportEventId);
+    return fieldReadEventOf(event);
+  }
 }
 
+function eventNotFound(sportEventId: string): SportEventError {
+  return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+}

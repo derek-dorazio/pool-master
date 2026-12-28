@@ -175,7 +175,7 @@ describe('ContestEntryPickService.recordDraw', () => {
     const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
-    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(fixture.contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(fixture.contestId);
     expect(contest?.drawnAt).toEqual(stored.drawnAt);
   });
 
@@ -237,7 +237,7 @@ describe('ContestEntryPickService.recordDraw', () => {
   it('reads a contest that has not been drawn with no draw time', async () => {
     const fixture = await seedRandomDrawContest();
 
-    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(fixture.contestId);
+    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(fixture.contestId);
 
     expect(contest?.drawnAt).toBeUndefined();
   });

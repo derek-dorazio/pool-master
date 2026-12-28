@@ -12,6 +12,7 @@ import {
   compareTieOrders,
   tiebreakerDistance,
   ContestType,
+  RosterPickResult,
   ScoringDefinition,
   isParticipantScoring,
   type ContestRoundCoverage,
@@ -27,11 +28,11 @@ import {
   type SportStat,
   itemAt,
 } from '@poolmaster/shared/domain';
+import type { RosterPickPool, SettledSlotPick, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
 } from '../../mappers/contests.mapper';
-import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { KnockoutTeamRecord } from '../scoring-families/head-to-head/score-team';
 
 export interface ContestCountingRule {
@@ -54,6 +55,8 @@ export interface ContestScoringConfigurationRow {
   tiebreaker: ContestTiebreaker | null;
   /** How the contest scores (#2018), from its scoring configuration. */
   scoring: ContestScoring;
+  /** Which table holds its entries' roster picks (`rosterPickPoolOf`): what its settled pick results are of (#3970). */
+  rosterPickPool: RosterPickPool;
 }
 
 /** A contest entry with its picks, as the leaderboard ranks it. */
@@ -208,6 +211,8 @@ export type ContestScoringResolution =
     scoring: ContestScoringSettings;
     /** The rounds the contest covers (#2014): only their results score. */
     coverage: ContestRoundCoverage;
+    /** Which table holds its entries' roster picks (#3970), which settlement saves their results beside. */
+    rosterPickPool: RosterPickPool;
   }
   | { ok: false; reason: ContestScoringResolutionFailure };
 
@@ -225,7 +230,7 @@ export function resolveContestScoringDefinition(
     return { ok: false, reason: 'NOT_PARTICIPANT_SCORED' };
   }
   const id = scoring.scoringDefinition;
-  return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage };
+  return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage, rosterPickPool: configuration.rosterPickPool };
 }
 
 /**
@@ -402,46 +407,67 @@ export interface SettledContestEntryStanding {
 }
 
 /**
- * A settled contest's leaderboard answers from its frozen standings, not from live event
- * scores: after settlement a provider correction must not silently rewrite the result. Each
- * entry's rank, total and pick counts come from its standing, and the order is the frozen one
- * (unranked last). Per-pick rows stay as the live read built them — the standing freezes the
- * entry's result, not the event's scorecard. An entry with no standing (none is expected once
- * a contest settles) keeps its live values and sorts after every settled entry.
+ * A settled event's rows as its settle saved them (#246, #3970, #4052), for the event a roster
+ * board shows: each entry's total, place and scored picks from its frozen standing, in the frozen
+ * order (unranked last), and each of its picks counting or dropped at the value it was saved with.
+ * A provider correction after settlement moves none of it; `scores` give only how a pick's
+ * participant did (its rounds, wins or stat line), which the board shows beside the saved value.
+ *
+ * Don't use for: an event not settled (`rankContestEntryStandings`), or the contest's totals
+ * (`applySettledContestTotals`).
  */
-export function applySettledContestStandings(
-  entries: ContestEntryStandingRow[],
-  standings: readonly SettledContestEntryStanding[],
-): ContestEntryStandingRow[] {
-  const byEntryId = new Map(standings.map((standing) => [standing.contestEntryId, standing]));
-  const rank = (entry: ContestEntryStandingRow) => {
-    const standing = byEntryId.get(entry.entryId);
-    if (!standing) return Number.MAX_SAFE_INTEGER;
-    return standing.position ?? Number.MAX_SAFE_INTEGER - 1;
-  };
-  return entries
-    .map((entry) => {
-      const standing = byEntryId.get(entry.entryId);
-      if (!standing) return entry;
-      return {
-        ...entry,
+export function settledContestEntryStandings(input: {
+  submitted: readonly ContestLeaderboardEntryInput[];
+  standings: readonly SettledContestEntryStanding[];
+  settledPicks: readonly SettledSlotPick[];
+  scores: readonly ParticipantScore[];
+  direction: ScoreDirection;
+}): ContestEntryStandingRow[] {
+  const entryById = new Map(input.submitted.map((entry) => [entry.id, entry]));
+  const savedByPick = new Map(input.settledPicks.map((pick) => [pick.pickId, pick]));
+  const participantById = new Map(input.scores.map((score) => [score.sportEventParticipantId, score]));
+  return input.standings
+    .flatMap((standing) => {
+      const entry = entryById.get(standing.contestEntryId);
+      if (entry === undefined) return [];
+      const picks = entry.picks.flatMap((pick): ScoredContestEntryPickRow[] => {
+        const participant = participantById.get(pick.sportEventParticipantId);
+        if (participant === undefined) return [];
+        const saved = savedByPick.get(pick.id);
+        if (saved === undefined) throw new Error(`Pick ${pick.id} of settled entry ${entry.id} has no saved result.`);
+        return [{
+          pickId: pick.id,
+          sportEventParticipantId: pick.sportEventParticipantId,
+          pickedAt: pick.pickedAt,
+          isCounting: saved.result === RosterPickResult.COUNTED,
+          isDropped: saved.result === RosterPickResult.DROPPED,
+          participant: { ...participant, score: saved.scoredValue },
+        }];
+      });
+      return [{
+        entryId: entry.id,
+        entryName: entry.name,
+        entryNumber: entry.entryNumber,
+        squadId: entry.squadId,
+        squadName: entry.squad.name,
         score: standing.score,
+        tiebreakerValue: entry.tiebreakerValue,
         position: standing.position,
         displayPosition: standing.displayPosition,
         scoredPickCount: standing.scoredPickCount,
-      };
+        picks: picks.sort((left, right) => compareScoredContestEntryPicks(input.direction, left, right)),
+      }];
     })
     .sort((left, right) =>
-      rank(left) - rank(right)
+      (left.position ?? Number.MAX_SAFE_INTEGER) - (right.position ?? Number.MAX_SAFE_INTEGER)
       || left.entryNumber - right.entryNumber
       || left.entryName.localeCompare(right.entryName)
-      || left.entryId.localeCompare(right.entryId),
-    );
+      || left.entryId.localeCompare(right.entryId));
 }
 
 /**
  * A settled contest's totals answer from its frozen standings (#713), as a settled event's
- * standings do (`applySettledContestStandings`): each entry's total and rank are the frozen
+ * standings do (`settledContestEntryStandings`): each entry's total and rank are the frozen
  * ones, in the frozen order, unranked last; an entry with no standing sorts after them all.
  */
 export function applySettledContestTotals<Total extends ContestEntryTotal>(

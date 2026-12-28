@@ -222,7 +222,7 @@ describe('PrismaSportLeagueSeasonRepository.writeScheduleState (#2644)', () => {
 });
 
 describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#2644)', () => {
-  it('reads the league\'s standing Season override named by its Season, leaving out another league\'s', async () => {
+  it('reads the league\'s standing Season override, which its places name by its Season, leaving out another league\'s', async () => {
     const { sportLeagueId, sportLeagueSeasonId, admin } = await seasonWithCup();
     const other = await seasonWithCup();
     const row = (seasonId: string) => ({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, sportLeagueSeasonId: seasonId, enteredByUserId: admin.user.id, enteredAt: new Date(), note: NOTE });
@@ -230,7 +230,8 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#
     await getPrisma().adminOverride.create({ data: row(other.sportLeagueSeasonId) });
     const { name } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { name: true } });
 
-    const standing = await integrationAdapters().adminOverrides.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SCHEDULE_STATE]);
+    const { adminOverrides, adminOverridePlaces } = integrationAdapters();
+    const standing = await adminOverridePlaces.named(await adminOverrides.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SCHEDULE_STATE]));
 
     expect(standing.map(({ id, named }) => ({ id, named }))).toEqual([{
       id: mine.id,
@@ -327,8 +328,8 @@ describe('GET /api/v1/sport-leagues/:id/seasons/:id/slots/:id/status-moves (#264
         expect(moves.map((move) => move.toStatus)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
         return moves.length;
       },
-      // The slot with the event that plays it and its Season's schedule state, joined (one, #3505), then the contests and leagues a finish reaches, counted once for both moves (four).
-      statements: 5,
+      // The slot with the event that plays it and its Season's schedule state, joined (one, #3505), then the contests and leagues a finish reaches, counted once for both moves (four), and whether the slot's championship year still takes a change (#4017).
+      statements: 6,
     });
   });
 });
@@ -344,7 +345,7 @@ describe('PrismaCupRepository open all-slots cups of a Season (#2644)', () => {
     const theirs = await asWriteRoute(() => cups.ensure({ leagueId: secondLeague.id, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: mine.cupDefinitionId }));
     const crownedLeague = await prisma.league.create({ data: { cupName: 'Crowned Cup', leagueCode: `SK${suffix}`, name: `Crowned League ${suffix}` } });
     const crowned = await asWriteRoute(() => cups.ensure({ leagueId: crownedLeague.id, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: mine.cupDefinitionId }));
-    await cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] });
+    await cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [], standings: [] });
     const listed = await prisma.sportLeagueCupDefinition.create({ data: { sportLeagueId: mine.sportLeagueId, key: 'LISTED', coverage: 'LISTED_SLOTS', nameKind: 'MAJORS', description: 'The listed events only.' } });
     await asWriteRoute(() => cups.ensure({ leagueId: mine.leagueId, championshipYear: YEAR, sportLeagueId: mine.sportLeagueId, cupDefinitionId: listed.id }));
 

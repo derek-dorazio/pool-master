@@ -7,6 +7,7 @@ import type { SettledResultEntryConsequence } from '../../../packages/core-api/s
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../factories';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's box score stats for one player in one Game (#3284): on every event, a test event
 // included (#3870), each stat a correction over the feed, or a fill
@@ -81,7 +82,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     },
     stats: {
       findStatGames: async () => (missing === 'game' ? [] : [GAME]),
-      findGameStats: async () => { steps.push('read stats'); return rows; },
+      findStats: async (keys) => { steps.push('read stats'); return rows.filter((row) => keys.some((key) => key.participantId === row.participantId && key.stat === row.stat)); },
       findLeagueParticipantIds: async () => new Set(missing === 'player' ? [] : [PLAYER]),
     },
     sportLeagues: {
@@ -89,7 +90,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     },
     writer: { writeAdminStats, emptyAdminStat },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });
@@ -136,7 +137,7 @@ describe('BoxScoreStatEntry.enter', () => {
   });
 
   it('asks the settled-slot step about the Game\'s own Season slot before it writes, and answers what the entry did', async () => {
-    const resettle: SettledResultEntryConsequence = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
+    const resettle: SettledResultEntryConsequence = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
     const { service, asked } = entry({ consequence: resettle });
 
     await expect(service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN)).resolves.toMatchObject({ entry: resettle });

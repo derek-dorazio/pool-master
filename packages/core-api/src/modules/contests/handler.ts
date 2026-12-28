@@ -8,19 +8,14 @@ import {
   CONTEST_CONFIGURATION_REQUIRED,
   CreateContestRequestSchema,
   UpdateContestEntryRequestSchema,
-  type ContestFinishedYearsResponse,
   type ContestListResponse,
   type ContestLeaderboardQuery,
   type PredictionLeaderboardQuery,
-  type ListContestsQuery,
   type MyContestEntriesResponse,
-  type ListSportLeaguesUsedQuery,
-  type SportLeaguesUsedResponse,
   type LeaguePlanUsageResponse,
 } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
 import {
-  toContestFinishedYearsResponse,
   toContestListResponse,
   toContestEntryDetailResponse,
   toContestEntryListResponse,
@@ -63,7 +58,6 @@ function readContestViewer(request: FastifyRequest): ContestViewer {
 export function createContestHandlers(contestService: ContestService) {
   return {
     listContests,
-    listFinishedYears,
     listMyEntries,
     getContest,
     listEntries,
@@ -79,13 +73,12 @@ export function createContestHandlers(contestService: ContestService) {
   };
 
   async function listContests(
-    request: FastifyRequest<{ Params: { id: string }; Querystring: ListContestsQuery }>,
+    request: FastifyRequest<{ Params: { id: string } }>,
     _reply: FastifyReply,
   ): Promise<ContestListResponse> {
     const logger = createRequestContextLogger(request);
-    const { finishedYear } = request.query;
-    logger.debug({ leagueId: request.params.id, finishedYear }, 'contest list route start');
-    const contests = await contestService.listByLeague(request.params.id, readContestViewer(request), finishedYear);
+    logger.debug({ leagueId: request.params.id }, 'contest list route start');
+    const contests = await contestService.listByLeague(request.params.id, readContestViewer(request));
     const contestIds = contests.map((contest) => contest.id);
     const eventsRead = contestService.findEventsForContests(contests);
     const [entryCounts, allEntryCounts, eventsById, entryCaps, progress] = await Promise.all([
@@ -97,7 +90,6 @@ export function createContestHandlers(contestService: ContestService) {
     ]);
     logger.info({
       leagueId: request.params.id,
-      finishedYear,
       contestCount: contests.length,
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
@@ -110,20 +102,8 @@ export function createContestHandlers(contestService: ContestService) {
       contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }, open),
     ]);
     const entriesOpen = new Set(open.map((contest) => contest.id));
-    // Current contests go in the one order every screen lists them; finished ones come newest first as read.
-    const listed = finishedYear === undefined ? inCurrentContestOrder(contests, times) : contests;
-    return toContestListResponse(listed, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, times, canEnter, entriesOpen }, eventsById);
-  }
-
-  async function listFinishedYears(
-    request: FastifyRequest<{ Params: { id: string } }>,
-    _reply: FastifyReply,
-  ): Promise<ContestFinishedYearsResponse> {
-    const logger = createRequestContextLogger(request);
-    logger.debug({ leagueId: request.params.id }, 'contest finished years route start');
-    const years = await contestService.listFinishedYears(request.params.id);
-    logger.info({ leagueId: request.params.id, yearCount: years.length }, 'contest finished years route completed');
-    return toContestFinishedYearsResponse(years);
+    // The one order every screen lists them.
+    return toContestListResponse(inCurrentContestOrder(contests, times), { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, times, canEnter, entriesOpen }, eventsById);
   }
 
   async function listMyEntries(
@@ -550,19 +530,6 @@ export function createCreateContestHandler(
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;
     }
-  };
-}
-
-/** `listSportLeaguesUsed` (#947): the sports leagues a league's contests use in one championship year. */
-export function createListSportLeaguesUsedHandler(contestManagementService: ContestManagementService) {
-  return async function listSportLeaguesUsed(
-    request: FastifyRequest<{ Params: { id: string }; Querystring: ListSportLeaguesUsedQuery }>,
-  ): Promise<SportLeaguesUsedResponse> {
-    const logger = createRequestContextLogger(request);
-    const { championshipYear, sportLeagueIds: offered } = request.query;
-    const used = await contestManagementService.listSportLeaguesUsed(request.params.id, championshipYear, offered);
-    logger.debug({ leagueId: request.params.id, championshipYear, count: used.sportLeagueIds.length, overCap: used.overCapSportLeagueIds.length }, 'list sports leagues used route completed');
-    return { championshipYear, ...used };
   };
 }
 

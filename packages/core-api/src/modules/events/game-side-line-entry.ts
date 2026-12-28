@@ -12,7 +12,7 @@
 import { handFactSourceOf } from './admin-entry-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
@@ -28,7 +28,7 @@ export interface GameSideLineEntryDeps {
   results: Pick<MatchResultService, 'saveSideLine'>;
   /** The bracket as it stands before the entry: what the side's values were. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
-  games: Pick<SportEventRoundMatchGameRepository, 'findSideResultIds'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findSideResultId'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
@@ -49,11 +49,11 @@ export class GameSideLineEntry {
    * note: 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one, 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value
    * sent is the one the side holds. 404 EVENT_NOT_FOUND for no such event; 404
    * BRACKET_MATCH_NOT_FOUND for no such Game; 400 BAD_REQUEST for a line that sends neither value;
-   * 409 ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only contests of a closed championship
-   * year (`AdminEntryConsequences`). Returns the bracket, and what the entry did to a settled slot
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once the event's championship year is closing or settled
+   * (`AdminOverrideEntries.lockFor`). Returns the bracket, and what the entry did to a settled slot
    * (null where it reached none).
    */
-  async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: SettledResultEntryConsequence }> {
+  async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatchResults[]; entry: SettledResultEntryConsequence }> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
     // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.
@@ -62,7 +62,7 @@ export class GameSideLineEntry {
     const game = match?.games.find((each) => each.id === gameId);
     if (match === undefined || game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     // A side with no result row yet holds no value and no override: the line's write makes the row.
-    const sideResultBefore = (await this.deps.games.findSideResultIds(gameId)).find((each) => each.sideNumber === sideNumber)?.id ?? null;
+    const sideResultBefore = await this.deps.games.findSideResultId(gameId, sideNumber);
     const standingOf = (fact: AdminOverrideFact) => (sideResultBefore === null ? Promise.resolve(null) : this.deps.overrides.standingOverride({ fact, subjectId: sideResultBefore }));
     // One read per value the line sends, two at most: one side of one Game, never a batch.
     const decided: DecidedValue[] = [];
@@ -81,9 +81,9 @@ export class GameSideLineEntry {
     const prepared = await this.deps.consequences.beforeWrite(changes);
 
     const matches = await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
-    const sideResult = sideResultBefore ?? (await this.deps.games.findSideResultIds(gameId)).find((each) => each.sideNumber === sideNumber)?.id;
+    const sideResult = sideResultBefore ?? await this.deps.games.findSideResultId(gameId, sideNumber);
     // The line's write refused a side the Game does not have and made the side's result row, so a side without one is a broken write, not a request to refuse.
-    if (sideResult === undefined) throw new Error(`Game ${gameId} has no result row for side ${String(sideNumber)} after its line was saved.`);
+    if (sideResult === null) throw new Error(`Game ${gameId} has no result row for side ${String(sideNumber)} after its line was saved.`);
     const at = this.deps.now();
     for (const { fact, decision } of decided) {
       // One side's two values at most, each its own override row.

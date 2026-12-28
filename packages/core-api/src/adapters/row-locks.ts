@@ -41,7 +41,7 @@ export class RowLocks {
   private held(): Pick<PrismaClient, '$queryRaw' | '$executeRaw'> {
     if (!inUnitOfWork()) throw new Error('A row lock was taken outside a unit of work, where it is released at once. Take it inside the transaction it protects.');
     // Season competitions and phases are last in the lock order (#3888): nothing locks after them.
-    if (statusLocksTaken()) throw new Error('A row lock was taken after the unit took a Season competition or phase, which are last in the lock order (architecture-rules.md §5). Run the status refresh as the last step of its unit that locks.');
+    if (statusLocksTaken()) throw new Error('A row lock was taken after the unit took a Season competition or phase, which are last in the lock order (architecture-rules.md §5). Ask for their refresh with refreshStatusesAtClose, the closing step of its unit.');
     return this.client;
   }
 
@@ -305,8 +305,8 @@ export class RowLocks {
    * Season competitions' rows in one statement, in id order, `FOR NO KEY UPDATE` (#3888): taken by a
    * unit that moved real slots of each, before it reads their slots, so two units finishing slots
    * of one competition take turns and the second reads the first's slot. Last in the lock order,
-   * with `seasonPhases` after them (`architecture-rules.md` §5): the status refresh is the last
-   * step of its unit that locks, so no other lock comes after them; `held` refuses one that does.
+   * with `seasonPhases` after them (`architecture-rules.md` §5): the status refresh is the
+   * closing step of its unit (#4068), so no other lock comes after them; `held` refuses one that does.
    */
   async seasonCompetitions(seasonCompetitionIds: readonly string[]): Promise<void> {
     if (seasonCompetitionIds.length === 0) return;

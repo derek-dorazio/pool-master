@@ -36,7 +36,6 @@ import {
   coveredRoundPoints,
   coversMatchRound,
   compareMatchPlaces,
-  matchScoreOf,
   MatchSideOutcome,
   MatchStatus,
   opposingSideOf,
@@ -44,11 +43,11 @@ import {
   playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchStructure,
   type SportEventParticipant,
   openingRoundNumber,
 } from '@poolmaster/shared/domain';
-import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
+import type { ScoringFieldRow } from '@poolmaster/shared/db';
 import { isMatchRoundDecided } from './finished-rounds';
 
 /**
@@ -57,7 +56,7 @@ import { isMatchRoundDecided } from './finished-rounds';
  */
 export function withdrawnRowIds(
   field: ReadonlyArray<Pick<SportEventParticipant, 'id' | 'status'>>,
-  bracket: ReadonlyArray<Pick<SportEventRoundMatch, 'id' | 'sides'>>,
+  bracket: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'id' | 'sides'>>,
 ): Set<string> {
   const named = new Set(bracket.flatMap(matchParticipantIds));
   return new Set(field
@@ -81,7 +80,7 @@ export interface ByeEntry {
  * were missing from it would read as a bye.
  */
 export function byeEntries(
-  bracket: ReadonlyArray<Pick<SportEventRoundMatch, 'id' | 'roundNumber' | 'sides'>>,
+  bracket: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'id' | 'roundNumber' | 'sides'>>,
 ): Map<string, ByeEntry> {
   const rounds = [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
   const firstMatchRound = new Map<string, number>();
@@ -108,15 +107,15 @@ export function byeEntries(
  * bracket does not name yet is out, and such a team goes out by losing a Game.
  */
 function leftOutOfKnockout(
-  field: readonly SportEventParticipantView[],
-  knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'sides'>>,
+  field: readonly ScoringFieldRow[],
+  knockout: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'roundNumber' | 'sides'>>,
 ): Set<string> {
   if (!openingRoundIsDrawn(knockout)) return new Set();
   return new Set(field.filter((row) => row.holdsSeat === false).map((row) => row.entry.id));
 }
 
 /** Whether the knockout has an opening round with every side drawn: from then on its seats say who is in it. */
-function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'sides'>>): boolean {
+function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'roundNumber' | 'sides'>>): boolean {
   if (knockout.length === 0) return false;
   const firstRound = openingRoundNumber(knockout);
   return knockout.filter((match) => match.roundNumber === firstRound).every((match) => match.sides.every((side) => side.sportEventParticipantId !== null));
@@ -127,28 +126,29 @@ function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatch, 
  * as `leftOutOfKnockout`, for a whole-Season contest's team the event's field does not hold. No
  * row means out only once the field is known to be whole: on an event with Season seats, once its
  * opening round has every side drawn; on an event with none, once it is released. Before that
- * nothing says the team is out, and it reads as still in.
+ * nothing says the team is out, and it reads as still in. `matches` are the event's head-to-head
+ * matches.
  */
-export function isOutWithNoFieldRow(field: readonly SportEventParticipantView[], event: { status: SportEventStatus }): boolean {
+export function isOutWithNoFieldRow(
+  field: ReadonlyArray<Pick<ScoringFieldRow, 'holdsSeat'>>,
+  matches: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'roundNumber' | 'sides' | 'slot'>>,
+  event: { status: SportEventStatus },
+): boolean {
   const seated = field.some((row) => row.holdsSeat !== null);
   if (!seated) return event.status !== SportEventStatus.DRAFT;
-  const knockout = field.flatMap((row) => row.matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)));
-  return openingRoundIsDrawn(knockout);
+  return openingRoundIsDrawn(matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)));
 }
 
 /** How a completed match went for one team: a group matchday can end level. */
 export type KnockoutTeamGameOutcome = typeof MatchSideOutcome.WON | typeof MatchSideOutcome.LOST | typeof MatchSideOutcome.TIED;
 
-/** One completed match of a team's, from its own side (#3140). */
+/** One completed match of a team's, from its own side (#3140): who it played and how it went, never the score (#4052). */
 export interface KnockoutTeamGame {
   roundNumber: number;
   /** The field row it played; null where the other side was never filled (a walkover). */
   opponentId: string | null;
   /** Read from `decidedResult`, the one reading of a knockout result: a match it has no winner for ended level. */
   outcome: KnockoutTeamGameOutcome;
-  /** The team's score and its opponent's (`matchScoreOf`); either null for a match with no score. */
-  score: number | null;
-  opponentScore: number | null;
 }
 
 /** A team's next match while it is still in (#3140): still to be played, or under way. */
@@ -184,7 +184,7 @@ export interface KnockoutTeamRecord {
  * winner. Only a game that can end level (`canEndTied`, a group matchday) is completed without a
  * winner: the result writer refuses a level score anywhere else, so a knockout match never reads TIED.
  */
-function knockoutOutcomeOf(match: SportEventRoundMatch, teamId: string): KnockoutTeamGameOutcome {
+function knockoutOutcomeOf(match: SportEventRoundMatchStructure, teamId: string): KnockoutTeamGameOutcome {
   const result = decidedResult(match);
   if (result === null) return MatchSideOutcome.TIED;
   return result.winner === teamId ? MatchSideOutcome.WON : MatchSideOutcome.LOST;
@@ -195,7 +195,7 @@ function knockoutOutcomeOf(match: SportEventRoundMatch, teamId: string): Knockou
  * the first still to be played or under way as its next. A cancelled match is neither.
  */
 function teamGamesOf(
-  matches: readonly SportEventRoundMatch[],
+  matches: readonly SportEventRoundMatchStructure[],
   teamId: string,
 ): { games: KnockoutTeamGame[]; next: KnockoutTeamNextGame | null } {
   const games: KnockoutTeamGame[] = [];
@@ -208,8 +208,6 @@ function teamGamesOf(
           roundNumber: match.roundNumber,
           opponentId: opposing.sportEventParticipantId,
           outcome: knockoutOutcomeOf(match, teamId),
-          score: matchScoreOf(match, own.sideNumber),
-          opponentScore: matchScoreOf(match, opposing.sideNumber),
         });
       } else if (next === null && match.status !== MatchStatus.CANCELLED) {
         next = { roundNumber: match.roundNumber, opponentId: opposing.sportEventParticipantId, scheduledDate: match.scheduledDate, inProgress: match.status === MatchStatus.IN_PROGRESS };
@@ -226,7 +224,7 @@ export interface KnockoutTeamScore {
 
 /** A decided match's winning and losing field rows. */
 interface DecidedMatch {
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchStructure;
   winner: string | null;
   loser: string | null;
 }
@@ -249,30 +247,37 @@ export function knockoutSeeds(field: ReadonlyArray<{ id: string; seedNumber?: nu
   return new Map(field.map((row) => [row.id, row.seedNumber ?? worstSeed]));
 }
 
+/** Each team's matches, by field row id. */
+function matchesByTeam(matches: readonly SportEventRoundMatchStructure[]): ReadonlyMap<string, SportEventRoundMatchStructure[]> {
+  const byTeam = new Map<string, SportEventRoundMatchStructure[]>();
+  for (const match of matches) {
+    for (const team of new Set(matchParticipantIds(match))) byTeam.set(team, [...(byTeam.get(team) ?? []), match]);
+  }
+  return byTeam;
+}
+
 /**
  * Every field row's knockout score and record under one contest's settings and coverage, in field
- * order.
+ * order. `matches` are the event's head-to-head matches, every one of them: who won is on the
+ * match's own sides, so no score is read (#4052); a round with a match still to be drawn is not a decided or a drawn round.
  */
 export function scoreKnockoutField(
-  field: readonly SportEventParticipantView[],
+  field: readonly ScoringFieldRow[],
+  matches: readonly SportEventRoundMatchStructure[],
   settings: KnockoutRoundPointsSettings,
   coverage: ContestRoundCoverage,
 ): KnockoutTeamScore[] {
   // Only knockout rounds score or put a team out (#2241): a group matchday or the third-place
   // play-off is no round of the bracket.
-  const knockoutMatches = (row: SportEventParticipantView) => row.matches.filter((match) => playsKnockoutRounds(match.slot.slotKind));
+  const bracket = matches.filter((match) => playsKnockoutRounds(match.slot.slotKind));
+  const teamMatches = matchesByTeam(matches);
+  const matchesOf = (row: ScoringFieldRow) => teamMatches.get(row.entry.id) ?? [];
   const decided = new Map<string, DecidedMatch>();
-  for (const row of field) {
-    for (const match of knockoutMatches(row)) {
-      const result = decidedResult(match);
-      if (result !== null) {
-        decided.set(match.id, { match, ...result });
-      }
-    }
+  for (const match of bracket) {
+    const result = decidedResult(match);
+    if (result !== null) decided.set(match.id, { match, ...result });
   }
   const seedById = knockoutSeeds(field.map((row) => row.entry));
-  // Each row carries the matches it is in; the bracket is every knockout one of them, once.
-  const bracket = [...new Map(field.flatMap(knockoutMatches).map((match) => [match.id, match])).values()];
   const withdrawn = withdrawnRowIds(field.map((row) => row.entry), bracket);
   const leftOut = leftOutOfKnockout(field, bracket);
   // The contest's own bracket is its covered rounds: a bye is a skipped covered round, and only a
@@ -283,14 +288,14 @@ export function scoreKnockoutField(
   // A win before the knockout rounds scores only where the contest says what (#2971): a covered
   // week of a season or group matchday. A draw there is a result too, so the field is scored.
   const winPointsBefore = nonKnockoutWinPoints(settings);
-  const playedBefore = (row: SportEventParticipantView) => (winPointsBefore === null ? [] : row.matches.filter((match) => (
+  const playedBefore = (row: ScoringFieldRow) => (winPointsBefore === null ? [] : matchesOf(row).filter((match) => (
     playsBeforeKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
   )));
   const anyCoveredResult = [...decided.values()].some((result) => coversMatchRound(coverage, result.match))
     || field.some((row) => playedBefore(row).length > 0);
 
   return field.map((row) => {
-    const results = knockoutMatches(row).flatMap((match) => {
+    const results = matchesOf(row).flatMap((match) => {
       const result = decided.get(match.id);
       return result ? [result] : [];
     });
@@ -306,7 +311,7 @@ export function scoreKnockoutField(
       .map((roundNumber) => coveredRoundPoints(settings, coveredRounds, roundNumber));
     const wonBefore = playedBefore(row).filter((match) => decidedResult(match)?.winner === row.entry.id).length;
     const isAlive = !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length;
-    const { games, next } = teamGamesOf(row.matches, row.entry.id);
+    const { games, next } = teamGamesOf(matchesOf(row), row.entry.id);
     const record: KnockoutTeamRecord = {
       wins: wonCovered.length + byeRounds.length + wonBefore,
       upsetBonusPoints,

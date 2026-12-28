@@ -1,27 +1,62 @@
-import type { EventPage, EventPageLookup, EventPageNextSlot, EventPageOffer, Sport } from '../domain';
+import type { EventPageLookup, Sport } from '../domain';
 
-/** The event pages (#1007): reference data, seeded by migrations, read by the public pages. */
+/**
+ * An event page's own row (#1007). It names its sport league, whose URL segments are part of the
+ * page's address, by id: the address is the sport catalog's to answer (`EventPageReader`).
+ */
+export interface EventPageRow {
+  id: string;
+  /** The page's own URL segment, unique across every sport. */
+  urlSegment: string;
+  displayOrder: number;
+  /** False: retired; its URL goes to `redirectTo`, or says it has moved. */
+  isActive: boolean;
+  /** The page a retired page's URL goes to now; null without a successor. */
+  redirectTo: { urlSegment: string; sportLeagueId: string } | null;
+  sportLeagueId: string;
+  /** The slot definition it shows (#2010, #2050). */
+  sportLeagueCompetitionSlotId: string;
+}
+
+/** One offer's own row: its page and the contest setup it starts as, by id. */
+export interface EventPageOfferRow {
+  id: string;
+  eventPageId: string;
+  templateId: string;
+  sortOrder: number;
+  isPrimary: boolean;
+}
+
+/**
+ * The event pages (#1007): reference data, seeded by migrations.
+ * Called by: `EventPageReader`, which joins each page to its sport league and each offer to its setup.
+ */
 export interface EventPageRepository {
   /**
-   * The page at this address (its sport's URL segment, its sport league's, then its own; or,
-   * for an address from before #2466, its sport's then its own), active or retired, or null
-   * when there is none.
+   * The page at this address, active or retired, or null when there is none.
+   * Cases:
+   * - with-league: the address names the sport, the sport league and the page; all three match
+   * - without-league: an address from before #2466 names the sport and the page only
+   *
+   * Don't use for: a list of pages (`findActive`).
    */
-  findByUrlSegments(lookup: EventPageLookup): Promise<EventPage | null>;
+  findByUrlSegments(lookup: EventPageLookup): Promise<EventPageRow | null>;
   /**
    * The active pages, of one sport or every sport, by sport then display order.
    * Cases:
    * - every-sport: every sport's active pages, a retired page left out
    * - one-sport: only the named sport's active pages
+   *
+   * Don't use for: one page's address (`findByUrlSegments`), which also finds a retired page, or the
+   * pages of events the caller can name (`findActiveOfEvents`).
    */
-  findActive(sport?: Sport): Promise<EventPage[]>;
-  /** The pages' offers whose setup is active, each page's in sort order. */
-  findOffers(eventPageIds: readonly string[]): Promise<EventPageOffer[]>;
+  findActive(sport?: Sport): Promise<EventPageRow[]>;
   /**
-   * Each slot definition's Season slots whose event is not over, in one read however many
-   * definitions (#1316, #2010): the owning event DRAFT, SCHEDULED or IN_PROGRESS, the
-   * one under way first, then the soonest to start. One list per definition asked for, in the
-   * order asked; a Season slot no event owns yet is left out.
+   * The active pages showing a slot definition one of these events' Season slots is of, by sport
+   * then display order: the pages an event's own page is one of. None for no events.
+   * Don't use for: a list of pages to show (`findActive`).
    */
-  findSlotsNotOver(sportLeagueCompetitionSlotIds: readonly string[], now: Date): Promise<EventPageNextSlot[][]>;
+  findActiveOfEvents(sportEventIds: readonly string[]): Promise<EventPageRow[]>;
+  /** The pages' offers whose setup and sport league are switched on, each page's in sort order. One read. */
+  findOffers(eventPageIds: readonly string[]): Promise<EventPageOfferRow[]>;
 }

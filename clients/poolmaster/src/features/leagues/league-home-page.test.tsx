@@ -19,7 +19,7 @@ import {
   getLeagueSquadFrom,
 } from './test/fixtures';
 import type { ContestDto, ContestResultSummaryDto, CupDto, LeagueSetupGuideDto } from '@/lib/api';
-import { buildContestResult, buildRunningCup, buildChampionshipCalendar } from '@/features/championships/test/fixtures';
+import { buildContestResult, buildRunningCup } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { myContestEntriesData } from '@/features/contests/test/contest-admin-fixtures';
 
@@ -29,7 +29,7 @@ const getLeagueByCodeMock = vi.fn();
 const listMyContestEntriesMock = vi.fn();
 const listContestsMock = vi.fn();
 const listCupsMock = vi.fn();
-const getChampionshipCalendarMock = vi.fn();
+const getCurrentChampionshipYearMock = vi.fn();
 const listRecentlyFinalContestsMock = vi.fn();
 const getEventBracketMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
@@ -46,7 +46,7 @@ bindApiMocks({
   listMyContestEntries: listMyContestEntriesMock,
   listContests: listContestsMock,
   listCups: listCupsMock,
-  getChampionshipCalendar: getChampionshipCalendarMock,
+  getCurrentChampionshipYear: getCurrentChampionshipYearMock,
   listRecentlyFinalContests: listRecentlyFinalContestsMock,
   getEventBracket: getEventBracketMock,
   getLeagueSquad: getLeagueSquadMock,
@@ -209,7 +209,7 @@ function primeMocks({
     hasTeam ? [buildLeagueSquad({ members: [buildLeagueSquadMember()] })] : [],
   ));
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
-  getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
+  getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   // The API's own list of recent finals (#3135): its window, years and order.
   listRecentlyFinalContestsMock.mockResolvedValue(apiSuccess({ contests: finals }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
@@ -227,7 +227,7 @@ afterEach(() => {
   for (const mock of [
     getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock,
     listMyContestEntriesMock, listContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
-    listRecentlyFinalContestsMock, getEventBracketMock, getChampionshipCalendarMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
+    listRecentlyFinalContestsMock, getEventBracketMock, getCurrentChampionshipYearMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
   ]) {
     mock.mockReset();
   }

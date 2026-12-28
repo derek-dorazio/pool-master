@@ -16,8 +16,6 @@ import {
   PrismaSquadOwnerInvitationRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
-  PrismaChampionshipProfileRepository,
-  PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import {
@@ -30,9 +28,11 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache,
+  teardownIntegrationTests,
+  leagueMembershipCache,
   integrationAdapters,
   eachCallAsWriteRoute,
+  integrationOwners,
 } from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
 import { anySeasonId } from '../../support/contest-rows';
@@ -69,8 +69,8 @@ function leagueService() {
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
     squads: eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
-    championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
+    pointsProfiles: integrationOwners().profiles.pointsProfiles,
+    championshipProfiles: integrationOwners().profiles.championshipProfiles,
     contests: integrationAdapters().contests,
   });
 }
@@ -311,7 +311,7 @@ describe('PrismaSquadRepository squad details', () => {
     expect(await repo.findByLeagueAndUserWithSquadName(league.id, noTeam.user.id)).toBeNull();
   });
 
-  it('reads a team by id and null for an unknown id, and lists a league\'s active teams by default and every team when asked', async () => {
+  it('reads a team by id and null for an unknown id, and lists a league\'s active teams and its every team', async () => {
     const { league, commissioner } = await createLeague('Lists');
     const active = await createSquad(league.id, 'Active Team', commissioner.id);
     const retired = await createSquad(league.id, 'Retired Team', commissioner.id, SquadStatus.INACTIVE);
@@ -319,8 +319,8 @@ describe('PrismaSquadRepository squad details', () => {
 
     await expect(repo.findById(active.id)).resolves.toMatchObject({ id: active.id, name: 'Active Team' });
     await expect(repo.findById(randomUUID())).resolves.toBeNull();
-    expect((await repo.findByLeague(league.id)).map((squad) => squad.id)).toEqual([active.id]);
-    expect((await repo.findByLeague(league.id, true)).map((squad) => squad.id)).toEqual([active.id, retired.id]);
+    expect((await repo.findActiveOfLeague(league.id)).map((squad) => squad.id)).toEqual([active.id]);
+    expect((await repo.findAllOfLeague(league.id)).map((squad) => squad.id)).toEqual([active.id, retired.id]);
   });
 
   it('changes only the details an edit names, keeping the icon when only the name changes', async () => {

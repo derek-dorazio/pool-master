@@ -1,0 +1,74 @@
+/**
+ * A final contest as the league's history is worked out from it (#874, #1996, #873): the one shape
+ * the perpetual trophies, a squad's recurring contests and the record book read, for an open year's
+ * contests (`ChampionshipRepository.findOpenHistoryContests`) and a closed year's
+ * (`ClosedYearReader.findHistoryContests`) alike.
+ */
+
+import type { ContestType, EventNameFields, TrophyKey } from '../domain';
+
+/**
+ * A final contest named with its entry counts and nothing about who won it: a row of a year's
+ * finished contests, for an open year (`ChampionshipRepository.findFinishedContestsOfYear`) and a
+ * closed one (`ClosedYearReader.findFinishedContests`) alike.
+ */
+export interface FinishedContest {
+  /** Its row's id: the contest's in an open year, the closed year's saved row's in a closed one. Never a link (`contestId` is). */
+  id: string;
+  /** The contest itself, for the link to its page; null once a closed year's contest is gone. */
+  contestId: string | null;
+  name: string;
+  contestType: ContestType;
+  /** The sports league its events are in, such as "PGA Tour". */
+  sportLeagueName: string;
+  /** When it went final: its end, or for a contest with no end the time it settled. */
+  completedAt: Date;
+  /** How many entries it had, placed or not: a squares contest's field. */
+  entryCount: number;
+  /** Entries ranked in it; 0 when nobody placed. */
+  rankedEntryCount: number;
+}
+
+/** The perpetual trophy a contest is a run of: its key and what the trophy is named from. */
+export interface HistoryContestTrophy {
+  key: TrophyKey;
+  /** The setup's name, such as "Tiered Picks". */
+  setupName: string;
+  /** The proper name of the one slot definition it covers ("Masters"); null when it covers several, or the slot has no name. */
+  soleSlotName: string | null;
+  /** The name of the one event on its covered slots; null when it covers several or none. */
+  event: EventNameFields | null;
+}
+
+/** A final contest with its squads' finishes. A squares contest, which has none, is never one. */
+export interface HistoryContest {
+  /**
+   * Its row's id: the contest's in an open year, the closed year's saved row's in a closed one, so
+   * a contest's changes when its year closes. Never a link (`contestId` is) or what orders contests
+   * settled at the same moment (their names do).
+   */
+  id: string;
+  /** The contest itself, for the link to its page; null once a closed year's contest is gone. */
+  contestId: string | null;
+  name: string;
+  contestType: ContestType;
+  sportLeagueId: string;
+  sportLeagueName: string;
+  /** Its Season: the id, the name ("2025-26") and the championship year that orders a sports league's Seasons. */
+  season: { id: string; name: string; championshipYear: number };
+  /**
+   * The Season before its own in its sports league's order: the one with the next lower
+   * championship year, so a skipped Season is no gap. Null for the first.
+   */
+  previousSeasonId: string | null;
+  /** When it went final; null for a contest completed before the time was kept. */
+  completedAt: Date | null;
+  /** When it settled, which orders a squad's runs. */
+  settledAt: Date;
+  /** Entries ranked in it; 0 when nobody placed. */
+  rankedEntryCount: number;
+  /** Null when it earns no trophy. */
+  trophy: HistoryContestTrophy | null;
+  /** Each squad that placed, from its best entry, best place first; none when nobody placed. */
+  finishes: ReadonlyArray<{ squadId: string; place: number; tiedCount: number }>;
+}

@@ -219,8 +219,6 @@ const KnockoutTeamGameDtoSchema = z.object({
   roundNumber: z.number().int().describe('The round the match was played in; the board\'s round names name it.'),
   opponentId: z.string().nullable().describe('The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.'),
   outcome: z.enum([MatchSideOutcome.WON, MatchSideOutcome.LOST, MatchSideOutcome.TIED]).describe('How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.'),
-  score: z.number().int().nullable().describe('The team\'s score in the match; null for a match with no score, such as a walkover.'),
-  opponentScore: z.number().int().nullable().describe('The opponent\'s score in the match; null as `score` is.'),
 }).describe('One completed match of a picked team\'s, from its own side (#3140).');
 
 const KnockoutTeamNextGameDtoSchema = z.object({
@@ -358,19 +356,9 @@ export const ContestResponseSchema = z.object({
 export type ContestResponse = z.infer<typeof ContestResponseSchema>;
 
 export const ContestListResponseSchema = z.object({
-  contests: z.array(ContestDtoSchema).describe('The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. With `finishedYear`, the finished contests, newest finished first. A client filters this list and keeps its order.'),
+  contests: z.array(ContestDtoSchema).describe('The current contests in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by startsAt, soonest first, with no start yet last. A client filters this list and keeps its order.'),
 }).describe('Contest-list response.');
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
-
-export const ListContestsQuerySchema = z.object({
-  finishedYear: z.number().int().min(2000).max(9999).optional().describe('List the COMPLETED contests that went final in this championship year, US Eastern, such as 2025, instead of the current ones. The years with any are `listContestFinishedYears`.'),
-}).describe('Which of a league\'s contests to list: the current ones by default, or one year\'s finished ones.');
-export type ListContestsQuery = z.infer<typeof ListContestsQuerySchema>;
-
-export const ContestFinishedYearsResponseSchema = z.object({
-  years: z.array(z.number().int()).describe('Each championship year, US Eastern, a COMPLETED contest of the league went final in, newest first. Empty when none has finished.'),
-}).describe('The years a league has finished contests in.');
-export type ContestFinishedYearsResponse = z.infer<typeof ContestFinishedYearsResponseSchema>;
 
 export const ContestEntryResponseSchema = z.object({
   contestId: z.string().describe('Contest that owns the entry.'),
@@ -447,8 +435,6 @@ registerSchema('ContestCountingRuleDto', ContestCountingRuleDtoSchema);
 registerSchema('ContestLeaderboardResponse', ContestLeaderboardResponseSchema);
 registerSchema('ContestResponse', ContestResponseSchema);
 registerSchema('ContestListResponse', ContestListResponseSchema);
-registerSchema('ListContestsQuery', ListContestsQuerySchema);
-registerSchema('ContestFinishedYearsResponse', ContestFinishedYearsResponseSchema);
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);
 registerSchema('ContestEntryDetailResponse', ContestEntryDetailResponseSchema);
 registerSchema('ContestEntryPlaceDto', ContestEntryPlaceDtoSchema);

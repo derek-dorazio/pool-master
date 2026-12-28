@@ -3,7 +3,7 @@ import { gameScoreOf, hasPeriodScores, runningPeriodScores } from './match-sides
 import { SQUARES_GRID_SIZE } from './contest-rules';
 import { isMatchUnplayed } from './match-status';
 import { isLocked } from './lock-time';
-import type { SportEventRoundMatch, SportEventRoundMatchGame } from './sport-catalog-types';
+import type { SportEventRoundMatchResults, SportEventRoundMatchGame } from './sport-catalog-types';
 
 /**
  * Squares pools (#711): a 10x10 grid on one Game, the one the commissioner chose (#2050), read by
@@ -180,7 +180,7 @@ export function squaresLiveBox(draw: Pick<ContestSquaresDraw, 'rowDigits' | 'col
 /** A Game a squares contest can be played on (#2050), with the match it is a Game of. */
 export interface SquaresGameChoice {
   game: SportEventRoundMatchGame;
-  match: SportEventRoundMatch;
+  match: SportEventRoundMatchResults;
 }
 
 /**
@@ -190,7 +190,7 @@ export interface SquaresGameChoice {
  * first, then by lock, round, match and game number, so the first is the default: Game 1 of the
  * soonest match. Create contest lists these, and create accepts only one of them.
  */
-export function squaresGameChoices(matches: readonly SportEventRoundMatch[], now: Date): SquaresGameChoice[] {
+export function squaresGameChoices(matches: readonly SportEventRoundMatchResults[], now: Date): SquaresGameChoice[] {
   const lock = ({ game }: SquaresGameChoice) => game.locksAt?.getTime() ?? Number.POSITIVE_INFINITY;
   const isFinal = ({ match }: SquaresGameChoice) => Number(match.slot.slotKind === SlotKind.FINAL);
   return matches

@@ -11,7 +11,9 @@ import {
   type MatchSideOutcome,
   type SportLeagueParticipant,
   type SportEventParticipant,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
+  type SportEventRoundMatchSchedule,
+  type SportEventRoundMatchStructure,
 } from '@poolmaster/shared/domain';
 import { byKickoffThenPlace } from './prediction-engines/prediction-engine';
 
@@ -40,7 +42,7 @@ export function gamePickTeamOf(
 }
 
 /** The field rows a week's games seat, each once; a side still to be decided seats none. */
-export function weekGameFieldRowIds(matches: readonly Pick<SportEventRoundMatch, 'sides'>[]): string[] {
+export function weekGameFieldRowIds(matches: readonly Pick<SportEventRoundMatchStructure, 'sides'>[]): string[] {
   return [...new Set(matches.flatMap((match) => match.sides.flatMap((side) => side.sportEventParticipantId ?? [])))];
 }
 
@@ -56,23 +58,28 @@ export interface WeekGameSide {
   homeAway: HomeAway;
   /** The team really on the side; null until it is decided. */
   team: GamePickTeam | null;
-  /** The side's score, summed from its games; null until it has one. */
+  /** The side's score, summed from its games; null until it has one, and where the screen shows none (a settled week). */
   score: number | null;
   outcome: MatchSideOutcome;
 }
 
-/** A game's sides, side 1 then side 2, each with its team by `teamOf` (null for a side still to be decided). */
-export function weekGameSidesOf(
-  match: Pick<SportEventRoundMatch, 'sides' | 'games' | 'slot'>,
-  teamOf: (fieldRowId: string | null) => GamePickTeam | null,
-): WeekGameSide[] {
-  return [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({
+/** A game's sides given its teams (`teamByFieldRow`, null for a side still to be decided). */
+type WeekGameSidesByTeam = (teamOf: (fieldRowId: string | null) => GamePickTeam | null) => WeekGameSide[];
+
+/** A game's sides with no score, side 1 then side 2: a settled week's on the pick'em board (#4052). */
+export function weekGameSidesOf(match: Pick<SportEventRoundMatchSchedule, 'sides' | 'games'>): WeekGameSidesByTeam {
+  return (teamOf) => [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({
     sideNumber: side.sideNumber,
     homeAway: matchHomeAwayOf(match, side.sideNumber),
     team: teamOf(side.sportEventParticipantId),
-    score: matchScoreOf(match, side.sideNumber),
+    score: null,
     outcome: side.outcome,
   }));
+}
+
+/** A game's sides, side 1 then side 2, each with its score: the pick screen's, and a live week's on the pick'em board. */
+export function scoredWeekGameSidesOf(match: Pick<SportEventRoundMatchResults, 'sides' | 'games' | 'slot'>): WeekGameSidesByTeam {
+  return (teamOf) => weekGameSidesOf(match)(teamOf).map((side) => ({ ...side, score: matchScoreOf(match, side.sideNumber) }));
 }
 
 /**
@@ -82,7 +89,7 @@ export function weekGameSidesOf(
  * the board keeps a postponed game so it shows with its Postponed chip (#1791) while its picks are
  * voided; a game moved to another week shows in that week's slot instead.
  */
-export function boardWeekGames<Match extends Pick<SportEventRoundMatch, 'status' | 'slot' | 'scheduledDate' | 'matchNumber' | 'roundNumber'>>(
+export function boardWeekGames<Match extends Pick<SportEventRoundMatchStructure, 'status' | 'slot' | 'scheduledDate' | 'matchNumber' | 'roundNumber'>>(
   matches: readonly Match[],
   seasonSlotId: string,
   eventStart: Date,
@@ -94,6 +101,6 @@ export function boardWeekGames<Match extends Pick<SportEventRoundMatch, 'status'
 }
 
 /** When a game starts as a week's games show it: its scheduled time, else its event's start. */
-export function weekGameKickoff(match: Pick<SportEventRoundMatch, 'scheduledDate'>, eventStart: Date): { kickoff: Date; kickoffScheduled: boolean } {
+export function weekGameKickoff(match: Pick<SportEventRoundMatchStructure, 'scheduledDate'>, eventStart: Date): { kickoff: Date; kickoffScheduled: boolean } {
   return { kickoff: match.scheduledDate ?? eventStart, kickoffScheduled: match.scheduledDate !== null };
 }

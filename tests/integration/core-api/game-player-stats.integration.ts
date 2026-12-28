@@ -30,12 +30,9 @@ import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { asWriteRoute, asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults, getApp } from '../helpers';
+import { asWriteRoute, asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults, getApp, integrationOwners, integrationIdentityMappings } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
-import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -137,6 +134,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+    years: integrationAdapters().championshipYears,
     overrides: integrationAdapters(getAppPrisma()).adminOverrides,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -273,6 +271,66 @@ describe('a Game\'s box score', () => {
       const values = new Set((await statRows(league.id)).map((row) => row.value));
       expect([new Set([100 + round]), new Set([200 + round])]).toContainEqual(values);
     }
+  });
+
+  /** Rushing yards and receptions of every player of the week in both Games, worth telling apart; answers the repository. */
+  async function statedInBothGames({ league, games, roster }: Awaited<ReturnType<typeof footballWeek>>) {
+    const prisma = getPrisma();
+    const stats = new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const sides = await prisma.sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: { in: games.map((game) => game.sportEventRoundMatchId) } }, select: { id: true, sportEventRoundMatchId: true } });
+    await stats.replaceGameStats({
+      sportLeagueId: league.id,
+      sportEventRoundMatchGameIds: games.map((game) => game.id),
+      rows: games.flatMap((game, gameIndex) => roster.flatMap((player, playerIndex) => [SportStat.RUSHING_YARDS, SportStat.RECEPTIONS].map((stat, statIndex) => ({
+        sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventRoundMatchGameId: game.id,
+        sportEventRoundMatchSideId: expectDefined(sides.find((side) => side.sportEventRoundMatchId === game.sportEventRoundMatchId), 'side').id,
+        participantId: player.id, stat, value: gameIndex * 100 + playerIndex * 10 + statIndex,
+      })))),
+    });
+    return stats;
+  }
+
+  it('PrismaGamePlayerStatRepository.findPlayerLine answers one player\'s stats in one Game, leaving out another player\'s and the same player\'s in another Game, and none for a player with none', async () => {
+    const week = await footballWeek(2);
+    const stats = await statedInBothGames(week);
+
+    const line = await stats.findPlayerLine(week.games[1].id, week.roster[1].id);
+
+    expect(line).toHaveLength(2);
+    expect(line).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sportEventRoundMatchGameId: week.games[1].id, participantId: week.roster[1].id, stat: SportStat.RUSHING_YARDS, value: 110 }),
+      expect.objectContaining({ sportEventRoundMatchGameId: week.games[1].id, participantId: week.roster[1].id, stat: SportStat.RECEPTIONS, value: 111 }),
+    ]));
+    await expect(stats.findPlayerLine(week.games[1].id, week.chiefs.id)).resolves.toEqual([]);
+  });
+
+  it('PrismaGamePlayerStatRepository.findStats answers the stats named, each of its player in its Game, leaving out the player\'s other stats and one not stated, and none for none named', async () => {
+    const week = await footballWeek(2);
+    const stats = await statedInBothGames(week);
+    const [first, second] = week.games.map((game) => game.id);
+    const [one, two] = week.roster.map((player) => player.id);
+
+    const found = await stats.findStats([
+      { sportEventRoundMatchGameId: first, participantId: one, stat: SportStat.RECEPTIONS },
+      { sportEventRoundMatchGameId: second, participantId: two, stat: SportStat.RUSHING_YARDS },
+      { sportEventRoundMatchGameId: first, participantId: one, stat: SportStat.PASSING_YARDS },
+    ]);
+
+    expect(found.map((row) => [row.sportEventRoundMatchGameId, row.participantId, row.stat, row.value]).sort((left, right) => Number(left[3]) - Number(right[3])))
+      .toEqual([[first, one, SportStat.RECEPTIONS, 1], [second, two, SportStat.RUSHING_YARDS, 110]]);
+    await expect(stats.findStats([])).resolves.toEqual([]);
+  });
+
+  it('PrismaGamePlayerStatRepository.findStats sends the same statements for 2 stats as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (players) => {
+        const week = await footballWeek(players, [randomUUID().slice(0, 8), randomUUID().slice(0, 8)]);
+        const stats = await statedInBothGames(week);
+        return { stats, named: week.roster.map((player) => ({ sportEventRoundMatchGameId: week.games[0].id, participantId: player.id, stat: SportStat.RECEPTIONS })) };
+      },
+      call: ({ stats, named }) => stats.findStats(named),
+      rowsShown: (found) => found.length,
+    });
   });
 
   it('writes two Games\' stat rows while a score sync updates the same Games in the other order, both finishing without a deadlock', async () => {
@@ -419,6 +477,7 @@ describe('a provider plan with no player stats (#2686)', () => {
     const { league, games } = await footballWeek(1);
     let refused = true;
     const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+      years: integrationAdapters().championshipYears,
       overrides: integrationAdapters(getAppPrisma()).adminOverrides,
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -569,7 +628,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     try {
       // Made by hand: the identity action gives neither it nor its Games an id there, so nothing can send its box scores.
       const handMade = await testWeek();
-      await asWriteRoute(() => new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(getAppPrisma()) })
+      await asWriteRoute(() => integrationIdentityMappings()
         .applyAt(handMade.league.id, { sportLeagueProviderMappingId: handMade.mappingId, providerRowId: testData.id, providerCode: ProviderCode.POOLMASTER }));
       expect(await prisma.sportEventRoundMatchGameProviderMapping.count({ where: { sportEventRoundMatchGameId: { in: handMade.gameIds }, sportLeagueProviderMappingId: handMade.mappingId } })).toBe(0);
       expect(await stats.findFinalBoxScoreAwaitedGames([handMade.seasonSlotId])).toEqual([]);
@@ -969,10 +1028,11 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const appPrisma = getAppPrisma();
     const findings = integrationSyncFindings(appPrisma);
     const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue });
-    const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings);
+    const runLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
     const sync = calledVia(new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       boxScores: calledVia(new GameBoxScoreSync({
+        years: integrationAdapters().championshipYears,
         overrides: integrationAdapters(getAppPrisma()).adminOverrides,
         now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
@@ -1073,9 +1133,10 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
 /**
  * The most statements a stat list's entry on a real event sends (#3284), however many stats it
  * names: a ceiling (testing-rules §9B). 38 since main read every event with its includes joined
- * (was 52); 37 once its unit remembered the event's lock, taken by the entry and again by its writer (#3731).
+ * (was 52); 37 once its unit remembered the event's lock, taken by the entry and again by its writer (#3731);
+ * 38 with whether the event's championship year still takes a change (#4017).
  */
-const STAT_LIST_ENTRY_CEILING = 37;
+const STAT_LIST_ENTRY_CEILING = 38;
 
 describe('a player\'s box score stat a root admin enters on a real event (#3284)', () => {
   /** A real week with one Chiefs player whose first read sends 3 touchdowns and 291 yards, a root admin, and the entry and removal routes. */

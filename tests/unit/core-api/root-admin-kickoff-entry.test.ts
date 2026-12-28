@@ -2,15 +2,17 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, ProviderSyncKind, AdminOverrideLockScope, gameNumbered, StartPrecision, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderSyncKind, AdminOverrideLockScope, gameNumbered, StartPrecision, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
+import type { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { standingOverrideOn } from '../../support/standing-overrides';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066, #3281):
 // written through the kickoff's owner, with an AdminOverride on the Game saying whose it is and why.
@@ -21,7 +23,7 @@ const NOW = new Date('2027-01-10T12:00:00.000Z');
 const ADMIN: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' };
 
 /** The bracket with match 1 holding the kickoff given for Game 1, and a Game 2 of its own. */
-function bracketWith(gameOne: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null }): SportEventRoundMatch[] {
+function bracketWith(gameOne: { scheduledDate: Date | null; scheduledDatePrecision: StartPrecision | null }): SportEventRoundMatchResults[] {
   return eightTeamBracket(EVENT_ID).map((match) => {
     if (match.matchNumber !== 1 || match.roundNumber !== 1) return match;
     const first = expectDefined(gameNumbered(match, 1), 'game 1');
@@ -37,7 +39,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
 } = {}) {
   const bracket = bracketWith(gameOne);
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
-  const updateMatch = jest.fn(async () => match);
+  const updateMatch = jest.fn<SportEventBracketService['updateMatch']>().mockResolvedValue(undefined);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
@@ -64,7 +66,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     bracket: { updateMatch },
     games: { applySync },
     overrides,
-    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
     domainEvents: testDomainEvents(),
     now: () => NOW,
   }), viaAdmin());
@@ -86,7 +88,7 @@ describe('RootAdminKickoffEntry', () => {
 
     await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(bracket);
 
-    expect(updateMatch).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
+    expect(updateMatch).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
     expect(applySync).not.toHaveBeenCalled();
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameOneId }, kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', enteredAt: NOW, note: ADMIN.note }]);
     expect(closed).toEqual([]);

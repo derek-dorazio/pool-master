@@ -68,17 +68,21 @@ export function buildLeaguePlanUrl(appBaseUrl: string, leagueCode: string): stri
   return `${buildLeagueHomeUrl(appBaseUrl, leagueCode)}/admin/plan`;
 }
 
-/** Create contest, started on one contest template and one event when given. */
+/**
+ * Create contest, started on one contest template when given: an event's Set up page
+ * (`/contests/new/<event>`, #3960) when the start names one, with its starting slot, else the
+ * event list.
+ */
 export function buildCreateContestUrl(
   appBaseUrl: string,
   leagueCode: string,
   start: { templateId?: string; sportEventId?: string; startingSlotId?: string } = {},
 ): string {
-  const url = `${buildLeagueAdminContestsUrl(appBaseUrl, leagueCode)}/new`;
+  const list = `${buildLeagueAdminContestsUrl(appBaseUrl, leagueCode)}/new`;
+  const url = start.sportEventId === undefined ? list : `${list}/${encodeURIComponent(start.sportEventId)}`;
   const query = new URLSearchParams();
   if (start.templateId !== undefined) query.set('template', start.templateId);
-  if (start.sportEventId !== undefined) query.set('event', start.sportEventId);
-  if (start.startingSlotId !== undefined) query.set('slot', start.startingSlotId);
+  if (start.sportEventId !== undefined && start.startingSlotId !== undefined) query.set('slot', start.startingSlotId);
   const search = query.toString();
   return search === '' ? url : `${url}?${search}`;
 }

@@ -5,12 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, JobErrorType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
-import { asWriteRouteCalls, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -65,7 +63,7 @@ describeRepositoryContract<JobsWorld>(
     postgres: async () => {
       await getPrisma().backgroundJob.deleteMany();
       return {
-        jobs: asWriteRouteCalls(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()))),
+        jobs: asWriteRouteCalls(integrationOwners().jobQueue.backgroundJobs),
         state: async (id) => getPrisma().backgroundJob.findUnique({
           where: { id },
           select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true },

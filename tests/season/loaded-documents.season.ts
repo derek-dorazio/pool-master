@@ -10,7 +10,6 @@
 import {
   getContestLeaderboard,
   getSportLeagueSeasonScheduleState,
-  listEvents,
   listSportLeagueSyncs,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
@@ -19,6 +18,7 @@ import { loadedGolfLeague, PAR, strokesOf } from './loaded-golf';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { scoreOfText } from '../support/score-text';
+import { leagueEventsListed } from '../support/league-event-reads';
 
 const TIERED = 'golf-tiered-pick-6-all-count';
 const PROVIDER_LEAGUE_CODE = 'season-suite-tour';
@@ -64,7 +64,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
   const since = new Date();
   await run.whileStopped(runAutoReleaseSweep);
   await awaitJobsIdle(run.admin, since);
-  const { events } = await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), 'List the league\'s events');
+  const events = await leagueEventsListed(run.admin, league.id);
   const event = events.find((each) => each.status !== 'DRAFT');
   if (!event) throw new Error(`The tournament was not released: ${JSON.stringify(events.map((each) => [each.name, each.status]))}`);
   expect(await openFindings(run.admin)).toEqual([]);

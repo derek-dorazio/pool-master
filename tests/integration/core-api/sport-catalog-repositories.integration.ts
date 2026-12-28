@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 import { LEAGUE_PLAY_BY_SCORING_FAMILY } from '../../support/league-play';
 import { randomUUID } from 'crypto';
 import {
@@ -429,7 +430,7 @@ describe('SportEventRepository — sport league and Season', () => {
     await edition(lpga.id, 2026, 'us-open-2026');
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    expect((await events.findBySportLeague(pga.id)).map((row) => row.id).sort()).toEqual([masters2025.id, masters2026.id].sort());
+    expect((await getPrisma().sportEvent.findMany({ where: { sportLeagueId: pga.id }, select: { id: true } })).map((row) => row.id).sort()).toEqual([masters2025.id, masters2026.id].sort());
     await expect(events.findById(masters2025.id)).resolves.toMatchObject({
       sportLeagueSeasonId: masters2025.sportLeagueSeasonId, championshipYear: 2025, sportLeagueId: pga.id,
     });
@@ -550,16 +551,6 @@ describe('PrismaSportEventRepository event lists (#2983)', () => {
   it('findReleasedOfferableBySport leaves out the DRAFT event and the switched-off sport league\'s', async () => {
     const fixture = await catalog();
     expect(fixture.ours(await events().findReleasedOfferableBySport(Sport.GOLF))).toEqual([fixture.slotted, fixture.nextSeason]);
-  });
-
-  it('[every-status] findBySportLeague lists the league\'s events in every Season and status, another league\'s left out', async () => {
-    const fixture = await catalog();
-    expect(fixture.ours(await events().findBySportLeague(fixture.active.id))).toEqual([fixture.slotted, fixture.draft, fixture.nextSeason]);
-  });
-
-  it('[in-statuses] findBySportLeague lists only the league\'s events in the statuses', async () => {
-    const fixture = await catalog();
-    expect(fixture.ours(await events().findBySportLeague(fixture.active.id, ['IN_PROGRESS', 'DRAFT']))).toEqual([fixture.draft, fixture.nextSeason]);
   });
 
   it('findDraftsWithSlotStartingWithin lists a DRAFT event with a slot starting in the window, never a released one with a slot there nor a draft with none', async () => {
@@ -1026,7 +1017,7 @@ describe('PrismaSportEventRepository.moveStatus', () => {
 });
 
 describe('SportEvent core repositories', () => {
-  it('lists a sport\'s offerable events and a sport league\'s events by start, and counts participants with zeros', async () => {
+  it('lists a sport\'s offerable events by start, reads one back with its sport league, and counts participants with zeros', async () => {
     const sport = await golfSport();
     const pga = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
     const later = await createEvent('later', { startsAt: new Date('2026-06-01T00:00:00.000Z'), ...(await inSeason(pga.id, 2026)) });
@@ -1037,7 +1028,6 @@ describe('SportEvent core repositories', () => {
 
     const ours = (rows: readonly { id: string }[]) => rows.map((row) => row.id).filter((id) => id === earlier.id || id === later.id);
     expect(ours(await events.findOfferableBySport(Sport.GOLF))).toEqual([earlier.id, later.id]);
-    expect((await events.findBySportLeague(pga.id)).map((row) => row.id)).toEqual([later.id]);
     await expect(events.findById(later.id)).resolves.toMatchObject({ sportLeagueId: pga.id, providerMappings: [], autoLifecycleEnabled: true });
     expect(await events.countParticipants([later.id, earlier.id])).toEqual(new Map([[later.id, 1], [earlier.id, 0]]));
   });
@@ -1292,7 +1282,7 @@ describe('SportEvent core repositories', () => {
     ]).finally(dropTemplates);
 
     const playInSeasonSlotId = tierSlots.find((slot) => slot.id === playInSlotId)?.seasonSlotId;
-    const playInField = await new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldForEvent({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }, playInSeasonSlotId);
+    const playInField = await new PrismaSportEventParticipantRepository(getAppPrisma()).findSlotField({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }, expectDefined(playInSeasonSlotId));
 
     expect(tierSlots.map((slot) => [slot.id, slot.slotDefinitionId, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([
       [playInSlotId, playInDefinition, false, false], [roundOf64SlotId, roundOf64Definition, true, true],

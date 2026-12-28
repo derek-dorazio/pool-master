@@ -2,8 +2,10 @@
  * A root admin's standing override for tests that hand one to a writer or a screen read (#3281): a
  * fill of a Game's kickoff unless the test says otherwise.
  */
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SlotKind, SportStat, type AdminOverrideFactAt, type AdminOverrideLocation, type AdminOverrideNamedLocation, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SlotKind, Sport, SportStat, type AdminOverrideFactAt, type AdminOverrideLocation, type AdminOverrideNamedLocation, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverridePlacesDeps } from '../../packages/core-api/src/modules/admin-overrides/admin-override-places';
+import { buildParticipant } from '../factories';
 
 /**
  * What a test changes on an override it builds: any of its own fields, and its fact only together
@@ -104,3 +106,17 @@ export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: 
       return { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
   }
 }
+
+/** The sport league every standing override of these tests is in. */
+export const STANDING_LEAGUE = { id: 'league-1', name: 'NFL', sport: Sport.FOOTBALL, sportUrlSegment: 'football' } as const;
+
+/** The owners `AdminOverridePlaces` asks, each naming every row it is asked for as `namedAt` names it. */
+export const NAMED_PLACE_OWNERS: AdminOverridePlacesDeps = {
+  events: { findNamed: (ids) => Promise.resolve(new Map(ids.map((id) => [id, { name: { name: 'Divisional', weekName: null }, sportLeagueId: STANDING_LEAGUE.id }]))) },
+  seasons: {
+    findSeasonNames: (ids) => Promise.resolve(new Map(ids.map((id) => [id, '2026']))),
+    findSlotNames: (ids) => Promise.resolve(new Map(ids.map((id) => [id, { name: 'The Masters', slotKind: SlotKind.TOURNAMENT, weekNumber: null }]))),
+  },
+  participants: { findByIds: (ids) => Promise.resolve(ids.map((id) => buildParticipant({ id, name: 'Pat Doe' }))) },
+  sportLeagues: { findAddresses: (ids) => Promise.resolve(new Map(ids.map((id) => [id, { name: STANDING_LEAGUE.name, sport: STANDING_LEAGUE.sport, sportUrlSegment: STANDING_LEAGUE.sportUrlSegment, sportLeagueUrlSegment: 'nfl' }]))) },
+};

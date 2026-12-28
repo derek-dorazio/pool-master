@@ -12,7 +12,7 @@ import { integrationJobUnitOfWork, asWriteRoute,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
@@ -54,12 +54,15 @@ describe('PrismaContestRepository on a squares contest', () => {
     const fixture = await seedSquaresContest();
     const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
-    expect((await contests.findById(fixture.contestId))?.squaresGame).toEqual({ sportEventRoundMatchGameId: fixture.gameOneId });
-    expect((await contests.findById(fixture.contestId))?.drawnAt).toBeUndefined();
+    expect((await contests.findWithDrawById(fixture.contestId))?.squaresGame).toEqual({ sportEventRoundMatchGameId: fixture.gameOneId });
+    expect((await contests.findWithDrawById(fixture.contestId))?.drawnAt).toBeUndefined();
+    expect((await contests.findWithSportById(fixture.contestId))?.squaresGame).toEqual({ sportEventRoundMatchGameId: fixture.gameOneId });
+    expect(await contests.findRowById(fixture.contestId)).toMatchObject({ id: fixture.contestId, contestType: ContestType.SQUARES });
+    expect((await contests.findWithCoverageById(fixture.contestId))?.sportEventIds).toEqual([fixture.sportEventId]);
 
     await new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).recordDraw(drawOf(fixture));
 
-    expect((await contests.findById(fixture.contestId))?.drawnAt).toEqual(DRAWN_AT);
+    expect((await contests.findWithDrawById(fixture.contestId))?.drawnAt).toEqual(DRAWN_AT);
   });
 });
 

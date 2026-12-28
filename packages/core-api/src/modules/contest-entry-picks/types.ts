@@ -29,7 +29,9 @@ export type EntryEventSettle<State extends LockedEntryEvent = LockedEntryEvent> 
  * picks as they stand once the entry is locked, oldest first, and answers with the write, or
  * null when there is nothing to do. `settle` then sees the lineup the write left and the
  * entry's status under the same lock, so a submit that committed while this change waited is
- * judged too (#1300). Either may throw to refuse the change; nothing is written then.
+ * judged too (#1300). Either may throw to refuse the change; nothing is written then. `decide`
+ * may read before it answers (a pick change reads the held picks' tier and price, #3973): what it
+ * reads then is read under the entry's lock, so it sees every pick committed before it.
  */
 export interface EntryPickChangeInput {
   entryId: string;
@@ -40,7 +42,7 @@ export interface EntryPickChangeInput {
   contestSeasonSlotId: string;
   /** When a status `settle` sets is stamped. */
   at: Date;
-  decide: (picks: readonly LockedEntryPick[]) => EntryPickWrite | null;
+  decide: (picks: readonly LockedEntryPick[]) => EntryPickWrite | null | Promise<EntryPickWrite | null>;
   settle: EntryEventSettle<LockedEntryEvent & { picksChanged: boolean }>;
   /**
    * The follow-ups of the status move `settle` may make (#1969), collected from the domain event

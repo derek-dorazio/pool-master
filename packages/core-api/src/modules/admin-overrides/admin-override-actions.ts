@@ -9,7 +9,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, SlotStatusState, SportEventRepository, SportEventSyncState, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, EventSlotState, SportEventRepository, SportEventSyncState, SubjectAdminOverride } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   AdminOverrideCloseReason,
@@ -44,7 +44,9 @@ import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
+import type { AdminOverridePlaces, PlacedAdminOverride } from './admin-override-places';
 import { eachFactRead } from './each-fact-read';
+import { ChampionshipYearClosedError } from '../championship/year-open';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
 
@@ -66,7 +68,7 @@ export interface AdminOverrideFactState<Value> {
    * (#3060); null where no contest has settled on it. Asked only for an action that changes the
    * value, by the same rule as `settledSlotsOf`, from the bracket the read already holds.
    */
-  settledSlot: () => Promise<SlotStatusState | null>;
+  settledSlot: () => Promise<EventSlotState | null>;
 }
 
 /** Where an override of some facts has its value: its id, its fact and its location (#3492). */
@@ -88,13 +90,13 @@ export interface AdminOverrideFactReads<Value, Fact extends AdminOverrideFact> {
    * The settled slot a change to each override's value now leaves behind, which then settles again
    * by itself (#3060), by override id: null where no contest has settled on it.
    */
-  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, EventSlotState | null>>;
   /**
    * The overrides whose removal could no longer undo what the entry did, given the settled slot each
    * leaves behind (#3284): Remove is then not offered, so it never claims to put back what stays
    * ended. None for a fact whose removal a re-settle counts like any change.
    */
-  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, EventSlotState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /**
@@ -208,8 +210,8 @@ export interface StoredFactReads<Fact extends AdminOverrideFact> {
   /** Whether two stored values of the override are the same value, by the fact's one equality. */
   equal: (override: Pick<AdminOverrideRecord, 'id'>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
   readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
-  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
-  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
+  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, EventSlotState | null>>;
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, EventSlotState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /** Every fact's stored-form reads, by fact. */
@@ -337,15 +339,15 @@ export interface AdminOverrideView {
   value: AdminOverrideStoredValue | null;
   consequences: AdminOverrideConsequence[];
   /**
-   * Whether a change to its value is refused because every contest its settled slot reaches is in a
-   * championship year its league closed (#3346): it then offers no action that changes the value.
+   * Whether a change to its value is refused because the championship year of its event or Season
+   * takes no change any more (#4017): it then offers no action that changes the value.
    */
   yearClosed: boolean;
 }
 
 /** A standing override as the list of every one reads it, with what its fact holds now (in stored form; null for none). */
 export interface StandingAdminOverrideView {
-  override: ListedStandingAdminOverride;
+  override: PlacedAdminOverride<ListedStandingAdminOverride>;
   value: AdminOverrideStoredValue | null;
 }
 
@@ -393,6 +395,8 @@ export interface AdminOverrideTogetherResult {
 
 export interface AdminOverrideActionsDeps {
   overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'subjectOverrides' | 'open' | 'keepEachOverFeed' | 'closeManyByAdmin'>;
+  /** What the list of every standing override names each one's place by, asked of the owners of those rows. */
+  places: Pick<AdminOverridePlaces, 'placed'>;
   /** The scope's lock an action takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   facts: StoredFactAccesses;
@@ -443,7 +447,7 @@ export class AdminOverrideActions {
    * removal of each is the one a single Remove does (`applyRemovals`), in one unit of work, with
    * one Sync now and one Re-settle for the row. The row's scope is locked first and the set worked
    * out again under it: when it is not exactly the set named, 409 ADMIN_OVERRIDE_ROW_CHANGED and
-   * nothing changes. 404 ADMIN_OVERRIDE_ROW_NOT_FOUND; 409 ADMIN_OVERRIDE_YEAR_CLOSED by its own rule.
+   * nothing changes. 404 ADMIN_OVERRIDE_ROW_NOT_FOUND; 409 CHAMPIONSHIP_YEAR_CLOSED in a year that takes no change any more (#4017).
    */
   async removeTogether(row: AdminOverrideSubjectRef, adminOverrideIds: readonly string[], admin: { userId: string; email: string }): Promise<AdminOverrideTogetherResult> {
     const decided = await this.offeredTogether(row, adminOverrideIds, ProviderSyncFindingAction.REMOVE_OVERRIDE);
@@ -465,11 +469,12 @@ export class AdminOverrideActions {
    * Every row with a standing override in every league, each with its standing overrides and what
    * each fact holds now (#3283): what a root admin holds by hand. One row per subject however many
    * of its values are held (#3284 slices 7+8), grouped by the one grouping the row read and the
-   * Findings list share, in the order of each row's oldest entry. The overrides in one read, then
-   * each fact's values in one read of its owner's rows, however many overrides.
+   * Findings list share, in the order of each row's oldest entry. The overrides in one read, their
+   * places in one read of each owner, then each fact's values in one read of its owner's rows,
+   * however many overrides.
    */
   async listStanding(): Promise<StandingAdminOverrideRowView[]> {
-    const standing = await this.deps.overrides.standingOverrides();
+    const standing = await this.deps.places.placed(await this.deps.overrides.standingOverrides());
     const values = await eachFactRead(standing, (fact, ofFact) => this.deps.facts[fact].readValues(ofFact));
     const views = standing.map((override) => ({ override, value: values.get(override.id) ?? null }));
     return groupByAdminOverrideSubject(views, ({ override }) => adminOverrideSubjectRefOf(override))
@@ -487,7 +492,7 @@ export class AdminOverrideActions {
    * closes as released, carrying what it held, and its open disagreement finding resolves. 404
    * ADMIN_OVERRIDE_NOT_FOUND; 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED for an override that no
    * longer stands, or a correction whose event's sync would not run and that holds no feed
-   * value; 409 ADMIN_OVERRIDE_YEAR_CLOSED by its own rule.
+   * value; 409 CHAMPIONSHIP_YEAR_CLOSED in a year that takes no change any more (#4017).
    */
   async remove(overrideId: string, admin: { userId: string; email: string }): Promise<AdminOverrideActionResult> {
     return onlyOne(await this.applyRemovals([await this.offered(overrideId, ProviderSyncFindingAction.REMOVE_OVERRIDE)], admin), 'removal');
@@ -653,6 +658,10 @@ export class AdminOverrideActions {
     await lockScopeOfFacts(this.deps.scopeLocks, adminOverrideFactsOfSubject(row.subject), located[0].override.where);
     const listed = await this.requireRow(row);
     const views = await this.viewsOf(listed.map(({ override, openFindingId }) => ({ override, fillReplacedOpen: isReplacedFill(override) && openFindingId !== null })));
+    // A closed year offers none of the row's changes, so it is the reason, not a row changed since the read.
+    if (VALUE_CHANGING_ACTIONS.has(action) && views.some((view) => view.yearClosed)) {
+      throw new ChampionshipYearClosedError(`${row.subject} ${row.subjectId}`);
+    }
     const named = new Set(adminOverrideIds);
     const offering = views.filter((view) => view.consequences.some((each) => each.action === action));
     if (offering.length !== named.size || offering.some((view) => !named.has(view.override.id))) {
@@ -791,7 +800,7 @@ export class AdminOverrideActions {
       // What a change of the value is followed by, read once for each settled slot a changing action is offered on.
       const { settledSlot } = offer;
       const changes = settledSlot !== null && offer.actions.some((action) => VALUE_CHANGING_ACTIONS.has(action));
-      if (changes && !resettles.has(settledSlot.seasonSlotId)) resettles.set(settledSlot.seasonSlotId, (await this.deps.resettles.automaticResettleOf(settledSlot)).automaticResettle);
+      if (changes && !resettles.has(settledSlot.seasonSlotId)) resettles.set(settledSlot.seasonSlotId, await this.deps.resettles.automaticResettleOf(settledSlot));
       const automaticResettle = changes ? resettles.get(settledSlot.seasonSlotId) ?? null : null;
       const removal = offer.actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? await this.removalOf(override, automaticResettle, syncChecks) : null;
       const fact = storedFactAccessOf(this.deps.facts, override);
@@ -857,7 +866,7 @@ function offeredIn<Action extends AdminOverrideAction>(view: AdminOverrideView, 
   const { override, value, consequences, yearClosed } = view;
   const consequence = consequences.find((each): each is Extract<AdminOverrideConsequence, { action: Action }> => each.action === action);
   if (consequence === undefined && yearClosed && VALUE_CHANGING_ACTIONS.has(action)) {
-    throw new AdminOverrideError(`Admin override ${override.id} is on a result every contest of its settled slot keeps for a championship year its league closed: its value is no longer changed.`, 'ADMIN_OVERRIDE_YEAR_CLOSED', 409);
+    throw new ChampionshipYearClosedError(`admin override ${override.id}`);
   }
   if (consequence === undefined) throw notOffered(override, action);
   return { override, value, consequence };

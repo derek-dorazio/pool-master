@@ -1,10 +1,11 @@
 import { sportPlay } from '../../support/sport-play';
-import { namedAt } from '../../support/standing-overrides';
+import { NAMED_PLACE_OWNERS } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
+import { AdminOverridePlaces } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-places';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
   fakeParticipantRepo,
@@ -16,6 +17,7 @@ import { syncedBy } from '../../support/selected-mapping';
 import { testDomainEvents } from '../../support/domain-events';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { toStrandedClutchCards } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
 
@@ -111,11 +113,12 @@ function buildService(overrides: {
   lockTimes?: { lockProfileChange: jest.Mock };
   findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
   remapRuns?: { findLatestRemap: jest.Mock };
-  polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
+  polls?: { findPollRankCounts?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
   clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
 } = {}) {
   const deps = {
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     allowsTestData: overrides.allowsTestData ?? true,
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -159,13 +162,12 @@ function buildService(overrides: {
       findLatestRemap: overrides.remapRuns?.findLatestRemap ?? jest.fn().mockResolvedValue({ status: BackgroundJobStatus.SUCCEEDED, kickoffOverrides: [] }),
     },
     // No ranked pick'em is set up, open or live, unless a test says so.
-    polls: {
-      findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(null),
-      findUnfinishedRankedContests: jest.fn().mockResolvedValue([]),
-      ...overrides.polls,
-    },
+    rankedContests: { findUnfinishedRankedContests: overrides.polls?.findUnfinishedRankedContests ?? jest.fn().mockResolvedValue([]) },
+    // No provider league sends a poll unless a test says so.
+    providerPollSizes: { findPollRankCounts: overrides.polls?.findPollRankCounts ?? jest.fn().mockResolvedValue(new Map()) },
     // No admin override stands on the league's Games unless a test says so.
     overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
+    overridePlaces: new AdminOverridePlaces(NAMED_PLACE_OWNERS),
     // No Clutch Card is set up, open or live, unless a test says so.
     clutchCards: {
       findUnfinishedPlayerPickContests: overrides.clutchCards?.findUnfinishedPlayerPickContests ?? overrides.clutchCards?.holdUnfinishedPlayerPickContests ?? jest.fn().mockResolvedValue(NO_CONTESTS),
@@ -663,15 +665,15 @@ describe('SportLeagueService — event sync', () => {
     const noPollRefusal = noPoll.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     await expect(noPollRefusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
     await expect(noPollRefusal).rejects.toThrow(/Top 25 Pick'em \(top 25\), Top 10 Pick'em \(top 10\)/);
-    expect(noPoll.deps.polls.findPollRankCountOfProviderLeague).toHaveBeenCalledWith('pl-pga');
+    expect(noPoll.deps.providerPollSizes.findPollRankCounts).toHaveBeenCalledWith(['pl-pga']);
     expect(findUnfinishedRankedContests).toHaveBeenCalledWith('sl-pga');
     expect(noPoll.deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
 
-    const smaller = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(10) } });
+    const smaller = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCounts: jest.fn().mockResolvedValue(new Map([['pl-pga', 10]])) } });
     const preview = await smaller.service.previewSyncProviderChange('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(preview).toMatchObject({ state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], strandedRankedContests: [{ id: 'contest-top-25', name: 'Top 25 Pick\'em', rankedTopN: 25 }] });
 
-    const covers = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(25) } });
+    const covers = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCounts: jest.fn().mockResolvedValue(new Map([['pl-pga', 25]])) } });
     await covers.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(covers.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
   });
@@ -790,9 +792,9 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('lists the standing overrides of the facts the switching syncs write, each with what the first sync from the new provider does to it by its kind (a fill of a correctable fact gives way too), and reads none for a change that switches nothing', async () => {
-    const NAME = { name: 'The Open', weekName: null };
+    const NAME = { name: 'Divisional', weekName: null };
     const standing = (id: string, fact: AdminOverrideFact, kind: AdminOverrideKind, where: AdminOverrideLocation) => ({
-      id, fact, kind, status: AdminOverrideStatus.OPEN, subjectId: `subject-${id}`, where, named: namedAt(where, { sportEventName: NAME.name, sportLeagueSeasonName: '2026' }),
+      id, fact, kind, status: AdminOverrideStatus.OPEN, subjectId: `subject-${id}`, where,
       enteredByUserId: 'admin', enteredAt: new Date('2026-12-01'), note: 'Entered by hand', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
     });
     const atGame = (gameId: string) => ({ subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId }) as const;

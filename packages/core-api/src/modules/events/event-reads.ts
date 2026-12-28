@@ -10,23 +10,13 @@
  */
 
 import type { SportEventRoundMatchRepository, SportEventRepository } from '@poolmaster/shared/db';
-import type { SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import type { SportEvent, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import type { SetTier, SportEventTierService, TierSetChoice } from './sport-event-tier-service';
 
 /** `load`, read once per key: later calls for the key share the first call's answer. */
 export function readOncePerKey<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {
   const answers = new Map<string, Promise<T>>();
   return (key) => remember(answers, key, () => load(key));
-}
-
-/**
- * `readOncePerKey` for a read that takes more than its key: later calls for the key share the
- * first call's answer. Only for a wrapper whose other arguments are the same for a key all its life,
- * such as one contest's covered slots of an event.
- */
-export function readOncePerFirstKey<Rest extends unknown[], T>(load: (key: string, ...rest: Rest) => Promise<T>): (key: string, ...rest: Rest) => Promise<T> {
-  const answers = new Map<string, Promise<T>>();
-  return (key, ...rest) => remember(answers, key, () => load(key, ...rest));
 }
 
 /**
@@ -58,8 +48,8 @@ export function readEventsOnce(
 export function readEventMatchesOnce(
   source: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>,
 ): Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'> {
-  const answers = new Map<string, Promise<SportEventRoundMatch[]>>();
-  const findBySportEvents = async (ids: readonly string[]): Promise<SportEventRoundMatch[]> => {
+  const answers = new Map<string, Promise<SportEventRoundMatchResults[]>>();
+  const findBySportEvents = async (ids: readonly string[]): Promise<SportEventRoundMatchResults[]> => {
     const sportEventIds = [...new Set(ids)].sort();
     const answered = readTogether(answers, sportEventIds, async (missing) => {
       const matches = await source.findBySportEvents(missing);

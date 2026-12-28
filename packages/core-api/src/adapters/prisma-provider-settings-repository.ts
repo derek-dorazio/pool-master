@@ -3,9 +3,9 @@
  * and the Providers page's edits.
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
-import type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { providerConnectionOf } from './prisma-sync-provider';
 
@@ -71,16 +71,21 @@ function toLeagueSettingsWithProvider(row: LeagueWithProviderRow | null): Provid
 }
 
 export class PrismaProviderSettingsRepository implements ProviderSettingsRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'ingestion'>) {}
 
   async findAll(): Promise<ProviderSettings[]> {
     const rows = await this.prisma.provider.findMany({ include: PROVIDER_INCLUDE, orderBy: { code: 'asc' } });
     return rows.map(toProvider);
   }
 
-  async findById(id: string): Promise<ProviderSettings | null> {
-    const row = await this.prisma.provider.findUnique({ where: { id }, include: PROVIDER_INCLUDE });
-    return row === null ? null : toProvider(row);
+  async findById(id: string): Promise<ProviderRow | null> {
+    const row = await this.prisma.provider.findUnique({ where: { id } });
+    return row === null ? null : toProviderRow(row);
+  }
+
+  async findRowByCode(code: ProviderCode): Promise<ProviderRow | null> {
+    const row = await this.prisma.provider.findUnique({ where: { code } });
+    return row === null ? null : toProviderRow(row);
   }
 
   async findByCode(code: ProviderCode): Promise<ProviderSettings | null> {
@@ -106,15 +111,13 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     return toLeagueSettingsWithProvider(await this.prisma.providerLeague.findFirst({ where: { code: providerLeagueCode, provider: { code: providerCode } }, include: LEAGUE_WITH_PROVIDER_INCLUDE }));
   }
 
-  async createIfMissing(provider: ProviderSettingsCreate): Promise<ProviderSettings> {
+  async createIfMissing(provider: ProviderSettingsCreate): Promise<ProviderRow> {
     try {
-      const row = await mayFailOnConstraint(() => this.prisma.provider.create({ data: provider, include: PROVIDER_INCLUDE }));
-      return toProvider(row);
+      return toProviderRow(await mayFailOnConstraint(() => this.prisma.provider.create({ data: provider })));
     } catch (error) {
       // The unique key on a provider's code decides, so two calls at once make one row and both answer it.
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
-      const row = await this.prisma.provider.findUniqueOrThrow({ where: { code: provider.code }, include: PROVIDER_INCLUDE });
-      return toProvider(row);
+      return toProviderRow(await this.prisma.provider.findUniqueOrThrow({ where: { code: provider.code } }));
     }
   }
 
@@ -146,14 +149,12 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     return toProviderLeague(row);
   }
 
-  async createLeague(providerId: string, league: ProviderLeagueSettingsCreate): Promise<ProviderLeagueSettings | 'CODE_TAKEN'> {
-    const { sport, ...columns } = league;
+  async createLeague(providerId: string, league: ProviderLeagueRowCreate): Promise<ProviderLeagueSettings | 'CODE_TAKEN'> {
     try {
       const row = await this.prisma.providerLeague.create({
         data: {
-          ...columns,
-          provider: { connect: { id: providerId } },
-          sport: { connect: { sport } },
+          ...league,
+          providerId,
           // A league added here is one no feed reads: it sends no webhook events and no playoff seeds.
           webhookEventSet: PrismaProviderWebhookEventSet.NONE,
           // Its provider's documents are loaded (the service adds none to a feed), and a loaded
@@ -175,5 +176,15 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     if (codes.length === 0) return new Map();
     const rows = await this.prisma.provider.findMany({ where: { code: { in: [...new Set(codes)] } }, select: { id: true, code: true } });
     return new Map(rows.map((row) => [row.code, row.id]));
+  }
+
+  async findPollRankCounts(providerLeagueIds: readonly string[]): Promise<Map<string, number>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    // A provider league that sends no poll holds null, and is left out by the filter.
+    const leagues = await this.prisma.providerLeague.findMany({
+      where: { id: { in: [...new Set(providerLeagueIds)] }, pollRankCount: { not: null } },
+      select: { id: true, pollRankCount: true },
+    });
+    return new Map(leagues.flatMap((league) => (league.pollRankCount === null ? [] : [[league.id, league.pollRankCount] as const])));
   }
 }

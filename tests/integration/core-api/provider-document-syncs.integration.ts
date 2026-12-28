@@ -7,8 +7,6 @@ import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStat
 import { SportLeagueParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSportEventResponse, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
-import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { syncMayWrite } from '../../../packages/core-api/src/adapters/prisma-synced-event';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
@@ -42,6 +40,7 @@ import {
   withoutJsonBodyHeaders,
   teardownIntegrationTests,
   eachCallAsWriteRoute,
+  integrationOwners, sportIdOf,
 } from '../helpers';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
@@ -67,7 +66,7 @@ const providerIds: string[] = [];
 beforeAll(async () => {
   await setupIntegrationTests();
   // The adapters the app's start builds with no secret set: those whose reads return loaded documents.
-  for (const provider of buildProviderAdapters(new PrismaProviderDocumentRepository(getAppPrisma()), {})) getProviderRegistry().register(provider);
+  for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, {})) getProviderRegistry().register(provider);
 });
 afterEach(async () => {
   const prisma = getPrisma();
@@ -1216,12 +1215,13 @@ describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
     const overrides = () => prisma.adminOverride.findMany({ where: { game: { sportEventId } }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, note: true } });
     const mismatch = async () => (await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true } })).map(({ status }) => status);
     const totals = async () => (await prisma.sportEventParticipantStanding.findMany({ where: { sportEventParticipant: { sportEventId } }, select: { total: true }, orderBy: { total: 'asc' } })).map(({ total }) => total);
-    /** A finished contest (its picks shown whatever the tournament's dates) on the tournament whose one entry picked both golfers, scored on to par with +8 for a round a golfer did not play: its entry's board total. */
+    /** A live contest, the tournament locked so its picks are shown, on the tournament whose one entry picked both golfers, scored on to par with +8 for a round a golfer did not play: its entry's board total. */
     const contestTotal = async () => {
+      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId } }, data: { locksAt: new Date(Date.now() - 60_000), lockSource: 'START_TIME' } });
       const suffix = randomUUID().slice(0, 8);
       const club = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `RCO${suffix.toUpperCase()}`, name: `Call-off League ${suffix}` } });
       await prisma.leagueMembership.create({ data: { leagueId: club.id, userId: admin.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() } });
-      const contest = await prisma.contest.create({ data: { leagueId: club.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Call-off ${suffix}`, status: 'COMPLETED', contestType: 'TIERED' } });
+      const contest = await prisma.contest.create({ data: { leagueId: club.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Call-off ${suffix}`, status: 'ACTIVE', contestType: 'TIERED' } });
       await prisma.contestConfiguration.create({
         data: {
           scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
@@ -1305,12 +1305,12 @@ describe('a provider and a provider league written after the app started (#3383)
   it('are served at once, with no restart and nothing read again on a timer: the league is offered for sync, sync turns on with it, its loaded document is taken and the job that names the new provider makes the event', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
-    const rows = eachCallAsWriteRoute(new PrismaProviderSettingsRepository(getAppPrisma()), ['createIfMissing', 'createLeague']);
+    const rows = eachCallAsWriteRoute(integrationOwners().ingestion.providerSettings, ['createIfMissing', 'createLeague']);
     // Written by the repository alone, as another task's save reaches this one: only the database has the rows.
     const provider = await rows.createIfMissing({ code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, hasPlayerStats: true });
     providerIds.push(provider.id);
     const code = `late-${randomUUID().slice(0, 12)}`;
-    const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+    const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sportId: await sportIdOf(Sport.GOLF), quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
     if (providerLeague === 'CODE_TAKEN') throw new Error('The test league was not made');
     providerLeagueIds.push(providerLeague.id);
     const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Late ${randomUUID()}`, seasonHolds: seasonHolds() });

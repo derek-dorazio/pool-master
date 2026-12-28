@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { recordFinal } from '../../support/match-rows';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
@@ -22,6 +22,7 @@ import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { recordingDerivations } from '../../support/event-derivations';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { MatchResultApply } from '@poolmaster/shared/db';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -100,7 +101,7 @@ class HomeAwayResults {
   /** A root admin's status of the match's Game 1 (#3284): cancelled unless another is named. */
   async enterGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus = MatchStatus.CANCELLED) {
     const gameId = await this.gameOneOf(sportEventId, place);
-    return (await this.service.enterGameStatus(sportEventId, gameId, status, await this.matches.findBySportEvent(sportEventId))).map(homeAwayOf);
+    return (await this.service.enterGameStatus(sportEventId, gameId, status, await this.matches.findResultsBySportEvent(sportEventId))).map(homeAwayOf);
   }
 
   /** The status a removal of the root admin's status writes back, past the entry's own gates. */
@@ -132,13 +133,13 @@ class HomeAwayResults {
   }
 
   private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
-    const match = expectDefined((await this.matches.findBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
+    const match = expectDefined((await this.matches.findResultsBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
     return expectDefined(match.games.find((game) => game.gameNumber === 1)).id;
   }
 
   /** One side's line in the match's Game 1 (#3284): `periods` its own points in each period of regulation, in order. */
   async saveSideLine(sportEventId: string, place: MatchPlace, side: MatchSide, line: { periods?: readonly number[]; final?: { score: number; shootoutScore?: number | null } }) {
-    const match = expectDefined((await this.matches.findBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
+    const match = expectDefined((await this.matches.findResultsBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
     const gameId = expectDefined(match.games.find((game) => game.gameNumber === 1)).id;
     return (await this.service.saveSideLine(sportEventId, gameId, side === MatchSide.HOME ? 2 : 1, {
       ...(line.periods !== undefined && { periodScores: line.periods.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score })) }),
@@ -198,7 +199,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     return store.addToField(event.id, team.id, { seedNumber: index + 1 });
   });
   let sequence = 0;
-  const brackets = bracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -211,7 +212,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     },
   });
   if (sport === Sport.BASKETBALL || sport === Sport.FOOTBALL || sport === Sport.SOCCER) {
-    await brackets.loadBracket(event.id, feedLoad([
+    await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad([
       bracketInput({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: duke.id, awaySportEventParticipantId: vermont.id, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } }),
       bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: houston.id, awaySportEventParticipantId: texas.id, isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } }),
       // Each round numbers its matches from 1 (#2161): the final is round 2's match 1.
@@ -237,7 +238,7 @@ async function week() {
   const [bills, jets, chiefs, raiders] = ['Bills', 'Jets', 'Chiefs', 'Raiders'].map((name) =>
     store.addToField(event.id, store.addParticipant(sportRow.id, name, { participantType: 'TEAM' }).id));
   let sequence = 0;
-  await bracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -248,7 +249,8 @@ async function week() {
       sequence += 1;
       return `game-${sequence}`;
     },
-  }).loadBracket(event.id, feedLoad([
+  });
+  await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad([
     bracketInput({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: bills.id, awaySportEventParticipantId: jets.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
     bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: chiefs.id, awaySportEventParticipantId: raiders.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
   ]));
@@ -343,7 +345,7 @@ describe('MatchResultService.recordResult', () => {
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvents: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findSlots: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -375,7 +377,7 @@ describe('MatchResultService.recordResult', () => {
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvents: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        slots: { findSlots: () => Promise.resolve([{ sportEventId: event.id, seasonSlotId: first.slot.seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -437,7 +439,7 @@ describe('MatchResultService.recordResult', () => {
   it('answers with the bracket as it wrote it, reading the bracket once and not again after the write (#1355)', async () => {
     const { store, event, vermont } = await setup();
     const matches = store.matchRepo();
-    const findBySportEvent = jest.spyOn(matches, 'findBySportEvent');
+    const findBySportEvent = jest.spyOn(matches, 'findResultsBySportEvent');
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
 
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
@@ -1009,7 +1011,7 @@ describe('MatchResultService.recordResults, a batch of the feed\'s finals', () =
     const raised: string[] = [];
     const settledSlots = new SettledSlotCorrections({
       contests: { findSquaresOnGames: () => Promise.resolve([]) },
-      slots: { findBySportEvents: () => Promise.resolve(built.store.roundRows.map((round) => slotIn(built.event, round.slot.seasonSlotId, SeasonSlotStatus.COMPLETED))) },
+      slots: { findSlots: () => Promise.resolve(built.store.roundRows.map((round) => slotIn(built.event, round.slot.seasonSlotId, SeasonSlotStatus.COMPLETED))) },
       findings: { raise: (raises) => { raised.push(...raises.flatMap((raise) => raise.seasonSlotId ?? [])); return Promise.resolve(); } },
     });
     const service = resultService({ settledSlots, games: built.store.gameRepo(), domainEvents: gameSettlement().domainEvents, sportEvents: built.store.sportEventRepo(), matches: built.store.matchRepo(), now: () => AS_OF });
@@ -1114,7 +1116,7 @@ describe('MatchResultService on a result in a slot that has settled (#3766)', ()
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvents: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]) },
+        slots: { findSlots: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -1135,7 +1137,7 @@ describe('MatchResultService on a result in a slot that has settled (#3766)', ()
       domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
       settledSlots: new SettledSlotCorrections({
         contests: { findSquaresOnGames: () => Promise.resolve([]) },
-        slots: { findBySportEvents: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.IN_PROGRESS)]) },
+        slots: { findSlots: () => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.IN_PROGRESS)]) },
         findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
       }),
     });
@@ -1149,15 +1151,15 @@ describe('MatchResultService on a result in a slot that has settled (#3766)', ()
     const { store, event } = await week();
     const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
     const raised: unknown[] = [];
-    const findBySportEvents = jest.fn(() => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]));
-    const settledSlots = new SettledSlotCorrections({ contests: { findSquaresOnGames: () => Promise.resolve([]) }, slots: { findBySportEvents }, findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } } });
+    const findSlots = jest.fn(() => Promise.resolve([slotIn(event, first.slot.seasonSlotId, SeasonSlotStatus.COMPLETED)]));
+    const settledSlots = new SettledSlotCorrections({ contests: { findSquaresOnGames: () => Promise.resolve([]) }, slots: { findSlots }, findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } } });
     const service = resultService({ ...NO_SETTLED_SLOTS, games: NO_GAME_SCORE_WRITES, settledSlots, domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
     const final = (matchNumber: number) => ({ place: { roundNumber: 1, matchNumber }, resultOn: () => ({ input: homeAwayResult(homeWins), facts: FED_FACTS }) });
 
     const { recorded } = await service.recordResults(event.id, [final(1), final(2)]);
 
     expect(recorded).toEqual([{ outcome: 'WRITTEN' }, { outcome: 'WRITTEN' }]);
-    expect(findBySportEvents).toHaveBeenCalledTimes(1);
+    expect(findSlots).toHaveBeenCalledTimes(1);
     expect(raised).toMatchObject([{ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: first.slot.seasonSlotId }]);
   });
 });

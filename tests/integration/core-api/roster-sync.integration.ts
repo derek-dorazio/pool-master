@@ -16,8 +16,6 @@ import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/ada
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { expectSameStatementCount } from '../query-scaling';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
@@ -25,9 +23,10 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
 import { fetchThenWrite } from '../../support/fetch-then-write';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit, integrationIdentityMappings } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** A roster write that met no standing override of a player's name (#3285). */
 const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
@@ -78,6 +77,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined });
   const jobUnit = integrationJobUnitOfWork(getAppPrisma());
   const sync = new LeagueRosterSync({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
@@ -542,7 +542,7 @@ describe('the roster sync', () => {
     expect(await openUnmapped()).toEqual(['CB', 'QB']);
 
     const stored = integrationSyncFindings(getAppPrisma());
-    await asJobUnit(() => new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: stored })
+    await asJobUnit(() => integrationIdentityMappings(stored)
       .applyAt(league.id, { sportLeagueProviderMappingId: mappingId, providerRowId: provider.id, providerCode: provider.code }));
 
     expect(await openUnmapped()).toEqual([]);
@@ -577,6 +577,23 @@ describe('the roster sync', () => {
       jobs: [],
     }))).rejects.toThrow(/sport_league_season_team_roster_players_season_team_fkey|Foreign key constraint/);
     expect(await rowsOf(seasonId)).toEqual([]);
+  });
+
+  it('[leaves-others] reads what each of a provider mapping\'s position codes means, a position with whether a field picks it or the feed\'s spelling of none, and none of another league\'s', async () => {
+    const { league } = await rosteredLeague();
+    await rosteredLeague();
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeaguePositionProviderMapping.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { sportLeagueProviderMappingId: true } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.STATES_NO_POSITION, sportLeaguePositionId: null, sportLeagueProviderMappingId: mapping.sportLeagueProviderMappingId, providerCode: 'NA' } });
+    const idByCode = new Map((await prisma.sportLeaguePosition.findMany({ where: { sportLeagueId: league.id }, select: { id: true, code: true } })).map((position) => [position.code, position.id]));
+
+    const codes = await new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findPositionCodes(mapping.sportLeagueProviderMappingId);
+
+    expect([...codes].sort((left, right) => left.providerCode.localeCompare(right.providerCode))).toEqual([
+      { providerCode: 'K', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: idByCode.get('K'), isFieldEligible: false },
+      { providerCode: 'NA', meaning: PositionProviderCodeMeaning.STATES_NO_POSITION },
+      { providerCode: 'QB', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: idByCode.get('QB'), isFieldEligible: true },
+    ]);
   });
 
   it('finds no Season team, player or roster row for a feed that lists no team and no player, asking only for the provider', async () => {

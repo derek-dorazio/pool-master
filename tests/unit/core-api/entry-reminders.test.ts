@@ -3,6 +3,7 @@
  * sweep never sends one twice. The contest world is in memory; the email service is the real one
  * over an in-memory outbox, so the tests assert on the emails recorded.
  */
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import { LeagueStatus,
@@ -18,7 +19,7 @@ import { LeagueStatus,
   SportEventStatus,
   type Contest,
   type ContestEntrySquare,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   UserStatus,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
@@ -72,7 +73,7 @@ describe('dueReminderHours', () => {
 describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
-  let matches: SportEventRoundMatch[];
+  let matches: SportEventRoundMatchResults[];
   /** Batched match reads: the cutoff windows of a contest's events come from one. */
   let predictions: ContestEntrySeasonPrediction[];
   let boxes: ContestEntrySquare[];
@@ -133,6 +134,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           return matches.filter((match) => sportEventIds.includes(match.sportEventId));
         },
       },
+      eventGames: gameReadersOver(inMemoryMatchReads(async () => matches)).eventGames,
+      slotStandings: world.slotStandingRepo(),
       entries: world.entryRepo(),
       picks: world.pickRepo(),
       predictions: {
@@ -154,7 +157,6 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       },
       squares: { findSquares: async (contestId) => boxes.filter((box) => box.contestId === contestId) },
       leagues: world.leagueRepo(),
-      memberships: world.membershipRepo(),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
@@ -470,6 +472,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       id: `prediction-${String(predictions.length + 1)}`,
       contestEntryId: entryId,
       sportEventId,
+      seasonSlotId: expectDefined(matches.find((match) => match.id === sportEventRoundMatchId)).slot.seasonSlotId,
       sportEventRoundMatchId,
       sportEventParticipantId: `field-${participantId}`,
       fedSeasonSeatId: null,
@@ -477,6 +480,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       confidence: null,
       pickedAt: new Date('2026-03-01T00:00:00.000Z'),
       void: null,
+      settled: null,
       createdAt: new Date('2026-03-01T00:00:00.000Z'),
       updatedAt: new Date('2026-03-01T00:00:00.000Z'),
     };

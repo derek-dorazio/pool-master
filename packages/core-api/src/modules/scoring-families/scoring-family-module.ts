@@ -9,18 +9,17 @@
  * - **Finish position** (racing): one finishing place per race (or per stage), scored from the
  *   contest's points table; a non-finisher scores the table's "did not finish" value.
  * - **Head to head** (basketball's bracket, #698): points per match won, by the round's value
- *   plus a seed upset bonus (#699). It reads the event's matches (who beat whom) as its own field
- *   read; the methods below take what it needs from the field.
+ *   plus a seed upset bonus (#699). It reads the event's matches (who beat whom), handed to it
+ *   with the event (`scoresFromMatches`).
  *
  * Each method is here because golf already does it and a second family does it differently.
  */
 import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
-import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, ProviderCode } from '@poolmaster/shared/domain';
+import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchStructure, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
-import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type {
@@ -38,6 +37,7 @@ import type {
   AdminOverrideRepository,
   ScopeLocks,
   FieldRound,
+  ScoringFieldRow,
 } from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
@@ -51,17 +51,20 @@ export type FieldScoringRound = Pick<FieldRound, 'roundNumber' | 'calledOff'>;
 
 /**
  * What scoring a field reads off its event: with its rounds (#3523), each saying whether the feed
- * called it off (#3359), read for scoring alone (`FieldGameRepository.findFieldRounds`), so no
- * other event read pays for them. Only `scoreContestField` builds one from a read event.
+ * called it off (#3359), and its matches, each read for scoring alone
+ * (`FieldGameRepository.findFieldRounds`, `loadScoredMatches`), so no other event read pays for
+ * them. Only `scoreContestField` builds one from a read event.
  */
 export type FieldScoringEvent = FieldScoringEventRead & {
   /** The event's Round rows, by round number; none for an event that plays no FIELD round. */
   rounds: readonly FieldScoringRound[];
+  /** The event's head-to-head matches, every one of them, with who won each and no score (#4052); none for a family that does not score from them. */
+  matches: readonly SportEventRoundMatchStructure[];
 };
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
-  readonly adminOverrides: AdminOverrideRepository;
+  readonly adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   readonly contests: ContestRepository;
   readonly fieldGames: FieldGameRepository;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
@@ -145,13 +148,21 @@ export interface ScoringFamilyModule {
   boardLayout: BoardLayout;
 
   /**
+   * Whether `scoreField` scores from the event's head-to-head matches (`FieldScoringEvent.matches`).
+   * A family that does not is never read them. Read in one place, `loadScoredMatches`.
+   *
+   * Don't use for: whether an event plays head to head (use its slots' `matchFormat`).
+   */
+  scoresFromMatches: boolean;
+
+  /**
    * Each field row's score in one contest, or null while it is unscored, under that contest's
    * scoring definition and settings (racing's points table is a contest setting; stroke play
    * has none), counting only the rounds the contest covers (`coverage`, #2014). The family's own rule for a missing result (golf's unplayed round at the contest's `unplayedRoundToPar`, racing's
    * "did not finish" value) is applied here, and nowhere else.
    */
   scoreField(
-    field: readonly SportEventParticipantView[],
+    field: readonly ScoringFieldRow[],
     event: FieldScoringEvent,
     scoring: ContestScoringSettings,
     coverage: ContestRoundCoverage,

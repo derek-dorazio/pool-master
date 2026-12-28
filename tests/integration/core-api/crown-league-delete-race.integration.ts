@@ -60,6 +60,7 @@ async function openCupInInactiveLeague() {
   const crowning = {
     crownedAt: new Date('2026-09-30T12:00:00.000Z'),
     pointsProfileId: STANDARD_PROFILE.id,
+    contests: [],
     standings: teams.map((team, index) => ({
       cupId: cup.id, squadId: team.id, position: index + 1, displayPosition: String(index + 1), points: 1000 - index * 200, wins: index === 0 ? 1 : 0, podiums: 1, contestsCounted: 1,
       trophy: index === 0 ? CupTrophy.CHAMPION : CupTrophy.RUNNER_UP,
@@ -151,7 +152,7 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     }
   });
 
-  it('crowns the cup and then deletes a team standing in it, never a deadlock, when the crowning starts first and waits before its standings', async () => {
+  it('crowns the cup and then refuses the delete of a team standing in it with SQUAD_DELETE_HAS_RESULTS, keeping it, never a deadlock, when the crowning starts first and waits before its standings', async () => {
     const { league, teams, cup, crowning, rootAdmin } = await openCupInInactiveLeague();
     const gone = expectDefined(teams[1], 'the inactive team');
     const holder = holdTransaction(getPrisma(), async (tx) => {
@@ -167,8 +168,9 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     const [crownOutcome, deleteOutcome] = await Promise.allSettled([crowned, deletion]);
 
     expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : (crownOutcome.value.status === 'crowned' ? crownOutcome.value.cup.id : crownOutcome.value.status)).toBe(cup.id);
-    expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
-    await expect(getPrisma().squad.findUnique({ where: { id: gone.id }, select: { id: true } })).resolves.toBeNull();
+    const refused = deleteOutcome.status === 'rejected' ? String(deleteOutcome.reason) : [deleteOutcome.value.statusCode, deleteOutcome.value.json<{ error: { code: string } }>().error.code];
+    expect(refused).toEqual([400, 'SQUAD_DELETE_HAS_RESULTS']);
+    await expect(getPrisma().cupStanding.count({ where: { cupId: cup.id, squadId: gone.id } })).resolves.toBe(1);
   });
 
   it('answers the standings out of date and writes nothing, never a failed insert, when a team\'s delete takes the team first and the crowning naming it waits behind it (#3592)', async () => {

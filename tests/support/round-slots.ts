@@ -4,7 +4,7 @@
  * as played in different slots. Test code only.
  */
 import { createHash } from 'node:crypto';
-import { SeriesFormat, SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatch, type SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { SeriesFormat, SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatchResults, type SportEventRoundSlot } from '@poolmaster/shared/domain';
 
 /** A Season slot id for a name, the same each run: a UUID, as the wire's slot id is. */
 function slotIdOf(name: string): string {
@@ -89,7 +89,7 @@ export function namedSlotOfRound(roundNumber: number, names: readonly string[]):
  * stands for one whose games are all scheduled together later, so it names its last game in
  * game order (a bracket's final). Test code only.
  */
-export function withSlotTiebreakers<Match extends Pick<SportEventRoundMatch, 'id' | 'sportEventId' | 'slot' | 'scheduledDate' | 'status' | 'roundNumber' | 'matchNumber'>>(matches: readonly Match[]): Match[] {
+export function withSlotTiebreakers<Match extends Pick<SportEventRoundMatchResults, 'id' | 'sportEventId' | 'slot' | 'scheduledDate' | 'status' | 'roundNumber' | 'matchNumber'>>(matches: readonly Match[]): Match[] {
   // A fixture's events may share a slot id, so each event's slot is its own.
   const slotKey = (match: Match) => JSON.stringify([match.sportEventId, match.slot.seasonSlotId]);
   const chosenBySlot = new Map<string, string | null>();

@@ -14,6 +14,7 @@ import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
+import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A sport league's roster sync (#2025): which players its current Season's roster rows name, with
 // their team and position, read by the Season's provider id. That the rows land, one per Season and
@@ -62,6 +63,7 @@ function build(options: {
   ids?: Partial<RosterIds>;
   listSeasonRoster?: jest.Mock;
   heldForMapping?: string[];
+  years?: typeof OPEN_CHAMPIONSHIP_YEARS;
 }) {
   const seasons = options.seasons ?? [season()];
   const league: SportLeague = buildSportLeague({
@@ -93,14 +95,15 @@ function build(options: {
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfProviderExceptValues: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
-    playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
+    playersHeldForMapping: jest.fn(async (input: { sportLeagueId: string; provider: ProviderRowRef; providerValues: readonly string[] }) => new Set(input.providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
   const collectAll = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
+    years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
     sportLeagues: { findById: jest.fn(async () => league) },
-    seasons: { findForSync: jest.fn(async () => seasons) },
+    seasons: { findSeasonForSync: jest.fn(async (at: { sportLeagueSeasonId: string }) => seasons.find((each) => each.id === at.sportLeagueSeasonId) ?? null) },
     rosterSource: { listSeasonRoster },
     rosters,
     // The players the roster already holds, as their rows hold them; no root admin's override stands on any.
@@ -185,6 +188,18 @@ describe('LeagueRosterSync', () => {
       { entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { name: 'Patrick Mahomes' } },
       { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { seasonTeamId: KC, sportLeaguePositionId: QB } },
     ]);
+  });
+
+  it('writes no roster row and no new participant into a Season whose championship year has begun to close, naming each listed player in a YEAR_CLOSED row (#4017)', async () => {
+    const { run, writes, syncRuns, findings } = build({ roster: [player('33', { name: 'Patrick Mahomes' }), player('34', { name: 'Travis Kelce' })], years: FROZEN_CHAMPIONSHIP_YEARS });
+
+    const outcome = await run();
+
+    expect(writes).toEqual([]);
+    expect(findings.raise).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ changedCount: 0, result: { listed: 2, rostered: 0 } });
+    const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ entityType: string; disposition: string; externalId: string }> } };
+    expect(details.writeDiagnostics.rows.map((row) => [row.entityType, row.disposition, row.externalId])).toEqual(['33', '34'].map((externalId) => [SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, SyncWriteDisposition.YEAR_CLOSED, externalId]));
   });
 
   it('makes no participant for a new player a provider switch\'s re-map left for a root admin to map, a NOT_MATCHED change row, while a known one held the same way is still rostered', async () => {

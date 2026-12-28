@@ -15,7 +15,7 @@ import { getLogger } from '@/lib/logger';
 import { useLeagueContextGuard } from './league-context-guard';
 import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
-import { useChampionshipCalendarQuery } from '@/features/championships/use-championship-query';
+import { useCurrentChampionshipYear } from '@/features/championships/use-championship-query';
 import { CupsCard, MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
 import { LeagueIcon } from './league-icon';
@@ -59,7 +59,7 @@ export function LeagueHomePage() {
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId);
   // The cups card reads the league's current championship year (#2021), never the clock's.
-  const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
+  const currentYear = useCurrentChampionshipYear(leagueId);
 
   const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.leagues.homeLoading') });
   if (leagueContext.state === 'blocked' || !league) {

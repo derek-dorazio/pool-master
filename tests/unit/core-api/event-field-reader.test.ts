@@ -1,13 +1,10 @@
 import { expect, jest } from '@jest/globals';
 import { Sport } from '@poolmaster/shared/domain';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import { VersionedReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { EventFieldReader } from '../../../packages/core-api/src/modules/events/event-field-reader';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 
-// An event's field as the contest and email readers read it (#1163, #1315), against an in-memory
-// store: now, from the container's cache, or batched for a fan-out.
-
+// An event's field as the contest and email readers read it (#1163, #1315, #3985), against an
+// in-memory store: one read per question, alone or batched for a fan-out.
 
 function setup() {
   const store = new InMemorySportEvents();
@@ -15,118 +12,80 @@ function setup() {
   const sportLeagueId = store.addSportLeague(sport.id).id;
   const masters = store.addEvent({ sportLeagueId, sport: Sport.GOLF });
   const open = store.addEvent({ sportLeagueId, sport: Sport.GOLF });
-  const ana = store.addToField(masters.id, store.addParticipant(sport.id, 'Ana').id, { seedNumber: 2 });
+  store.addToField(masters.id, store.addParticipant(sport.id, 'Ana').id, { seedNumber: 2 });
   store.addToField(masters.id, store.addParticipant(sport.id, 'Ben').id, { seedNumber: 1 });
   store.addToField(open.id, store.addParticipant(sport.id, 'Cy').id, { seedNumber: 1 });
   const sportEvents = store.sportEventRepo();
   const field = store.fieldRepo();
-  const reader = new EventFieldReader({ sportEvents, field, fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100) });
-  return { store, masters, open, ana, sportEvents, field, reader };
+  return { masters, open, sportEvents, field, reader: new EventFieldReader({ sportEvents, field }) };
 }
 
-const names = (rows: readonly SportEventParticipantView[]) => rows.map((row) => row.participant.name);
+const names = (rows: ReadonlyArray<{ participant: { name: string } }>) => rows.map((row) => row.participant.name);
+const UNKNOWN_EVENT = { code: 'EVENT_NOT_FOUND', statusCode: 404 };
 
 describe('EventFieldReader', () => {
-  it('reads an event\'s field now in seed order, and refuses an unknown event with 404 EVENT_NOT_FOUND', async () => {
+  it('reads the rows a leaderboard shows, the rows scoring reads and a bracket\'s teams, each in seed order', async () => {
     const { masters, reader } = setup();
 
-    expect(names(await reader.listEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
-    await expect(reader.listEventParticipants('missing-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    expect(names(await reader.leaderboardField(masters.id))).toEqual(['Ben', 'Ana']);
+    expect(names(await reader.scoringField(masters.id))).toEqual(['Ben', 'Ana']);
+    expect((await reader.bracketTeams(masters.id)).map((team) => [team.name, team.seedNumber])).toEqual([['Ben', 1], ['Ana', 2]]);
   });
 
-  it('answers a cached read from the field it read last, until the cache forgets it', async () => {
-    const { masters, ana, reader } = setup();
+  it('reads how far each row of the event has played, one entry for every row on its field', async () => {
+    const { masters, reader } = setup();
 
-    await reader.listCachedEventParticipants(masters.id);
-    ana.seedNumber = 0;
-
-    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
-    expect(names(await reader.listEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
-  });
-
-  it('reads the fields a fan-out asks for together in one read of their events and one of their rows, each event\'s own rows answered to it', async () => {
-    const { masters, open, sportEvents, field, reader } = setup();
-    const findByIds = jest.spyOn(sportEvents, 'findByIds');
-    const findFieldsForEvents = jest.spyOn(field, 'findFieldsForEvents');
-    const batched = reader.batchedFieldReads();
-
-    const [mastersField, openField] = await Promise.all([batched.listEventParticipants(masters.id), batched.listCachedEventParticipants(open.id)]);
-
-    expect([names(mastersField), names(openField)]).toEqual([['Ben', 'Ana'], ['Cy']]);
-    expect(findByIds).toHaveBeenCalledTimes(1);
-    expect(findFieldsForEvents).toHaveBeenCalledTimes(1);
-    expect(batched.batchedFieldReads()).toBe(batched);
-  });
-
-  it('serves a field from the cache it is handed without reading it again, while a fan-out reads it now', async () => {
-    const { masters, ana, sportEvents, field } = setup();
-    const reader = new EventFieldReader({ sportEvents, field, fieldCache: new VersionedReadCache<SportEventParticipantView[]>(100) });
-
-    await reader.listCachedEventParticipants(masters.id);
-    ana.seedNumber = 0;
-
-    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
-    expect(names(await reader.batchedFieldReads().listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
+    expect(await reader.roundProgress(masters.id)).toEqual([
+      expect.objectContaining({ standing: null, fieldResults: [] }),
+      expect.objectContaining({ standing: null, fieldResults: [] }),
+    ]);
   });
 
   it.each([
-    ['its results version', (sportEvents: ReturnType<typeof setup>['sportEvents'], eventId: string) => sportEvents.markResultsChanged([eventId], [])],
-    ['its field version', (sportEvents: ReturnType<typeof setup>['sportEvents'], eventId: string) => sportEvents.markFieldChanged([eventId])],
-  ])('reads the field afresh once %s moves, as a write on any task moves it, with no clock to wait out (#3688)', async (_moved, move) => {
-    const { masters, ana, sportEvents, reader } = setup();
-
-    await reader.listCachedEventParticipants(masters.id);
-    ana.seedNumber = 0;
-    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
-
-    await move(sportEvents, masters.id);
-
-    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
+    ['the leaderboard\'s rows', (reader: EventFieldReader) => reader.leaderboardField('missing-event')],
+    ['the leaderboard\'s players', (reader: EventFieldReader) => reader.leaderboardPlayers('missing-event', [])],
+    ['the rows to score', (reader: EventFieldReader) => reader.scoringField('missing-event')],
+    ['how far the field has played', (reader: EventFieldReader) => reader.roundProgress('missing-event')],
+  ])('refuses %s of an unknown event with 404 EVENT_NOT_FOUND', async (_read, read) => {
+    await expect(read(setup().reader)).rejects.toMatchObject(UNKNOWN_EVENT);
   });
 
-  it('reads the field afresh once one of its participants\' own versions moves, as a rename on any task moves it (#3688)', async () => {
-    const { store, masters, ana, reader } = setup();
-
-    await reader.listCachedEventParticipants(masters.id);
-    ana.seedNumber = 0;
-    store.participantVersions.set(ana.participantId, 1);
-
-    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ana', 'Ben']);
-  });
-
-  it('keeps the field read before while no version of it moves, though another event\'s does', async () => {
-    const { masters, open, ana, sportEvents, reader } = setup();
-
-    await reader.listCachedEventParticipants(masters.id);
-    ana.seedNumber = 0;
-    await sportEvents.markFieldChanged([open.id]);
-    await sportEvents.markResultsChanged([open.id], []);
-
-    expect(names(await reader.listCachedEventParticipants(masters.id))).toEqual(['Ben', 'Ana']);
-  });
-
-  it('refuses a cached read of an unknown event with 404 EVENT_NOT_FOUND and keeps nothing for it', async () => {
-    const { reader } = setup();
-
-    await expect(reader.listCachedEventParticipants('missing-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-  });
-
-  it('reads an event\'s player rows now, passing the contest\'s covered slots to value them, alone or in a fan-out, and refuses an unknown event with 404 EVENT_NOT_FOUND', async () => {
+  it('reads the players a leaderboard shows with the contest\'s covered slots to value them, and the players to score with none, alone or in a fan-out', async () => {
     const { masters, field, reader } = setup();
     const findPlayerFieldForEvent = jest.spyOn(field, 'findPlayerFieldForEvent');
+    const findScoringPlayers = jest.spyOn(field, 'findScoringPlayers');
 
-    await expect(reader.listEventPlayers(masters.id, ['slot-1'])).resolves.toEqual([]);
-    await expect(reader.batchedFieldReads().listEventPlayers(masters.id, ['slot-1', 'slot-2'])).resolves.toEqual([]);
-    await expect(reader.listEventPlayers('missing-event', [])).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    for (const reads of [reader, reader.batchedForLeaderboards()]) {
+      await expect(reads.leaderboardPlayers(masters.id, ['slot-1', 'slot-2'])).resolves.toEqual([]);
+      await expect(reads.scoringPlayers(masters.id)).resolves.toEqual([]);
+    }
 
-    expect(findPlayerFieldForEvent.mock.calls.map(([event, slots]) => [event.sportEventId, slots])).toEqual([[masters.id, ['slot-1']], [masters.id, ['slot-1', 'slot-2']]]);
+    expect(findPlayerFieldForEvent.mock.calls.map(([event, slots]) => [event.sportEventId, slots])).toEqual([[masters.id, ['slot-1', 'slot-2']], [masters.id, ['slot-1', 'slot-2']]]);
+    expect(findScoringPlayers.mock.calls).toEqual([[masters.id], [masters.id]]);
+  });
+
+  it('answers a fan-out\'s leaderboards from one read of the fields shown, one of the fields scored and one of the bracket teams, each event\'s own rows to it', async () => {
+    const { masters, open, field, reader } = setup();
+    const shownReads = jest.spyOn(field, 'findFieldsForEvents');
+    const scoredReads = jest.spyOn(field, 'findScoringFields');
+    const teamReads = jest.spyOn(field, 'findBracketTeams');
+    const batched = reader.batchedForLeaderboards();
+
+    const shown = await Promise.all([masters, open].map((event) => batched.leaderboardField(event.id)));
+    const scored = await Promise.all([masters, open].map((event) => batched.scoringField(event.id)));
+    const teams = await Promise.all([masters, open].map((event) => batched.bracketTeams(event.id)));
+
+    expect(shown.map(names)).toEqual([['Ben', 'Ana'], ['Cy']]);
+    expect(scored.map(names)).toEqual([['Ben', 'Ana'], ['Cy']]);
+    expect(teams.map((each) => each.map((team) => team.name))).toEqual([['Ben', 'Ana'], ['Cy']]);
+    expect([shownReads, scoredReads, teamReads].map((read) => read.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(batched.batchedForLeaderboards()).toBe(batched);
   });
 
   it('refuses a fan-out that names an unknown event with 404 EVENT_NOT_FOUND', async () => {
     const { masters, reader } = setup();
-    const batched = reader.batchedFieldReads();
+    const batched = reader.batchedForLeaderboards();
 
-    await expect(Promise.all([batched.listEventParticipants(masters.id), batched.listEventParticipants('missing-event')]))
-      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(Promise.all([batched.leaderboardField(masters.id), batched.leaderboardField('missing-event')])).rejects.toMatchObject(UNKNOWN_EVENT);
   });
 });

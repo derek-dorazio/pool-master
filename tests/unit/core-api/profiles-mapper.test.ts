@@ -57,8 +57,8 @@ describe('profile mappers', () => {
 
   it('maps a rating profile with its numbers and league count, as the list response schema reads them', () => {
     const dto = toPlatformRatingProfileDto({
-      id: '0b1c7e4e-2f4d-4a5b-9c1e-3f8a6d2b7c10', code: 'STANDARD', description: 'A profile for this test.', gamesCounted: 5, lowestDropped: 1, baselineFillPercent: 70, sportLeagueCount: 2,
-    });
+      id: '0b1c7e4e-2f4d-4a5b-9c1e-3f8a6d2b7c10', code: 'STANDARD', description: 'A profile for this test.', gamesCounted: 5, lowestDropped: 1, baselineFillPercent: 70,
+    }, 2);
 
     expect(dto).toEqual({
       id: '0b1c7e4e-2f4d-4a5b-9c1e-3f8a6d2b7c10', code: 'STANDARD', description: 'A profile for this test.', gamesCounted: 5, lowestDropped: 1, baselineFillPercent: 70, sportLeagueCount: 2,
@@ -80,9 +80,9 @@ describe('profile mappers', () => {
 
   it('maps a scoring profile with each stat weight in its order and its league count, as the list response schema reads them', () => {
     const dto = toPlatformScoringProfileDto({
-      id: '5d2e6a1c-1b3f-4c5d-8e7f-9a0b1c2d3e43', code: 'REDZONE', description: 'A profile for this test.', sportLeagueCount: 1,
+      id: '5d2e6a1c-1b3f-4c5d-8e7f-9a0b1c2d3e43', code: 'REDZONE', description: 'A profile for this test.',
       weights: [{ stat: SportStat.RECEPTIONS, points: 1, perUnits: 1 }, { stat: SportStat.PASSING_YARDS, points: 1, perUnits: 10 }],
-    });
+    }, 1);
 
     expect(dto.weights).toEqual([{ stat: 'RECEPTIONS', points: 1, perUnits: 1 }, { stat: 'PASSING_YARDS', points: 1, perUnits: 10 }]);
     expect(PlatformScoringProfileListResponseSchema.safeParse({ platformScoringProfiles: [dto] }).success).toBe(true);

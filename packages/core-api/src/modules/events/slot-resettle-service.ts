@@ -6,8 +6,10 @@
  * ended. A root admin may also re-settle the slot here from its findings (`RESETTLE_FINDING_KINDS`).
  *
  * Every contest covering the slot is settled again through the one settlement path
- * (`ContestSettlementService.resettleContest`), completed ones included, but a contest whose
- * league has closed its championship year: its results stand, and it is listed as skipped. A slot
+ * (`ContestSettlementService.resettleContest`), completed ones included. A slot in a championship
+ * year that takes no change any more is refused whole, for every league, whether its own close has
+ * run or not (#4017): the request answers 409, and a job queued before the year began to close
+ * leaves every contest as it settled and tells the root admins of a correction's. A slot
  * still in play has settled nothing but its COMPLETED squares contests, which settle with their
  * Game (#2019): a Re-settle of it reaches those alone, never a pick'em still being played.
  *
@@ -28,11 +30,12 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
+import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { ContestSettlementService } from '../contests/contest-settlement-service';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -53,10 +56,12 @@ import {
 } from './slot-resettle-job-requests';
 
 export interface SlotResettleServiceDeps {
-  slots: Pick<SlotStatusRepository, 'findBySportEvents'>;
+  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSlotWithMatchStatuses'>;
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
   sportEvents: Pick<SportEventRepository, 'findById'>;
   resettles: ContestResettleRepository;
+  /** Whether the slot's championship year takes no change any more (#4017): the one answer the request, its preview and its jobs ask. */
+  years: ChampionshipYearFrozenRead;
   /** The slot's waiting Re-settle job: when an automatic Re-settle is due (#3346). */
   queued: Pick<BackgroundJobRepository, 'queuedRunAtOf'>;
   /** The root admins told how a correction's Re-settle ended (#3060). */
@@ -75,7 +80,7 @@ export interface SlotResettlePreview {
   /**
    * Whether the slot can be re-settled, decided by the one function the request refuses by: false
    * for a slot not COMPLETED that no COMPLETED squares contest covers (409 SEASON_SLOT_NOT_COMPLETED),
-   * and for one whose covering contests are all in a closed year (409 CHAMPIONSHIP_YEAR_CLOSED). A
+   * and for one whose championship year takes no change any more (409 CHAMPIONSHIP_YEAR_CLOSED). A
    * COMPLETED slot no contest covers can.
    */
   canResettle: boolean;
@@ -86,28 +91,18 @@ export interface SlotResettlePreview {
 type SlotResettleRefusal = 'SEASON_SLOT_NOT_COMPLETED' | 'CHAMPIONSHIP_YEAR_CLOSED';
 
 /**
- * The one place a Re-settle's refusals are decided, from the slot's status and the consequence's
- * counts: the preview's `canResettle` and the request's 409 both read it, so the confirm never
- * offers a Re-settle the request refuses.
+ * The one place a Re-settle's refusals are decided, from the slot's status, whether its championship
+ * year takes no change any more, and how many contests it would reach: the preview's `canResettle`
+ * and the request's 409 both read it, so the confirm never offers a Re-settle the request refuses.
  */
-function resettleRefusalOf(slot: { status: SeasonSlotStatus }, consequence: SlotResettleConsequence): SlotResettleRefusal | null {
-  return refusalOfCounts(slot, { resettles: consequence.resettles.contests, standsYearClosed: consequence.standsYearClosed.contests });
+function resettleRefusalOf(slot: { status: SeasonSlotStatus }, yearFrozen: boolean, consequence: SlotResettleConsequence): SlotResettleRefusal | null {
+  if (yearFrozen) return 'CHAMPIONSHIP_YEAR_CLOSED';
+  return slot.status !== SeasonSlotStatus.COMPLETED && consequence.resettles.contests === 0 ? 'SEASON_SLOT_NOT_COMPLETED' : null;
 }
 
-/** The refusal from the contest counts alone: the one rule `resettleRefusalOf` and `yearClosedSlotsOf` decide by. */
-function refusalOfCounts(slot: { status: SeasonSlotStatus }, counts: SlotCandidateCounts): SlotResettleRefusal | null {
-  if (slot.status !== SeasonSlotStatus.COMPLETED && counts.resettles + counts.standsYearClosed === 0) {
-    return 'SEASON_SLOT_NOT_COMPLETED';
-  }
-  if (counts.standsYearClosed > 0 && counts.resettles === 0) {
-    return 'CHAMPIONSHIP_YEAR_CLOSED';
-  }
-  return null;
-}
-
-/** One contest's line in the root admins' email: settled again, standing for its closed year, or not settled again. */
+/** One contest's line in the root admins' email: settled again, or not. */
 function contestLineOf(contest: ResettleCandidate, waiting: readonly ResettleCandidate[]): SlotResettleContestLine {
-  const state = contest.yearClosed ? 'YEAR_CLOSED' : waiting.some((other) => other.contestId === contest.contestId) ? 'NOT_RESETTLED' : 'RESETTLED';
+  const state = waiting.some((other) => other.contestId === contest.contestId) ? 'NOT_RESETTLED' : 'RESETTLED';
   return { contestName: contest.contestName, leagueName: contest.leagueName, state };
 }
 
@@ -127,26 +122,6 @@ function candidateFilterOf(slot: { status: SeasonSlotStatus }): ResettleCandidat
   return slot.status === SeasonSlotStatus.COMPLETED ? undefined : STILL_IN_PLAY_CANDIDATES;
 }
 
-/**
- * Which of the slots refuse a change to their settled results because every contest a Re-settle
- * would reach is in a championship year its league closed, by the one rule a Re-settle and an
- * override's read refuse by (`automaticResettleOf`'s `yearClosed`, #3346): many slots in a fixed
- * number of reads. Its reads are the repository's, so it answers for the Findings page's offered
- * actions (#3349), built before this service.
- */
-export async function yearClosedSlotsOf(resettles: Pick<ContestResettleRepository, 'countCandidatesOfSlots'>, slots: readonly SlotStatusState[]): Promise<ReadonlySet<string>> {
-  if (slots.length === 0) return new Set();
-  const counts = await resettles.countCandidatesOfSlots({
-    everyStarted: slots.filter((slot) => candidateFilterOf(slot) === undefined),
-    narrowed: slots.filter((slot) => candidateFilterOf(slot) !== undefined),
-    only: STILL_IN_PLAY_CANDIDATES,
-  });
-  return new Set(slots.filter((slot) => {
-    const count = counts.get(slot.seasonSlotId);
-    return count !== undefined && refusalOfCounts(slot, count) === 'CHAMPIONSHIP_YEAR_CLOSED';
-  }).map((slot) => slot.seasonSlotId));
-}
-
 export class SlotResettleService {
   constructor(private readonly deps: SlotResettleServiceDeps) {}
 
@@ -161,16 +136,16 @@ export class SlotResettleService {
    */
   async preview(sportEventId: string, seasonSlotId: string): Promise<SlotResettlePreview> {
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
-    const consequence = await this.consequenceOf(slot);
-    return { canResettle: resettleRefusalOf(slot, consequence) === null, consequence };
+    const [yearFrozen, consequence] = await Promise.all([this.deps.years.isFrozen({ seasonSlotId }), this.consequenceOf(slot)]);
+    return { canResettle: resettleRefusalOf(slot, yearFrozen, consequence) === null, consequence };
   }
 
   /**
    * Re-settles the slot: its job, checked, for the root admin's route to start (#3152), and what it
    * does (#3300), as `preview` offered it. 404 SEASON_SLOT_NOT_FOUND for a slot the event does not
    * cover; 409 SEASON_SLOT_NOT_COMPLETED for one not COMPLETED with no COMPLETED squares contest on
-   * its Games, which has nothing settled to correct; 409 CHAMPIONSHIP_YEAR_CLOSED when every
-   * contest covering it is in a closed year. A slot no contest covers is re-settled too: its
+   * its Games, which has nothing settled to correct; 409 CHAMPIONSHIP_YEAR_CLOSED in a
+   * championship year that takes no change any more. A slot no contest covers is re-settled too: its
    * findings resolve. The request writes nothing but the job, and its refusals read the counts, so
    * the consequence is worked out once, before the job is queued; the job lists its contests by
    * the same filter when it runs.
@@ -178,18 +153,18 @@ export class SlotResettleService {
   async resettleJob(input: { sportEventId: string; seasonSlotId: string; actorUserId: string }): Promise<{ consequence: SlotResettleConsequence; job: BackgroundJobRequest }> {
     const { sportEventId, seasonSlotId, actorUserId } = input;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
-    const consequence = await this.consequenceOf(slot);
-    const refusal = resettleRefusalOf(slot, consequence);
+    const [yearFrozen, consequence] = await Promise.all([this.deps.years.isFrozen({ seasonSlotId }), this.consequenceOf(slot)]);
+    const refusal = resettleRefusalOf(slot, yearFrozen, consequence);
     if (refusal === 'SEASON_SLOT_NOT_COMPLETED') {
       throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`, refusal, 409);
     }
     if (refusal === 'CHAMPIONSHIP_YEAR_CLOSED') {
-      throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, refusal, 409);
+      throw new ChampionshipYearClosedError(`Season slot ${seasonSlotId}`);
     }
     this.deps.logger?.info({
       action: 'events.slotResettle.requested',
       userId: actorUserId,
-      data: { sportEventId, seasonSlotId, contests: consequence.resettles.contests, skippedClosedYear: consequence.standsYearClosed.contests },
+      data: { sportEventId, seasonSlotId, contests: consequence.resettles.contests },
     }, 'A root admin re-settled a Season slot');
     // The Re-settle is its job; the request writes nothing else (18.B).
     return { consequence, job: resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
@@ -198,16 +173,12 @@ export class SlotResettleService {
   /**
    * The automatic Re-settle a change to a result of the settled slot is followed by (#3060,
    * #3346), for an action that changes one to answer before it is taken: what a Re-settle of the
-   * slot reaches, worked out by the one function its preview and request answer with, and whether
-   * the change is refused because every contest covering the slot is in a championship year its
-   * league closed, by the one function the Re-settle refuses by.
+   * slot reaches, worked out by the one function its preview and request answer with. The action
+   * itself is refused in a championship year that takes no change any more, before it asks this.
    */
-  async automaticResettleOf(slot: SlotStatusState): Promise<{ automaticResettle: AutomaticResettle; yearClosed: boolean }> {
-    const { resettles, standsYearClosed, ...rest } = await this.consequenceOf(slot);
-    return {
-      automaticResettle: { seasonSlotId: slot.seasonSlotId, resettles, standsYearClosed },
-      yearClosed: resettleRefusalOf(slot, { resettles, standsYearClosed, ...rest }) === 'CHAMPIONSHIP_YEAR_CLOSED',
-    };
+  async automaticResettleOf(slot: EventSlotState): Promise<AutomaticResettle> {
+    const { resettles } = await this.consequenceOf(slot);
+    return { seasonSlotId: slot.seasonSlotId, resettles };
   }
 
   /**
@@ -220,8 +191,9 @@ export class SlotResettleService {
   }
 
   /**
-   * The RESETTLE_SLOT_CONTESTS job: one RESETTLE_CONTEST per contest covering the slot in a year
-   * still open (one read here, however many), and the job that closes the slot's findings. A
+   * The RESETTLE_SLOT_CONTESTS job: one RESETTLE_CONTEST per contest covering the slot (one
+   * read here, however many), and the job that closes the slot's findings; nothing but the root
+   * admins' word (`endUnchanged`) when its championship year began to close while it waited (#4017). A
    * retry queues them again; each contest job skips a contest already re-settled since the request.
    * A correction's Re-settle (#3060) of a COMPLETED slot whose games no longer complete it waits:
    * settling from a slot half played again would write wrong results. It answers its own next look
@@ -231,7 +203,8 @@ export class SlotResettleService {
   async resettleSlotContests(payload: ResettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
     const { of, seasonSlotId, sportEventId, requestedAt, askedAt } = payload;
     const slot = await this.requireSlot(sportEventId, seasonSlotId);
-    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(sportEventId, slot)) {
+    if (await this.deps.years.isFrozen({ seasonSlotId })) return this.endUnchanged(payload, []);
+    if (of === ResettleOf.CORRECTION && await this.slotPlayedAgain(slot)) {
       const now = this.now();
       if (now.getTime() < new Date(askedAt).getTime() + RESETTLE_GIVE_UP_AFTER_MS) {
         // Its next look is the slot's own job again, under the slot's key, so every correction
@@ -250,7 +223,7 @@ export class SlotResettleService {
       await this.deps.notices.tellRootAdmins({ seasonSlotId, sportEventId, outcome: 'SLOT_NOT_COMPLETE', contests: [], requestedAt: new Date(askedAt) });
       return { changedCount: 0 };
     }
-    const contests = (await this.candidatesOf(slot)).filter((contest) => !contest.yearClosed);
+    const contests = await this.candidatesOf(slot);
     // One job per contest it settles again, and the job that closes the slot's findings (18.B).
     return new QueuesJobs([
       ...contests.map((contest) => resettleContestJob(this.deps.jobs, { contestId: contest.contestId, seasonSlotId, requestedAt })),
@@ -265,9 +238,27 @@ export class SlotResettleService {
   }
 
   /**
+   * Ends a Re-settle its championship year refused after it was queued (#4017): the contests keep
+   * the results they settled on, the slot's findings stay open, and a correction's tells the root
+   * admins the year closed, so an accepted correction never passes unseen. `contests` are the lines
+   * of those it reached, when some were already settled again.
+   */
+  private async endUnchanged(payload: Pick<ResettleSlotContestsJobPayload, 'of' | 'seasonSlotId' | 'sportEventId' | 'askedAt'>, contests: SlotResettleContestLine[]): Promise<BackgroundJobOutcome> {
+    const { of, seasonSlotId, sportEventId, askedAt } = payload;
+    this.deps.logger?.info(
+      { action: 'events.slotResettle.yearClosed', data: { seasonSlotId, sportEventId } },
+      'Ended a Re-settle unchanged: the slot\'s championship year takes no change any more',
+    );
+    if (of === ResettleOf.CORRECTION) await this.deps.notices.tellRootAdmins({ seasonSlotId, sportEventId, outcome: 'YEAR_CLOSED', contests, requestedAt: new Date(askedAt) });
+    return { changedCount: 0, result: { yearClosed: true } };
+  }
+
+  /**
    * The RESETTLE_CONTEST job: settles one contest again on the slot, then records it re-settled
    * with CONTEST_RESULTS_CORRECTED's jobs, whose email is sent once for this job. A contest already
    * re-settled since the request (a second job for it, queued by a retry of the slot's job) is skipped.
+   * One whose championship year began to close before it ran is left as it settled and not recorded
+   * re-settled (#4017): the slot's closing job tells it.
    */
   async resettleContest(payload: ResettleContestJobPayload, context: Pick<BackgroundJobContext, 'jobId'>): Promise<BackgroundJobOutcome> {
     const requestedAt = new Date(payload.requestedAt);
@@ -279,6 +270,13 @@ export class SlotResettleService {
       return { changedCount: 0 };
     }
     const settled = await this.deps.settlement.resettleContest(payload.contestId, { seasonSlotId: payload.seasonSlotId, settleAt: this.now() });
+    if (settled.yearClosed) {
+      this.deps.logger?.info(
+        { action: 'events.slotResettle.contestYearClosed', data: { contestId: payload.contestId, seasonSlotId: payload.seasonSlotId } },
+        'Left a contest as it settled: its championship year takes no change any more',
+      );
+      return { changedCount: 0, result: { yearClosed: true } };
+    }
     const changedCount = settled.slotsSettled + settled.standingsUpserted;
     // A contest that froze nothing for the slot (one still waiting on later slots, or a squares
     // board whose Game is no longer decided) has no corrected result: it is still recorded
@@ -303,15 +301,16 @@ export class SlotResettleService {
   }
 
   /**
-   * The CLOSE_RESETTLED_SLOT_FINDINGS job: once every contest covering the slot in an open year
-   * has been settled again since the request, resolves the slot's findings last seen before it.
+   * The CLOSE_RESETTLED_SLOT_FINDINGS job: once every contest covering the slot has been
+   * settled again since the request, resolves the slot's findings last seen before it. When the
+   * championship year began to close before all of them were, it ends there (`endUnchanged`, #4017).
    * Until then it runs again in 10 minutes, which is no error; past `giveUpAt` it stops and leaves
    * them open, since a contest's job failed for good.
    */
   async closeResettledSlotFindings(payload: CloseResettledSlotFindingsJobPayload): Promise<BackgroundJobAnswer> {
     const requestedAt = new Date(payload.requestedAt);
     const candidates = await this.candidatesOf(await this.requireSlot(payload.sportEventId, payload.seasonSlotId));
-    const waiting = candidates.filter((contest) => !contest.yearClosed && !resettledSince(contest.resettledAt, requestedAt));
+    const waiting = candidates.filter((contest) => !resettledSince(contest.resettledAt, requestedAt));
     const now = this.now();
     const tell = (outcome: 'RESETTLED' | 'CONTESTS_NOT_RESETTLED') => (payload.of === ResettleOf.CORRECTION
       ? this.deps.notices.tellRootAdmins({
@@ -322,6 +321,9 @@ export class SlotResettleService {
         requestedAt: new Date(payload.askedAt),
       })
       : Promise.resolve(0));
+    if (waiting.length > 0 && await this.deps.years.isFrozen({ seasonSlotId: payload.seasonSlotId })) {
+      return this.endUnchanged(payload, candidates.map((contest) => contestLineOf(contest, waiting)));
+    }
     if (waiting.length > 0) {
       if (now.getTime() >= new Date(payload.giveUpAt).getTime()) {
         this.deps.logger?.warn(
@@ -352,28 +354,28 @@ export class SlotResettleService {
 
   /**
    * What a Re-settle of the slot does (#3300): the contests `candidatesOf` lists, counted by the
-   * same filter, split by whether their league closed the year. The one function behind the
-   * preview and the request's answer. A Re-settle settles again what already settled, and that
+   * same filter. The one function behind the preview and the request's answer. A Re-settle settles again what already settled, and that
    * cannot be taken back.
    */
-  private async consequenceOf(slot: SlotStatusState): Promise<SlotResettleConsequence> {
-    const reach = await this.deps.resettles.countCandidates(slot, candidateFilterOf(slot));
-    return { ...reach, undoable: false };
+  private async consequenceOf(slot: EventSlotState): Promise<SlotResettleConsequence> {
+    return { resettles: await this.deps.resettles.countCandidates(slot, candidateFilterOf(slot)), undoable: false };
   }
 
   /**
    * Whether a COMPLETED slot's games no longer complete it (#3060), by its event's scoring family:
    * the slot is being played again, and a Re-settle now would settle half its results.
    */
-  private async slotPlayedAgain(sportEventId: string, slot: { status: SeasonSlotStatus; matchStatuses: SlotStatusState['matchStatuses']; feedFinal: boolean }): Promise<boolean> {
-    if (slot.status !== SeasonSlotStatus.COMPLETED) return false;
+  private async slotPlayedAgain({ sportEventId, seasonSlotId, status }: EventSlotState): Promise<boolean> {
+    if (status !== SeasonSlotStatus.COMPLETED) return false;
+    const slot = await this.deps.slots.findSlotWithMatchStatuses({ sportEventId, seasonSlotId });
+    if (slot?.status !== SeasonSlotStatus.COMPLETED) return false;
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'SPORT_EVENT_NOT_FOUND', 404);
     return isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
   }
 
   private async requireSlot(sportEventId: string, seasonSlotId: string) {
-    const slot = (await this.deps.slots.findBySportEvents([sportEventId])).find((each) => each.seasonSlotId === seasonSlotId);
+    const [slot] = await this.deps.slots.findSlots([{ sportEventId, seasonSlotId }]);
     if (slot === undefined) {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }

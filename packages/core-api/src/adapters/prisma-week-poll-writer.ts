@@ -1,21 +1,22 @@
 /**
  * The one writer of a week's poll (#2165): the events sync's, and a root admin's fill (#3898), in
  * its unit of work under the Season's lock, which every write of the Season's slots takes first.
+ * An events owner's adapter (#3975): its client holds the events tables only, so what a poll write
+ * does to the root admins' fills it met is written by the admin overrides owner's writer, which the
+ * composition root hands it, in the same unit of work.
  */
-import type { PollRankWriter, WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
-import type { RepositoryClient } from '../core/repository-client';
-import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
-import type { RowLocks } from './row-locks';
+import type { AdminOverrideSyncEffectWriter, WeekPollFillEffects, WeekPollWrite, WeekPollWriter } from '@poolmaster/shared/db';
+import type { ClientFor } from '../composition/model-owners';
 
-export class PrismaPollRankWriter implements PollRankWriter {
+export class PrismaWeekPollWriter implements WeekPollWriter {
   constructor(
-    private readonly prisma: RepositoryClient,
-    private readonly locks: Pick<RowLocks, 'contestsAtOnce'>,
+    private readonly prisma: ClientFor<'events'>,
+    private readonly overrides: AdminOverrideSyncEffectWriter,
   ) {}
 
   async writeWeekPolls(polls: readonly WeekPollWrite[], fills: WeekPollFillEffects): Promise<string[]> {
     // The poll fills the write met close or hold in its transaction (#3898), whatever is stored.
-    if (fills.effects.length > 0) await applyAdminOverrideSyncEffects(this.prisma, fills.effects, fills.at);
+    if (fills.effects.length > 0) await this.overrides.applySyncEffects(fills.effects, fills.at);
     const ranked = polls.filter((poll) => poll.ranks.length > 0);
     if (ranked.length === 0) return [];
     // Read under the Season's lock the caller holds: a poll is never added to.
@@ -32,20 +33,6 @@ export class PrismaPollRankWriter implements PollRankWriter {
       data: stored.flatMap((poll) => poll.ranks.map(({ participantId, rank }) => ({ seasonSlotId: poll.seasonSlotId, participantId, rank }))),
     });
     return stored.map((poll) => poll.seasonSlotId);
-  }
-
-  async lockRankedContestsOfWeek(week: { sportLeagueSeasonId: string; seasonSlotId: string }): Promise<void> {
-    // By the week's Season and slot, the keys a contest's covered slot is indexed by.
-    const covered = await this.prisma.contestSeasonSlot.findMany({
-      where: {
-        sportLeagueSeasonId: week.sportLeagueSeasonId,
-        sportLeagueSeasonCompetitionSlotId: week.seasonSlotId,
-        contest: { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } },
-      },
-      select: { contestId: true },
-      distinct: ['contestId'],
-    });
-    if (covered.length > 0) await this.locks.contestsAtOnce(covered.map((slot) => slot.contestId));
   }
 
   async clearWeekPoll(seasonSlotId: string): Promise<void> {

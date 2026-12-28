@@ -23,22 +23,25 @@ import {
   TemplateCoverageMode,
   type ContestConfigTemplate,
   type ContestTemplateSlot,
-  type SportLeague,
+  type SportEventRoundMatchStructure,
 } from '@poolmaster/shared/domain';
 import {
+  eventLevelOfferingsOf,
   offeringEventsOf,
-  offeringsOf,
+  withTeams,
   type OfferableEvent,
   type OfferableSeasonSlot,
   type ContestOffering,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import type { EventMatchStructures, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { knockoutScoring, PICK_EM_ATS_SCORING } from '../../support/scoring-fixtures';
-import { toContestOfferingDto } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { toContestOfferingListResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
+import { NoticeOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/notice-offerings-reader';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
+import { expectDefined } from '../../support/expect-defined';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -137,7 +140,18 @@ function event(id: string, daysAhead: number, overrides: Partial<OfferableEvent>
 const eventsOf = (...events: OfferableEvent[]) => new Map(events.map((each) => [each.id, each]));
 const NO_TEAMS: ReadonlyMap<string, readonly SeasonSlotTeam[]> = new Map();
 
-describe('offeringsOf', () => {
+/** The offerings with their slots' teams, as the offerings reader builds them: the event-level step, then the teams. */
+function offeringsOf(
+  templates: readonly ContestConfigTemplate[],
+  seasonSlots: readonly OfferableSeasonSlot[],
+  events: ReadonlyMap<string, OfferableEvent>,
+  teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>,
+  now: Date,
+): ContestOffering[] {
+  return withTeams(eventLevelOfferingsOf(templates, seasonSlots, events, now), teamsBySlot);
+}
+
+describe('the event-level step with teams', () => {
   it('offers a one-slot template once per listed slot not finished, each covering that slot alone, soonest first', () => {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2, WEEK_3]);
     const offerings = offeringsOf([pickEm], [
@@ -328,8 +342,8 @@ describe('offeringEventsOf', () => {
     const offerings = offeringsOf([squares], slots, eventsOf(underWay), NO_TEAMS, NOW);
 
     expect(offerings).toHaveLength(2);
-    expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), eventsOf(underWay), NOW)).toEqual([
-      { sportEventId: 'event-po', nextSlotName: 'Super Bowl' },
+    expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), new Map([['event-po', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
+      { sportEventId: 'event-po', championshipYear: 2026, nextSlotName: 'Super Bowl' },
     ]);
   });
 
@@ -339,8 +353,8 @@ describe('offeringEventsOf', () => {
     const underWay = event('event-sb', -1, { status: SportEventStatus.IN_PROGRESS });
     const offerings = offeringsOf([{ ...bracket, contestType: ContestType.SQUARES }], [slot], eventsOf(underWay), NO_TEAMS, NOW);
 
-    expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), eventsOf(underWay), NOW)).toEqual([
-      { sportEventId: 'event-sb', nextSlotName: null },
+    expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), new Map([['event-sb', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
+      { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null },
     ]);
   });
 });
@@ -382,14 +396,20 @@ describe('an offering on the wire', () => {
     existingContestId: 'contest-running',
   } as const;
   const sameFormatRunning = [{ contestId: 'contest-other-preset', templateId: 'template-2' }];
+  /** The event the answer names, as the service reads it. */
+  const answered = { sportEventId: 'event-1', name: 'Week 14', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2026-12-06T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: null };
+  const toContestOfferingDto = (each: Parameters<typeof toContestOfferingListResponse>[0][number]) => expectDefined(toContestOfferingListResponse([each], answered).offerings[0]);
 
-  it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as offeringsOf computed it, but not why it is not open yet, which only the commissioner notice reads', () => {
-    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams], sameFormatRunning });
-    expect(dto).not.toHaveProperty('openingReason');
+  it('names the event with its start as an ISO string', () => {
+    expect(toContestOfferingListResponse([], answered).event).toEqual({ ...answered, startDate: '2026-12-06T18:00:00.000Z' });
+  });
+
+  it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as offeringsOf computed it, why it is not open yet among them, which Set up shows (#3960)', () => {
+    const waiting = { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.BRACKET_NOT_SET };
+    const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams], sameFormatRunning });
     expect(dto).toEqual({
-      ...offering,
+      ...waiting,
       sameFormatRunning,
-      openingReason: undefined,
       startsAt: '2026-12-06T18:00:00.000Z',
       endsAt: '2026-12-14T04:00:00.000Z',
     });
@@ -421,6 +441,14 @@ function seasonPoolsOf(unvaluedEventIds: readonly string[]) {
   };
 }
 
+/** An event as the offerings reader's event read answers it: the fixture's own facts, an NFL Season's. */
+function stateOf(each: OfferableEvent): ContestCreateSportEventState {
+  return {
+    ...each, name: `Event ${each.id}`, weekName: null, sport: Sport.FOOTBALL, sportLeagueId: LEAGUE, sportLeagueSeasonId: 'season-2026', championshipYear: 2026,
+    slotDefinitionIds: [], participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
+  };
+}
+
 describe('ContestOfferingsReader', () => {
   function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[]; bracketProblem?: string; knockoutProblem?: string; games?: { games: number; withoutSpread?: number } } = {}) {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
@@ -428,58 +456,64 @@ describe('ContestOfferingsReader', () => {
     const structures: EventMatchStructures = { matches: [], slotTeams: new Map([['slot-week-1', [{ participantId: 'team-kc', name: 'Kansas City Chiefs' }]]]) };
     const deps = {
       templates: {
-        findActive: jest.fn(async () => templates),
         findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
+        findActiveDefaultsListing: jest.fn(async (ids: readonly string[]) => templates.filter((each) => each.isDefault && each.slots.some((slot) => ids.includes(slot.id)))),
       },
-      // Football's sport leagues are this league and one more; no other sport is asked of.
-      sports: { findBySport: jest.fn(async (sport: Sport) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: 1, createdAt: NOW, updatedAt: NOW })) },
-      sportLeagues: { findAll: jest.fn(async (_filter?: { sportId?: string }) => [{ id: LEAGUE }, { id: 'league-ncaaf' }] as SportLeague[]) },
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => seasonSlots),
+        findSlotsByIds: jest.fn(async (ids: readonly string[]) => seasonSlots.filter((row) => ids.includes(row.slot.id))),
+        findDefaultListedSlotsStartingBetween: jest.fn(async (after: Date, by: Date) => seasonSlots.filter((row) => row.slot.startsAt !== null && row.slot.startsAt > after && row.slot.startsAt <= by
+          && templates.some((each) => each.active && each.isDefault && each.slots.some((slot) => slot.id === row.slot.slotDefinitionId)))),
+        findDefaultListedSlotsOfSportLeaguesStartingBetween: jest.fn(async (sportLeagueIds: readonly string[], after: Date, by: Date) => (sportLeagueIds.includes(LEAGUE) ? seasonSlots : []).filter((row) => row.slot.startsAt !== null && row.slot.startsAt > after && row.slot.startsAt <= by
+          && templates.some((each) => each.active && each.isDefault && each.slots.some((slot) => slot.id === row.slot.slotDefinitionId)))),
+        // Every week slot in the fake is listed by an active setup: each competition's lowest-numbered one is its first.
+        findFirstSetUpWeekSlotIds: jest.fn(async (competitionIds: readonly string[]) => competitionIds.flatMap((competitionId) => {
+          const weeks = seasonSlots.filter((row) => row.slot.slotKind === SlotKind.WEEK && row.seasonCompetitionId === competitionId)
+            .sort((left, right) => (left.slot.weekNumber ?? 0) - (right.slot.weekNumber ?? 0));
+          return weeks.slice(0, 1).map((row) => row.slot.id);
+        })),
       },
       sportEvents: {
-        findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events.map((each): ContestCreateSportEventState => ({
-          ...each, sport: Sport.FOOTBALL, sportLeagueId: LEAGUE, sportLeagueSeasonId: 'season-2026', championshipYear: 2026,
-          slotDefinitionIds: [], participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
-        }))),
-        findSlots: jest.fn(async () => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
+        findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events.map(stateOf)),
+        findSlots: jest.fn(async (_sportEventIds: readonly string[]) => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
         // The events' matches as their shape: no match to check, and one team seated in week 1's slot.
         findMatchStructures: jest.fn(async (_sportEventIds: readonly string[]): Promise<EventMatchStructures> => structures),
         // Every event asked about has the same bracket and knockout answers: none, unless the test gives one.
-        findBracketProblems: jest.fn(async (ids: readonly string[], _structures?: EventMatchStructures) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
-        findKnockoutProblems: jest.fn(async (ids: readonly string[], _structures?: EventMatchStructures) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
+        findBracketProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
+        findKnockoutProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
         // Every event asked about has games with their spreads, unless the test says otherwise.
-        countEventGames: jest.fn(async (ids: readonly string[], _structures?: EventMatchStructures) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
+        countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
       },
+      // The checked events' matches as their shape, the same matches as the structures less the slots' teams.
+      eventGames: { eventShapes: jest.fn(async (_sportEventIds: readonly string[]) => structures.matches) },
       clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => options.clutchCardLeagueIds?.includes(id) ?? true))) },
       seasonPools: seasonPoolsOf(options.unvaluedEventIds ?? []),
       now,
     };
-    return { deps, structures, offerings: new ContestOfferingsReader(deps) };
+    const offerings = new ContestOfferingsReader(deps);
+    /** The offerings Set up shows on one of the events, as of the test's clock. */
+    const onEvent = (sportEventId = 'event-1') => offerings.ofEvent(stateOf(expectDefined(events.find((each) => each.id === sportEventId))), NOW);
+    return { deps, structures, offerings, onEvent, notices: new NoticeOfferingsReader(deps) };
   }
 
-  it('reads the templates, their current Season slots, those slots\' events, the events\' slots and their matches\' shape once each, and offers each template on its slots as of the clock it is given', async () => {
-    const { deps, offerings } = reader(
+  it('reads the event\'s league\'s templates, their current Season slots, the event\'s slots and its matches\' shape once each, and offers each template on the event\'s slots as of the time it is given', async () => {
+    const { deps, onEvent } = reader(
       [seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() + 86_400_000) }), seasonSlot(WEEK_2, 'event-2')],
       [event('event-1', 1), event('event-2', 8)],
       () => new Date('2000-01-01T00:00:00.000Z'),
     );
 
-    const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+    const read = await onEvent();
 
     expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
-    expect(deps.sportLeagues.findAll).not.toHaveBeenCalled();
-    expect(deps.templates.findActive).not.toHaveBeenCalled();
     expect(deps.seasons.findCurrentSeasonSlots).toHaveBeenCalledWith(['week-1', 'week-2']);
-    expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
     expect(deps.sportEvents.findSlots).toHaveBeenCalledTimes(1);
-    expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-1', 'event-2']);
+    expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-1']);
     expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledTimes(1);
     expect(read.offerings.map((offering) => [offering.startingSlotId, offering.teams.map((team) => team.name)])).toEqual([
       ['slot-week-1', ['Kansas City Chiefs']],
-      ['slot-week-2', []],
     ]);
-    expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1', 'event-2']);
+    expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1']);
     expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
     expect(read.seasonSlots).toHaveLength(2);
   });
@@ -487,9 +521,9 @@ describe('ContestOfferingsReader', () => {
   it('offers no Clutch Card template on a sport league that cannot score or tier players, and asks only about the leagues of player-pick templates (#2030)', async () => {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const clutch = template('clutch', ContestType.CLUTCH_CARD, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
-    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)], () => NOW, { templates: [pickEm, clutch], clutchCardLeagueIds: [] });
+    const { deps, onEvent } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)], () => NOW, { templates: [pickEm, clutch], clutchCardLeagueIds: [] });
 
-    const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+    const read = await onEvent();
 
     expect(deps.clutchCardOffering.findOfferingLeagueIds).toHaveBeenCalledWith([LEAGUE]);
     expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
@@ -503,8 +537,8 @@ describe('ContestOfferingsReader', () => {
     const valued = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], [event('event-1', 1), event('event-2', 8)], () => NOW, { templates: [pickEm, tiered, budget] });
     const unvalued = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], [event('event-1', 1), event('event-2', 8)], () => NOW, { templates: [pickEm, tiered, budget], unvaluedEventIds: ['event-1'] });
 
-    const offered = await valued.offerings.read({ sportLeagueId: LEAGUE, now: NOW });
-    const refused = await unvalued.offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+    const offered = await valued.onEvent();
+    const refused = await unvalued.onEvent();
 
     expect(new Set(offered.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em', 'tiered-season', 'budget-season']));
     expect(new Set(refused.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em']));
@@ -515,9 +549,9 @@ describe('ContestOfferingsReader', () => {
   });
 
   it('asks nothing about Season pools when no offering is a whole-Season tiered or budget one (#3075)', async () => {
-    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
+    const { deps, onEvent } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
 
-    await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+    await onEvent();
 
     expect(deps.seasonPools.asked).toEqual([]);
   });
@@ -532,9 +566,9 @@ describe('ContestOfferingsReader', () => {
     const slots = [seasonSlot(PLAYOFFS, 'event-1')];
 
     it('keeps an open bracket waiting, not open, on an event whose games do not fill in as a bracket, so it never offers a bracket Create contest refuses, and leaves the other setups open', async () => {
-      const { deps, structures, offerings } = reader(slots, [event('event-1', 3)], () => NOW, { templates, bracketProblem: 'its final has 0 games, not one' });
+      const { deps, structures, onEvent } = reader(slots, [event('event-1', 3)], () => NOW, { templates, bracketProblem: 'its final has 0 games, not one' });
 
-      const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+      const read = await onEvent();
 
       expect(read.offerings.map((offering) => [offering.templateId, offering.opening, offering.openingReason])).toEqual([
         ['bracket', ContestOpening.NOT_YET, ContestOpeningReason.BRACKET_NOT_SET],
@@ -543,23 +577,23 @@ describe('ContestOfferingsReader', () => {
       ]);
       // One check of every open bracket's event, and one knockout check of the knockout-scored setups' events, each
       // answered from the one read of the events' matches (#3953).
-      expect(deps.sportEvents.findBracketProblems).toHaveBeenCalledWith(['event-1'], structures);
-      expect(deps.sportEvents.findKnockoutProblems).toHaveBeenCalledWith(['event-1'], structures);
+      expect(deps.sportEvents.findBracketProblems).toHaveBeenCalledWith(['event-1'], structures.matches);
+      expect(deps.sportEvents.findKnockoutProblems).toHaveBeenCalledWith(['event-1'], structures.matches);
       expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledTimes(1);
     });
 
     it('offers a bracket open on an event whose games fill in as one', async () => {
-      const { offerings } = reader(slots, [event('event-1', 3)], () => NOW, { templates });
+      const { onEvent } = reader(slots, [event('event-1', 3)], () => NOW, { templates });
 
-      const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+      const read = await onEvent();
 
       expect(read.offerings.find((offering) => offering.templateId === 'bracket')?.opening).toBe(ContestOpening.OPEN);
     });
 
     it('leaves out a setup scored by knockout rounds on an event that plays no knockout round, which Create contest never takes there, and keeps the bracket, which asks for its bracket instead', async () => {
-      const { offerings } = reader(slots, [event('event-1', 3)], () => NOW, { templates, knockoutProblem: 'it plays no knockout round' });
+      const { onEvent } = reader(slots, [event('event-1', 3)], () => NOW, { templates, knockoutProblem: 'it plays no knockout round' });
 
-      const read = await offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+      const read = await onEvent();
 
       expect(read.offerings.map((offering) => offering.templateId)).toEqual(['bracket', 'survivor']);
       expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1']);
@@ -573,76 +607,249 @@ describe('ContestOfferingsReader', () => {
       const shown = (read: { offerings: ContestOffering[] }) => read.offerings.map((offering) => [offering.templateId, offering.opening, offering.openingReason]);
 
       it('keeps both waiting, not open, on a released event with its field and no games stated yet', async () => {
-        const { offerings } = reader(week, [event('event-1', 1)], () => NOW, { templates: [weekly, straightUp], games: { games: 0 } });
+        const { onEvent } = reader(week, [event('event-1', 1)], () => NOW, { templates: [weekly, straightUp], games: { games: 0 } });
 
-        expect(shown(await offerings.read({ sportLeagueId: LEAGUE, now: NOW }))).toEqual([
+        expect(shown(await onEvent())).toEqual([
           ['survivor-weekly', ContestOpening.NOT_YET, ContestOpeningReason.GAMES_NOT_SET],
           ['pick-em', ContestOpening.NOT_YET, ContestOpeningReason.GAMES_NOT_SET],
         ]);
       });
 
       it('opens both once the event\'s games are stated, asking the games of every open one\'s event in one read', async () => {
-        const { deps, structures, offerings } = reader(week, [event('event-1', 1)], () => NOW, { templates: [weekly, straightUp] });
+        const { deps, onEvent } = reader(week, [event('event-1', 1)], () => NOW, { templates: [weekly, straightUp] });
 
-        expect(shown(await offerings.read({ sportLeagueId: LEAGUE, now: NOW }))).toEqual([
+        expect(shown(await onEvent())).toEqual([
           ['survivor-weekly', ContestOpening.OPEN, null],
           ['pick-em', ContestOpening.OPEN, null],
         ]);
         expect(deps.sportEvents.countEventGames).toHaveBeenCalledTimes(1);
-        expect(deps.sportEvents.countEventGames).toHaveBeenCalledWith(['event-1'], structures);
+        expect(deps.sportEvents.countEventGames).toHaveBeenCalledWith(['event-1']);
       });
 
       it('keeps a pick\'em against the spread waiting while a game has no spread, and leaves a straight-up one open', async () => {
-        const { offerings } = reader(week, [event('event-1', 1)], () => NOW, { templates: [straightUp, againstTheSpread], games: { games: 3, withoutSpread: 1 } });
+        const { onEvent } = reader(week, [event('event-1', 1)], () => NOW, { templates: [straightUp, againstTheSpread], games: { games: 3, withoutSpread: 1 } });
 
-        expect(shown(await offerings.read({ sportLeagueId: LEAGUE, now: NOW }))).toEqual([
+        expect(shown(await onEvent())).toEqual([
           ['pick-em', ContestOpening.OPEN, null],
           ['pick-em-ats', ContestOpening.NOT_YET, ContestOpeningReason.SPREADS_NOT_SET],
         ]);
       });
 
       it('asks no games of one not open yet, which keeps its own wait', async () => {
-        const { deps, offerings } = reader(week, [event('event-1', 1, { status: SportEventStatus.DRAFT })], () => NOW, { templates: [weekly], games: { games: 0 } });
+        const { deps, onEvent } = reader(week, [event('event-1', 1, { status: SportEventStatus.DRAFT })], () => NOW, { templates: [weekly], games: { games: 0 } });
 
-        expect(shown(await offerings.read({ sportLeagueId: LEAGUE, now: NOW }))).toEqual([['survivor-weekly', ContestOpening.NOT_YET, ContestOpeningReason.EVENT_NOT_RELEASED]]);
+        expect(shown(await onEvent())).toEqual([['survivor-weekly', ContestOpening.NOT_YET, ContestOpeningReason.EVENT_NOT_RELEASED]]);
         expect(deps.sportEvents.countEventGames).not.toHaveBeenCalled();
       });
     });
 
     it('asks no bracket check of a bracket not open yet, which keeps its own wait, and none at all when no setup needs one', async () => {
       const draft = reader(slots, [event('event-1', 3, { status: SportEventStatus.DRAFT })], () => NOW, { templates: [bracket], bracketProblem: 'its final has 0 games, not one' });
-      const read = await draft.offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+      const read = await draft.onEvent();
       expect(read.offerings.map((offering) => offering.openingReason)).toEqual([ContestOpeningReason.EVENT_NOT_RELEASED]);
       expect(draft.deps.sportEvents.findBracketProblems).not.toHaveBeenCalled();
 
       const pickEm = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
-      await pickEm.offerings.read({ sportLeagueId: LEAGUE, now: NOW });
+      await pickEm.onEvent();
       expect(pickEm.deps.sportEvents.findBracketProblems).not.toHaveBeenCalled();
       expect(pickEm.deps.sportEvents.findKnockoutProblems).not.toHaveBeenCalled();
     });
   });
 
-  it('reads one sport\'s offerings from the active templates of that sport\'s sport leagues, as the model lists them, and no other league\'s (#3953)', async () => {
-    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
+  it('offers only the one event it is given, reading no event and only that event\'s slots and games (#3960)', async () => {
+    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], [event('event-1', 1), event('event-2', 8)]);
 
-    await offerings.read({ sport: Sport.FOOTBALL, now: NOW });
+    const read = await offerings.ofEvent(stateOf(event('event-2', 8)), NOW);
 
-    expect(deps.sports.findBySport).toHaveBeenCalledWith(Sport.FOOTBALL);
-    expect(deps.sportLeagues.findAll).toHaveBeenCalledWith({ sportId: `sport-${Sport.FOOTBALL}` });
-    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE, 'league-ncaaf']);
-    expect(deps.templates.findActive).not.toHaveBeenCalled();
+    expect(read.offerings.map((offering) => offering.sportEventId)).toEqual(['event-2']);
+    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
+    expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
+    expect(deps.sportEvents.findSlots).toHaveBeenCalledWith(['event-2']);
+    expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-2']);
   });
 
-  it('reads no event when no listed slot has one yet, offers nothing, and reads every league\'s templates when none is named', async () => {
+  it('offers the one template it is given on one Season slot alone, reading no other template and only the games of the offering\'s own event (#3960)', async () => {
+    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-2')], [event('event-1', 1), event('event-2', 8)]);
+
+    const read = await offerings.ofTemplateAtSlot(template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]), 'slot-week-2', NOW);
+
+    expect(read.offerings.map((offering) => [offering.templateId, offering.startingSlotId])).toEqual([['pick-em', 'slot-week-2']]);
+    expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
+    expect(deps.sportEvents.findSlots).toHaveBeenCalledWith(['event-2']);
+    expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-2']);
+  });
+
+  it('offers nothing for a template on a slot none of its offerings start on or cover', async () => {
+    const { offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
+
+    const read = await offerings.ofTemplateAtSlot(template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]), 'slot-elsewhere', NOW);
+
+    expect(read.offerings).toEqual([]);
+  });
+
+  it('works out a sport league\'s offerings by the event-level step alone, reading no event\'s slots or games and asking none of the game checks (#3960)', async () => {
+    const { deps, offerings } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
+
+    const { offerings: listed, events } = await offerings.readEventLevel(LEAGUE, NOW);
+
+    expect(listed.map((offering) => [offering.sportEventId, offering.opening])).toEqual([['event-1', ContestOpening.OPEN]]);
+    expect([...events.keys()]).toEqual(['event-1']);
+    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
+    expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
+    expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+    expect(deps.sportEvents.findBracketProblems).not.toHaveBeenCalled();
+    expect(deps.sportEvents.countEventGames).not.toHaveBeenCalled();
+  });
+
+  it('reads no event when no listed slot of the sport league has one yet, and lists nothing', async () => {
     const { deps, offerings } = reader([seasonSlot(WEEK_1, null)], []);
 
-    const read = await offerings.read({});
+    const read = await offerings.readEventLevel(LEAGUE, NOW);
 
-    expect(deps.templates.findActive).toHaveBeenCalledTimes(1);
-    expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
+    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
-    expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
     expect(read.offerings).toEqual([]);
-    expect(read.events).toEqual([]);
+    expect(read.events.size).toBe(0);
+  });
+
+  describe('NoticeOfferingsReader: the commissioner notices\' default setups (#3955)', () => {
+    const DAY = 86_400_000;
+    const at = (days: number) => new Date(NOW.getTime() + days * DAY);
+    const startsBy = at(14);
+    const tiered = (id: string, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}) => template(id, ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, slots, { isDefault: true, ...overrides });
+    const pickEm = (id: string, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}) => template(id, ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, slots, { isDefault: true, ...overrides });
+    const withoutTeams = ({ teams: _teams, ...offering }: ContestOffering) => offering;
+
+    it('builds only the default templates listing a slot that starts within the window, reads only those starting slots\' events and no event\'s own slots or games, and answers only the templates it built', async () => {
+      const soon = tiered('soon', [WEEK_1]);
+      const later = tiered('later', [WEEK_3], { contestType: ContestType.SURVIVOR });
+      const notDefault = tiered('not-default', [WEEK_1, WEEK_3], { isDefault: false });
+      const { deps, notices } = reader(
+        [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(20) })],
+        [event('event-1', 5), event('event-3', 20)],
+        () => NOW,
+        { templates: [soon, later, notDefault] },
+      );
+
+      const read = await notices.readStartingBy({ now: NOW, startsBy });
+
+      expect(deps.seasons.findDefaultListedSlotsStartingBetween).toHaveBeenCalledWith(NOW, startsBy);
+      expect(deps.templates.findActiveDefaultsListing).toHaveBeenCalledWith(['week-1']);
+      expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
+      expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1']);
+      expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
+      expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+      expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
+      expect(read.offered.map((setup) => [setup.templateId, setup.sportEventId])).toEqual([['soon', 'event-1']]);
+      expect(read.templates.map((each) => each.id)).toEqual(['soon']);
+    });
+
+    it('asks the database for only the slots of the sport leagues a league favors when read for them', async () => {
+      const { deps, notices } = reader([seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) })], [event('event-1', 5)], () => NOW, { templates: [tiered('soon', [WEEK_1])] });
+
+      const favored = await notices.readSportLeaguesStartingBy({ now: NOW, startsBy, sportLeagueIds: [LEAGUE] });
+      const other = await notices.readSportLeaguesStartingBy({ now: NOW, startsBy, sportLeagueIds: ['another-sport-league'] });
+
+      expect(deps.seasons.findDefaultListedSlotsOfSportLeaguesStartingBetween).toHaveBeenCalledWith([LEAGUE], NOW, startsBy);
+      expect(deps.seasons.findDefaultListedSlotsStartingBetween).not.toHaveBeenCalled();
+      expect(favored.offered.map((setup) => setup.templateId)).toEqual(['soon']);
+      expect(other.offered).toEqual([]);
+    });
+
+    it('reads no event\'s matches when the setups checked need no check of a game: a tiered setup', async () => {
+      const { deps, notices } = reader([seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) })], [event('event-1', 5)], () => NOW, { templates: [tiered('soon', [WEEK_1])] });
+
+      const read = await notices.readStartingBy({ now: NOW, startsBy });
+
+      expect(await read.checked(read.offered)).toHaveLength(1);
+      expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+      expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
+    });
+
+    it('checks to the same offerings, less their teams, as Create contest\'s read for a setup in the window, leaving out its offering starting beyond it, and counts the games of only the events of the setups it is asked to check, reading no match', async () => {
+      const weekly = pickEm('weekly', [WEEK_1, WEEK_2, WEEK_3]);
+      const slots = [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(19) })];
+      const events = [event('event-1', 5), event('event-2', 12), event('event-3', 19)];
+      const noticesReader = reader(slots, events, () => NOW, { templates: [weekly] });
+
+      const read = await noticesReader.notices.readStartingBy({ now: NOW, startsBy });
+      // Create contest's offerings of the setup, on each of the three events' Set up pages.
+      const createContest = reader(slots, events, () => NOW, { templates: [weekly] });
+      const whole = { offerings: (await Promise.all(events.map((each) => createContest.onEvent(each.id)))).flatMap((each) => each.offerings) };
+      const firstOnly = await read.checked(read.offered.slice(0, 1));
+      const both = await read.checked(read.offered);
+
+      expect(whole.offerings.map((offering) => offering.sportEventId)).toEqual(['event-1', 'event-2', 'event-3']);
+      expect(whole.offerings[0]?.teams).not.toEqual([]);
+      expect(read.offered.map((setup) => setup.sportEventId)).toEqual(['event-1', 'event-2']);
+      expect(both).toEqual(whole.offerings.slice(0, 2).map(withoutTeams));
+      expect(firstOnly).toEqual(whole.offerings.slice(0, 1).map(withoutTeams));
+      // The open pick'em offerings' games are counted, of only the setups asked of, and no match is read for it.
+      expect(noticesReader.deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
+      expect(noticesReader.deps.sportEvents.countEventGames.mock.calls).toEqual([[['event-1']], [['event-1', 'event-2']]]);
+      expect(noticesReader.deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+    });
+
+    it('leaves out on checking a setup Create contest refuses on its event: one scored by knockout rounds on an event that plays none, checked on its matches\' shape read once with no slot team', async () => {
+      const { deps, notices, structures } = reader([seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) })], [event('event-1', 5)], () => NOW, {
+        templates: [template('knockout', ContestType.RANDOM_DRAW, TemplateCoverageMode.ONE_SLOT, [WEEK_1], { isDefault: true, scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }) })],
+        knockoutProblem: 'no knockout round',
+      });
+
+      const read = await notices.readStartingBy({ now: NOW, startsBy });
+
+      expect(read.offered).toHaveLength(1);
+      expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
+      expect(await read.checked(read.offered)).toEqual([]);
+      expect(deps.eventGames.eventShapes.mock.calls).toEqual([[['event-1']]]);
+      expect(deps.sportEvents.findKnockoutProblems).toHaveBeenCalledWith(['event-1'], structures.matches);
+      expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
+    });
+
+    it('reads no event when no default template lists a slot starting after now and by the window\'s end: one started, one beyond it, one undated', async () => {
+      const { deps, notices } = reader(
+        [seasonSlot(WEEK_1, 'event-1', { startsAt: NOW }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(15) }), seasonSlot(WEEK_3, 'event-3')],
+        [event('event-1', 0), event('event-2', 15), event('event-3', 30)],
+        () => NOW,
+        { templates: [tiered('started', [WEEK_1]), tiered('beyond', [WEEK_2], { contestType: ContestType.SURVIVOR }), tiered('undated', [WEEK_3], { contestType: ContestType.PICK_EM })] },
+      );
+
+      const read = await notices.readStartingBy({ now: NOW, startsBy });
+
+      expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
+      expect(read).toMatchObject({ offered: [], templates: [], seasonSlots: [], firstWeekSlotIds: new Set() });
+      expect(await read.checked(read.offered)).toEqual([]);
+    });
+
+    it('reads one slot set\'s setups only: the default templates listing its slots, its own events, and the offerings covering exactly it', async () => {
+      const weekly = pickEm('weekly', [WEEK_1, WEEK_2]);
+      const other = tiered('other', [WEEK_3]);
+      const { deps, notices } = reader(
+        [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(6) })],
+        [event('event-1', 5), event('event-2', 12), event('event-3', 6)],
+        () => NOW,
+        { templates: [weekly, other] },
+      );
+
+      const read = await notices.readSlotSet({ now: NOW, seasonSlotIds: ['slot-week-2'] });
+
+      expect(deps.templates.findActiveDefaultsListing).toHaveBeenCalledWith(['week-2']);
+      expect(deps.seasons.findDefaultListedSlotsStartingBetween).not.toHaveBeenCalled();
+      expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-2']);
+      expect(read.offered.map((setup) => [setup.templateId, setup.seasonSlotIds])).toEqual([['weekly', ['slot-week-2']]]);
+    });
+
+    it('asks the database for the first set-up week of the competitions of offerings of only weeks, for the first-week rule, and asks nothing when no offering is of weeks only', async () => {
+      const weeks = reader([seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(20) })], [event('event-1', 5)], () => NOW, { templates: [tiered('weekly', [WEEK_1])] });
+      const finals = reader([seasonSlot(SUPER_BOWL, 'event-sb', { startsAt: at(5) })], [event('event-sb', 5)], () => NOW, { templates: [tiered('final', [SUPER_BOWL])] });
+
+      const weekRead = await weeks.notices.readStartingBy({ now: NOW, startsBy });
+      const finalRead = await finals.notices.readStartingBy({ now: NOW, startsBy });
+
+      expect(weeks.deps.seasons.findFirstSetUpWeekSlotIds).toHaveBeenCalledWith(['season-regular']);
+      expect([...weekRead.firstWeekSlotIds]).toEqual(['slot-week-1']);
+      expect(finals.deps.seasons.findFirstSetUpWeekSlotIds).not.toHaveBeenCalled();
+      expect(finalRead.firstWeekSlotIds).toEqual(new Set());
+    });
   });
 });

@@ -14,7 +14,6 @@ import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db'
 import {
   leagueFromPath,
   leagueOfContest,
-  leagueOfContestRow,
   leagueScope,
   requireWritableLeague,
   type LeagueScopedModuleOptions,
@@ -24,7 +23,6 @@ import {
   createContestHandlers,
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
-  createListSportLeaguesUsedHandler,
 } from './handler';
 import type { ContestManagementService } from '../contest-management/service';
 import type { PlanModuleOptions } from '../plans/routes';
@@ -45,7 +43,6 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
   const writableLeague = requireWritableLeague(opts.leagues, leagueFromPath);
   const handlers = createContestHandlers(contestService);
   const createContest = createCreateContestHandler(contestService, contestManagementService);
-  const listSportLeaguesUsed = createListSportLeaguesUsedHandler(contestManagementService);
   const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
 
   // --- League-scoped contest routes (under /api/v1/leagues/:id/contests) ---
@@ -56,35 +53,16 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
       tags: ['Contests'],
       summary: 'List contests for a league',
       description:
-        "Returns the league's current contests: DRAFT, OPEN and ACTIVE, less any DRAFT that can never open: one with an event COMPLETED or CANCELLED, and one closing at its event's start once an event has started. A DRAFT with no events yet is listed, and so is a bracket starting after round 1 or a squares DRAFT with its game until its event finishes, since those close at their round or game. DRAFT contests are listed for the league's commissioners only. With `finishedYear`, returns instead the COMPLETED contests of that championship year (its Season's year, however late it went final), newest first; `listContestFinishedYears` names the years. A single contest is `getContest`. Each contest carries its count of entries that submitted at least one event and its sport events' names and starts, so a list needs no per-event reads. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
+        "Returns the league's current contests: DRAFT, OPEN and ACTIVE, less any DRAFT that can never open: one with an event COMPLETED or CANCELLED, and one closing at its event's start once an event has started. A DRAFT with no events yet is listed, and so is a bracket starting after round 1 or a squares DRAFT with its game until its event finishes, since those close at their round or game. DRAFT contests are listed for the league's commissioners only. Don't use for finished contests (`listYearFinishedContests`, a championship year at a time). A single contest is `getContest`. Each contest carries its count of entries that submitted at least one event and its sport events' names and starts, so a list needs no per-event reads. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
       operationId: 'listContests',
-      querystring: schemaRef('ListContestsQuery'),
       response: {
         200: schemaRef('ContestListResponse'),
-        400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listContests,
-  });
-
-  fastify.get('/finished-years', {
-    schema: {
-      tags: ['Contests'],
-      summary: 'List the years a league has finished contests in',
-      description:
-        'Each championship year the league has a COMPLETED contest in (its Season\'s year), newest first: the years `listContests` takes as `finishedYear`. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
-      operationId: 'listContestFinishedYears',
-      response: {
-        200: schemaRef('ContestFinishedYearsResponse'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    handler: handlers.listFinishedYears,
   });
 
   fastify.get('/my-entries', {
@@ -135,25 +113,6 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
     handler: createContest,
   });
 
-  fastify.get('/sports-leagues-used', {
-    schema: {
-      tags: ['Contests'],
-      summary: 'List the sports leagues a league\'s contests use in a championship year',
-      description:
-        'The different sports leagues of the league\'s contests of one championship year, drafts included (#947): what the plan\'s sports leagues a year counts. Given the sports leagues a page offers, it also says which a new contest that year would put over the cap, so Create contest and Start lock those offerings on this answer. Commissioners of the league only.',
-      operationId: 'listSportLeaguesUsed',
-      querystring: schemaRef('ListSportLeaguesUsedQuery'),
-      response: {
-        200: schemaRef('SportLeaguesUsedResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    handler: listSportLeaguesUsed,
-  });
-
   fastify.get('/plan-usage', {
     schema: {
       tags: ['Contests'],
@@ -189,14 +148,11 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
   const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
   const handlers = createContestHandlers(contestService);
   // The league that owns the contest in the path (Sage Pass 3, #193): its members read, its
-  // commissioner changes contest state; every route declares which (#3161).
+  // commissioner changes contest state; every route declares which (#3161). It comes from the
+  // contest's own row, all a leaderboard poll answered from its kept board reads of it (#2089).
   const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
   const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
-  // #2089 — the same league for a leaderboard, which is answered from its kept board: the
-  // league comes from the contest's own row, the one read the service needs while the board is
-  // current, so a poll reads nothing more of the contest.
-  const leaderboardLeague = leagueScope(membershipRepo, leagueOfContestRow(contestRepo));
 
   // --- Contest CRUD ---
   fastify.get('/:contestId', {
@@ -222,7 +178,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'List contest entries',
       description:
-        'Lists the contest\'s entries, the requester\'s own team\'s first. Another team\'s entry is listed once it has been submitted for one of the contest\'s events; drafts are listed only to their own team. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Lists the contest\'s entries, the requester\'s own team\'s first. Another team\'s entry is listed once it has been submitted for one of the contest\'s events; drafts are listed only to their own team. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: one entry with its picks (getContestEntry).',
       operationId: 'listContestEntries',
       response: {
         401: schemaRef('ErrorEnvelope'),
@@ -241,7 +197,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Get contest entry detail',
       description:
-        'Returns a contest entry plus its picked participants. Scores are exposed by the contest leaderboard endpoint rather than copied onto picks. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Returns a contest entry plus its picked participants. Scores are exposed by the contest leaderboard endpoint rather than copied onto picks. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: the contest\'s entries (listContestEntries), or scores (the contest\'s leaderboard).',
       operationId: 'getContestEntry',
       response: {
         401: schemaRef('ErrorEnvelope'),
@@ -274,7 +230,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getLeaderboard,
   });
 
@@ -297,7 +253,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getBracketLeaderboard,
   });
 
@@ -320,7 +276,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getPickEmLeaderboard,
   });
 
@@ -343,7 +299,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getSurvivorLeaderboard,
   });
 

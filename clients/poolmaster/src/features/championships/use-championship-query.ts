@@ -4,6 +4,8 @@ import {
   getChampionshipCalendarQueryKey,
   getChampionshipOptions,
   getChampionshipQueryKey,
+  getCurrentChampionshipYearOptions,
+  getCurrentChampionshipYearQueryKey,
   getHistorySummaryOptions,
   getHistorySummaryQueryKey,
   getSquadHistoryOptions,
@@ -16,18 +18,22 @@ import {
   getSquadYearQueryKey,
   listChampionshipProfilesOptions,
   listChampionshipProfilesQueryKey,
-  listContestResultsOptions,
-  listContestResultsQueryKey,
   listPerpetualTrophiesOptions,
   listPerpetualTrophiesQueryKey,
   listRecentlyFinalContestsOptions,
   listRecentlyFinalContestsQueryKey,
   listRecordsOptions,
   listRecordsQueryKey,
+  listSquadCountedContestsOptions,
+  listSquadCountedContestsQueryKey,
+  listSquadEnteredContestsOptions,
+  listSquadEnteredContestsQueryKey,
+  listYearContestsOptions,
+  listYearContestsQueryKey,
+  listYearFinishedContestsQueryKey,
   type LeagueDto,
 } from '@/lib/api';
 import { readWhenKnown, readsOf } from '@/lib/api-reads';
-import type { ContestResultFilter } from './championship-view';
 import { championshipProfileWords, pointsProfileWords, profileById } from './cup-settings-view';
 
 /**
@@ -39,9 +45,13 @@ export function championshipReads(leagueId: string) {
   const ofLeague = { path: { id: leagueId } };
   return [
     readsOf(getChampionshipCalendarQueryKey, ofLeague),
+    readsOf(getCurrentChampionshipYearQueryKey, ofLeague),
     readsOf(getChampionshipQueryKey, ofLeague),
     readsOf(listChampionshipProfilesQueryKey, ofLeague),
-    readsOf(listContestResultsQueryKey, ofLeague),
+    readsOf(listYearContestsQueryKey, ofLeague),
+    readsOf(listYearFinishedContestsQueryKey, ofLeague),
+    readsOf(listSquadCountedContestsQueryKey, ofLeague),
+    readsOf(listSquadEnteredContestsQueryKey, ofLeague),
     readsOf(listRecentlyFinalContestsQueryKey, ofLeague),
     readsOf(getSquadLatestContestsQueryKey, ofLeague),
     readsOf(getHistorySummaryQueryKey, ofLeague),
@@ -55,8 +65,8 @@ export function championshipReads(leagueId: string) {
 
 /**
  * The league's championship calendar (#2021): its years open and closed, the year it is in now and
- * what holds each open year open. Every screen that names a championship year reads it here,
- * never the clock.
+ * what holds each open year open. A screen that only names the current year reads
+ * `useCurrentChampionshipYear`; either way a year comes from the API, never the clock.
  */
 export function useChampionshipCalendarQuery(leagueId: string) {
   return useQuery({
@@ -66,10 +76,19 @@ export function useChampionshipCalendarQuery(leagueId: string) {
   });
 }
 
+/** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
+export function useCurrentChampionshipYear(leagueId: string): number | null {
+  return useQuery({
+    ...getCurrentChampionshipYearOptions({ path: { id: leagueId } }),
+    enabled: Boolean(leagueId),
+    retry: false,
+  }).data?.currentYear ?? null;
+}
+
 /**
  * What the league's championship settings pick from (#2035): its points profiles with their
  * previews, each championship profile with the contests it counts in `year`, and the custom
- * points bounds. Waits for the year, which the calendar names.
+ * points bounds. Waits for the league's current year.
  */
 export function useChampionshipProfilesQuery(leagueId: string, year: number | null) {
   return useQuery({
@@ -88,32 +107,39 @@ export function useChampionshipQuery(leagueId: string, year: number) {
   });
 }
 
-/**
- * The contests that went final in a championship year (#837), newest first: every one, or one
- * squad's counted contests, or one cell of its matrix row. `enteredBy` lists only the contests one
- * team entered, each with its finish (My team's Past contests, All). Asks for nothing until a
- * year is chosen.
- */
-export function useChampionshipContestsQuery(
-  leagueId: string,
-  year: number | null,
-  filter: ContestResultFilter | null,
-  enteredBy: string | null = null,
-) {
-  const squadId = filter?.squadId ?? null;
-  const place = filter?.place ?? null;
+/** Every contest that went final in a championship year (#837), newest first. */
+export function useYearContestsQuery(leagueId: string, year: number, enabled = true) {
   return useQuery({
-    ...readWhenKnown(listContestResultsOptions, year === null ? null : {
-      path: { id: leagueId },
-      query: {
-        year,
-        ...(squadId === null ? {} : { squadId }),
-        ...(place === null ? {} : { place }),
-        ...(enteredBy === null ? {} : { finishOf: enteredBy, enteredOnly: true }),
-      },
-    }),
+    ...listYearContestsOptions({ path: { id: leagueId }, query: { year } }),
     select: (answer) => answer.contests,
-    enabled: Boolean(leagueId),
+    enabled: enabled && Boolean(leagueId),
+    retry: false,
+  });
+}
+
+/**
+ * One squad's counted contests of a championship year, newest first, each with its finish: a row of
+ * the finish matrix, or with a place one cell of it. Asks for nothing until a squad is chosen.
+ */
+export function useSquadCountedContestsQuery(leagueId: string, year: number, squadId: string | null, place: number | null) {
+  return useQuery({
+    ...readWhenKnown(listSquadCountedContestsOptions, leagueId && squadId !== null ? {
+      path: { id: leagueId, squadId },
+      query: { year, ...(place === null ? {} : { place }) },
+    } : null),
+    select: (answer) => answer.contests,
+    retry: false,
+  });
+}
+
+/**
+ * The contests a team entered in a championship year, newest first, each with its finish: My team's
+ * Past contests, All. Asks for nothing until a year is chosen.
+ */
+export function useSquadEnteredContestsQuery(leagueId: string, squadId: string, year: number | null) {
+  return useQuery({
+    ...readWhenKnown(listSquadEnteredContestsOptions, leagueId && year !== null ? { path: { id: leagueId, squadId }, query: { year } } : null),
+    select: (answer) => answer.contests,
     retry: false,
   });
 }

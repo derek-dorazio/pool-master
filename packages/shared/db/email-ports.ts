@@ -104,6 +104,7 @@ export interface EmailMessageRepository {
    * Which of `sportEventIds` had a contest told it moved at or after `since`, in one read (#1735):
    * queued, sent or skipped alike, since each was the told change.
    * Due: a since-window: the events a move email already went out for since the caller's time, so it is not sent twice.
+   * Don't use for: which leagues an email went to about a subject (`findLeaguesTold`).
    */
   findEventsToldOfMoveSince(query: { sportEventIds: readonly string[]; since: Date }): Promise<Set<string>>;
   /**
@@ -195,6 +196,7 @@ export interface EmailMessageRepository {
    * The leagues an email of `templateKey` is recorded from about each of `abouts`, a league-scoped
    * subject without its league (#1169, #2418), in the order given: for anyone, in any state. A
    * subject nothing is recorded about has an empty set. One read a subject kind.
+   * Don't use for: whether an event's move was already told (`findEventsToldOfMoveSince`).
    */
   findLeaguesTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailLeagueSubjectQuery[] }): Promise<Set<string>[]>;
   /**
@@ -230,7 +232,15 @@ export interface EmailSuppressionRepository {
 
 /** The categories of email each user turned off (#844 slice 5); a category not listed is on. */
 export interface EmailOptOutRepository {
+  /**
+   * The categories the user turned off, for their email preferences page.
+   * Don't use for: deciding one send (`isOptedOut`) or a batch's recipients (`findOptedOutUsers`).
+   */
   findByUser(userId: string): Promise<OptionalEmailCategory[]>;
+  /**
+   * Whether the user turned this category off, for the email service deciding one send.
+   * Don't use for: a batch of recipients (`findOptedOutUsers`).
+   */
   isOptedOut(userId: string, category: OptionalEmailCategory): Promise<boolean>;
   /** Which of the users turned the category off, in one read (#1173). */
   findOptedOutUsers(userIds: readonly string[], category: OptionalEmailCategory): Promise<Set<string>>;

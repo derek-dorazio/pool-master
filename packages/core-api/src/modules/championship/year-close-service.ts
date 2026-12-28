@@ -2,26 +2,33 @@
  * The year-end job (#2021, #2666): closes one league's championship year, once. The hourly year
  * check (`year-settle-service.ts`) queues it only after the year's settle date, with every contest
  * the year counts final. The job checks again as it runs: every counted contest final and every
- * cup of the year crowned (#2036). The close freezes the league's profiles (#2035) and writes each
- * squad's final place (LeagueChampionshipYearStanding) in one write, so a closed year's standings
- * are read, never worked out again, and says the year closed (LEAGUE_CHAMPIONSHIP_YEAR_CLOSED), whose
- * follow-up, the year in review, lands in the same write. Never reopened. A year closed before the
- * close stored its standings has them stored by this job too, queued by the hourly check; that is
- * not a close, so it sends no year in review.
+ * cup of the year crowned (#2036). The close freezes the league's profiles (#2035) and writes the
+ * closed year's whole record in one write (#2666, #3971): each squad's final place and tallies,
+ * every final contest with its names as they stand, its recurring-contest key and each squad's
+ * finish and points. From then on the year's pages read those rows and never a contest, an entry,
+ * a Season or an event. It says the year closed (LEAGUE_CHAMPIONSHIP_YEAR_CLOSED), whose follow-up,
+ * the year in review, lands in the same write. Never reopened, and never written again.
  */
 
-import type { LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, ChampionshipRepository, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueRepository, PointsProfileRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { CloseLeagueChampionshipYearJobPayload } from './year-close-job-requests';
-import type { ChampionshipService } from './service';
+import { yearCloseRecordOf } from './year-close-record';
 
 export interface ChampionshipYearCloseServiceDeps {
-  years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'close'>;
-  /** The year's standings as they stand at the close: the one computation, under the league's profiles the close freezes. */
-  standings: Pick<ChampionshipService, 'getYear'>;
+  /** The close's own reads: the year's state, its final contests and the league's squads, and its one write. */
+  years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'readCloseContests' | 'readCloseSquads' | 'close'>;
+  /** The league's row: its lock, which a Re-settle of its contests waits on or is waited for (#4017), and the two profiles it has at the close, which the close freezes. */
+  leagues: Pick<LeagueRepository, 'findById' | 'lockForYearClose'>;
+  /** The league's points profile, which scores each finish. */
+  pointsProfiles: Pick<PointsProfileRepository, 'findByIds'>;
+  /** The league's championship profile, which says which contests count. */
+  championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
+  /** The year's contests a cup counts, for a championship on Cup contests and each contest's cup mark. */
+  cupContests: Pick<ChampionshipRepository, 'findCupContestIds'>;
   /** The close's follow-ups (#2666): the year in review. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
@@ -48,9 +55,16 @@ export class ChampionshipYearCloseService {
 
   /**
    * Closes one league's year when nothing holds it open; false when it stays open, and when it was
-   * closed already, which a close never undoes. The close stores its standings in the same write.
+   * closed already, which a close never undoes. The close stores the year's record in the same
+   * write. False too when the league is gone, or its profiles changed between the scoring and the
+   * write: nothing is written, and the next hourly check closes it. The league's row lock comes
+   * first (#4017), so nothing the record copies is settled again between its reads and its write.
    */
   async closeYear(key: LeagueChampionshipYearKey): Promise<boolean> {
+    if (!(await this.deps.leagues.lockForYearClose(key.leagueId))) {
+      this.deps.logger?.info({ action: 'championship.year.leagueGone', data: key }, 'Championship year not closed: its league is gone');
+      return false;
+    }
     if (await this.deps.years.isClosed(key)) return false;
     const now = this.now();
     const state = await this.deps.years.readYearState(key, now);
@@ -58,17 +72,33 @@ export class ChampionshipYearCloseService {
       this.deps.logger?.debug({ action: 'championship.year.open', data: { ...key, ...state } }, 'Championship year still open');
       return false;
     }
-    const standings = await this.standingsOf(key);
+    const record = await this.recordOf(key);
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED, ...key });
-    const closed = await this.deps.years.close(key, now, standings, followUps.jobs);
-    if (closed) followUps.queued();
-    if (closed) this.deps.logger?.info({ action: 'championship.year.closed', data: { ...key, closedAt: now, squadCount: standings.length } }, 'Closed a championship year');
-    return closed;
+    const result = await this.deps.years.close(key, now, record, followUps.jobs);
+    if (result !== 'closed') {
+      this.deps.logger?.info({ action: 'championship.year.notClosed', data: { ...key, result } }, 'Championship year not closed by this run');
+      return false;
+    }
+    followUps.queued();
+    this.deps.logger?.info({ action: 'championship.year.closed', data: { ...key, closedAt: now, squadCount: record.standings.length, contestCount: record.contests.length } }, 'Closed a championship year');
+    return true;
   }
 
-  /** The year's standings as the championship ranks them: the one computation, under the year's profiles. */
-  private async standingsOf(key: LeagueChampionshipYearKey): Promise<LeagueChampionshipYearStandingRow[]> {
-    const year = await this.deps.standings.getYear(key.leagueId, key.championshipYear);
-    return year.standings.map((row) => ({ squadId: row.squad.id, position: row.position, displayPosition: row.displayPosition, points: row.points }));
+  /** The year's record as it stands (`yearCloseRecordOf`), under the league's profiles; its league is held (`closeYear`), so it is there. */
+  private async recordOf(key: LeagueChampionshipYearKey): Promise<LeagueChampionshipYearRecord> {
+    const league = await this.deps.leagues.findById(key.leagueId);
+    if (league === null) throw new Error(`League ${key.leagueId} was gone while its close held it.`);
+    const [pointsProfiles, championshipProfiles, cupContestIds, squads, contests] = await Promise.all([
+      this.deps.pointsProfiles.findByIds([league.platformPointsProfileId]),
+      this.deps.championshipProfiles.findByIds([league.platformChampionshipProfileId]),
+      this.deps.cupContests.findCupContestIds(key.leagueId, [key.championshipYear]),
+      this.deps.years.readCloseSquads(key.leagueId),
+      this.deps.years.readCloseContests(key),
+    ]);
+    const points = pointsProfiles.at(0);
+    const championship = championshipProfiles.at(0);
+    // A profile a league names is never deleted while named, so a missing one is a broken row.
+    if (points === undefined || championship === undefined) throw new Error(`League ${league.id} names a points or championship profile that was not found.`);
+    return yearCloseRecordOf({ profiles: { points, championship }, cupContestIds, squads, contests });
   }
 }

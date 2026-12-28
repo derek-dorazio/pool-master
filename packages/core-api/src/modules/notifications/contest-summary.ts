@@ -10,8 +10,9 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
+import type { EventGamesReads } from '../events/event-games-reader';
 import {
-  type Contest,
+  type ContestWithDraw,
   type ContestRules,
   contestRoundCoverage,
   eventSportDefinition,
@@ -19,7 +20,7 @@ import {
   formatEntriesPerTeamSentence,
   ContestType,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   sportVocabulary,
   contestSetChoice,
   picksByTier,
@@ -74,7 +75,7 @@ export function shareSummaryReads(
 }
 
 /** The contest's summary, or null when its configuration or events are gone. */
-export async function summarizeContest(deps: ContestSummaryDeps, contest: Contest): Promise<ContestSummary | null> {
+export async function summarizeContest(deps: ContestSummaryDeps, contest: ContestWithDraw): Promise<ContestSummary | null> {
   const [configuration, found] = await Promise.all([
     deps.configurations.findByContest(contest.id),
     deps.sportEvents.findByIds(contest.sportEventIds),
@@ -117,7 +118,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
  */
 async function contestClosesAt(
   deps: { matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'> },
-  contest: Contest,
+  contest: ContestWithDraw,
   rules: ContestRules,
   first: SportEvent,
 ): Promise<Date | null> {
@@ -125,16 +126,16 @@ async function contestClosesAt(
 }
 
 /** Whether the contest's picks close at one of its first event's games, so its close needs the event's games. */
-export function closesOnAGame(contest: Contest, rules: ContestRules): boolean {
+export function closesOnAGame(contest: ContestWithDraw, rules: ContestRules): boolean {
   return contestCutoff(rules, contest).kind === ContestCutoffKind.GAME_START;
 }
 
 /** `contestClosesAt` with the first event's games already read, for a sweep that reads every contest's at once. */
 export function contestClosesAtGiven(
-  contest: Contest,
+  contest: ContestWithDraw,
   rules: ContestRules,
   first: SportEvent,
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchResults[],
 ): Date | null {
   return cutoffTiming(contestCutoff(rules, contest), first, games).startDate;
 }
@@ -144,10 +145,10 @@ export function contestClosesAtGiven(
  * (#1962); null when neither is known.
  */
 export async function describeEventFormat(
-  deps: { matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'> },
+  deps: { eventGames: Pick<EventGamesReads, 'gameCounts'> },
   sportEvent: SportEvent,
 ): Promise<((locale?: string | null) => string) | null> {
-  const games = (await deps.matches.findBySportEvent(sportEvent.id)).length;
+  const games = (await deps.eventGames.gameCounts([sportEvent.id])).get(sportEvent.id)?.games ?? 0;
   if (games > 0) return (locale) => displayString('word.gameCount', { count: games }, locale);
   const rounds = sportEvent.roundCount;
   return rounds === 0 ? null : (locale) => displayString('word.roundCount', { count: rounds }, locale);

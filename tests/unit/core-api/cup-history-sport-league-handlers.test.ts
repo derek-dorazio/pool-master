@@ -6,7 +6,7 @@ import { AdminEntryReach } from '@poolmaster/shared/domain';
  */
 import { fakeLogger } from '../../support/fake-logger';
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideSubject, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -20,7 +20,7 @@ import {
   type CupView,
 } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
-import { HistorySquadNotFoundError, HistorySquadRequiredError, HistoryService, type RecurringSportLeagueView, type SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import { HistorySquadNotFoundError, HistoryService, type RecurringSportLeagueView, type SquadYearView } from '../../../packages/core-api/src/modules/history/service';
 import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
@@ -29,7 +29,7 @@ import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport
 import { SeasonScheduleStateService } from '../../../packages/core-api/src/modules/sport-catalog/season-schedule-state-service';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
-import { buildCup, buildCupDefinition, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
+import { buildCup, buildParticipant, buildSportLeague, buildSquad } from '../../factories';
 import { mockFn } from '../../support/mock-fn';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { entitlementsWith } from '../../support/plan-entitlements';
@@ -37,15 +37,11 @@ import { stubInstance } from '../../support/stub-instance';
 import { pageSyncProviders } from '../../support/selected-mapping';
 
 const boom = new Error('database down');
-const definition = buildCupDefinition({
-  id: 'pga-season-cup', sportLeagueId: 'pga', key: 'SEASON', coverage: CupCoverage.ALL_SLOTS, nameKind: CupName.SEASON,
-  properName: null, slotDefinitionIds: [], contestTypes: [ContestType.TIERED],
-});
 const eagles = buildSquad({ id: 's1', name: 'Eagles' });
 const cupView: CupView = {
-  cup: buildCup({ id: 'cup-1', leagueId: 'league-1', championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null }),
-  definition,
-  sportLeagueName: 'PGA Tour',
+  leagueId: 'league-1',
+  cup: { id: 'cup-1', championshipYear: 2026, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', nameKind: CupName.SEASON, properName: null, status: CupStatus.OPEN },
+  crownedAt: null,
   standings: [],
   contests: [],
   isShown: true,
@@ -57,8 +53,8 @@ const cupView: CupView = {
 describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
-    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: eagles, points: 12, contests: [] })),
-    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: cupView.cup, contests: [], standings: [] })),
+    getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, squad: eagles, points: 12, contests: [] })),
+    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: buildCup({ id: 'cup-1' }), contests: [], standings: [] })),
   } satisfies Partial<CupService>;
   const handlers = createCupHandlers(stubInstance(CupService, service));
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
@@ -113,19 +109,25 @@ describe('history handlers', () => {
       slotDefinitionIds: ['masters'],
       name: 'Masters Tiered',
       contestType: ContestType.TIERED,
-      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-1', contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
     }],
   };
   const service = {
     getPerpetualTrophies: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getRecords: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: eagles, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [squadYear(thisYear), squadYear(2001)], plates: [] })),
-    getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: {
-      squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, pointsAfter: [12], trophy: null,
+    getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ cup: cupView.cup, contestsCounted: 1, squadCount: 1, standing: {
+      squad: eagles, position: 1, tied: false, displayPosition: '1', points: 12, wins: 0, podiums: 0, contestsCounted: 1, movement: null, trophy: null,
     } }] })),
     getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
+    listSquadCountedContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listSquadEnteredContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listContestYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listYearFinishedContests: jest.fn((..._args: unknown[]) => Promise.resolve([
+      { id: 'saved-1', contestId: null, name: 'Gone Tiers', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: new Date('2026-04-13T22:00:00.000Z'), rankedEntryCount: 9 },
+    ])),
     listSquadLatestContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [], hasMore: true })),
     listRecentlyFinal: jest.fn((..._args: unknown[]) => Promise.resolve([])),
   } satisfies Partial<HistoryService>;
@@ -168,7 +170,7 @@ describe('history handlers', () => {
         slotDefinitionIds: ['masters'],
         name: 'Masters Tiered',
         contestType: 'TIERED',
-        seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+        seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-1', contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
       }],
     }] });
   });
@@ -177,7 +179,8 @@ describe('history handlers', () => {
     ['getSquadHistory', 'getSquadHistory'],
     ['getSquadRecurringContests', 'getSquadRecurringContests'],
     ['getSquadYear', 'getSquadYear'],
-    ['listContestResults', 'listYearContests'],
+    ['listSquadCountedContests', 'listSquadCountedContests'],
+    ['listSquadEnteredContests', 'listSquadEnteredContests'],
     ['getSquadLatestContests', 'listSquadLatestContests'],
     ['listRecentlyFinalContests', 'listRecentlyFinal'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
@@ -189,21 +192,36 @@ describe('history handlers', () => {
     await expect(callHandler(broken[handler], request())).rejects.toBe(boom);
   });
 
-  it('lists a year\'s contest results filtered by squad and place, and refuses a place filter with no squad with 400 SQUAD_ID_REQUIRED', async () => {
-    const ok = await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, squadId: 's1', place: 1 } }));
-    const failing = createHistoryHandlers(stubInstance(HistoryService, { listYearContests: () => Promise.reject(new HistorySquadRequiredError('Name a squad')) }), plan([]));
+  it('lists the years the league has finished contests in, newest first', async () => {
+    const answer = await callHandler(handlers.listContestFinishedYears, stubRequest({ params: { id: 'league-1' } }));
 
-    const refused = await callHandler(failing.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, place: 1 } }));
-
-    expect(ok.body).toEqual({ contests: [] });
-    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026, { squadId: 's1', place: 1, finishOf: undefined, enteredOnly: undefined });
-    expect(refused).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_ID_REQUIRED' } } });
+    expect(service.listContestYears).toHaveBeenCalledWith('league-1');
+    expect(answer.body).toEqual({ years: [2026, 2025] });
   });
 
-  it('passes the squad whose finish every listed contest carries, and whether to list only its entered contests, on to the service', async () => {
-    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1', enteredOnly: true } }));
+  it('lists a year\'s contests, a squad\'s counted ones with or without a place, and the ones it entered, each from its own service read', async () => {
+    const params = { id: 'league-1', squadId: 's1' };
 
-    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, { squadId: undefined, place: undefined, finishOf: 's1', enteredOnly: true });
+    const answers = [
+      await callHandler(handlers.listYearContests, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } })),
+      await callHandler(handlers.listSquadCountedContests, stubRequest({ params, query: { year: 2026, place: 1 } })),
+      await callHandler(handlers.listSquadCountedContests, stubRequest({ params, query: { year: 2026 } })),
+      await callHandler(handlers.listSquadEnteredContests, stubRequest({ params, query: { year: 2026 } })),
+    ];
+
+    expect(answers.map((answer) => answer.body)).toEqual(answers.map(() => ({ contests: [] })));
+    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026);
+    expect(service.listSquadCountedContests.mock.calls).toEqual([['league-1', 's1', 2026, 1], ['league-1', 's1', 2026, null]]);
+    expect(service.listSquadEnteredContests).toHaveBeenCalledWith('league-1', 's1', 2026);
+  });
+
+  it('lists a year\'s finished contests with no winners, one that is gone with no contest to link to', async () => {
+    const answer = await callHandler(handlers.listYearFinishedContests, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
+
+    expect(service.listYearFinishedContests).toHaveBeenCalledWith('league-1', 2026);
+    expect(answer.body).toEqual({ contests: [
+      { id: 'saved-1', contestId: null, name: 'Gone Tiers', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: '2026-04-13T22:00:00.000Z', rankedEntryCount: 9 },
+    ] });
   });
 
   it('answers a team\'s latest past contests and whether All shows more, and the recently final contests with finishOf\'s finish', async () => {

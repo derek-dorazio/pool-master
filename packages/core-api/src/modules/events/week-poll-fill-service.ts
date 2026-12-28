@@ -17,7 +17,7 @@
  * polls together, so the entry waits for it, or it for the entry.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, SportLeagueParticipantRepository, PollRankReader, PollRankWriter, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestRepository, SportLeagueParticipantRepository, WeekPollReader, WeekPollWriter, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideLockScope,
@@ -31,8 +31,10 @@ import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/
 import { AdminOverrideError } from '../admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, weekPollInOrder, type WeekPollRank } from '../admin-overrides/fact-policies';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const WEEK_POLL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.WEEK_POLL];
 
@@ -55,9 +57,15 @@ export interface WeekPollFillEntry {
 }
 
 export interface WeekPollFillServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
-  polls: Pick<PollRankReader, 'findPollRankCountOfSeason' | 'findWeekPolls' | 'findRankedWeeksPastRemoval'>;
-  writer: Pick<PollRankWriter, 'writeWeekPolls' | 'lockRankedContestsOfWeek' | 'clearWeekPoll'>;
+  /** How many teams the week's league's poll ranks: what a fill must rank. */
+  pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
+  polls: Pick<WeekPollReader, 'findWeekPolls'>;
+  writer: Pick<WeekPollWriter, 'writeWeekPolls' | 'clearWeekPoll'>;
+  /** The contests owner's answers about the ranked pick'ems on a week (#3975): their locks, and whether one has locked or been entered. */
+  rankedContests: Pick<ContestRepository, 'lockRankedContestsOfWeek' | 'findRankedWeeksPastRemoval'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
@@ -99,9 +107,11 @@ export class WeekPollFillService {
    * What entering a poll for the week would do, for the form and its confirm: how many teams the
    * poll ranks, and how many contests run on the week's event. Refused as an entry would be, for
    * every reason but the poll's own ranks. Saves nothing. 404 SEASON_SLOT_NOT_FOUND; 422
-   * WEEK_POLL_NOT_SENT; 409 WEEK_POLL_NOT_SCHEDULED, WEEK_POLL_STORED.
+   * WEEK_POLL_NOT_SENT; 409 WEEK_POLL_NOT_SCHEDULED, WEEK_POLL_STORED, and CHAMPIONSHIP_YEAR_CLOSED
+   * once the week's championship year is closing or settled (#4017).
    */
   async preview(seasonSlotId: string): Promise<WeekPollFillConsequence> {
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     const { target, pollRankCount } = await this.weekOf(seasonSlotId);
     return this.consequenceOf(target, pollRankCount);
   }
@@ -156,8 +166,8 @@ export class WeekPollFillService {
       // is accepted, since once the clear commits the week waits for its poll and every pick and
       // submit on it is refused (PREDICTION_SLATE_NOT_SET), so no entry is judged on a removed poll.
       if (target.sportEventId !== null) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [target.sportEventId]);
-      await this.deps.writer.lockRankedContestsOfWeek(where);
-      if ((await this.deps.polls.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
+      await this.deps.rankedContests.lockRankedContestsOfWeek(where);
+      if ((await this.deps.rankedContests.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
         throw new AdminOverrideError(`A ranked contest on week ${where.seasonSlotId} has locked or holds an entry, so its poll fill can no longer be removed.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
       }
       await this.deps.writer.clearWeekPoll(where.seasonSlotId);
@@ -192,7 +202,7 @@ export class WeekPollFillService {
   /** The week and its poll size, refused when its league takes no poll, it is no longer scheduled, or it holds its poll. */
   private async weekOf(seasonSlotId: string): Promise<{ target: SeasonSlotStartTarget; pollRankCount: number }> {
     const target = await this.require(seasonSlotId);
-    const pollRankCount = await this.deps.polls.findPollRankCountOfSeason(target.sportLeagueSeasonId);
+    const pollRankCount = await this.deps.pollSizes.ofSeason(target.sportLeagueSeasonId);
     if (pollRankCount === null) throw new SportEventError(`Season slot ${seasonSlotId}'s league takes no weekly poll from its feed.`, 'WEEK_POLL_NOT_SENT', 422);
     if (target.status !== SeasonSlotStatus.SCHEDULED) throw new SportEventError(`Season slot ${seasonSlotId} is under way, finished or cancelled.`, 'WEEK_POLL_NOT_SCHEDULED', 409);
     const stored = await this.deps.polls.findWeekPolls([seasonSlotId]);

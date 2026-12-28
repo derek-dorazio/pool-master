@@ -1046,6 +1046,22 @@ export const ContestOpeningOrder = explicitOrder<ContestOpening>({
 });
 
 /**
+ * Which group of Create contest's event list an event is in (#3960). READY: a contest can be set
+ * up on it now (`eventOpening` opens a setup of the league on it). COMING_SOON: none can yet, and
+ * it starts within the coming-soon window. Any other event is not listed.
+ */
+export const ContestEventGroup = {
+  READY: 'READY',
+  COMING_SOON: 'COMING_SOON',
+} as const;
+export type ContestEventGroup = (typeof ContestEventGroup)[keyof typeof ContestEventGroup];
+/** Ready first, then coming soon. */
+export const ContestEventGroupOrder = explicitOrder<ContestEventGroup>({
+  [ContestEventGroup.READY]: 0,
+  [ContestEventGroup.COMING_SOON]: 1,
+});
+
+/**
  * Why a contest of one setup does not open on an event now (#2015, #1932): the wait or the close
  * behind a NOT_YET or CLOSED `ContestOpening`. NOT_YET: EVENT_NOT_RELEASED (the event is a draft),
  * FIELD_NOT_LOADED (no field yet), FIELD_NOT_DECIDED (a contest picking from the field starts at a
@@ -1144,8 +1160,8 @@ export const ProviderSyncKindOrder = explicitOrder<ProviderSyncKind>({
 });
 
 /**
- * What a sync did with one row it read (#3283 slice 3a), as its run's change rows record it. The
- * last three are about a value a root admin entered (#3281): HELD, the feed's differing value was
+ * What a sync did with one row it read (#3283 slice 3a), as its run's change rows record it. Three
+ * are about a value a root admin entered (#3281): HELD, the feed's differing value was
  * kept out by a standing correction; ENTRY_REPLACED, the feed's value replaced a fill;
  * ENTRY_AGREED, the feed sent the admin's value and the override closed. A record for the run's
  * reader: nothing reads a disposition to decide anything.
@@ -1162,6 +1178,8 @@ export const SyncWriteDisposition = {
   HELD: 'HELD',
   ENTRY_REPLACED: 'ENTRY_REPLACED',
   ENTRY_AGREED: 'ENTRY_AGREED',
+  /** A row the provider sent that was not written: its championship year is closing or settled, so nothing in it changes (#4017). Its row names what the provider sent. */
+  YEAR_CLOSED: 'YEAR_CLOSED',
 } as const;
 export type SyncWriteDisposition = (typeof SyncWriteDisposition)[keyof typeof SyncWriteDisposition];
 /** The order the values are declared in. */
@@ -1175,6 +1193,7 @@ export const SyncWriteDispositionOrder = explicitOrder<SyncWriteDisposition>({
   [SyncWriteDisposition.HELD]: 6,
   [SyncWriteDisposition.ENTRY_REPLACED]: 7,
   [SyncWriteDisposition.ENTRY_AGREED]: 8,
+  [SyncWriteDisposition.YEAR_CLOSED]: 9,
 });
 
 /**
@@ -1437,6 +1456,8 @@ export const ProviderSyncFindingReason = {
    * by the first events sync after the team is mapped.
    */
   WEEK_POLL_WAITING: 'WEEK_POLL_WAITING',
+  /** Results the feed sent for an event whose championship year takes no change any more (#4017); the finding's `reasonCount` says how many differ from the stored ones. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1464,6 +1485,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.MATCH_SIDES_NOT_SET]: 20,
   [ProviderSyncFindingReason.MATCH_RESULT_INVALID]: 21,
   [ProviderSyncFindingReason.WEEK_POLL_WAITING]: 22,
+  [ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED]: 23,
 });
 
 /**
@@ -2061,7 +2083,10 @@ export const ProviderSyncFindingKind = {
    *   differ (a side's final, or a side's periods of play, or a round or a finishing place). Raised
    *   where the publisher refuses the batch, for pushed and on-load providers; a later refused batch
    *   that agrees resolves it, and so does a root admin's correction (taken past the window,
-   *   `eventTakesAdminResults`).
+   *   `eventTakesAdminResults`);
+   * - a batch for an event whose championship year takes no change any more (#4017), on the event
+   *   alone, reason CHAMPIONSHIP_YEAR_CLOSED and reasonCount as above. The stored result is final, so
+   *   its one action is to waive it; a later batch that agrees resolves it.
    * A resend of what is stored raises none. It offers no correction: a result whose winner has
    * played on is refused to the admin's entry too, and is not re-run; a root admin who keeps the
    * stored result waives it.
@@ -4104,14 +4129,13 @@ export const ChampionshipCountingOrder = alphabeticalOrder('ChampionshipCounting
  * Where one contest a cup counts stands in it (#841, #2036): a cup lists only the contests its
  * definition counts. COUNTED: it is COMPLETED with places, which earn points. NO_RESULT: it is
  * COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is open or live, and counts
- * once it is COMPLETED. AFTER_CROWNING: the cup was crowned before it went final, so it changes
- * nothing. Drafts never opened are not listed at all.
+ * once it is COMPLETED. A cup crowns only once every contest it counts is final, and lists what it
+ * counted then. Drafts never opened are not listed at all.
  */
 export const CupContestCount = {
   COUNTED: 'COUNTED',
   NO_RESULT: 'NO_RESULT',
   NOT_FINAL: 'NOT_FINAL',
-  AFTER_CROWNING: 'AFTER_CROWNING',
 } as const;
 export type CupContestCount = (typeof CupContestCount)[keyof typeof CupContestCount];
 /** The order the values are declared in. */
@@ -4119,7 +4143,6 @@ export const CupContestCountOrder = explicitOrder<CupContestCount>({
   [CupContestCount.COUNTED]: 0,
   [CupContestCount.NO_RESULT]: 1,
   [CupContestCount.NOT_FINAL]: 2,
-  [CupContestCount.AFTER_CROWNING]: 3,
 });
 
 /**
@@ -4145,18 +4168,38 @@ export const ContestResultCountOrder = explicitOrder<ContestResultCount>({
 });
 
 /**
+ * What a squad that entered a contest of a closed championship year got from it (#3971), as the
+ * year's close wrote it: PLACED with a place and points, or ENTERED_NOT_PLACED (a squares contest,
+ * which ranks nobody, or a squad with no ranked entry). Never a null place read two ways.
+ */
+export const ClosedYearFinishOutcome = {
+  PLACED: 'PLACED',
+  ENTERED_NOT_PLACED: 'ENTERED_NOT_PLACED',
+} as const;
+export type ClosedYearFinishOutcome = (typeof ClosedYearFinishOutcome)[keyof typeof ClosedYearFinishOutcome];
+/** The order the values are declared in. */
+export const ClosedYearFinishOutcomeOrder = explicitOrder<ClosedYearFinishOutcome>({
+  [ClosedYearFinishOutcome.PLACED]: 0,
+  [ClosedYearFinishOutcome.ENTERED_NOT_PLACED]: 1,
+});
+
+/**
  * A championship year's state (#2666): OPEN while its contests and slots still play, or it waits
- * out its settle date; SETTLED once the daily check has run every league's year end. Never reopened.
+ * out its settle date; CLOSING once the hourly year check has queued every league's year end, from
+ * when nothing changes the year's events, slots or results (#4017); SETTLED once every league has
+ * closed it. Never reopened.
  */
 export const ChampionshipYearStatus = {
   OPEN: 'OPEN',
+  CLOSING: 'CLOSING',
   SETTLED: 'SETTLED',
 } as const;
 export type ChampionshipYearStatus = (typeof ChampionshipYearStatus)[keyof typeof ChampionshipYearStatus];
 /** The order the values are declared in. */
 export const ChampionshipYearStatusOrder = explicitOrder<ChampionshipYearStatus>({
   [ChampionshipYearStatus.OPEN]: 0,
-  [ChampionshipYearStatus.SETTLED]: 1,
+  [ChampionshipYearStatus.CLOSING]: 1,
+  [ChampionshipYearStatus.SETTLED]: 2,
 });
 
 /**

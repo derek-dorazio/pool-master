@@ -17,13 +17,13 @@ import { integrationJobUnitOfWork, asWriteRouteCalls,
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
+import { expectSameStatementCount } from '../query-scaling';
 import {
   BACKGROUND_JOB_ERROR_MAX_LENGTH,
-  PrismaBackgroundJobRepository,
   insertBackgroundJobs,
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
-import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
 import { jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts, asTestLaidJob, viaSweep } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
 import {
@@ -42,7 +42,6 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -69,7 +68,7 @@ function soonAfterQueued(): Date {
 
 function repository() {
   // A repository test: every call runs in a unit of its own, as the queue's and the runner's callers give it.
-  return asWriteRouteCalls(new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())));
+  return asWriteRouteCalls(integrationOwners().jobQueue.backgroundJobs);
 }
 
 describe('background job table (#1440)', () => {
@@ -105,7 +104,7 @@ describe('background job table (#1440)', () => {
     const now = soonAfterQueued();
 
     // The repository's own statements: an idle claim writes nothing, so it is read with no unit around it.
-    const bare = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const bare = integrationOwners().jobQueue.backgroundJobs;
     const idle = await recordStatements(() => bare.claimDue({ now, limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) }));
 
     expect(idle.result).toEqual([]);
@@ -464,7 +463,7 @@ describe('Activity reads and job results (#1819)', () => {
     });
 
     const client = asAppClient(racing);
-    const job = await asWriteRoute(() => new PrismaBackgroundJobRepository(client, dueRowClaimsOver(client)).enqueueReturning(request), client);
+    const job = await asWriteRoute(() => integrationOwners(client).jobQueue.backgroundJobs.enqueueReturning(request), client);
 
     expect(claimedBetween).toBe(true);
     expect(job.id).not.toBe(waiting.id);
@@ -496,7 +495,7 @@ describe('Activity reads and job results (#1819)', () => {
     });
 
     const client = asAppClient(racing);
-    await expect(asWriteRoute(() => new PrismaBackgroundJobRepository(client, dueRowClaimsOver(client)).enqueueReturning(request), client))
+    await expect(asWriteRoute(() => integrationOwners(client).jobQueue.backgroundJobs.enqueueReturning(request), client))
       .rejects.toThrow('A SYNC_EVENT_FIELD job was neither written nor found waiting');
   });
 
@@ -581,10 +580,11 @@ describe('Activity reads and job results (#1819)', () => {
     await queuedAt(settle(other.event.id), at(1));
     await queuedAt(enqueueOneReturning(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {}, { dedupeKey: null }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
+    const ofLeague = { id: sportLeague.id, sportEventIds: [event.id] };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);
 
-    await expect(repository().findActivity({ sportLeagueId: sportLeague.id, ...window }).then(ids)).resolves.toEqual([leagueSync.id, eventSettle.id]);
-    await expect(repository().findActivity({ sportLeagueId: sportLeague.id, createdFrom: at(72), createdTo: at(0) }).then(ids))
+    await expect(repository().findActivity({ sportLeague: ofLeague, ...window }).then(ids)).resolves.toEqual([leagueSync.id, eventSettle.id]);
+    await expect(repository().findActivity({ sportLeague: ofLeague, createdFrom: at(72), createdTo: at(0) }).then(ids))
       .resolves.toEqual([leagueSync.id, eventSettle.id, oldEventSettle.id]);
     await expect(repository().findActivity({ sportEventId: event.id, ...window }).then(ids)).resolves.toEqual([eventSettle.id]);
     await expect(repository().findActivity(window)).resolves.toHaveLength(5);
@@ -600,13 +600,13 @@ describe('Activity reads and job results (#1819)', () => {
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
     const job = await asWriteRoute(() => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { dedupeKey: null }));
 
-    await expect(repository().findActivity({ sportLeagueId: empty.id, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
+    await expect(repository().findActivity({ sportLeague: { id: empty.id, sportEventIds: [] }, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);
   });
 
   it('finds only the sync runs the named jobs ran, leaving out a run with no job, and answers none for no jobs', async () => {
     const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
-    const runs = asWriteRouteCalls(new PrismaProviderSyncRunRepository(getAppPrisma()));
+    const runs = asWriteRouteCalls(integrationOwners().ingestion.providerSyncRuns);
     const mine = await seedSyncRun(runs, {
       providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, backgroundJobId: job.id,
       status: 'COMPLETED', startedAt: null, completedAt: null, ...syncRunOutcome(),
@@ -615,6 +615,41 @@ describe('Activity reads and job results (#1819)', () => {
 
     await expect(runs.findByBackgroundJobIds([job.id])).resolves.toEqual([expect.objectContaining({ id: mine.id, backgroundJobId: job.id })]);
     await expect(runs.findByBackgroundJobIds([])).resolves.toEqual([]);
+  });
+
+  it('finds the job\'s SUBMITTED run of a kind, and its IN_PROGRESS runs earliest first, leaving out its runs in another status or of another kind and another job\'s', async () => {
+    const jobRow = () => getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+    const [job, otherJob] = [await jobRow(), await jobRow()];
+    const runs = asWriteRouteCalls(integrationOwners().ingestion.providerSyncRuns);
+    const run = (backgroundJobId: string, status: 'SUBMITTED' | 'IN_PROGRESS' | 'COMPLETED', kind: 'SCORES' | 'FIELD' = 'SCORES') => seedSyncRun(runs, {
+      providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, kind, backgroundJobId, status, startedAt: null, completedAt: null, ...syncRunOutcome(),
+    });
+    const submitted = await run(job.id, 'SUBMITTED');
+    const [first, second] = [await run(job.id, 'IN_PROGRESS'), await run(job.id, 'IN_PROGRESS', 'FIELD')];
+    await getPrisma().providerSyncRun.update({ where: { id: second.id }, data: { createdAt: new Date(first.createdAt.getTime() - HOUR) } });
+    await run(job.id, 'COMPLETED');
+    await run(otherJob.id, 'IN_PROGRESS');
+    await run(otherJob.id, 'SUBMITTED', 'FIELD');
+
+    await expect(runs.findSubmittedOfJob(job.id, 'SCORES')).resolves.toMatchObject({ id: submitted.id, backgroundJobId: job.id, status: 'SUBMITTED' });
+    await expect(runs.findSubmittedOfJob(job.id, 'FIELD')).resolves.toBeNull();
+    expect((await runs.findInProgressOfJob(job.id)).map((found) => found.id)).toEqual([second.id, first.id]);
+    await expect(runs.findInProgressOfJob(randomUUID())).resolves.toEqual([]);
+  });
+
+  it('PrismaProviderSyncRunRepository.findInProgressOfJob sends the same statements for 2 runs as for 20', async () => {
+    const runs = asWriteRouteCalls(integrationOwners().ingestion.providerSyncRuns);
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+        for (let index = 0; index < rows; index += 1) {
+          await seedSyncRun(runs, { providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, backgroundJobId: job.id, status: 'IN_PROGRESS', startedAt: null, completedAt: null, ...syncRunOutcome() });
+        }
+        return job.id;
+      },
+      call: (jobId) => runs.findInProgressOfJob(jobId),
+      rowsShown: (found) => found.length,
+    });
   });
 });
 
@@ -641,7 +676,7 @@ describe('manual sync runs and their job (#1441)', () => {
     const sportEventId = randomUUID();
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
-    const runs = await new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
+    const runs = await integrationOwners().ingestion.providerSyncRuns.createWithJob(
       [run(1), run(2)],
       (written) => asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.SUBMITTED_RUN, sportEventId, syncRunId: written[0].id }, { dedupeKey: null })),
     );
@@ -650,14 +685,14 @@ describe('manual sync runs and their job (#1441)', () => {
     const job = await getPrisma().backgroundJob.findFirstOrThrow();
     expect(job).toMatchObject({ type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED });
     expect(job.payload).toEqual({ of: EventSyncOf.SUBMITTED_RUN, sportEventId, syncRunId: runs[0].id });
-    await expect(new PrismaProviderSyncRunRepository(getAppPrisma()).findManyByIds(runs.map((written) => written.id)))
+    await expect(integrationOwners().ingestion.providerSyncRuns.findManyByIds(runs.map((written) => written.id)))
       .resolves.toHaveLength(2);
   });
 
   it('writes neither the runs nor a job when the job cannot be built', async () => {
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
-    await expect(new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
+    await expect(integrationOwners().ingestion.providerSyncRuns.createWithJob(
       [run(1)],
       () => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: 'not-an-event-id' }, { dedupeKey: null }),
     )).rejects.toThrow(/Invalid SYNC_EVENT_FIELD job payload/);

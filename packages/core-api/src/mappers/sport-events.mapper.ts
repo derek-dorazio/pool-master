@@ -20,6 +20,7 @@ import {
   type ReleaseCheckDto,
   type SportEventContestListResponse,
   type SportEventDto,
+  type SportEventListItemDto,
   type SportEventRoundDto,
   type SportEventTierDto,
   type SportEventTiersReplacePreviewResponse,
@@ -35,21 +36,37 @@ import type { SportEventSummary } from '../modules/events/service';
 import { toEventReleaseConsequenceDto } from './admin-consequence.mapper';
 import type { SportEventRoundView } from '../modules/events/sport-event-round-service';
 
-export function mapSportEventToDto({
+/**
+ * One event read (`getEvent`, an event write's answer): every field of the event, with the root
+ * admin's readiness counts where the summary carries them (`adminSummaryOf`).
+ *
+ * Don't use for: an event list's item, which carries no counts (`mapSportEventListItemToDto`).
+ */
+export function mapSportEventToDto(summary: SportEventSummary, now: Date): SportEventDto {
+  return { ...mapSportEventListItemToDto(summary, now), adminCounts: summary.adminCounts };
+}
+
+/**
+ * One event of the event list (`listEvents`, #3974): every field of an event read but the root
+ * admin's readiness counts, which no list shows.
+ *
+ * Don't use for: one event's read, which carries those counts (`mapSportEventToDto`).
+ */
+export function mapSportEventListItemToDto({
   event,
   participantCount,
   tierCount,
   tierSizes,
   tierSetSlot,
   tierSets,
-  adminCounts,
   releaseChecks,
   releaseConsequence,
   nameSetBy,
   factEntries,
+  yearClosed,
   slots,
   offeredContestTypes,
-}: SportEventSummary, now: Date): SportEventDto {
+}: SportEventSummary, now: Date): SportEventListItemDto {
   const operationalState = evaluateEventOperationalState({
     status: event.status,
     startDate: event.startDate,
@@ -77,14 +94,14 @@ export function mapSportEventToDto({
     readinessStatus: operationalState.readinessStatus,
     contestEligible: operationalState.contestEligible,
     contestOpenings: eventContestOpenings({ ...event, participantCount, slots }, offeredContestTypes, now),
-    // An event covering no slot has no set to edit.
-    tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot, now),
+    // An event covering no slot has no set to edit; a closed championship year takes no tier or price write (#4017).
+    tiersLocked: yearClosed === true || tierSetSlot === null || !isTierSetEditable(event, tierSetSlot, now),
     tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes }) => ({
       seasonSlotId: slot.seasonSlotId,
       setKind,
       // The event's tier-set slot is its first team set's (#2044); a player set is never it.
       isTierSetSlot: setKind === TierSetKind.FIELD && slot.isTierSetSlot,
-      tiersLocked: !isSlotSetEditable(event, slot, setKind, now),
+      tiersLocked: yearClosed === true || !isSlotSetEditable(event, slot, setKind, now),
       tierCount: count,
       pricing: slot.pricing,
       tierLayout: slot.tierLayout,
@@ -98,19 +115,19 @@ export function mapSportEventToDto({
     scoringFamily: event.scoringFamily,
     playsMatches: eventPlaysMatches(event),
     isTestData: isTestEvent(slots),
-    slots: slots.map(mapSportLeagueSeasonSlotToDto),
+    slots: slots.map((slot) => mapSportLeagueSeasonSlotToDto(slot, { yearClosed })),
     autoLifecycleEnabled: event.autoLifecycleEnabled,
     tierCount,
     tieredRosterChoices: tieredRosterChoices(tierSizes),
     lastAutoReleaseCheck: event.autoReleaseCheck
       ? { checkedAt: event.autoReleaseCheck.checkedAt.toISOString(), outcome: event.autoReleaseCheck.outcome, failedChecks: [...event.autoReleaseCheck.failedChecks] }
       : null,
-    adminCounts,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
     factEntries: factEntries ?? null,
-    syncKinds: eventSyncKindsOf(event, now),
+    // A sync of a closed championship year would write nothing (#4017).
+    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(event, now),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };

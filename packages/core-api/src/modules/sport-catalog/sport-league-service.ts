@@ -24,8 +24,9 @@ import type {
   SportRepository,
   PlatformTierProfileRepository,
   ProviderRemapRepository,
+  ProviderSettingsRepository,
+  ContestRepository,
   ProviderSyncFindingRepository,
-  PollRankReader,
   AdminOverrideRepository,
   UnfinishedRankedContest,
   ClutchCardOfferingReader,
@@ -71,6 +72,8 @@ import { toProviderSwitchNotReadyDetails, toStrandedClutchCards } from '../../ma
 import { requireSport } from './sport-row';
 import { isRemapTarget } from '../ingestion/remap/remap-target';
 import { adminOverrideFactsWrittenBy, syncSwitchOutcomeOf } from '../admin-overrides/fact-policies';
+import type { AdminOverridePlaces } from '../admin-overrides/admin-override-places';
+import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** A sport league with its sport and the two counts its list is read for. */
 export interface SportLeagueSummary extends SportLeague {
@@ -154,6 +157,8 @@ export interface SportLeagueUpdated {
 }
 
 export interface SportLeagueServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  years: ChampionshipYearFrozenRead;
   sports: SportRepository;
   sportLeagues: SportLeagueRepository;
   sportEvents: SportEventRepository;
@@ -182,10 +187,14 @@ export interface SportLeagueServiceDeps {
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
   remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap'>;
-  /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
-  polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
+  /** The open ranked pick'em contests that wait on the league's poll (#2567), asked of the contests owner. */
+  rankedContests: Pick<ContestRepository, 'findUnfinishedRankedContests'>;
+  /** How many teams the poll of a switch's provider league ranks (#2567), asked of the providers' owner. */
+  providerPollSizes: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
+  /** What a switch's preview names each of those overrides by. */
+  overridePlaces: Pick<AdminOverridePlaces, 'named'>;
   /** A league's unfinished player-pick contests, which keep the profiles its Clutch Card offer reads (#3520). */
   clutchCards: Pick<ClutchCardOfferingReader, 'holdUnfinishedPlayerPickContests' | 'findUnfinishedPlayerPickContests' | 'holdStatsProviderOf'>;
   now: Clock;
@@ -282,12 +291,22 @@ export class SportLeagueService {
    * Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5).
    * In the platform's sport league order, as the repository reads them (#3140, #3222), so no
    * client re-sorts it.
+   * Don't use for: one sport league. Use `getSportLeague`; for how the leagues are doing,
+   * `SportLeagueOverviewService.listOverviews`.
    */
   async listSportLeagues(filters: { sport?: Sport } = {}): Promise<SportLeagueSummary[]> {
     const sportId = filters.sport ? (await requireSport(this.deps.sports, filters.sport)).id : undefined;
     return this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
   }
 
+  /**
+   * One sport league's settings, for the root admin dialogs that open on one league: its settings
+   * dialog, the price auto-assign (its pricing profile) and the upcoming start dialog (its time
+   * zone). Null when there is none.
+   * Being split: it also loads participant and event counts and contest types that none of them
+   * reads (#4022). Takes no new caller.
+   * Don't use for: several sport leagues. Use `listSportLeagues`.
+   */
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
     const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
     return sportLeague ? onlyOne(await this.summarize([sportLeague]), 'sport league summary') : null;
@@ -298,7 +317,8 @@ export class SportLeagueService {
    * plan §2): QA's test events are made on these, and the sync never reads or writes them. 404
    * SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON,
    * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN; 403
-   * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made.
+   * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made;
+   * 409 CHAMPIONSHIP_YEAR_CLOSED while that Season's championship year is closing or settled (#4017).
    */
   async createTestSlot(
     sportLeagueId: string,
@@ -317,6 +337,7 @@ export class SportLeagueService {
     if (input.end !== null && input.end.at.getTime() < input.start.at.getTime()) {
       throw new SportCatalogError('A test slot must not end before it starts.', 'TEST_SLOT_ENDS_BEFORE_START', 422);
     }
+    await requireYearOpen(this.deps.years, { sportLeagueSeasonId: sportLeague.currentSeasonId });
     const created = await this.deps.seasons.createTestSlot({ ...input, sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId });
     if (created.outcome === 'LABEL_TAKEN') {
       throw new SportCatalogError(`The current Season already has a test slot labelled "${input.label}" on that definition.`, 'TEST_SLOT_LABEL_TAKEN', 409);
@@ -338,6 +359,7 @@ export class SportLeagueService {
    * the residue sweep after a journey that could not. 404 SEASON_SLOT_NOT_FOUND for a slot that is
    * not the league's; 422 SEASON_SLOT_NOT_TEST for one the sync keeps; 409 EVENT_HAS_CONTESTS while
    * a contest still covers its event, which goes first. A slot holds at most one event.
+   * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async deleteTestSlot(sportLeagueId: string, seasonSlotId: string): Promise<void> {
     const found = await this.deps.seasons.findSlot(seasonSlotId);
@@ -347,6 +369,7 @@ export class SportLeagueService {
     if (!found.slot.isTestData) {
       throw new SportCatalogError('Only a test slot can be removed; the sync keeps every other.', 'SEASON_SLOT_NOT_TEST', 422);
     }
+    await requireYearOpen(this.deps.years, { seasonSlotId });
     if (found.sportEventId !== null) {
       const contests = (await this.deps.sportEvents.countContests([found.sportEventId])).get(found.sportEventId) ?? 0;
       if (contests > 0) {
@@ -555,7 +578,7 @@ export class SportLeagueService {
       return current !== null && current.providerLeagueId !== providerLeagueId;
     });
     const openErrorFindings = switching.length === 0 ? 0 : await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
-    const standing = switching.length === 0 ? [] : await this.deps.overrides.standingOverridesOfLeague(sportLeague.id, adminOverrideFactsWrittenBy(switching));
+    const standing = switching.length === 0 ? [] : await this.deps.overridePlaces.named(await this.deps.overrides.standingOverridesOfLeague(sportLeague.id, adminOverrideFactsWrittenBy(switching)));
     const remap = providerLeagueId === null || switching.length === 0 ? null : await this.deps.remapRuns.findLatestRemap(sportLeague.id, providerLeagueId);
     // The re-map reads the new feed's kickoffs only (#3288): what it found of each override it compared.
     const agreement = new Map((remap?.kickoffOverrides ?? []).map((kickoff) => [kickoff.adminOverrideId, kickoff.agrees]));
@@ -610,9 +633,9 @@ export class SportLeagueService {
    * root admin: contests made from them are refused until it is.
    */
   private async strandedRankedContests(sportLeague: SportLeague, providerLeagueId: string): Promise<UnfinishedRankedContest[]> {
-    const ranked = await this.deps.polls.findUnfinishedRankedContests(sportLeague.id);
+    const ranked = await this.deps.rankedContests.findUnfinishedRankedContests(sportLeague.id);
     if (ranked.length === 0) return [];
-    const pollRankCount = await this.deps.polls.findPollRankCountOfProviderLeague(providerLeagueId);
+    const pollRankCount = (await this.deps.providerPollSizes.findPollRankCounts([providerLeagueId])).get(providerLeagueId) ?? null;
     return ranked.filter((contest) => rankedTopNBeyondPoll(contest.rankedTopN, pollRankCount));
   }
 
@@ -820,6 +843,10 @@ export class SportLeagueService {
     return this.deps.participants.findBySportLeague(sportLeagueId);
   }
 
+  /**
+   * A root admin's new rankings for a sport league's participants, all or none; answers the
+   * league's participants, best rank first.
+   */
   async updateRankings(
     sportLeagueId: string,
     rankings: readonly ParticipantRanking[],

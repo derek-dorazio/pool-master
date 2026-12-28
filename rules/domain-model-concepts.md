@@ -235,6 +235,57 @@ Two readings of this chain have both been held at once, so it is worth stating p
   player stops scoring when their team is out. It is scored by the sum of each picked player's
   Game scores (`COMPOSITE_TOTAL`, the league's scoring profile) in every covered Game.
 
+### A closed year is read from its own record
+
+A year that is over is read from the rows its close wrote, and from nothing else (#3971).
+
+- **Two moments write history.** A league's year close writes the closed year whole, in one
+  unit of work: its standings with each squad's place counts
+  (`LeagueChampionshipYearStanding`), every final contest of the year as it stood
+  (`LeagueChampionshipYearContest`, with the trophy it belongs to in
+  `LeagueChampionshipYearContestTrophySlot`) and every squad's finish in each
+  (`LeagueChampionshipYearContestFinish`). A cup's crowning writes the cup whole: its
+  standings (`CupStanding`), the contests it counted (`CupContest`) and each squad's points in
+  each (`CupStandingContest`). Neither is written again.
+- **History reads only those rows.** Past years' standings, results, trophies, records, cups and
+  a team's history are answered from the closed year's and the crowned cup's rows. They never
+  read a contest, an entry, a pick, a `ContestSquadFinish`, a setup, a Season, a slot, an event,
+  a game or a score, and a settled contest of a past year is no exception. The read costs the
+  same statements for two closed years as for twenty.
+- **The open year reads the in-season rows.** The year still being played is worked out on read
+  from `ContestSquadFinish` and its contests, and an open cup from its contests. The closed
+  tables hold no row for it. A page that shows both asks each reader its own question; no
+  function answers for an open and a closed year through a flag or a fallback.
+- **Names are copied when the year or the cup ends.** At the close: the championship's own
+  name (`League.cupName`, which a commissioner can change), and each contest's name, its
+  setup's name, its sports league's and Season's names, its event's name and its slot's name.
+  At the crowning: the parts of the cup's name (its championship year, its sports league's name,
+  its name kind and proper name). A later rename changes no past year and no crowned cup. The
+  squad is the one exception, on purpose: its name, icon and status are read from the `Squad`
+  at the time of asking, so a team renamed today is shown under its new name and icon in every
+  year. Nothing else about a past year is read live.
+- **One click goes back.** Opening one old contest from history opens that contest's own page,
+  by its id, and its picks load only then. So a contest of a closed year is never deleted. The
+  closed row keeps the contest's id for that link only; nothing is joined through it to build a
+  history page.
+- **A year that has begun to close takes no change.** The hourly year check moves a year from
+  `OPEN` to `CLOSING` as it queues its leagues' closes, and to `SETTLED` once every league has
+  closed it; nothing moves it back. From `CLOSING` on, for every league alike, nothing changes
+  the year's Seasons, slots, events or results: a root admin's write is refused 409
+  `CHAMPIONSHIP_YEAR_CLOSED`, a feed's write leaves the rows and says so on its run, and no
+  contest is settled again. A first settle is not refused, so a league can still finish and
+  close. The one answer is `ChampionshipYearRepository.isFrozen`, read inside each unit of work
+  that would write (`isChampionshipYearFrozen` is its rule). What belongs to no year still
+  changes: a participant's own name, nationality and status, and its rankings.
+- **A squad a closed year or a crowned cup names is never deleted alone.** It stays, inactive,
+  even when it only entered a contest there; being inactive says nothing about its history. A
+  league's delete takes its closed years and cups first, then its squads.
+- **A table says what it is not for.** Each of these tables' model comment names its purpose
+  and carries a `Don't use for:` line (a closed table: an open year; `ContestSquadFinish`: a
+  closed year). A new table, port method, service function or route that could be mistaken for
+  a neighbour says the same in its own comment (`architecture-rules.md` §5 *Every data call says
+  what it is for*).
+
 ### Seasons, phases and slots
 
 A league's calendar is model rows, never code or names. **Definitions** are timeless, one set
@@ -559,10 +610,11 @@ not choices (the small-field even split) stay in code, not in a definition.
 | `ContestEntrySlot` | entry status (submitted, not submitted), tiebreaker | An entry's draft or submitted status, and its tiebreaker guess, for one covered slot (#2016) | The entry itself |
 | `ContestEntryPick` | pick, lineup | One field row chosen on one entry (a roster pick). An entry picks a participant at most once (#2042) | A `SportEventParticipant`, which it points at |
 | `ContestEntrySeasonTeamPick` | pick | A Season's team held by one entry of a whole-Season contest (#2971): no one event's field row, and read in each covered event as that team's row there. Written by the draw, or by a member's tiered or budget pick (#3075), which names the team's field row in the first covered slot's set. |
+| `ContestEntryPickResult`, `ContestEntrySeasonTeamPickResult` | counted, dropped | How a roster pick settled in its event (#3970): whether it counted under the contest's best-N rule, and the value it was scored at. Written by settlement with the event's slot standing, replaced on a Re-settle; a pick whose event is not settled has no row. A Season-team pick has one per covered event | The participant's score in the event, which is the event's and moves with a correction |
 | `ContestEntryRoundMatchPrediction` | game pick, pick | A prediction entry's pick of one game: the side and team it says wins, or the play-in-fed seat it picks, with a confidence value in a confidence pool. A pick on a game the feed postpones or moves to another slot is voided (`voidedAt`, `voidReason`, #2016): it stays, shown as voided, and counts for nothing | A `ContestEntryPick`, a roster contest's lineup pick |
 | `ContestSquaresGame`, `ContestEntrySquare`, `ContestSquaresDraw`, `ContestSquaresWinner` | squares game, box, numbers, winner | A squares contest's one Game (#711); one claimed box of its grid, held by an entry; its drawn digits (`rowDigits` side 1's, `columnDigits` side 2's, with the seed); and, frozen at settlement, each scoring moment's winning box and entry, or none | A pick: a box picks no team |
-| `ContestEntrySlotStanding` | week's result, event result | An entry's result in one covered slot, frozen when that slot settles (#2016): a pick'em week's winner | `ContestEntryStanding`, the contest total |
-| `ContestEntryStanding` | standings, final result | An entry's contest total, frozen when the contest settles; read instead of recomputing, so a later correction never silently rewrites it | `SportEventParticipantStanding`, a field row's place in the event |
+| `ContestEntrySlotStanding` | week's result, event result | An entry's result in one covered slot, frozen when that slot settles (#2016): a pick'em week's winner. It saves the week's correct pick count and, in survivor, its `ContestEntrySlotSurvivorStanding` (outcome, cause, lives lost) (#3969) | `ContestEntryStanding`, the contest total |
+| `ContestEntryStanding` | standings, final result | An entry's contest total, frozen when the contest settles, with its correct pick count and, in survivor, its `ContestEntrySurvivorStanding` (weeks survived, week out); read instead of recomputing, so a later correction never silently rewrites it | `SportEventParticipantStanding`, a field row's place in the event |
 | `SportLeagueCupDefinition`, `Cup`, `CupStanding` | cup, "2026 PGA TOUR Season Cup", Clutch Cup | A cup a sport league's Seasons can have, what it covers and counts (#2036); one league's cup for one definition in one Season, made with the first contest that counts in it, its standings worked out on read from the frozen places of the contests it counts, crowning on its own once the slots it covers are over and those contests are final; and each squad's frozen place once crowned | The league championship, which counts a championship year |
 | `ContestSquadFinish`, `LeagueChampionshipYear` | league championship, "2026 Derek's Pool Cup" | One squad's finish in one settled contest, with the points it earned then (#863, #2022), written at settlement and replaced on a Re-settle; and a league's closed championship year, written once every Season of that year has finished and every contest in it is final, never reopened (#2021). A squares contest has no finish | A cup, which counts one Season of one sport league |
 
@@ -714,7 +766,7 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
 | **cancel a game**, **cancel a slot** | The feed cancels a Game (a postponed NFL game called off); a cancelled game is dropped from its week. A single game's status is a fed fact followed both ways (#3748): the feed's cancel cancels its match with it, and a game the feed called off and then lists scheduled, postponed or under way is put back where it lists it, both through the single game's status owner; a root admin's cancel held as a correction is kept until the feed agrees or it is removed, and a final always reverses a cancel. A Season slot is `CANCELLED` from the feed or by a root admin; a cancelled slot counts for nothing (*Not in the model* below) |
 | **postpone or move a game** | The sync marks a Game `POSTPONED` before it begins, or moves it to another slot's Game (`movedToGameId`, the provider's id going with it). A game pick on a postponed or moved game is voided: it stays on the entry, shown as voided, and counts for nothing. A postponement or move never reopens a locked contest or game: a lock that has passed stays, and one still ahead follows the new start, or keeps its old time when the game has no new date (#3078, #2701 reversed) |
 | **seed / load / refresh the field** | The field sync adds field rows from the feed and replaces each one's ranking, odds and withdrawal the provider reports; seeds are the Season seats', from the feed where it sends them, else entered (`set-bracket-seeds`). All act on `SportEventParticipant` rows |
-| **settle** | When a covered slot completes, each contest on it freezes a `ContestEntrySlotStanding` for every entry that submitted it. Once every covered slot is `COMPLETED` or `CANCELLED`, each entry's total is frozen as its `ContestEntryStanding`, the league championship finishes are written, and the contest becomes `COMPLETED`. A later score correction does not change a settled result until a Re-settle applies it: it raises `RESULT_CHANGED_AFTER_SETTLEMENT`, which re-settles the slot by itself half an hour later and tells the root admins (#3060). Entries can tie. In a pick'em contest each week's settled place 1 is that **week's winner** (#717) |
+| **settle** | When a covered slot completes, each contest on it freezes a `ContestEntrySlotStanding` for every entry that submitted it. Once every covered slot is `COMPLETED` or `CANCELLED`, each entry's total is frozen as its `ContestEntryStanding`, the league championship finishes are written, and the contest becomes `COMPLETED`. A later score correction does not change a settled result until a Re-settle applies it: it raises `RESULT_CHANGED_AFTER_SETTLEMENT`, which re-settles the slot by itself half an hour later and tells the root admins (#3060). Entries can tie. In a pick'em contest each week's settled place 1 is that **week's winner** (#717). Settling saves every fact the entry and its picks own as decided at that moment (#3969): each pick's result (`CORRECT`, `BUSTED` or `PUSH`), the points it earned and the team it stood for (a play-in seat's filler), each standing's correct pick count, a survivor entry's week outcome, what decided it and lives lost, and its weeks survived and week out, a bracket entry's champion pick, and each covered slot's tiebreaker actual and the games it counted. A roster pick's result (#3970) is `COUNTED`, `DROPPED` or `NOT_SCORED` in the event, with the value it was scored at under the contest's scoring definition, so an entry's counted values add up to its settled total; for a to-par golf contest that value equals the golfer's total to par. It is a row of its own beside the pick (`ContestEntryPickResult`; `ContestEntrySeasonTeamPickResult`, one per event, for a whole-Season contest's picks), while a game pick's result is on the pick: a game pick settles to a handful of values, saved by a fixed few updates, and a roster pick's value differs per participant, which only a multi-row insert saves in a fixed number of statements. The settle step is their one writer; a Re-settle of the slot writes them all again together, and nothing works them out on read. The entry owns no score, odds or spread, so settling never copies them. A settled board, email or recap shows these saved facts and no game score (#4052): a settled survivor week says survived or out, and a settled pick'em week who won each game. A survivor week depends on the weeks before it, so a week cancelled after a later one settled settles that later week again where it brings an entry back in or gives back a life |
 | **crown a cup**, **close a year** | Neither is a button. A cup crowns on its own once the slots it covers are over and every contest it counts is final, freezing each squad's `CupStanding`; a league's championship year closes on its own once every Season of that year has finished and every contest in it is final |
 | **inactivate / delete a squad** | §3 above |
 
@@ -758,6 +810,13 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   Overrides are exceptions, not a second way of entering results. Test events get their results
   from test data. Facts no feed states (playoff seeds, a slot's games the feed names no place
   for) are entered, and are not results.
+- **History reads only what settlement saved, never the in-season model (#3969).** A settled
+  result, leaderboard, history page, trophy or cup reads the saved standings, pick results,
+  points and tiebreaker actuals; it never reads a game, match, score, odds or spread to work one
+  out again, and no read fills in a saved value that is missing. A settled board may still name
+  the games its picks were on (who played, when, who won), never their scores (#4052). The in-season model (games,
+  scores, open picks) serves live boards and pick sheets only. A changed score reaches a settled
+  result only by a rescore and the slot's Re-settle, which writes the saved facts again.
 - **A correction after settlement re-settles the slot by itself, and the root admins are told
   (#3060).** The feed's new value is always stored and settled results stay frozen until the
   Re-settle: a changed result or player's stats in a settled slot (`RESULT_CHANGED_AFTER_SETTLEMENT`,

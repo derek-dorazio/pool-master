@@ -75,19 +75,6 @@ const UpdateCustomerLeaguePlanRequestSchema = z.object({
 }).describe('A root admin\'s save of one league on Customers › Leagues (#3132): its plan and its gifted plan\'s end, written together or not at all.');
 export type UpdateCustomerLeaguePlanRequest = z.infer<typeof UpdateCustomerLeaguePlanRequestSchema>;
 
-export const ListSportLeaguesUsedQuerySchema = z.object({
-  championshipYear: z.number().int().min(2000).max(9999).describe('The championship year to count, such as 2026: a contest counts in its Season\'s championship year.'),
-  sportLeagueIds: z.array(z.uuid()).max(100).optional().describe('Sports leagues a page offers contests in that year: the answer says which of them a new contest would put over the plan\'s cap.'),
-}).describe('Which championship year\'s sports leagues to list, and the offered sports leagues to check against the cap.');
-export type ListSportLeaguesUsedQuery = z.infer<typeof ListSportLeaguesUsedQuerySchema>;
-
-export const SportLeaguesUsedResponseSchema = z.object({
-  championshipYear: z.number().int().describe('The championship year counted.'),
-  sportLeagueIds: z.array(z.uuid()).describe('The different sports leagues of the league\'s contests that championship year, drafts included: what the plan\'s `SPORTS_LEAGUES_PER_YEAR` cap counts.'),
-  overCapSportLeagueIds: z.array(z.uuid()).describe('Of the asked `sportLeagueIds`, those a new contest that year would put over the plan\'s cap: the year uses the cap and none of its contests is in that sports league. Empty when the plan has no cap or none was asked.'),
-}).describe('The sports leagues a league\'s contests use in one championship year (#947), and which offered ones are locked by the plan\'s sports leagues a year.');
-export type SportLeaguesUsedResponse = z.infer<typeof SportLeaguesUsedResponseSchema>;
-
 export const OpenContestUsageDtoSchema = z.object({
   contestId: z.uuid(),
   name: z.string().describe('The contest\'s name.'),
@@ -95,7 +82,7 @@ export const OpenContestUsageDtoSchema = z.object({
 }).describe('One contest still taking entries, with its entries as the entry cap counts them.');
 export type OpenContestUsageDto = z.infer<typeof OpenContestUsageDtoSchema>;
 
-const YearSportLeagueUsageDtoSchema = z.object({
+export const YearSportLeagueUsageDtoSchema = z.object({
   championshipYear: z.number().int().describe('The championship year, such as 2026.'),
   sportLeagueIds: z.array(z.uuid()).describe('The different sports leagues of the league\'s contests that year, drafts included: what the plan\'s `SPORTS_LEAGUES_PER_YEAR` cap counts.'),
 }).describe('One open championship year\'s sports leagues used.');
@@ -127,6 +114,7 @@ export const LeaguePlanUsageResponseSchema = z.object({
   fullestOpenContest: OpenContestUsageDtoSchema.nullable().describe('The open contest with the most entries, or null when none is open.'),
   capUsage: PlanCapUsageDtoSchema,
   planChanges: z.array(PlanChangeDtoSchema).describe('What moving to each other plan would do, lowest plan first; the league\'s own plan is left out.'),
+  upgradeTo: z.enum(LeaguePlan).nullable().describe('The plan a refusal for want of room sells (#3960): the lowest plan above the league\'s this viewer may move it to now, or null when there is none. Create contest\'s plan refusal names it; the web picks nothing from `planChanges` for it.'),
 }).describe('What a league uses of its plan\'s caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.');
 export type LeaguePlanUsageResponse = z.infer<typeof LeaguePlanUsageResponseSchema>;
 export type PlanChangeDto = z.infer<typeof PlanChangeDtoSchema>;
@@ -140,8 +128,6 @@ registerSchema('UpdateLeaguePlanRequest', UpdateLeaguePlanRequestSchema);
 registerSchema('UpdateCustomerLeaguePlanRequest', UpdateCustomerLeaguePlanRequestSchema);
 registerSchema('ExtendPlanRenewalRequest', ExtendPlanRenewalRequestSchema);
 registerSchema('ExtendRunningPlanRenewalsResponse', ExtendRunningPlanRenewalsResponseSchema);
-registerSchema('ListSportLeaguesUsedQuery', ListSportLeaguesUsedQuerySchema);
-registerSchema('SportLeaguesUsedResponse', SportLeaguesUsedResponseSchema);
 registerSchema('OpenContestUsageDto', OpenContestUsageDtoSchema);
 registerSchema('PlanCapUsageDto', PlanCapUsageDtoSchema);
 registerSchema('PlanSportLeaguesOverDto', PlanSportLeaguesOverDtoSchema);

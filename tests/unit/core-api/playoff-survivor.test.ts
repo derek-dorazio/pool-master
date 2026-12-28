@@ -16,7 +16,7 @@
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -29,7 +29,7 @@ import {
   SurvivorWeekOutcome,
   entrySlotIdsOf,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   storedContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -43,6 +43,7 @@ import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -82,7 +83,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     return { seasonSlotId, slotDefinitionId: expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId };
   };
   /** A later-round game, its teams not yet known, in its round's Season slot. */
-  const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatch => withHomeAway({
+  const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatchResults => withHomeAway({
     ...round1[0],
     id: `game-${matchNumber}`,
     matchNumber,
@@ -131,12 +132,13 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
+    ...games.gameReaders(),
     participants: games.participantRepo(),
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
@@ -147,6 +149,8 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
     matches: games.matchRepo(),
+    ...games.gameReaders(),
+    slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),

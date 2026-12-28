@@ -9,11 +9,12 @@
  * needs one.
  */
 import { randomUUID } from 'crypto';
-import { AdminOverrideFact, AdminOverrideKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   SportLeagueParticipantListResponseSchema,
   SportEventBracketResponseSchema,
   SportEventListResponseSchema,
+  SportEventsAtProviderIdResponseSchema,
   SportEventResponseSchema,
   SportEventRoundListResponseSchema,
   SportEventRoundMatchupsResponseSchema,
@@ -28,21 +29,22 @@ import {
 import {
   cleanupTestData,
   createTestUser,
+  getApp,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedTiers } from '../list-route-seeds';
-import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries, expectSameStatementCount } from '../query-scaling';
 import { zSportEventTiersReplacePreviewResponse } from '@poolmaster/contract/sdk/schemas';
 import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
-import { createEventOnRoundSlots, fixtureSeasonId } from '../../support/event-edition';
+import { createEventOnRoundSlots, fixtureSeasonId, mapEventToProvider } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
-import { tierSetSlot } from '../../support/event-tier-sets';
+import { defineTiersByHand, tierSetSlot } from '../../support/event-tier-sets';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 
 // No mocks.
@@ -223,18 +225,46 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("GET a sport league's events: the same statements for 2 events as for 20", async () => {
+  it("GET a sport's events for a root admin: the same statements for 2 of a league's events as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/events/',
       seed: seedSportLeagueEvents,
-      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/events/?sportLeagueId=${sportLeague.id}`, rootAdmin),
-      rowsShown: (response) => {
-        const { events } = okBody(response, SportEventListResponseSchema);
+      // The sport's list holds other tests' events too: only the seeded league's are counted.
+      call: async ({ sportLeague, rootAdmin }) => ({ response: await get(`/api/v1/events/?sport=${Sport.GOLF}`, rootAdmin), sportLeagueId: sportLeague.id }),
+      rowsShown: ({ response, sportLeagueId }) => {
+        const events = okBody(response, SportEventListResponseSchema).events.filter((event) => event.sportLeagueId === sportLeagueId);
         // Every event lists the slot it covers, so a read that skipped one would show here.
         for (const event of events) expect(event.slots).toHaveLength(1);
         return events.length;
       },
     });
+  });
+
+  it("GET a sport league's events a provider names by one id: the same statements for 2 events as for 20 (#3974)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/at-provider-id',
+      seed: async (events) => {
+        const { sportLeague, rootAdmin } = await seedSportLeagueEvents(events);
+        // One id can name several events, one per competition its games reach (#2154): here every one.
+        const rows = await getPrisma().sportEvent.findMany({ where: { sportLeagueSeason: { sportLeagueId: sportLeague.id } }, select: { id: true } });
+        for (const { id } of rows) await mapEventToProvider(getPrisma(), id, { providerCode: ProviderCode.BALLDONTLIE, externalId: 'scaling-provider-id' });
+        return { sportLeague, rootAdmin };
+      },
+      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/events/at-provider-id?sportLeagueId=${sportLeague.id}&providerCode=${ProviderCode.BALLDONTLIE}&externalId=scaling-provider-id`, rootAdmin),
+      rowsShown: (response) => okBody(response, SportEventsAtProviderIdResponseSchema).events.length,
+    });
+  });
+
+  // #1198, #3974 — no list shows a root admin's readiness counts, each a grouped read of the
+  // events' whole fields: a root admin's list is a member's, with drafts and switched-off leagues.
+  it("a root admin's event list reads no per-event readiness counts: the same statements as a member's", async () => {
+    const { sportLeague, rootAdmin } = await seedSportLeagueEvents(3);
+    const member = await createTestUser();
+    const asRootAdmin = await recordStatements(() => get(`/api/v1/events/?sport=${Sport.GOLF}`, rootAdmin));
+    const asMember = await recordStatements(() => get(`/api/v1/events/?sport=${Sport.GOLF}`, member));
+    const ours = (response: Parameters<typeof okBody>[0]) => okBody(response, SportEventListResponseSchema).events.filter((event) => event.sportLeagueId === sportLeague.id).length;
+    expect([ours(asRootAdmin.result), ours(asMember.result)]).toEqual([4, 4]);
+    expect(asRootAdmin.statements.length).toBe(asMember.statements.length);
   });
 
   it("GET a sport's events: the same statements for 2 events coming up but not yet open as for 20 (#3458)", async () => {
@@ -256,19 +286,18 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("GET a sport league's events: one event with its slot costs a fixed set of statements, its slot definitions in one read and its Season slots in three", async () => {
-    // The league's own event only.
+  it("GET a sport's events: each event with its slot costs a fixed set of statements, its slot definitions in one read and its Season slots in two", async () => {
     const { sportLeague, rootAdmin } = await seedSportLeagueEvents(0);
-    const { result, statements } = await recordStatements(() => get(`/api/v1/events/?sportLeagueId=${sportLeague.id}`, rootAdmin));
-    expect(okBody(result, SportEventListResponseSchema).events.map((each) => each.slots.length)).toEqual([1]);
+    const { result, statements } = await recordStatements(() => get(`/api/v1/events/?sport=${Sport.GOLF}`, rootAdmin));
+    expect(okBody(result, SportEventListResponseSchema).events.filter((each) => each.sportLeagueId === sportLeague.id).map((each) => each.slots.length)).toEqual([1]);
     // The listed slots are read once (#2004), joined to their definitions and places so they come
     // in the one play order (#2971); the event read joins the slot definitions it covers (#2010)
     // into its own statement (#3290); the second Season-slot read is the events' tier slots, in
-    // play order with their status, for tiers and prices (#2044); a third is the contest count,
-    // through the Season slots contests cover (#2014).
+    // play order with their status, for tiers and prices (#2044). No contest count is read: that is
+    // a root admin's readiness count of one event (getEvent), which no list shows (#3974).
     expect(statementCounts(statements).filter(([statement]) => statement.includes('sport_league_season_competition_slots') || statement.includes('sport_league_competition_slots'))).toEqual([
       ['SELECT sport_league_competition_slots', 1],
-      ['SELECT sport_league_season_competition_slots', 3],
+      ['SELECT sport_league_season_competition_slots', 2],
     ]);
   });
 
@@ -302,6 +331,27 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
       call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, rootAdmin),
       rowsShown: (response) => okBody(response, SportEventTierListResponseSchema).tiers.length,
     });
+  });
+
+  it("POST a slot's tier auto-assign: the same statements for a head-to-head field of 4 teams as for 40, answering the field without reading a game's result (#3985)", async () => {
+    const seed = async (games: number) => {
+      const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.DRAFT });
+      const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { id: 'asc' } });
+      await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { seedNumber: index + 1 } })));
+      await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), event.id), [{ tierKey: 'T1', tierNumber: 1 }, { tierKey: 'T2', tierNumber: 2 }]);
+      const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+    };
+    const autoAssign = async ({ event, seasonSlotId, rootAdmin }: Awaited<ReturnType<typeof seed>>) => getApp().inject({
+      method: 'POST', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/auto-assign`, headers: rootAdmin.headers, payload: {},
+    });
+
+    await expectSameStatementCount({ seed, call: autoAssign, rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.valuation?.sportEventTierId).length });
+    const event = await seed(2);
+    const { result: response, statements } = await recordStatements(() => autoAssign(event));
+
+    expect(response.statusCode).toBe(200);
+    expect(statementCounts(statements).filter(([statement]) => statement.includes('sport_event_round_match_game'))).toEqual([]);
   });
 
   it("GET a slot's tier list preview: the same statements for 2 hand placements in a dropped tier as for 20 (#3287)", async () => {

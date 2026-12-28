@@ -1,0 +1,309 @@
+/**
+ * Prisma adapter for the ClosedYearReader port (#3971): a league's closed championship years, from
+ * the rows their closes wrote and no others.
+ */
+
+import type { Prisma } from '@prisma/client';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
+import { ClosedYearFinishOutcome, ContestResultCount, ContestType, type EventNameFields } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
+
+const STANDING_SELECT = {
+  position: true,
+  displayPosition: true,
+  points: true,
+  placeCounts: true,
+  played: true,
+} as const satisfies Prisma.LeagueChampionshipYearStandingSelect;
+
+const FINISHED_CONTEST_SELECT = {
+  id: true,
+  contestId: true,
+  contestName: true,
+  contestType: true,
+  sportLeagueName: true,
+  endedAt: true,
+  settledAt: true,
+  entryCount: true,
+  rankedEntryCount: true,
+} as const satisfies Prisma.LeagueChampionshipYearContestSelect;
+
+const CONTEST_SELECT = {
+  ...FINISHED_CONTEST_SELECT,
+  championshipCount: true,
+} as const satisfies Prisma.LeagueChampionshipYearContestSelect;
+
+/** The finishes that won a contest: 1st place, several on a tie. */
+const WON = { outcome: ClosedYearFinishOutcome.PLACED, place: 1 } as const satisfies Prisma.LeagueChampionshipYearContestFinishWhereInput;
+
+/** A contest's winning finishes and the squad's own. */
+function wonOrOwnFinishes(squadId: string | null) {
+  return {
+    where: { outcome: ClosedYearFinishOutcome.PLACED, OR: [{ place: 1 }, ...(squadId === null ? [] : [{ squadId }])] },
+    orderBy: { squadId: 'asc' },
+    select: { squadId: true, place: true, tiedCount: true, points: true },
+  } as const satisfies Prisma.LeagueChampionshipYearContest$finishesArgs;
+}
+
+const HISTORY_CONTEST_SELECT = {
+  id: true,
+  contestId: true,
+  contestName: true,
+  contestType: true,
+  setupName: true,
+  trophyTemplateId: true,
+  trophySlots: { orderBy: { sportLeagueCompetitionSlotId: 'asc' }, select: { sportLeagueCompetitionSlotId: true } },
+  sportLeagueId: true,
+  sportLeagueName: true,
+  sportLeagueSeasonId: true,
+  seasonName: true,
+  previousSeasonId: true,
+  eventName: true,
+  eventWeekNumber: true,
+  soleSlotName: true,
+  endedAt: true,
+  settledAt: true,
+  rankedEntryCount: true,
+  leagueChampionshipYear: { select: { championshipYear: true } },
+  finishes: { where: { outcome: ClosedYearFinishOutcome.PLACED }, orderBy: [{ place: 'asc' }, { squadId: 'asc' }], select: { squadId: true, place: true, tiedCount: true } },
+} as const satisfies Prisma.LeagueChampionshipYearContestSelect;
+
+export class PrismaClosedYearReader implements ClosedYearReader {
+  constructor(private readonly prisma: ClientFor<'championship'>) {}
+
+  async findYearNumbers(leagueId: string): Promise<number[]> {
+    const rows = await this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, orderBy: { championshipYear: 'desc' }, select: { championshipYear: true } });
+    return rows.map((row) => row.championshipYear);
+  }
+
+  async findChampionship({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<ClosedYearChampionship | null> {
+    const year = await this.prisma.leagueChampionshipYear.findUnique({
+      where: { leagueId_championshipYear: { leagueId, championshipYear } },
+      select: {
+        id: true,
+        cupName: true,
+        standings: { select: { squadId: true, ...STANDING_SELECT }, orderBy: [{ position: 'asc' }, { squadId: 'asc' }] },
+      },
+    });
+    if (year === null) return null;
+    const contestsCounted = await this.countCountedContests([year.id]);
+    return { championshipYear, cupName: year.cupName, contestsCounted: contestsCounted.get(year.id) ?? 0, standings: year.standings };
+  }
+
+  async findChampions(leagueId: string): Promise<ClosedYearChampions[]> {
+    // 1st place alone answers both questions. The close ranks by points, then 1sts, then 2nds, so
+    // whoever played is ahead of, or level with, a squad that did not: with no 1st-placed squad
+    // that played, nobody did.
+    const rows = await this.prisma.leagueChampionshipYear.findMany({
+      where: { leagueId },
+      orderBy: { championshipYear: 'desc' },
+      select: { championshipYear: true, standings: { where: { position: 1 }, orderBy: { squadId: 'asc' }, select: { squadId: true, points: true, played: true } } },
+    });
+    return rows.map((row) => ({
+      championshipYear: row.championshipYear,
+      wasPlayed: row.standings.some((standing) => standing.played > 0),
+      championSquadIds: row.standings.filter((standing) => standing.points > 0).map((standing) => standing.squadId),
+    }));
+  }
+
+  async findSquadYear({ leagueId, championshipYear }: LeagueChampionshipYearKey, squadId: string): Promise<ClosedYearSquadRow | null> {
+    return (await this.squadRowsWhere({ leagueId, championshipYear }, squadId)).at(0) ?? null;
+  }
+
+  async findSquadYears(leagueId: string, squadId: string): Promise<ClosedYearSquadRow[]> {
+    return this.squadRowsWhere({ leagueId }, squadId);
+  }
+
+  async findSquadPlaces(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<number[]> {
+    if (championshipYears.length === 0) return [];
+    const rows = await this.prisma.leagueChampionshipYearContestFinish.findMany({
+      where: {
+        squadId,
+        outcome: ClosedYearFinishOutcome.PLACED,
+        yearContest: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } } },
+      },
+      select: { place: true },
+    });
+    return rows.flatMap((row) => row.place ?? []);
+  }
+
+  async findContests({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<ClosedYearContest[] | null> {
+    const year = await this.prisma.leagueChampionshipYear.findUnique({
+      where: { leagueId_championshipYear: { leagueId, championshipYear } },
+      select: { contests: { select: { ...CONTEST_SELECT, finishes: { where: WON, orderBy: { squadId: 'asc' }, select: { squadId: true } } } } },
+    });
+    return year === null ? null : year.contests.map(({ finishes, ...row }) => ({ ...toClosedYearContest(row), winnerSquadIds: finishes.map((finish) => finish.squadId) }));
+  }
+
+  async findFinishedContests({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<FinishedContest[] | null> {
+    const year = await this.prisma.leagueChampionshipYear.findUnique({
+      where: { leagueId_championshipYear: { leagueId, championshipYear } },
+      select: { contests: { select: FINISHED_CONTEST_SELECT } },
+    });
+    return year?.contests.map(toFinishedContest) ?? null;
+  }
+
+  async findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null> {
+    return this.squadContestsOfYear(key, squadId, {
+      championshipCount: ContestResultCount.COUNTED,
+      finishes: { some: { squadId, outcome: ClosedYearFinishOutcome.PLACED, ...(place !== null && { place }) } },
+    });
+  }
+
+  async findSquadEnteredContests(key: LeagueChampionshipYearKey, squadId: string): Promise<ClosedYearSquadContest[] | null> {
+    return this.squadContestsOfYear(key, squadId, { finishes: { some: { squadId } } });
+  }
+
+  async findSquadLatestContests(key: LeagueChampionshipYearKey, squadId: string, limit: number): Promise<ClosedYearSquadContest[] | null> {
+    return this.squadContestsOfYear(key, squadId, { finishes: { some: { squadId } } }, { orderBy: [{ settledAt: 'desc' }, { contestName: 'asc' }, { id: 'asc' }], take: limit });
+  }
+
+  async findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]> {
+    if (championshipYears.length === 0) return [];
+    const rows = await this.prisma.leagueChampionshipYearContest.findMany({
+      where: {
+        leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } },
+        OR: [{ endedAt: { gte: since } }, { endedAt: null, settledAt: { gte: since } }],
+      },
+      select: { ...CONTEST_SELECT, finishes: wonOrOwnFinishes(squadId) },
+    });
+    return rows.map((row) => toClosedYearSquadContest(row, squadId));
+  }
+
+  async findYearsWithContests(leagueId: string): Promise<number[]> {
+    const rows = await this.prisma.leagueChampionshipYear.findMany({
+      where: { leagueId, contests: { some: {} } },
+      orderBy: { championshipYear: 'desc' },
+      select: { championshipYear: true },
+    });
+    return rows.map((row) => row.championshipYear);
+  }
+
+  async findHistoryContests(leagueId: string, championshipYears: readonly number[]): Promise<HistoryContest[]> {
+    if (championshipYears.length === 0) return [];
+    const rows = await this.prisma.leagueChampionshipYearContest.findMany({
+      where: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } }, contestType: { not: ContestType.SQUARES } },
+      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      select: HISTORY_CONTEST_SELECT,
+    });
+    return rows.map(toHistoryContest);
+  }
+
+  /** The contests of the closed year a fixed where picks for a squad, null when the league has not closed it; `newest` orders them and stops at the first few. */
+  private async squadContestsOfYear(
+    { leagueId, championshipYear }: LeagueChampionshipYearKey,
+    squadId: string,
+    where: Prisma.LeagueChampionshipYearContestWhereInput,
+    newest: Pick<Prisma.LeagueChampionshipYear$contestsArgs, 'orderBy' | 'take'> = {},
+  ): Promise<ClosedYearSquadContest[] | null> {
+    const year = await this.prisma.leagueChampionshipYear.findUnique({
+      where: { leagueId_championshipYear: { leagueId, championshipYear } },
+      select: { contests: { ...newest, where, select: { ...CONTEST_SELECT, finishes: wonOrOwnFinishes(squadId) } } },
+    });
+    return year === null ? null : year.contests.map((row) => toClosedYearSquadContest(row, squadId));
+  }
+
+  /** The squad's row of each closed year the fixed where picks, newest first: three statements however many years. */
+  private async squadRowsWhere(where: Prisma.LeagueChampionshipYearWhereInput, squadId: string): Promise<ClosedYearSquadRow[]> {
+    const years = await this.prisma.leagueChampionshipYear.findMany({
+      where,
+      orderBy: { championshipYear: 'desc' },
+      select: { id: true, championshipYear: true, cupName: true, standings: { where: { squadId }, select: STANDING_SELECT } },
+    });
+    if (years.length === 0) return [];
+    const yearIds = years.map((year) => year.id);
+    const [places, contestsCounted] = await Promise.all([
+      // How many squads hold each place, and its points: the field, the ties and 1st's points.
+      this.prisma.leagueChampionshipYearStanding.groupBy({
+        by: ['leagueChampionshipYearId', 'position'],
+        where: { leagueChampionshipYearId: { in: yearIds } },
+        _count: { _all: true },
+        _max: { points: true },
+      }),
+      this.countCountedContests(yearIds),
+    ]);
+    return years.map((year): ClosedYearSquadRow => {
+      const ofYear = places.filter((place) => place.leagueChampionshipYearId === year.id);
+      const standing = year.standings.at(0);
+      return {
+        championshipYear: year.championshipYear,
+        cupName: year.cupName,
+        contestsCounted: contestsCounted.get(year.id) ?? 0,
+        squadCount: ofYear.reduce((sum, place) => sum + place._count._all, 0),
+        leaderPoints: Math.max(0, ...ofYear.map((place) => place._max.points ?? 0)),
+        standing: standing === undefined ? null : {
+          ...standing,
+          tied: ofYear.some((place) => place.position === standing.position && place._count._all > 1),
+        },
+      };
+    });
+  }
+
+  /** How many contests counted in each closed year's championship, by year row; a year with none is left out. */
+  private async countCountedContests(yearIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.prisma.leagueChampionshipYearContest.groupBy({
+      by: ['leagueChampionshipYearId'],
+      where: { leagueChampionshipYearId: { in: [...yearIds] }, championshipCount: ContestResultCount.COUNTED },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.leagueChampionshipYearId, row._count._all]));
+  }
+}
+
+type ContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT }>;
+type SquadContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT & { finishes: ReturnType<typeof wonOrOwnFinishes> } }>;
+type FinishedContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof FINISHED_CONTEST_SELECT }>;
+type HistoryContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof HISTORY_CONTEST_SELECT }>;
+
+function toFinishedContest({ contestName, endedAt, settledAt, ...row }: FinishedContestRow): FinishedContest {
+  return { ...row, name: contestName, completedAt: endedAt ?? settledAt };
+}
+
+function toClosedYearContest({ championshipCount, ...row }: ContestRow): Omit<ClosedYearContest, 'winnerSquadIds'> {
+  return { ...toFinishedContest(row), championshipCount };
+}
+
+function toClosedYearSquadContest({ finishes, ...row }: SquadContestRow, squadId: string | null): ClosedYearSquadContest {
+  const own = finishes.find((finish) => finish.squadId === squadId);
+  return {
+    ...toClosedYearContest(row),
+    winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId),
+    squadFinish: own === undefined ? null : { place: placed(own.place), tied: placed(own.tiedCount) > 1, points: placed(own.points) },
+  };
+}
+
+/** A column of a PLACED finish, which the database checks is set. */
+function placed(value: number | null): number {
+  if (value === null) throw new Error('A placed finish of a closed year has no place, tie count or points.');
+  return value;
+}
+
+/** A saved contest with its trophy as the close keyed and named it. */
+function toHistoryContest(row: HistoryContestRow): HistoryContest {
+  return {
+    id: row.id,
+    contestId: row.contestId,
+    name: row.contestName,
+    contestType: row.contestType,
+    sportLeagueId: row.sportLeagueId,
+    sportLeagueName: row.sportLeagueName,
+    season: { id: row.sportLeagueSeasonId, name: row.seasonName, championshipYear: row.leagueChampionshipYear.championshipYear },
+    previousSeasonId: row.previousSeasonId,
+    completedAt: row.endedAt,
+    settledAt: row.settledAt,
+    rankedEntryCount: row.rankedEntryCount,
+    trophy: row.trophyTemplateId === null || row.setupName === null ? null : {
+      key: { templateId: row.trophyTemplateId, slotDefinitionIds: row.trophySlots.map((slot) => slot.sportLeagueCompetitionSlotId) },
+      setupName: row.setupName,
+      soleSlotName: row.soleSlotName,
+      event: closedEventNameOf(row),
+    },
+    finishes: row.finishes.map(({ squadId, place, tiedCount }) => ({ squadId, place: placed(place), tiedCount: placed(tiedCount) })),
+  };
+}
+
+/** The one event's name as the close copied it: its own, or its week of the sports league; null for no single event. */
+function closedEventNameOf({ eventName, eventWeekNumber, sportLeagueName }: Pick<HistoryContestRow, 'eventName' | 'eventWeekNumber' | 'sportLeagueName'>): EventNameFields | null {
+  if (eventName !== null) return { name: eventName, weekName: null };
+  return eventWeekNumber === null ? null : { name: null, weekName: { league: sportLeagueName, weekNumber: eventWeekNumber } };
+}

@@ -27,7 +27,7 @@ import { createMatchRow, rowSideId } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { findUnindexedScans } from '../index-check';
-import { expectConstantQueries } from '../query-scaling';
+import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 
 beforeAll(async () => { await setupIntegrationTests(); });
@@ -107,7 +107,7 @@ async function findingOf(overrideId: string, sportLeagueId: string, sportEventId
 }
 
 describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
-  it('reads every standing override of every fact in every league in one statement, oldest entry first, each with where it stands (a Game, a Game side or an Event Field row) and its event, league, who entered it, the run that last raised a finding about it and its open finding, leaving out closed ones', async () => {
+  it('reads every standing override of every fact in every league in one statement, oldest entry first, each with where it stands (a Game, a Game side or an Event Field row) and who entered it, the run that last raised a finding about it and its open finding, leaving out closed ones', async () => {
     const admin = (await createTestUser({ isRootAdmin: true })).user;
     const other = await footballLeague();
     const tour = await eventWithGames(2);
@@ -129,19 +129,47 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
 
     const { result, statements } = await recordStatements(() => overrides().standingOverrides());
 
-    // One joined statement; the events have their own names, so none is read for a week event's.
     expect(statements).toHaveLength(1);
-    expect(result.map((each) => [each.id, each.status, each.where, 'sportEventName' in each.named ? each.named.sportEventName.name : null, each.sportLeague.id, each.lastSyncRunId, each.openFindingId])).toEqual([
-      [correction.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: first.gameId, sideNumber: 2 }, 'Standing Open', tourLeagueId, latest.runId, latest.findingId],
-      [fill.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME, sportEventId: elsewhere.event.id, gameId: theirs.gameId }, 'Standing Open', other.id, null, null],
-      [kept.id, AdminOverrideStatus.KEPT_OVER_FEED, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: second.gameId, sideNumber: 1 }, 'Standing Open', tourLeagueId, resolved.runId, null],
-      [ranked.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: tour.event.id, sportEventParticipantId: fieldRow.id }, 'Standing Open', tourLeagueId, null, null],
+    expect(result.map((each) => [each.id, each.status, each.where, each.lastSyncRunId, each.openFindingId])).toEqual([
+      [correction.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: first.gameId, sideNumber: 2 }, latest.runId, latest.findingId],
+      [fill.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME, sportEventId: elsewhere.event.id, gameId: theirs.gameId }, null, null],
+      [kept.id, AdminOverrideStatus.KEPT_OVER_FEED, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: second.gameId, sideNumber: 1 }, resolved.runId, null],
+      [ranked.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: tour.event.id, sportEventParticipantId: fieldRow.id }, null, null],
     ]);
-    expect(result[1]).toMatchObject({ sportLeague: { name: other.name, sport: Sport.FOOTBALL }, enteredBy: { id: admin.id }, note: 'From the league\'s own site', kind: AdminOverrideKind.FILL });
+    expect(result[1]).toMatchObject({ enteredBy: { id: admin.id }, note: 'From the league\'s own site', kind: AdminOverrideKind.FILL });
   });
 
   it('reads none when no override stands', async () => {
     await expect(overrides().standingOverrides()).resolves.toEqual([]);
+  });
+});
+
+describe('AdminOverridePlaces over the owners\' own reads (#3975)', () => {
+  it('names the place of each standing override and its sport league, a week event by its league and week, in the same few statements for 2 events as for 20', async () => {
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const { adminOverrides, adminOverridePlaces } = integrationAdapters();
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const league = await footballLeague();
+        for (let row = 0; row < rows; row += 1) {
+          const { games } = await eventWithGames(1, league.id);
+          await open(admin.id, kickoffOf(expectDefined(games[0], 'the Game').gameId), AdminOverrideKind.CORRECTION, new Date('2027-04-01T12:00:00Z'));
+        }
+        return league;
+      },
+      call: async (league) => {
+        const placed = await adminOverridePlaces.placed(await adminOverrides.standingOverridesOfLeague(league.id, [AdminOverrideFact.GAME_KICKOFF]));
+        for (const { named, sportLeague } of placed) expect([named, sportLeague]).toMatchObject([{ sportEventName: { name: 'Standing Open', weekName: null } }, { id: league.id, name: league.name, sport: Sport.FOOTBALL }]);
+        return placed;
+      },
+      rowsShown: (placed) => placed.length,
+    });
+    const week = await eventWithGames(1, undefined, true);
+    await open(admin.id, kickoffOf(expectDefined(week.games[0], 'the Game').gameId), AdminOverrideKind.CORRECTION, new Date('2027-04-01T12:00:00Z'));
+
+    const [placed] = await adminOverridePlaces.placed(await adminOverrides.standingOverridesOfLeague(week.event.sportLeagueId, [AdminOverrideFact.GAME_KICKOFF]));
+
+    expect(placed.named).toMatchObject({ sportEventId: week.event.id, sportEventName: { name: null, weekName: { league: placed.sportLeague.name, weekNumber: 1 } } });
   });
 });
 
@@ -351,7 +379,7 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope l
 });
 
 describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a participant (#3285)', () => {
-  it('reads the league\'s standing correction of a participant\'s name named by the participant, leaving out another league\'s', async () => {
+  it('reads the league\'s standing correction of a participant\'s name, which its places name by the participant, leaving out another league\'s', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const [mine, other] = [await footballLeague(), await footballLeague()];
     const golfer = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: mine.id, name: 'Standing Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
@@ -360,7 +388,8 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a participa
     const correction = await getPrisma().adminOverride.create({ data: row(golfer.id), select: { id: true } });
     await getPrisma().adminOverride.create({ data: row(elsewhere.id) });
 
-    const standing = await integrationAdapters().adminOverrides.standingOverridesOfLeague(mine.id, [AdminOverrideFact.PARTICIPANT_NAME]);
+    const { adminOverrides, adminOverridePlaces } = integrationAdapters();
+    const standing = await adminOverridePlaces.named(await adminOverrides.standingOverridesOfLeague(mine.id, [AdminOverrideFact.PARTICIPANT_NAME]));
 
     expect(standing.map(({ id, named }) => ({ id, named }))).toEqual([{
       id: correction.id,

@@ -142,7 +142,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
         : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
-  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id));
+  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
   const slotOf = (week: Week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id));
   const entry = await prisma.contestEntry.create({
     data: {
@@ -181,6 +181,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
     { category: 'GAME', games },
     { sportEventId },
     {
+      years: integrationAdapters().championshipYears,
       now: () => new Date(),
       ports: integrationAdapters(),
       providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
@@ -534,7 +535,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
   // The three levels a call-off reaches, each pinned per table (#3830). These count SQL statements,
   // a relation load being one of its own, while the route's queryCeiling counts Prisma operations
   // (one per repository call, its relation loads included): different units, so the totals here
-  // (84, 98, 120) and the ceiling (34) are not meant to match, and neither is "fixed" to the other.
+  // (85, 99, 121) and the ceiling (34) are not meant to match, and neither is "fixed" to the other.
   it('sends a fixed set of statements per table at each level a synced week\'s call-off reaches: only its Game; the slot and its competition starting; the slot, the week and the competition ending', async () => {
     const { week, gameIds, callOff } = await callOffWeek(3);
     const measure = (gameId: string | undefined) => holdingBackgroundJobs(() => recordStatements(() => callOff(expectDefined(gameId))));
@@ -569,7 +570,8 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       ['SELECT sport_event_round_matches', 5],
       ['SELECT sport_event_rounds', 4],
       ['SELECT sport_event_slots', 6],
-      ['SELECT sport_events', 3],
+      // One is whether the event's championship year still takes a change (#4017).
+      ['SELECT sport_events', 4],
       ['SELECT sport_league_competition_slots', 4],
       ['SELECT sport_league_competitions', 1],
       ['SELECT sport_league_phases', 1],
@@ -610,7 +612,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       ['SELECT sport_event_round_matches', 6],
       ['SELECT sport_event_rounds', 5],
       ['SELECT sport_event_slots', 7],
-      ['SELECT sport_events', 4],
+      ['SELECT sport_events', 5],
       ['SELECT sport_league_competition_slots', 5],
       ['SELECT sport_league_competitions', 1],
       ['SELECT sport_league_phases', 1],
@@ -658,7 +660,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       ['SELECT sport_event_round_matches', 6],
       ['SELECT sport_event_rounds', 5],
       ['SELECT sport_event_slots', 8],
-      ['SELECT sport_events', 4],
+      ['SELECT sport_events', 5],
       ['SELECT sport_league_competition_slots', 6],
       ['SELECT sport_league_competitions', 2],
       ['SELECT sport_league_phases', 2],

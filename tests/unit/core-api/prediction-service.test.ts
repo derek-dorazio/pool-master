@@ -4,7 +4,7 @@
  * stored picks and the week's status rather than the calls that wrote them.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { pollRanksOf } from '../../support/poll-ranks';
+import { weekPollsOf } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
@@ -20,7 +20,7 @@ import {
   ContestType,
   contestEntrySlotStatus,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   TiebreakerKind,
   type ContestTiebreaker,
   type SeasonSlotPoll,
@@ -107,13 +107,15 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const eventResults = testEventResults(testDomainEvents({ queue: jobQueue }));
   const service = calledVia(new PredictionService({ eventResults, ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
-    polls: pollRanksOf(polls),
+    polls: weekPollsOf(polls),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
     matches: week.matchRepo(),
+    ...week.gameReaders(),
+    slotStandings: world.slotStandingRepo(),
     field: week.fieldRepo(),
     participants: week.participantRepo(),
     predictions: {
@@ -132,7 +134,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
 
   const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
-  const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryRoundMatchPredictionWrite => ({
+  const pick = (game: SportEventRoundMatchResults, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryRoundMatchPredictionWrite => ({
     sportEventRoundMatchId: game.id,
     sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
     fedSeasonSeatId: null,
@@ -152,7 +154,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
       .sort((left, right) => left[0].localeCompare(right[0])),
     setNow: (when: Date) => { now = when; },
     /** Stores the week's poll, ranking each game's side given, as the sync does when it arrives. */
-    setPoll: (ranks: readonly [SportEventRoundMatch, 'home' | 'away', number][]) => {
+    setPoll: (ranks: readonly [SportEventRoundMatchResults, 'home' | 'away', number][]) => {
       polls.push({
         seasonSlotId: expectDefined(thursday.slot.seasonSlotId),
         setAt: at(-48),
@@ -552,9 +554,9 @@ describe('PredictionService — a submitted week before the first kickoff', () =
 
 describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved to another week (#2016)', () => {
   /** The feed moves the game to another week, a WEEK slot named by its number: its every Game is played there now. */
-  function moveAway(context: ReturnType<typeof setup>, game: SportEventRoundMatch) {
+  function moveAway(context: ReturnType<typeof setup>, game: SportEventRoundMatchResults) {
     const stored = expectDefined(context.week.matches.get(game.id));
-    const target: SportEventRoundMatch = {
+    const target: SportEventRoundMatchResults = {
       ...stored,
       id: 'match-in-week-2',
       sportEventId: 'event-week-2',
@@ -846,7 +848,7 @@ describe('PredictionService — after the week\'s first kickoff', () => {
 
     // Sunday's game is moved out of the week, and the rule replaces it with Monday's, locking at its kickoff.
     const { monday } = context.games;
-    const dated = (match: SportEventRoundMatch) => ({ ...match, scheduledDate: at(80), games: match.games.map((game) => ({ ...game, locksAt: at(80) })) });
+    const dated = (match: SportEventRoundMatchResults) => ({ ...match, scheduledDate: at(80), games: match.games.map((game) => ({ ...game, locksAt: at(80) })) });
     context.week.putMatches([...context.week.matches.values()]
       .filter((match) => match.sportEventId === monday.sportEventId)
       .map((match) => ({ ...(match.id === monday.id ? dated(match) : match), slot: { ...match.slot, tiebreakerMatchId: monday.id } })));

@@ -1,3 +1,4 @@
+import { fakePickSheet } from '../../support/fake-pick-sheet';
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { buildCoveredSlot, buildSportEvent, buildSportEventTierGroup } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
@@ -13,6 +14,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
+import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestEntryPickService, type EntryEventSettleInput, type EntryPickChangeInput } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { testDomainEvents } from '../../support/domain-events';
@@ -230,10 +232,9 @@ function buildWorld(options: WorldOptions = {}) {
   };
   const deps = {
     sportEvents: { findByIds: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
-    matches: { findBySportEvent: async () => [] },
     seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,
-    contests: fakeContestRepo({ findById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
+    contests: fakeContestRepo({ findWithSportById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
     configurations: fakeContestConfigurationRepo({ findByContest: async () => configuration }),
     entries: fakeContestEntryRepo({ findByContest: async () => entries }),
     memberships: fakeLeagueMembershipRepo({
@@ -250,14 +251,13 @@ function buildWorld(options: WorldOptions = {}) {
     }),
     participants: fakeParticipantRepo({ findByIds: async () => participants }),
     picks: fakeContestEntryPickRepo({
-      findByEntriesWithParticipant: async (entryIds: readonly string[], options?: { sportEventId?: string }) =>
-        picks.filter((pick) => entryIds.includes(pick.entryId)
-          && (options?.sportEventId === undefined || pick.sportEventId === options.sportEventId)),
+      findByEntriesInEvent: async (entryIds: readonly string[], sportEventId: string) =>
+        picks.filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId),
     }),
     pickWrites: stubInstance(ContestEntryPickService, {
       // Decides on the entry's picks in the event, then applies the write, as the lock-holding service does.
       changeEntryPick: async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }: EntryPickChangeInput) => {
-        const write = decide(lockedPicks(entryId, sportEventId));
+        const write = await decide(lockedPicks(entryId, sportEventId));
         if (write?.removePickId) {
           const index = picks.findIndex((pick) => pick.id === write.removePickId);
           if (index >= 0) picks.splice(index, 1);
@@ -295,6 +295,28 @@ function buildWorld(options: WorldOptions = {}) {
     domainEvents: testDomainEvents(),
   };
   const service = calledVia(new SelectionService(deps), viaMemberRequest);
+  // A pick change reads one entry, the actor's seat and the event's pick sheet (#3973), from the same rows.
+  const pickChanges = calledVia(new EntryPickChangeService({
+    now: deps.now,
+    contests: deps.contests,
+    configurations: deps.configurations,
+    entries: { findById: async (id: string) => entries.find((row) => row.id === id) ?? null },
+    squadMemberships: { findBySquadAndUser: async (squadId: string, userId: string) =>
+      squadMemberships.find((m) => m.squadId === squadId && m.userId === userId) ?? null },
+    sportEvents: { findPickTiming: async (id: string) => (id === EVENT_ID ? { id, status: sportEvent.status, startDate: sportEvent.startDate } : null) },
+    field: { findSportEventIdOf: async (id: string) => fieldRowById.get(id)?.sportEventId ?? null },
+    tiers: fakePickSheet({
+      rows: () => field.map((row) => {
+        const valuation = valuations.find((candidate) => candidate.sportEventParticipantId === row.id);
+        return { sportEventParticipantId: row.id, participantId: row.participantId, status: row.status, tierNumber: valuation?.tierNumber ?? null, price: valuation?.price ?? null };
+      }),
+      tiers: tierGroups,
+      salaryCap: null,
+    }),
+    picks: deps.picks,
+    pickWrites: deps.pickWrites,
+    domainEvents: deps.domainEvents,
+  }), viaMemberRequest);
 
   return {
     service,
@@ -305,14 +327,14 @@ function buildWorld(options: WorldOptions = {}) {
     held: (entryId: string) =>
       picks.filter((pick) => pick.entryId === entryId).map((pick) => pick.sportEventParticipantId.replace('sep-', '')),
     pickFor: (entryId: string, golfer: string, actorUserId = entryId === ENTRY_A ? ALICE : BOB) =>
-      service.selectPick({
+      pickChanges.selectPick({
         contestId: CONTEST_ID,
         entryId,
         sportEventParticipantId: `sep-${golfer}`,
         actorUserId,
       }),
     unpickFor: (entryId: string, golfer: string, actorUserId = entryId === ENTRY_A ? ALICE : BOB) =>
-      service.unselectPick({
+      pickChanges.unselectPick({
         contestId: CONTEST_ID,
         entryId,
         sportEventParticipantId: `sep-${golfer}`,

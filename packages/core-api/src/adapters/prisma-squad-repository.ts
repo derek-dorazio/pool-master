@@ -48,14 +48,19 @@ export class PrismaSquadRepository implements SquadRepository {
     });
   }
 
-  async findByLeague(leagueId: string, includeInactive = false): Promise<Squad[]> {
-    const rows = await this.prisma.squad.findMany({
-      where: {
-        leagueId,
-        ...(includeInactive ? {} : { status: SquadStatus.ACTIVE }),
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+  async findByIds(ids: readonly string[]): Promise<Squad[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.squad.findMany({ where: { id: { in: [...new Set(ids)] } } });
+    return rows.map(mapToSquad);
+  }
+
+  async findAllOfLeague(leagueId: string): Promise<Squad[]> {
+    const rows = await this.prisma.squad.findMany({ where: { leagueId }, orderBy: { createdAt: 'asc' } });
+    return rows.map(mapToSquad);
+  }
+
+  async findActiveOfLeague(leagueId: string): Promise<Squad[]> {
+    const rows = await this.prisma.squad.findMany({ where: { leagueId, status: SquadStatus.ACTIVE }, orderBy: { createdAt: 'asc' } });
     return rows.map(mapToSquad);
   }
 

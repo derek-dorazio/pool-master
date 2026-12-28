@@ -32,7 +32,8 @@ import {
   GamePickBasis,
   PickEmMode,
   PickOutcome,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   soleItem,
 } from '@poolmaster/shared/domain';
 import type { BracketScore, ScoredBracketPick } from './bracket-picks';
@@ -81,7 +82,7 @@ export function weeklySeasonTeamPicks<Pick extends PickTeamColumns & { participa
  * Whether a completed game's result is what the pick says: its team won. A tied game has no
  * winner, so no pick on it comes true. Its one caller asks only of a completed game.
  */
-function pickCameTrue(game: SportEventRoundMatch, pick: GamePick): boolean {
+function pickCameTrue(game: SportEventRoundMatchStructure, pick: GamePick): boolean {
   const winner = winnerParticipantId(game);
   // A seat pick's null team never equals a winner, so it never comes true here (a bracket scores it by `pickedTeamOf`).
   return winner !== null && winner === pick.sportEventParticipantId;
@@ -102,7 +103,7 @@ export interface GamePickScoring {
  * game without both scores and a spread to measure them by. The winner of a game ended early (#825).
  * Undefined for a game still to be decided.
  */
-function coverOf(game: SportEventRoundMatch): string | null | undefined {
+function coverOf(game: SportEventRoundMatchResults): string | null | undefined {
   if (game.status !== MatchStatus.COMPLETED) return undefined;
   const winner = winnerParticipantId(game);
   if (game.ending !== MatchEnding.PLAYED && winner !== null) return winner;
@@ -132,7 +133,7 @@ function pickValue(pick: GamePick, { mode, pointsPerWin }: GamePickScoring): num
  * nothing and is not counted.
  */
 export function scoreGamePicks(
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchResults[],
   picks: readonly GamePick[],
   scoring: GamePickScoring,
 ): BracketScore {
@@ -176,13 +177,13 @@ export function scoreGamePicks(
  * which `SlotTiebreakerService` chooses by the one rule. Null while no game's slot names it among
  * these, or when games of two slots each name one (a guess per slot is slice 18b's).
  */
-export function slotTiebreakerGame<Match extends Pick<SportEventRoundMatch, 'id' | 'slot'>>(games: readonly Match[]): Match | null {
+export function slotTiebreakerGame<Match extends Pick<SportEventRoundMatchStructure, 'id' | 'slot'>>(games: readonly Match[]): Match | null {
   const named = games.filter((game) => game.slot.tiebreakerMatchId === game.id);
   return soleItem(named) ?? null;
 }
 
 /** A played game's combined score, both teams together: what a tiebreaker guesses. Null until it completes. */
-export function gameTotalPoints(game: SportEventRoundMatch | null): number | null {
+export function gameTotalPoints(game: SportEventRoundMatchResults | null | undefined): number | null {
   if (game?.status !== MatchStatus.COMPLETED) return null;
   const scores = game.sides.map((side) => matchScoreOf(game, side.sideNumber));
   const known = scores.filter((score): score is number => score !== null);

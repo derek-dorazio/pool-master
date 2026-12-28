@@ -3,7 +3,7 @@ import type { ContestDto } from '@/lib/api';
 import type { ContestCoveredSlot } from './contest-events';
 import { teamNamesOf } from './pick-em-board';
 import { isSurvivorWeek, shownSeasonWeek, survivorPickTeam } from './pick-em-week';
-import { eventFieldQueryOptions } from './use-event-games';
+import { eventFieldTeamsQueryOptions } from './use-event-games';
 import { gamePicksQueryOptions } from './use-game-picks';
 
 /**
@@ -21,7 +21,7 @@ export function useSurvivorEntryPick(
 ): string | null {
   const reads = enabled && slot !== null && slot.sportEventId !== null;
   const picksQuery = useQuery({ ...gamePicksQueryOptions(contest, entryId, slot?.entrySlotId ?? ''), enabled: reads });
-  const fieldQuery = useQuery({ ...eventFieldQueryOptions(slot?.sportEventId ?? ''), enabled: reads });
+  const teamsQuery = useQuery({ ...eventFieldTeamsQueryOptions(slot?.sportEventId ?? ''), enabled: reads });
   const picks = picksQuery.data;
   if (!reads || !picks || !isSurvivorWeek(picks)) {
     return null;
@@ -30,7 +30,7 @@ export function useSurvivorEntryPick(
   if (!team) {
     return null;
   }
-  const name = (fieldQuery.data ? teamNamesOf(fieldQuery.data) : undefined)?.get(team.sportEventParticipantId) ?? team.name;
+  const name = (teamsQuery.data ? teamNamesOf(teamsQuery.data) : undefined)?.get(team.sportEventParticipantId) ?? team.name;
   // The week goes by the name the API gives it (#2634): a contest from Week 5 starts at "Week 5".
   const week = shownSeasonWeek(picks);
   return week === null ? name : `${week.name}: ${name}`;

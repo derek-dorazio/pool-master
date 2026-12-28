@@ -18,6 +18,7 @@ import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedScope } from '../../support/balldontlie-feed-scope';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -46,6 +47,7 @@ describe('IngestionService manual sync submission', () => {
       }));
       const syncRuns = inMemorySyncRuns();
       const service = calledVia(new IngestionService({
+        years: OPEN_CHAMPIONSHIP_YEARS,
         now: () => new Date(),
         ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findFeedScope, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,

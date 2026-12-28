@@ -1,4 +1,4 @@
-import { feedLoad } from '../../support/feed-bracket-load';
+import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -24,6 +24,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/b
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg } from '../../support/provider-places';
 import { dateOnly, timed } from '../../support/timed-starts';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
@@ -77,7 +78,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     return [name, store.addToField(event.id, team.id).id];
   })) as Record<(typeof TEAMS)[number], string>;
   let sequence = 0;
-  const bracket = new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -97,13 +98,13 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     derivations,
     unitOfWork: passThroughUnitOfWork,
     sportEvents: store.sportEventRepo(),
-    matches: store.matchRepo(),
+    eventGames: store.eventGames(),
     games,
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
     seats: NO_SEATS,
     bracket,
-    rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+    rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
     overrides: holds.overrides,
     findings: holds.findings,
     now: () => KICKOFF,
@@ -155,7 +156,7 @@ const WEEK = [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 
 /** Where each side of the match numbered `matchNumber` plays its Game 1, as `[side number, HOME | AWAY | NONE]`. */
 function gameOneHomeAway(store: InMemorySportEvents, matchNumber: number) {
   const match = expectDefined(store.matchRows.find((row) => row.matchNumber === matchNumber));
-  return expectDefined(match.games.find((each) => each.gameNumber === 1)).sideResults.map((result) => [result.sideNumber, result.homeAway]);
+  return expectDefined(match.games.find((each) => each.gameNumber === 1)).sides.map((side) => [side.sideNumber, side.homeAway]);
 }
 
 describe('ProviderGameSlateService', () => {
@@ -598,7 +599,7 @@ describe('ProviderGameSlateService', () => {
         followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       };
       let sequence = 0;
-      const bracket = new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -615,13 +616,13 @@ describe('ProviderGameSlateService', () => {
     derivations: recordingDerivations(),
         unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
-        matches: store.matchRepo(),
+        eventGames: store.eventGames(),
         games: store.gameRepo(),
         field: store.fieldRepo(),
         mappings: store.mappingRepo(),
         seats,
         bracket,
-        rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
         overrides: kickoffHolds().overrides,
         findings: playoffHolds.findings,
         now: () => KICKOFF,
@@ -923,7 +924,7 @@ describe('ProviderGameSlateService', () => {
       const { sync, sides, store, event, bracket } = playoffSetup();
       await sync(WILD_CARD);
       await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
-      const propose = jest.spyOn(bracket, 'proposeRoundMatchups');
+      const propose = jest.spyOn(bracket, 'proposeOpenRound');
 
       await expect(sync([...WILD_CARD, playoffGame('d1', 2, 1, 6, 168), playoffGame('d2', 2, 2, 4, 170)]))
         .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
@@ -968,7 +969,7 @@ describe('ProviderGameSlateService', () => {
         return [name, store.addToField(event.id, side.id).id];
       })) as Field;
       let sequence = 0;
-      const bracket = new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -984,13 +985,13 @@ describe('ProviderGameSlateService', () => {
     derivations: recordingDerivations(),
         unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
-        matches: store.matchRepo(),
+        eventGames: store.eventGames(),
         games: store.gameRepo(),
         field: store.fieldRepo(),
         mappings: store.mappingRepo(),
         seats: seats(field),
         bracket,
-        rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
+        rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
         overrides: kickoffHolds().overrides,
         findings: kickoffHolds().findings,
         now: () => KICKOFF,
@@ -1207,7 +1208,7 @@ describe('ProviderGameSlateService', () => {
         roundNumber: 1, matchNumber, isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null,
         sides: [{ sideNumber: 1, sportEventParticipantId: field.Lions, homeAway: HomeAway.AWAY }, { sideNumber: 2, sportEventParticipantId: field.Bears, homeAway: HomeAway.HOME }],
       });
-      await viaAdmin()(() => context.bracket.loadBracket(context.event.id, feedLoad([meeting(1), meeting(2)])));
+      await viaAdmin()(() => loadBracketOver(context.bracket, context.store.eventGames(), context.event.id, feedLoad([meeting(1), meeting(2)])));
       await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
 
       await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: context.event.id });

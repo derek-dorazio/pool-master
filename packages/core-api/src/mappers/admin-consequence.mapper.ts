@@ -67,7 +67,7 @@ export function toSlotStatusMovesResponse(seasonSlotId: string, moves: readonly 
 
 /** What a Re-settle of a slot does. */
 export function toSlotResettleConsequenceDto(consequence: SlotResettleConsequence): SlotResettleConsequenceDto {
-  return { resettles: toContestReachDto(consequence.resettles), standsYearClosed: toContestReachDto(consequence.standsYearClosed), undoable: consequence.undoable };
+  return { resettles: toContestReachDto(consequence.resettles), undoable: consequence.undoable };
 }
 
 /** What a root admin's release of a draft event does. */

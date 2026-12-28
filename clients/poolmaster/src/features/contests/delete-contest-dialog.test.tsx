@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getCreateContestMenuQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
 import { DeleteContestDialog } from './delete-contest-dialog';
@@ -24,6 +25,8 @@ function renderDialog() {
   const onOpenChange = vi.fn();
   const onDeleted = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Create contest's menu, as the list page left it: its used marks and count.
+  queryClient.setQueryData(getCreateContestMenuQueryKey({ path: { id: 'league-1' } }), { yourLeagues: [], sports: [], openingSportLeagueId: null, years: [] });
   render(
     <QueryClientProvider client={queryClient}>
       <DeleteContestDialog
@@ -38,7 +41,7 @@ function renderDialog() {
       <Toaster />
     </QueryClientProvider>,
   );
-  return { onDeleted, onOpenChange };
+  return { onDeleted, onOpenChange, queryClient };
 }
 
 function confirmDelete() {
@@ -61,6 +64,16 @@ describe('DeleteContestDialog', () => {
     expect(deleteContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Masters Pool deleted');
+  });
+
+  it('marks Create contest\'s menu stale once the contest is deleted, since deleting it can free its sports league\'s place in the year', async () => {
+    deleteContestMock.mockResolvedValue({ data: undefined });
+    const { onDeleted, queryClient } = renderDialog();
+
+    confirmDelete();
+
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    expect(queryClient.getQueryState(getCreateContestMenuQueryKey({ path: { id: 'league-1' } }))?.isInvalidated).toBe(true);
   });
 
   it('keeps the dialog open with the refusal and logs it as a warning when the API refuses', async () => {

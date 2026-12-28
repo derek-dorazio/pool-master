@@ -1,6 +1,6 @@
 import { MatchStatus } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { PickEmBoardGameDto, PickEmLeaderboardResponse, SportEventParticipantDto } from '@/lib/api';
+import type { PickEmBoardGameDto, PickEmLeaderboardResponse, EventFieldTeamDto } from '@/lib/api';
 import { formatPlace, type PeekFact } from '@/features/shared/ui';
 import { logger } from '@/lib/logger';
 import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
@@ -79,7 +79,7 @@ export interface PickEmBoardGame extends Pick<WeekGame, 'status'> {
   id: string;
   /** "BUF at KC", or "BUF vs KC" at a neutral site. */
   matchup: string;
-  /** The result ("KC 27–20"), "Playing now", or the kickoff. */
+  /** The result ("KC 27–20", or "KC won" in a settled week, whose scores the board leaves out), "Playing now", or the kickoff. */
   progress: string;
 }
 
@@ -108,13 +108,15 @@ export function pickEmBoardGames(games: readonly WeekGame[], formatKickoff: (sta
 function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => string): string {
   if (game.status === MatchStatus.COMPLETED) {
     const winner = winningSide(game);
-    const loser = winner && opposingSide(game, winner.sideNumber);
-    if (winner && loser && winner.score !== null && loser.score !== null) {
-      return `${sideLabel(winner)} ${String(winner.score)}${SCORE_DASH}${String(loser.score)}`;
+    if (winner) {
+      const loser = opposingSide(game, winner.sideNumber);
+      return winner.score !== null && loser?.score != null
+        ? `${sideLabel(winner)} ${String(winner.score)}${SCORE_DASH}${String(loser.score)}`
+        : displayString('page.contests.pickEmBoardWon', { team: sideLabel(winner) });
     }
     const { first, second } = billedPickSides(game);
-    if (isTied(game) && first?.score != null && second?.score != null) {
-      return displayString('page.contests.pickEmBoardTie', { score: `${String(second.score)}${SCORE_DASH}${String(first.score)}` });
+    if (isTied(game)) {
+      return displayString('page.contests.pickEmBoardTie', { score: first?.score != null && second?.score != null ? ` ${String(second.score)}${SCORE_DASH}${String(first.score)}` : '' });
     }
   }
   if (game.status === MatchStatus.IN_PROGRESS) {
@@ -129,7 +131,7 @@ export function teamNamesOfGames(games: readonly WeekGame[]): ReadonlyMap<string
 }
 
 /** The field's teams by field row, by short name where a team has one, so a game fits a phone row. */
-export function teamNamesOf(field: readonly SportEventParticipantDto[]): ReadonlyMap<string, string> {
+export function teamNamesOf(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
   return new Map(field.map((row) => [row.id, row.participant.shortName ?? row.participant.name]));
 }
 

@@ -9,7 +9,7 @@ import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { championshipWeekendFixture } from './event-page-test-fixtures';
 import { StartPage } from './start-page';
 
-const { authState, getEventPageAtSportAddressMock, getEventPageMock, getContestOfferingAtSlotMock, listLeaguesMock, listSportLeaguesUsedMock, mockLogger } = vi.hoisted(() => {
+const { authState, getEventPageAtSportAddressMock, getEventPageMock, getContestOfferingAtSlotMock, listLeaguesMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
   return {
@@ -18,7 +18,6 @@ const { authState, getEventPageAtSportAddressMock, getEventPageMock, getContestO
     getEventPageMock: vi.fn(),
     getContestOfferingAtSlotMock: vi.fn(),
     listLeaguesMock: vi.fn(),
-    listSportLeaguesUsedMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -28,7 +27,6 @@ bindApiMocks({
   getEventPageAtSportAddress: getEventPageAtSportAddressMock,
   getContestOfferingAtSlot: getContestOfferingAtSlotMock,
   listLeagues: listLeaguesMock,
-  listSportLeaguesUsed: listSportLeaguesUsedMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
@@ -74,7 +72,7 @@ function primeLeagues(leagues: ReturnType<typeof buildLeague>[], role: LeagueRol
   listLeaguesMock.mockResolvedValue({
     data: listLeaguesData(leagues, leagues.map((league) => buildLeagueMembership({ id: `m-${league.id}`, leagueId: league.id, role }))),
   });
-  getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null, sameFormatRunning: [] } });
+  getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null, sameFormatRunning: [], overPlanCap: false } });
 }
 
 afterEach(() => {
@@ -82,7 +80,6 @@ afterEach(() => {
   getEventPageAtSportAddressMock.mockReset();
   getContestOfferingAtSlotMock.mockReset();
   listLeaguesMock.mockReset();
-  listSportLeaguesUsedMock.mockReset();
   authState.isAuthenticated = true;
 });
 
@@ -102,7 +99,7 @@ describe('Start from an event page', () => {
     renderStart(SQUARES);
 
     expect(await screen.findByText(/admin\/contests\/new/)).toHaveTextContent(
-      '/league/OFFICE/admin/contests/new?template=template-nfl-squares&event=event-nfl-squares&slot=season-slot-nfl-squares',
+      '/league/OFFICE/admin/contests/new/event-nfl-squares?template=template-nfl-squares&slot=season-slot-nfl-squares',
     );
   });
 
@@ -139,21 +136,19 @@ describe('Start from an event page', () => {
   it('lists only the leagues the commissioner runs: Set up where it can, View where it has one, See plans where its year is used up', async () => {
     const capped = leagueRun('GOLF', { planEntitlements: buildPlanEntitlements({ caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: 5 } }) });
     primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY'), capped]);
-    // The API answers that FAMILY already has a contest on exactly the offer's slots.
+    // The API answers that FAMILY already has a contest on exactly the offer's slots, and that
+    // GOLF's year uses its plan's five, so createContest would refuse it.
     getContestOfferingAtSlotMock.mockImplementation(({ path, query }: { path: { id: string }; query: { templateId: string; seasonSlotId: string } }) => Promise.resolve({
       data: {
         existingContestId: path.id === 'league-FAMILY' && query.templateId === 'template-nfl-squares' && query.seasonSlotId === 'season-slot-nfl-squares' ? 'contest-sq' : null,
         sameFormatRunning: [],
+        overPlanCap: path.id === 'league-GOLF',
       },
-    }));
-    // The year uses the plan's five, so the API answers that the offer's sports league is over the cap.
-    listSportLeaguesUsedMock.mockImplementation(({ query }: { query: { championshipYear: number; sportLeagueIds: string[] } }) => Promise.resolve({
-      data: { championshipYear: query.championshipYear, sportLeagueIds: ['a', 'b', 'c', 'd', 'e'], overCapSportLeagueIds: query.sportLeagueIds },
     }));
 
     renderStart(SQUARES);
 
-    expect(await screen.findByTestId('start-league-OFFICE-set-up')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=template-nfl-squares&event=event-nfl-squares&slot=season-slot-nfl-squares');
+    expect(await screen.findByTestId('start-league-OFFICE-set-up')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new/event-nfl-squares?template=template-nfl-squares&slot=season-slot-nfl-squares');
     expect(await screen.findByTestId('start-league-FAMILY-view')).toHaveAttribute('href', '/league/FAMILY/admin/contests/contest-sq');
     expect(await screen.findByTestId('start-league-GOLF-plans')).toHaveAttribute('href', '/league/GOLF/admin/plan');
     expect(screen.getByTestId('start-league-GOLF')).toHaveTextContent('sports leagues for 2027 are used');

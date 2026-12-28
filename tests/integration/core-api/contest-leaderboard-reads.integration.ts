@@ -18,7 +18,7 @@ import {
   teardownIntegrationTests,
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
-  integrationEventFieldCache, integrationEventDerivations,
+  integrationEventDerivations,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
@@ -38,7 +38,7 @@ import { createEventRounds, createSlottedEvent } from '../../support/slotted-eve
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
-import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
+import { settledEventPicks, type SettledPlace, type SettledSlotPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
 import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
@@ -140,7 +140,7 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
   const settledAt = new Date();
   const settledMajors = lastSettled ? majors : majors.slice(0, -1);
   const entries = [];
-  const slotPlaces = new Map<string, SettledPlace[]>();
+  const slotPlaces = new Map<string, SettledSlotPlace[]>();
   const contestPlaces: SettledPlace[] = [];
   for (let number = 1; number <= ENTRIES; number++) {
     const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Squad ${number} ${suffix}` } });
@@ -155,7 +155,7 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
       },
     });
     entries.push(entry);
-    await prisma.contestEntryPick.createMany({
+    const picks = await prisma.contestEntryPick.createManyAndReturn({
       data: majors.flatMap(({ field }) => field.map((row) => ({
         entryId: entry.id,
         sportEventParticipantId: row.id,
@@ -164,9 +164,12 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
     });
     // Entry 1 settles first in every major, entry 3 last.
     // The frozen standings at set places are this read test's input; settlement's ranking is tested in contest-settlement.
-    for (const { event } of settledMajors) {
+    for (const { event, field } of settledMajors) {
+      const picked = field.map((row) => expectDefined(picks.find((pick) => pick.sportEventParticipantId === row.id)));
       const slotId = await standingSlotOfEventRow(prisma, contest.id, event.id);
-      slotPlaces.set(slotId, [...(slotPlaces.get(slotId) ?? []), { contestEntryId: entry.id, position: number, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: number - 4 }]);
+      slotPlaces.set(slotId, [...(slotPlaces.get(slotId) ?? []), { contestEntryId: entry.id, position: number, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: number - 4,
+        rosterPicks: settledEventPicks(picked.map((pick) => pick.id), { counted: 2, totalScore: number - 4 }),
+      }]);
     }
     if (status === ContestStatus.COMPLETED) {
       contestPlaces.push({ contestEntryId: entry.id, position: number, scoredPickCount: 8, asOf: settledAt, settledAt, totalScore: 4 * (number - 4) });
@@ -242,7 +245,7 @@ function pickReadsOf(statements: readonly RecordedStatement[], sportEventIds: re
 const majorIds = (season: Awaited<ReturnType<typeof fourMajors>>) => season.majors.map((major) => major.event.id);
 
 function serviceOn(prisma: AppDatabase) {
-  return createContestService(integrationAdapters(prisma), getApp().log, { fieldCache: integrationEventFieldCache, planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
+  return createContestService(integrationAdapters(prisma), getApp().log, { planEntitlements: integrationPlanEntitlements(prisma), tiers: integrationTiers() });
 }
 
 describe('ContestService.getLeaderboard reads (#1162)', () => {
@@ -277,7 +280,6 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     // scoring adds for a FIELD event: the event reads count an event's Round rows inside their own
     // joined statement (#2008, #3290). A settled major answers from its frozen standings and reads none.
     expect(statementCounts(statements).filter(([shape]) => shape.startsWith('SELECT sport_event_round'))).toEqual([
-      ['SELECT sport_event_round_match_sides', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_rounds', 1],
     ]);
@@ -303,7 +305,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const season = await fourMajors(ContestStatus.ACTIVE, false);
     const service = serviceOn(getAppPrisma());
 
-    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(season.contest.id));
+    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(season.contest.id));
 
     const { statements } = await recordStatements(async () => {
       await service.getLeaderboard(season.contest.id, season.viewerId);

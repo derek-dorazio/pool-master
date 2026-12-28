@@ -22,6 +22,7 @@ export interface DrawReceiptsSweepDeps {
 export class DrawReceiptsSweep implements DueNotifications {
   constructor(private readonly deps: DrawReceiptsSweepDeps) {}
 
+  /** Queues the receipt emails of each Sweepstakes draw that still owes them. */
   async queueDue(): Promise<void> {
     const contestIds = await this.deps.contests.findDrawReceiptsPendingIds();
     if (contestIds.length === 0) return;

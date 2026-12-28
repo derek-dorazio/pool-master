@@ -2,9 +2,7 @@
 
 import type { AppDatabase } from '../core/unit-of-work';
 import type {
-  BackgroundJobRepository,
   BracketSeatRepository,
-  ChampionshipProfileRepository,
   ChampionshipRepository,
   ChampionshipYearRepository,
   ClutchCardOfferingReader,
@@ -23,10 +21,6 @@ import type {
   CupRepository,
   CustomerReader,
   EmailChangeUndoTokenRepository,
-  EmailMessageRepository,
-  EmailOptOutRepository,
-  EmailSuppressionRepository,
-  EventPageRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
   GamePlayerStatRepository,
@@ -41,26 +35,11 @@ import type {
   SportLeagueParticipantProviderMappingRepository,
   PasswordResetTokenRepository,
   SportLeagueParticipantRepository,
-  PlatformPricingProfileRepository,
-  PlatformRatingProfileRepository,
-  PlatformLockProfileRepository,
-  PlatformRuntimeConfigRepository,
-  PlatformScoringProfileRepository,
-  PlatformTierProfileRepository,
   PlayerRatingRepository,
   PlayerTierSetRepository,
-  PointsProfileRepository,
-  PollRankReader,
-  PollRankWriter,
   ProviderRemapRepository,
-  ProviderDefinitionMappingRepository,
-  ProviderDocumentRepository,
-  ProviderSettingsRepository,
-  ProviderSyncFindingRepository,
-  ProviderSyncRunRepository,
   RefreshTokenRepository,
   SeasonCompetitionStatusRepository,
-  AdminOverrideRepository,
   SlotNamePatternRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
@@ -69,6 +48,7 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchGameRepository,
+  SlotResultsBatchRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   SportEventSlotParticipantValuationRepository,
@@ -88,7 +68,6 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
 import { PrismaBracketSeatRepository } from '../adapters/prisma-bracket-seat-repository';
 import { PrismaChampionshipRepository } from '../adapters/prisma-championship-repository';
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
@@ -108,10 +87,6 @@ import { PrismaEmailChangeUndoTokenRepository } from '../adapters/prisma-email-c
 import { PrismaPasswordResetTokenRepository } from '../adapters/prisma-password-reset-token-repository';
 import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
 import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
-import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
-import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
-import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
-import { PrismaEventPageRepository } from '../adapters/prisma-event-page-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaGamePlayerStatRepository } from '../adapters/prisma-game-player-stat-repository';
@@ -123,27 +98,13 @@ import { PrismaLeagueMembershipRepository } from '../adapters/prisma-league-memb
 import { PrismaLeaguePaymentRepository } from '../adapters/prisma-league-payment-repository';
 import { PrismaLeagueRepository } from '../adapters/prisma-league-repository';
 import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setup-guide-repository';
-import { PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
+import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository } from '../adapters/prisma-sport-league-participant-repository';
-import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
-import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
-import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
-import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
-import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
-import { PrismaPollRankReader } from '../adapters/prisma-poll-rank-reader';
-import { PrismaPollRankWriter } from '../adapters/prisma-poll-rank-writer';
-import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
-import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
-import { PrismaProviderDefinitionMappingRepository } from '../adapters/prisma-provider-definition-mapping-repository';
-import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-settings-repository';
-import { PrismaProviderSyncFindingRepository } from '../adapters/prisma-provider-sync-finding-repository';
-import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaSeasonCompetitionStatusRepository } from '../adapters/prisma-season-competition-status-repository';
-import { PrismaAdminOverrideRepository } from '../adapters/prisma-admin-override-repository';
 import { PrismaSlotNamePatternRepository } from '../adapters/prisma-slot-name-pattern-repository';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
@@ -162,7 +123,6 @@ import { PrismaSyncDueWorkReader } from '../adapters/prisma-sync-due-work-reader
 import { PrismaUpcomingStartsReader } from '../adapters/prisma-upcoming-starts-reader';
 import { PrismaUserRepository } from '../adapters/prisma-user-repository';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
-import { DueRowClaims } from '../adapters/due-row-claims';
 import { RowLocks } from '../adapters/row-locks';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -172,16 +132,17 @@ export interface BuildAdaptersDeps {
 }
 
 /**
- * Builds every repository, reader and transaction adapter once, over the one client.
+ * Builds every repository, reader and transaction adapter whose data has no owner builder yet
+ * (#3975), once, over the one client. A kind of data that gets its owner in `composition/owners.ts`
+ * leaves this function and its keys leave `Adapters`; no key is added here again.
  *
  * Each is declared as its port, so what the root hands out is the port and nothing an adapter
  * class adds to it. No logic belongs here: one construction per line.
  */
 export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }: BuildAdaptersDeps) {
-  // Every adapter holds the client without raw statements; only the locks and the claims hold the full one (#3154).
+  // Every adapter holds the client without raw statements; only the locks hold the full one (#3154).
   const prisma: RepositoryClient = fullClient;
   const locks = new RowLocks(fullClient);
-  const claims = new DueRowClaims(fullClient);
   const users: UserRepository = new PrismaUserRepository(prisma, locks);
   const userCredentials: UserCredentialsRepository = new PrismaUserCredentialsRepository(prisma);
   const refreshTokens: RefreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
@@ -214,14 +175,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const cups: CupRepository = new PrismaCupRepository(prisma, locks);
   const championships: ChampionshipRepository = new PrismaChampionshipRepository(prisma);
   const championshipYears: ChampionshipYearRepository = new PrismaChampionshipYearRepository(prisma);
-  const championshipProfiles: ChampionshipProfileRepository = new PrismaChampionshipProfileRepository(prisma);
-  const pointsProfiles: PointsProfileRepository = new PrismaPointsProfileRepository(prisma);
-  const platformPricingProfiles: PlatformPricingProfileRepository = new PrismaPlatformPricingProfileRepository(prisma);
-  const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(prisma);
-  const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(prisma);
-  const platformLockProfiles: PlatformLockProfileRepository = new PrismaPlatformLockProfileRepository(prisma);
-  const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(prisma);
-  const platformRuntimeConfig: PlatformRuntimeConfigRepository = new PrismaPlatformRuntimeConfigRepository(prisma, locks);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
@@ -237,6 +190,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
   const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(prisma);
   const sportEventRoundMatches: SportEventRoundMatchRepository = new PrismaSportEventRoundMatchRepository(prisma);
+  const slotResultsBatch: SlotResultsBatchRepository = new PrismaSlotResultsBatchRepository(prisma);
   const sportEventRoundMatchGames: SportEventRoundMatchGameRepository = new PrismaSportEventRoundMatchGameRepository(prisma);
   const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(prisma);
   const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(prisma);
@@ -247,23 +201,10 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma, locks);
   // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
   const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
-  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma, scopeLocks);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(prisma);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
-  const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
-  const pollRankWriter: PollRankWriter = new PrismaPollRankWriter(prisma, locks);
-  const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
-  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);
-  const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(prisma);
-  const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(prisma);
-  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(prisma, claims);
-  const providerSettings: ProviderSettingsRepository = new PrismaProviderSettingsRepository(prisma);
-  const providerDocuments: ProviderDocumentRepository = new PrismaProviderDocumentRepository(prisma);
-  const providerDefinitionMappings: ProviderDefinitionMappingRepository = new PrismaProviderDefinitionMappingRepository(prisma);
-  const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(prisma);
-  const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(prisma);
   const providerRemap: ProviderRemapRepository = new PrismaProviderRemapRepository(prisma);
   const syncDueWork: SyncDueWorkReader = new PrismaSyncDueWorkReader(prisma);
   const upcomingStarts: UpcomingStartsReader = new PrismaUpcomingStartsReader(prisma);
@@ -301,14 +242,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     cups,
     championships,
     championshipYears,
-    championshipProfiles,
-    pointsProfiles,
-    platformPricingProfiles,
-    platformTierProfiles,
-    platformRatingProfiles,
-    platformLockProfiles,
-    platformScoringProfiles,
-    platformRuntimeConfig,
     playerRatings,
     playerTierSets,
     gamePlayerScores,
@@ -324,6 +257,7 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     sportEvents,
     sportEventRounds,
     sportEventRoundMatches,
+    slotResultsBatch,
     sportEventRoundMatchGames,
     sportEventParticipants,
     sportEventSlotTiers,
@@ -332,24 +266,11 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     fieldGames,
     bracketSeats,
     seasonCompetitionStatuses,
-    adminOverrides,
     slotStatuses,
     slotTiebreakers,
     scopeLocks,
     slotNamePatterns,
     clutchCardOfferings,
-    pollRanks,
-    pollRankWriter,
-    eventPages,
-    emailMessages,
-    emailOptOuts,
-    emailSuppressions,
-    backgroundJobs,
-    providerSettings,
-    providerDocuments,
-    providerDefinitionMappings,
-    providerSyncRuns,
-    providerSyncFindings,
     providerRemap,
     syncDueWork,
     upcomingStarts,

@@ -25,6 +25,7 @@ import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-a
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
+import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SelectionPickResult, SelectionView } from '../../../packages/core-api/src/modules/selections/types';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
@@ -46,9 +47,10 @@ describe('championship handlers', () => {
   });
   const calendar = new ChampionshipCalendarService({
     now: () => new Date(),
-    years: { readCalendarInput: () => Promise.resolve({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }) },
+    years: { readCalendarInput: () => Promise.resolve({ openContestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }), readCurrentYearInput: () => Promise.resolve({ openContestYears: [], liveContestYears: [], closedYears: [2025], currentSeasonYears: [2026] }) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
-    cups: { findChampionshipYears: () => Promise.resolve([]) },
+    cups: { findOpenCupYears: () => Promise.resolve([]) },
+    crownedCups: { findYears: () => Promise.resolve([]) },
     planEntitlements: platinumEntitlements(),
   });
 
@@ -58,6 +60,12 @@ describe('championship handlers', () => {
     const reply = await callHandler(handlers.getChampionshipCalendar, stubRequest({ params: { id: 'league-1' } }));
 
     expect(reply).toMatchObject({ statusCode: 200, body: { currentYear: 2026, years: [{ championshipYear: 2026, isClosed: false }, { championshipYear: 2025, isClosed: true }] } });
+  });
+
+  it('answers a league\'s current championship year alone', async () => {
+    const handlers = createChampionshipHandlers(service(jest.fn()), calendar);
+
+    expect(await callHandler(handlers.getCurrentChampionshipYear, stubRequest({ params: { id: 'league-1' } }))).toMatchObject({ statusCode: 200, body: { currentYear: 2026 } });
   });
 
   it('answers a league\'s championship year with it', async () => {
@@ -120,8 +128,8 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], pickerSportsOf: LeagueEventEmailSettingsService['pickerSportsOf'] = () => Promise.resolve({ favorites: [], sports: [], preferredSport: null })) => createLeagueEventEmailSettingsHandlers(
-    stubInstance(LeagueEventEmailSettingsService, { update, pickerSportsOf }),
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
+    stubInstance(LeagueEventEmailSettingsService, { update, favoritesOf }),
     platinumEntitlements(),
     { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) }, () => new Date(),
   );
@@ -148,13 +156,12 @@ describe('league event email settings handler', () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
   });
 
-  it('answers the favorites read with their ids in order, and the sports and preferred sport as the service decides them (#2709, #3953)', async () => {
-    const favorites = [{ sportLeagueId: 'sl-nfl', sport: Sport.FOOTBALL }, { sportLeagueId: 'sl-pga', sport: Sport.GOLF }];
-    const pickerSportsOf = jest.fn((_leagueId: string) => Promise.resolve({ favorites, sports: [Sport.GOLF, Sport.BASKETBALL], preferredSport: Sport.GOLF }));
-    const read = handlersWith(() => Promise.resolve(league), pickerSportsOf).getLeagueFavoriteSportLeagues;
+  it('answers the favorites read with their ids in the order the service gives', async () => {
+    const favoritesOf = jest.fn((_leagueId: string) => Promise.resolve(['sl-nfl', 'sl-pga']));
+    const read = handlersWith(() => Promise.resolve(league), favoritesOf).getLeagueFavoriteSportLeagues;
 
-    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'], sports: [Sport.GOLF, Sport.BASKETBALL], preferredSport: Sport.GOLF });
-    expect(pickerSportsOf).toHaveBeenCalledWith('league-1');
+    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'] });
+    expect(favoritesOf).toHaveBeenCalledWith('league-1');
   });
 });
 
@@ -359,8 +366,6 @@ describe('selection handlers', () => {
   };
   const service = {
     getSelectionState: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
-    selectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
-    unselectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
     submitEntry: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
     runDraw: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
   };
@@ -369,7 +374,11 @@ describe('selection handlers', () => {
     saveGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
     submitGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
   };
-  const handlers = createSelectionHandlers(stubInstance(SelectionService, service), stubInstance(PredictionService, predictions));
+  const pickChanges = {
+    selectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
+    unselectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),
+  };
+  const handlers = createSelectionHandlers(stubInstance(SelectionService, service), stubInstance(EntryPickChangeService, pickChanges), stubInstance(PredictionService, predictions));
   const entryEvent = { contestId: 'c1', entryId: 'e1', contestSeasonSlotId: 'slot-1' };
 
   it('reads the room for a signed-out caller with no actor, and for a root admin as one', async () => {
@@ -392,8 +401,8 @@ describe('selection handlers', () => {
     await callHandler(handlers.unselectContestPick, stubRequest({ params }));
 
     expect(picked.body).toEqual({ contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', picks: [], lineupSummary: null });
-    expect(service.selectPick).toHaveBeenCalledWith({ ...params, actorUserId: 'user-1' });
-    expect(service.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
+    expect(pickChanges.selectPick).toHaveBeenCalledWith({ ...params, actorUserId: 'user-1' });
+    expect(pickChanges.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
   });
 
   it('submits an entry\'s slot and runs a draw as the caller, answering with the room', async () => {

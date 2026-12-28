@@ -2,6 +2,7 @@ import { expect } from '@jest/globals';
 import type { PlayerSetPlacement, PlayerSetRow, ValuedSlot, SportEventSlotTierDefinition } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
+  duePlayerSetSlots,
   FieldOrderBasis,
   MatchStatus,
   PlatformTierProfileLastTier,
@@ -13,8 +14,9 @@ import {
   type BackgroundJobRequest,
   type PlatformTierProfile,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type SportEventTierSlot,
+  knockedOutBefore,
 } from '@poolmaster/shared/domain';
 import { PlayerTierSetService, type PlayerTierSetServiceDeps } from '../../../packages/core-api/src/modules/events/player-tier-set-service';
 import type { FinalBoxScoreWaiting } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
@@ -59,7 +61,7 @@ function player(participantId: string, team: string): PlayerSetRow {
 
 /** A completed match of the slot `slotId` that `winner` won over `loser`. */
 /** A completed game of the slot: `winner` won it, so `loser` is out. */
-function decided(slotId: string, winner: string, loser: string): SportEventRoundMatch {
+function decided(slotId: string, winner: string, loser: string): SportEventRoundMatchResults {
   return legacyMatch({
     id: `match-${winner}-${loser}`,
     sportEventId: EVENT.id,
@@ -90,7 +92,7 @@ interface Setup {
   slots?: SportEventTierSlot[];
   built?: string[];
   players?: PlayerSetRow[];
-  matches?: SportEventRoundMatch[];
+  matches?: SportEventRoundMatchResults[];
   ratings?: Record<string, number>;
   writes?: boolean;
   /** What the rated slot still waits on (#2688): none unless a test says so. */
@@ -108,17 +110,20 @@ function serviceOver(setup: Setup = {}) {
     now: () => NOW,
     sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
     platformTierProfiles: { findById: async (id) => (id === PROFILE.id ? { ...PROFILE, sources: setup.sources ?? PROFILE.sources } : null) },
-    sportEvents: { findBySportLeague: async () => [EVENT] },
-    tiers: { findTierSlots: async () => new Map([[EVENT.id, setup.slots ?? [slot('wild-card', SeasonSlotStatus.SCHEDULED)]]]) },
+    // The due slots by the one rule, as the adapter answers them (player-tier-sets.integration).
+    sportEvents: { findPlayerSetDue: async (_sportLeagueId, ratedAsOfSeasonSlotId, now) => {
+      const slots = setup.slots ?? [slot('wild-card', SeasonSlotStatus.SCHEDULED)];
+      return duePlayerSetSlots(EVENT, slots, new Set(setup.built ?? []), ratedAsOfSeasonSlotId, now)
+        .map((due) => ({ id: due.id, sportEventId: due.sportEventId, earlierSeasonSlotIds: slots.slice(0, slots.indexOf(due)).map((earlier) => earlier.seasonSlotId) }));
+    } },
     playerSets: {
-      findBuiltSlotIds: async () => new Set(setup.built ?? []),
       findActivePlayerRows: async () => setup.players ?? [],
       writeSet: async (input) => {
         written.push(input);
         return setup.writes ?? true;
       },
     },
-    matches: { findBySportEvent: async () => setup.matches ?? [] },
+    eventGames: { knockedOutBefore: async (_sportEventId, earlierSeasonSlotIds) => knockedOutBefore(setup.matches ?? [], earlierSeasonSlotIds) },
     participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Player ${id}` })) },
     ratings: { findFieldRatings: async () => new Map(Object.entries(setup.ratings ?? {})) },
     finalBoxScores: { waitingOn: async () => setup.waiting ?? null },

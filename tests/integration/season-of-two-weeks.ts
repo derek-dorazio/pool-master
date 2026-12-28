@@ -23,7 +23,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit } from './helpers';
+import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationOwners, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -45,7 +45,7 @@ export const GAMES_PER_WEEK = 2;
 
 /** The pick routes' service, as a member's request calls it (#3414). */
 export function predictionService() {
-  return calledVia(buildPredictionService(integrationAdapters(getAppPrisma()), {
+  return calledVia(buildPredictionService(integrationAdapters(getAppPrisma()), integrationOwners(getAppPrisma()), {
     now: () => new Date(),
     domainEvents: testDomainEvents(),
   }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
@@ -54,9 +54,9 @@ export function predictionService() {
 /**
  * An NFL regular season played as one event over two weeks, each its own Season slot with two
  * games, a week apart and both still to kick off; an OPEN straight-up pick'em contest covering
- * both weeks, and one entry with a row for each week.
+ * both weeks, and one entry with a row for each week. With two teams, `rivalOf` answers the second's week.
  */
-export async function seedSeasonOfTwoWeeks() {
+export async function seedSeasonOfTwoWeeks({ teams = 1 }: { teams?: 1 | 2 } = {}) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const seasonStart = new Date(Date.now() + 30 * DAY);
@@ -106,7 +106,7 @@ export async function seedSeasonOfTwoWeeks() {
   // Each week's last kickoff is its tiebreaker game, as the rule names it (#2048).
   await applySlotTiebreakerRule(event.id);
 
-  const seeded = await seedLeagueWithTeams(1);
+  const seeded = await seedLeagueWithTeams(teams);
   const squad = expectDefined(seeded.squads[0]);
   const created = await prisma.contest.create({
     data: {
@@ -125,24 +125,36 @@ export async function seedSeasonOfTwoWeeks() {
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
     },
   });
-  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findById(created.id));
+  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(created.id));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
   });
   const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
   const [week1Slot, week2Slot] = contest.coveredSlots;
+  // The second team's entry, when the test asks for one: each week as the first's, under its own owner.
+  const rivalSquad = seeded.squads.at(1);
+  const rivalOwner = rivalSquad === undefined ? null : await prisma.squadMembership.findFirstOrThrow({ where: { squadId: rivalSquad.id } });
+  const rivalEntry = rivalSquad === undefined ? null : await prisma.contestEntry.create({
+    data: { contestId: contest.id, squadId: rivalSquad.id, entryNumber: 1, name: rivalSquad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
+  });
+  const rivalOf = (week: { contestId: string; contestSeasonSlotId: string }) => (rivalEntry === null || rivalOwner === null ? null : { ...week, entryId: rivalEntry.id, actorUserId: rivalOwner.userId });
   const weekInput = (slot: typeof week1Slot) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slot).contestSeasonSlotId, actorUserId: owner.userId });
   /** Each week's status on the entry's own row for it. */
   const statuses = async () => {
     const stored = expectDefined(await integrationAdapters(getAppPrisma()).contestEntries.findByIdWithSquad(entry.id));
     return contest.coveredSlots.map((slot) => contestEntrySlotStatus(stored, slot.contestSeasonSlotId));
   };
-  return { event, contest, entry, commissioner: seeded.commissioner, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };
+  return { event, contest, entry, commissioner: seeded.commissioner, rivalOf, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };
 }
 
 /** Home on every game of the week. */
 export function homePicks(games: readonly Awaited<ReturnType<typeof createMatchRow>>[]) {
   return games.map((game) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE) ?? undefined), fedSeasonSeatId: null, confidence: null }));
+}
+
+/** Home on every game of the week but its first, which is picked away: one right pick fewer than `homePicks` while home wins them all, one more once the first is corrected to away. */
+function withFirstGameAway(games: readonly Awaited<ReturnType<typeof createMatchRow>>[]) {
+  return games.map((game, index) => ({ ...expectDefined(homePicks([game])[0]), ...(index === 0 && { sportEventParticipantId: expectDefined(rowSideTeam(game, AWAY_SIDE) ?? undefined) }) }));
 }
 
 /** Every game of `gameIds` played, the home team winning 20-17. */
@@ -156,14 +168,19 @@ export async function playGames(sportEventId: string, gameIds: readonly string[]
 
 /**
  * The season with the entry's home picks submitted for both weeks and every game played, home
- * winning each, each game final at `completedAt`.
+ * winning each, each game final at `completedAt`. With two teams, the second picked week 1's first game
+ * away and the rest home, so it finishes second until that game is corrected.
  */
-export async function seasonPlayed(completedAt = new Date()) {
-  const season = await seedSeasonOfTwoWeeks();
+export async function seasonPlayed(completedAt = new Date(), { teams = 1 }: { teams?: 1 | 2 } = {}) {
+  const season = await seedSeasonOfTwoWeeks({ teams });
   const service = predictionService();
   for (const week of [season.week1, season.week2]) {
     await service.saveGamePicks({ ...week.input, picks: homePicks(week.games), tiebreakerValue: 37 });
     await service.submitGamePicks(week.input);
+    const rival = season.rivalOf(week.input);
+    if (rival === null) continue;
+    await service.saveGamePicks({ ...rival, picks: week === season.week1 ? withFirstGameAway(week.games) : homePicks(week.games), tiebreakerValue: 37 });
+    await service.submitGamePicks(rival);
   }
   // The clock passes both weeks' kickoffs before their games are played, so each week locks and its
   // contest goes live before it settles (#3078); a lock the clock has not reached never goes live.

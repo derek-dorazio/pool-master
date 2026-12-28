@@ -2,7 +2,7 @@
  * A league's championship calendar (#2021): which year the league is in now, read from its contests
  * and Seasons and never from the clock, and what still holds each open year open.
  */
-import { ContestStatus, LeaguePhase, SlotKind, championshipCalendar, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePhase, SlotKind, championshipCalendar, currentChampionshipYear, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 
 const slot = (overrides: Partial<UnfinishedYearSlot>): UnfinishedYearSlot => ({
   id: 'slot-week-18',
@@ -31,10 +31,21 @@ const superBowl = slot({
   startsAt: new Date('2026-02-08T23:30:00.000Z'),
 });
 
+describe('current championship year', () => {
+  const none = { openContestYears: [], liveContestYears: [], closedYears: [], currentSeasonYears: [] };
+
+  it('is the earliest open year with a live contest, else the earliest open one, else the earliest current Season year not closed, else none', () => {
+    expect(currentChampionshipYear({ ...none, openContestYears: [2024, 2025, 2026], liveContestYears: [2026, 2025] })).toBe(2025);
+    expect(currentChampionshipYear({ ...none, openContestYears: [2027, 2026], currentSeasonYears: [2025] })).toBe(2026);
+    expect(currentChampionshipYear({ ...none, closedYears: [2025], currentSeasonYears: [2027, 2025, 2026] })).toBe(2026);
+    expect(currentChampionshipYear(none)).toBeNull();
+  });
+});
+
 describe('championship calendar', () => {
   it('opens on the earliest open year with a live contest, passing over an earlier open year whose contests have not started', () => {
     const calendar = championshipCalendar({
-      contestYears: [2024, 2025, 2026],
+      openContestYears: [2024, 2025, 2026],
       unfinishedContests: [
         { id: 'draft', name: 'Old draft', championshipYear: 2024, status: ContestStatus.OPEN },
         { id: 'playoffs', name: 'Playoff pool', championshipYear: 2025, status: ContestStatus.ACTIVE },
@@ -55,7 +66,7 @@ describe('championship calendar', () => {
 
   it('opens on the earliest open year when no contest is live, and leaves a closed year out of the choice', () => {
     const calendar = championshipCalendar({
-      contestYears: [2024, 2026, 2027],
+      openContestYears: [2026, 2027],
       // A live contest in a closed year never makes it the current one.
       unfinishedContests: [{ id: 'late', name: 'Late pool', championshipYear: 2024, status: ContestStatus.ACTIVE }],
       closedYears: [2024],
@@ -67,21 +78,24 @@ describe('championship calendar', () => {
   });
 
   it('opens a league with no contests on the earliest current Season year it has not closed, and on no year when there is none', () => {
-    expect(championshipCalendar({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2027, 2025, 2026] }).currentYear).toBe(2026);
-    expect(championshipCalendar({ contestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2025] })).toEqual({ currentYear: null, years: [{ championshipYear: 2025, isClosed: true, closesAfter: [], unfinishedContests: [] }] });
+    expect(championshipCalendar({ openContestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2027, 2025, 2026] }).currentYear).toBe(2026);
+    expect(championshipCalendar({ openContestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2025] })).toEqual({ currentYear: null, years: [{ championshipYear: 2025, isClosed: true, closesAfter: [], unfinishedContests: [] }] });
   });
 
-  it('lists every contest year, closed year and the current year once, newest first, each marked closed or open', () => {
-    const calendar = championshipCalendar({
-      contestYears: [2025],
+  it('lists every open contest year, closed year and, with no contest open, the current Season year once, newest first, each marked closed or open', () => {
+    const calendarWith = (openContestYears: number[]) => championshipCalendar({
+      openContestYears,
       unfinishedContests: [],
       closedYears: [2023, 2025],
       unfinishedSlots: [],
       currentSeasonYears: [2026],
     });
+    const [noneOpen, withOpen] = [calendarWith([]), calendarWith([2024])];
 
-    expect(calendar.years.map((year) => [year.championshipYear, year.isClosed])).toEqual([[2026, false], [2025, true], [2023, true]]);
-    expect(calendar.currentYear).toBe(2026);
+    expect(noneOpen.years.map((year) => [year.championshipYear, year.isClosed])).toEqual([[2026, false], [2025, true], [2023, true]]);
+    expect(noneOpen.currentYear).toBe(2026);
+    expect(withOpen.years.map((year) => [year.championshipYear, year.isClosed])).toEqual([[2025, true], [2024, false], [2023, true]]);
+    expect(withOpen.currentYear).toBe(2024);
   });
 
   it('names each sport league\'s last slot still to finish in play order, the Super Bowl after the last week however the dates fall, earliest date first and an undated one last', () => {
@@ -89,7 +103,7 @@ describe('championship calendar', () => {
       sportLeagueId: 'nba', sportLeagueName: 'NBA', phase: LeaguePhase.POSTSEASON, key: 'FINAL', slotKind: SlotKind.FINAL, weekNumber: null, name: 'NBA Finals',
     });
     const calendar = championshipCalendar({
-      contestYears: [2025],
+      openContestYears: [2025],
       unfinishedContests: [],
       closedYears: [],
       unfinishedSlots: [
@@ -108,7 +122,7 @@ describe('championship calendar', () => {
 
   it('holds a closed year open by nothing, whatever slots are passed for it', () => {
     const calendar = championshipCalendar({
-      contestYears: [2025],
+      openContestYears: [],
       unfinishedContests: [{ id: 'late', name: 'Late pool', championshipYear: 2025, status: ContestStatus.OPEN }],
       closedYears: [2025],
       unfinishedSlots: [superBowl],

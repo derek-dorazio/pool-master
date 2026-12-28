@@ -16,7 +16,7 @@ function entry(id: string, entryNumber: number, name: string): ContestEntryWithS
 function standing(contestEntryId: string, position: number | null): ContestEntryStandingResult {
   return {
     id: `standing-${contestEntryId}`, contestId: 'pool', contestEntryId, position, displayPosition: position === null ? null : String(position),
-    scoredPickCount: 1, totalScore: position === null ? null : 10 - position, asOf: T, settledAt: T,
+    scoredPickCount: 1, correctPickCount: null, totalScore: position === null ? null : 10 - position, asOf: T, settledAt: T,
   };
 }
 

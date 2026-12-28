@@ -203,14 +203,10 @@ test('act 2: a new commissioner creates a basketball contest on the playoffs, on
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
-  await test.step('choose basketball and the playoffs, then set one team a tier, every tier counting', async () => {
-    await page.goto(`/league/${run.leagueCode}/admin/contests/new`);
+  await test.step('open the playoffs\' Set up page, then set one team a tier, every tier counting', async () => {
+    await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
-    await page.getByTestId('contest-sport-BASKETBALL').click();
-    const eventChoice = page.getByTestId(`contest-event-${state.eventId}`);
-    await expect(eventChoice).toContainText(state.eventName);
-    await eventChoice.click();
-    await expect(eventChoice).toBeChecked();
+    await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
     // One team a tier is the tiered format; the playoffs offer other formats too.
     await page.getByTestId('contest-format-TIERED').click();
     await expect(page.getByTestId('contest-format-TIERED')).toBeChecked();

@@ -3,9 +3,13 @@
  * once its last covered slot is COMPLETED or CANCELLED, freezing its standings on its one entry
  * slot, ranking its totals and completing it. A cancelled slot counts for nothing (#743).
  */
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import type { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
-import { sportPlay } from '../../support/sport-play';
+import { sportEventSlots, sportPlay } from '../../support/sport-play';
+import { expectDefined } from '../../support/expect-defined';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
+import { bracketRoundSlots } from '../../support/round-slots';
 import type {
   CompositeTotal,
   ContestEntrySlotStandingRepository,
@@ -17,7 +21,12 @@ import type {
   ContestRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { LeagueStatus,
+  GameSideStatus,
+  MatchEnding,
+  MatchStatus,
+  RosterPickResult,
   ContestStatus,
   ContestType,
   PickEmMode,
@@ -30,6 +39,8 @@ import { LeagueStatus,
   type ContestScoring,
   type SportEvent,
   BackgroundJobType,
+  TiebreakerKind,
+  type ContestTiebreaker,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -39,6 +50,7 @@ import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
   fakeContestEntryRepo,
+  fakeContestEntrySlotStandingRepo,
   fakeContestEntryStandingRepo,
   fakeContestRepo,
   fakeSportEventRepo,
@@ -47,10 +59,11 @@ import {
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
-import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
+import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const MASTERS = 'event-masters';
 /** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */
@@ -70,12 +83,16 @@ function golfer(sportEventParticipantId: string, eventScoreToPar: number) {
     fieldResults: [1, 2, 3, 4].map((roundNumber) => golfRound({
       roundNumber, strokes: 72 + (roundNumber === 1 ? eventScoreToPar : 0), scoreToPar: roundNumber === 1 ? eventScoreToPar : 0,
     })),
-    matches: [],
     affiliatedWithSportLeague: true,
   };
 }
 
-function pick(id: string, entryId: string, sportEventId: string, sportEventParticipantId: string) {
+/** A field row of the world's event: a golfer's, or one of another sport, with no standing of its own. */
+type FieldRow = Omit<ReturnType<typeof golfer>, 'standing'> & {
+  standing: ReturnType<typeof golfer>['standing'] | null;
+};
+
+function pick(id: string, entryId: string, sportEventId: string, sportEventParticipantId: string | null) {
   return { id, entryId, sportEventId, sportEventParticipantId, pickedAt: new Date('2026-04-01T12:00:00.000Z'), slot: undefined };
 }
 
@@ -103,10 +120,13 @@ function world({
   configurationReadFails = false,
   coveredSlots = COVERED_SLOTS,
   compositeTotals = [],
+  matches = [],
   finalBoxScores = NO_FINAL_BOX_SCORE_WAIT,
   leagueIsActive = true,
   goneWithItsLeague = false,
+  tiebreaker = null,
   now,
+  years = OPEN_CHAMPIONSHIP_YEARS,
 }: {
   rules?: Record<string, unknown>;
   scoring?: ContestScoring;
@@ -118,12 +138,18 @@ function world({
   coveredSlots?: readonly ContestCoveredSlot[];
   /** The players' summed Game scores a composite total reads; the field's rows stand in for the event's player rows. */
   compositeTotals?: ReadonlyArray<CompositeTotal>;
+  /** The event's head-to-head games with their results, which a knockout is scored from. */
+  matches?: ReadonlyArray<ReturnType<typeof legacyMatch>>;
   /** What a contest picking players waits on before it settles (#2670). */
   finalBoxScores?: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /** An inactive league is read-only to its members, never to settlement (#2692). */
   leagueIsActive?: boolean;
   /** When the settle runs; the service's own clock when left out. */
   now?: () => Date;
+  /** Whether the contest's championship year takes no change any more (#4017); open when left out. */
+  years?: typeof OPEN_CHAMPIONSHIP_YEARS;
+  /** The contest's tiebreaker (#368); none when left out. */
+  tiebreaker?: ContestTiebreaker | null;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
@@ -140,7 +166,7 @@ function world({
     if (!found) throw new Error(`No contest ${id}`);
     return found;
   };
-  const fields = new Map([[MASTERS, [golfer('sep-m1', -6), golfer('sep-m2', -1)]]]);
+  const fields = new Map<string, FieldRow[]>([[MASTERS, [golfer('sep-m1', -6), golfer('sep-m2', -1)]]]);
   const entries = [entry('entry-a', 1, [MASTERS]), entry('entry-b', 2, [MASTERS])];
   const picks = [pick('pick-a-m', 'entry-a', MASTERS, 'sep-m1'), pick('pick-b-m', 'entry-b', MASTERS, 'sep-m2')];
   const slotStandings: ContestEntrySlotStandingResult[] = [];
@@ -168,7 +194,8 @@ function world({
       .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
       .map((row) => row.contestSeasonSlotId)));
 
-  const eventStandingWrites = mockFn<ContestEntrySlotStandingRepository['upsertMany']>(async (_contestId, writes) => {
+  const tiebreakerWrites = mockFn<ContestEntrySlotStandingRepository['saveSettledSlots']>(async () => undefined);
+  const eventStandingWrites = mockFn<ContestEntrySlotStandingRepository['upsertMany']>(async (_contestId, _slots, writes) => {
     for (const write of writes) {
       const at = slotStandings.findIndex((row) =>
         row.contestEntryId === write.contestEntryId && row.contestSeasonSlotId === write.contestSeasonSlotId);
@@ -193,6 +220,7 @@ function world({
   const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
   // Contests settle in the settlement jobs (#3414).
   const service = calledVia(new ContestSettlementService({
+    years,
     now: () => new Date(),
     ...(now !== undefined && { now }),
     finalBoxScores,
@@ -206,7 +234,7 @@ function world({
       findByIds: mockFn<SportEventRepository['findByIds']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
     }),
     contests: fakeContestRepo({
-      findById: mockFn<ContestRepository['findById']>(async (id) => contests.get(id) ?? null),
+      findWithSportById: mockFn<ContestRepository['findWithSportById']>(async (id) => contests.get(id) ?? null),
       findIdsCoveringSeasonSlot: coveringReads,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),
@@ -224,7 +252,7 @@ function world({
         contestId: 'majors',
         contestType: 'TIERED',
         rules,
-        tiebreaker: null,
+        tiebreaker,
         scoring,
         createdAt: T,
         updatedAt: T,
@@ -240,22 +268,24 @@ function world({
       findByEntriesAndEvents: jest.fn().mockImplementation(async (entryIds: readonly string[], sportEventIds: readonly string[]) =>
         picks.filter((row) => entryIds.includes(row.entryId) && sportEventIds.includes(row.sportEventId))),
     }),
-    eventParticipants: {
-      listEventParticipants: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
-      listEventPlayers: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+    eventField: {
+      scoringField: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+      scoringPlayers: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
+      bracketTeams: jest.fn().mockResolvedValue([]),
     },
     compositeTotals: { findCompositeTotals: jest.fn().mockResolvedValue(compositeTotals) },
     // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.
     fieldGames: { findFieldRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
-    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
-    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]), findByGameId: jest.fn().mockResolvedValue(null) },
-    slotStandings: {
+    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
+    ...gameReadersOver(inMemoryMatchReads(async () => matches)),
+    slotStandings: fakeContestEntrySlotStandingRepo({
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),
       findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
       findSlotsSettled: settledReads,
       upsertMany: eventStandingWrites,
-    },
+      saveSettledSlots: tiebreakerWrites,
+    }),
     standings: fakeContestEntryStandingRepo({
       findByContest: async (contestId) => standings.filter((row) => row.contestId === contestId),
       upsertMany: standingWrites,
@@ -272,6 +302,7 @@ function world({
     settledReads,
     eventStandingWrites,
     standingWrites,
+    tiebreakerWrites,
     fields,
     picks,
     slotStandings,
@@ -332,6 +363,28 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null });
   });
 
+  it('saves the winner\'s score to par the tiebreaker guesses ranked against on the slot the event\'s standings are frozen on, and no correct pick count, which roster picks do not have (#3969)', async () => {
+    const w = world({ tiebreaker: { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 40 } });
+    // The feed places the winner first, at 6 under.
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...expectDefined(row.standing), position: index + 1 } })));
+    w.finish(SLOT);
+
+    await settle(w);
+
+    expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: -6, countedGameCount: null }]]]);
+    expect(w.slotStandings.map((row) => row.correctPickCount)).toEqual([null, null]);
+    expect(w.standings.map((row) => row.correctPickCount)).toEqual([null, null]);
+  });
+
+  it('saves no tiebreaker value for a contest with no tiebreaker (#3969)', async () => {
+    const w = world();
+    w.finish(SLOT);
+
+    await settle(w);
+
+    expect(w.tiebreakerWrites.mock.calls).toEqual([['majors', [{ contestSeasonSlotId: ENTRY_SLOT, tiebreakerActual: null, countedGameCount: null }]]]);
+  });
+
   it('settles a live contest in an inactive league all the same: standings frozen and COMPLETED, since read-only stops members, not results', async () => {
     const w = world({ leagueIsActive: false });
     w.finish(SLOT);
@@ -359,6 +412,66 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     expect(frozenRows(w.slotStandings)).toEqual([['entry-b', 31, 1], ['entry-a', 12, 2]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+  });
+
+  /** A field row's race result, official, at a finishing place; nothing else of the row is scored. */
+  const runner = (sportEventParticipantId: string, position: number) => ({
+    ...golfer(sportEventParticipantId, 0),
+    standing: null,
+    fieldResults: [{
+      sportEventRoundId: 'round-1', roundNumber: 1, gameStatus: MatchStatus.COMPLETED, gameCompletedAt: T, updatedAt: T,
+      result: { sportEventRoundMatchSideId: `side-${sportEventParticipantId}`, sideNumber: 1, score: null, periodScores: [], position, startPosition: null, scoreToPar: null, periodsCompleted: null, status: GameSideStatus.FINISHED },
+    }],
+  });
+  /** One decided knockout game in the contest's covered slot, `sep-m1` beating `sep-m2`. */
+  const knockoutGame = () => {
+    const slot = { ...expectDefined(bracketRoundSlots(1)[0]), slotDefinitionId: expectDefined(COVERED_SLOTS[0]).slotDefinitionId };
+    return legacyMatch({
+      id: 'match-1', sportEventId: MASTERS, roundNumber: 1, slot, matchNumber: 1, homeSportEventParticipantId: 'sep-m1', awaySportEventParticipantId: 'sep-m2',
+      isNeutralSite: true, scheduledDate: null, status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null,
+      ending: MatchEnding.PLAYED, advancesToMatchId: null, advancesToSide: null, seedGroupId: null, seedGroupCode: null, seedGroupName: null, homeSpread: null, completedAt: null, periodScores: [], createdAt: T, updatedAt: T,
+    });
+  };
+  /** The two teams of that game, which have no scores of their own. */
+  const knockoutTeams = () => ['sep-m1', 'sep-m2'].map((id) => ({ ...golfer(id, 0), standing: null, fieldResults: [] }));
+  const COMPOSITE = [['sep-m1', 12], ['sep-m2', 31]].map(([id, total]) => ({ participantId: `participant-${id}`, total: Number(total), gameCount: 1, asOf: T, stats: [] }));
+
+  // Entry A holds both rows and one counts, whichever the contest's scoring definition ranks better.
+  it.each([
+    ['STROKES_TO_PAR_TOTAL', Sport.GOLF, TEST_SCORING, null, { 'pick-a-m': -6, 'pick-a-2': -1 }, 'pick-a-m'],
+    ['FINISH_POSITION_POINTS', Sport.HORSE_RACING, { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }], didNotFinishPoints: -1 } }, () => [runner('sep-m1', 2), runner('sep-m2', 1)], { 'pick-a-m': 3, 'pick-a-2': 5 }, 'pick-a-2'],
+    ['KNOCKOUT_ROUND_POINTS', Sport.BASKETBALL, DOUBLING_KNOCKOUT_SCORING, knockoutTeams, { 'pick-a-m': 1, 'pick-a-2': 0 }, 'pick-a-m'],
+    ['COMPOSITE_TOTAL', Sport.FOOTBALL, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} }, null, { 'pick-a-m': 12, 'pick-a-2': 31 }, 'pick-a-2'],
+  ] as const)('saves each pick of a contest scored by %s at the value it was scored at, the better one COUNTED and equal to the frozen total, the other DROPPED (#3970)', async (_definition, sport, scoring, field, values, counted) => {
+    const w = world({ scoring: scoring as ContestScoring, compositeTotals: COMPOSITE, matches: [knockoutGame()] });
+    w.events.set(MASTERS, { ...(w.events.get(MASTERS) as SportEvent), sport, ...sportPlay(sport), slotDefinitions: sportEventSlots(sport) });
+    w.contests.set('majors', { ...w.contest(), coveredSlotDefinitionIds: COVERED_SLOTS.map((slot) => slot.slotDefinitionId) });
+    if (field !== null) w.fields.set(MASTERS, field());
+    w.picks.push(pick('pick-a-2', 'entry-a', MASTERS, 'sep-m2'));
+    w.finish(SLOT);
+
+    await settle(w);
+
+    const written = expectDefined(expectDefined(w.eventStandingWrites.mock.calls[0])[2].find((row) => row.contestEntryId === 'entry-a'));
+    expect(written.rosterPicks).toEqual({
+      pool: RosterPickPool.EVENT_FIELD,
+      picks: Object.entries(values).map(([pickId, scoredValue]) => ({ pickId, result: pickId === counted ? RosterPickResult.COUNTED : RosterPickResult.DROPPED, scoredValue })),
+    });
+    expect(written.totalScore).toBe(values[counted]);
+  });
+
+  it('saves NOT_SCORED with no value for a held Season team with no row in the event\'s field, beside the golfer that counted (#3970)', async () => {
+    const w = world();
+    w.picks.push(pick('pick-a-out', 'entry-a', MASTERS, null));
+    w.finish(SLOT);
+
+    await settle(w);
+
+    const written = expectDefined(expectDefined(w.eventStandingWrites.mock.calls[0])[2].find((row) => row.contestEntryId === 'entry-a'));
+    expect(written.rosterPicks?.picks).toEqual([
+      { pickId: 'pick-a-m', result: RosterPickResult.COUNTED, scoredValue: -6 },
+      { pickId: 'pick-a-out', result: RosterPickResult.NOT_SCORED, scoredValue: null },
+    ]);
   });
 
   it('leaves a Clutch Card live, freezing nothing, while a Game of its finished slot waits on its final box score, and says when to look again', async () => {
@@ -409,7 +522,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     await settle(w);
 
-    expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[
+    expect(w.eventStandingWrites.mock.calls.map(([, , , jobs]) => jobs)).toEqual([[
       expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: MASTERS } }),
     ]]);
     expect(w.wakes).toHaveBeenCalledTimes(2);
@@ -469,7 +582,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('stamps the standings with the settle time when no golfer in the field carries one', async () => {
     const w = world();
     const settleAt = new Date('2026-04-13T01:00:00.000Z');
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: null } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', settleAt);
@@ -480,7 +593,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
   it('freezes the event\'s standings as of the latest score of any golfer in the field, wherever that golfer is listed', async () => {
     const w = world();
     const latest = new Date(T.getTime() + 60 * 60 * 1000);
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...row.standing, asOf: index === 0 ? T : latest } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row, index) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: index === 0 ? T : latest } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', new Date('2026-06-02T00:00:00.000Z'));
@@ -493,7 +606,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     const finishedAt = new Date('2026-04-13T01:00:00.000Z');
     const ranAt = new Date('2026-04-13T03:00:00.000Z');
     const w = world({ now: () => ranAt });
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: null } })));
     w.finish(SLOT);
 
     await settle(w, 'majors', finishedAt);
@@ -602,7 +715,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
   it('writes the contest\'s totals as of the latest frozen event, whichever event was frozen first', async () => {
     const w = twoEvents();
     const openAsOf = new Date('2026-07-20T22:00:00.000Z');
-    w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)].map((row) => ({ ...row, standing: { ...row.standing, asOf: openAsOf } })));
+    w.fields.set(OPEN, [golfer('sep-o1', 2), golfer('sep-o2', -4)].map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: openAsOf } })));
     w.finish(SLOT);
     await settle(w);
     w.finish(OPEN_ROUND_ONE.seasonSlotId);
@@ -616,7 +729,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
   it('writes the contest\'s totals as of the latest frozen event when the event frozen last is the one listed first', async () => {
     const w = twoEvents();
     const mastersAsOf = new Date('2026-07-25T22:00:00.000Z');
-    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: mastersAsOf } })));
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...expectDefined(row.standing), asOf: mastersAsOf } })));
     w.finish(OPEN_ROUND_ONE.seasonSlotId);
     w.finish(OPEN_ROUND_TWO.seasonSlotId);
     await settle(w);
@@ -687,6 +800,21 @@ describe('ContestSettlementService.resettleContest — a slot settled again afte
     expect(w.recorded.map((row) => row.positions)).not.toContainEqual([2, 1]);
     await expect(w.service.resettleContest('gone', { seasonSlotId: SLOT, settleAt: CORRECTED_AT })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
   });
+
+  it('settles a slot for the first time in a championship year that has begun to close, and refuses to settle it again there, its standings and finishes left as they were (#4017)', async () => {
+    const w = world({ years: FROZEN_CHAMPIONSHIP_YEARS });
+    w.finish(SLOT);
+    await settle(w);
+    const settledRows = structuredClone(w.slotStandings);
+    expect(frozenRows(settledRows)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    w.fields.set(MASTERS, [golfer('sep-m1', -1), golfer('sep-m2', -6)]);
+
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: CORRECTED_AT })).resolves.toEqual({ yearClosed: true });
+
+    expect(w.slotStandings).toEqual(settledRows);
+    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.recorded).toHaveLength(1);
+  });
 });
 
 describe('ContestSettlementService.settleContest — a cancelled slot counts for nothing (#743)', () => {
@@ -713,8 +841,8 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
   it('hands the championship only the entries the final standings place', async () => {
     const w = world({ contestType: ContestType.BRACKET });
     w.standings.push(
-      { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T },
-      { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T },
+      { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T, correctPickCount: null },
+      { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T, correctPickCount: null },
     );
     w.finish(SLOT, SeasonSlotStatus.CANCELLED);
 
@@ -757,7 +885,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     w.contests.set('majors', { ...w.contest(), status: ContestStatus.DRAFT });
     w.finish(SLOT);
 
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
   });
 
@@ -766,7 +894,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     w.finish(SLOT);
 
     await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });

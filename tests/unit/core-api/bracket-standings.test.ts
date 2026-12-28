@@ -8,13 +8,17 @@
  * game to the better seed, T1 winning it all; Alice guesses the final's total at 140, Bob at 120.
  * Cara has T8 upsetting T1 and T4 going on to lose the final to T2. Dan never submits.
  */
+import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect } from '@jest/globals';
 import {
+  CompetitionFieldSource,
   ContestEntryStatus,
   ContestStatus,
   PickOutcome,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
   ContestType,
   SportEventStatus,
   contestEntrySlotTiebreaker,
@@ -43,7 +47,9 @@ import { TEST_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
-import { MatchSide } from '../../support/match-sides';
+import { AWAY_SIDE, MatchSide } from '../../support/match-sides';
+import type { EventBracketSeats } from '@poolmaster/shared/db';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */
@@ -63,7 +69,7 @@ const FINAL_T1_70_66 = new Map<number, GameResult>([[7, { home: 'T1', away: 'T2'
 const CHALK: Array<[number, string]> = [[1, 'T1'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T1'], [6, 'T2'], [7, 'T1']];
 const CARA: Array<[number, string]> = [[1, 'T8'], [2, 'T4'], [3, 'T2'], [4, 'T3'], [5, 'T4'], [6, 'T2'], [7, 'T2']];
 
-function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null> } = {}) {
+function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatus; seeds?: ReadonlyMap<string, number | null>; seats?: EventBracketSeats } = {}) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
   const league = world.addLeague();
@@ -101,7 +107,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     for (const [matchNumber, team] of picks) {
       games.predictions.set(`${entry.id}:m${matchNumber}`, {
         id: `prediction-${entry.id}-m${matchNumber}`, contestEntryId: entry.id, sportEventRoundMatchId: `m${matchNumber}`,
-        sportEventParticipantId: team, fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+        sportEventParticipantId: team, fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, settled: null, createdAt: T0, updatedAt: T0,
       });
     }
     return entry;
@@ -113,16 +119,20 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
 
   let now = DURING;
   const deps = world.contestServiceDeps({
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
+    fieldRows: games.fieldRepo(),
+    participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
+    ...games.gameReaders(),
     now: () => now,
+    ...(options.seats !== undefined && { seats: { findForEvent: async () => options.seats ?? null } }),
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   return {
-    entrySlotId,
+    entrySlotId, enter,
     world, games, contest, sportEvent, viewer, deps, contestService, settlement,
     setNow: (when: Date) => { now = when; },
     play: (...rounds: Array<ReadonlyMap<number, GameResult>>) => {
@@ -150,7 +160,7 @@ describe('loadBracketStandings', () => {
       ['Bob', 4, 12, 'T1'],
       ['Cara', 3, 11, '3'],
     ]);
-    expect(standings).toMatchObject({ finalTotalPoints: null, gameCount: 7 });
+    expect(standings).toMatchObject({ tiebreakerActual: null, gameCount: 7 });
   });
 
   it('lists entries sharing a place by entry number, then name, whatever order they were entered in', async () => {
@@ -255,7 +265,7 @@ describe('loadBracketStandings', () => {
       ['Bob', 12, 12, '2'],
       ['Cara', 5, 5, '3'],
     ]);
-    expect(standings.finalTotalPoints).toBe(136);
+    expect(standings.tiebreakerActual).toBe(136);
     expect(standings.entries[0].score).toMatchObject({ correctPickCount: 7, decidedPickCount: 7 });
   });
 });
@@ -290,8 +300,8 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
     let failNext = true;
-    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
-      domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+      domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
           if (!failNext) return 0;
@@ -322,7 +332,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect(frozen).toEqual(live.board.entries.map((row) => [row.entryId, row.points, row.displayPosition]));
   });
 
-  it('reads the bracket\'s games and field once for each bracket contest it settles, and settles each of them', async () => {
+  it('reads the bracket\'s matchups and field once for each bracket contest it settles, and the final\'s score only for the one with a tiebreaker', async () => {
     const context = setup();
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second bracket pool',
@@ -339,25 +349,29 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const reads: string[] = [];
     const matches = context.games.matchRepo();
     const field = context.games.fieldService();
-    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
-      ...context.deps,
-      matches: {
-        findBySportEvent: async (sportEventId) => {
-          reads.push(`matches:${sportEventId}`);
-          return matches.findBySportEvent(sportEventId);
+      ...context.deps, predictions: context.games.predictionRepo(),
+      ...gameReadersOver({
+        ...matches,
+        findShapesBySportEvents: async (sportEventIds) => {
+          reads.push(`shapes:${sportEventIds.join(',')}`);
+          return matches.findShapesBySportEvents(sportEventIds);
         },
-        findBySportEvents: async (sportEventIds) => {
-          reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
-          return matches.findBySportEvents(sportEventIds);
+        findResultsInSeasonSlot: async (sportEventId, seasonSlotId) => {
+          reads.push(`results:${seasonSlotId}`);
+          return matches.findResultsInSeasonSlot(sportEventId, seasonSlotId);
         },
-        findByGameId: async (gameId) => matches.findByGameId(gameId),
-      },
-      eventParticipants: {
-        listEventPlayers: async () => [],
-        listEventParticipants: async (sportEventId) => {
+      }),
+      eventField: {
+        scoringPlayers: async () => [],
+        scoringField: async (sportEventId) => {
           reads.push(`field:${sportEventId}`);
-          return field.listEventParticipants(sportEventId);
+          return field.scoringField(sportEventId);
+        },
+        bracketTeams: async (sportEventId) => {
+          reads.push(`teams:${sportEventId}`);
+          return field.bracketTeams(sportEventId);
         },
       },
       contests: context.world.contestRepo(),
@@ -369,7 +383,8 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
 
     expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
-    expect(reads.sort()).toEqual([`field:${context.sportEvent.id}`, `field:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`]);
+    const finalSlotId = expectDefined([...context.games.matches.values()].reduce((last, match) => (match.roundNumber > last.roundNumber ? match : last))).slot.seasonSlotId;
+    expect(reads.sort()).toEqual([`results:${finalSlotId}`, `shapes:${context.sportEvent.id}`, `shapes:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`]);
   });
 
   it('settles nothing for a bracket whose covered slots have not finished', async () => {
@@ -402,6 +417,97 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
     expect(summary).toMatchObject({ completed: true, standingsUpserted: 0 });
+  });
+});
+
+describe('ContestSettlementService — what a bracket saves (#3969)', () => {
+  /** The entry's saved results and points by game; the saved team is checked on its own. */
+  const savedPicks = (context: ReturnType<typeof setup>, entryId: string) =>
+    [1, 2, 3, 4, 5, 6, 7].map((matchNumber) => {
+      const settled = expectDefined(context.games.predictions.get(`${entryId}:m${matchNumber}`)).settled;
+      return settled === null ? null : { result: settled.result, points: settled.points };
+    });
+  const slotRow = (context: ReturnType<typeof setup>, entryId: string) =>
+    expectDefined([...context.world.slotStandings.values()].find((row) => row.contestEntryId === entryId));
+
+  it('saves each pick\'s result and round points, each entry\'s correct pick count, and the final\'s total the tiebreakers ranked against', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    await context.settle();
+
+    const { CORRECT, BUSTED } = PickOutcome;
+    expect(savedPicks(context, 'entry-cara')).toEqual([
+      { result: BUSTED, points: 0 }, { result: CORRECT, points: 1 }, { result: CORRECT, points: 1 }, { result: CORRECT, points: 1 },
+      { result: BUSTED, points: 0 }, { result: CORRECT, points: 2 }, { result: BUSTED, points: 0 },
+    ]);
+    expect(savedPicks(context, 'entry-cara').reduce((sum, pick) => sum + (pick?.points ?? 0), 0)).toBe(slotRow(context, 'entry-cara').totalScore);
+    expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 5, correctPickCount: 4 });
+    expect(context.world.survivorWeeks.size).toBe(0);
+    expect(expectDefined(context.world.standings.get('entry-alice'))).toMatchObject({ totalScore: 12, correctPickCount: 7 });
+    // The bracket counted its seven games, and each entry's champion pick is its pick on the final.
+    expect(context.world.settledSlots.get(context.entrySlotId)).toEqual({ tiebreakerActual: 136, countedGameCount: 7 });
+    expect(context.world.bracketSeasons.get('entry-cara')).toEqual({ championPredictionId: expectDefined(context.games.predictions.get('entry-cara:m7')).id });
+    const caraPicks = [...context.games.predictions.values()].filter((pick) => pick.contestEntryId === 'entry-cara');
+    expect(caraPicks.every((pick) => pick.settled?.sportEventParticipantId === pick.sportEventParticipantId)).toBe(true);
+  });
+
+  it('saves a play-in seat pick that wins as the team that filled the seat, with its result and points, and as the entry\'s champion pick when it is the pick on the final', async () => {
+    // A play-in's winner fills game 1's away seat, the 8 seed's: T8 comes through it.
+    const SEAT = 'seat-8';
+    const roundOne = expectDefined(eightTeamBracket('event-for-slot').find((match) => match.matchNumber === 1)).slot.seasonSlotId;
+    const seat = (seatId: string, slotId: string, matchNumber: number, startingSideNumber: number, participantId: string | null) => ({
+      seatId, slotId, seedGroupId: null, seed: slotId === 'PI' ? null : 8, matchNumber, startingSideNumber, participantId, teamSetAt: null,
+    });
+    const seats: EventBracketSeats = {
+      rounds: [], seedGroups: [], fieldSource: CompetitionFieldSource.SEATS,
+      seats: [seat('pi-1', 'PI', 1, 1, 'T8'), seat('pi-2', 'PI', 1, 2, 'T9'), seat(SEAT, roundOne, 1, AWAY_SIDE, null)],
+      playInLinks: [{ slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: SEAT } }],
+    };
+    const context = setup({ seats });
+    // Erin picks the seat to win games 1, 5 and the final, and the better seed elsewhere.
+    const erin = 'entry-cara';
+    for (const matchNumber of [1, 5, 7]) {
+      const prediction = expectDefined(context.games.predictions.get(`${erin}:m${String(matchNumber)}`));
+      context.games.predictions.set(`${erin}:m${String(matchNumber)}`, { ...prediction, sportEventParticipantId: null, fedSeasonSeatId: SEAT });
+    }
+    context.play(
+      new Map<number, GameResult>([[1, { winner: AWAY }], [2, { winner: HOME }], [3, { winner: HOME }], [4, { winner: HOME }]]),
+      new Map<number, GameResult>([[5, { home: 'T8', away: 'T4', winner: HOME }], [6, { home: 'T2', away: 'T3', winner: HOME }]]),
+      new Map<number, GameResult>([[7, { home: 'T8', away: 'T2', winner: HOME, homeScore: 70, awayScore: 66 }]]),
+    );
+    context.completeEvent();
+    await context.settle();
+
+    const saved = (matchNumber: number) => expectDefined(context.games.predictions.get(`${erin}:m${String(matchNumber)}`)).settled;
+    // T8, through the seat, wins each: right each time, with the round's points, saved as T8.
+    expect([1, 5, 7].map(saved)).toEqual([
+      { result: PickOutcome.CORRECT, points: 1, sportEventParticipantId: 'T8' },
+      { result: PickOutcome.CORRECT, points: 2, sportEventParticipantId: 'T8' },
+      { result: PickOutcome.CORRECT, points: 4, sportEventParticipantId: 'T8' },
+    ]);
+    expect(context.world.bracketSeasons.get(erin)).toEqual({ championPredictionId: `prediction-${erin}-m7` });
+  });
+
+  it('keeps the saved facts when the final\'s result is corrected with no Re-settle, and rewrites picks, counts, totals and the tiebreaker value together on the Re-settle', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    await context.settle();
+    context.play(new Map<number, GameResult>([[7, { home: 'T1', away: 'T2', winner: AWAY, homeScore: 66, awayScore: 71 }]]));
+    await context.settle();
+
+    expect(savedPicks(context, 'entry-alice')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });
+    expect(context.world.settledSlots.get(context.entrySlotId)?.tiebreakerActual).toBe(136);
+
+    const seasonSlotId = expectDefined(context.contest.coveredSlots[0]).seasonSlotId;
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId, settleAt: SETTLED_AT });
+
+    expect(savedPicks(context, 'entry-alice')[6]).toEqual({ result: PickOutcome.BUSTED, points: 0 });
+    expect(savedPicks(context, 'entry-cara')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });
+    expect(slotRow(context, 'entry-cara')).toMatchObject({ totalScore: 9, correctPickCount: 5 });
+    expect(expectDefined(context.world.standings.get('entry-cara'))).toMatchObject({ totalScore: 9, correctPickCount: 5 });
+    expect(context.world.settledSlots.get(context.entrySlotId)?.tiebreakerActual).toBe(137);
   });
 });
 
@@ -443,7 +549,7 @@ describe('ContestService.getBracketLeaderboard', () => {
   it('fails the leaderboard with the read\'s own error when the bracket\'s games cannot be read, never as a scoring refusal', async () => {
     const context = setup();
     const lost = new Error('the bracket\'s games could not be read');
-    context.deps.matches.findBySportEvent = () => Promise.reject(lost);
+    context.deps.eventGames.eventShapes = () => Promise.reject(lost);
 
     expect(await refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id))).toBe(lost);
   });
@@ -472,6 +578,7 @@ describe('ContestService.getBracketLeaderboard', () => {
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
     await context.settle();
+    const settled = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
     // A correction after settlement: the final was really won by T2, 66 to 70.
     context.play(new Map([[7, { home: 'T1', away: 'T2', winner: AWAY, homeScore: 66, awayScore: 70 }]]));
 
@@ -482,14 +589,65 @@ describe('ContestService.getBracketLeaderboard', () => {
       ['Bob', '2', 12, 12],
       ['Cara', '3', 5, 5],
     ]);
+    // Neither do the correct counts, the champions nor the final's total: each was saved with the bracket.
+    expect(leaderboard).toEqual(settled);
+    expect(leaderboard).toMatchObject({ gameCount: 7, finalTotalPoints: 136 });
+    expect(leaderboard.entries.map((row) => [row.correctPickCount, row.champion?.outcome])).toEqual([[7, PickOutcome.CORRECT], [7, PickOutcome.CORRECT], [4, PickOutcome.BUSTED]]);
   });
 
-  it('answers a bracket whose event was cancelled with every entry unscored, since a cancelled event counts for nothing', async () => {
+  it('shows no champion for an entry that settled with no pick on the final, and none\'s seed when its team has none', async () => {
+    const context = setup({ seeds: new Map([...EIGHT_SEEDS, ['T1', null]]) });
+    context.enter('Eve', 1, CHALK.slice(0, 6), 130);
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    const live = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
+    context.completeEvent();
+    await context.settle();
+
+    const settled = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
+
+    const championsOf = (board: typeof live) => Object.fromEntries(board.entries.map((row) => [row.entryName, row.champion]));
+    const noSeed = { sportEventParticipantId: 'T1', name: 'Team T1', seedNumber: null, outcome: PickOutcome.CORRECT };
+    expect(championsOf(settled)).toEqual({ Alice: noSeed, Bob: noSeed, Cara: expect.objectContaining({ sportEventParticipantId: 'T2' }), Eve: null });
+    expect(championsOf(live)).toEqual(championsOf(settled));
+  });
+
+  it('fails the board of a COMPLETED bracket whose settle saved no games counted, or a standing with no place, rather than working either out again', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    await context.settle();
+    const board = () => refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id));
+
+    const [first] = await context.world.standingRepo().findByContest(context.contest.id);
+    await context.world.standingRepo().upsertMany(context.contest.id, [{ ...first, position: null, displayPosition: null, survivor: null, bracket: null }]);
+    expect(await board()).toEqual(new Error(`Settled bracket contest ${context.contest.id} holds an incomplete standing for entry ${first.contestEntryId}.`));
+
+    context.world.settledSlots.clear();
+    expect(await board()).toEqual(new Error(`Settled bracket contest ${context.contest.id} saved no count of its games.`));
+
+    context.world.standings.clear();
+    expect(await board()).toEqual(new Error(`Completed contest ${context.contest.id} saved no standing for entry entry-alice.`));
+  });
+
+  it('shows every entry unscored on a bracket whose event was just cancelled, before the contest has settled', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
+
+    const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
+
+    expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
+    expect(leaderboard).toMatchObject({ eventCancelled: true, gameCount: 0, finalTotalPoints: null });
+    expect(leaderboard.entries.map((row) => [row.entryName, row.displayPosition, row.points, row.champion])).toEqual([['Alice', 'T1', 0, null], ['Bob', 'T1', 0, null], ['Cara', 'T1', 0, null]]);
+  });
+
+  it('answers a bracket whose event was cancelled with every entry unscored and level, reading none of its games, since a cancelled event counts for nothing', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
     await context.settle();
 
+    const shapeReads = jest.spyOn(context.deps.eventGames, 'eventShapes');
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
     expect(leaderboard).toMatchObject({ eventCancelled: true, gameCount: 0, finalTotalPoints: null });
@@ -498,6 +656,8 @@ describe('ContestService.getBracketLeaderboard', () => {
       ['Bob', 0, 0, 0],
       ['Cara', 0, 0, 0],
     ]);
+    expect(leaderboard.entries.map((row) => row.displayPosition)).toEqual(['T1', 'T1', 'T1']);
+    expect(shapeReads).not.toHaveBeenCalled();
   });
 });
 

@@ -56,8 +56,29 @@ Apply each only when the diff has its surface; skipping is normal.
 | Touches a route, auth, a role, league isolation, secrets or a provider | `rules/review-triggers.md` §6 *Reviewing for security* |
 | Touches contracts, crosses a module, names a sport or league, or departs from its plan | `rules/review-triggers.md` §7 *Reviewing for architectural fit* |
 | Adds or changes a screen | `rules/review-triggers.md` §8 *Reviewing for UI conformance* |
-| Touches a repository adapter, a port, or a service or job that writes | `rules/review-triggers.md` §11 *Reviewing data access* |
+| Adds or changes a data call (a port method, another module's reader or service function, a route called from the web), or touches a repository adapter, a port, or a service or job that writes | `rules/review-triggers.md` §11 *Reviewing data access* |
 | Adds or changes tests | `rules/testing-rules.md` §1A *Test Self-Documentation* and §3 *Defect Verification Protocol* |
+
+### The data calls table
+
+When the diff adds or changes a data call, the review carries this table, one row per call and
+per new caller of an existing call (`rules/review-triggers.md` §11 *Reviewing data access*,
+item 1). Find them in the diff, then open each callee; the diff does not show its purpose.
+
+```bash
+git diff origin/main...HEAD -U0 -- packages/core-api/src packages/shared clients/poolmaster/src \
+  | grep '^+' | grep -v '^+++' \
+  | grep -E "(Repository|Repo|Reader|Service|Port)\\.[a-z][A-Za-z]*\\(|(deps|options)\\.[a-zA-Z]+\\.[a-z][A-Za-z]*\\(|this\\.[a-z][A-Za-z]*\\.[a-z][A-Za-z]*\\(|(Options|QueryKey)\\(|from '@/lib/api|\\b(select|include):"
+```
+
+| Call | Caller | Meant for this purpose? | Uses everything it returns? |
+|---|---|---|---|
+| the callee, by name | the function that calls it | Yes or No, quoting the callee's stated purpose | Yes or No, naming what is unread |
+
+A hit is a place to read, and the search misses a call to a generated SDK function by its bare
+name: read each web file whose imports from `@/lib/api` or `@/lib/api-reads` the diff changes. A "No" in either column is a blocking finding and the verdict is
+changes requested; say which named call fits, or that the owner of the data must add one. A
+callee with no stated purpose is a "No" in the third column.
 
 ## Step 4 — the hard-coded-rules lens, always
 

@@ -184,7 +184,8 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
       },
       // The event's league is read with its sync rows per kind (#3288), in the event's one joined
       // read (#3290 P1b).
-      statements: 11,
+      // One is whether the event's championship year still takes a change (#4017).
+      statements: 12,
     });
   });
 });

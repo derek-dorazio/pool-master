@@ -71,7 +71,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'List squads in a league',
       description:
-        'Returns every squad in the league, active and inactive, each with its owners: the Teams page and Manage teams. A page about one squad reads getLeagueSquad instead.',
+        'Returns every squad in the league, active and inactive, each with its owners: the Teams page and Manage teams. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad).',
       operationId: 'listLeagueSquads',
       response: {
         200: schemaRef('SquadListResponse'),
@@ -110,7 +110,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Get squad details',
       description:
-        'Returns one squad with its owners: every membership, any status, each with its user. A team page reads this rather than the whole team list.',
+        'Returns one squad with its owners: every membership, any status, each with its user. A team page reads this rather than the whole team list. Don\'t use for: the Teams page or Manage teams (listLeagueSquads).',
       operationId: 'getLeagueSquad',
       response: {
         200: schemaRef('SquadResponse'),
@@ -169,7 +169,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Permanently delete an inactive squad',
       description:
-        'Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 400 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 400 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, whose results cups and championships keep.',
+        'Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 400 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 400 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, or named by a closed championship year or a crowned cup, whose results they keep. A squad that only entered a contest of a closed year counts.',
       operationId: 'deleteLeagueSquad',
       response: {
         200: schemaRef('SuccessResponse'),

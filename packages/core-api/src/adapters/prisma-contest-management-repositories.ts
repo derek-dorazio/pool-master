@@ -11,6 +11,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type {
   ContestConfigTemplate,
+  OfferedTemplate,
   ContestConfiguration,
   ContestTemplateSlot,
   MatchFormat,
@@ -48,6 +49,11 @@ export class PrismaContestConfigurationRepository
       });
       return row ? mapContestConfiguration(row) : null;
     });
+  }
+
+  async findForEditByContest(contestId: string): Promise<ContestConfiguration | null> {
+    // The same configuration `findByContest` reads, under its request memo: a request asking both reads it once.
+    return this.findByContest(contestId);
   }
 
   async findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]> {
@@ -97,6 +103,11 @@ export class PrismaContestConfigTemplateRepository
     return row ? mapContestConfigTemplate(row) : null;
   }
 
+  async findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
+    if (ids.length === 0) return [];
+    return this.findTemplates({ id: { in: [...new Set(ids)] } });
+  }
+
   async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
     if (sportLeagueIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfigTemplate.findMany({
@@ -128,6 +139,18 @@ export class PrismaContestConfigTemplateRepository
     return this.findTemplates({ sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true });
   }
 
+  async findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]> {
+    if (slotDefinitionIds.length === 0) return [];
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      where: { active: true, isDefault: true, slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } } },
+      // An offering reads no rules, so the rules configuration is not joined (#3955).
+      include: OFFERED_TEMPLATE_INCLUDE,
+      relationLoadStrategy: 'join',
+      orderBy: TEMPLATE_ORDER,
+    });
+    return rows.map(mapOfferedTemplate);
+  }
+
   async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (slotDefinitionIds.length === 0) return [];
     return this.findTemplates({
@@ -146,13 +169,7 @@ export class PrismaContestConfigTemplateRepository
       relationLoadStrategy: 'join',
       // The catalog order (#3140): the platform's sport league order (`SPORT_LEAGUE_ORDER`, #3222),
       // then each league's defaults first, then by sort order, so a client lists them as sent.
-      orderBy: [
-        ...BY_SPORT_LEAGUE_ORDER,
-        { isDefault: 'desc' },
-        { sortOrder: 'asc' },
-        { name: 'asc' },
-        { templateKey: 'asc' },
-      ],
+      orderBy: TEMPLATE_ORDER,
     });
     return rows.map(mapContestConfigTemplate);
   }
@@ -272,10 +289,28 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
   matchFormat: MatchFormat;
 }
 
-/** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
-export const TEMPLATE_INCLUDE = {
+/**
+ * The catalog order every template read lists in (#3140): the platform's sport league order
+ * (`SPORT_LEAGUE_ORDER`, #3222), then each league's defaults first, then by sort order, so a client
+ * lists them as sent.
+ */
+const TEMPLATE_ORDER = [
+  ...BY_SPORT_LEAGUE_ORDER,
+  { isDefault: 'desc' },
+  { sortOrder: 'asc' },
+  { name: 'asc' },
+  { templateKey: 'asc' },
+] satisfies Prisma.ContestConfigTemplateOrderByWithRelationInput[];
+
+/** What a template read for offerings joins (#3955): the slot definitions it covers and its scoring, not its rules. */
+const OFFERED_TEMPLATE_INCLUDE = {
   slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+} as const;
+
+/** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). */
+const TEMPLATE_INCLUDE = {
+  ...OFFERED_TEMPLATE_INCLUDE,
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
 
@@ -291,8 +326,8 @@ function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
   };
 }
 
-/** A template row as the domain reads it. */
-export function mapContestConfigTemplate(row: {
+/** A template row as the offerings read it (#3955): every column but its rules. */
+function mapOfferedTemplate(row: {
   id: string;
   sportLeagueId: string;
   coverageMode: TemplateCoverageMode;
@@ -306,10 +341,9 @@ export function mapContestConfigTemplate(row: {
   active: boolean;
   maxEntriesPerSquad: number | null;
   scoringConfiguration: ScoringConfigurationRow;
-  rulesConfiguration: RulesConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
-}): ContestConfigTemplate {
+}): OfferedTemplate {
   return {
     id: row.id,
     sportLeagueId: row.sportLeagueId,
@@ -322,11 +356,15 @@ export function mapContestConfigTemplate(row: {
     sortOrder: row.sortOrder,
     isDefault: row.isDefault,
     active: row.active,
-    rules: toContestRules(row.rulesConfiguration),
     maxEntriesPerSquad: row.maxEntriesPerSquad,
     scoring: mapScoring(row.scoringConfiguration),
     tiebreaker: mapTiebreaker(row.scoringConfiguration),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** A template row as the domain reads it: the offered template's columns and its rules. */
+function mapContestConfigTemplate(row: Parameters<typeof mapOfferedTemplate>[0] & { rulesConfiguration: RulesConfigurationRow }): ContestConfigTemplate {
+  return { ...mapOfferedTemplate(row), rules: toContestRules(row.rulesConfiguration) };
 }

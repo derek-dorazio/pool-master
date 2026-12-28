@@ -100,7 +100,7 @@ export interface SportEventsWorld {
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
-  pricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'>;
+  pricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'>;
   sportLeague(seed?: LeagueSeed): Promise<SeededLeague>;
   season(sportLeagueId: string, championshipYear: number): Promise<string>;
   event(league: SeededLeague, seed: EventSeed): Promise<string>;

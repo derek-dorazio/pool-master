@@ -1,10 +1,11 @@
-import { getChampionshipCalendar } from '@poolmaster/contract/sdk';
+import { getChampionshipCalendar, getCurrentChampionshipYear } from '@poolmaster/contract/sdk';
+import { CurrentChampionshipYearResponseSchema } from '@poolmaster/shared/dto';
 import { ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { anySeason } from '../support/contest-rows';
-import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
+import { CLOSED_YEAR_ROW } from '../support/points-profiles';
 
 // The championship calendar (#2021) through the real route: the year the league is in now comes
 // from its contests and closed years, and a new league's from the sport leagues' current Seasons,
@@ -20,7 +21,13 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     const prisma = getFunctionalPrisma();
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Calendar Keeper', leagueName: `Calendar League ${Date.now()}` });
     const outsider = await buildRegisteredUser({ displayName: 'Calendar Outsider' });
-    const calendar = async () => expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data);
+    /** The calendar, once the current year's own route has named the same year (#3979). */
+    const calendar = async () => {
+      const answer = expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data);
+      const current = (await getCurrentChampionshipYear({ client: commissioner.client, path: { id: league.id } })).data;
+      expect(CurrentChampionshipYearResponseSchema.parse(current)).toEqual({ currentYear: answer.currentYear });
+      return answer;
+    };
 
     const currentSeasons = await prisma.sportLeague.findMany({ where: { isActive: true, currentSeasonId: { not: null } }, select: { currentSeason: { select: { championshipYear: true } } } });
     const earliestCurrentSeason = Math.min(...currentSeasons.map((row) => expectDefined(row.currentSeason).championshipYear));
@@ -39,7 +46,7 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     await prisma.contest.update({ where: { id: liveLater.id }, data: { status: 'COMPLETED' } });
     expect((await calendar()).currentYear).toBe(2026);
 
-    await prisma.leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2026, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: 2026, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
     const closed = await calendar();
     expect(closed.currentYear).toBe(2027);
     expect(closed.years.find((year) => year.championshipYear === 2026)).toEqual({ championshipYear: 2026, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] });
@@ -48,5 +55,6 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     expect(closed.years.find((year) => year.championshipYear === 2027)?.settlesAt).toBeNull();
 
     expect((await getChampionshipCalendar({ throwOnError: false, client: outsider.client, path: { id: league.id } })).response?.status).toBe(403);
+    expect((await getCurrentChampionshipYear({ throwOnError: false, client: outsider.client, path: { id: league.id } })).response?.status).toBe(403);
   });
 });

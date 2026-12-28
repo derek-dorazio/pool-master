@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestOfferingDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, EffectiveTierDto } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -6,6 +6,9 @@ import {
   contestFormatForContestType,
   contestScoringBounds,
   ContestType,
+  ContestEventGroupOrder,
+  explicitOrderValues,
+  getSportDefinition,
   isParticipantScoring,
   isPickEmScoring,
   ScoringDefinition,
@@ -15,6 +18,8 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
+import type { ContestStart, LeagueContestEventListing, OfferingsEvent } from '../modules/contest-management/service';
+import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -91,10 +96,10 @@ export function mapContestConfigTemplateDto(
 }
 
 /**
- * An offering as Create contest reads it (#2020): the facts `offeringsOf` computed that a screen
+ * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf` and `withTeams` computed that a screen
  * shows, and the league's contest already running it (#3460).
  */
-export function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
+function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
   return {
     templateId: offering.templateId,
     contestType: offering.contestType,
@@ -108,9 +113,70 @@ export function toContestOfferingDto(offering: LeagueContestOffering): ContestOf
     startsAt: offering.startsAt?.toISOString() ?? null,
     endsAt: offering.endsAt?.toISOString() ?? null,
     opening: offering.opening,
+    openingReason: offering.openingReason,
     teams: offering.teams.map((team) => ({ ...team })),
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
+  };
+}
+
+/** Create contest's Set up answer (#3960): one event's offerings, and the event as the header shows it. */
+export function toContestOfferingListResponse(offerings: readonly LeagueContestOffering[], event: OfferingsEvent): ContestOfferingListResponse {
+  return {
+    offerings: offerings.map(toContestOfferingDto),
+    event: {
+      sportEventId: event.sportEventId,
+      name: event.name,
+      weekName: event.weekName,
+      sport: event.sport,
+      startDate: event.startDate.toISOString(),
+      championshipYear: event.championshipYear,
+      hasStarted: event.hasStarted,
+      nextSlotName: event.nextSlotName,
+    },
+  };
+}
+
+/** Create contest's event list (#3960): the listings in their groups, each group once, READY first. */
+export function toContestEventListResponse(listings: readonly LeagueContestEventListing[]): ContestEventListResponse {
+  return {
+    groups: explicitOrderValues(ContestEventGroupOrder).flatMap((group) => {
+      const events = listings.filter((listing) => listing.group === group).map(({ event, contestTypes }) => ({
+        sportEventId: event.id,
+        name: event.name,
+        weekName: event.weekName,
+        startDate: event.startDate.toISOString(),
+        contestTypes: contestTypes.map((type) => ({ contestType: type.contestType, runningContestIds: [...type.runningContestIds] })),
+      }));
+      return events.length === 0 ? [] : [{ group, events }];
+    }),
+  };
+}
+
+/** Create contest's side menu (#3960), each sport named by its definition as the sport league list names it. */
+export function toCreateContestMenuResponse(menu: CreateContestMenu): CreateContestMenuResponse {
+  return {
+    yourLeagues: menu.yourLeagues.map((league) => ({ ...league })),
+    sports: menu.sports.map((sport) => ({
+      sport: sport.sport,
+      name: getSportDefinition(sport.sport).name,
+      urlSegment: sport.urlSegment,
+      isUsed: sport.isUsed,
+      leagues: sport.leagues.map((league) => ({ ...league })),
+    })),
+    openingSportLeagueId: menu.openingSportLeagueId,
+    years: menu.years.map((year) => ({ championshipYear: year.championshipYear, sportLeagueIds: [...year.sportLeagueIds] })),
+  };
+}
+
+/** A start Change event lists (#3960). */
+export function toContestStartDto(start: ContestStart): ContestStartDto {
+  return {
+    sportEventId: start.sportEventId,
+    startingSlotId: start.startingSlotId,
+    label: start.label,
+    startsAt: start.startsAt?.toISOString() ?? null,
+    isCurrent: start.isCurrent,
   };
 }
 

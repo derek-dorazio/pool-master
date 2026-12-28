@@ -20,7 +20,7 @@ import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEve
 import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
-import { writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
+import { settledEventPicks, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { scoreOfText } from '../../support/score-text';
 
 beforeAll(() => setupIntegrationTests());
@@ -224,7 +224,10 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       .map(([contestEntryId, totalScore, position]) => ({ contestEntryId, position, scoredPickCount: 3, asOf: settledAt, settledAt, totalScore }));
     await writeSettledStandings(prisma, contest.id, places);
     // Settlement freezes the event's own standing alongside the contest total (#713).
-    await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, event.id), places);
+    await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, event.id), await Promise.all(places.map(async (place) => ({
+      ...place,
+      rosterPicks: settledEventPicks((await prisma.contestEntryPick.findMany({ where: { entryId: place.contestEntryId }, orderBy: { id: 'asc' } })).map((pick) => pick.id), { counted: 2, totalScore: place.totalScore }),
+    }))));
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
     forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);

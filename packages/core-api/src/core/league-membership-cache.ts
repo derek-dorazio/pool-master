@@ -17,7 +17,7 @@
  * Kept values are shared between callers: treat them as read-only.
  */
 import type { LeagueMembership } from '@poolmaster/shared/domain';
-import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import { isActiveMembership } from '@poolmaster/shared/domain';
 import type { Clock } from './clock';
 import { readCacheTtlMs } from './read-cache';
 import { afterCommit, afterUnitOfWork } from './unit-of-work';
@@ -63,7 +63,7 @@ export class LeagueMembershipCache {
     const membership = await load();
     if (
       this.ttlMs > 0
-      && membership?.status === LeagueMembershipStatus.ACTIVE
+      && isActiveMembership(membership)
       && this.writesUnderWay === 0
       && this.writesFinished === writesFinishedBefore
     ) {

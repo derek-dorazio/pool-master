@@ -12,10 +12,11 @@
  * - Cara picks the Jets: out in week 1.
  * - Dan picks the Bills, then leaves week 2 in draft: out in week 2.
  */
+import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
-import { NO_POLLS } from '../../support/poll-ranks';
+import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
@@ -30,15 +31,16 @@ import {
   SportEventStatus,
   SurvivorWeekOutcome,
   type ContestEntry,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   matchParticipantIds,
   firstCoveredSlotOfEvent,
   storedContestRules,
+  PickOutcome,
+  SurvivorWeekCause,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
-import { loadSurvivorWeeks } from '../../../packages/core-api/src/modules/contests/survivor-standings';
-import { survivorPickOutcome, survivorRun, survivorTeamsUsedInCycle, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
+import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorSavedWeek, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -53,6 +55,7 @@ import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { flatMyEntries } from '../../support/my-entries';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2026-09-01T00:00:00.000Z');
@@ -74,7 +77,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // Week 1 brings the four teams; the later weeks put the same teams in their fields.
   const g1 = games.addGame(week1.id, 1, WEEK_1);
   const g2 = games.addGame(week1.id, 2, later(WEEK_1, 24));
-  const participantOf = (game: SportEventRoundMatch, side: 'home' | 'away') =>
+  const participantOf = (game: SportEventRoundMatchResults, side: 'home' | 'away') =>
     expectDefined(games.field.get(expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId))).participantId;
   const team: Record<TeamName, string> = {
     Bills: participantOf(g1, 'home'),
@@ -103,7 +106,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   });
 
   /** The field row the team plays the game from. */
-  const sideOf = (game: SportEventRoundMatch, name: TeamName) => {
+  const sideOf = (game: SportEventRoundMatchResults, name: TeamName) => {
     const row = matchParticipantIds(game)
       .find((id) => games.field.get(id)?.participantId === team[name]);
     return expectDefined(row ?? undefined);
@@ -111,7 +114,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   /** The week's entry slot (#2016): where an entry's status for the week is kept. */
   const slotOf = (sportEventId: string) => expectDefined(entrySlotOfEventInFixture(contest, sportEventId) ?? undefined);
   const users = new Map<string, string>();
-  const enter = (name: string, weeks: Array<{ sportEventId: string; pick: [SportEventRoundMatch, TeamName] | null; submitted: boolean }>) => {
+  const enter = (name: string, weeks: Array<{ sportEventId: string; pick: [SportEventRoundMatchResults, TeamName] | null; submitted: boolean }>) => {
     const user = world.addUser({ email: `${name.toLowerCase()}@example.com` });
     world.addMember(league.id, user.id);
     const squad = world.addSquad(league.id, `${name}'s Survivors`);
@@ -131,7 +134,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
       const [game, picked] = week.pick;
       games.predictions.set(`${entry.id}:${game.id}`, {
         id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
-        sportEventParticipantId: sideOf(game, picked), fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+        sportEventParticipantId: sideOf(game, picked), fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, settled: null, createdAt: T0, updatedAt: T0,
       });
     }
     return entry;
@@ -154,15 +157,17 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
     matches: games.matchRepo(),
+    ...games.gameReaders(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
-    eventParticipants: games.fieldService(),
+    eventField: games.fieldService(),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
+  const seasonReaders = gameReadersOver(seasonReads.matches);
   const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
@@ -173,21 +178,23 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: seasonReads.sportEvents,
     matches: seasonReads.matches,
+    ...seasonReaders,
+    slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),
     now: () => now,
   }), viaMemberRequest);
 
-  const play = (game: SportEventRoundMatch, winner: MatchSide | null) => {
+  const play = (game: SportEventRoundMatchResults, winner: MatchSide | null) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore: 20, awayScore: winner === null ? 20 : 10 })]);
   };
-  const cancel = (game: SportEventRoundMatch) => {
+  const cancel = (game: SportEventRoundMatchResults) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
   // The feed postpones a game with no new date (#2013): it keeps its old kickoff, now passed. The
   // status change queues the void job (#2016), run here as the job runner would.
-  const postpone = async (game: SportEventRoundMatch) => {
+  const postpone = async (game: SportEventRoundMatchResults) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
     await predictions.voidUnplayedGamePicks(game.sportEventId);
     // The void queues the pool's reopen job (#2916), run here as the runner would.
@@ -199,7 +206,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   return {
     world, games, contest, week1, week2, week3, team, deps, contestService, settlement, predictions, seasonReads,
     gamesByNumber: { g1, g2, g3, g4, g5, g6 },
-    sideOf, slotOf, play, cancel, postpone, setEventStatus,
+    enter, sideOf, slotOf, play, cancel, postpone, setEventStatus,
     userOf: (name: string) => expectDefined(users.get(name)),
     setNow: (when: Date) => { now = when; },
     /** Each week's results as the file comment tells them. */
@@ -238,10 +245,10 @@ async function settle(context: Context, sportEventId: string, completedAt: Date)
 }
 
 function survivorWeek(overrides: Partial<SurvivorWeek> & Pick<SurvivorWeek, 'sportEventId'>): SurvivorWeek {
-  return { contestSeasonSlotId: `slot-${overrides.sportEventId}`, started: true, cancelled: false, submitted: true, games: [], pick: null, pickedParticipantId: null, ...overrides };
+  return { contestSeasonSlotId: `slot-${overrides.sportEventId}`, started: true, cancelled: false, submitted: true, settled: false, saved: null, games: [], pick: null, pickedParticipantId: null, ...overrides };
 }
 
-function game(id: string, overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function game(id: string, overrides: HomeAwayFields & Partial<SportEventRoundMatchResults> = {}): SportEventRoundMatchResults {
   return legacyMatch({
     id, sportEventId: 'week', roundNumber: 1, slot: weekRoundSlot(), matchNumber: 1,
     homeSportEventParticipantId: `${id}-home`, awaySportEventParticipantId: `${id}-away`,
@@ -257,26 +264,28 @@ function seasonWeeksOf(context: { week1: { id: string }; week2: { id: string }; 
   }));
 }
 
-describe('survivorPickOutcome', () => {
-  const pick = { sportEventRoundMatchId: 'g', sportEventParticipantId: 'g-home', void: null };
+describe('survivorPickResult', () => {
+  const pick = { sportEventRoundMatchId: 'g', sportEventParticipantId: 'g-home', void: null, settled: null };
 
-  it('survives when the picked team wins, and is out when it loses or ties', () => {
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], pick)).toBe(SurvivorWeekOutcome.SURVIVED);
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY })], pick)).toBe(SurvivorWeekOutcome.ELIMINATED);
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: null })], pick)).toBe(SurvivorWeekOutcome.ELIMINATED);
+  it('is CORRECT when the picked team wins, and BUSTED when it loses or ties', () => {
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], pick)).toBe(PickOutcome.CORRECT);
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY })], pick)).toBe(PickOutcome.BUSTED);
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: null })], pick)).toBe(PickOutcome.BUSTED);
   });
 
-  it('survives a cancelled game, and stays pending while the game is unplayed', () => {
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.CANCELLED })], pick)).toBe(SurvivorWeekOutcome.SURVIVED);
-    expect(survivorPickOutcome([game('g', { status: MatchStatus.IN_PROGRESS })], pick)).toBe(SurvivorWeekOutcome.PENDING);
+  it('is PUSH for a cancelled game or one no longer in the week, PENDING while the game is unplayed, and none for a voided pick', () => {
+    expect(survivorPickResult([game('g', { status: MatchStatus.CANCELLED })], pick)).toBe(PickOutcome.PUSH);
+    expect(survivorPickResult([], pick)).toBe(PickOutcome.PUSH);
+    expect(survivorPickResult([game('g', { status: MatchStatus.IN_PROGRESS })], pick)).toBe(PickOutcome.PENDING);
+    expect(survivorPickResult([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], { ...pick, void: { at: new Date(0), reason: PredictionVoidReason.GAME_POSTPONED } })).toBeNull();
   });
 });
 
 describe('survivorRun', () => {
   const won = game('w', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME });
   const lost = game('l', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY });
-  const winning = { games: [won], pick: { sportEventRoundMatchId: 'w', sportEventParticipantId: 'w-home', void: null } };
-  const losing = { games: [lost], pick: { sportEventRoundMatchId: 'l', sportEventParticipantId: 'l-home', void: null } };
+  const winning = { games: [won], pick: { sportEventRoundMatchId: 'w', sportEventParticipantId: 'w-home', void: null, settled: null } };
+  const losing = { games: [lost], pick: { sportEventRoundMatchId: 'l', sportEventParticipantId: 'l-home', void: null, settled: null } };
 
   it('counts the weeks survived, puts the entry out at its first loss, naming the slot it went out in, and plays no week after it', () => {
     const run = survivorRun([
@@ -321,7 +330,7 @@ describe('survivorRun', () => {
   it('costs a life, not the entry, for a tie or a week not submitted when the entry has two lives', () => {
     const tied = game('t', { status: MatchStatus.COMPLETED, winnerSide: null });
     const run = survivorRun([
-      survivorWeek({ sportEventId: 'w1', games: [tied], pick: { sportEventRoundMatchId: 't', sportEventParticipantId: 't-home', void: null }, pickedParticipantId: 'bills' }),
+      survivorWeek({ sportEventId: 'w1', games: [tied], pick: { sportEventRoundMatchId: 't', sportEventParticipantId: 't-home', void: null, settled: null }, pickedParticipantId: 'bills' }),
     ], 2);
     expect(run.weeks[0]?.outcome).toBe(SurvivorWeekOutcome.LIFE_LOST);
     expect(run).toMatchObject({ eliminatedAt: null, livesLost: 1, livesLeft: 1 });
@@ -348,6 +357,56 @@ describe('survivorRun', () => {
     const run = survivorRun([survivorWeek({ sportEventId: 'w1', games: winning.games, pick: null, pickedParticipantId: null })], 1);
 
     expect(run).toMatchObject({ eliminatedAt: 0, weeks: [{ outcome: SurvivorWeekOutcome.ELIMINATED }] });
+  });
+
+  describe('a settled week with nothing saved for the entry', () => {
+    const missedAndSettled = (id: string) => survivorWeek({ sportEventId: id, submitted: false, settled: true });
+    const survivedAndSaved = (id: string) => survivorWeek({ sportEventId: id, settled: true, saved: { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK } });
+    const lostAndSaved = (id: string) => survivorWeek({ sportEventId: id, settled: true, saved: { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.PICK } });
+
+    it('costs a life as a week with no pick when the entry was still in: out at the first with one life, at the second with two', () => {
+      const weeks = [missedAndSettled('w1'), missedAndSettled('w2'), survivorWeek({ sportEventId: 'w3', ...winning, pickedParticipantId: 'bills' })];
+
+      expect(survivorRun(weeks, 1)).toMatchObject({ eliminatedAt: 0, livesLost: 1, livesLeft: 0, weeksSurvived: 0, weeks: [{ outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK }, { outcome: null }, { outcome: null }] });
+      expect(survivorRun(weeks, 2)).toMatchObject({ eliminatedAt: 1, livesLost: 2, livesLeft: 0, weeksSurvived: 0, weeks: [{ outcome: SurvivorWeekOutcome.LIFE_LOST, cause: SurvivorWeekCause.NO_PICK }, { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK }, { outcome: null }] });
+    });
+
+    it('costs nothing once the entry is out', () => {
+      expect(survivorRun([lostAndSaved('w1'), missedAndSettled('w2')], 1)).toMatchObject({ eliminatedAt: 0, livesLost: 1, weeks: [{}, { outcome: null, cause: null, livesLost: 1 }] });
+    });
+
+    it('stays undecided when the entry submitted the week and was still in: its pick\'s game had no result when the week settled', () => {
+      const run = survivorRun([survivedAndSaved('w1'), survivorWeek({ sportEventId: 'w2', settled: true })], 1);
+
+      expect(run).toMatchObject({ eliminatedAt: null, weeksSurvived: 1, settleAgainFromSlotId: null, weeks: [{}, { outcome: SurvivorWeekOutcome.PENDING, cause: null }] });
+    });
+
+    it('stays undecided while an earlier week is open, which settles this one again, for an entry that submitted it', () => {
+      const run = survivorRun([survivorWeek({ sportEventId: 'w1', ...winning, pickedParticipantId: 'bills' }), survivorWeek({ sportEventId: 'w2', settled: true })], 1);
+
+      expect(run).toMatchObject({ eliminatedAt: null, weeksSurvived: 1, livesLost: 0, weeks: [{ outcome: SurvivorWeekOutcome.SURVIVED }, { outcome: SurvivorWeekOutcome.PENDING, cause: null }] });
+    });
+  });
+
+  describe('a settled week behind a week cancelled since', () => {
+    const cancelled = survivorWeek({ sportEventId: 'w1', cancelled: true });
+    const saved = (id: string, outcome: SurvivorSavedWeek['outcome']) => survivorWeek({ sportEventId: id, settled: true, saved: { outcome, cause: SurvivorWeekCause.PICK } });
+
+    it('stays undecided where it saved nothing for an entry that submitted it, and names itself as the week to settle again from', () => {
+      const run = survivorRun([cancelled, survivorWeek({ sportEventId: 'w2', settled: true }), survivorWeek({ sportEventId: 'w3', settled: true })], 1);
+
+      expect(run).toMatchObject({ eliminatedAt: null, settleAgainFromSlotId: 'slot-w2', weeks: [{ outcome: null }, { outcome: SurvivorWeekOutcome.PENDING }, { outcome: SurvivorWeekOutcome.PENDING }] });
+    });
+
+    it('is the week to settle again from where it saved the entry out and now costs only a life', () => {
+      const run = survivorRun([cancelled, saved('w2', SurvivorWeekOutcome.ELIMINATED), survivorWeek({ sportEventId: 'w3', settled: true })], 2);
+
+      expect(run).toMatchObject({ eliminatedAt: null, livesLost: 1, settleAgainFromSlotId: 'slot-w2', weeks: [{}, { outcome: SurvivorWeekOutcome.LIFE_LOST }, { outcome: SurvivorWeekOutcome.PENDING }] });
+    });
+
+    it('is not settled again where what it saved still holds', () => {
+      expect(survivorRun([cancelled, saved('w2', SurvivorWeekOutcome.SURVIVED), saved('w3', SurvivorWeekOutcome.ELIMINATED)], 1)).toMatchObject({ settleAgainFromSlotId: null, eliminatedAt: 2 });
+    });
   });
 
   it('leaves every life to an entry that has lost no week, and one life to a one-life entry still in', () => {
@@ -401,12 +460,9 @@ describe('survivorPredictionEngine', () => {
       eliminatedInWeek: null,
       eliminatedInSlotId: null,
       participantIdOf: new Map([['a-home', 'bills'], ['b-home', 'chiefs']]),
-      slotOfGame: new Map([['a', 'week-3'], ['b', 'week-3']]),
-      firstSlotId: 'week-3',
-      weekNumberOfSlot: new Map([['week-3', 3]]),
       slotWeeks: [{ contestSeasonSlotId: 'week-3', weekNumber: 3, name: 'Week 3', roundOfEvent: false }],
-      firstWeekNumber: 3,
-      outcomeOfSlot: new Map(),
+      weekNumber: 3,
+      outcome: null,
     };
     const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
       survivorPredictionEngine.findWeekIssues({
@@ -445,7 +501,7 @@ describe('PredictionService — a survivor week', () => {
       contestSeasonSlotId: context.slotOf(context.week3.id),
       actorUserId: context.userOf(name),
     });
-    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
+    const pickOf = (game: SportEventRoundMatchResults, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
     return { ...context, input, pickOf };
   }
 
@@ -453,23 +509,27 @@ describe('PredictionService — a survivor week', () => {
     const context = beforeWeek3();
     const eventReads = jest.spyOn(context.seasonReads.sportEvents, 'findByIds');
     const weekMatchReads = jest.spyOn(context.seasonReads.matches, 'findBySportEvent');
-    const seasonMatchReads = jest.spyOn(context.seasonReads.matches, 'findBySportEvents');
+    const openWeekReads = jest.spyOn(context.seasonReads.matches, 'findShapesInSeasonSlots');
+    const scoreReads = jest.spyOn(context.seasonReads.matches, 'findResultsInSeasonSlot');
     const view = await context.predictions.getGamePicks(context.input('Alice'));
 
     expect(view.survivor?.usedTeams).toHaveLength(2);
     expect(eventReads.mock.calls).toEqual([[[context.week3.id]], [[context.week1.id, context.week2.id]]]);
     expect(weekMatchReads.mock.calls).toEqual([[context.week3.id]]);
-    expect(seasonMatchReads.mock.calls).toEqual([[[context.week1.id, context.week2.id]]]);
+    // Who won the two weeks not settled yet, in one read; no score.
+    expect(openWeekReads.mock.calls.map(([sportEventIds]) => sportEventIds)).toEqual([[context.week1.id, context.week2.id]]);
+    expect(scoreReads).not.toHaveBeenCalled();
   });
 
-  it('builds the same season from a week already loaded as from reading every week', async () => {
+  it('knows the teams used and the lives left from the settled weeks\' saved results, reading none of their games', async () => {
     const context = beforeWeek3();
-    const now = later(WEEK_3, -2);
-    const week3 = expectDefined(await context.seasonReads.sportEvents.findById(context.week3.id) ?? undefined);
-    const loaded = { sportEvent: week3, matches: await context.seasonReads.matches.findBySportEvent(week3.id) };
+    await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, -3) });
+    const openWeekReads = jest.spyOn(context.seasonReads.matches, 'findShapesInSeasonSlots');
 
-    expect(await loadSurvivorWeeks(context.seasonReads, context.contest, now, loaded))
-      .toEqual(await loadSurvivorWeeks(context.seasonReads, context.contest, now));
+    const view = await context.predictions.getGamePicks(context.input('Alice'));
+
+    expect(view.survivor?.usedTeams).toHaveLength(2);
+    expect(openWeekReads).not.toHaveBeenCalled();
   });
 
   it('shows the entry the teams it has used, and refuses a pick of one of them', async () => {
@@ -571,6 +631,15 @@ describe('PredictionService — a survivor week', () => {
 
     await expectRefused(context.predictions.saveGamePicks({ ...context.input('Bob'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_ENTRY_ELIMINATED', 409);
     await expectRefused(context.predictions.submitGamePicks(context.input('Bob')), 'PREDICTION_ENTRY_ELIMINATED', 409);
+  });
+
+  it.each([{ lives: 1, outIn: 'week1' as const }, { lives: 2, outIn: 'week2' as const }])('refuses a first pick from an entry that let two settled weeks pass, as out in $outIn with $lives life or lives', async ({ lives, outIn }) => {
+    const context = beforeWeek3({ lives });
+    context.enter('Eve', []);
+    await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, -3) });
+
+    expect((await context.predictions.getGamePicks(context.input('Eve'))).survivor?.eliminatedInSlotId).toBe(context.slotOf(context[outIn].id));
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Eve'), picks: [context.pickOf(context.gamesByNumber.g6, 'Chiefs')] }), 'PREDICTION_ENTRY_ELIMINATED', 409);
   });
 
   it('refuses to replace a pick whose game has kicked off with a pick on a later game, and says the week cannot change', async () => {
@@ -750,6 +819,22 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     expect(weekOf('Alice', 1)).toMatchObject({ team: null, teamShortName: null, game: null });
   });
 
+  it('shows a settled week as it was saved, each pick\'s game won or lost with no score, and moves nothing when the game is corrected afterwards', async () => {
+    const context = setup();
+    context.setNow(later(WEEK_1, 72));
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    const settled = await context.leaderboard();
+    // The Jets are now said to have beaten the Bills, whom Alice and Dan picked.
+    context.play(context.gamesByNumber.g1, MatchSide.AWAY);
+
+    expect((await context.leaderboard()).entries).toEqual(settled.entries);
+    const week1Of = (name: string) => expectDefined(expectDefined(settled.entries.find((entry) => entry.entryName === name)).weeks[0]);
+    expect([week1Of('Alice').outcome, week1Of('Cara').outcome]).toEqual([SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED]);
+    expect(settled.entries.map((entry) => entry.weeks[0]?.game).map((shown) => [shown?.opponent !== undefined, shown?.teamScore, shown?.opponentScore]))
+      .toEqual(settled.entries.map(() => [true, null, null]));
+  });
+
   it('shows a pick\'s team without its game, and warns, when the opponent\'s team is missing from the participants', async () => {
     const context = setup();
     context.playWeek1();
@@ -831,7 +916,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     // Alice picks the Raiders in week 3, on the game that is cancelled.
     context.games.predictions.set('entry-alice:game-5', {
       id: 'prediction-alice-5', contestEntryId: 'entry-alice', sportEventRoundMatchId: 'game-5',
-      sportEventParticipantId: context.sideOf(context.gamesByNumber.g5, 'Raiders'), fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+      sportEventParticipantId: context.sideOf(context.gamesByNumber.g5, 'Raiders'), fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, settled: null, createdAt: T0, updatedAt: T0,
     });
     const alice = expectDefined(context.world.entries.get('entry-alice'));
     context.world.entries.set(alice.id, {
@@ -851,6 +936,24 @@ describe('ContestSettlementService — a survivor contest', () => {
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(totals).toEqual([['entry-alice', 3, '1'], ['entry-bob', 1, 'T2'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T2']]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
+  });
+
+  it('has the board of a COMPLETED contest refused when its settle saved no place for an entry, or nothing for a week, rather than ranked again', async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+    context.setNow(later(WEEK_3, 49));
+    expect((await context.leaderboard()).entries).toHaveLength(4);
+
+    context.world.standings.clear();
+    await expect(context.leaderboard()).rejects.toThrow(`Completed contest ${context.contest.id} saved no place for entry entry-alice.`);
+
+    context.world.settledSlots.clear();
+    await expect(context.leaderboard()).rejects.toThrow(`Completed contest ${context.contest.id} saved nothing for its week ${context.slotOf(context.week1.id)}.`);
   });
 
   it('freezes no standings for a cancelled week and leaves the contest live', async () => {
@@ -948,7 +1051,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     ]);
   });
 
-  it('freezes only the week that finished on a plain settle, keeping a later week frozen before it as it was: the season totals, not the snapshots, follow the run', async () => {
+  it('freezes the week that finished and each later week frozen before it again on a plain settle, so a later week\'s snapshot follows the run', async () => {
     const context = setup();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -962,7 +1065,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     expect(await frozenAsOf(context)).toEqual([
       [context.slotOf(context.week1.id), later(WEEK_1, 48).getTime()],
       [context.slotOf(context.week2.id), later(WEEK_3, 96).getTime()],
-      [context.slotOf(context.week3.id), later(WEEK_3, 48).getTime()],
+      [context.slotOf(context.week3.id), later(WEEK_3, 96).getTime()],
     ]);
   });
 
@@ -970,7 +1073,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const context = setup();
     const slotStandings = context.world.slotStandingRepo();
     const writes = jest.spyOn(slotStandings, 'upsertMany');
-    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, slotStandings, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, slotStandings, predictions: context.games.predictionRepo(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
     context.playWeek1();
     context.setEventStatus(context.week1.id, SportEventStatus.COMPLETED);
     await settlement.settleContest(context.contest.id, { settleAt: later(WEEK_1, 48) });
@@ -982,7 +1085,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
     await settlement.resettleContest(context.contest.id, { seasonSlotId: week1SeasonSlotId, settleAt: later(WEEK_2, 96) });
 
-    expect(writes.mock.calls.map(([, , jobs]) => jobs.map((job) => [job.type, job.payload]))).toEqual([
+    expect(writes.mock.calls.map(([, , , jobs]) => jobs.map((job) => [job.type, job.payload]))).toEqual([
       [[BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: context.week1.id }]],
       [[BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: context.week2.id }]],
     ]);
@@ -1022,7 +1125,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     expect(totals).toEqual(live.entries.map((entry) => [entry.entryId, entry.weeksSurvived, entry.displayPosition]));
   });
 
-  it('reads the season\'s weeks and games once for every survivor contest on the last week, and completes each of them', async () => {
+  it('reads who won the games of only the weeks each survivor contest has not settled, once, on the last week, and completes each of them', async () => {
     const context = setup();
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second survivor',
@@ -1042,20 +1145,20 @@ describe('ContestSettlementService — a survivor contest', () => {
     const reads: string[] = [];
     const matches = context.games.matchRepo();
     const sportEvents = context.world.sportEventRepo();
-    const settlement = calledVia(new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
-      ...context.deps,
-      matches: {
-        findBySportEvent: async (sportEventId) => {
-          reads.push(`matches:${sportEventId}`);
-          return matches.findBySportEvent(sportEventId);
+      ...context.deps, predictions: context.games.predictionRepo(),
+      ...gameReadersOver({
+        ...matches,
+        findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
+          reads.push(`shapes:${sportEventIds.join(',')}`);
+          return matches.findShapesInSeasonSlots(sportEventIds, seasonSlotIds);
         },
-        findBySportEvents: async (sportEventIds) => {
-          reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
-          return matches.findBySportEvents(sportEventIds);
+        findResultsInSeasonSlot: async (sportEventId, seasonSlotId) => {
+          reads.push(`results:${sportEventId}`);
+          return matches.findResultsInSeasonSlot(sportEventId, seasonSlotId);
         },
-        findByGameId: async (gameId) => matches.findByGameId(gameId),
-      },
+      }),
       sportEvents: {
         ...sportEvents,
         findByIds: async (ids) => {
@@ -1072,8 +1175,9 @@ describe('ContestSettlementService — a survivor contest', () => {
 
     expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
     const weeks = [context.week1.id, context.week2.id, context.week3.id];
-    // Each contest's settlement reads its weeks' events in one read, and each week's games once.
-    expect(reads.sort()).toEqual([...weeks, ...weeks].flatMap((id) => [`event:${id}`, `matches:${id}`]).sort());
+    // Each contest's settlement reads its weeks' events in one read. The first has two settled weeks, read
+    // as they were saved, so it reads who won the last week's games alone; the second settles all three. No score is read.
+    expect(reads.sort()).toEqual([...[...weeks, ...weeks].map((id) => `event:${id}`), `shapes:${context.week3.id}`, `shapes:${weeks.join(',')}`].sort());
   });
 
   it('ranks the settled season by the run, not the weekly snapshots, when a postponed week 1 game is played after week 2 settled', async () => {
@@ -1098,6 +1202,234 @@ describe('ContestSettlementService — a survivor contest', () => {
     const board = await context.leaderboard();
     expect(board.entries.map((entry) => [entry.entryName, entry.weeksSurvived, entry.displayPosition]))
       .toEqual([['Bob', 1, 'T1'], ['Cara', 1, 'T1'], ['Alice', 0, 'T3'], ['Dan', 0, 'T3']]);
+  });
+});
+
+describe('ContestSettlementService — what a survivor week saves (#3969)', () => {
+  /** A pick's saved result and points; its saved team is checked on its own below. */
+  const savedPick = (context: Context, entryId: string, game: SportEventRoundMatchResults) => {
+    const settled = expectDefined(context.games.predictions.get(`${entryId}:${game.id}`)).settled;
+    return settled === null ? null : { result: settled.result, points: settled.points };
+  };
+  /** Each entry's saved week row, by entry: its outcome, cause and lives lost, and its correct pick count. */
+  const savedWeek = async (context: Context, sportEventId: string) => Object.fromEntries((await context.world.slotStandingRepo().findByContest(context.contest.id))
+    .filter((row) => row.contestSeasonSlotId === context.slotOf(sportEventId))
+    .map((row) => [row.contestEntryId, { ...context.world.survivorWeeks.get(`${row.contestEntryId}:${row.contestSeasonSlotId}`), correctPickCount: row.correctPickCount }]));
+  const settleWeeks1And2 = async (context: Context) => {
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+  };
+
+  it('saves each later week again when an earlier week settles after it, so an entry a postponed week 1 game puts out keeps no saved week 2 or 3 row and no saved pick result there, as the board shows', async () => {
+    const context = setup();
+    const { g1, g2, g3, g4 } = context.gamesByNumber;
+    // Bills v Jets is postponed: week 2 is played and settles while week 1 is still open.
+    context.play(g2, MatchSide.HOME);
+    context.play(g3, MatchSide.HOME);
+    context.play(g4, MatchSide.HOME);
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    // Then the Jets win it, putting out Alice and Dan in week 1, and week 1 settles.
+    context.play(g1, MatchSide.AWAY);
+    await settle(context, context.week1.id, later(WEEK_2, 72));
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+
+    const savedWeeks = async (): Promise<Record<string, string[]>> => Object.fromEntries(await Promise.all([context.week1, context.week2, context.week3]
+      .map(async (week, index): Promise<[string, string[]]> => [`week ${String(index + 1)}`, Object.keys(await savedWeek(context, week.id)).sort()])));
+    expect(await savedWeeks()).toEqual({
+      'week 1': ['entry-alice', 'entry-bob', 'entry-cara', 'entry-dan'],
+      'week 2': ['entry-bob', 'entry-cara'],
+      // Bob and Cara went out in week 2, so no one plays week 3.
+      'week 3': [],
+    });
+    const laterWeekResults = [...context.games.predictions.values()]
+      .filter((pick) => ['entry-alice', 'entry-dan'].includes(pick.contestEntryId)
+        && [...context.games.matches.values()].some((game) => game.id === pick.sportEventRoundMatchId && game.sportEventId !== context.week1.id))
+      .map((pick) => pick.settled);
+    expect(laterWeekResults.every((settled) => settled === null)).toBe(true);
+    expect(context.world.survivorSeasons.get('entry-alice')).toEqual({ weeksSurvived: 0, outContestSeasonSlotId: context.slotOf(context.week1.id) });
+    const board = await context.leaderboard();
+    expect(board.entries.map((entry) => [entry.entryName, entry.weeksSurvived])).toEqual([['Bob', 1], ['Cara', 1], ['Alice', 0], ['Dan', 0]]);
+  });
+
+  it('shows the week undecided for a pick whose game had no result when a root admin completed the week by hand, and still settles the weeks after it', async () => {
+    const context = setup();
+    const { g1, g3, g4 } = context.gamesByNumber;
+    context.setNow(later(WEEK_2, 48));
+    // Bills v Jets is never played; Bob's Chiefs win. The root admin completes week 1 as it stands.
+    context.play(context.gamesByNumber.g2, MatchSide.HOME);
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    const board = await context.leaderboard();
+    expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Alice'))).toMatchObject({ alive: true, weeksSurvived: 0 });
+
+    context.play(g3, MatchSide.HOME);
+    context.play(g4, MatchSide.HOME);
+    await expect(settle(context, context.week2.id, later(WEEK_2, 48))).resolves.toMatchObject({ slotsSettled: 1 });
+
+    expect((await savedWeek(context, context.week2.id))['entry-alice']).toMatchObject({ outcome: SurvivorWeekOutcome.SURVIVED, livesLost: 0 });
+    // The game is played after all: the Re-settle of week 1 saves what it decided.
+    context.play(g1, MatchSide.AWAY);
+    const week1SeasonSlotId = expectDefined(context.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === context.slotOf(context.week1.id))).seasonSlotId;
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: week1SeasonSlotId, settleAt: later(WEEK_2, 72) });
+    expect((await savedWeek(context, context.week1.id))['entry-alice']).toMatchObject({ outcome: SurvivorWeekOutcome.ELIMINATED });
+    expect(await savedWeek(context, context.week2.id)).not.toHaveProperty('entry-alice');
+  });
+
+  describe('a week cancelled after a later week settled (#4052)', () => {
+    /** Fay lets week 1 go by and picks the Bills, who win week 2, which settles while week 1 is open; then week 1 is cancelled. */
+    const cancelWeek1AfterWeek2Settled = async (rules: Parameters<typeof setup>[0] = {}) => {
+      const context = setup(rules);
+      const { g3, g6 } = context.gamesByNumber;
+      const fay = context.enter('Fay', [
+        { sportEventId: context.week2.id, pick: [g3, 'Bills'], submitted: true },
+        { sportEventId: context.week3.id, pick: [g6, 'Chiefs'], submitted: true },
+      ]);
+      context.setNow(later(WEEK_2, 48));
+      context.playWeek2();
+      await settle(context, context.week2.id, later(WEEK_2, 48));
+      const beforeCancel = await savedWeek(context, context.week2.id);
+      context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
+      return { context, fay, beforeCancel };
+    };
+    const onBoard = async (context: Context, name: string) => expectDefined((await context.leaderboard()).entries.find((entry) => entry.entryName === name));
+
+    it('shows the board with the later week undecided for an entry the cancel brings back in, until the next settle', async () => {
+      const { context, beforeCancel } = await cancelWeek1AfterWeek2Settled();
+      expect(beforeCancel).not.toHaveProperty('entry-fay');
+
+      expect(await onBoard(context, 'Fay')).toMatchObject({ weeksSurvived: 0, alive: true });
+    });
+
+    it('settles the later week again on the settle after the cancel, saving the week of the entry it brings back in, and once only', async () => {
+      const { context } = await cancelWeek1AfterWeek2Settled();
+
+      await expect(context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 72) })).resolves.toMatchObject({ slotsSettled: 1, completed: false });
+
+      expect((await savedWeek(context, context.week2.id))['entry-fay']).toEqual({ outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0, correctPickCount: 1 });
+      expect(await onBoard(context, 'Fay')).toMatchObject({ weeksSurvived: 1, alive: true });
+      await expect(context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 96) })).resolves.toMatchObject({ slotsSettled: 0 });
+      expect(await frozenAsOf(context)).toEqual([[context.slotOf(context.week2.id), later(WEEK_2, 72).getTime()]]);
+    });
+
+    it('completes the contest on its last week with the week it brought back counted, though no settle ran in between', async () => {
+      const { context, fay } = await cancelWeek1AfterWeek2Settled();
+      context.playWeek3();
+      context.setNow(later(WEEK_3, 48));
+
+      await expect(settle(context, context.week3.id, later(WEEK_3, 48))).resolves.toMatchObject({ slotsSettled: 2, completed: true });
+
+      expect(context.world.survivorSeasons.get(fay.id)).toEqual({ weeksSurvived: 2, outContestSeasonSlotId: null });
+      expect(await onBoard(context, 'Fay')).toMatchObject({ weeksSurvived: 2, displayPosition: '1' });
+    });
+
+    it('saves a week that put the entry out as a life lost once the cancel gives back the life lost before it', async () => {
+      const context = setup({ lives: 2 });
+      // Bob's Chiefs lose week 1, still open, and the Jets lose week 2: out, until week 1 is cancelled.
+      context.setNow(later(WEEK_2, 48));
+      context.play(context.gamesByNumber.g2, MatchSide.AWAY);
+      context.playWeek2();
+      await settle(context, context.week2.id, later(WEEK_2, 48));
+      expect((await savedWeek(context, context.week2.id))['entry-bob']).toMatchObject({ outcome: SurvivorWeekOutcome.ELIMINATED, livesLost: 2 });
+      context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
+
+      await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 72) });
+
+      expect((await savedWeek(context, context.week2.id))['entry-bob']).toMatchObject({ outcome: SurvivorWeekOutcome.LIFE_LOST, livesLost: 1 });
+    });
+
+    it('leaves the later week as it was saved where the cancel changes no entry\'s week', async () => {
+      const context = setup();
+      context.setNow(later(WEEK_2, 48));
+      context.playWeek1();
+      context.playWeek2();
+      context.world.entries.delete('entry-cara');
+      await settle(context, context.week2.id, later(WEEK_2, 48));
+      context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
+
+      await expect(context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_2, 72) })).resolves.toMatchObject({ slotsSettled: 0 });
+
+      expect(await frozenAsOf(context)).toEqual([[context.slotOf(context.week2.id), later(WEEK_2, 48).getTime()]]);
+    });
+  });
+
+  it('saves each week\'s outcome, what decided it and the lives lost by then, and each deciding pick\'s result with no points', async () => {
+    const context = setup();
+    const { g1, g2, g3, g4 } = context.gamesByNumber;
+    await settleWeeks1And2(context);
+
+    expect(await savedWeek(context, context.week1.id)).toEqual({
+      'entry-alice': { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0, correctPickCount: 1 },
+      'entry-bob': { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0, correctPickCount: 1 },
+      'entry-cara': { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.PICK, livesLost: 1, correctPickCount: 0 },
+      'entry-dan': { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0, correctPickCount: 1 },
+    });
+    // Dan left week 2 in draft: the week, not his pick, put him out.
+    expect(await savedWeek(context, context.week2.id)).toEqual({
+      'entry-alice': { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0, correctPickCount: 1 },
+      'entry-bob': { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.PICK, livesLost: 1, correctPickCount: 0 },
+      'entry-dan': { outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 1, correctPickCount: 0 },
+    });
+    expect(savedPick(context, 'entry-alice', g1)).toEqual({ result: PickOutcome.CORRECT, points: null });
+    expect(savedPick(context, 'entry-cara', g1)).toEqual({ result: PickOutcome.BUSTED, points: null });
+    expect(savedPick(context, 'entry-bob', g2)).toEqual({ result: PickOutcome.CORRECT, points: null });
+    expect(savedPick(context, 'entry-bob', g3)).toEqual({ result: PickOutcome.BUSTED, points: null });
+    expect(savedPick(context, 'entry-dan', g4)).toBeNull();
+    // Each saved pick stood for the team it named, and each week counted its two games.
+    const saved = [...context.games.predictions.values()].filter((pick) => pick.settled !== null);
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved.every((pick) => pick.settled?.sportEventParticipantId === pick.sportEventParticipantId)).toBe(true);
+    expect([context.week1, context.week2].map((week) => context.world.settledSlots.get(context.slotOf(week.id)))).toEqual([
+      { tiebreakerActual: null, countedGameCount: 2 },
+      { tiebreakerActual: null, countedGameCount: 2 },
+    ]);
+  });
+
+  it('saves each entry\'s weeks survived and the week it went out on its season standing once the last week settles', async () => {
+    const context = setup();
+    await settleWeeks1And2(context);
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+
+    const season = Object.fromEntries((await context.world.standingRepo().findByContest(context.contest.id))
+      .map((row) => [row.contestEntryId, { ...context.world.survivorSeasons.get(row.contestEntryId), correctPickCount: row.correctPickCount }]));
+    // Alice picks nothing in week 3, so she goes out there.
+    expect(season).toEqual({
+      'entry-alice': { weeksSurvived: 2, outContestSeasonSlotId: context.slotOf(context.week3.id), correctPickCount: 2 },
+      'entry-bob': { weeksSurvived: 1, outContestSeasonSlotId: context.slotOf(context.week2.id), correctPickCount: 1 },
+      'entry-cara': { weeksSurvived: 0, outContestSeasonSlotId: context.slotOf(context.week1.id), correctPickCount: 0 },
+      'entry-dan': { weeksSurvived: 1, outContestSeasonSlotId: context.slotOf(context.week2.id), correctPickCount: 1 },
+    });
+  });
+
+  it('keeps the saved weeks and picks when a result is corrected with no Re-settle, and rewrites them together on the Re-settle, clearing a later pick the correction made count for nothing', async () => {
+    const context = setup();
+    const { g2, g3 } = context.gamesByNumber;
+    await settleWeeks1And2(context);
+
+    // The feed corrects week 1: the Raiders beat the Chiefs, so Bob went out in week 1.
+    context.play(g2, MatchSide.AWAY);
+    await settle(context, context.week1.id, later(WEEK_2, 72));
+    expect(savedPick(context, 'entry-bob', g2)).toEqual({ result: PickOutcome.CORRECT, points: null });
+    expect((await savedWeek(context, context.week1.id))['entry-bob']).toMatchObject({ outcome: SurvivorWeekOutcome.SURVIVED });
+
+    const week1SeasonSlotId = expectDefined(context.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === context.slotOf(context.week1.id))).seasonSlotId;
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: week1SeasonSlotId, settleAt: later(WEEK_2, 96) });
+
+    expect(savedPick(context, 'entry-bob', g2)).toEqual({ result: PickOutcome.BUSTED, points: null });
+    expect((await savedWeek(context, context.week1.id))['entry-bob']).toEqual({ outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.PICK, livesLost: 1, correctPickCount: 0 });
+    expect((await savedWeek(context, context.week2.id))['entry-bob']).toBeUndefined();
+    expect(savedPick(context, 'entry-bob', g3)).toBeNull();
+  });
+
+  it('saves a lost life as LIFE_LOST with the lives lost so far, in a contest of two lives', async () => {
+    const context = setup({ lives: 2 });
+    await settleWeeks1And2(context);
+
+    expect((await savedWeek(context, context.week2.id))['entry-bob']).toEqual({ outcome: SurvivorWeekOutcome.LIFE_LOST, cause: SurvivorWeekCause.PICK, livesLost: 1, correctPickCount: 0 });
+    // Cara lost her first life in week 1 and missed week 2: out with both lives lost.
+    expect((await savedWeek(context, context.week2.id))['entry-cara']).toEqual({ outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 2, correctPickCount: 0 });
   });
 });
 
@@ -1139,6 +1471,28 @@ describe('A survivor contest with two lives', () => {
 
     expect(weeksOf('Bob')).toEqual([SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.LIFE_LOST, null]);
     expect(weeksOf('Cara')).toEqual([SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.ELIMINATED, null]);
+  });
+
+  it('counts a life lost in a week still open once, though a later week settled first with that life already counted', async () => {
+    const context = setup(twoLives);
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    // Dan left week 2 in draft, which is still being played when week 3, which he survives, settles.
+    const { g3, g6 } = context.gamesByNumber;
+    context.play(g3, MatchSide.HOME);
+    context.games.predictions.set('entry-dan:game-6', {
+      id: 'prediction-dan-6', contestEntryId: 'entry-dan', sportEventRoundMatchId: g6.id, sportEventParticipantId: context.sideOf(g6, 'Chiefs'),
+      fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, settled: null, createdAt: T0, updatedAt: T0,
+    });
+    const dan = expectDefined(context.world.entries.get('entry-dan'));
+    context.world.entries.set(dan.id, { ...dan, slots: dan.slots.map((slot) => (slot.contestSeasonSlotId === context.slotOf(context.week3.id) ? { ...slot, status: ContestEntryStatus.SUBMITTED } : slot)) });
+    context.setNow(later(WEEK_3, 48));
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+
+    const board = await context.leaderboard();
+
+    expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Dan'))).toMatchObject({ alive: true, livesLeft: 1, livesLost: 1, weeksSurvived: 2 });
   });
 
   it('ranks a one-life contest exactly as before: every entry has one life, lost when it goes out', async () => {
@@ -1203,7 +1557,7 @@ describe('A survivor contest with two lives', () => {
     context.setNow(later(WEEK_3, -2));
     const { g5, g6 } = context.gamesByNumber;
     const input = { contestId: context.contest.id, entryId: 'entry-bob', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Bob') };
-    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
+    const pickOf = (game: SportEventRoundMatchResults, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
 
     const view = await context.predictions.getGamePicks(input);
     expect(view.survivor?.eliminatedInSlotId).toBeNull();

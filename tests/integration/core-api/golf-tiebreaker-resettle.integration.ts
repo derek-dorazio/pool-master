@@ -152,6 +152,9 @@ async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebre
   return { contest, event, seasonSlotId, entries, rootAdmin, guess, scoreField, moveSlot, places, resettle };
 }
 
+/** What settlement saved on the contest's covered slots (#3969): the tiebreaker actual and the games counted. */
+const savedSlot = (contestId: string) => getPrisma().contestSeasonSlot.findMany({ where: { contestId }, select: { tiebreakerActual: true, countedGameCount: true } });
+
 describe('a golf contest\'s tiebreaker through the API (#2682)', () => {
   it('places entries level on points by how close each guessed the winning score to par, and shares the place at equal distance', async () => {
     const golf = await golfContest();
@@ -169,6 +172,9 @@ describe('a golf contest\'s tiebreaker through the API (#2682)', () => {
     const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: golf.contest.id }, select: { status: true } });
     expect(contest.status).toBe(ContestStatus.COMPLETED);
     expect(await golf.places()).toEqual([[-8, 1, '1'], [-8, 2, 'T2'], [-8, 2, 'T2']]);
+    // Settlement saved the winning score the guesses were ranked against, on the event's slot; a
+    // field contest counts no games (#3969).
+    expect(await savedSlot(golf.contest.id)).toEqual([{ tiebreakerActual: -10, countedGameCount: null }]);
   });
 
   it('refuses a guess outside the contest\'s range with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE, keeping none', async () => {
@@ -204,11 +210,16 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
       { squadId: squadOf(0), place: 1, tiedCount: 2 }, { squadId: squadOf(2), place: 1, tiedCount: 2 }, { squadId: squadOf(1), place: 3, tiedCount: 1 },
     ]));
 
-    // The feed corrects golfer 3 to +9 after settlement: golfers 0 and 3 now total -1.
-    await golf.scoreField([-10, -4, -2, 9]);
+    expect(await savedSlot(golf.contest.id)).toEqual([{ tiebreakerActual: -10, countedGameCount: null }]);
+
+    // The feed corrects golfer 3 to +9 and golfer 0, the winner, to -11 after settlement: golfers 0
+    // and 3 now total -2. The saved winning score waits for the Re-settle, which saves -11.
+    await golf.scoreField([-11, -4, -2, 9]);
+    expect(await savedSlot(golf.contest.id)).toEqual([{ tiebreakerActual: -10, countedGameCount: null }]);
     await golf.resettle();
 
-    expect(await golf.places()).toEqual([[-1, 2, 'T2'], [-6, 1, '1'], [-1, 2, 'T2']]);
+    expect(await golf.places()).toEqual([[-2, 2, 'T2'], [-6, 1, '1'], [-2, 2, 'T2']]);
+    expect(await savedSlot(golf.contest.id)).toEqual([{ tiebreakerActual: -11, countedGameCount: null }]);
     expect(await finishes()).toHaveLength(3);
     expect(await finishes()).toEqual(expect.arrayContaining([
       { squadId: squadOf(1), place: 1, tiedCount: 1 }, { squadId: squadOf(0), place: 2, tiedCount: 2 }, { squadId: squadOf(2), place: 2, tiedCount: 2 },
@@ -268,7 +279,7 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     const cup = await cups.ensure({ leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
     const winner = expectDefined(golf.entries[0]).squad.id;
     await cups.crown(cup.id, {
-      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id,
+      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [],
       standings: [{ cupId: cup.id, squadId: winner, position: 1, displayPosition: '1', points: 10, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
     });
     const crownedStandings = () => prisma.cupStanding.findMany({ where: { cupId: cup.id }, select: { squadId: true, position: true, points: true } });

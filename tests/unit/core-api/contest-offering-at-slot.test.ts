@@ -9,6 +9,7 @@ import {
   contestsRunningOnSlots,
   unconfirmedOtherPresets,
   ContestStatus,
+  ContestEventGroup,
   ContestType,
   LeaguePhase,
   ParticipantType,
@@ -22,14 +23,17 @@ import {
   SlotPairing,
   SportEventStatus,
   TemplateCoverageMode,
-  type ContestWithPreset,
+  type Contest,
+  type RunningContestShape,
   type ContestConfigTemplate,
+  type ContestConfiguration,
   type ContestTemplateSlot,
   StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
+  eventLevelOfferingsOf,
   offeringAtSlot,
-  offeringsOf,
+  withTeams,
   type OfferableEvent,
   type OfferableSeasonSlot,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
@@ -42,7 +46,12 @@ import { stubInstance } from '../../support/stub-instance';
 import { platinumEntitlements } from '../../support/plan-entitlements';
 import { testDomainEvents } from '../../support/domain-events';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
+import type { ContestEventListing } from '../../../packages/core-api/src/modules/contest-management/event-list';
+import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
 const NFL = 'sport-league-nfl';
@@ -96,6 +105,12 @@ function template(id: string, contestType: ContestType, coverageMode: TemplateCo
 const WHOLE_PLAYOFF = template('clutch-whole-playoff', ContestType.CLUTCH_CARD, TemplateCoverageMode.ALL_LISTED, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
 const SUPER_BOWL_CARD = template('clutch-super-bowl', ContestType.CLUTCH_CARD, TemplateCoverageMode.ONE_SLOT, [SUPER_BOWL]);
 const ROUND_PICK_EM = template('pick-em-round', ContestType.PICK_EM, TemplateCoverageMode.FROM_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
+/** A Clutch Card from any round on: a start per round, none waiting on games. */
+const FROM_ROUND_CARD = template('clutch-from-round', ContestType.CLUTCH_CARD, TemplateCoverageMode.FROM_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
+/** A Clutch Card on any one round. */
+const ONE_ROUND_CARD = template('clutch-one-round', ContestType.CLUTCH_CARD, TemplateCoverageMode.ONE_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]);
+/** A budget contest on any one round. */
+const ROUND_BUDGET = { ...template('budget-round', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WILD_CARD, CHAMPIONSHIP, SUPER_BOWL]), rules: testRules(ContestType.BUDGET_PICK) };
 
 function seasonSlot(slotDefinition: ContestTemplateSlot, daysAhead: number): OfferableSeasonSlot {
   return {
@@ -129,15 +144,15 @@ const SLOTS = [seasonSlot(WILD_CARD, 5), seasonSlot(CHAMPIONSHIP, 19), seasonSlo
 const PLAYOFF_EVENT: OfferableEvent = { id: PLAYOFFS, status: SportEventStatus.SCHEDULED, startDate: SLOTS[0].slot.startsAt as Date, participantCount: 14, playsMatches: true };
 
 function offerings(templates: ContestConfigTemplate[]) {
-  return offeringsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), new Map(), NOW);
+  return withTeams(eventLevelOfferingsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), NOW), new Map());
 }
 
-function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): ContestWithPreset {
+function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): RunningContestShape {
   return { ...buildContest({ id, leagueId: 'league-1', contestType, coveredSeasonSlotIds, sportEventIds: [PLAYOFFS], status: ContestStatus.OPEN }), templateId };
 }
 
 /** The ids of what the rule finds: the same preset's contest, and the other presets'. */
-function found(contests: ContestWithPreset[], target: Parameters<typeof contestsRunningOnSlots>[1]) {
+function found(contests: RunningContestShape[], target: Parameters<typeof contestsRunningOnSlots>[1]) {
   const running = contestsRunningOnSlots(contests, target);
   return { samePreset: running.samePreset?.id ?? null, otherPresets: running.otherPresets.map((each) => each.id) };
 }
@@ -217,51 +232,73 @@ describe('unconfirmedOtherPresets', () => {
   });
 });
 
+/** The offerings service over the playoffs: the league's contests, its templates, and one contest it can find with its configuration. */
+function service(leagueContests: RunningContestShape[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string; slots?: OfferableSeasonSlot[]; sportLeaguesUsed?: string[] } = {}) {
+  // The Super Bowl on an event of its own, where a case needs a second event.
+  const slots = (options.slots ?? SLOTS).map((row) => (options.superBowlEventId !== undefined && row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: options.superBowlEventId } : row));
+  // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
+  const store = new InMemorySportEvents();
+  const reader = createContestSportEventReader({
+    sportEvents: store.sportEventRepo(),
+    field: store.fieldRepo(),
+    tiers: store.tierRepo(),
+    valuations: store.valuationRepo(),
+    playerSets: { findBuiltSlotIds: async () => new Set<string>() },
+    matches: store.matchRepo(),
+    eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
+    rounds: store.roundRepo(),
+    seats: { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() },
+  });
+  const eventState = (id: string): ContestCreateSportEventState => ({
+    ...PLAYOFF_EVENT, id, name: 'NFL Playoffs', weekName: null, status: options.eventStatus ?? PLAYOFF_EVENT.status, sport: Sport.FOOTBALL, sportLeagueId: NFL, sportLeagueSeasonId: SEASON, championshipYear: 2026,
+    slotDefinitionIds: slots.filter((row) => row.sportEventId === id).map((row) => row.slot.slotDefinitionId), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
+  });
+  const deps = {
+    contests: fakeContestRepo({
+      findRunningShapesByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests),
+      findWithSportById: jest.fn(async (_id: string) => options.found ?? null),
+      findSportLeagueIdsByYear: jest.fn(async (_leagueId: string, _championshipYear: number) => options.sportLeaguesUsed ?? []),
+    }),
+    configTemplates: fakeContestConfigTemplateRepo({
+      findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
+      findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
+    }),
+    configurations: fakeContestConfigurationRepo({
+      findByContest: jest.fn(async (contestId: string) => ({ id: 'configuration-1', contestId, templateId: FROM_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD), ...options.configured, maxEntriesPerSquad: 1, scoring: CLUTCH_SCORING, tiebreaker: null, coverageMode: TemplateCoverageMode.FROM_SLOT, createdAt: NOW, updatedAt: NOW })),
+    }),
+    // No tiers placed and every pool valued, unless a case prices the starts.
+    tiers: stubInstance(SportEventTierService, {
+      tierSizes: jest.fn(async () => new Map<string, number[]>()),
+      salaryCaps: jest.fn(async (sportEventIds: readonly string[]) =>
+        new Map(sportEventIds.flatMap((id) => (options.salaryCaps?.[id] === undefined ? [] : [[id, options.salaryCaps[id]] as const])))),
+    }),
+    seasons: {
+      findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => slots),
+      findCoverableSlots: jest.fn(async (_sportLeagueSeasonId: string, _slotDefinitionIds: readonly string[]) => slots.map(({ slot, seasonCompetitionId, sportEventId }) => ({
+        id: slot.id, slotDefinitionId: slot.slotDefinitionId, seasonCompetitionId, sportEventId, isTestData: slot.isTestData, status: slot.status, locksAt: slot.locksAt, startsAt: slot.startsAt, label: slot.label,
+      }))),
+    },
+    sportEventReader: {
+      ...reader,
+      findByIds: jest.fn(async (sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => sportEventIds.map(eventState)),
+      findById: jest.fn(async (sportEventId: string) => eventState(sportEventId)),
+      findSlots: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, slots.filter((row) => row.sportEventId === id).map((row) => row.slot)]))),
+      findActiveFieldPrices: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, options.prices ?? []]))),
+    },
+    leagues: { findById: async () => null },
+    cups: { ensureCups: async () => undefined },
+    planEntitlements: platinumEntitlements(),
+    clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
+    pollSizes: NO_POLL_SIZES,
+    closedYears: { findYearNumbers: async () => [] },
+    eventLists: new ReadCache<ContestEventListing[]>(30_000),
+    domainEvents: testDomainEvents(),
+    now: () => NOW,
+  } satisfies ContestManagementServiceDeps;
+  return { deps, service: new ContestManagementService(deps) };
+}
+
 describe('ContestManagementService.offeringAtSlot', () => {
-  function service(leagueContests: ContestWithPreset[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD]) {
-    // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
-    const store = new InMemorySportEvents();
-    const reader = createContestSportEventReader({
-      sportEvents: store.sportEventRepo(),
-      field: store.fieldRepo(),
-      tiers: store.tierRepo(),
-      valuations: store.valuationRepo(),
-      playerSets: { findBuiltSlotIds: async () => new Set<string>() },
-      matches: store.matchRepo(),
-      rounds: store.roundRepo(),
-      seats: { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() },
-    });
-    const deps = {
-      contests: fakeContestRepo({ findCurrentWithPresetByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
-      configTemplates: fakeContestConfigTemplateRepo({
-        findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
-        findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
-      }),
-      configurations: fakeContestConfigurationRepo(),
-      tiers: stubInstance(SportEventTierService, {}),
-      seasons: {
-        findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => SLOTS),
-        findCoverableSlots: jest.fn(),
-      },
-      sportEventReader: {
-        ...reader,
-        findByIds: jest.fn(async (_sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => [{
-          ...PLAYOFF_EVENT, sport: Sport.FOOTBALL, sportLeagueId: NFL, sportLeagueSeasonId: SEASON, championshipYear: 2026,
-          slotDefinitionIds: SLOTS.map((row) => row.slot.slotDefinitionId), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
-        }]),
-        findSlots: jest.fn(async () => new Map([[PLAYOFFS, SLOTS.map((row) => row.slot)]])),
-      },
-      cups: { ensureCups: async () => undefined },
-      planEntitlements: platinumEntitlements(),
-      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
-      polls: { findPollRankCounts: async () => new Map<string, number>(), findPollRankCountOfSeason: async () => null },
-      championshipYears: { findClosedYears: async () => [] },
-      sportCatalog: { sports: { findBySport: jest.fn() }, sportLeagues: { findAll: jest.fn() } },
-      domainEvents: testDomainEvents(),
-      now: () => NOW,
-    } satisfies ContestManagementServiceDeps;
-    return { deps, service: new ContestManagementService(deps) };
-  }
 
   it('lets a league with a whole-playoff Clutch Card still set up the Super Bowl\'s', async () => {
     const { deps, service: management } = service([contest('contest-whole', ContestType.CLUTCH_CARD, ['slot-wild-card', 'slot-championship', 'slot-super-bowl'])]);
@@ -270,8 +307,10 @@ describe('ContestManagementService.offeringAtSlot', () => {
 
     expect(read.offering?.seasonSlotIds).toEqual(['slot-super-bowl']);
     expect(read.existingContestId).toBeNull();
-    expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledWith([NFL]);
-    expect(deps.contests.findCurrentWithPresetByLeague).toHaveBeenCalledWith('league-1', NOW);
+    // The one template asked about is read, never the league's others.
+    expect(deps.configTemplates.findById).toHaveBeenCalledWith(SUPER_BOWL_CARD.id);
+    expect(deps.configTemplates.findActiveOfLeagues).not.toHaveBeenCalled();
+    expect(deps.contests.findRunningShapesByLeague).toHaveBeenCalledWith('league-1', NOW);
   });
 
   it('names the league\'s contest of the offering\'s preset on exactly its slots, and none to warn of', async () => {
@@ -293,8 +332,171 @@ describe('ContestManagementService.offeringAtSlot', () => {
   it('answers no offering and no contest for a template it cannot find or one with no offering on the slot, reading no contests', async () => {
     const { deps, service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'])]);
 
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [] });
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [] });
-    expect(deps.contests.findCurrentWithPresetByLeague).not.toHaveBeenCalled();
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+    expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
+  });
+
+  it('answers that the plan has no room when the event\'s championship year already uses the plan\'s sports leagues a year in other leagues, as createContest refuses', async () => {
+    // Platinum allows 50 sports leagues a year: the year uses all 50, none of them the NFL.
+    const fifty = Array.from({ length: 50 }, (_, index) => `sport-league-${String(index)}`);
+    const { deps, service: management } = service([], undefined, { sportLeaguesUsed: fifty });
+
+    const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
+
+    expect(read.overPlanCap).toBe(true);
+    expect(deps.contests.findSportLeagueIdsByYear).toHaveBeenCalledWith('league-1', 2026);
+    // The year comes from the event the offerings were read with: the event is not read again.
+    expect(deps.sportEventReader.findById).not.toHaveBeenCalled();
+  });
+
+  it('answers that the plan has room when the full year already uses the offering\'s own sports league, or has room to spare', async () => {
+    const usesNfl = [NFL, ...Array.from({ length: 49 }, (_, index) => `sport-league-${String(index)}`)];
+    const { service: atCap } = service([], undefined, { sportLeaguesUsed: usesNfl });
+    const { service: roomy } = service([], undefined, { sportLeaguesUsed: ['sport-league-1'] });
+
+    expect((await atCap.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).overPlanCap).toBe(false);
+    expect((await roomy.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).overPlanCap).toBe(false);
+  });
+});
+
+describe('ContestManagementService.listContestStarts', () => {
+  /** A Clutch Card in Set up from the from-any-round preset, starting at the Wild Card. */
+  function moving(overrides: Partial<Contest> = {}): Contest {
+    const wildCard = SLOTS[0].slot;
+    return buildContest({
+      id: 'contest-moving', leagueId: 'league-1', contestType: ContestType.CLUTCH_CARD, sportLeagueSeasonId: SEASON, status: ContestStatus.DRAFT,
+      coveredSeasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl'],
+      coveredSlots: [{ contestSeasonSlotId: 'contest-slot-1', seasonSlotId: wildCard.id, slotDefinitionId: wildCard.slotDefinitionId, key: wildCard.key, name: wildCard.name, slotKind: wildCard.slotKind, weekNumber: null, status: wildCard.status, startsAt: wildCard.startsAt, endsAt: null, locksAt: wildCard.locksAt, isTestData: false, sportEventId: PLAYOFFS, competitionCode: 'PLAYOFFS', competitionName: null, playOrder: 0 }],
+      ...overrides,
+    });
+  }
+
+  it('lists its preset\'s open starts in its Season, its own marked current, leaving out one the league already runs another contest of the preset on and other presets\' starts', async () => {
+    const own = { ...moving(), templateId: FROM_ROUND_CARD.id };
+    const fromChampionship = contest('contest-from-championship', ContestType.CLUTCH_CARD, ['slot-championship', 'slot-super-bowl'], FROM_ROUND_CARD.id);
+    const { service: management } = service([own, fromChampionship], [FROM_ROUND_CARD, SUPER_BOWL_CARD], { found: moving() });
+
+    const starts = await management.listContestStarts('league-1', 'contest-moving');
+
+    expect(starts.map((start) => [start.startingSlotId, start.label, start.isCurrent])).toEqual([
+      ['slot-wild-card', 'Wild Card to Super Bowl', true],
+      ['slot-super-bowl', 'Super Bowl', false],
+    ]);
+  });
+
+  it('leaves out another event\'s start whose salary cap no roster of the budget contest\'s size fits under, as moving there is refused', async () => {
+    const budget = moving({ contestType: ContestType.BUDGET_PICK, coveredSeasonSlotIds: ['slot-wild-card'] });
+    const { service: management } = service([{ ...budget, templateId: ROUND_BUDGET.id }], [ROUND_BUDGET], {
+      found: budget,
+      configured: { templateId: ROUND_BUDGET.id, rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+      superBowlEventId: 'event-super-bowl',
+      // Two players at 20 and 30 fit the playoffs' cap of 100, not the Super Bowl's of 40.
+      salaryCaps: { [PLAYOFFS]: 100, 'event-super-bowl': 40 },
+      prices: [20, 30],
+    });
+
+    const starts = await management.listContestStarts('league-1', 'contest-moving');
+
+    expect(starts.map((start) => [start.startingSlotId, start.isCurrent])).toEqual([['slot-wild-card', true], ['slot-championship', false]]);
+  });
+
+  it('lists starts that begin together in their starting slots\' play order', async () => {
+    const together = [...SLOTS].reverse().map((row) => ({ ...row, slot: { ...row.slot, startsAt: SLOTS[0].slot.startsAt, locksAt: SLOTS[0].slot.locksAt } }));
+    const { service: management } = service([], [ONE_ROUND_CARD], { found: moving(), configured: { templateId: ONE_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD) }, slots: together });
+
+    const starts = await management.listContestStarts('league-1', 'contest-moving');
+
+    expect(starts.map((start) => start.startingSlotId)).toEqual(['slot-wild-card', 'slot-championship', 'slot-super-bowl']);
+  });
+
+  it('lists no start on a slot no event plays yet', async () => {
+    const unplayed = SLOTS.map((row) => (row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: null } : row));
+    const { service: management } = service([], [ONE_ROUND_CARD], { found: moving(), configured: { templateId: ONE_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD) }, slots: unplayed });
+
+    const starts = await management.listContestStarts('league-1', 'contest-moving');
+
+    expect(starts.map((start) => start.startingSlotId)).toEqual(['slot-wild-card', 'slot-championship']);
+  });
+
+  it('fails the read, rather than leaving a start out, when a check fails for a reason that is no refusal', async () => {
+    const { deps, service: management } = service([], [FROM_ROUND_CARD], { found: moving() });
+    jest.mocked(deps.tiers.tierSizes).mockRejectedValue(new Error('tiers unreadable'));
+
+    await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toThrow('tiers unreadable');
+  });
+
+  it('fails the read for a contest with no configuration, which every contest is created with', async () => {
+    const { deps, service: management } = service([], [FROM_ROUND_CARD], { found: moving() });
+    jest.mocked(deps.configurations.findByContest).mockResolvedValue(null);
+
+    await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toThrow('Contest contest-moving has no configuration');
+  });
+
+  it('lists none while the event cannot take a contest yet, nor for a contest of another Season', async () => {
+    const notReleased = service([], [FROM_ROUND_CARD], { found: moving(), eventStatus: SportEventStatus.DRAFT }).service;
+    const otherSeason = service([], [FROM_ROUND_CARD], { found: moving({ sportLeagueSeasonId: 'season-2025' }) }).service;
+
+    expect(await notReleased.listContestStarts('league-1', 'contest-moving')).toEqual([]);
+    expect(await otherSeason.listContestStarts('league-1', 'contest-moving')).toEqual([]);
+  });
+
+  it('lists none, reading no offerings, for a contest whose event can no longer change: open, or squares', async () => {
+    for (const found of [moving({ status: ContestStatus.OPEN }), moving({ contestType: ContestType.SQUARES })]) {
+      const { deps, service: management } = service([], [FROM_ROUND_CARD], { found });
+
+      expect(await management.listContestStarts('league-1', 'contest-moving')).toEqual([]);
+      expect(deps.configTemplates.findActiveOfLeagues).not.toHaveBeenCalled();
+    }
+  });
+
+  it('answers 404 for a contest it cannot find or one of another league', async () => {
+    for (const found of [null, moving({ leagueId: 'league-2' })]) {
+      const { service: management } = service([], [FROM_ROUND_CARD], { found });
+
+      await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+    }
+  });
+});
+
+describe('ContestManagementService.listContestEvents', () => {
+  /** The ids of what each listed contest type's icon links to, by contest type. */
+  const marks = (listings: Awaited<ReturnType<ContestManagementService['listContestEvents']>>) =>
+    listings.flatMap((listing) => listing.contestTypes.map((type) => [type.contestType, type.runningContestIds]));
+
+  it('works the list out once for two leagues reading the same sport league, and marks only the asking league\'s own running contest', async () => {
+    const running = contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id);
+    const { deps, service: management } = service([]);
+    jest.mocked(deps.contests.findRunningShapesByLeague).mockImplementation(async (leagueId: string) => (leagueId === 'league-1' ? [running] : []));
+
+    const first = await management.listContestEvents('league-1', NFL);
+    const second = await management.listContestEvents('league-2', NFL);
+
+    expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledTimes(1);
+    expect(first.map((listing) => [listing.event.id, listing.group])).toEqual([[PLAYOFFS, ContestEventGroup.READY]]);
+    expect(marks(first)).toEqual([[ContestType.CLUTCH_CARD, ['contest-sb']]]);
+    expect(marks(second)).toEqual([[ContestType.CLUTCH_CARD, []]]);
+  });
+
+  it('works the list out afresh inside a unit of work, which may hold writes no other read may share, and keeps nothing from it', async () => {
+    const { deps, service: management } = service([]);
+
+    await routeUnitOfWorkOverADouble().run(async () => {
+      await management.listContestEvents('league-1', NFL);
+      await management.listContestEvents('league-1', NFL);
+    });
+    await management.listContestEvents('league-1', NFL);
+
+    expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledTimes(3);
+  });
+
+  it('marks no running contest on an event that is only coming soon, where no contest can be set up yet', async () => {
+    const running = contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id);
+    const { service: management } = service([running], [WHOLE_PLAYOFF, SUPER_BOWL_CARD], { eventStatus: SportEventStatus.DRAFT });
+
+    const listings = await management.listContestEvents('league-1', NFL);
+
+    expect(listings.map((listing) => listing.group)).toEqual([ContestEventGroup.COMING_SOON]);
+    expect(marks(listings)).toEqual([[ContestType.CLUTCH_CARD, []]]);
   });
 });

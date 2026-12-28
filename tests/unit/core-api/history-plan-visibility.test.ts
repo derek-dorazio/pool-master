@@ -1,7 +1,7 @@
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { squadHistoryInPlan, squadYearInPlan } from '../../../packages/core-api/src/modules/history/plan-visibility';
+import type { SquadChampionshipView } from '../../../packages/core-api/src/modules/championship/service';
 import type {
-  SquadChampionshipView,
   SquadCupView,
   SquadHistoryView,
   SquadYearView,

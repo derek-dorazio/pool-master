@@ -28,18 +28,21 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type {
-  ContestConfigurationRepository,
-  ContestEntryRoundMatchPredictionRepository,
-  ContestEntryPickRepository,
-  ContestEntryRepository,
-  ContestRepository,
-  ContestSquaresRepository,
-  LeagueRepository,
-  SportEventRoundMatchRepository,
-  SportEventRepository,
-  SportLeagueRepository,
-  SquadMembershipRepository,
+import {
+  rosterPickPoolOf,
+  type RosterPickPool,
+  type ContestConfigurationRepository,
+  type ContestEntryRoundMatchPredictionRepository,
+  type ContestEntryPickRepository,
+  type ContestEntryRepository,
+  type ContestRepository,
+  type ContestSquaresRepository,
+  type LeagueRepository,
+  type SportEventRoundMatchRepository,
+  type SportEventRepository,
+  type SportLeagueRepository,
+  type SquadMembershipRepository,
+  type UserRepository,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -51,7 +54,7 @@ import {
   contestEntrySlotStatus,
   getTieredRosterSize,
   picksSlotBySlot,
-  type Contest,
+  type ContestWithDraw,
   type ContestCoveredSlot,
   type ContestEntry,
   survivorLivesOf,
@@ -60,7 +63,7 @@ import {
   type ContestRules,
   type League,
   type SportEvent,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   type User,
   hasSportEventStarted,
   contestSetChoice,
@@ -77,7 +80,8 @@ import {
   type ContestCutoff,
 } from '../contests/entry-window';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf, type SurvivorSeasonPick } from '../contests/survivor-standings';
+import { loadSurvivorRecords, openWeekShapes, survivorRunOf, type SurvivorRecordsReadDeps } from '../contests/survivor-standings';
+import type { EventGamesReads } from '../events/event-games-reader';
 import {
   emailRecipientOf,
   EntryReminderKind,
@@ -91,10 +95,9 @@ import {
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
-import { survivorRun } from '../scoring-families/head-to-head/survivor';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest } from './contest-summary';
-import { activeLeagueMembers, type LeagueMemberDeps } from './league-members';
+import { activeLeagueMembers } from './league-members';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
@@ -127,16 +130,20 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
   return lateBy <= ENTRY_REMINDER_GRACE_MS ? latest : null;
 }
 
-export interface EntryReminderDeps extends LeagueMemberDeps {
+export interface EntryReminderDeps {
   contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The contest's rules: its cutoff, and a draft's roster size. */
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
-  /** By event for cutoffs and a week's games; across events for a survivor season. */
+  /** By event, for cutoffs and a week's games. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  /** The games of a survivor season's open weeks, for who is out: who won, and no score (#4052). */
+  eventGames: Pick<EventGamesReads, 'slotShapes'>;
+  /** What a survivor season's settled weeks saved, for who is out (#4052). */
+  slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   entries: Pick<ContestEntryRepository, 'findByContest'>;
   /** A roster draft's picks, for its progress. */
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
+  picks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
@@ -147,6 +154,8 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
   squares: Pick<ContestSquaresRepository, 'findSquares'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
+  /** The people told: every member while entries are open, later the owners of the drafts. */
+  users: Pick<UserRepository, 'findActiveByLeague' | 'findActiveMembersAmong'>;
   email: Pick<EmailService, 'send'>;
   readConfig: () => Pick<EmailConfig, 'entryReminderHours'>;
   appBaseUrl: string;
@@ -158,10 +167,12 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
  * survivor week, 18.A0), else one event of a contest picked once.
  */
 interface DueReminder {
-  contest: Contest;
+  contest: ContestWithDraw;
   rules: ContestRules | undefined;
   /** The rounds the window picks (#2014): a pick'em week's slot, or every round a bracket covers. */
   coverage: ContestRoundCoverage;
+  /** Which table the contest's roster picks are in (`rosterPickPoolOf`), for a draft's pick count. */
+  pool: RosterPickPool;
   sportEvent: SportEvent;
   /** The entry slot an entry's status for the window is kept on (#2016). */
   entrySlotId: string | null;
@@ -254,19 +265,20 @@ export class EntryReminders {
    */
   private async remindersOf(
     deps: EntryReminderDeps,
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     reminderHours: readonly number[],
     now: Date,
   ): Promise<{ due: DueReminder[]; next: Date | null }> {
     const configuration = await deps.configurations.findByContest(contest.id);
     const rules = configuration?.rules;
+    const pool = rosterPickPoolOf(configuration?.coverageMode ?? null);
     const cutoff = contestCutoff(rules, contest);
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
     // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
     // event. A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
-    const games: SportEventRoundMatch[] = pickWindowsReadMatches(contest, rules)
+    const games: SportEventRoundMatchResults[] = pickWindowsReadMatches(contest, rules)
       ? await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id))
       : [];
     const windows = contestPickWindows(contest, rules, contestEvents, games);
@@ -277,7 +289,7 @@ export class EntryReminders {
     ));
     const countdowns = open.flatMap(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage, closesAt }) => {
       const hours = dueReminderHours(closesAt, reminderHours, now);
-      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
+      return hours === null ? [] : [{ contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
     });
     // The opened notice comes before the countdown: once a slot's first reminder is due, the
     // reminders tell of it instead.
@@ -287,7 +299,7 @@ export class EntryReminders {
       .flatMap(({ slot, closesAt }) => open
         .filter((scope) => scope.contestSeasonSlotId === slot.contestSeasonSlotId)
         .map(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage }) => ({
-          contest, rules, coverage, sportEvent, entrySlotId, contestSeasonSlotId, closesAt,
+          contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt,
           // Whole hours left, for the email only: not one of the reminder offsets.
           hours: Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS),
           openedSlotName: slotLabel(slot),
@@ -354,7 +366,6 @@ export class EntryReminders {
 
   /** The active members to remind, each once, with why they are told. */
   private async recipients(deps: EntryReminderDeps, due: DueReminder, league: League, entries: ContestEntry[]): Promise<Recipient[]> {
-    const members = await activeLeagueMembers(this.deps, league.id);
     const owners = await this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]);
     const ownersBySquad = new Map<string, string[]>();
     for (const owner of owners) {
@@ -366,7 +377,7 @@ export class EntryReminders {
       case ContestType.RANDOM_DRAW: {
         if (!due.entriesOpen) return [];
         const joined = new Set(entries.flatMap(ownersOf));
-        return members
+        return (await activeLeagueMembers(this.deps.users, league.id))
           .filter((user) => !joined.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NOT_JOINED } }));
       }
@@ -377,7 +388,7 @@ export class EntryReminders {
         if (boxes.length >= SQUARES_GRID_SIZE * SQUARES_GRID_SIZE) return [];
         const boxEntryIds = new Set(boxes.map((box) => box.contestEntryId));
         const holding = new Set(entries.filter((entry) => boxEntryIds.has(entry.id)).flatMap(ownersOf));
-        return members
+        return (await activeLeagueMembers(this.deps.users, league.id))
           .filter((user) => !holding.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NO_BOX } }));
       }
@@ -387,7 +398,7 @@ export class EntryReminders {
       case ContestType.BRACKET:
       case ContestType.SURVIVOR:
       case ContestType.CLUTCH_CARD:
-        return this.pickingRecipients(deps, due, members, entries, ownersOf);
+        return this.pickingRecipients(deps, due, league, entries, ownersOf);
     }
   }
 
@@ -398,7 +409,7 @@ export class EntryReminders {
   private async pickingRecipients(
     deps: EntryReminderDeps,
     due: DueReminder,
-    members: User[],
+    league: League,
     entries: ContestEntry[],
     ownersOf: (entry: ContestEntry) => string[],
   ): Promise<Recipient[]> {
@@ -415,9 +426,9 @@ export class EntryReminders {
       }
     }
 
-    const told = members
-      .filter((user) => !submitted.has(user.id))
-      .filter((user) => due.entriesOpen || drafts.has(user.id));
+    const told = due.entriesOpen
+      ? (await activeLeagueMembers(this.deps.users, league.id)).filter((user) => !submitted.has(user.id))
+      : await this.deps.users.findActiveMembersAmong(league.id, [...drafts.keys()].filter((userId) => !submitted.has(userId)));
     const progress = await this.draftProgress(deps, due, told.flatMap((user) => {
       const own = drafts.get(user.id) ?? [];
       return own.length === 1 ? own : [];
@@ -439,12 +450,10 @@ export class EntryReminders {
    * with no pick, or no team left. An entry that lost a life it stays in with is still reminded.
    */
   private async survivorEntriesOut(deps: EntryReminderDeps, due: DueReminder, entries: ContestEntry[]): Promise<Set<string>> {
-    const weeks = await loadSurvivorWeeks(deps, due.contest, due.now);
-    const predictions = await this.deps.predictions.findByEntriesAndEvents(entries.map((entry) => entry.id), due.contest.sportEventIds);
-    const picksByEntry = survivorPicksByEntry(predictions, weeks);
+    const records = await loadSurvivorRecords(deps, due.contest, entries.map((entry) => entry.id), due.now, openWeekShapes(deps.eventGames));
     const lives = survivorLivesOf(due.rules);
     return new Set(entries
-      .filter((entry) => survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>()), lives).eliminatedAt !== null)
+      .filter((entry) => survivorRunOf(entry, records, lives).eliminatedAt !== null)
       .map((entry) => entry.id));
   }
 
@@ -463,8 +472,7 @@ export class EntryReminders {
       case ContestType.TIERED:
       case ContestType.CLUTCH_CARD:
       case ContestType.BUDGET_PICK: {
-        const picks = await this.deps.picks.findByEntriesWithParticipant(ids, { sportEventId: sportEvent.id });
-        made = countBy(picks.map((pick) => pick.entryId));
+        made = await this.deps.picks.countByEntriesInEvent(ids, sportEvent.id, due.pool);
         // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
         of = rules.contestType === ContestType.BUDGET_PICK
           ? rules.rosterSize
@@ -498,7 +506,7 @@ export class EntryReminders {
  * (null) for a contest no longer taking picks or a random draw already dealt, which has nothing
  * to pick, and the end of the quiet hours for one opened less than 6 hours ago.
  */
-function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
+function checkAgainAt(contest: ContestWithDraw, now: Date): Date | null | undefined {
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return null;
   if (contest.drawnAt !== undefined) return null;
   if (contest.openedAt === undefined) return undefined;
@@ -514,17 +522,17 @@ function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
  * (a regular season) sends each week's notice as the week before it closes, not every week at once.
  */
 function openedWindow(
-  contest: Contest,
+  contest: ContestWithDraw,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, SportEvent>,
-  games: readonly SportEventRoundMatch[],
+  games: readonly SportEventRoundMatchResults[],
   now: Date,
 ): { slot: ContestCoveredSlot; closesAt: Date } | null {
   if (!picksSlotBySlot(contest)) return null;
   const windows = contest.coveredSlots.map((slot) => {
     const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
     const ofEvent = sportEvent === undefined ? [] : games.filter((game) => game.sportEventId === sportEvent.id);
-    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now, PickWindowScope.SLOT) };
+    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, ofEvent.flatMap((match) => match.games), now, PickWindowScope.SLOT) };
   });
   if (!windows.some(({ window }) => window.hasClosed)) return null;
   const open = windows.flatMap(({ slot, window }) => (window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : []));

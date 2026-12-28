@@ -463,8 +463,13 @@ export function mapSeasonScheduleCompleteEntryToDto(entry: SeasonScheduleComplet
   return { scheduleState: entry.scheduleState, adminOverrideId: entry.adminOverrideId, entry: toSeasonScheduleEntryDto(entry.entry) };
 }
 
-/** One Season slot for the wire: the Structure tab's, an event's Slots tab's and a test slot create's. */
-export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot): SportLeagueSeasonSlotDto {
+/**
+ * One Season slot for the wire: the Structure tab's, an event's Slots tab's and a test slot create's.
+ * `yearClosed` is a root admin's one-event read's (#4017): no status move is offered then. The other
+ * two don't pass it and list the moves by status alone: no screen offers a move from them, and a slot
+ * no event plays is offered its own by `listSeasonSlotStatusMoves`, which reads the year.
+ */
+export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot, { yearClosed }: { yearClosed?: boolean } = {}): SportLeagueSeasonSlotDto {
   return {
     id: slot.id,
     slotDefinitionId: slot.slotDefinitionId,
@@ -476,7 +481,7 @@ export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot): Spor
     endsAt: slot.endsAt?.toISOString() ?? null,
     status: slot.status,
     statusSetAt: slot.statusSetAt?.toISOString() ?? null,
-    allowedStatusMoves: [...adminSlotStatusMoves(slot.status, { playedByEvent: true })],
+    allowedStatusMoves: yearClosed === true ? [] : [...adminSlotStatusMoves(slot.status, { playedByEvent: true })],
     seriesFormat: slot.seriesFormat,
     seriesGames: slot.seriesGames,
     pairing: slot.pairing,

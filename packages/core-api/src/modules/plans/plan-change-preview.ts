@@ -118,6 +118,15 @@ function planChangePreview(
   };
 }
 
+/**
+ * The plan a refusal for want of room sells (#3960): the lowest plan above the league's that this
+ * viewer may move it to now, from `planChangePreviews` (lowest first), or null when there is none
+ * (the top plan, or no higher plan offered to this viewer). The one answer the web shows.
+ */
+export function upgradeTo(previews: readonly PlanChangePreview[]): LeaguePlan | null {
+  return previews.find((preview) => preview.isUpgrade && preview.selectable)?.plan ?? null;
+}
+
 /** The open championship year whose contests use the most sports leagues; the earlier on a tie. */
 function busiestYear(usage: LeaguePlanUsage): YearSportLeagueUsage | null {
   return usage.years.reduce<YearSportLeagueUsage | null>(

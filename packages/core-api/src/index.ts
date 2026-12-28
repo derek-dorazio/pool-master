@@ -24,6 +24,7 @@ import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
 import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildAdapters } from './composition/adapters';
+import { buildOwners } from './composition/owners';
 
 import { ProviderRegistry } from './modules/ingestion/core';
 import { createEventFieldCache } from './modules/events/event-field-cache';
@@ -67,6 +68,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once and handed out as its port (#3004).
   const adapters = buildAdapters(prisma, { leagueMembershipCache });
+  // Each kind of data that has its one owner (#3975): the owner's named readers and writers, and nothing of its adapters.
+  const owners = buildOwners(prisma);
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
@@ -81,7 +84,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const {
     appSettings, authService, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
     backgroundJobs, jobHandlers, providerSyncRunLedger, emailSender, schedulers,
-  } = composeApp(app, adapters, {
+  } = composeApp(app, adapters, owners, {
     prisma,
     now: systemClock,
     env: process.env,
@@ -104,7 +107,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // it, and one an API-only task queued is found by its poll.
   const backgroundJobRunner = new BackgroundJobRunner({ now: systemClock,
     starts: jobStarts,
-    jobs: adapters.backgroundJobs,
+    jobs: owners.jobQueue.backgroundJobs,
     unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
@@ -113,7 +116,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
-  registerProviderAdapters(registry, adapters.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+  registerProviderAdapters(registry, owners.ingestion.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
@@ -135,9 +138,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     appSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
     // No task starts where a test data provider row exists and the environment allows no test data (#3282).
-    requireNoTestDataProvider(await adapters.providerSettings.findByCode(ProviderCode.TEST_DATA), process.env, app.log);
+    requireNoTestDataProvider(await owners.ingestion.providerSettings.findRowByCode(ProviderCode.TEST_DATA), process.env, app.log);
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
-    requireEnabledProvidersBuilt(registry, await adapters.providerSettings.findEnabled(), process.env, app.log);
+    requireEnabledProvidersBuilt(registry, await owners.ingestion.providerSettings.findEnabled(), process.env, app.log);
     // No task starts on a platform with no root admin unless it is given the first one to make (#3293).
     await jobUnitOfWork.run(() => authService.makeFirstRootAdmin(readFirstRootAdmin(process.env)));
     await providerWebhooks.warnFlagsWithoutSecret(app.log);

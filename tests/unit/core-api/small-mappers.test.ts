@@ -21,7 +21,7 @@ import {
   SurvivorWeekOutcome,
   getSportDefinition,
   type SportConfig,
-  type SportEventRoundMatch,
+  type SportEventRoundMatchResults,
   HomeAway,
   MatchEnding,
   MatchSideOutcome,
@@ -65,7 +65,7 @@ import { weekRoundSlot } from '../../support/round-slots';
 const AT = new Date('2026-03-01T12:00:00.000Z');
 const ISO = AT.toISOString();
 
-function match(overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): SportEventRoundMatch {
+function match(overrides: HomeAwayFields & Partial<SportEventRoundMatchResults> = {}): SportEventRoundMatchResults {
   return legacyMatch({
     id: 'm1',
     sportEventId: 'e1',
@@ -508,7 +508,7 @@ describe('toGamePicksResponse', () => {
     confidenceValues: [],
     voidedPicks: [],
   });
-  const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, createdAt: AT, updatedAt: AT };
+  const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, settled: null, createdAt: AT, updatedAt: AT };
 
   it('sends a ranked pick\'em\'s slate with its top N and the time its poll set it, and no slate for an unranked contest', () => {
     expect(toGamePicksResponse(view([], null, { rankedTopN: 25, setAt: AT })).slate).toEqual({ rankedTopN: 25, setAt: ISO });
@@ -532,7 +532,7 @@ describe('toGamePicksResponse', () => {
   });
 
   it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a team on no side', () => {
-    const elsewhere: GamePickGame['pick'] = { id: 'pick-x', contestEntryId: 'en1', sportEventRoundMatchId: 'm2', sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT, void: null, createdAt: AT, updatedAt: AT };
+    const elsewhere: GamePickGame['pick'] = { id: 'pick-x', contestEntryId: 'en1', sportEventRoundMatchId: 'm2', sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT, void: null, settled: null, createdAt: AT, updatedAt: AT };
 
     const dto = toGamePicksResponse(view([game({ pick }), game({ pick: elsewhere })], AT));
 
@@ -580,7 +580,7 @@ describe('toGamePickPreviewResponse', () => {
 describe('toLeaguePlanUsageResponse', () => {
   it('answers no fullest contest and zero use for a league with nothing open, and carries a move\'s warnings through', () => {
     const empty = toLeaguePlanUsageResponse({ years: [], openContests: [] }, []);
-    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [] });
+    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [], upgradeTo: null });
 
     const over = { contestId: 'c-1', name: 'Big', entryCount: 40 };
     const dto = toLeaguePlanUsageResponse(

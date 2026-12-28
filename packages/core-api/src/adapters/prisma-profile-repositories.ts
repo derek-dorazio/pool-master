@@ -9,11 +9,12 @@ import type {
   PlatformPricingProfileWrite,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
+  ProfileDeletion,
   ProfileTaken,
 } from '@poolmaster/shared/db';
 import { TierProfileType, type FieldOrderBasis, type PlatformPricingProfile, type PlatformTierProfile } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 /** A profile's sources in list order, and a tier profile's ranges by tier: every read loads them with the profile. */
 const SOURCES_IN_ORDER = { orderBy: { orderIndex: 'asc' }, select: { basis: true } } as const;
@@ -79,19 +80,18 @@ function sourceRows(sources: readonly FieldOrderBasis[]): Array<{ orderIndex: nu
 }
 
 /**
- * Deletes a profile in one statement, letting the database say why it can't: a sport league's
- * foreign key (P2003) answers how many leagues name it, and no such row (P2025) answers null.
- * Asking first would leave a window for a league to name the profile between the count and the
- * delete; the foreign key closes it.
+ * Deletes a profile in one statement, letting the database say why it can't: the foreign key of a
+ * row that names it (P2003), or no such row (P2025). Asking first would leave a window for a row to
+ * name the profile between the question and the delete; the foreign key closes it.
  */
-export async function deleteUnlessUsed(remove: () => Promise<unknown>, countUses: () => Promise<number>): Promise<number | null> {
+export async function deleteUnlessUsed(remove: () => Promise<unknown>): Promise<ProfileDeletion> {
   try {
     await mayFailOnConstraint(remove);
-    return 0;
+    return 'DELETED';
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
-    if (error.code === 'P2025') return null;
-    if (error.code === 'P2003') return countUses();
+    if (error.code === 'P2025') return 'NOT_FOUND';
+    if (error.code === 'P2003') return 'IN_USE';
     throw error;
   }
 }
@@ -114,7 +114,7 @@ async function unlessTaken<T>(write: () => Promise<T>): Promise<T | ProfileTaken
 }
 
 export class PrismaPlatformTierProfileRepository implements PlatformTierProfileRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'profiles'>) {}
 
   async findAll(): Promise<PlatformTierProfile[]> {
     return (await this.prisma.platformTierProfile.findMany({ orderBy: { name: 'asc' }, include: TIER_PROFILE_INCLUDE })).map(toPlatformTierProfile);
@@ -126,17 +126,9 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
   }
 
   async findBySportLeague(sportLeagueId: string): Promise<PlatformTierProfile | null> {
-    const row = await this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { platformTierProfile: { include: TIER_PROFILE_INCLUDE } } });
-    return row ? toPlatformTierProfile(row.platformTierProfile) : null;
-  }
-
-  async countSportLeagues(): Promise<Map<string, number>> {
-    const groups = await this.prisma.sportLeague.groupBy({ by: ['platformTierProfileId'], _count: { _all: true } });
-    return new Map(groups.map((group) => [group.platformTierProfileId, group._count._all]));
-  }
-
-  async countSportLeaguesNaming(id: string): Promise<number> {
-    return this.prisma.sportLeague.count({ where: { platformTierProfileId: id } });
+    // The league names exactly one, so the filter finds one row or, for an unknown league, none.
+    const row = await this.prisma.platformTierProfile.findFirst({ where: { sportLeagues: { some: { id: sportLeagueId } } }, include: TIER_PROFILE_INCLUDE });
+    return row ? toPlatformTierProfile(row) : null;
   }
 
   async create(input: PlatformTierProfileWrite): Promise<PlatformTierProfile | ProfileTaken> {
@@ -146,17 +138,13 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
     })));
   }
 
-  async deleteUnlessUsed(id: string): Promise<number | null> {
-    return deleteUnlessUsed(
-      () => this.prisma.platformTierProfile.delete({ where: { id }, select: { id: true } }),
-      // An event slot's tier set records the profile it was tiered or priced with (#2044).
-      async () => (await this.countSportLeaguesNaming(id)) + (await this.prisma.sportEventSlot.count({ where: { platformTierProfileId: id } })),
-    );
+  async deleteUnlessUsed(id: string): Promise<ProfileDeletion> {
+    return deleteUnlessUsed(() => this.prisma.platformTierProfile.delete({ where: { id }, select: { id: true } }));
   }
 }
 
 export class PrismaPlatformPricingProfileRepository implements PlatformPricingProfileRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'profiles'>) {}
 
   async findAll(): Promise<PlatformPricingProfile[]> {
     return (await this.prisma.platformPricingProfile.findMany({ orderBy: { name: 'asc' }, include: PRICING_PROFILE_INCLUDE })).map(toPlatformPricingProfile);
@@ -167,18 +155,14 @@ export class PrismaPlatformPricingProfileRepository implements PlatformPricingPr
     return row ? toPlatformPricingProfile(row) : null;
   }
 
+  async exists(id: string): Promise<boolean> {
+    return (await this.prisma.platformPricingProfile.findUnique({ where: { id }, select: { id: true } })) !== null;
+  }
+
   async findBySportLeague(sportLeagueId: string): Promise<PlatformPricingProfile | null> {
-    const row = await this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { platformPricingProfile: { include: PRICING_PROFILE_INCLUDE } } });
-    return row ? toPlatformPricingProfile(row.platformPricingProfile) : null;
-  }
-
-  async countSportLeagues(): Promise<Map<string, number>> {
-    const groups = await this.prisma.sportLeague.groupBy({ by: ['platformPricingProfileId'], _count: { _all: true } });
-    return new Map(groups.map((group) => [group.platformPricingProfileId, group._count._all]));
-  }
-
-  async countSportLeaguesNaming(id: string): Promise<number> {
-    return this.prisma.sportLeague.count({ where: { platformPricingProfileId: id } });
+    // The league names exactly one, so the filter finds one row or, for an unknown league, none.
+    const row = await this.prisma.platformPricingProfile.findFirst({ where: { sportLeagues: { some: { id: sportLeagueId } } }, include: PRICING_PROFILE_INCLUDE });
+    return row ? toPlatformPricingProfile(row) : null;
   }
 
   async create(input: PlatformPricingProfileWrite): Promise<PlatformPricingProfile | ProfileTaken> {
@@ -188,12 +172,8 @@ export class PrismaPlatformPricingProfileRepository implements PlatformPricingPr
     })));
   }
 
-  async deleteUnlessUsed(id: string): Promise<number | null> {
-    return deleteUnlessUsed(
-      () => this.prisma.platformPricingProfile.delete({ where: { id }, select: { id: true } }),
-      // An event slot's tier set records the profile it was tiered or priced with (#2044).
-      async () => (await this.countSportLeaguesNaming(id)) + (await this.prisma.sportEventSlot.count({ where: { platformPricingProfileId: id } })),
-    );
+  async deleteUnlessUsed(id: string): Promise<ProfileDeletion> {
+    return deleteUnlessUsed(() => this.prisma.platformPricingProfile.delete({ where: { id }, select: { id: true } }));
   }
 }
 

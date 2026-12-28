@@ -5,23 +5,26 @@ import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@/lib/api';
 import { ContestType, sportVocabulary } from '@poolmaster/contract';
 import { createContest } from '@/lib/api';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
+import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
+import { buildLeagueAdminContestCreatePath, buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { ErrorState, FormPage } from '@/features/shared/ui';
+import { describeCountsToward } from '@/features/championships/championship-year';
+import { ErrorState, FormPage, LoadingState, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { formatEventStartsIn } from '../contest-readiness';
+import { SquaresGamePicker } from '../squares-game-picker';
 import { parseContestRules } from '../contest-rules-form';
 import { scoringRefusal, scoringSettingsUiFor } from '../contest-scoring-settings';
 import { MemberPreview } from '../member-preview';
 import { PickPreviewAction } from '../pick-preview-dialog';
+import { createContestMenuReads } from './use-create-contest-menu-query';
 import type { CreateContestFormValues } from './create-contest-helpers';
-import { CreateContestEventSection } from './create-contest-event-section';
 import { CreateContestFormatSection } from './create-contest-format-section';
 import { CreateContestNameSection } from './create-contest-name-section';
 import { CreateContestRulesSection } from './create-contest-rules-section';
+import { PlanRefusalNotice } from './plan-refusal-notice';
 import { useCreateContestForm } from './use-create-contest-form';
-import { sportLeaguesUsedReads } from '@/features/plans/use-sport-leagues-used';
 import { leagueContestReads } from '../use-league-contests-query';
 import { contestReads } from '../use-contest-query';
 import { managedContestReads } from '../use-managed-contest-query';
@@ -37,48 +40,41 @@ interface CreateContestSubmission {
 }
 
 /**
- * Commissioner tools › Contests › Create contest: one page in four numbered sections. Event,
- * then format with a preset to start from, then the rules, then a name suggested from the event
- * until the commissioner types their own, and under them what members will see. Create lands on
- * the new contest's page, where it can still change until it is opened to the league. The draft
- * lives in `useCreateContestForm`; this page loads it, lays out its sections and saves it.
+ * Commissioner tools › Contests › Create contest › an event's Set up (#3960): the page event
+ * emails, event pages and the event list open, at `contests/new/:sportEventId`. Three numbered
+ * sections: the format first, with a preset to start from and what it covers; then the rules;
+ * then a name suggested from the offering until the commissioner types their own, and under them
+ * what members will see. The sections after Format, and Create and Preview, wait for a format.
+ * Create lands on the new contest's page, where it can still change until it is opened. A plan
+ * with no room for another sports league this year turns the refusal into an upgrade prompt. The
+ * draft lives in `useCreateContestForm`; this page loads it, lays out its sections and saves it.
  */
 export function CreateContestPage() {
   const logger = getLogger().child({ feature: 'create-contest-page' });
-  const { leagueCode = '' } = useParams<{ leagueCode: string }>();
+  const { leagueCode = '', sportEventId = '' } = useParams<{ leagueCode: string; sportEventId: string }>();
   const navigate = useNavigate();
+  const displayPreferences = useDisplayPreferences();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
   const { league } = useLeagueContext(leagueCode);
-  const draft = useCreateContestForm(league ?? null);
+  const draft = useCreateContestForm(league ?? null, sportEventId);
   const {
-    eventsQuery,
-    favoritesQuery,
+    eventQuery,
     form,
+    isFormatChosen,
     offeringsQuery,
-    selectableEvents,
     selectedEvent,
     templatesQuery,
     values,
   } = draft;
-  const { sportEventId } = values;
 
   useEffect(() => {
-    if (offeringsQuery.isError) {
+    if (offeringsQuery.isError || eventQuery.isError) {
       logger.warn(
-        { action: 'contestCreate.offerings.failed', data: { leagueCode }, err: offeringsQuery.error },
-        'Contest create page failed to load offerings',
+        { action: 'contestCreate.setup.failed', data: { leagueCode, sportEventId }, err: offeringsQuery.error ?? eventQuery.error },
+        'Contest set up page failed to load its event or offerings',
       );
     }
-  }, [leagueCode, logger, offeringsQuery.error, offeringsQuery.isError]);
-
-  useEffect(() => {
-    if (eventsQuery.isError) {
-      logger.warn(
-        { action: 'contestCreate.events.failed', data: { leagueCode }, err: eventsQuery.error },
-        'Contest create page failed to load events',
-      );
-    }
-  }, [eventsQuery.error, eventsQuery.isError, leagueCode, logger]);
+  }, [eventQuery.error, eventQuery.isError, leagueCode, logger, offeringsQuery.error, offeringsQuery.isError, sportEventId]);
 
   // The request a submitted form makes, read from this render's league, event, setup and offering.
   // It is built by the submit of the render the commissioner pressed in and handed to the mutation:
@@ -88,8 +84,8 @@ export function CreateContestPage() {
     if (!league?.id) {
       throw new Error(displayString('page.contests.createLeagueLoading'));
     }
-    const event = selectableEvents.find((candidate) => candidate.id === submitted.sportEventId);
-    if (!event) {
+    const event = selectedEvent;
+    if (event === null || event.id !== submitted.sportEventId) {
       throw new Error(displayString('page.contests.createChooseReadyEvent'));
     }
     if (!submitted.selectedTemplateId) {
@@ -155,10 +151,9 @@ export function CreateContestPage() {
       void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
     },
     invalidates: (savedContestId) => [
-      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id)] : []),
+      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id), ...createContestMenuReads(league.id)] : []),
       ...contestReads(savedContestId),
       ...managedContestReads(savedContestId),
-      ...(league ? sportLeaguesUsedReads(league.id) : []),
       // Start asks the league's offerings whether it already has the contest (#2693): its offerings above.
     ],
     onError: (error) => {
@@ -177,22 +172,30 @@ export function CreateContestPage() {
     return null;
   }
 
-  if (templatesQuery.isError) {
+  if (templatesQuery.isError || eventQuery.isError || offeringsQuery.isError) {
     return (
       <ErrorState
-        body={displayString('page.contests.createLoadFailed')}
-        onRetry={() => void templatesQuery.refetch()}
+        body={displayString(eventQuery.isError || offeringsQuery.isError ? 'page.contests.createSetupLoadFailed' : 'page.contests.createLoadFailed')}
+        onRetry={() => void Promise.all([eventQuery.refetch(), offeringsQuery.refetch(), templatesQuery.refetch()])}
         testId="create-contest-page-error"
       />
     );
+  }
+  // The header is the offerings answer's event; a format that can open needs the event's full read
+  // too (its presets, tiers and prices), so the page waits for it when one can.
+  const event = draft.offeredEvent;
+  if (event === null || (draft.eventOfferings.length > 0 && selectedEvent === null)) {
+    return <LoadingState body={displayString('page.contests.createLoadingEvents')} rows={4} testId="create-contest-page-loading" />;
   }
 
   const { errors } = form.formState;
   // A refusal of the scoring settings is shown on them; any other, on the page.
   const scoringRefused = createMutation.isError ? scoringRefusal(createMutation.error) : null;
+  // A plan with no room for the event's sports league this year sells the upgrade instead (#3960).
+  const planRefused = createMutation.isError && hasErrorCode(createMutation.error, 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
   const errorMessage = errors.contestName?.message
     ?? errors.sportEventId?.message
-    ?? (createMutation.isError && scoringRefused === null
+    ?? (createMutation.isError && scoringRefused === null && !planRefused
       ? extractErrorMessage(createMutation.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.createFailed'),
@@ -204,10 +207,15 @@ export function CreateContestPage() {
 
   return (
     <FormPage
-      cancelTo={buildLeagueAdminContestsPath(league.leagueCode)}
+      breadcrumbs={[
+        { href: buildLeagueAdminContestsPath(league.leagueCode), label: displayString('page.contests.contestsTitle') },
+        { href: buildLeagueAdminContestCreatePath(league.leagueCode), label: displayString('page.contests.createSubmit') },
+        { label: eventNameLabel(event) },
+      ]}
+      cancelTo={buildLeagueAdminContestCreatePath(league.leagueCode)}
       help={displayString('page.contests.createHiddenHelp')}
       errorMessage={errorMessage}
-      extraAction={(
+      extraAction={isFormatChosen && selectedEvent !== null ? (
         <PickPreviewAction
           configuration={draft.rulesConfiguration}
           contestName={values.contestName}
@@ -220,10 +228,10 @@ export function CreateContestPage() {
           tiebreaker={draft.selectedTemplate?.tiebreaker ?? null}
           tierCount={draft.tierCount}
         />
-      )}
+      ) : null}
       isPending={createMutation.isPending}
       // The event's presets are still loading: a contest sent now would skip its default preset.
-      isSubmitDisabled={!selectedEvent
+      isSubmitDisabled={!isFormatChosen
         || draft.selectedOffering === null
         || templatesQuery.isPending
         || draft.isSquaresGameMissing
@@ -237,46 +245,37 @@ export function CreateContestPage() {
         })(submitEvent);
       }}
       pendingLabel={displayString('page.contests.createCreating')}
-      preview={selectedEvent && draft.memberRules !== null ? (
-        <MemberPreview eventName={eventNameLabel(selectedEvent)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
-      ) : null}
+      meta={[
+        displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: event.hasStarted ? underWayLabel(draft.nextSlotName) : formatEventStartsIn(event.startDate) }),
+        describeCountsToward(event.championshipYear),
+      ].join(' · ')}
+      preview={(
+        <>
+          {planRefused ? <PlanRefusalNotice league={league} /> : null}
+          {isFormatChosen && draft.memberRules !== null ? (
+            <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
+          ) : null}
+        </>
+      )}
       submitLabel={displayString('page.contests.createSubmit')}
       submitTestId="create-contest-submit"
       testId="create-contest-page"
-      title={displayString('page.contests.createSubmit')}
+      title={eventNameLabel(event)}
     >
-      <CreateContestEventSection
-        contestEvents={draft.contestEvents}
-        eventFormats={draft.eventFormats}
-        eventsQuery={{
-          // The chips and the sport come from the favorites read, the sport's offerings after it (#3953).
-          isError: favoritesQuery.isError || eventsQuery.isError || offeringsQuery.isError,
-          isLoading: favoritesQuery.isLoading || eventsQuery.isLoading || offeringsQuery.isLoading,
-          refetch: () => Promise.all([favoritesQuery.refetch(), eventsQuery.refetch(), offeringsQuery.refetch()]),
-        }}
-        leagueCode={league.leagueCode}
-        lockedEventIds={draft.lockedEventIds}
-        nextSlotNames={draft.nextSlotNames}
-        onChooseEvent={(eventId) => {
-          const event = selectableEvents.find((candidate) => candidate.id === eventId);
-          if (event) {
-            draft.chooseEvent(event);
-          }
-        }}
-        onSelectSport={draft.selectSport}
-        onSquaresGameChange={(next) => draft.setFormValues({ sportEventRoundMatchGameId: next })}
-        offeredSports={draft.offeredSports}
-        selectedEvent={selectedEvent}
-        contestType={values.contestType}
-        sport={draft.sport}
-        sportEventId={sportEventId}
-        sportEventRoundMatchGameId={values.sportEventRoundMatchGameId}
-        sportLeagueCap={draft.sportLeagueCap}
-        sportLeaguesUsedThisYear={selectedEvent ? draft.sportLeaguesUsed.get(selectedEvent.championshipYear)?.sportLeagueIds.length ?? 0 : 0}
-        squaresGames={draft.squaresGames}
-      />
       <CreateContestFormatSection
+        extra={values.contestType === ContestType.SQUARES && selectedEvent !== null ? (
+          <SquaresGamePicker
+            choices={draft.squaresGames}
+            event={selectedEvent}
+            onChange={(next) => draft.setFormValues({ sportEventRoundMatchGameId: next })}
+            value={values.sportEventRoundMatchGameId}
+          />
+        ) : null}
         isBudgetUnavailable={draft.isBudgetUnavailable}
+        isFormatChosen={isFormatChosen}
+        leagueCode={league.leagueCode}
+        runningContestIds={draft.runningContestIds}
+        waitingFormats={draft.waitingFormats}
         onSelectFormat={draft.selectFormat}
         onSelectPreset={draft.selectPreset}
         onSelectStartingSlot={draft.selectStartingSlot}
@@ -288,9 +287,11 @@ export function CreateContestPage() {
         offeredContestTypes={draft.offeredContestTypes}
         sport={draft.sport}
       />
+      {isFormatChosen ? (
+      <>
       <CreateContestRulesSection
         bounds={draft.rulesBounds}
-        isLoadingPresets={selectedEvent !== null && templatesQuery.isPending}
+        isLoadingPresets={templatesQuery.isPending}
         onChange={changeRules}
         rulesError={draft.rulesError}
         salaryCap={draft.salaryCap}
@@ -309,6 +310,13 @@ export function CreateContestPage() {
         }}
         value={values.contestName}
       />
+      </>
+      ) : null}
     </FormPage>
   );
+}
+
+/** An event under way, and its next slot still to start when the API names one: "Under way · Super Bowl next". */
+function underWayLabel(nextSlotName: string | null) {
+  return nextSlotName ? displayString('word.underWayNext', { slot: nextSlotName }) : displayString('word.underWay');
 }

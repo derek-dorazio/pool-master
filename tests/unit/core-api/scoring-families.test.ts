@@ -20,6 +20,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/season-slot-select';
 import { asAppClient } from '../../support/prisma-double';
 import { viaJobUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
+import { buildOwners } from '../../../packages/core-api/src/composition/owners';
+import { modulePorts } from '../../../packages/core-api/src/composition/services';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -51,7 +53,7 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
   const event = expectDefined(EVENT_BY_SCORING_FAMILY.get(family), `an event scored by ${family}`);
 
   it('scores an empty field as no participants', () => {
-    expect(module.scoreField([], { ...event, rounds: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
+    expect(module.scoreField([], { ...event, rounds: [], matches: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
   });
 
   it('is the module an event of its sport league resolves to', () => {
@@ -60,7 +62,7 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
 });
 
 /** The live score writers' ports over a stubbed client, built as the composition root builds them (#3004). */
-const portsOver = (prisma: ReturnType<typeof asAppClient>) => buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+const portsOver = (prisma: ReturnType<typeof asAppClient>) => modulePorts(buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), buildOwners(prisma));
 
 describe('stroke play', () => {
   it('accepts GOLF live scores, the category its golf round rows are written from', () => {
@@ -89,7 +91,7 @@ describe('head to head', () => {
 
     expect(findMany).toHaveBeenCalledTimes(1);
     // The event's head-to-head matches: a FIELD match is read as its side results (#2008).
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportEventId: { in: ['event-1'] }, NOT: FIELD_MATCH_WHERE } }));
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportEventId: 'event-1', NOT: FIELD_MATCH_WHERE } }));
     expect(findGames).toHaveBeenCalledTimes(1);
     expect(findGames).toHaveBeenCalledWith(expect.objectContaining({ where: { sportEventId: 'event-1' } }));
     expect(result).toMatchObject({ updatesReturned: 0, updatesPersisted: 0, updatesSkipped: 0 });

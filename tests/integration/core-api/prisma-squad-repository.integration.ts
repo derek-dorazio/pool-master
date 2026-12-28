@@ -18,7 +18,7 @@ beforeEach(async () => {
   await cleanupTestData();
 });
 
-describe('PrismaSquadRepository.findByLeague', () => {
+describe('PrismaSquadRepository.findActiveOfLeague and findAllOfLeague', () => {
   async function seedSquads() {
     const prisma = getPrisma();
     const { league, commissioner } = await createLeague('Squad List');
@@ -31,18 +31,18 @@ describe('PrismaSquadRepository.findByLeague', () => {
     return { league, active, retired };
   }
 
-  it('[active-only] reads the league\'s active squads by default, leaving out an inactive one and another league\'s', async () => {
+  it('findActiveOfLeague reads the league\'s active squads, leaving out an inactive one and another league\'s', async () => {
     const { league, active } = await seedSquads();
 
-    const squads = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).findByLeague(league.id);
+    const squads = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).findActiveOfLeague(league.id);
 
     expect(squads.map((squad) => squad.id)).toEqual([active.id]);
   });
 
-  it('[with-inactive] reads every squad of the league, oldest first, when inactive ones are asked for, still leaving out another league\'s', async () => {
+  it('findAllOfLeague reads every squad of the league, oldest first, an inactive one too, leaving out another league\'s', async () => {
     const { league, active, retired } = await seedSquads();
 
-    const squads = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).findByLeague(league.id, true);
+    const squads = await eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'editDetails']).findAllOfLeague(league.id);
 
     expect(squads.map((squad) => squad.id)).toEqual([active.id, retired.id]);
   });

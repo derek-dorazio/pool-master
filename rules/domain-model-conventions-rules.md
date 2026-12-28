@@ -423,6 +423,10 @@ it drifts from the schema; the comment changes in the same diff as the column.
   `Source: <SOURCE> (<detail>). Write: <WRITE>.` A field with more than one source lists each,
   separated by ` | `. Relation fields carry no line (their foreign key does), and neither do
   `id`, `createdAt` and `updatedAt`.
+- **A model or field that could be taken for another's home** adds a line `Don't use for: <the
+  wrong use>. Use <the model or field that holds it>.` (a saved week standing: "Don't use for:
+  the live board. Use the contest's leaderboard read."), as every data call does
+  (`architecture-rules.md` §5 *Every data call says what it is for*).
 
 | Source | Meaning | Detail |
 |---|---|---|
@@ -798,8 +802,8 @@ deliberate, recorded trade in exchange for a single coherent model. Do not build
 redaction scheme, and do not create a variant DTO to avoid one.
 
 **One recorded exception: counts that cost queries on every read.** `SportEventDto.adminCounts`
-(release readiness and the contest count across every league) is filled for a root admin and
-`null` for everyone else. It is still one object with one shape; the field is nullable and its
+(release readiness and the contest count across every league) is filled on a root admin's read
+of one event and `null` for everyone else; the event list's items have no such field (#3974). It is still one object with one shape; the field is nullable and its
 description says who gets it. The reason is cost, not secrecy alone: those counts were five extra
 queries on every member's event read, and the contest count crossed leagues, which are tenants.
 A new exception needs the same two things — a measured per-read cost and a nullable field on the
@@ -811,6 +815,13 @@ canonical DTO — and is recorded here; it is never a second DTO.
 
 No shadow or derived object may be created — no per-page DTO, no projection, no "just
 for this view" shape, no `AdminXDto` beside an `XDto`.
+
+A read or route that answers a different question is not a shadow object. An event's schedule,
+an event's results and one game's result by id are three questions, each with its own name, its
+own stated purpose and one shape for every caller
+(`architecture-rules.md` §5 *Every data call says what it is for*). What this section refuses
+is a second shape for the same question, cut for one page or one audience. It never asks every
+caller to load the widest object because only one shape may exist.
 
 If the model appears to lack something, that is not licence to work around it. Bring it
 back as a question: **what is the new concept, and where does it fit in the core domain
@@ -907,9 +918,9 @@ future log-like read.
 
 **A platform-wide list requires its filter.** The lists that cross leagues — every sport
 event, every participant — grow with the platform, not with a league, so none of them may be
-read whole (#1180). An event list names exactly one Season, one sport league, or a sport with
-the statuses wanted, each its own named repository read (#2983; `SPORT_EVENT_FILTER_REQUIRED`
-otherwise); participants are listed one sport league at a time, which the list's query schema
+read whole (#1180). The event list a contest is set up from names its sport, which its query
+schema requires (#3974); one sport league's events are its page's own list, a route of their
+own, never a second filter on the same route; participants are listed one sport league at a time, which the list's query schema
 requires. A background job that must
 reach every row has its own named read, a page at a time, such as `LeagueRepository.findPage` for
 the commissioner notices (#1313, #2825; `architecture-rules.md` §4 *A sweep finds and queues*). A Manage page over one of these lists asks for the filter
@@ -1340,6 +1351,9 @@ events can take a contest, whether tiers are locked — is worked out in **one**
 it is stored (set by the code that owns it, such as the sync) or it is computed by one
 shared function, and every consumer reads that.
 
+- **One home for the fact, not one read for every caller.** Reading a fact from its owner means
+  calling the owner's function for your question, never the widest read that contains it
+  (`architecture-rules.md` §5 *Every data call says what it is for*).
 - **The web app never re-derives what the API knows.** When a screen needs a fact the
   server decides, the API returns it as a field; the screen does not mirror the server's
   rule. Two copies of a rule disagree sooner or later, and the screen then offers what the
@@ -1354,7 +1368,40 @@ shared function, and every consumer reads that.
   only when the feed does not supply it (composite scores, ratings, standings for a scoring
   family the feed does not rank), and then in one function per fact. Deriving our own value
   beside the feed's makes two answers that drift.
-- **Smell:** `new Date().getFullYear()` or a year worked out from today's date; a set of
+- **A final value is worked out once, saved by its owner, and read from there.** "Stored, or
+  computed by one shared function" above is the choice while the thing is still open: a live
+  board, an open cup's standings and an open championship year are worked out on read, by the
+  one function. Once the owner makes it final (a slot or contest settles, a cup is crowned, a
+  championship year closes) the choice is gone. The owner's one writer saves every value its
+  screens, emails and later readers show of it, in the same write that makes it final, and from
+  then on every reader reads the saved rows. Nobody works a final value out again from picks,
+  finishes, games, scores or any other detailed or raw row, and calling the shared function
+  again is still working it out again: a correction made later would change a result people
+  were already shown, and every open of the page pays for the whole sum.
+  - **Save all of what is shown, not the headline.** A close that saves the place and the
+    points while the page beside them still tallies medals from the finishes has saved part of
+    the answer, and the detail read stays. The plan lists each value the final screens show
+    and its saved home; one with no home is a Model question before the build. No reader fills
+    a missing saved value on its way past: an unsaved value on a final thing is a defect in the
+    writer, never a reason to work it out once more.
+  - **Final is the owner's stored status.** A thing is final when its owner's writer has
+    stored that it is (a contest `COMPLETED`, a cup `CROWNED`, a league's championship year
+    closed by the year-end write, which saves its values in that same write), never by a date
+    or a count a reader works out. A read chooses the saved rows or the live function by that
+    stored fact, in one place.
+  - **A saved value changes only through its owner's writer**, run again on purpose (a
+    Re-settle of the slot rewrites everything that slot saved, together). Never by a reader.
+  - **What a final thing does not own is not copied into it.** An entry owns its pick's result
+    and points, never the game's score, odds or spread: those are read from the event by the
+    one who needs to show them (`domain-model-concepts.md` §4 *settle*, and *Not in the model*:
+    "History reads only what settlement saved").
+  - **A value built from saved rows is not a break.** League records and perpetual trophies are
+    worked out on read from closed years' saved rows (Derek, 2026-12-26); they read nothing
+    in-season.
+- **Smell:** a read of a settled contest, a crowned cup or a closed year that loads picks,
+  finishes, games or scores; a "frozen" value overlaid on a freshly computed row; a comment
+  saying "still read from" beside a saved table;
+  `new Date().getFullYear()` or a year worked out from today's date; a set of
   statuses spelt inline (`[FINAL, CANCELLED].includes(…)`); a function whose body matches
   another's under a different name; a web helper that restates a server check; a comment
   saying "keep in sync with …"; a total, position, tie marker or score-to-par computed from

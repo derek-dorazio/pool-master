@@ -258,13 +258,23 @@ export interface ProviderSyncFindingRepository {
    * many changed.
    */
   escalateOpenOfLeagueValues(question: OfLeagueAtProvider & { providerValues: readonly string[] }, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
-  /** Every finding kept, with its league, event, Provider and changer: most recently seen first. */
+  /**
+   * Every finding kept, with its league, event, Provider and changer: most recently seen first.
+   * Don't use for: the open findings about given provider values (`findOpenOfLeagueValues`), or one
+   * finding (`findById`).
+   */
   findAll(): Promise<ProviderSyncFinding[]>;
   /**
    * The OPEN findings of each kind in its league about one of its provider values, as `findAll`
    * gives them, most recently seen first (#2375): one read however many; none for none.
+   * Don't use for: the Findings list (`findAll`).
    */
   findOpenOfLeagueValues(questions: readonly ProviderSyncFindingLeagueValues[]): Promise<ProviderSyncFinding[]>;
+  /**
+   * One finding with its league, event, Provider and changer, for the root admin's finding page and
+   * before each status change or action on it.
+   * Don't use for: the Findings list (`findAll`).
+   */
   findById(id: string): Promise<ProviderSyncFinding | null>;
   /**
    * Sets one finding's status as a root admin, only while it still holds `change.from`, the status

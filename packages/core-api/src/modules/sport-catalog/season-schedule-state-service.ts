@@ -24,6 +24,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { SportCatalogError } from './errors';
+import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const SCHEDULE_STATE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE];
 
@@ -56,6 +57,8 @@ export interface SeasonScheduleCompleteEntry {
 }
 
 export interface SeasonScheduleStateServiceDeps {
+  /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
+  years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStateFacts' | 'findScheduleStates' | 'writeScheduleState'>;
   cups: Pick<CupRepository, 'countOpenAllSlotsCupsOfSeason'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride' | 'standingOverridesToWrite'>;
@@ -70,7 +73,8 @@ export class SeasonScheduleStateService {
   constructor(private readonly deps: SeasonScheduleStateServiceDeps) {}
 
   /**
-   * The Season's schedule state, the override holding it and what stating it complete would do.
+   * The Season's schedule state, the override holding it and what stating it complete would do
+   * (null once the Season's championship year is closing or settled, #4017).
    * 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league.
    */
   async read(sportLeagueId: string, sportLeagueSeasonId: string): Promise<SeasonScheduleStateView> {
@@ -80,7 +84,7 @@ export class SeasonScheduleStateService {
     return {
       scheduleState: season.scheduleState,
       adminOverrideId: standing?.id ?? null,
-      completeConsequence: decision.refused === null ? await this.consequenceOf(sportLeagueSeasonId, season) : null,
+      completeConsequence: decision.refused === null && !(await this.deps.years.isFrozen({ sportLeagueSeasonId })) ? await this.consequenceOf(sportLeagueSeasonId, season) : null,
     };
   }
 

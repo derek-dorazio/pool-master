@@ -22,6 +22,7 @@ import { SlotStatusService } from '../../../packages/core-api/src/modules/events
 import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
+import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const EVENT_ID = 'event-1';
 /** What the contest counts answer: a start takes 2 contests of 1 league live; a finish settles 5 in 3 leagues and finishes 4 in 2. */
@@ -39,6 +40,11 @@ function slotStore(slots: SlotStatusState[]) {
   const noEventPlays = new Map<string, SeasonSlotStatusState>();
   const repo: SlotStatusRepository = {
     findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findSlots: async (asked) => slots.filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findSlotWithMatchStatuses: async (key) => {
+      const slot = slots.find((each) => each.sportEventId === key.sportEventId && each.seasonSlotId === key.seasonSlotId);
+      return slot === undefined ? null : { ...slot, matchStatuses: [...slot.matchStatuses] };
+    },
     findSeasonSlot: async (seasonSlotId) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
       if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId, seasonScheduleState: null };
@@ -85,8 +91,8 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
   const locks = { refreshHeldEventLocks: jest.fn(async (_sportEventIds: readonly string[], _created: readonly string[]) => ({ changedCount: 1 })) };
   const competitions = {
-    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })),
-    refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => ({ changedCount: 0 })),
+    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => undefined),
+    refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => undefined),
   };
   const tiebreakers = { refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })) };
   const contests = {
@@ -117,6 +123,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   });
   const scopeLocks = { lock: jest.fn(async () => undefined) };
   const admin = calledVia(new AdminSlotStatusService({
+    years: OPEN_CHAMPIONSHIP_YEARS,
     now,
     slots: store.repo,
     contests,
@@ -607,7 +614,7 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
 });
 
 describe('SlotStatusService.cancelUnplayedWeek', () => {
-  it('cancels a slot no event plays and no contest covers, and moves its Season competition\'s status in the same unit of work, with no refresh job', async () => {
+  it('cancels a slot no event plays and no contest covers, and asks for its Season competition\'s refresh in the same unit of work, with no refresh job', async () => {
     const { slotStatuses, store, competitions } = service([]);
     store.unplayed.set('week-26', { seasonSlotId: 'week-26', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' });
 
