@@ -467,7 +467,9 @@ Season is read by itself, with no slate of that Season, so nothing else of it is
 judged for findings. The next run names the next week while a window is still short. An ended week
 the feed lists no game in (a week after the regular season ends, a break) was not played: its slot
 is cancelled (`SlotStatusService.cancelUnplayedWeek`, CANCELLED is "not played: set from the feed"),
-so the window names the week before it next instead of this one forever. Only a slot no event plays
+so the window names the week before it next instead of this one forever. The cancel is the last
+step of its unit of work, after the import: it moves the slot's Season competition, whose row is the
+last lock of the order (`rules/architecture-rules.md` §5). Only a slot no event plays
 and no contest covers is cancelled so; a covered slot's play is a root admin's call. Such an event
 offers nothing: no template covers it, and its slot's games are over, so the automatic release and
 the still-in-draft notice (both read slots still to start) never reach it.
