@@ -140,9 +140,9 @@ export const SaveGameSideLineRequestSchema = z.object({
 }).describe('One side\'s line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.');
 export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
-const SaveGameSideLineResponseSchema = SportEventBracketResponseSchema.extend({
+const SaveGameSideLineResponseSchema = SportEventRoundMatchResponseSchema.extend({
   entry: SettledResultEntryConsequenceDtoSchema.describe('What the entry did to a settled slot of the event, on every event, test events included (#3870).'),
-}).describe('The event\'s bracket after a side\'s line was saved, with what the entry did.');
+}).describe('The match after a side\'s line of one of its Games was saved, with what the entry did.');
 export type SaveGameSideLineResponse = z.infer<typeof SaveGameSideLineResponseSchema>;
 
 const EnterGameKickoffRequestSchema = z.object({
@@ -157,9 +157,9 @@ const EnterGameStatusRequestSchema = z.object({
 }).describe('A root admin\'s status for one single game (#3284): calling it off.');
 export type EnterGameStatusRequest = z.infer<typeof EnterGameStatusRequestSchema>;
 
-const EnterGameStatusResponseSchema = SportEventBracketResponseSchema.extend({
+const EnterGameStatusResponseSchema = SportEventRoundMatchResponseSchema.extend({
   entry: GameCancelledEntryConsequenceDtoSchema.describe('What cancelling the game reached. A status the game already holds is refused (409 ADMIN_OVERRIDE_SAME_AS_FEED), so there is always one (#3870).'),
-}).describe('The event\'s bracket after a root admin entered a game\'s status, with what the entry reached.');
+}).describe('The match after a root admin entered its game\'s status, with what the entry reached.');
 export type EnterGameStatusResponse = z.infer<typeof EnterGameStatusResponseSchema>;
 
 export const RoundMatchupDtoSchema = z.object({

@@ -66,7 +66,7 @@ interface Entry {
 }
 
 interface PicksWorld {
-  matches: Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findBySportEvent' | 'findBySportEvents'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
   standings: Pick<ContestEntryStandingRepository, 'findSettledChampions' | 'upsertMany'>;
@@ -257,16 +257,6 @@ describeRepositoryContract<PicksWorld>(
         const [first, second] = [one, two].sort((left, right) => byText(left.sportEventId, right.sportEventId));
         expect((await w.matches.findBySportEvents([one.sportEventId, two.sportEventId])).map((match) => match.id))
           .toEqual([1, 2, 3].map((n) => first.game(n).id).concat([1, 2, 3].map((n) => second.game(n).id)));
-      });
-    });
-
-    describe('SportEventRoundMatchRepository.findByGameId', () => {
-      it('answers the match a game is played in, and null for a game no match has', async () => {
-        const w = world();
-        const week = await w.week(AT);
-        const second = week.game(2);
-        expect((await w.matches.findByGameId(expectDefined(second.games[0]).id))?.id).toBe(second.id);
-        expect(await w.matches.findByGameId(randomUUID())).toBeNull();
       });
     });
 

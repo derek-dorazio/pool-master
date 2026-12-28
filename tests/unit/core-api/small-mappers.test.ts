@@ -219,12 +219,12 @@ describe('toSquaresBoardResponse', () => {
     expect(dto.digits?.rowDigits).not.toBe(rowDigits);
   });
 
-  it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s Game by id', () => {
+  it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s one Game', () => {
     const winner = { periodNumber: 2, isFinal: false, rowScore: 7, columnScore: 14, rowIndex: 7, columnIndex: 4, contestEntryId: 'e1', entryName: 'Pat' };
     const dto = toSquaresBoardResponse({ ...board(null), winners: [winner] });
 
     expect(dto.winners).toEqual([winner]);
-    expect(dto.sportEventRoundMatchGameId).toBe(match().games[0]?.id);
+    expect(dto.game.id).toBe(match().games[0]?.id);
   });
 });
 

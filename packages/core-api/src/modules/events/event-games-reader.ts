@@ -16,7 +16,7 @@
  */
 
 import type { GameLock, GameProviderId, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { knockedOutBefore, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { knockedOutBefore, type MatchPlace, type NamedScheduledGame, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
 
 /** How many games an event has. */
@@ -107,6 +107,23 @@ export interface EventGamesReads {
    */
   gameLocks(gameIds: readonly string[]): Promise<GameLock[]>;
   /**
+   * The named Games as they are scheduled (kickoff, status, where each side plays), in id order,
+   * each with its match's shape: no score. The ids come from the caller's own row, or its route. One
+   * statement however many ids. Called by a root admin's kickoff and status entries, for the one
+   * Game entered, and by the overrides of a Game's kickoff, status or player stat (#4052).
+   *
+   * Don't use for: a lock alone (use `gameLocks`); every Game of a match (use `matchSchedules`); a
+   * score (`GameResultsReads.gameResults`).
+   */
+  scheduledGames(gameIds: readonly string[]): Promise<NamedScheduledGame[]>;
+  /**
+   * The head-to-head match at one place of an event (its round and number in it) as its shape; null
+   * when there is none. Called by the bracket service for the one match whose spread is set (#4052).
+   *
+   * Don't use for: a match whose id the caller holds; a whole event's matches (use `eventShapes`).
+   */
+  shapeAtPlace(sportEventId: string, place: MatchPlace): Promise<SportEventRoundMatchStructure | null>;
+  /**
    * Each of these events' head-to-head matches as their shape, rounds, sides and advancement, in
    * round and match-number order: no Game, no score and no slot team. For a rule over an event's
    * whole bracket, which is itself a rule over the rows (the bracket and knockout checks Create
@@ -155,7 +172,7 @@ export interface EventGamesReads {
 export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace' | 'findGameLocks'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -193,6 +210,14 @@ export class EventGamesReader implements EventGamesReads {
 
   async gameLocks(gameIds: readonly string[]): Promise<GameLock[]> {
     return this.deps.matches.findGameLocks(gameIds);
+  }
+
+  async scheduledGames(gameIds: readonly string[]): Promise<NamedScheduledGame[]> {
+    return this.deps.matches.findScheduledGames(gameIds);
+  }
+
+  async shapeAtPlace(sportEventId: string, place: MatchPlace): Promise<SportEventRoundMatchStructure | null> {
+    return this.deps.matches.findShapeAtPlace(sportEventId, place);
   }
 
   async eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {

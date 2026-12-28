@@ -162,13 +162,12 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findByGameId' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> & InMemoryMatchReads {
+  matchRepo(): Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> & InMemoryMatchReads {
     // Read as the stored rows are once each slot's rule has run (#2048).
     const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
       .filter((match) => sportEventIds.includes(match.sportEventId))
       .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right)));
     return {
-      findByGameId: async (gameId) => [...this.matches.values()].find((match) => match.games.some((game) => game.id === gameId)) ?? null,
       ...inMemoryMatchReads(async () => findBySportEvents([...new Set([...this.matches.values()].map((match) => match.sportEventId))])),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,

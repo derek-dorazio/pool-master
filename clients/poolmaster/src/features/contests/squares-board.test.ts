@@ -4,7 +4,6 @@ import {
   formatClaimedCount,
   formatGridTaken,
   formatSquaresGameTeams,
-  squaresBoardGame,
   squaresMomentRows,
   squaresMomentTag,
   squaresPositions,
@@ -68,16 +67,5 @@ describe('squares board helpers', () => {
   it('names each period of the score table by its short name, first to last', () => {
     expect(squaresPeriodNames({ unit: 'QUARTER', count: 4 })).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     expect(squaresPeriodNames({ unit: 'HALF', count: 2 })).toEqual(['H1', 'H2']);
-  });
-
-  it('finds the board\'s Game in its match by the id the board names, not by its place in the series', () => {
-    const match = squaresGameFixture();
-    const gameOne = match.games[0];
-    const gameThree = { ...gameOne, id: 'game-1-g3', gameNumber: 3, status: 'COMPLETED' as const, isFinal: true };
-    const series = { ...match, games: [gameOne, gameThree] };
-
-    expect(squaresBoardGame({ game: series, sportEventRoundMatchGameId: 'game-1-g3' })).toBe(gameThree);
-    expect(squaresBoardGame({ game: series, sportEventRoundMatchGameId: 'game-1-g1' })).toBe(gameOne);
-    expect(squaresBoardGame({ game: series, sportEventRoundMatchGameId: 'another-game' })).toBeUndefined();
   });
 });

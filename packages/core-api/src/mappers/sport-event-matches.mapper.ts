@@ -13,6 +13,7 @@ import {
   shootoutScoreOf,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchGame,
+  type SportEventRoundMatchStructure,
   type SportEventRoundSlot,
   type SquaresGameChoice,
   homeAwayOf,
@@ -56,7 +57,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchResults)
 }
 
 /** One Game of a match, each side's period scores as running totals (a shoot-out is never a period there). */
-function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatchResults, 'scheduledDate'>): SportEventRoundMatchGameDto {
+export function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatchStructure, 'scheduledDate'>): SportEventRoundMatchGameDto {
   const periods = runningPeriodScores(game);
   return {
     id: game.id,

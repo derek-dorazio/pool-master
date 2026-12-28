@@ -424,6 +424,66 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findScheduledGames', () => {
+      it('answers each named Game once, in id order, with its match\'s shape and its own schedule, no result on it, and leaves out an id with no Game', async () => {
+        const { w, whole, theirWhole } = await playedWorld();
+        const games = [...whole, ...theirWhole].flatMap(({ games: played, ...match }) => played.map(({ sideResults: _sideResults, ...game }) => ({ match, game })));
+        const asked = [games[1], games[0], games[3]].map(({ game }) => game.id);
+
+        const named = await w.matches.findScheduledGames([...asked, asked[0], randomUUID()]);
+
+        expect(named).toEqual([...asked].sort().map((id) => games.find(({ game }) => game.id === id)));
+        expect(await w.matches.findScheduledGames([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findShapeAtPlace', () => {
+      it('answers the event\'s match at the round and number named, without its Games, and null for a place it has no match at', async () => {
+        const { w, mine, theirs, whole, final } = await playedWorld();
+        const [shape] = whole.filter((match) => match.id === final).map(({ games: _wholeGames, ...rest }) => rest);
+
+        expect(await w.matches.findShapeAtPlace(mine.event, { roundNumber: 2, matchNumber: 1 })).toEqual(shape);
+        expect(await w.matches.findShapeAtPlace(mine.event, { roundNumber: 2, matchNumber: 2 })).toBeNull();
+        expect(await w.matches.findShapeAtPlace(theirs.event, { roundNumber: 2, matchNumber: 1 })).toBeNull();
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findMatchResults', () => {
+      it('answers the one match with its Games\' scores, and null for an id with no match', async () => {
+        const { w, whole, semiOne } = await playedWorld();
+
+        const match = await w.matches.findMatchResults(semiOne);
+
+        expect(match).toEqual(whole.find((each) => each.id === semiOne));
+        expect(match?.games[0].sideResults.map((side) => side.score)).toEqual([24, 17]);
+        expect(await w.matches.findMatchResults(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findResultsInRound', () => {
+      it('answers the one round\'s matches of the event with their scores, in match-number order, and nothing for a round it does not have', async () => {
+        const { w, mine, theirs, semiOne, semiTwo, whole } = await playedWorld();
+
+        expect(await w.matches.findResultsInRound(mine.event, 1)).toEqual([semiOne, semiTwo].map((id) => whole.find((match) => match.id === id)));
+        expect(await w.matches.findResultsInRound(theirs.event, 2)).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.roundHoldsPeriodScore', () => {
+      it('says yes only for the round a Game of which has a period of play scored: not for another round or event, for a final score alone, or for a shoot-out', async () => {
+        const { w, mine, theirs, semiTwo, final } = await playedWorld();
+        const score = async (sportEventId: string, matchId: string, kind: PeriodKind) => {
+          const match = expectDefined(await w.matches.findMatchResults(matchId));
+          await w.matches.saveGamePeriodScores({ sportEventRoundMatchId: matchId, gameId: match.games[0].id, sides: [{ sideNumber: 1, periodScores: [{ kind, periodNumber: 1, score: 7 }] }], source: FED_FACTS.source }, []);
+          return Promise.all([w.matches.roundHoldsPeriodScore(sportEventId, 1), w.matches.roundHoldsPeriodScore(sportEventId, 2), w.matches.roundHoldsPeriodScore(theirs.event, 1)]);
+        };
+
+        expect(await w.matches.roundHoldsPeriodScore(mine.event, 1)).toBe(false);
+        expect(await score(mine.event, final, PeriodKind.SHOOTOUT)).toEqual([false, false, false]);
+        expect(await score(mine.event, semiTwo, PeriodKind.REGULAR)).toEqual([true, false, false]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findResultsInSeasonSlot', () => {
       it('answers the event\'s matches in the one Season slot with their scores, in round and match-number order, and nothing for a slot the event does not play', async () => {
         const { w, mine, whole, mySlot, theirSlot, semiOne } = await playedWorld();

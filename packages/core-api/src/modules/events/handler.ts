@@ -594,8 +594,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SaveGameSideLineResponse> => {
       const { eventId, gameId, sideNumber } = request.params;
       const { periodScores, final, note } = request.body;
-      const { matches, entry } = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: toSettledResultEntryDto(entry) };
+      const { match, entry } = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
+      return { match: mapSportEventRoundMatchToDto(match), entry: toSettledResultEntryDto(entry) };
     },
 
     getSeasonSlotLockOptions: async (
@@ -642,18 +642,18 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     enterGameKickoff: async (
       request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: EnterGameKickoffRequest }>,
-    ): Promise<SportEventBracketResponse> => {
+    ): Promise<SportEventRoundMatchResponse> => {
       const { eventId, gameId } = request.params;
-      const matches = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), { kind: 'ADMIN', userId: rootAdminUserId(request), note: request.body.note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto) };
+      const match = await kickoffEntries.enter(eventId, gameId, new Date(request.body.kickoff), { kind: 'ADMIN', userId: rootAdminUserId(request), note: request.body.note });
+      return { match: mapSportEventRoundMatchToDto(match) };
     },
 
     enterGameStatus: async (
       request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: EnterGameStatusRequest }>,
     ): Promise<EnterGameStatusResponse> => {
       const { eventId, gameId } = request.params;
-      const { matches, entry } = await gameStatusEntries.enter(eventId, gameId, request.body.status, { userId: rootAdminUserId(request), note: request.body.note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: toGameCancelledEntryDto(entry) };
+      const { match, entry } = await gameStatusEntries.enter(eventId, gameId, request.body.status, { userId: rootAdminUserId(request), note: request.body.note });
+      return { match: mapSportEventRoundMatchToDto(match), entry: toGameCancelledEntryDto(entry) };
     },
 
     getEventRoundCallOff: async (

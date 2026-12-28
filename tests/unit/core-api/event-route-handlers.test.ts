@@ -211,10 +211,10 @@ function fakes() {
     strokePlayResults: { updateRoundScore: fn({ sideResultId: null }) },
     raceResults: { correctResult: fn({ sideResultId: 'side-result-1' }) },
     matchResults: {},
-    sideLineEntries: { enter: fn({ matches: [], entry: SETTLED_RESULT_ENTRY }) },
-    kickoffEntries: { enter: fn([]) },
+    sideLineEntries: { enter: fn({ match: legacyMatch({ id: 'm1', slot: weekRoundSlot() }), entry: SETTLED_RESULT_ENTRY }) },
+    kickoffEntries: { enter: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })) },
     seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
-    gameStatusEntries: { enter: fn({ matches: [], entry: GAME_CANCELLED_ENTRY }) },
+    gameStatusEntries: { enter: fn({ match: legacyMatch({ id: 'm1', slot: weekRoundSlot() }), entry: GAME_CANCELLED_ENTRY }) },
     roundCallOffs: {
       read: fn({ roundNumber: 4, refusal: null, noteRequired: true, consequence: ROUND_CALLED_OFF }),
       callOff: fn(ROUND_CALLED_OFF),
@@ -634,7 +634,7 @@ describe('bracket', () => {
     expect(set.body).toMatchObject({ match: { id: 'm1' } });
   });
 
-  it('saves a side\'s line and enters a game\'s status, each answering with the bracket and what the entry reached', async () => {
+  it('saves a side\'s line and enters a game\'s status, each answering the match changed and what the entry reached', async () => {
     const { services, handlers } = fakes();
     const lineParams = { eventId: EVENT_ID, gameId: 'game-1', sideNumber: 2 };
     const line = sideLineBody({ periods: [7, 3], final: { score: 17 }, note: 'The scoreboard showed it.' });
@@ -644,7 +644,7 @@ describe('bracket', () => {
       [handlers.enterGameStatus, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { status: MatchStatus.CANCELLED, note: 'Called off for weather.' }, authUser: admin }), GAME_CANCELLED_ENTRY],
     ] as const) {
       // The side's line and the game status answer what the entry did as well, on every event (#3870).
-      expect((await callHandler(handler, request)).body).toEqual({ matches: [], entry });
+      expect((await callHandler(handler, request)).body).toEqual({ match: expect.objectContaining({ id: 'm1' }), entry });
     }
     // The line reaches the side's line entry as sent, with the root admin and the note: on a
     // synced event each value sent is an override of that side's fact (#3284).
@@ -675,13 +675,13 @@ describe('bracket', () => {
     expect(services.sideLineEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', 1, { periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }] }, { userId: admin.userId, note: null });
   });
 
-  it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the bracket', async () => {
+  it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the match changed', async () => {
     const { handlers, services } = fakes();
     const kickoff = '2027-01-12T01:30:00.000Z';
 
     const response = await callHandler(handlers.enterGameKickoff, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { kickoff, note: 'The league published it.' }, authUser: admin }));
 
-    expect(response.body).toEqual({ matches: [] });
+    expect(response.body).toEqual({ match: expect.objectContaining({ id: 'm1' }) });
     expect(services.kickoffEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', new Date(kickoff), { kind: 'ADMIN', userId: admin.userId, note: 'The league published it.' });
   });
 

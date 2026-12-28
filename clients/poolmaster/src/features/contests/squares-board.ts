@@ -3,7 +3,6 @@ import { displayString, type DisplayForm } from '@poolmaster/contract/display-st
 import type {
   SlotPeriodsDto,
   SportEventRoundMatchDto,
-  SportEventRoundMatchGameDto,
   EventFieldTeamDto,
   SquaresBoardResponse,
   SquaresBoxDto,
@@ -115,11 +114,6 @@ export function formatSquaresGameTeams(game: SportEventRoundMatchDto, namesById:
 /** The field's team names by field row. */
 export function teamNamesById(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
   return new Map(field.map((row) => [row.id, row.participant.name]));
-}
-
-/** The Game the board is played on: its match's Game the board names by id (#2019). */
-export function squaresBoardGame(board: Pick<SquaresBoardResponse, 'game' | 'sportEventRoundMatchGameId'>): SportEventRoundMatchGameDto | undefined {
-  return board.game.games.find((game) => game.id === board.sportEventRoundMatchGameId);
 }
 
 /** Each period's short name, first to last, for the score-by-period table's heads: Q1 to Q4, H1 and H2, or P1 to P3. */

@@ -112,7 +112,7 @@ describe('reseededRounds', () => {
 describe('roundPlacementBlocker', () => {
   it('blocks placing the Divisional round while a Wild Card game has no result', () => {
     const fiveResults = new Map([...UPSET_WEEKEND].filter(([matchNumber]) => matchNumber !== 6));
-    expect(roundPlacementBlocker(afterWildCard(fiveResults), 2)).toEqual({
+    expect(roundPlacementBlocker(afterWildCard(fiveResults), 2, false)).toEqual({
       code: 'BRACKET_ROUND_NOT_FINISHED',
       reason: 'match 6 of round 1 has no result yet',
     });
@@ -120,18 +120,14 @@ describe('roundPlacementBlocker', () => {
 
   it('blocks placing a round once one of its games has started, and allows it in between', () => {
     const bracket = afterWildCard(UPSET_WEEKEND);
-    expect(roundPlacementBlocker(bracket, 2)).toBeNull();
+    expect(roundPlacementBlocker(bracket, 2, false)).toBeNull();
 
     const started = bracket.map((match) => (match.matchNumber === 9 ? { ...match, status: MatchStatus.IN_PROGRESS } : match));
-    expect(roundPlacementBlocker(started, 2)).toMatchObject({ code: 'BRACKET_ROUND_ALREADY_PLAYED' });
+    expect(roundPlacementBlocker(started, 2, false)).toMatchObject({ code: 'BRACKET_ROUND_ALREADY_PLAYED' });
   });
 
   it('blocks placing a round once one of its games has a quarter score, though its status is still scheduled', () => {
-    const scored = afterWildCard(UPSET_WEEKEND).map((match) => (match.matchNumber === 9
-      ? withHomeAway(match, { periodScores: [{ periodNumber: 1, homeScore: 7, awayScore: 0 }] })
-      : match));
-
-    expect(roundPlacementBlocker(scored, 2)).toMatchObject({ code: 'BRACKET_ROUND_ALREADY_PLAYED' });
+    expect(roundPlacementBlocker(afterWildCard(UPSET_WEEKEND), 2, true)).toEqual({ code: 'BRACKET_ROUND_ALREADY_PLAYED', reason: 'a match of round 2 already has a period score' });
   });
 });
 
@@ -300,19 +296,19 @@ describe('findReseededPlaceGaps', () => {
 
 describe('roundPlacementBlocker — wording', () => {
   it('names every unfinished game, and every started game, in the plural', () => {
-    expect(roundPlacementBlocker(nflPlayoff(), 2)).toEqual({
+    expect(roundPlacementBlocker(nflPlayoff(), 2, false)).toEqual({
       code: 'BRACKET_ROUND_NOT_FINISHED',
       reason: 'matches 1, 2, 3, 4, 5, 6 of round 1 have no result yet',
     });
     const twoStarted = afterWildCard(UPSET_WEEKEND).map((match) => (match.matchNumber === 9 || match.matchNumber === 10
       ? { ...match, status: MatchStatus.IN_PROGRESS }
       : match));
-    expect(roundPlacementBlocker(twoStarted, 2)).toEqual({
+    expect(roundPlacementBlocker(twoStarted, 2, false)).toEqual({
       code: 'BRACKET_ROUND_ALREADY_PLAYED',
       reason: 'matches 9, 10 of round 2 have started',
     });
     const oneStarted = afterWildCard(UPSET_WEEKEND).map((match) => (match.matchNumber === 9 ? { ...match, status: MatchStatus.IN_PROGRESS } : match));
-    expect(roundPlacementBlocker(oneStarted, 2)?.reason).toBe('match 9 of round 2 has started');
+    expect(roundPlacementBlocker(oneStarted, 2, false)?.reason).toBe('match 9 of round 2 has started');
   });
 });
 

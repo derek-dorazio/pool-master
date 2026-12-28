@@ -4,6 +4,7 @@ import type {
   ContestDto,
   LeagueContextResponse,
   SportEventRoundMatchDto,
+  SportEventRoundMatchGameDto,
   SquaresBoardResponse,
 } from '@/lib/api';
 import { bracketLeagueContextFixture } from './bracket-fixtures';
@@ -46,6 +47,13 @@ export function squaresGameFixture(overrides: HomeAwayMatchFixture = {}): SportE
   });
 }
 
+/** The one Game a board is played on: `squaresGameFixture`'s Game 1. */
+export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchGameDto {
+  const game = squaresGameFixture(overrides).games.find((candidate) => candidate.gameNumber === 1);
+  if (game === undefined) throw new Error('The squares match fixture has no Game 1.');
+  return game;
+}
+
 /** The board of an open contest: two entries, the viewer's entry-1 holding one box. */
 export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {}): SquaresBoardResponse {
   return {
@@ -54,8 +62,7 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
     maxSquaresPerEntry: 2,
     gridSize: 10,
     periods: { unit: 'QUARTER', count: 4 },
-    game: squaresGameFixture(),
-    sportEventRoundMatchGameId: 'game-1-g1',
+    game: squaresBoardGameFixture(),
     scoreLines: {
       row: { periods: [null, null, null, null], total: null },
       column: { periods: [null, null, null, null], total: null },

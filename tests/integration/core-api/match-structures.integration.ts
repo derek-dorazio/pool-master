@@ -275,6 +275,40 @@ describe('PrismaSportEventRoundMatchRepository.findResultsByGameIds', () => {
   });
 });
 
+describe('PrismaSportEventRoundMatchRepository.findScheduledGames', () => {
+  it('reads the named Games in one statement that names no score, the same for one id as for twenty, leaves out a golf round\'s FIELD Game, and reads nothing for none', async () => {
+    const { gameIds } = await seedWeeks(10);
+    const fieldGame = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: await seedGolfRound() }, select: { id: true } });
+
+    const one = await recordStatements(() => repository().findScheduledGames(gameIds.slice(0, 1)));
+    const twenty = await recordStatements(() => repository().findScheduledGames([...gameIds, fieldGame.id]));
+    const none = await recordStatements(() => repository().findScheduledGames([]));
+
+    expect([one, twenty].map(({ result, statements }) => [result.length, statements.length])).toEqual([[1, 1], [20, 1]]);
+    expect(statementsNamingScores(twenty.statements)).toEqual([]);
+    expect(none).toEqual({ result: [], statements: [] });
+  });
+});
+
+describe('PrismaSportEventRoundMatchRepository reads of one match and one round (#4052)', () => {
+  it('read one match, by its place or its id, and one round\'s matches in the same statements for a week of 2 games as of 16, the place and the round\'s yes or no in one', async () => {
+    const readsOf = async (games: number) => {
+      const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.SCHEDULED });
+      const place = await recordStatements(() => repository().findShapeAtPlace(event.id, { roundNumber: 1, matchNumber: 2 }));
+      const match = await recordStatements(() => repository().findMatchResults(expectDefined(place.result).id));
+      const round = await recordStatements(() => repository().findResultsInRound(event.id, 1));
+      const begun = await recordStatements(() => repository().roundHoldsPeriodScore(event.id, 1));
+      expect([match.result?.id, round.result.length, begun.result]).toEqual([expectDefined(place.result).id, games, false]);
+      return [place, match, round, begun].map(({ statements }) => statements.length);
+    };
+
+    const small = await readsOf(2);
+
+    expect([small[0], small[3]]).toEqual([1, 1]);
+    expect(await readsOf(16)).toEqual(small);
+  });
+});
+
 describe('PrismaSportEventRoundMatchRepository.countBySportEvents', () => {
   it('counts the events\' games in one statement that reads no side, Game or result, the same for one event as for ten, and does not count a golf round\'s FIELD match', async () => {
     const { eventIds } = await seedWeeks(10);

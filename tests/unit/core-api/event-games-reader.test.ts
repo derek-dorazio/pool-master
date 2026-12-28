@@ -87,6 +87,15 @@ function reader() {
         reads.push(`matchSchedules:${matchIds.join(',')}`);
         return STORED.filter((match) => matchIds.includes(match.id)).map(scheduleOf);
       },
+      findScheduledGames: async (gameIds) => {
+        reads.push(`scheduledGames:${gameIds.join(',')}`);
+        return STORED.flatMap((match) => scheduleOf(match).games.filter((game) => gameIds.includes(game.id)).map((game) => ({ match: shapeOf(match), game })));
+      },
+      findShapeAtPlace: async (sportEventId, { roundNumber, matchNumber }) => {
+        reads.push(`shapeAtPlace:${sportEventId}:${String(roundNumber)}/${String(matchNumber)}`);
+        const match = STORED.find((each) => each.sportEventId === sportEventId && each.roundNumber === roundNumber && each.matchNumber === matchNumber);
+        return match === undefined ? null : shapeOf(match);
+      },
     },
     games: {
       findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
@@ -141,6 +150,25 @@ describe('EventGamesReader', () => {
     expect(shapes.map((match) => match.id)).toEqual(['wild-card-1', 'wild-card-2', 'week-1']);
     expect(shapes.some((match) => 'games' in match)).toBe(false);
     expect(reads).toEqual(['slotShapes:event-1,event-2:season-wild-card']);
+  });
+
+  it('answers the Games a row names as they are scheduled, each with its match, with no score on them, asking for those Games alone', async () => {
+    const { games, reads } = reader();
+    const named = expectDefined(UNDER_WAY.games.at(0));
+
+    const found = await games.scheduledGames([named.id, 'no-such-game']);
+
+    expect(found.map(({ match, game }) => [match.id, match.status, game.id])).toEqual([['wild-card-2', MatchStatus.IN_PROGRESS, named.id]]);
+    expect(found.some(({ match, game }) => 'games' in match || 'sideResults' in game)).toBe(false);
+    expect(reads).toEqual([`scheduledGames:${named.id},no-such-game`]);
+  });
+
+  it('answers the one match at a place of an event, and null where the event has none, reading no other match', async () => {
+    const { games, reads } = reader();
+
+    expect((await games.shapeAtPlace('event-1', { roundNumber: 1, matchNumber: 2 }))?.id).toBe('wild-card-2');
+    await expect(games.shapeAtPlace('event-2', { roundNumber: 1, matchNumber: 2 })).resolves.toBeNull();
+    expect(reads).toEqual(['shapeAtPlace:event-1:1/2', 'shapeAtPlace:event-2:1/2']);
   });
 
   it('hands a rule over an event\'s whole bracket every match of the events asked about, from one read, with no Game on them', async () => {

@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchPlace, NamedScheduledGame, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
 import type { SeasonSlotTeam } from './sport-catalog-ports';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
@@ -353,6 +353,24 @@ export interface SportEventRoundMatchRepository {
    */
   findSchedulesByMatchIds(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
   /**
+   * The named Games as they are scheduled (#4052), in id order, each with its match's shape: kickoff,
+   * lock, status and where each side plays. No score. An id with no Game, or a FIELD round's, leaves
+   * nothing. The ids come from the caller's own row or its route. Asked through the event games
+   * reader's `scheduledGames`. One statement however many ids.
+   *
+   * Don't use for: a Game's lock alone (use `findGameLocks`); a Game's score (use
+   * `findResultsByGameIds`); every Game of a match (use `findSchedulesByMatchIds`).
+   */
+  findScheduledGames(gameIds: readonly string[]): Promise<NamedScheduledGame[]>;
+  /**
+   * The head-to-head match at one place of an event, its round and number in it, as its shape
+   * (#4052), or null when there is none there. For an edit of one match a route names by its place.
+   *
+   * Don't use for: a match whose id the caller holds; a round's or an event's matches (use
+   * `findShapesBySportEvents`).
+   */
+  findShapeAtPlace(sportEventId: string, place: MatchPlace): Promise<SportEventRoundMatchStructure | null>;
+  /**
    * When each of the named Games locks (#3964), in id order; an id with no Game leaves nothing.
    * The ids are read from the caller's own rows (a squares contest's rules name its Game). For
    * the event games reader's `gameLocks` (go-live at a Game's lock). One statement however many ids.
@@ -379,13 +397,38 @@ export interface SportEventRoundMatchRepository {
    * period scores, and the match it is a Game of as its shape; an id with no Game leaves nothing.
    * The ids are read from the caller's own rows, never gathered by walking an event's or a
    * season's games: an event's results are `findResultsBySportEvent`'s. One read however many ids.
-   * Called by settlement of a squares grid (the grid names its Game) and, from #3964's game
-   * results reader, by an override and the one-game route.
+   * Asked through the game results reader's `gameResult` and `gameResults` (a squares grid, a side's
+   * line, an override), and by the result writers: a side's line or periods, one side's final, and a
+   * refused batch's count of the results it would have changed.
    *
    * Don't use for: every game of an event (use `findResultsBySportEvent`); a Game's lock alone
    * (use `findGameLocks`); a list of games across events, which shows no score.
    */
   findResultsByGameIds(gameIds: readonly string[]): Promise<GameResult[]>;
+  /**
+   * One match with every Game of it and their results (#4052), or null when there is no such match.
+   * For the one match an edit changed, as its answer shows it, and for a series counted again after
+   * one of its Games' scores was corrected, which reads the other Games.
+   *
+   * Don't use for: one Game (use `findResultsByGameIds`); a match found by walking an event; several
+   * matches, one call after another (use `findResultsInRound`, or `findResultsBySportEvent`).
+   */
+  findMatchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null>;
+  /**
+   * One round's head-to-head matches with their results (#4052), in match-number order. For whether a
+   * round can be called off, which reads each Game's status and whether it holds a period score.
+   *
+   * Don't use for: whether a round has begun (use `roundHoldsPeriodScore` with the matches' shape);
+   * the call-off itself, whose write works out the whole event's standings (use `findResultsBySportEvent`).
+   */
+  findResultsInRound(sportEventId: string, roundNumber: number): Promise<SportEventRoundMatchResults[]>;
+  /**
+   * Whether any Game of one round holds a period score (#4052): a game whose feed sent a quarter's
+   * score before its status moved has begun. A shoot-out is no period of play. For placing a reseeded round, which must not have begun.
+   *
+   * Don't use for: a period score itself, or which match holds one (use `findResultsInRound`).
+   */
+  roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean>;
   /**
    * One event's head-to-head matches with their results (#3964), in round and match-number order:
    * every Game with both sides' scores, shoot-out and period scores. One event only: no read
@@ -423,15 +466,6 @@ export interface SportEventRoundMatchRepository {
    * (a settled week is read from what settlement saved, a live week is one event).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchResults[]>;
-  /**
-   * BEING RETIRED (#3964): the match one Game belongs to, with every Game of it and their
-   * results, or null when there is no such Game. Its one caller is the squares board, which still
-   * sends the whole match; it moves to `findResultsByGameIds` when the board's answer does, and
-   * this is deleted in that PR. No new caller.
-   *
-   * Don't use for one Game's result: use `findResultsByGameIds`.
-   */
-  findByGameId(gameId: string): Promise<SportEventRoundMatchResults | null>;
   /**
    * Several events' matches as their shape (#3953): no Game, no side result and no period score is
    * read, so a check of the games' structure never pays for their scores. One read however many

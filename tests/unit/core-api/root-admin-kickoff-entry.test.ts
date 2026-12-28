@@ -10,6 +10,7 @@ import type { SportEventBracketService } from '../../../packages/core-api/src/mo
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { expectDefined } from '../../support/expect-defined';
 import { standingOverrideOn } from '../../support/standing-overrides';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -62,7 +63,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
   const kickoffEntry = calledVia(new RootAdminKickoffEntry({
     derivations,
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }) },
-    matches: { findBySportEvent: async () => bracket },
+    ...gameReadersOver(inMemoryMatchReads(async () => bracket)),
     bracket: { updateMatch },
     games: { applySync },
     overrides,
@@ -71,7 +72,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     now: () => NOW,
   }), viaAdmin());
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
-  return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId, derivations, locked };
+  return { kickoffEntry, match, updateMatch, applySync, opened, closed, gameOneId, derivations, locked };
 }
 
 describe('RootAdminKickoffEntry', () => {
@@ -84,9 +85,9 @@ describe('RootAdminKickoffEntry', () => {
   });
 
   it('writes Game 1\'s kickoff on its match as a time of day and opens a FILL override on the Game with the admin, the moment and the note', async () => {
-    const { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId } = entry();
+    const { kickoffEntry, match, updateMatch, applySync, opened, closed, gameOneId } = entry();
 
-    await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(bracket);
+    await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(match);
 
     expect(updateMatch).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
     expect(applySync).not.toHaveBeenCalled();
@@ -106,6 +107,14 @@ describe('RootAdminKickoffEntry', () => {
     expect((jobs ?? []).map((job) => job.type)).not.toContain('REFRESH_SEASON_SLOT_DATES');
     expect(derivations.calls).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }]);
     expect(opened.map((each) => each.subject.subjectId)).toEqual(['game-2']);
+  });
+
+  it('refuses a Game of another event with 404 GAME_KICKOFF_GAME_NOT_FOUND, writing nothing', async () => {
+    const { kickoffEntry, updateMatch, opened, gameOneId } = entry();
+
+    await expect(kickoffEntry.enter('event-other', gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND', statusCode: 404 });
+
+    expect([updateMatch.mock.calls.length, opened.length]).toEqual([0, 0]);
   });
 
   it('fills over a fed day only, but refuses a kickoff the feed sent with its time with 409 GAME_KICKOFF_FED, writing nothing', async () => {

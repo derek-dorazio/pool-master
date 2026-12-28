@@ -255,7 +255,7 @@ export function createRaceResultService(
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
 export function createSportEventBracketService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'slotResultsBatch' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   derivations: SportEventBracketServiceDeps['derivations'],
   logger?: FastifyBaseLogger,
@@ -267,6 +267,8 @@ export function createSportEventBracketService(
     rounds: ports.sportEventRounds,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
+    gameResults: createGameResultsReader(ports),
     scopeLocks: ports.scopeLocks,
     seats: ports.bracketSeats,
     predictions: ports.contestEntryRoundMatchPredictions,
@@ -380,7 +382,7 @@ export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundM
   return new EventGamesReader({ matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames });
 }
 
-/** A Game's score as other modules ask about it (#4052): one slot's results, or one named Game's. */
+/** A Game's score as other modules ask about it (#4052): one slot's results, the Games a row names, or the one match an edit changed. */
 export function createGameResultsReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'slotResultsBatch'>): GameResultsReader {
   return new GameResultsReader({ matches: ports.sportEventRoundMatches, slotsBatch: ports.slotResultsBatch });
 }
@@ -435,7 +437,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -617,7 +619,7 @@ export function createSportEventServices(
     sideLineEntries: new GameSideLineEntry({
       sportEvents: events,
       results: matchResults,
-      matches: ports.sportEventRoundMatches,
+      gameResults: createGameResultsReader(ports),
       games: ports.sportEventRoundMatchGames,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
@@ -628,7 +630,8 @@ export function createSportEventServices(
     gameStatusEntries: new GameStatusEntry({
       sportEvents: events,
       results: matchResults,
-      matches: ports.sportEventRoundMatches,
+      eventGames: createEventGamesReader(ports),
+      gameResults: createGameResultsReader(ports),
       contests: ports.contests,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
@@ -650,7 +653,8 @@ export function createSportEventServices(
     }),
     kickoffEntries: new RootAdminKickoffEntry({
       sportEvents: events,
-      matches: ports.sportEventRoundMatches,
+      eventGames: createEventGamesReader(ports),
+      gameResults: createGameResultsReader(ports),
       bracket,
       derivations,
       games: ports.sportEventRoundMatchGames,

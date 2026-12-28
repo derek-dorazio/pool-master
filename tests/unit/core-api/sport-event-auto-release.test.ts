@@ -69,6 +69,7 @@ function setup() {
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
       matches: store.matchRepo(),
+      ...store.gameReaders(),
       ...NO_PICKS_ON_EVENT,
       contests: { recheckReminders: async () => undefined },
     }),

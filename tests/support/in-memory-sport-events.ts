@@ -11,7 +11,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
  * before applying any, and orderings follow each port's documented contract.
  */
 
-import { inMemoryMatchReads } from './in-memory-match-reads';
+import { gameReadersOver, inMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -1601,6 +1601,11 @@ export class InMemorySportEvents {
     return this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]);
   }
 
+  /** The two event-owned readers of the games, the real ones, over this store's matches. */
+  gameReaders() {
+    return gameReadersOver(inMemoryMatchReads(() => this.wholeMatches()));
+  }
+
   matchRepo(): SportEventRoundMatchRepository {
     const findBySportEvents = async (sportEventIds: readonly string[]) => this.matchRows
       .filter((row) => sportEventIds.includes(row.sportEventId))
@@ -1655,7 +1660,6 @@ export class InMemorySportEvents {
           });
     };
     return {
-      findByGameId: unexercised('SportEventRoundMatchRepository.findByGameId'),
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,

@@ -29,7 +29,6 @@ import type {
   ContestSquaresRepository,
   LeagueMembershipRepository,
   SportLeagueParticipantRepository,
-  SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
   SquadMembershipRepository,
@@ -50,7 +49,7 @@ import {
   type ContestSquaresDraw,
   type SlotPeriods,
   type SportEvent,
-  type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   type SportEventRoundMatchGame,
   type SquaresLiveBox,
   type SquaresScoreLines,
@@ -60,6 +59,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
+import type { GameResultsReads } from '../events/game-results-reader';
 import { SelectionError, selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
@@ -82,7 +82,7 @@ export interface SquaresServiceDeps {
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findByGameId'>;
+  gameResults: Pick<GameResultsReads, 'gameResult'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   squares: ContestSquaresRepository;
@@ -135,8 +135,8 @@ export interface SquaresBoard {
   maxSquaresPerEntry: number;
   /** The periods the game is played in, its slot's (#2047): its scoring moments are each period's end. */
   periods: SlotPeriods;
-  /** The match the contest's Game is a Game of, with its sides and every Game. */
-  match: SportEventRoundMatchResults;
+  /** The match the contest's Game is a Game of, as its shape: its sides and its kickoff. */
+  match: SportEventRoundMatchStructure;
   /** The Game the contest is played on. */
   game: SportEventRoundMatchGame;
   /** The Game's score by period, side 1's and side 2's, and the period being played (#2019). */
@@ -160,7 +160,7 @@ interface SquaresContext {
   contest: ContestWithDraw;
   maxSquaresPerEntry: number;
   sportEvent: SportEvent;
-  match: SportEventRoundMatchResults;
+  match: SportEventRoundMatchStructure;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
   entries: ContestEntryWithSquad[];
@@ -352,22 +352,21 @@ export class SquaresService {
     const [configuration, sportEvent, matched, entries, squares, draw] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findById(sportEventId),
-      // The grid's one Game and its match, not its event's every match (#1201, #2019).
-      contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.matches.findByGameId(contest.squaresGame.sportEventRoundMatchGameId),
+      // The grid's one Game and its match's shape, not its event's every match (#1201, #2019).
+      contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.gameResults.gameResult(contest.squaresGame.sportEventRoundMatchGameId),
       this.deps.entries.findByContestWithSquad(contestId),
       this.deps.squares.findSquares(contestId),
       this.deps.squares.findDraw(contestId),
     ]);
     if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
-    const match = matched?.sportEventId === sportEvent.id ? matched : undefined;
-    const game = match?.games.find((candidate) => candidate.id === contest.squaresGame?.sportEventRoundMatchGameId);
+    const played = matched?.match.sportEventId === sportEvent.id ? matched : null;
     const rules = configuration?.rules;
-    const periods = match?.slot.periods ?? null;
-    if (!match || !game || rules?.contestType !== ContestType.SQUARES || periods === null) {
-      this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: game !== undefined, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');
+    const periods = played?.match.slot.periods ?? null;
+    if (!played || rules?.contestType !== ContestType.SQUARES || periods === null) {
+      this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: played !== null, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');
       throw selectionErrors.selectionConfigBroken(contestId);
     }
-    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEvent, match, game, periods, entries, squares, draw, isCommissioner };
+    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEvent, match: played.match, game: played.game, periods, entries, squares, draw, isCommissioner };
   }
 
   private async buildBoard(context: SquaresContext): Promise<SquaresBoard> {
@@ -429,7 +428,7 @@ export class SquaresService {
   }
 
   /** The match's two teams' names, side 1's down the side and side 2's across the top, from their two field rows alone (#1201). */
-  private async findTeamNames(game: SportEventRoundMatchResults): Promise<{ row: string | null; column: string | null }> {
+  private async findTeamNames(game: SportEventRoundMatchStructure): Promise<{ row: string | null; column: string | null }> {
     const field = await this.deps.field.findByIds(matchParticipantIds(game));
     const fieldRowOn = (sideNumber: number) => field.find((row) => row.id === sideParticipantId(game, sideNumber));
     const [row, column] = [fieldRowOn(1), fieldRowOn(2)];

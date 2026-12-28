@@ -7,7 +7,7 @@
  * Scaffolding only: no assertions and no test-specific data here.
  */
 import type { SlotResultsBatchRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import type { SportEventRoundMatchResults, SportEventRoundMatchSchedule, SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { hasPeriodScores, type SportEventRoundMatchResults, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { GameResultsReader } from '../../packages/core-api/src/modules/events/game-results-reader';
 import { unexercised } from './unexercised';
@@ -18,8 +18,9 @@ export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findGameLocks'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
-  | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds'
-  | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds'>
+  | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
+  | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds'
+  | 'findMatchResults' | 'findResultsInRound' | 'roundHoldsPeriodScore'>
   & SlotResultsBatchRepository;
 
 function shapeOf({ games: _games, ...match }: SportEventRoundMatchResults): SportEventRoundMatchStructure {
@@ -56,6 +57,17 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
     findResultsBySportEvent: async (sportEventId) => ofEvents([sportEventId]),
     findResultsInSeasonSlot: async (sportEventId, seasonSlotId) => inSlots([sportEventId], [seasonSlotId]),
     findResultsOfSlots: async (slots) => (await stored()).filter((match) => slots.some((slot) => slot.sportEventId === match.sportEventId && slot.seasonSlotId === match.slot.seasonSlotId)),
+    findScheduledGames: async (gameIds) => {
+      const games = (await stored()).flatMap((match) => scheduleOf(match).games.map((game) => ({ match: shapeOf(match), game })));
+      return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter(({ game }) => game.id === gameId));
+    },
+    findShapeAtPlace: async (sportEventId, { roundNumber, matchNumber }) => {
+      const match = (await ofEvents([sportEventId])).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
+      return match === undefined ? null : shapeOf(match);
+    },
+    findMatchResults: async (matchId) => (await stored()).find((match) => match.id === matchId) ?? null,
+    findResultsInRound: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).filter((match) => match.roundNumber === roundNumber),
+    roundHoldsPeriodScore: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).some((match) => match.roundNumber === roundNumber && hasPeriodScores(match)),
     findResultsByGameIds: async (gameIds) => {
       const games = (await stored()).flatMap(({ games: played, ...match }) => played.map((game) => ({ match, game })));
       return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter(({ game }) => game.id === gameId));
