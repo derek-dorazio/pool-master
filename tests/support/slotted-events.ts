@@ -64,7 +64,7 @@ export async function createSlottedEvent(prisma: PrismaClient, input: SlottedEve
  */
 export async function createEventOnSlots(
   prisma: PrismaClient,
-  input: Omit<SlottedEventInput, 'slots' | 'isTestData'> & { seasonSlotIds: readonly [string, ...string[]] | readonly string[] },
+  input: Omit<SlottedEventInput, 'slots' | 'isTestData'> & { seasonSlotIds: readonly string[] },
 ): Promise<SportEventRow> {
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { id: { in: [...input.seasonSlotIds] } },
