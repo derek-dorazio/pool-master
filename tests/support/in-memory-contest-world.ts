@@ -572,8 +572,6 @@ export class InMemoryContestWorld {
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
           .map(({ id, contestType, coveredSeasonSlotIds, squaresGame }) => ({ id, contestType, coveredSeasonSlotIds, squaresGame, templateId: this.presetOf(id) })),
-      findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
-      findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
       findSportLeagueIdsByYear: unexercised('ContestRepository.findSportLeagueIdsByYear'),
       findSportLeagueIdsOfEveryYear: unexercised('ContestRepository.findSportLeagueIdsOfEveryYear'),

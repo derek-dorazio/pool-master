@@ -5,7 +5,7 @@
  * Its reads pass the same contract cases as the Prisma adapter (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipRepository, FinalContest, HistoryContest } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
@@ -71,6 +71,20 @@ export class InMemoryChampionship implements ChampionshipRepository {
 
   async findFinalContestsOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]> {
     return this.completedOf(leagueId).filter((contest) => contest.championshipYear === championshipYear);
+  }
+
+  async findFinishedContestsOfYear(leagueId: string, championshipYear: number): Promise<FinishedContest[]> {
+    const entryCounts = await this.countContestEntries(this.finalContests.map((row) => row.contest.id));
+    return (await this.findFinalContestsOfYear(leagueId, championshipYear)).map(({ id, name, contestType, sportLeagueName, completedAt }) => ({
+      id,
+      contestId: id,
+      name,
+      contestType,
+      sportLeagueName,
+      completedAt: completedAt ?? this.settledAtOf(id),
+      entryCount: entryCounts.get(id) ?? 0,
+      rankedEntryCount: this.finishes.find((finish) => finish.contestId === id)?.rankedEntryCount ?? 0,
+    }));
   }
 
   async findFinalContestsPlacedIn(leagueId: string, championshipYear: number, squadId: string, place: number | null): Promise<FinalContest[]> {

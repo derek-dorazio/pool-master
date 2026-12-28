@@ -1,4 +1,5 @@
-import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
+import type { z } from 'zod';
+import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchema, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
@@ -68,6 +69,10 @@ export function toChampionshipYearAdminDto(view: ChampionshipYearAdminView): Cha
     settledAt: view.settledAt?.toISOString() ?? null,
     waitingOn: view.waitingOn.map((contest) => ({ contestId: contest.id, name: contest.name, status: contest.status, leagueId: contest.leagueId, leagueName: contest.leagueName })),
   };
+}
+
+export function toCurrentChampionshipYearResponse(currentYear: number | null): z.infer<typeof CurrentChampionshipYearResponseSchema> {
+  return { currentYear };
 }
 
 export function toChampionshipCalendarResponse(calendar: ChampionshipCalendarView): ChampionshipCalendarResponse {

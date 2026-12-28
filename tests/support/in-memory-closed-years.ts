@@ -4,7 +4,7 @@
  * finishes with the close's own computation. Its reads pass the same contract cases as the Prisma
  * adapter (contracts/closed-history.contract.integration).
  */
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearContestRecord, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, HistoryContest, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, YearCloseContest } from '@poolmaster/shared/db';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearContestRecord, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, YearCloseContest } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, markSharedPlaces, type ChampionshipYearProfiles, type Squad } from '@poolmaster/shared/domain';
 import { yearCloseRecordOf } from '../../packages/core-api/src/modules/championship/year-close-record';
 import type { InMemoryChampionship } from './in-memory-championship';
@@ -59,6 +59,10 @@ export class InMemoryClosedYears implements ClosedYearReader {
 
   async findContests(key: LeagueChampionshipYearKey): Promise<ClosedYearContest[] | null> {
     return this.yearOf(key)?.record.contests.map(contestOf) ?? null;
+  }
+
+  async findFinishedContests(key: LeagueChampionshipYearKey): Promise<FinishedContest[] | null> {
+    return this.yearOf(key)?.record.contests.map(finishedContestOf) ?? null;
   }
 
   async findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null> {
@@ -128,7 +132,7 @@ function placedIn(contest: ClosedYearContestRecord) {
     .sort((left, right) => (left.squadId < right.squadId ? -1 : 1));
 }
 
-function contestOf(contest: ClosedYearContestRecord): ClosedYearContest {
+function finishedContestOf(contest: ClosedYearContestRecord): FinishedContest {
   return {
     id: rowIdOf(contest),
     contestId: contest.contestId,
@@ -138,6 +142,12 @@ function contestOf(contest: ClosedYearContestRecord): ClosedYearContest {
     completedAt: contest.endedAt ?? contest.settledAt,
     entryCount: contest.entryCount,
     rankedEntryCount: contest.rankedEntryCount,
+  };
+}
+
+function contestOf(contest: ClosedYearContestRecord): ClosedYearContest {
+  return {
+    ...finishedContestOf(contest),
     championshipCount: contest.championshipCount,
     winnerSquadIds: placedIn(contest).filter((finish) => finish.place === 1).map((finish) => finish.squadId),
   };

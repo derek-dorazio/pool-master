@@ -197,9 +197,9 @@ export type DataGridProps<TData> = {
       /**
        * Where a row leads: the whole row opens it (rules/ux-rules.md §12), its first cell is the
        * link a keyboard reaches, and a › at its right end says so. Buttons, links and menus
-       * inside the row keep their own clicks.
+       * inside the row keep their own clicks. Null for a row whose page is gone.
        */
-      getRowLink?: (row: TData) => string;
+      getRowLink?: (row: TData) => string | null;
       getRowLinkProps?: (
         row: TData,
       ) => Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">;

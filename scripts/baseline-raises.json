@@ -4079,6 +4079,24 @@
       "key": "getEffectiveTiersForSportEvent",
       "now": 0,
       "reason": "retired by #3988"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinishedByLeague",
+      "now": 0,
+      "reason": "retired by #4066"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinishedYearsByLeague",
+      "now": 0,
+      "reason": "retired by #4066"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ListContestsQuery",
+      "now": 0,
+      "reason": "retired by #4066"
     }
   ]
 }

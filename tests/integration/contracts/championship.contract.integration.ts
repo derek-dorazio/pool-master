@@ -223,6 +223,30 @@ describeRepositoryContract<ChampionshipWorld>(
       });
     });
 
+    describe('ChampionshipRepository.findFinishedContestsOfYear', () => {
+      it('answers the year\'s completed contests with their entries and how many were ranked, dated by their end or else when they settled, not a live one, another year\'s or another league\'s', async () => {
+        const w = world();
+        const [ann, bo] = [await w.squad(), await w.squad()];
+        const placed = await w.contest({ championshipYear: 2026, name: 'Masters pool', settledAt: at('2026-06-02') });
+        await w.championship.replaceContestFinishes(placed, [{ ...finish(w, placed, ann, 1), tiedCount: 2 }, { ...finish(w, placed, bo, 1), tiedCount: 2 }]);
+        await w.entry(placed, ann);
+        await w.entry(placed, bo);
+        const squares = await w.contest({ championshipYear: 2026, name: 'Squares', squares: true, endsAt: null, settledAt: at('2026-02-09') });
+        await w.entry(squares, ann);
+        await w.contest({ championshipYear: 2026, status: ContestStatus.ACTIVE, endsAt: null });
+        await w.contest({ championshipYear: 2025 });
+        await w.contest({ championshipYear: 2026, inOtherLeague: true });
+
+        const contests = await w.championship.findFinishedContestsOfYear(w.leagueId, 2026);
+
+        expect(contests.every((contest) => contest.sportLeagueName.length > 0)).toBe(true);
+        expect([...contests].sort((left, right) => left.name.localeCompare(right.name)).map(({ sportLeagueName: _sportLeagueName, ...contest }) => contest)).toEqual([
+          { id: placed, contestId: placed, name: 'Masters pool', contestType: ContestType.TIERED, completedAt: at('2026-06-01'), entryCount: 2, rankedEntryCount: 3 },
+          { id: squares, contestId: squares, name: 'Squares', contestType: ContestType.SQUARES, completedAt: at('2026-02-09'), entryCount: 1, rankedEntryCount: 0 },
+        ]);
+      });
+    });
+
     /** Two contests of 2026 the first squad placed 1st and 3rd in and one of 2025 it won; the second squad won one of 2026. */
     async function placedContests(w: ChampionshipWorld) {
       const [eagles, birdies] = [await w.squad(), await w.squad()];

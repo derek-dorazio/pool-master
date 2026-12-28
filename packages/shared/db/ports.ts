@@ -1231,7 +1231,7 @@ export interface ContestRepository {
   /**
    * The league's contests in one of `statuses`, with their draws, newest first: for which of them
    * take entries now and the viewer's entries in them.
-   * Don't use for: the league's contest pages (`findCurrentByLeague`, `findFinishedByLeague`).
+   * Don't use for: the league's contest pages (`findCurrentByLeague`).
    */
   findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
   /**
@@ -1264,10 +1264,6 @@ export interface ContestRepository {
    * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
    */
   findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]>;
-  /** The league's COMPLETED contests of one championship year, however late they went final, latest finish first (#1161, #2021). */
-  findFinishedByLeague(leagueId: string, championshipYear: number): Promise<ContestWithSport[]>;
-  /** Each championship year the league has a COMPLETED contest in, newest first (#1161, #2021). */
-  findFinishedYearsByLeague(leagueId: string): Promise<number[]>;
   /** The league's contests open for entries, oldest first, by id and name only: the welcome email lists them (#903). */
   findOpenByLeague(leagueId: string): Promise<Array<Pick<Contest, 'id' | 'name'>>>;
   /**
