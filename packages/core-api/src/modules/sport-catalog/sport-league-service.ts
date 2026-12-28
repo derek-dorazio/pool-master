@@ -54,6 +54,7 @@ import {
   type Sport,
   type SportConfig,
   type SportLeague,
+  type SportLeagueSyncProviders,
   type SportLeagueSeasonSlot,
   providerRowOf,
   type ProviderRowRef,
@@ -76,7 +77,7 @@ import type { AdminOverridePlaces } from '../admin-overrides/admin-override-plac
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** A sport league with its sport and the two counts its list is read for. */
-export interface SportLeagueSummary extends SportLeague {
+export interface SportLeagueSummary extends SportLeague, Pick<SportLeagueSyncProviders, 'syncProviders'> {
   sport: Sport;
   /** Its sport's stored URL segment and display order (#2042), read from the sport row. */
   sportUrlSegment: string;
@@ -87,6 +88,9 @@ export interface SportLeagueSummary extends SportLeague {
   /** The contest types its active templates offer, in its own order (#2020). */
   contestTypes: ContestType[];
 }
+
+/** A sport league's settings with the provider each of its syncs reads, as a change of either judges them together. */
+type LeagueWithSyncs = SportLeague & Pick<SportLeagueSyncProviders, 'syncProviders'>;
 
 /** A provider league with its provider, as far as choosing a sport league's sync needs them. */
 export interface SyncProviderLeagueCandidate {
@@ -279,7 +283,7 @@ export class SportLeagueService {
    * Don't use for: several sport leagues. Use `listSportLeagues`.
    */
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
-    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
+    const sportLeague = await this.deps.sportLeagues.findSettings(sportLeagueId);
     return sportLeague ? onlyOne(await this.summarize([sportLeague]), 'sport league summary') : null;
   }
 
@@ -299,7 +303,7 @@ export class SportLeagueService {
       this.deps.logger?.warn({ action: 'sportLeagues.testSlotRefused', sportLeagueId }, 'Refused to make a test slot where test data is not allowed');
       throw new SportCatalogError('This environment allows no test data, so no test slot can be made here.', 'TEST_DATA_NOT_ALLOWED', 403);
     }
-    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
+    const sportLeague = await this.deps.sportLeagues.findCurrentSeason(sportLeagueId);
     if (!sportLeague) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     if (sportLeague.currentSeasonId === null) {
       throw new SportCatalogError(`${sportLeague.name} has no current Season.`, 'SPORT_LEAGUE_HAS_NO_SEASON', 422);
@@ -373,7 +377,7 @@ export class SportLeagueService {
     // counted below or reads the league as this edit leaves it (#3520).
     const touchesOffer = CLUTCH_CARD_PROFILE_COLUMNS.some((column) => updates[column] !== undefined);
     const unfinished = touchesOffer ? await this.deps.clutchCards.holdUnfinishedPlayerPickContests(sportLeagueId) : NO_UNFINISHED;
-    const sportLeague = await this.requireSportLeague(sportLeagueId);
+    const sportLeague = await this.requireLeagueWithSyncs(sportLeagueId);
     this.assertClutchCardsKeepProfiles(sportLeague, updates, unfinished);
     if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: hasSwitchOnProvider(sportLeague) });
     await this.assertProfilesFit(sportLeagueId, updates);
@@ -394,7 +398,7 @@ export class SportLeagueService {
     // with the edit (#3080); its consequence is counted from the read those jobs follow.
     const lockChange = await this.lockProfileChangeOf(sportLeague, updates.platformLockProfileId);
     // Whether the league is on is its own switch (#3024); a request may carry it, its details, or both.
-    let updated = sportLeague;
+    let updated: SportLeague = sportLeague;
     if (Object.values(details).some((value: unknown) => value !== undefined)) updated = await this.deps.sportLeagues.edit(sportLeagueId, details, { jobs: lockChange?.followUps.jobs ?? [] });
     lockChange?.followUps.queued();
     if (updates.isActive !== undefined) updated = await this.deps.sportLeagues.setActive(sportLeagueId, updates.isActive);
@@ -464,7 +468,7 @@ export class SportLeagueService {
       if (request.providerLeagueId !== null) await this.deps.clutchCards.holdStatsProviderOf(request.providerLeagueId);
       held = await this.deps.clutchCards.holdUnfinishedPlayerPickContests(sportLeagueId);
     }
-    const sportLeague = await this.requireSportLeague(sportLeagueId);
+    const sportLeague = await this.requireLeagueWithSyncs(sportLeagueId);
     const change = await this.syncProviderChangeOf(sportLeague, request, () => Promise.resolve(held));
     if (change.state !== SyncProviderChangeState.READY) {
       throw new SportCatalogError(
@@ -490,7 +494,7 @@ export class SportLeagueService {
    */
   async previewSyncProviderChange(sportLeagueId: string, request: SyncProviderChangeRequest): Promise<SyncProviderChange> {
     // A preview writes nothing, so it reads the unfinished contests with no hold.
-    return this.syncProviderChangeOf(await this.requireSportLeague(sportLeagueId), request, () => this.deps.clutchCards.findUnfinishedPlayerPickContests([sportLeagueId]));
+    return this.syncProviderChangeOf(await this.requireLeagueWithSyncs(sportLeagueId), request, () => this.deps.clutchCards.findUnfinishedPlayerPickContests([sportLeagueId]));
   }
 
   /**
@@ -517,7 +521,7 @@ export class SportLeagueService {
    *   here: that sync meets each override as any sync does.
    */
   private async syncProviderChangeOf(
-    sportLeague: SportLeague,
+    sportLeague: LeagueWithSyncs,
     request: SyncProviderChangeRequest,
     unfinishedPlayerPicks: () => Promise<UnfinishedPlayerPickContests>,
   ): Promise<SyncProviderChange> {
@@ -603,7 +607,7 @@ export class SportLeagueService {
    * switch to a smaller poll or none, the league's ranked templates need their top N cleared by a
    * root admin: contests made from them are refused until it is.
    */
-  private async strandedRankedContests(sportLeague: SportLeague, providerLeagueId: string): Promise<UnfinishedRankedContest[]> {
+  private async strandedRankedContests(sportLeague: Pick<SportLeague, 'id'>, providerLeagueId: string): Promise<UnfinishedRankedContest[]> {
     const ranked = await this.deps.rankedContests.findUnfinishedRankedContests(sportLeague.id);
     if (ranked.length === 0) return [];
     const pollRankCount = (await this.deps.providerPollSizes.findPollRankCounts([providerLeagueId])).get(providerLeagueId) ?? null;
@@ -616,7 +620,7 @@ export class SportLeagueService {
    * events provider is refused: turn the league off first. Its callers ask only then: a save that
    * touches neither is left alone.
    */
-  private assertActiveLeagueSynced(sportLeague: SportLeague, after: { hasEvents: boolean }): void {
+  private assertActiveLeagueSynced(sportLeague: Pick<SportLeague, 'id' | 'name'>, after: { hasEvents: boolean }): void {
     if (after.hasEvents) return;
     this.deps.logger?.warn({ sportLeagueId: sportLeague.id }, 'Refused leaving an active sport league with no feed');
     throw new SportCatalogError(
@@ -632,13 +636,13 @@ export class SportLeagueService {
    * provider league for a sync is, by the same check: 404 PROVIDER_LEAGUE_NOT_FOUND, 422
    * PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND; a refusal maps nothing. Selects no sync.
    */
-  async mapForRemap(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
+  async mapForRemap(sportLeague: Pick<SportLeague, 'id' | 'name' | 'sportId'>, providerLeagueId: string): Promise<void> {
     await this.assertEventSyncFits(sportLeague, providerLeagueId);
     await this.deps.sportLeagues.ensureMapping(sportLeague.id, providerLeagueId);
   }
 
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */
-  private async assertEventSyncFits(sportLeague: SportLeague, providerLeagueId: string): Promise<SyncProviderLeagueCandidate> {
+  private async assertEventSyncFits(sportLeague: Pick<SportLeague, 'id' | 'name' | 'sportId'>, providerLeagueId: string): Promise<SyncProviderLeagueCandidate> {
     const found = await this.deps.providers.findLeague(providerLeagueId);
     if (found === null) {
       throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
@@ -682,7 +686,7 @@ export class SportLeagueService {
    * 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league.
    */
   async listSyncableProviderLeagues(sportLeagueId: string): Promise<SyncableProviderLeague[]> {
-    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
+    const sportLeague = await this.deps.sportLeagues.findSyncProvidersOf(sportLeagueId);
     if (sportLeague === null) {
       throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
@@ -706,7 +710,8 @@ export class SportLeagueService {
    * event, a contest setup, an event page offer, a league's cup, or a participant (#1853: a participant belongs to one sport league).
    */
   async deleteSportLeague(sportLeagueId: string): Promise<void> {
-    const sportLeague = await this.requireSportLeague(sportLeagueId);
+    const name = (await this.deps.sportLeagues.findNames([sportLeagueId])).get(sportLeagueId);
+    if (name === undefined) throw sportLeagueNotFound(sportLeagueId);
     const uses = await this.deps.sportLeagues.deleteUnlessUsed(sportLeagueId);
     if (uses === null) throw sportLeagueNotFound(sportLeagueId);
     const inUse = describeSportLeagueUses(uses);
@@ -716,7 +721,7 @@ export class SportLeagueService {
         data: { sportLeagueId, ...uses },
       }, 'Refused to delete a sport league that is still in use');
       throw new SportCatalogError(
-        `${sportLeague.name} still has ${inUse.join(', ')}, so it cannot be deleted.`,
+        `${name} still has ${inUse.join(', ')}, so it cannot be deleted.`,
         'SPORT_LEAGUE_IN_USE',
         409,
       );
@@ -761,7 +766,7 @@ export class SportLeagueService {
    * its next round could neither rate nor tier the league's players.
    */
   private assertClutchCardsKeepProfiles(
-    sportLeague: SportLeague,
+    sportLeague: LeagueWithSyncs,
     updates: Partial<Pick<SportLeague, (typeof CLUTCH_CARD_PROFILE_COLUMNS)[number]>>,
     unfinished: UnfinishedPlayerPickContests,
   ): void {
@@ -827,25 +832,35 @@ export class SportLeagueService {
     return this.deps.participants.findBySportLeague(sportLeagueId);
   }
 
-  private async requireSportLeague(sportLeagueId: string): Promise<SportLeague> {
-    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
-    if (!sportLeague) throw sportLeagueNotFound(sportLeagueId);
-    return sportLeague;
+  /** 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. */
+  private async requireSportLeague(sportLeagueId: string): Promise<void> {
+    if (!(await this.deps.sportLeagues.existsById(sportLeagueId))) throw sportLeagueNotFound(sportLeagueId);
+  }
+
+  /** The league's settings with the provider each of its syncs reads, for a change of either; 404 SPORT_LEAGUE_NOT_FOUND. */
+  private async requireLeagueWithSyncs(sportLeagueId: string): Promise<LeagueWithSyncs> {
+    const settings = await this.deps.sportLeagues.findSettings(sportLeagueId);
+    const syncs = settings === null ? null : await this.deps.sportLeagues.findSyncProvidersOf(sportLeagueId);
+    if (settings === null || syncs === null) throw sportLeagueNotFound(sportLeagueId);
+    return { ...settings, syncProviders: syncs.syncProviders };
   }
 
   private async summarize(sportLeagues: SportLeague[]): Promise<SportLeagueSummary[]> {
     const ids = sportLeagues.map((sportLeague) => sportLeague.id);
-    const [sportRows, participantCounts, eventCounts, offered] = await Promise.all([
+    const [sportRows, synced, participantCounts, eventCounts, offered] = await Promise.all([
       this.deps.sports.findAll(),
+      this.deps.sportLeagues.findSyncProviders(ids),
       this.deps.participants.countBySportLeagues(ids),
       this.deps.sportEvents.countBySportLeagues(ids),
       this.deps.templates.findOfferedContestTypes(ids),
     ]);
     const sportsById = new Map(sportRows.map((sportRow) => [sportRow.id, sportRow]));
+    const syncProvidersOf = new Map(synced.map((league) => [league.id, league.syncProviders]));
     return sportLeagues.map((sportLeague) => {
       const sportRow = requireSportOf(sportsById, sportLeague);
       return {
         ...sportLeague,
+        syncProviders: syncProvidersOf.get(sportLeague.id) ?? [],
         sport: sportRow.sport,
         sportUrlSegment: sportRow.urlSegment,
         sportDisplayOrder: sportRow.displayOrder,

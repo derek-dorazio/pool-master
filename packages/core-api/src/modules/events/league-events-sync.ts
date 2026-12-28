@@ -36,7 +36,7 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   SyncWriteSubject,
   type BackgroundJobRequest,
   type ProviderSyncRunOutcome,
-  type SportLeague,
+  type SportLeagueSyncProviders,
   type SportLeagueProviderMapping,
   findingSubjectOfPlace,
   samePlace,
@@ -83,7 +83,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 };
 
 export interface LeagueEventsSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync' | 'findSeasonForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>;
   /** Whether each read Season's schedule is complete, as its feed states it (#2644), against a root admin's fill. */
@@ -149,7 +149,7 @@ export class LeagueEventsSync {
    * `syncNowJob`, answered rather than refused.
    */
   async seasonSyncOf(sportLeagueId: string, sportLeagueSeasonId: string): Promise<{ providerCode: ProviderCode; job: BackgroundJobRequest | null } | null> {
-    const sportLeague = await this.options.sportLeagues.findById(sportLeagueId);
+    const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(sportLeagueId);
     const eventsMapping = sportLeague === null ? null : syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
     if (sportLeague === null || eventsMapping === null) return null;
     const season = await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId }, eventsMapping.id);
@@ -165,7 +165,7 @@ export class LeagueEventsSync {
    * the league's; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
    */
   async syncNowJob(input: { sportLeagueId: string; sportLeagueSeasonId?: string }): Promise<BackgroundJobRequest> {
-    const sportLeague = await this.options.sportLeagues.findById(input.sportLeagueId);
+    const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(input.sportLeagueId);
     if (!sportLeague) {
       throw new SportEventError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
@@ -206,7 +206,7 @@ export class LeagueEventsSync {
    * run queues.
    */
   async parts(payload: SyncLeagueEventsJobPayload, context: BackgroundJobContext): Promise<JobParts> {
-    const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
+    const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name}'s events any more`);
@@ -299,7 +299,7 @@ export class LeagueEventsSync {
    * wrote, and the first failure's code. A league whose provider league code the provider does not
    * read raises its finding. The runner then fails the job with the first part's error.
    */
-  private async failRun(sportLeague: SportLeague, selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string }, marked: StartedRun, synced: readonly SeasonSync[], failed: readonly FailedJobPart[]): Promise<BackgroundJobAnswer> {
+  private async failRun(sportLeague: SportLeagueSyncProviders, selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string }, marked: StartedRun, synced: readonly SeasonSync[], failed: readonly FailedJobPart[]): Promise<BackgroundJobAnswer> {
     const errors = failed.map(({ error }) => sourceErrorOf(error));
     const [first] = errors;
     await this.options.runLedger.failRun(marked.run, marked.startedAt, first, {
@@ -319,7 +319,7 @@ export class LeagueEventsSync {
 
   /** The closing write of a run every part of which wrote: the findings a whole run settles, and the run COMPLETED. */
   private async completeRun(
-    sportLeague: SportLeague,
+    sportLeague: SportLeagueSyncProviders,
     selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string },
     payload: SyncLeagueEventsJobPayload,
     { run, startedAt }: StartedRun,
@@ -375,7 +375,7 @@ export class LeagueEventsSync {
    * one; only those the provider has an id for.
    */
   private seasonsToRead(
-    sportLeague: SportLeague,
+    sportLeague: SportLeagueSyncProviders,
     seasons: readonly SyncableSportLeagueSeason[],
     sportLeagueSeasonId: string | undefined,
   ): Array<SyncableSportLeagueSeason & { providerSeasonId: string }> {
@@ -390,7 +390,7 @@ export class LeagueEventsSync {
    * names a provider league code the Provider does not read (#2005): nothing was read, and the
    * job fails for good until the mapping or the league row is fixed.
    */
-  private async raiseProviderLeagueUnknown(sportLeague: SportLeague, providerRow: ProviderRowRef, mapping: SportLeagueProviderMapping): Promise<void> {
+  private async raiseProviderLeagueUnknown(sportLeague: SportLeagueSyncProviders, providerRow: ProviderRowRef, mapping: SportLeagueProviderMapping): Promise<void> {
     await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN,
       severity: ProviderSyncFindingSeverity.ERROR,
@@ -406,7 +406,7 @@ export class LeagueEventsSync {
    * an id for has ended: nothing of the next Season syncs until a root admin adds it (#1995) or a
    * migration does. Once a mapped Season runs past now again, the league's open one resolves.
    */
-  private async checkSeasonMissing(sportLeague: SportLeague, providerRow: ProviderRowRef, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
+  private async checkSeasonMissing(sportLeague: SportLeagueSyncProviders, providerRow: ProviderRowRef, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
     if (!isSeasonMissing(seasons, this.now())) {
       await this.options.findings.resolveOfLeagueOfProvider(providerRow, { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: sportLeague.id });
       return;
@@ -432,7 +432,7 @@ export class LeagueEventsSync {
    * and the timed starts of the slots due next (#2781). Our rows are read only to know what to ask.
    */
   private async readSeason(
-    { id: sportLeagueId, timeZone }: Pick<SportLeague, 'id' | 'timeZone'>,
+    { id: sportLeagueId, timeZone }: Pick<SportLeagueSyncProviders, 'id' | 'timeZone'>,
     provider: { providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     isCurrent: boolean,

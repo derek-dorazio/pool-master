@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { NAMED_PLACE_OWNERS } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
-import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
+import type { SportLeagueSeasonRepository, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
@@ -18,6 +18,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { toStrandedClutchCards } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { sportLeagueReadsOf, type SportLeagueReads, type WholeSportLeague } from '../../support/sport-league-reads';
 
 const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
 
@@ -33,7 +34,12 @@ function unfinishedOf(contests: Array<{ id: string; name: string }>): Unfinished
 const GOLF = buildSportConfig({ id: 'sport-golf', sport: Sport.GOLF });
 const BASKETBALL = buildSportConfig({ id: 'sport-basketball', sport: Sport.BASKETBALL });
 
-function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
+/** Every league read, answered from the one league a test holds; with none, from no league. */
+function leagueHeld(league?: WholeSportLeague): SportLeagueReads {
+  return sportLeagueReadsOf(league === undefined ? [] : [league]);
+}
+
+function sportLeague(overrides: Partial<WholeSportLeague> = {}): WholeSportLeague {
   return {
     id: 'sl-pga',
     sportId: 'sport-golf',
@@ -123,15 +129,11 @@ function buildService(overrides: {
     allowsTestData: overrides.allowsTestData ?? true,
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
     sportLeagues: fakeSportLeagueRepo({
-      findById: jest.fn().mockResolvedValue(sportLeague()),
+      ...leagueHeld(sportLeague()),
       // A real update returns the whole row, sport included.
       edit: jest.fn().mockImplementation(async (id: string, updates: Partial<SportLeague>) => sportLeague({ id, ...updates })),
       setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => sportLeague({ id, isActive })),
-      // The sync rows the write leaves: those asked, reading the provider league chosen.
-      setSyncProviders: jest.fn().mockImplementation(async (id: string, write: SportLeagueSyncProvidersWrite) => sportLeague({
-        id,
-        syncProviders: write.providerLeagueId === null ? [] : write.syncKinds.map((syncKind) => ({ syncKind, mapping: { ...SYNCED_TO_PGA, providerLeagueId: write.providerLeagueId ?? '' } })),
-      })),
+      setSyncProviders: jest.fn().mockResolvedValue(undefined),
       // The provider league names no positions, and the league offers no player-pick contest.
       findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
       ...overrides.sportLeagues,
@@ -319,7 +321,7 @@ describe('SportLeagueService — the scoring profile a league scores its players
   });
 
   it('clears a sport league\'s scoring profile with null, without looking one up', async () => {
-    const { service, deps } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ platformScoringProfileId: 'scoring-profile-1' })) } });
+    const { service, deps } = buildService({ sportLeagues: leagueHeld(sportLeague({ platformScoringProfileId: 'scoring-profile-1' })) });
 
     await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: null })).resolves.toMatchObject({ sportLeague: { platformScoringProfileId: null } });
     expect(deps.platformScoringProfiles.exists).not.toHaveBeenCalled();
@@ -349,9 +351,9 @@ describe('SportLeagueService — a running Clutch Card keeps the profiles it nee
   const byRating = { id: 'clutch-card-stars', name: '6 tiers of 5, by rating', sources: [FieldOrderBasis.RATING] };
   const running = unfinishedOf([{ id: 'contest-clutch', name: 'Masters Clutch Card' }]);
 
-  function withLeague(league: SportLeague, unfinished: UnfinishedPlayerPickContests) {
+  function withLeague(league: WholeSportLeague, unfinished: UnfinishedPlayerPickContests) {
     return buildService({
-      sportLeagues: { findById: jest.fn().mockResolvedValue(league) },
+      sportLeagues: leagueHeld(league),
       platformTierProfiles: { findById: jest.fn().mockResolvedValue(byRating) },
       clutchCards: { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished) },
     });
@@ -457,10 +459,10 @@ describe('SportLeagueService — event sync', () => {
 
   const EVERY_KIND = Object.values(ProviderSyncKind);
   /** The league syncing every kind from LPGA, by another provider row than the one the provider leagues offered here belong to. */
-  const syncedToLpga = () => ({ findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' }) })) });
+  const syncedToLpga = () => leagueHeld(sportLeague({ syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' }) }));
 
   it('refuses turning on a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing, since every active league is provider-synced (#2624)', async () => {
-    const off = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })) };
+    const off = leagueHeld(sportLeague({ isActive: false }));
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: off });
 
     await expect(service.updateSportLeague('sl-pga', { isActive: true }))
@@ -470,7 +472,7 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('switching a sport league on writes it through setActive and nothing else changes', async () => {
-    const chosen = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) })) };
+    const chosen = leagueHeld(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: chosen });
 
     await expect(service.updateSportLeague('sl-pga', { isActive: true })).resolves.toMatchObject({ sportLeague: { isActive: true } });
@@ -490,28 +492,28 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('refuses turning an active league\'s events sync off with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing; an inactive one turns off (#2624)', async () => {
-    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) };
+    const synced = leagueHeld(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const refused = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
 
     await expect(refused.service.selectSyncProviders('sl-pga', { providerLeagueId: null }))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
     expect(refused.deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
 
-    const inactive = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) })) };
+    const inactive = leagueHeld(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const off = buildService({ providers: registeredProviders({}), sports: golfSport, sportLeagues: inactive });
     await expect(off.service.selectSyncProviders('sl-pga', { providerLeagueId: null })).resolves.toEqual({ covered: [], uncovered: EVERY_KIND });
     expect(off.deps.sportLeagues.setSyncProviders).toHaveBeenCalledWith('sl-pga', { syncKinds: EVERY_KIND, providerLeagueId: null });
   });
 
   it('turns on every sync a provider league offers when no kinds are asked (N3): events, field and scores, plus roster where its mapping names positions and box scores where the league offers player picks', async () => {
-    const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })) } });
+    const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld(sportLeague({ isActive: false })) });
     await expect(service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' })).resolves.toEqual({
       covered: [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)),
       uncovered: [ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)),
     });
     expect(deps.sportLeagues.findSyncKindOffer).toHaveBeenCalledWith('sl-pga', 'pl-pga');
 
-    const offersAll = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })), findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) } });
+    const offersAll = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { ...leagueHeld(sportLeague({ isActive: false })), findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) } });
     await expect(offersAll.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' })).resolves.toEqual({ covered: EVERY_KIND, uncovered: [] });
   });
 
@@ -523,7 +525,7 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('refuses another sync for a league with no events provider with 422 SYNC_PROVIDER_EVENTS_REQUIRED, unless the same change chooses its events provider', async () => {
-    const unsynced = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })) };
+    const unsynced = leagueHeld(sportLeague({ isActive: false }));
     const refused = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: unsynced });
     await expect(refused.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga' }))
       .rejects.toMatchObject({ code: 'SYNC_PROVIDER_EVENTS_REQUIRED', statusCode: 422 });
@@ -535,12 +537,12 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('turns every sync off when the events sync is turned off, since every other needs it, and turns one other sync off alone', async () => {
-    const inactive = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) })) };
+    const inactive = leagueHeld(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const events = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: inactive });
     await events.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.EVENTS], providerLeagueId: null });
     expect(events.deps.sportLeagues.setSyncProviders).toHaveBeenCalledWith('sl-pga', { syncKinds: EVERY_KIND, providerLeagueId: null });
 
-    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) };
+    const synced = leagueHeld(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const scores = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
     await expect(scores.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: null }))
       .resolves.toEqual({ covered: EVERY_KIND.filter((kind) => kind !== ProviderSyncKind.SCORES), uncovered: [ProviderSyncKind.SCORES] });
@@ -598,8 +600,8 @@ describe('SportLeagueService — event sync', () => {
 
   it('marks as a re-map target every listed provider league the synced league does not sync from, mapped to it or not, since the re-map maps it first (#3288), and none for a league no provider syncs, which has nothing to switch from', async () => {
     const bothGolfProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga', 'lpga'] }, leagues);
-    const synced = buildService({ providers: bothGolfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) } });
-    const unsynced = buildService({ providers: bothGolfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: [] })) } });
+    const synced = buildService({ providers: bothGolfProviders, sports: golfSport, sportLeagues: leagueHeld(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) });
+    const unsynced = buildService({ providers: bothGolfProviders, sports: golfSport, sportLeagues: leagueHeld(sportLeague({ syncProviders: [] })) });
 
     const targetsOf = async (service: typeof synced.service) => (await service.listSyncableProviderLeagues('sl-pga'))
       .map((league) => [league.providerLeagueId, league.remapTarget]);
@@ -608,7 +610,7 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND when listing syncable provider leagues for an unknown sport league', async () => {
-    const { service } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
+    const { service } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld() });
 
     await expect(service.listSyncableProviderLeagues('nobody')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
@@ -629,7 +631,7 @@ describe('SportLeagueService — event sync', () => {
 
     // Only the syncs the new provider league offers, so after the switch no sync reads the old provider.
     const offeredOnly = syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' }).filter((row) => row.syncKind !== ProviderSyncKind.ROSTER && row.syncKind !== ProviderSyncKind.BOX_SCORES);
-    const clear = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: offeredOnly })) } });
+    const clear = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld(sportLeague({ syncProviders: offeredOnly })) });
     await clear.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(clear.deps.sportLeagues.setSyncProviders).toHaveBeenCalledWith('sl-pga', { syncKinds: [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)), providerLeagueId: 'pl-pga' });
     expect(clear.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providers: [{ id: 'provider-bdl', code: ProviderCode.BALLDONTLIE }] }, expect.any(Date));
@@ -687,7 +689,7 @@ describe('SportLeagueService — event sync', () => {
     ];
     const statsProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga'] }, statsLeagues);
     /** A league offering the Clutch Card: every sync from a provider sending player stats, and all three profiles named. */
-    const offering = () => ({ findById: jest.fn().mockResolvedValue(sportLeague({
+    const offering = () => ({ ...leagueHeld(sportLeague({
       platformScoringProfileId: 'scoring-profile-1',
       platformRatingProfileId: 'rating-standard',
       playerPlatformTierProfileId: 'clutch-card-stars',
@@ -769,12 +771,12 @@ describe('SportLeagueService — event sync', () => {
 
     const lpga = sportLeague({ syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga', providerRowId: 'provider-balldontlie' }) });
     // The roster and box scores the new provider league does not offer stay on the old one, which is still read.
-    const partly = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { findById: jest.fn().mockResolvedValue(lpga) } });
+    const partly = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld(lpga) });
     await partly.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(partly.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
     expect(partly.deps.findings.resolveOpenBelowError).not.toHaveBeenCalled();
 
-    const everySync = { findById: jest.fn().mockResolvedValue(lpga), findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) };
+    const everySync = { ...leagueHeld(lpga), findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) };
     const sameVendor = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: everySync });
     await sameVendor.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(sameVendor.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
@@ -837,9 +839,9 @@ describe('SportLeagueService — event sync', () => {
 
   it('counts and closes no findings and reads no re-map for a first turn-on, a turn-off or the same provider league, which are no switch', async () => {
     const findings = { countOpen: jest.fn().mockResolvedValue(3), resolveOpenBelowError: jest.fn().mockResolvedValue(0) };
-    const first = buildService({ providers: golfProviders, sports: golfSport, findings, sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })) } });
+    const first = buildService({ providers: golfProviders, sports: golfSport, findings, sportLeagues: leagueHeld(sportLeague({ isActive: false })) });
     await first.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
-    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) };
+    const synced = leagueHeld(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const same = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, findings });
     await same.service.selectSyncProviders('sl-pga', { providerLeagueId: SYNCED_TO_PGA.providerLeagueId });
     await same.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: null });
@@ -851,7 +853,7 @@ describe('SportLeagueService — event sync', () => {
   it('leaves a synced league\'s provider unchecked by an edit that changes only its name', async () => {
     const { service, deps } = buildService({
       providers: registeredProviders({}),
-      sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) },
+      sportLeagues: leagueHeld(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })),
     });
     await service.updateSportLeague('sl-pga', { name: 'PGA TOUR' });
     expect(deps.sportLeagues.edit).toHaveBeenCalled();
@@ -877,7 +879,7 @@ describe('SportLeagueService — the sport league\'s participants', () => {
     await expect(service.listParticipants('sl-pga')).resolves.toEqual(roster);
     expect(findBySportLeague).toHaveBeenCalledWith('sl-pga');
 
-    const { service: missing } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
+    const { service: missing } = buildService({ sportLeagues: leagueHeld() });
     await expect(missing.listParticipants('missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
@@ -922,7 +924,7 @@ describe('SportLeagueService — deleting a sport league (#1400)', () => {
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league and deletes nothing', async () => {
-    const { service, deps } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
+    const { service, deps } = buildService({ sportLeagues: leagueHeld() });
 
     await expect(service.deleteSportLeague('sl-missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
     expect(deps.sportLeagues.deleteUnlessUsed).not.toHaveBeenCalled();
@@ -938,7 +940,7 @@ describe('SportLeagueService — deleting a sport league (#1400)', () => {
 describe('SportLeagueService — adding a test slot (#2004)', () => {
   const input = { slotDefinitionId: 'def-1', label: 'QA 1', start: { at: new Date('2026-06-01T12:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null };
   const slot = { id: 'slot-1', label: 'QA 1', isTestData: true } as SportLeagueSeasonSlot;
-  const inSeason = { findById: jest.fn().mockResolvedValue(sportLeague({ currentSeasonId: 'season-2026' })) };
+  const inSeason = leagueHeld(sportLeague({ currentSeasonId: 'season-2026' }));
 
   it('adds the slot to the league\'s current Season and answers it', async () => {
     const createTestSlot = jest.fn().mockResolvedValue({ outcome: 'CREATED', slot });
@@ -949,20 +951,20 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
 
   it('refuses with 403 TEST_DATA_NOT_ALLOWED where the environment allows no test data (#3282), reading no league and adding nothing', async () => {
     const createTestSlot = jest.fn();
-    const findById = jest.fn();
-    const { service } = buildService({ sportLeagues: { findById }, seasons: { createTestSlot }, allowsTestData: false });
+    const findCurrentSeason = jest.fn();
+    const { service } = buildService({ sportLeagues: { findCurrentSeason }, seasons: { createTestSlot }, allowsTestData: false });
     await expect(service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED', statusCode: 403 });
-    expect(findById).not.toHaveBeenCalled();
+    expect(findCurrentSeason).not.toHaveBeenCalled();
     expect(createTestSlot).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown league with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
-    const { service } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(null) } });
+    const { service } = buildService({ sportLeagues: leagueHeld() });
     await expect(service.createTestSlot('sl-none', input)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
   it('refuses a league with no current Season with 422 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
-    const { service } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ currentSeasonId: null })) } });
+    const { service } = buildService({ sportLeagues: leagueHeld(sportLeague({ currentSeasonId: null })) });
     await expect(service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_HAS_NO_SEASON', statusCode: 422 });
   });
 

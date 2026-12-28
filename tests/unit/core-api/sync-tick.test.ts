@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { BoxScoreGameView, EventSyncedLeague, LiveEventView, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, StartPrecision, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, type FieldWindowSlot, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, StartPrecision, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, type FieldWindowSlot, type SportLeagueSyncProviders, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -41,7 +41,7 @@ const SCHEDULE = {
 };
 
 /** A synced league as the tick reads it, with its provider league's pace (#3384). */
-function league(overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {}, pace: Partial<ProviderLeaguePace> = {}): EventSyncedLeague {
+function league(overrides: Partial<SportLeagueSyncProviders> & { eventsMapping?: SportLeagueProviderMapping } = {}, pace: Partial<ProviderLeaguePace> = {}): EventSyncedLeague {
   return buildEventSyncedLeague({
     id: randomUUID(),
     isActive: true,
@@ -56,7 +56,7 @@ function askedOf(input: { leagues: readonly SyncedLeagueRef[] }, ids: readonly s
 }
 
 /** A league's sync rows naming `mapping` for every kind but `missing`, as the migration leaves a league whose provider did not offer that kind (#3288). */
-function syncRowsExcept(mapping: SportLeagueProviderMapping, missing: ProviderSyncKind): SportLeague['syncProviders'] {
+function syncRowsExcept(mapping: SportLeagueProviderMapping, missing: ProviderSyncKind): SportLeagueSyncProviders['syncProviders'] {
   return Object.values(ProviderSyncKind).filter((syncKind) => syncKind !== missing).map((syncKind) => ({ syncKind, mapping }));
 }
 
