@@ -1047,8 +1047,8 @@ export interface SportEventRepository {
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /**
    * What is still to start on one event is judged from (#3278, `hasSlotLeftToStart`): its sport
-   * league's time zone, a day-only start's day is read in (#3097), and each Season slot it covers
-   * with its status and posted start. Null for an unknown event. One read.
+   * league's time zone, a day-only start's day is read in (#3097), the provider each kind of its facts
+   * is synced from (#3706), and each Season slot it covers with its status and posted start. Null for an unknown event. One read.
    */
   findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null>;
   /**

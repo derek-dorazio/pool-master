@@ -631,7 +631,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // An event read with its slots carries its own row.
     const wider = [`${ReadMemoKey.sportEventPlay}${id}`, `${ReadMemoKey.sportEventMatchFormats}${id}`];
     const read = () => memoizedRead(this.prisma, `${ReadMemoKey.sportEventRow}${id}`, () => this.prisma.sportEvent.findUnique({ where: { id }, select: SPORT_EVENT_ROW_SELECT }));
-    return fromWiderRead<SportEventWithMatchFormats | null, SportEventRow | null>(this.prisma, wider, read);
+    return fromWiderRead<SportEventRow | null>(this.prisma, wider, read);
   }
 
   async findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]> {
@@ -640,7 +640,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findScoringFamily(id: string): Promise<SportEventScoringFamily | null> {
-    return fromWiderRead<SportEventPlay | null, SportEventScoringFamily | null>(this.prisma, [`${ReadMemoKey.sportEventPlay}${id}`], () => memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${id}`, async () => {
+    return fromWiderRead<SportEventScoringFamily | null>(this.prisma, [`${ReadMemoKey.sportEventPlay}${id}`], () => memoizedRead(this.prisma, `${ReadMemoKey.sportEventScoringFamily}${id}`, async () => {
       const row = await this.prisma.sportEvent.findUnique({
         relationLoadStrategy: 'join',
         where: { id },
@@ -652,7 +652,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
 
   async findWithMatchFormats(id: string): Promise<SportEventWithMatchFormats | null> {
     const read = async () => (await this.findAllWithMatchFormats([id])).at(0) ?? null;
-    return fromWiderRead<SportEventPlay | null, SportEventWithMatchFormats | null>(this.prisma, [`${ReadMemoKey.sportEventPlay}${id}`], read);
+    return fromWiderRead<SportEventWithMatchFormats | null>(this.prisma, [`${ReadMemoKey.sportEventPlay}${id}`], read);
   }
 
   async findAllWithMatchFormats(ids: readonly string[]): Promise<SportEventWithMatchFormats[]> {

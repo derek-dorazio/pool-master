@@ -118,16 +118,16 @@ export function memoizedRead<T>(
 
 /**
  * A read answered from a wider one of the same row the request already holds, else by `load`:
- * `widerKeys` name reads whose answer has every field this one's does (`Wider extends T`), so
+ * `widerKeys` name reads whose answer has every field this one's does (the caller names only such reads), so
  * asking a second, narrower question of a row already read costs no statement.
  */
-export function fromWiderRead<Wider extends T, T>(
+export function fromWiderRead<T>(
   client: RepositoryClient | RepositoryTransactionClient,
   widerKeys: readonly string[],
   load: () => Promise<T>,
 ): Promise<T> {
   const memo = isRootClient(client) ? scope.getStore() : undefined;
-  return (memo?.held(widerKeys) as Promise<Wider> | undefined) ?? load();
+  return (memo?.held(widerKeys) as Promise<T> | undefined) ?? load();
 }
 
 /**

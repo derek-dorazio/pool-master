@@ -1128,6 +1128,7 @@ describeRepositoryContract<PlayWorld>(
         const [eventSlot] = (await w.events.findSlots([event])).get(event) ?? [];
         expect(await w.events.findSlotStartTiming(event)).toEqual({
           timeZone: 'UTC',
+          kindSyncProviders: [],
           slots: [{ status: eventSlot.status, startsAt: at(7), startsAtPrecision: eventSlot.startsAtPrecision, isTestData: false }],
         });
         expect(await w.events.findSlotStartTiming(randomUUID())).toBeNull();
