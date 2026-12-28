@@ -133,7 +133,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
 
-    await expect(viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ slotStatuses: 0, eventStatus: 0, competitions: 0 });
+    await expect(viaJobHandler(() => integrationEventDerivations().afterWrite([event.id], []))).resolves.toMatchObject({ slotStatuses: 0, eventStatus: 0 });
   });
 
   it('completes the slot once every game is decided, then completes the event, and a refresh with nothing moved writes nothing', async () => {
@@ -388,7 +388,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const small = await derive(2);
     const large = await derive(20);
 
-    expect(small.result).toMatchObject({ slotStatuses: 1, eventStatus: 1, competitions: 1 });
+    expect(small.result).toMatchObject({ slotStatuses: 1, eventStatus: 1 });
     expect(large.result).toEqual(small.result);
     expect(large.counts).toEqual(small.counts);
   });

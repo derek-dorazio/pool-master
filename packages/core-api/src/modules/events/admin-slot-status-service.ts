@@ -208,7 +208,7 @@ export class AdminSlotStatusService {
     }
     const consequence = onlyOne(await this.unplayedConsequencesOf(slot, [target]), 'slot status consequence');
     followUps.queued();
-    // No event plays the slot, so its competition moves here, not by an event's derivation (#3111).
+    // No event plays the slot, so its competition's refresh is asked for here, not by an event's derivation (#3111).
     await this.deps.competitions.refreshCompetition(slot.seasonCompetitionId);
     this.deps.logger?.info(
       { action: 'events.slotStatus.setUnplayedByAdmin', userId: actorUserId, data: { seasonSlotId, from: slot.status, to: toStatus } },

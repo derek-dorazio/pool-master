@@ -403,7 +403,9 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
 - **Season slot → Season competition → Season phase** is
   `SeasonCompetitionStatusService.refreshOfEvents` (#2158), the one writer of both: a competition
   takes `seasonCompetitionStatusOf` over its real Season slots (a test slot never moves it), and
-  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. Both
+  its phase follows at once with `seasonPhaseStatusOf` over its competitions that have one. A
+  derivation only asks for it: the unit of work runs it once, as its closing step (§5 *What shares
+  a transaction*, #4068), so a unit that moved slots reads both as they stood before it. Both
   move either way, as their slots do. A COMPLETED competition's champion is its FINAL slot's
   winner as the feed states it (`seasonChampionOf`); a derivation refreshes the competitions whose
   FINAL the event plays, so a corrected final moves the champion (`CHAMPION_CHANGED`), and a FINAL
@@ -1153,6 +1155,18 @@ when it answers and roll back together when it throws, so no failure leaves half
   and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept
   records stay, by their own promise). With no unit open it throws: a write route or job always
   has one.
+- **The unit's one closing step refreshes Season competition and phase status** (#4068). Those rows
+  are the last locks, so a refresh run where a derivation ends would refuse every lock of the steps
+  after it. What moves a slot reports its competition (`refreshStatusesAtClose`), and the unit runs
+  one refresh over every report once its work returns, inside the transaction and before the
+  commit: each competition once, in id order, then the phases that move. Its writes commit with the
+  unit's and its failure rolls them back. A step undone by a savepoint takes its reports with it.
+  Until the unit closes, a competition's and a phase's status read as they stood before it, and
+  there is no way to refresh early: code that needs the new status does its work in the closing
+  refresh. The step is for the work that takes the unit's final locks and nothing else. It is not a
+  place for follow-up work before a commit (§4 *Follow-up work is a domain event handler*), and a
+  second use of it goes to an architecture review first (`workflow-rules.md` §2 *Architecture review
+  before a cross-cutting change*).
 - **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
   an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
@@ -1197,8 +1211,8 @@ when it answers and roll back together when it throws, so no failure leaves half
   competitions' rows (`RowLocks.seasonCompetitions`, id order, `FOR NO KEY UPDATE`) before it reads
   their slots, and the phases of the competitions that moved (`RowLocks.seasonPhases`) before it
   reads their competitions, so two units finishing slots of one competition, or competitions of
-  one phase, take turns and the second reads the first's move. The status refresh is the last step
-  of its unit that locks, and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
+  one phase, take turns and the second reads the first's move. The unit of work runs that refresh as
+  its closing step (above), and `RowLocks` refuses any other lock after these. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
   delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
   the league membership writers (#3503), so a unit that seats an owner or ends a membership takes
