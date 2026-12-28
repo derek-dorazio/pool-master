@@ -12,13 +12,15 @@ import { inParts } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, calendarWeek, gameOverdueExpectedEnd, JobTrigger, OVERDUE_AFTER_MS, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, calendarWeek, ProviderEventIdKind, SeasonSlotStatus, gameOverdueExpectedEnd, JobTrigger, OVERDUE_AFTER_MS, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
+import { regularSeasonPlays } from '../../../packages/core-api/src/modules/events/rating-window-weeks';
+import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRegularSeasonGame, ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { OPENER_2026, OPENER_2027, TIME_ZONE, weeklyLeague } from '../../support/weekly-league';
 import { asJobUnit,
@@ -82,8 +84,17 @@ function gamesOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
   ];
 }
 
-/** The league's events sync over a provider listing `games` in any week asked for, with `named` the slot a rating window names. */
-function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
+/** A Season's slate as its feed lists it: `games` of its regular season, under the provider's id for the Season. */
+function slateOf(providerSeasonId: string, games: readonly ProviderRegularSeasonGame[]): ProviderEventDetailSummary & { externalId: string } {
+  const [first] = games;
+  return { externalId: providerSeasonId, idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null, location: null, startDate: first.startsAt, end: null, providerSlots: regularSeasonPlays(games) };
+}
+
+/**
+ * The league's events sync over a provider listing `games` in any week asked for, with `named` the
+ * slot a rating window names, and each Season's slate by the provider's id for it (none unless given).
+ */
+function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], slates: Readonly<Record<string, readonly ProviderRegularSeasonGame[]>> = {}) {
   const prisma = getAppPrisma();
   const asked: Array<[string, ProviderDateSpan]> = [];
   const seasonsRead: string[] = [];
@@ -94,7 +105,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule: {
-      listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return []; },
+      listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return providerSeasonId in slates ? [slateOf(providerSeasonId, slates[providerSeasonId])] : []; },
       listLeagueTeams: async () => [],
       listRegularSeasonGames: async (_sportLeagueId, providerSeasonId, span) => { asked.push([providerSeasonId, span]); return games; },
       listTimedStarts: async () => [],
@@ -269,6 +280,23 @@ describe('the events sync\'s rating-window events', () => {
     const named = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current);
     expect(named.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
     expect(named.map((each) => each.seasonSlotId)).toContain(weeks[2026].get(25));
+  });
+
+  it('cancels an ended week of the current Season the feed lists no game in and dates a later week from the same slate, in one sync, whatever day it runs (#4065)', async () => {
+    const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 7 });
+    // Week 3 has ended with no game; the slate the same sync reads lists week 5's games, still to come.
+    const [empty, coming] = [calendarWeek(OPENER_2027, TIME_ZONE, 3), calendarWeek(OPENER_2027, TIME_ZONE, 5)];
+    const emptySlotId = weeks[2027].get(3) ?? '';
+    const games = gamesOf(coming);
+    const { sync } = buildSync({ seasonSlotId: emptySlotId, sportLeagueSeasonId: current, week: empty, event: null }, [], { 2026: games });
+
+    await runSync(sync, league.id);
+
+    const stored = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [emptySlotId, weeks[2027].get(5) ?? ''] } }, select: { id: true, status: true, startsAt: true } });
+    expect(new Map(stored.map((slot) => [slot.id, { status: slot.status, startsAt: slot.startsAt }]))).toEqual(new Map([
+      [emptySlotId, { status: SeasonSlotStatus.CANCELLED, startsAt: null }],
+      [weeks[2027].get(5), { status: SeasonSlotStatus.SCHEDULED, startsAt: games[0].startsAt }],
+    ]));
   });
 
   it('gives a made week event its slot\'s week in its feed scope, which reads it by no place, and a rating window names its slot with the event, which has no Game yet', async () => {
