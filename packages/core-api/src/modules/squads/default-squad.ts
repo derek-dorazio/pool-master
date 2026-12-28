@@ -1,7 +1,7 @@
 import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/shared/db';
 import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
-import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
+import { isActiveSquadMembership, TeamIconKey } from '@poolmaster/shared/domain';
 import { createUnderDefaultSquadName, namingSquad } from './squad-name';
 import { seatOwner } from './owner-membership';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -40,7 +40,7 @@ export async function ensureDefaultSquadForLeagueMember(
     input.userId,
   );
 
-  if (existingMembership?.status === SquadMembershipStatus.ACTIVE) {
+  if (isActiveSquadMembership(existingMembership)) {
     const existingSquad = await input.squadRepo.findById(existingMembership.squadId);
     if (!existingSquad) {
       input.logger?.error({

@@ -5,7 +5,7 @@
  * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
  * function rather than comparing the role itself.
  */
-import { isActiveLeague, LeagueMembershipStatus, LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
+import { isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
 
 /** Whether the viewer manages the league: a root admin, or holds an active commissioner membership in it. */
 export function managesLeague(
@@ -23,7 +23,7 @@ export function managesLeague(
 export function isActiveCommissioner(
   membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
 ): boolean {
-  return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
+  return isActiveMembership(membership) && membership.role === LeagueRole.COMMISSIONER;
 }
 
 /**
@@ -36,7 +36,7 @@ export function isActiveCommissioner(
 export function leagueRoleChanges(
   membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
 ): { canPromote: boolean; canDemote: boolean } {
-  const active = membership?.status === LeagueMembershipStatus.ACTIVE;
+  const active = isActiveMembership(membership);
   return {
     canPromote: active && membership.role === LeagueRole.MEMBER,
     canDemote: active && membership.role === LeagueRole.COMMISSIONER,
