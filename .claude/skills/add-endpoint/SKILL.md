@@ -25,7 +25,7 @@ Settle this before the DTO, because it decides the name, the schema and what the
   Detail.
 
 Then list what the list's read loads beyond the row and its 1:1 names. Each child join needs its
-reason in the ticket. A count, a grandchild or a second branch needs the owner's decision in the
+reason in the ticket. A total, a grandchild or a second branch needs the owner's decision in the
 ticket; if it is not there, stop and ask, and build the click meanwhile. The count of a list is
 not one to ask for: the page that lists the rows prints it, and no route returns it
 (`rules/architecture-rules.md` §5 *Every data call says what it is for*).

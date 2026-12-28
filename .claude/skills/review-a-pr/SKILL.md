@@ -82,8 +82,8 @@ callee with no stated purpose is a "No" in the third column.
 
 ### The lists table
 
-When the diff adds or changes a list route, a list schema, a list's read or a list page, the review
-also carries this table, one row per list (`rules/review-triggers.md` §11 *Reviewing data access*,
+When the diff adds or changes a list route, a list schema, a list's read, a list page or a screen's
+answer that carries rows, the review also carries this table, one row per list (`rules/review-triggers.md` §11 *Reviewing data access*,
 item 10). Open the query; the schema shows only what was declared.
 
 | List | Row type | Child joins, each with its reason | Aggregates, grandchildren and second branches, each with its decision | Detail read only on open? |

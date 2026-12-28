@@ -117,7 +117,8 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   the API's order. A user choosing a view of the rows is not the screen deciding for them.
 - **Still allowed:** user-driven view state (which tab is open, which row is expanded, the
   search text typed into a `DataGrid`); printing how many rows a list on the page has, its length
-  as the API sent it (`architecture-rules.md` §5 *Every data call says what it is for*); formatting a value for display (dates, numbers, money, display strings
+  as the API sent it, and on a manage list's view tab how many of those same rows the view holds
+  (`architecture-rules.md` §5 *Every data call says what it is for*); formatting a value for display (dates, numbers, money, display strings
   through the shared formatters and the display-strings module) and pure layout (which
   columns show at a width, splitting a list the API sent into rows of a fixed size). Ordering
   an enum marked `alphabeticalOrder` by its display strings in the reader's language
@@ -126,7 +127,7 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 - **Not allowed, for example:** re-sorting a list by date, position or name; finding a
   team's next game or the round it went out in by scanning a bracket; working out a plan
   change's effects, whether a contest is full, or which years have a championship from
-  several lists; counting the rows that meet a condition; filtering a list by status before
+  several lists; counting rows to state a fact (how many are overdue, whether a contest is full); filtering a list by status before
   showing it; sending the API a list of statuses so the browser chooses the question.
 - **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
   contests can reach thousands of rows in a large league, so a commissioner screen listing

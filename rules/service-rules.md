@@ -323,7 +323,7 @@ each a labelled sentence:
 | `Returns:` | every route | A list: "`FooSummaryDto` rows: (what a row holds, in words). No (the child data it leaves out)." A detail: what it adds to the Summary. Any other: what the answer holds |
 | `Detail:` | lists | The operation that returns one row's detail, or "none: a foo has one shape" |
 | `Don't use for:` | every route with a near neighbour | Each wrong use, with the operation to use instead. A list with a Detail always says "one foo's (child data). Use `getFoo`." and the Detail always says "a list page. Use `listFoos`." |
-| `Loads:` | a list that loads more than the row and 1:1 names | Each child join with its reason; each approved exception with "approved (date)" and its entry in the decisions log |
+| `Loads:` | a list that loads more than the row and 1:1 names; a screen's answer whose rows do, or that carries a further list | Each child join and each further list with its reason; each approved exception with "approved (date)" and its entry in the decisions log |
 
 Then what a description already says: order and filters, and access. For example:
 

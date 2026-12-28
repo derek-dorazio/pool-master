@@ -366,7 +366,8 @@ administration area (root admin included), reusing the same shared components.
    need: they join by invite link) is not shown. Every page opens with the same
    `PageHeader`: an optional breadcrumb line, the title straight on the page with no card, an optional icon, one short fact line, and at most
    two small actions or the page's search at the right. Its status slot holds one
-   compact chip (a contest's Live or Final, "12 entries", "3 members") at the far
+   compact chip (a contest's Live or Final; a count only on the page that lists
+   those rows, §15 item 8) at the far
    right of the header's first line, beside the breadcrumb or at the end of the
    title row, and stays on that line on a phone, so it adds no height. No sentence says what
    the page is; a helper line stays only when it states a rule the reader needs.

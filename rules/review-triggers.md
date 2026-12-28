@@ -666,11 +666,17 @@ see:
    read from its own record*). So is a function that answers for an open and a closed year
    through a parameter.
 10. **A list that carries more than its rows.** For every list route, list schema or list read the
-    diff adds or changes, and every list page (`rules/architecture-rules.md` §2 *A list answers
-    summaries; an id answers the detail*). Each "no" blocks the merge:
+    diff adds or changes, every list page, and every screen's answer that carries rows
+    (`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). Each
+    "no" blocks the merge. On a list that waits in the *In transition* table
+    (`rules/architecture-principles.md` §5), it blocks what the diff adds, not the shape the list
+    already had:
     - **Does the list answer Summary rows** (or a one-shape entity's), one list to the envelope,
       with no optional field, no undeclared child list and no parameter that changes the shape?
       Does the Detail extend the Summary, and its mapper call the Summary's?
+    - **In a screen's answer, is each further list allowed?** On a screen that lists rows it needs
+      the owner's decision. On a screen about one thing it needs a written reason and a bound
+      other than league or season size; without one it is its own route.
     - **Does each child join have its written reason**, on the schema and on the port method, and
       does the reason hold: would the list be unusable without it, or would a click do?
     - **Does each aggregate, grandchild or second branch have the owner's decision?** Open the
