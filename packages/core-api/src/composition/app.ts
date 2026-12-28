@@ -506,7 +506,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     championship: championshipService,
     cups: cupService,
     closedYears: ports.closedYears,
-    contests: adapters.contests,
     now: now,
     logger: app.log,
   });

@@ -5,11 +5,11 @@ import {
   getSquadHistory,
   getSquadRecurringContests,
   getSquadYear,
-  listContestResults,
   listCups,
   listLeagueSquads,
   listPerpetualTrophies,
   listRecords,
+  listYearContests,
   updateLeagueCupSettings,
   updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
@@ -82,7 +82,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: outcome(await getSquadRecurringContests({ throwOnError: false, client: as, path: { id: league.id, squadId } })),
       summary: outcome(await getHistorySummary({ throwOnError: false, client: as, path })),
       records: outcome(await listRecords({ throwOnError: false, client: as, path })),
-      contestResults: outcome(await listContestResults({ throwOnError: false, client: as, path, query: { year: YEAR } })),
+      contestResults: outcome(await listYearContests({ throwOnError: false, client: as, path, query: { year: YEAR } })),
     });
 
     // --- Free: only contest results ----------------------------------------------------------
