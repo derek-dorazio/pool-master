@@ -29,7 +29,7 @@ import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, weeklySeasonTeamPi
 import type { LeaderboardResultsReads } from '../events/game-results-reader';
 
 export interface PickEmStandingsReadDeps {
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findInSeasonSlots'>;
   /** The games of the one week being ranked, with their results. */
   gameResults: Pick<LeaderboardResultsReads, 'slotResults'>;
