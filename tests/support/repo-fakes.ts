@@ -595,8 +595,6 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findByLeagues: many(),
     findCurrentByLeague: many(),
     findRunningShapesByLeague: many(),
-    findFinishedByLeague: many(),
-    findFinishedYearsByLeague: many(),
     findOpenByLeague: many(),
     findSportLeagueIdsByYear: many(),
     findSportLeagueIdsOfEveryYear: jest.fn().mockResolvedValue(new Map()),

@@ -3,7 +3,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
 import { contestCountsInCup, ContestStatus, ContestType, soleItem, trophyKeyOf, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf, type TrophyContestParts } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
@@ -127,6 +127,37 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
 
   async findFinalContestsOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]> {
     return this.findCompletedContests({ leagueId, championshipYear });
+  }
+
+  async findFinishedContestsOfYear(leagueId: string, championshipYear: number): Promise<FinishedContest[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: { leagueId, championshipYear, status: ContestStatus.COMPLETED },
+      select: {
+        id: true,
+        name: true,
+        contestType: true,
+        endsAt: true,
+        settledAt: true,
+        sportLeagueSeason: { select: { sportLeague: { select: { name: true } } } },
+        _count: { select: { entries: true } },
+        // Every finish of a contest carries how many entries it ranked, and one anybody placed in has a 1st place.
+        squadFinishes: { where: { place: 1 }, select: { rankedEntryCount: true } },
+      },
+    });
+    return rows.map((row) => {
+      const completedAt = row.endsAt ?? row.settledAt;
+      if (completedAt === null) throw new Error(`Contest ${row.id} is completed but has no end or settled time.`);
+      return {
+        id: row.id,
+        contestId: row.id,
+        name: row.name,
+        contestType: row.contestType,
+        sportLeagueName: row.sportLeagueSeason.sportLeague.name,
+        completedAt,
+        entryCount: row._count.entries,
+        rankedEntryCount: row.squadFinishes.at(0)?.rankedEntryCount ?? 0,
+      };
+    });
   }
 
   async findFinalContestsPlacedIn(leagueId: string, championshipYear: number, squadId: string, place: number | null): Promise<FinalContest[]> {

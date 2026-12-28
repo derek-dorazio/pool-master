@@ -6,7 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   ChampionshipResponseSchema,
-  ContestResultListResponseSchema,
+  ContestFinishedYearsResponseSchema, ContestResultListResponseSchema,
+  FinishedContestListResponseSchema,
   CupListResponseSchema,
   CupSquadPointsResponseSchema,
   HistorySummaryResponseSchema,
@@ -94,14 +95,16 @@ function finishesOf(leagueId: string, contestId: string, placed: readonly string
   return placed.map((squadId, index) => ({ leagueId, championshipYear: YEAR, squadId, contestId, place: index + 1, tiedCount: 1, rankedEntryCount: placed.length }));
 }
 
-/** Every page that shows the year: the championship and its contest lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, latest contests, history and recurring contests. */
+/** Every page that shows the year: the championship, the years its contest lists offer and the lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, latest contests, history and recurring contests. */
 async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnType<typeof playedYear>>) {
   const read = (path: string) => get(`/api/v1/leagues/${league.id}/${path}`, commissioner);
   return {
     championship: okBody(await read(`championship/${String(YEAR)}`), ChampionshipResponseSchema).championship,
     cups: okBody(await read(`cups/?championshipYear=${String(YEAR)}`), CupListResponseSchema).cups,
     cupPoints: okBody(await read(`cups/${cup.id}/squads/${squadIds.ann}`), CupSquadPointsResponseSchema).squadPoints,
+    contestYears: okBody(await read('history/contest-years'), ContestFinishedYearsResponseSchema).years,
     yearContests: okBody(await read(`history/contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
+    finishedContests: okBody(await read(`history/finished-contests?year=${String(YEAR)}`), FinishedContestListResponseSchema).contests,
     countedContests: okBody(await read(`history/squads/${squadIds.bo}/counted-contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
     enteredContests: okBody(await read(`history/squads/${squadIds.cy}/entered-contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
     latestContests: okBody(await read(`history/squads/${squadIds.ann}/latest-contests`), SquadLatestContestsResponseSchema),
@@ -136,7 +139,7 @@ describe('the pages of a year that is over (#3971)', () => {
       cupContests: pages.cups.flatMap((cup) => cup.contests.map((row) => [row.contestId, row.name, row.count, row.winners.map((winner) => winner.squadName)])),
       cupPoints: pages.cupPoints.contests.map((row) => [row.contestId, row.name, row.displayPlace, row.points]),
       medals: pages.squadHistory.medals,
-      lists: [pages.yearContests, pages.countedContests, pages.enteredContests, pages.latestContests.contests].map((rows) => rows.map(({ id: _id, ...row }) => row)),
+      lists: [pages.yearContests, pages.finishedContests, pages.countedContests, pages.enteredContests, pages.latestContests.contests].map((rows) => rows.map(({ id: _id, ...row }) => row)),
       // Championships are counted once a year is over, so that record is new with the close.
       records: pages.records.filter((record) => record.type !== RecordType.MOST_CHAMPIONSHIPS),
       trophies: pages.trophies,
@@ -149,8 +152,8 @@ describe('the pages of a year that is over (#3971)', () => {
     expect(placesOf(after)).toEqual(placesOf(before));
     // Two contests: a 1st and a 2nd for each of the first two teams, a 3rd for the last.
     expect(after.championship.standings.map((row) => [row.displayPosition, row.points])).toEqual([['T1', 1800], ['T1', 1800], ['3', 650]]);
-    // Both contests on the year's list, both the second team counted in, the one the last team entered, and the first team's newest.
-    expect([after.yearContests, after.countedContests, after.enteredContests, after.latestContests.contests].map((rows) => rows.map((row) => row.name))).toEqual([['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Masters pool'], ['Open pool', 'Masters pool']]);
+    // Both contests on the year's two lists, both the second team counted in, the one the last team entered, and the first team's newest.
+    expect([after.yearContests, after.finishedContests, after.countedContests, after.enteredContests, after.latestContests.contests].map((rows) => rows.map((row) => row.name))).toEqual([['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Masters pool'], ['Open pool', 'Masters pool']]);
     expect(after.trophies.map((trophy) => trophy.plates.map((plate) => plate.winners.length))).toEqual([[1], [1]]);
     expect(after.recurring.flatMap((sportLeague) => sportLeague.recurringContests)).toHaveLength(2);
     expect(after.records.length).toBeGreaterThan(0);
@@ -174,20 +177,21 @@ describe('the pages of a year that is over (#3971)', () => {
     expect(await pagesOf(year)).toEqual(saved);
   });
 
-  it('keep a contest that is gone by its saved name, with no contest to link to, and every place and point it gave', async () => {
+  it('keep the year\'s contests by their saved names once every one is gone, the year still offered, with no contest to link to, and every place and point they gave', async () => {
     const prisma = getPrisma();
     const year = await playedYear();
     await endTheYear(year);
     const saved = await pagesOf(year);
-    const { masters } = year;
+    const gone = [year.masters.id, year.open.id];
+    expect(saved.contestYears).toEqual([YEAR]);
 
-    await prisma.contestSquadFinish.deleteMany({ where: { contestId: masters.id } });
-    await prisma.contestConfiguration.deleteMany({ where: { contestId: masters.id } });
-    await prisma.contestEntry.deleteMany({ where: { contestId: masters.id } });
-    await prisma.contest.delete({ where: { id: masters.id } });
+    await prisma.contestSquadFinish.deleteMany({ where: { contestId: { in: gone } } });
+    await prisma.contestConfiguration.deleteMany({ where: { contestId: { in: gone } } });
+    await prisma.contestEntry.deleteMany({ where: { contestId: { in: gone } } });
+    await prisma.contest.deleteMany({ where: { id: { in: gone } } });
 
-    // Every page is as it was but for the links to the contest.
-    const unlinked: unknown = JSON.parse(JSON.stringify(saved).replaceAll(`"contestId":"${masters.id}"`, '"contestId":null'));
+    // Every page is as it was but for the links to the contests.
+    const unlinked: unknown = JSON.parse(gone.reduce((pages, id) => pages.replaceAll(`"contestId":"${id}"`, '"contestId":null'), JSON.stringify(saved)));
     expect(unlinked).not.toEqual(saved);
     expect(await pagesOf(year)).toEqual(unlinked);
     expect(saved.cups.flatMap((cup) => cup.contests.map((row) => [row.name, row.count]))).toEqual([['Masters pool', CupContestCount.COUNTED], ['Open pool', CupContestCount.COUNTED]]);

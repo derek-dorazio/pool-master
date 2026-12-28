@@ -2,7 +2,7 @@
  * A league's championship calendar (#2021): which year the league is in now, read from its contests
  * and Seasons and never from the clock, and what still holds each open year open.
  */
-import { ContestStatus, LeaguePhase, SlotKind, championshipCalendar, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePhase, SlotKind, championshipCalendar, currentChampionshipYear, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 
 const slot = (overrides: Partial<UnfinishedYearSlot>): UnfinishedYearSlot => ({
   id: 'slot-week-18',
@@ -29,6 +29,17 @@ const superBowl = slot({
   weekNumber: null,
   name: 'Super Bowl',
   startsAt: new Date('2026-02-08T23:30:00.000Z'),
+});
+
+describe('current championship year', () => {
+  const none = { openContestYears: [], liveContestYears: [], closedYears: [], currentSeasonYears: [] };
+
+  it('is the earliest open year with a live contest, else the earliest open one, else the earliest current Season year not closed, else none', () => {
+    expect(currentChampionshipYear({ ...none, openContestYears: [2024, 2025, 2026], liveContestYears: [2026, 2025] })).toBe(2025);
+    expect(currentChampionshipYear({ ...none, openContestYears: [2027, 2026], currentSeasonYears: [2025] })).toBe(2026);
+    expect(currentChampionshipYear({ ...none, closedYears: [2025], currentSeasonYears: [2027, 2025, 2026] })).toBe(2026);
+    expect(currentChampionshipYear(none)).toBeNull();
+  });
 });
 
 describe('championship calendar', () => {

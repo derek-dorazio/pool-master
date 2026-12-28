@@ -383,25 +383,6 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(toRunningShape);
   }
 
-  async findFinishedByLeague(leagueId: string, championshipYear: number): Promise<ContestWithSport[]> {
-    const rows = await this.prisma.contest.findMany({
-      where: { leagueId, status: ContestStatus.COMPLETED, championshipYear },
-      orderBy: [{ endsAt: 'desc' }, { id: 'asc' }],
-      select: CONTEST_WITH_SPORT_SELECT,
-    });
-    return rows.map(toContestWithSport);
-  }
-
-  async findFinishedYearsByLeague(leagueId: string): Promise<number[]> {
-    const rows = await this.prisma.contest.findMany({
-      where: { leagueId, status: ContestStatus.COMPLETED },
-      select: { championshipYear: true },
-      distinct: ['championshipYear'],
-      orderBy: { championshipYear: 'desc' },
-    });
-    return rows.map((row) => row.championshipYear);
-  }
-
   async findOpenByLeague(leagueId: string): Promise<Array<Pick<Contest, 'id' | 'name'>>> {
     return this.prisma.contest.findMany({
       where: { leagueId, status: ContestStatus.OPEN },

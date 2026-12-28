@@ -765,25 +765,6 @@ describe('ContestService', () => {
 
       expect(result).toHaveLength(2);
       expect(contestRepo.findCurrentByLeague).toHaveBeenCalledWith('league-1', now);
-      expect(contestRepo.findFinishedByLeague).not.toHaveBeenCalled();
-    });
-
-    it('lists the contests of a championship year when asked for its finished ones, however late they went final (#1161, #2021)', async () => {
-      const finished = buildContest({ id: 'finished', status: ContestStatus.COMPLETED });
-      const contestRepo = createMockContestRepo({
-        findFinishedByLeague: jest.fn().mockResolvedValue([finished]),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-
-      const result = await service.listByLeague('league-1', { userId: 'user-1', isRootAdmin: false }, 2025);
-
-      expect(result).toEqual([finished]);
-      expect(contestRepo.findFinishedByLeague).toHaveBeenCalledWith('league-1', 2025);
-      expect(contestRepo.findCurrentByLeague).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -2936,12 +2917,6 @@ describe('ContestService list reads', () => {
   const FUTURE_EVENT = { ...STARTED_EVENT, id: 'event-later', status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
   const eventsRepo = (events: readonly SportEvent[]) => fakeSportEventRepo({
     findByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => events.filter((event) => ids.includes(event.id))),
-  });
-
-  it('lists the championship years the league\'s contests went final in, as the repository answers them', async () => {
-    const service = buildService({ contests: createMockContestRepo({ findFinishedYearsByLeague: jest.fn().mockResolvedValue([2026, 2025]) }) });
-
-    await expect(service.listFinishedYears('league-1')).resolves.toEqual([2026, 2025]);
   });
 
   it('lists an open contest no one has entered with an entry count of 0', async () => {

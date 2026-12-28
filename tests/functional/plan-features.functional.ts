@@ -10,6 +10,7 @@ import {
   listPerpetualTrophies,
   listRecords,
   listYearContests,
+  listYearFinishedContests,
   updateLeagueCupSettings,
   updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
@@ -82,6 +83,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: outcome(await getSquadRecurringContests({ throwOnError: false, client: as, path: { id: league.id, squadId } })),
       summary: outcome(await getHistorySummary({ throwOnError: false, client: as, path })),
       records: outcome(await listRecords({ throwOnError: false, client: as, path })),
+      finishedContests: outcome(await listYearFinishedContests({ throwOnError: false, client: as, path, query: { year: YEAR } })),
       contestResults: outcome(await listYearContests({ throwOnError: false, client: as, path, query: { year: YEAR } })),
     });
 
@@ -98,6 +100,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: locked(PlanFeature.TROPHY_SHELF),
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
       records: locked(PlanFeature.RECORD_BOOK),
+      finishedContests: { status: 200 },
       contestResults: { status: 200 },
     });
     expect(outcome(await cupSettings(true))).toEqual(locked(PlanFeature.CUP_SETTINGS));
@@ -125,6 +128,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: { status: 200 },
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
       records: locked(PlanFeature.RECORD_BOOK),
+      finishedContests: { status: 200 },
       contestResults: { status: 200 },
     });
     // Championship settings save, but the Hall of Lame switch belongs to the record book.

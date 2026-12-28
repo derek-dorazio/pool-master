@@ -9,7 +9,6 @@ import {
   toContestEntryDto,
   toContestEntryListResponse,
   toContestEntryResponse,
-  toContestFinishedYearsResponse,
   toContestLeaderboardResponse,
   toContestLeaderboardReadResponse,
   toContestListResponse,
@@ -502,14 +501,5 @@ describe('contest entry mappers', () => {
     const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2', isOut: false };
     const mine = { contests: [{ contestId: entry.contestId, entries: [{ entry, place }], bestPlace: place }] };
     expect(toMyContestEntriesResponse(mine)).toEqual(mine);
-  });
-
-  it('sends a league\'s finished years as a copy, in the order given', () => {
-    const years = [2026, 2025];
-
-    const dto = toContestFinishedYearsResponse(years);
-
-    expect(dto.years).toEqual([2026, 2025]);
-    expect(dto.years).not.toBe(years);
   });
 });
