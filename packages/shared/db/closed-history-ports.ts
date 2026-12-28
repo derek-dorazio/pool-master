@@ -80,7 +80,7 @@ export interface ClosedYearReader {
   /**
    * One closed year of the championship with every squad's row, or null when the league has not
    * closed that year: the championship page and the year in review.
-   * Don't use for: an open year (`ChampionshipRepository.findByLeagueYear`, ranked on read), or one
+   * Don't use for: an open year (`ContestFinishRepository.findByLeagueYear`, ranked on read), or one
    * squad's page (`findSquadYear`).
    */
   findChampionship(key: LeagueChampionshipYearKey): Promise<ClosedYearChampionship | null>;
@@ -104,13 +104,13 @@ export interface ClosedYearReader {
   /**
    * The places the squad finished in over the contests of the named closed years, counted in the
    * championship or not: the closed part of its all-time medals.
-   * Don't use for: the open years' (`ChampionshipRepository.findOfOpenYears`, which the page has read).
+   * Don't use for: the open years' (`ContestFinishRepository.findOfOpenYears`, which the page has read).
    */
   findSquadPlaces(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<number[]>;
   /**
    * Every final contest of one closed year with its winners, in no order, or null when the league
    * has not closed that year: the Championship page's contest list.
-   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsOfYear`), a list that
+   * Don't use for: an open year (`FinalContestReader.findOfYear`), a list that
    * shows no winners (`findFinishedContests`), or one squad's contests (`findSquadCountedContests`,
    * `findSquadEnteredContests`).
    */
@@ -118,7 +118,7 @@ export interface ClosedYearReader {
   /**
    * Every final contest of one closed year, each named with its entry counts and not who won it, in
    * no order, or null when the league has not closed that year: Manage contests' History (#4066).
-   * Don't use for: an open year (`ChampionshipRepository.findFinishedContestsOfYear`), or a list
+   * Don't use for: an open year (`FinalContestReader.findWithEntryCountsOfYear`), or a list
    * that shows winners or what counted (`findContests`).
    */
   findFinishedContests(key: LeagueChampionshipYearKey): Promise<FinishedContest[] | null>;
@@ -129,14 +129,14 @@ export interface ClosedYearReader {
    * Cases:
    * - every-place: every counted contest the squad placed in
    * - one-place: only those it finished in the place named
-   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsPlacedIn`), or contests
+   * Don't use for: an open year (`FinalContestReader.findPlacedIn`), or contests
    * it only entered (`findSquadEnteredContests`).
    */
   findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null>;
   /**
    * The contests of one closed year the squad entered, placed or not, counted or not, in no order,
    * each with its finish; null when the league has not closed that year: a team's Past contests.
-   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsEntered`), only the newest
+   * Don't use for: an open year (`FinalContestReader.findEntered`), only the newest
    * few (`findSquadLatestContests`), or the finish matrix (`findSquadCountedContests`).
    */
   findSquadEnteredContests(key: LeagueChampionshipYearKey, squadId: string): Promise<ClosedYearSquadContest[] | null>;
@@ -144,7 +144,7 @@ export interface ClosedYearReader {
    * The newest `limit` of the contests of one closed year the squad entered, placed or not, each
    * with its finish, the one settled last first and level ones by name; null when the league has
    * not closed that year: the few of a team's past contests My team shows before All.
-   * Don't use for: an open year (`ChampionshipRepository.findLatestFinalContestsEntered`), or the
+   * Don't use for: an open year (`FinalContestReader.findLatestEntered`), or the
    * year's whole list (`findSquadEnteredContests`).
    */
   findSquadLatestContests(key: LeagueChampionshipYearKey, squadId: string, limit: number): Promise<ClosedYearSquadContest[] | null>;
@@ -153,13 +153,13 @@ export interface ClosedYearReader {
    * each with the squad's finish, or none without a squad: League Home's recent finals just after
    * a year closed.
    * Due: a since-window: League Home's recent finals, the contests that went final in the last few days.
-   * Don't use for: the open years' (`ChampionshipRepository.findFinalContestsSince`), or a year's list (`findContests`).
+   * Don't use for: the open years' (`FinalContestReader.findFinalSince`), or a year's list (`findContests`).
    */
   findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]>;
   /**
    * The league's closed years that hold a final contest, newest first: the closed part of the
    * years a list of finished contests offers.
-   * Don't use for: every closed year (`findYearNumbers`), or the open ones (`ChampionshipRepository.findOpenFinalYears`).
+   * Don't use for: every closed year (`findYearNumbers`), or the open ones (`FinalContestReader.findOpenYears`).
    */
   findYearsWithContests(leagueId: string): Promise<number[]>;
   /**
@@ -167,14 +167,14 @@ export interface ClosedYearReader {
    * and its squads' places, squares aside, in the order they settled: the closed part of what the
    * record book and a squad's recurring contests are worked out from.
    * Don't use for: who won each trophy (`findTrophyRuns`), the open years'
-   * (`ChampionshipRepository.findOpenHistoryContests`), or a year's list (`findContests`).
+   * (`TrophyContests.readHistoryContests`), or a year's list (`findContests`).
    */
   findHistoryContests(leagueId: string, championshipYears: readonly number[]): Promise<HistoryContest[]>;
   /**
    * The final contests of the named closed years that their close keyed to a perpetual trophy, each
    * with who won it, in the order they settled: the closed part of the trophies page and of a
    * team's plates.
-   * Don't use for: the open years' (`ChampionshipRepository.findOpenTrophyRuns`), or the record
+   * Don't use for: the open years' (`TrophyContests.readTrophyRuns`), or the record
    * book, which reads every squad's place (`findHistoryContests`).
    */
   findTrophyRuns(leagueId: string, championshipYears: readonly number[]): Promise<TrophyRun[]>;
@@ -301,7 +301,7 @@ export interface CrownedCupReader {
   findSquadPoints(cup: { leagueId: string; cupId: string }, squadId: string): Promise<CrownedCupSquadPoints | null>;
   /**
    * The championship years the league has a crowned cup in, newest first: what the year picker
-   * offers beside the open cups' years (`CupRepository.findOpenCupYears`).
+   * offers beside the open cups' years (`CupContestReader.findListedYears`).
    */
   findYears(leagueId: string): Promise<number[]>;
   /**

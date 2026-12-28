@@ -47,7 +47,10 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   const finishes = new InMemoryChampionship();
   const closedYears = new InMemoryClosedYears();
   const service = buildChampionshipService({
-    championships: finishes,
+    contestFinishes: finishes,
+    finalContests: finishes.contests,
+    contestYears: finishes.contestYears,
+    cupContests: finishes.cupContests,
     leagues: cups.leagues,
     squads: fakeSquadRepo({ findAllOfLeague: jest.fn().mockResolvedValue(squads) }),
     closedYears,
@@ -190,7 +193,7 @@ describe('ChampionshipService (#863)', () => {
 
   it('scores open years\' contest lists on the profiles the league is on now, even once it has closed a year on others', async () => {
     const { close, cups, finishes } = build();
-    const open = new OpenChampionshipReader({ finishes, pointsProfiles: cups.pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
+    const open = new OpenChampionshipReader({ finishes, finalContests: finishes.contests, contestYears: finishes.contestYears, cupContests: finishes.cupContests, pointsProfiles: cups.pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
     close(2025, { points: FIELD_BEATEN_PROFILE, championship: CUP_CONTESTS_PROFILE });
     cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
 

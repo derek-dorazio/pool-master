@@ -248,6 +248,7 @@ export function closeInMemoryYear(closedYears: InMemoryClosedYears, championship
     cupName: close.cupName ?? 'Pool Cup',
     record: yearCloseRecordOf({
       profiles: close.profiles ?? { points: STANDARD_PROFILE, championship: ALL_CONTESTS_PROFILE },
+      cupName: close.cupName ?? 'Pool Cup',
       cupContestIds: championship.cupContestIds,
       squads: close.squads.map(({ id, name, status }) => ({ id, name, status })),
       contests,

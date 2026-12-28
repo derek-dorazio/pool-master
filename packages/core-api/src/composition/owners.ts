@@ -4,14 +4,23 @@ import type {
   AdminOverrideRepository,
   AdminOverrideSyncEffectWriter,
   BackgroundJobRepository,
+  ChampionshipEventReader,
   ChampionshipProfileRepository,
+  ChampionshipSeasonReader,
+  ChampionshipYearRepository,
   ClosedYearReader,
+  ContestFinishRepository,
+  ContestYearReader,
   CrownedCupReader,
+  CupContestReader,
+  CupRepository,
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
   EventNameReader,
   EventPageRepository,
+  FinalContestReader,
+  LeagueChampionshipYearRepository,
   PlatformLockProfileRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
@@ -31,13 +40,22 @@ import type {
 import { DueRowClaims } from '../adapters/due-row-claims';
 import { PrismaAdminOverrideRepository, PrismaAdminOverrideSyncEffectWriter } from '../adapters/prisma-admin-override-repository';
 import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
+import { PrismaChampionshipEventReader } from '../adapters/prisma-championship-event-reader';
+import { PrismaChampionshipSeasonReader } from '../adapters/prisma-championship-season-reader';
+import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
+import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
+import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
 import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
+import { PrismaCupContestReader } from '../adapters/prisma-cup-contest-reader';
+import { PrismaCupRepository } from '../adapters/prisma-cup-repository';
 import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
 import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
 import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
 import { PrismaEventNameReader } from '../adapters/prisma-event-name-reader';
 import { PrismaEventPageRepository } from '../adapters/prisma-event-page-repository';
+import { PrismaFinalContestReader } from '../adapters/prisma-final-contest-reader';
+import { PrismaLeagueChampionshipYearRepository } from '../adapters/prisma-league-championship-year-repository';
 import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
@@ -73,7 +91,8 @@ export interface EventsOwnerDeps {
  * type shaped for it (the week polls); a reader class is written only where an answer is computed
  * from rows or joins reads. No logic belongs here: one construction per line.
  *
- * So far it holds the week's stored poll and the names of events other owners' rows are about.
+ * So far it holds the week's stored poll, the names of events other owners' rows are about, and
+ * the events on the slots a championship, a cup and a trophy cover (#3998).
  * Every other events table moves here by its own ticket (#3975), each move taking its keys off the
  * flat `Adapters` type.
  */
@@ -81,7 +100,8 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const weekPolls: WeekPollReader = new PrismaWeekPollReader(client);
   const weekPollWriter: WeekPollWriter = new PrismaWeekPollWriter(client, deps.overrideSyncEffects);
   const eventNames: EventNameReader = new PrismaEventNameReader(client);
-  return { weekPolls, weekPollWriter, eventNames };
+  const championshipEvents: ChampionshipEventReader = new PrismaChampionshipEventReader(client);
+  return { weekPolls, weekPollWriter, eventNames, championshipEvents };
 }
 
 /**
@@ -179,21 +199,48 @@ function clientFor<O extends Owner>(client: RepositoryClient): ClientFor<O> {
 }
 
 /**
- * The championship owner (#3971): so far, what a league's closed years saved. An open year's
- * finishes and the close itself wait for their own ticket (#3975).
+ * The championship owner (#3971, #3998): the global championship years, each league's closed ones
+ * with everything their closes saved, and each squad's finish in a settled contest. The contests,
+ * Seasons and squads they name are their owners' (`OpenChampionshipReader`, `TrophyContests` and
+ * `SettleSeasons` join them).
  */
-function buildChampionshipOwner(client: ClientFor<'championship'>) {
+function buildChampionshipOwner(client: ClientFor<'championship'>, deps: { readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
+  const championshipYears: ChampionshipYearRepository = new PrismaChampionshipYearRepository(client);
+  const leagueChampionshipYears: LeagueChampionshipYearRepository = new PrismaLeagueChampionshipYearRepository(client, deps.jobQueue);
   const closedYears: ClosedYearReader = new PrismaClosedYearReader(client);
-  return { closedYears };
+  const contestFinishes: ContestFinishRepository = new PrismaContestFinishRepository(client);
+  return { championshipYears, leagueChampionshipYears, closedYears, contestFinishes };
 }
 
 /**
- * The cups owner (#3971): so far, what a league's crowned cups saved. An open cup's reads and the
- * crowning itself wait for their own ticket (#3975).
+ * The cups owner (#3971, #3998): a league's cups, what their definitions count, the crowning, and
+ * what a crowned one saved. An open cup's contests, finishes and slots are their owners'
+ * (`OpenCupReader` joins them).
  */
-function buildCupsOwner(client: ClientFor<'cups'>) {
+function buildCupsOwner(client: ClientFor<'cups'>, locks: Pick<RowLocks, 'leagueAndTeams'>) {
+  const cups: CupRepository = new PrismaCupRepository(client, locks);
   const crownedCups: CrownedCupReader = new PrismaCrownedCupReader(client);
-  return { crownedCups };
+  return { cups, crownedCups };
+}
+
+/**
+ * The contests owner: so far, a league's contests as its championship, history and cups ask about
+ * them (#3998). Every other contest table's port moves here by its own ticket (#3975).
+ */
+function buildContestsOwner(client: ClientFor<'contests'>) {
+  const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
+  const contestYears: ContestYearReader = new PrismaContestYearReader(client);
+  const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
+  return { finalContests, contestYears, cupContestRows };
+}
+
+/**
+ * The sport catalog owner: so far, the Seasons and their slots as a championship year, a cup and a
+ * trophy ask about them (#3998). Every other port of its tables moves here by its own ticket (#3975).
+ */
+function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>) {
+  const championshipSeasons: ChampionshipSeasonReader = new PrismaChampionshipSeasonReader(client);
+  return { championshipSeasons };
 }
 
 /**
@@ -210,14 +257,16 @@ export function buildOwners(fullClient: AppDatabase) {
   const adminOverrides = buildAdminOverridesOwner(clientFor<'adminOverrides'>(repositoryClient), new PrismaScopeLocks(locks));
   const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects: adminOverrides.syncEffects });
-  const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient));
-  const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient));
+  const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
+  const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
+  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient));
+  const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient));
   const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
   const eventPages = buildEventPagesOwner(clientFor<'eventPages'>(repositoryClient));
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
-  return { adminOverrides, events, championship, cups, profiles, eventPages, email, platform, jobQueue, ingestion };
+  return { adminOverrides, events, championship, cups, contests, sportCatalog, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
 /**

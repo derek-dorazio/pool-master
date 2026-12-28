@@ -78,4 +78,13 @@ export interface ProviderSettingsRepository {
    * Don't use for: anything else of a provider league; its settings are `findLeagueById`.
    */
   findPollRankCounts(providerLeagueIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * How many hours after a game each of these provider leagues may still correct its stats
+   * (`ProviderLeague.statCorrectionHours`), by id; one that is not there is left out. One read
+   * however many, and no ids read nothing.
+   * Called by: `SettleSeasons` (a championship year's settle date).
+   * Returns: one number a provider league.
+   * Don't use for: anything else of a provider league; its settings are `findLeagueById`.
+   */
+  findStatCorrectionHours(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
 }

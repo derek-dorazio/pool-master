@@ -33,6 +33,9 @@ const FROZEN: Readonly<Record<ChampionshipYearStatus, boolean>> = {
   [ChampionshipYearStatus.SETTLED]: true,
 };
 
+/** The statuses that freeze their year: `isChampionshipYearFrozen` as a read filters rows by it. */
+export const FROZEN_CHAMPIONSHIP_YEAR_STATUSES: readonly ChampionshipYearStatus[] = Object.values(ChampionshipYearStatus).filter(isChampionshipYearFrozen);
+
 /** A declared move of a championship year's status: into `To`, or any declared move. */
 export type ChampionshipYearStatusMove<To extends ChampionshipYearStatus = ChampionshipYearStatus> = To extends ChampionshipYearStatus
   ? ([To] extends [AnyStatusMove<typeof CHAMPIONSHIP_YEAR_STATUS_MOVES>['to']] ? StatusMove<typeof CHAMPIONSHIP_YEAR_STATUS_MOVES, To> : never)

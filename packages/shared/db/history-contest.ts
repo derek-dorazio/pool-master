@@ -1,6 +1,6 @@
 /**
  * A final contest as the league's history is worked out from it (#874, #1996, #873), in one shape
- * for an open year's contests (`ChampionshipRepository`) and a closed year's (`ClosedYearReader`):
+ * for an open year's contests (`TrophyContests`) and a closed year's (`ClosedYearReader`):
  * with who won it, for the perpetual trophies (`TrophyRun`), or with every squad's finish, for
  * the record book and a squad's recurring contests (`HistoryContest`).
  */
@@ -9,7 +9,7 @@ import type { ContestType, EventNameFields, TrophyKey } from '../domain';
 
 /**
  * A final contest named with its entry counts and nothing about who won it: a row of a year's
- * finished contests, for an open year (`ChampionshipRepository.findFinishedContestsOfYear`) and a
+ * finished contests, for an open year (`OpenHistoryReader.readFinishedContests`) and a
  * closed one (`ClosedYearReader.findFinishedContests`) alike.
  */
 export interface FinishedContest {

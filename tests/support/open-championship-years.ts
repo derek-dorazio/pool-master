@@ -1,9 +1,9 @@
 import type { ChampionshipYearFrozenRead } from '../../packages/core-api/src/modules/championship/year-open';
-import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
+import type { FrozenPlaces } from '../../packages/core-api/src/modules/championship/frozen-places';
 import type { SquadServiceDeps } from '../../packages/core-api/src/modules/squads/service';
 
 /** The two reads of a frozen year: one place, and a page of them together. */
-type FrozenYearReads = ChampionshipYearFrozenRead & Pick<ChampionshipYearRepository, 'findFrozenPlaces'>;
+type FrozenYearReads = ChampionshipYearFrozenRead & Pick<FrozenPlaces, 'findFrozenPlaces'>;
 
 /** Every championship year still open, for a test about something else than the year's end (#4017). */
 export const OPEN_CHAMPIONSHIP_YEARS: FrozenYearReads = {
@@ -17,5 +17,8 @@ export const FROZEN_CHAMPIONSHIP_YEARS: FrozenYearReads = {
   findFrozenPlaces: async (places) => ({ sportEventIds: new Set(places.sportEventIds), seasonSlotIds: new Set(places.seasonSlotIds), sportLeagueSeasonIds: new Set(places.sportLeagueSeasonIds) }),
 };
 
-/** No closed championship year names the squad, for a test about another reason to keep or delete it. */
-export const NO_CLOSED_YEARS: SquadServiceDeps['closedYears'] = { countSavedHistoryOfSquad: async () => 0 };
+/** No closed championship year or crowned cup names the squad, for a test about another reason to keep or delete it. */
+export const NO_SAVED_HISTORY: Pick<SquadServiceDeps, 'closedYears' | 'cups'> = {
+  closedYears: { countSavedHistoryOfSquad: async () => 0 },
+  cups: { countSavedStandingsOfSquad: async () => 0 },
+};

@@ -4024,7 +4024,7 @@ model LeagueChampionshipYearContest {
   /// Source: COMPUTED (`countsInChampionship` at the close). Write: ONCE.
   championshipCount        PrismaContestResultCount @map("championship_count")
   /// Whether one of the league's cups on its Season counted it (`contestCountsInCup`).
-  /// Source: COMPUTED (`yearCloseRecordOf` at the close, from `ChampionshipRepository.findCupContestIds`). Write: ONCE.
+  /// Source: COMPUTED (`yearCloseRecordOf` at the close, from `CupContests.findIdsCountedInCups`). Write: ONCE.
   countedInCup             Boolean                  @map("counted_in_cup")
   createdAt                DateTime                 @default(now()) @map("created_at") @db.Timestamptz
 

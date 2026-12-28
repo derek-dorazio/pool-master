@@ -16,6 +16,7 @@ import type { ChampionshipYearRepository, UnitOfWork } from '@poolmaster/shared/
 import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
+import type { SettleSeasons } from './settle-seasons';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { checkChampionshipYearJob } from './year-check-job-requests';
 
@@ -25,7 +26,8 @@ const FIRST_CHECK_AFTER_MS = 71 * 1000;
 const CHECK_LOCK_KEY = 'championship-year-settle';
 
 export interface ChampionshipYearSettleSchedulerOptions {
-  years: Pick<ChampionshipYearRepository, 'findUnsettledYears' | 'readSettleSeasons'>;
+  years: Pick<ChampionshipYearRepository, 'findUnsettledYears'>;
+  settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   /** Keeps the check to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
@@ -76,7 +78,7 @@ export class ChampionshipYearSettleScheduler {
     const now = this.now();
     const unsettled = await this.options.years.findUnsettledYears();
     // The Seasons of every such year in one read.
-    const seasonsByYear = await this.options.years.readSettleSeasons(unsettled);
+    const seasonsByYear = await this.options.settleSeasons.readSettleSeasons(unsettled);
     const due = unsettled.filter((year) => {
       const settlesAt = championshipYearSettlesAt(seasonsByYear.get(year) ?? []);
       return settlesAt !== null && now.getTime() >= settlesAt.getTime();

@@ -4,18 +4,25 @@
  * web names a year from the API and never the clock.
  */
 
-import type { ChampionshipYearRepository, CrownedCupReader, CupRepository, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
+import type { ChampionshipSeasonReader, ClosedYearReader, ContestYearReader, CrownedCupReader, CupContestReader, CupRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, currentChampionshipYear, PlanFeature } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear, PlanFeature } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import type { SettleSeasons } from './settle-seasons';
 
 export interface ChampionshipCalendarServiceDeps {
-  years: Pick<LeagueChampionshipYearRepository, 'readCalendarInput' | 'readCurrentYearInput'>;
+  /** The years the league has closed. */
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers'>;
+  /** The years its contests are in, and what they hold open. */
+  contestYears: Pick<ContestYearReader, 'findOpenYearSeasons' | 'findUnfinished' | 'findOpenYearStatuses'>;
+  /** The slots that hold an open year, and the sport leagues' current years. */
+  seasons: Pick<ChampionshipSeasonReader, 'findLastUnfinishedSlots' | 'findCurrentYears'>;
   /** Each open year's Seasons and slots, for its settle date (`championshipYearSettlesAt`). */
-  settleSeasons: Pick<ChampionshipYearRepository, 'readSettleSeasons'>;
+  settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
   /** The seasons the league has an open cup in, which the year picker offers beside the calendar's years (#3135). */
-  cups: Pick<CupRepository, 'findOpenCupYears'>;
+  cups: Pick<CupRepository, 'findOpenByLeague'>;
+  cupContests: Pick<CupContestReader, 'findListedYears'>;
   /** The seasons it has a crowned cup in, offered the same way. */
   crownedCups: Pick<CrownedCupReader, 'findYears'>;
   /** The league's plan: without PAST_YEARS the picker offers only open years (#948); without CUP_STANDINGS no cup-only season. */
@@ -63,7 +70,18 @@ export class ChampionshipCalendarService {
    * Don't use for: the league's other years, or whether a year is closed (`getCalendar`).
    */
   async getCurrentYear(leagueId: string): Promise<number | null> {
-    const currentYear = currentChampionshipYear(await this.deps.years.readCurrentYearInput(leagueId, this.now()));
+    // The closed years first, as `readCalendar` reads them.
+    const closedYears = await this.deps.closedYears.findYearNumbers(leagueId);
+    const [open, currentSeasonYears] = await Promise.all([
+      this.deps.contestYears.findOpenYearStatuses(leagueId, closedYears, this.now()),
+      this.deps.seasons.findCurrentYears(),
+    ]);
+    const currentYear = currentChampionshipYear({
+      openContestYears: [...new Set(open.map((row) => row.championshipYear))],
+      liveContestYears: open.filter((row) => row.status === ContestStatus.ACTIVE).map((row) => row.championshipYear),
+      closedYears,
+      currentSeasonYears,
+    });
     this.deps.logger?.debug({ action: 'championship.currentYear', data: { leagueId, currentYear } }, 'Read a league\'s current championship year');
     return currentYear;
   }
@@ -74,14 +92,10 @@ export class ChampionshipCalendarService {
    * Don't use for: a page that only names the current year (`getCurrentYear`).
    */
   async getCalendar(leagueId: string): Promise<ChampionshipCalendarView> {
-    const [input, entitlements] = await Promise.all([
-      this.deps.years.readCalendarInput(leagueId, this.now()),
-      this.deps.planEntitlements.forLeague(leagueId),
-    ]);
-    const calendar = championshipCalendar(input);
+    const [calendar, entitlements] = await Promise.all([this.readCalendar(leagueId), this.deps.planEntitlements.forLeague(leagueId)]);
     const hasPastYears = entitlements.features.has(PlanFeature.PAST_YEARS);
     const cupYears = hasPastYears && entitlements.features.has(PlanFeature.CUP_STANDINGS)
-      ? (await Promise.all([this.deps.cups.findOpenCupYears(leagueId), this.deps.crownedCups.findYears(leagueId)])).flat()
+      ? (await Promise.all([this.findOpenCupYears(leagueId), this.deps.crownedCups.findYears(leagueId)])).flat()
       : [];
     // One read for every open year's Seasons; a closed year has settled and needs none.
     const seasonsByYear = await this.deps.settleSeasons.readSettleSeasons(
@@ -95,5 +109,30 @@ export class ChampionshipCalendarService {
     const calendarYears = (hasPastYears ? calendar.years : calendar.years.filter((year) => !year.isClosed)).map((year) => year.championshipYear);
     const offeredYears = [...new Set([...calendarYears, ...cupYears])].sort((left, right) => right - left);
     return { currentYear: calendar.currentYear, years, offeredYears };
+  }
+
+  private async readCalendar(leagueId: string): Promise<ChampionshipCalendar> {
+    const now = this.now();
+    // The closed years first: a year that closes after this read is still an open one below.
+    const closedYears = await this.deps.closedYears.findYearNumbers(leagueId);
+    const [seasons, unfinishedContests, currentSeasonYears] = await Promise.all([
+      this.deps.contestYears.findOpenYearSeasons(leagueId, closedYears, now),
+      this.deps.contestYears.findUnfinished(leagueId, closedYears, now),
+      this.deps.seasons.findCurrentYears(),
+    ]);
+    const unfinishedSlots = await this.deps.seasons.findLastUnfinishedSlots({ leagueId, sportLeagueSeasonIds: seasons.map((row) => row.sportLeagueSeasonId), closedYears }, now);
+    return championshipCalendar({
+      openContestYears: [...new Set(seasons.map((row) => row.championshipYear))],
+      unfinishedContests,
+      closedYears,
+      unfinishedSlots,
+      currentSeasonYears,
+    });
+  }
+
+  /** The years with an open cup to show: a cup is made with a contest it counts (#2036), so the years of the open cups' Seasons with a listed contest. */
+  private async findOpenCupYears(leagueId: string): Promise<number[]> {
+    const cups = await this.deps.cups.findOpenByLeague(leagueId);
+    return this.deps.cupContests.findListedYears(leagueId, [...new Set(cups.map((cup) => cup.sportLeagueSeasonId))]);
   }
 }

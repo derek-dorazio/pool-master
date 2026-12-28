@@ -168,7 +168,7 @@ describe('championship year admin mapper (#2666)', () => {
       status: 'OPEN',
       settlesAt: null,
       settledAt: null,
-      waitingOn: [{ id: 'pool-1', championshipYear: 2027, name: 'Finals pool', status: 'ACTIVE', leagueId: 'league-1', leagueName: 'Office League', sportLeagueId: 'nba' }],
+      waitingOn: [{ id: 'pool-1', name: 'Finals pool', status: 'ACTIVE', leagueId: 'league-1', leagueName: 'Office League' }],
     })).toEqual({
       year: 2027,
       status: 'OPEN',

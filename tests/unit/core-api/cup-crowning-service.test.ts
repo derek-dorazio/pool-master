@@ -15,13 +15,15 @@ const NOW = new Date('2026-12-01T12:00:00.000Z');
 
 function cup(id: string, status: CupStatus = CupStatus.OPEN): Cup {
   return {
-    id, leagueId: `league-${id}`, championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: 'pga-season', status,
+    id, leagueId: `league-${id}`, sportLeagueId: 'pga', sportLeagueSeasonId: 'pga-2026', cupDefinitionId: 'pga-season', status,
     crownedAt: status === CupStatus.CROWNED ? NOW : null, createdAt: NOW,
   };
 }
 
 const CROWNING: CupCrowning = {
   pointsProfileId: 'standard',
+  championshipYear: 2026,
+  sportLeagueName: 'PGA Tour',
   contests: [],
   standings: [{ cupId: 'any', squadId: 'eagles', position: 1, displayPosition: '1', points: 1000, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
 };
