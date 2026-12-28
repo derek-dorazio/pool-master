@@ -95,6 +95,8 @@ export type {
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
   SportLeagueParticipantProviderMappingRepository,
+  ParticipantWithoutProviderId,
+  ParticipantProviderIdRow,
   ProviderMappingScope,
   ParticipantFeedId,
   FedParticipantValues,
@@ -171,6 +173,8 @@ export type {
   KeptBracketMatch,
   MatchStatusWrite,
   GameIdScope,
+  GameNamedAtProvider,
+  GameProviderIdRow,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,
@@ -182,6 +186,7 @@ export type {
   FeedMatchWrite,
   FeedBracketWrite,
 } from './match-ports';
+export type { EventNameReader, EventNameRow, NamedLeagueEvent } from './event-name-ports';
 export type { WeekPollReader, WeekPollWriter, WeekPollFillEffects, WeekPollWrite } from './week-poll-ports';
 export type { ScopeLocks } from './scope-lock-ports';
 export type { SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerGame, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
@@ -229,6 +234,11 @@ export type {
   FieldTeam,
   FieldReadEvent,
   SportEventAtProviderId,
+  SportEventReadBy,
+  SportEventOfLeague,
+  SportEventProviderIdRow,
+  SeasonNamedAtProvider,
+  SeasonProviderIdRow,
   SportEventLink,
   CoveredProviderEvent,
   SportEventProviderSummary,
@@ -279,6 +289,7 @@ export type {
   SportLeagueSeasonRepository,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
+  SeasonSlotName,
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
   SeasonSlotTeam,
@@ -335,6 +346,8 @@ export type {
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
   EventFieldKey,
+  LeagueMappingDefinitions,
+  LeagueSyncMapping,
 } from './sport-catalog-ports';
 export type {
   CustomerLeagueCommissioner,
@@ -388,7 +401,7 @@ export type {
   PayerPaymentRecord,
   PaymentPayer,
 } from './billing-ports';
-export type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from './provider-ports';
+export type { ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from './provider-ports';
 export type { LatestRemap, ProviderRemapRepository, RemapKickoffOverride, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingAboutOverride,
@@ -418,26 +431,21 @@ export type {
   RatingWrite,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
-  ProviderDocumentEventTarget,
-  ProviderDocumentGameTarget,
   ProviderDocumentLoadTime,
   ProviderDocumentPageCursor,
   ProviderDocumentRepository,
   ProviderDocumentScope,
   ProviderDocumentScopeAt,
-  ProviderDocumentSeasonTarget,
   ProviderDocumentWrite,
   SeasonDocumentKind,
   StoredProviderDocument,
 } from './provider-document-ports';
 export type {
-  LeagueMappingDefinitions,
   ProviderDefinitionMappingCounts,
   ProviderDefinitionMappingRepository,
   ProviderDefinitionMappingRows,
   ProviderDefinitionMappingTarget,
-  LeagueSyncMapping,
 } from './provider-definition-mapping-ports';

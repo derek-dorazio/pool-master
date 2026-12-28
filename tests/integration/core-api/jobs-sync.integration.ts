@@ -16,7 +16,6 @@ import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/co
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -26,6 +25,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
   cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork,
   asJobUnit,
+  integrationOwners,
 } from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
@@ -67,7 +67,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
   function rosterJob(sportLeagueId: string, listSeasonRoster: () => Promise<ProviderRosterPlayer[]> = async () => ROSTER) {
     const appPrisma = getAppPrisma();
     const findings = integrationSyncFindings(appPrisma);
-    const rosterRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings);
+    const rosterRunLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
     const jobUnit = integrationJobUnitOfWork(appPrisma);
     const sync = new LeagueRosterSync({
       years: OPEN_CHAMPIONSHIP_YEARS,

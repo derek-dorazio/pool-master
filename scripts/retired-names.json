@@ -624,10 +624,17 @@
     "PlatformLockProfileSummary": "epic #3975: #3999: PlatformLockProfile; the league count is SportLeagueRepository.countNamingLockProfiles, joined by withSportLeagueCounts",
     "PlatformRatingProfileSummary": "epic #3975: #3999: PlatformRatingProfile; the league count is SportLeagueRepository.countNamingRatingProfiles, joined by withSportLeagueCounts",
     "PlatformScoringProfileSummary": "epic #3975: #3999: PlatformScoringProfile; the league count is SportLeagueRepository.countNamingScoringProfiles, joined by withSportLeagueCounts",
-    "findFinishedByLeague": "epic #3971: #4066: listYearContests, a closed year's from ClosedYearReader.findContests",
+    "findFinishedByLeague": "epic #3971: #4066: HistoryService.listYearFinishedContests, a closed year's from ClosedYearReader.findFinishedContests",
     "findFinishedYearsByLeague": "epic #3971: #4066: HistoryService.listContestYears, from ClosedYearReader.findYearsWithContests and ChampionshipRepository.findOpenFinalYears",
     "ListContestsQuery": "epic #3971: #4066: listContests lists the current contests alone",
-    "countSportLeaguesNaming": "epic #3975: #3999: SportLeagueRepository.countNaming<kind>Profiles, asked of the sport catalog"
+    "countSportLeaguesNaming": "epic #3975: #3999: SportLeagueRepository.countNaming<kind>Profiles, asked of the sport catalog",
+    "NamedStandingAdminOverride": "epic #3975: #3999: NamedAdminOverride and AdminOverridePlaces (modules/admin-overrides/admin-override-places.ts)",
+    "findSeasonTargets": "epic #3975: #3999: SportLeagueSeasonRepository.findNamedAtProviderLeague",
+    "findEventTargets": "epic #3975: #3999: SportEventRepository.findReadBy",
+    "findGameTargets": "epic #3975: #3999: SportEventRoundMatchGameRepository.findNamedAtProviderLeague",
+    "ProviderDocumentSeasonTarget": "epic #3975: #3999: SeasonNamedAtProvider",
+    "ProviderDocumentEventTarget": "epic #3975: #3999: SportEventOfLeague",
+    "ProviderDocumentGameTarget": "epic #3975: #3999: GameNamedAtProvider"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1254,5 +1261,12 @@
   "countSportLeaguesNaming": 0,
   "findFinishedByLeague": 0,
   "findFinishedYearsByLeague": 0,
-  "ListContestsQuery": 0
+  "ListContestsQuery": 0,
+  "NamedStandingAdminOverride": 0,
+  "findSeasonTargets": 0,
+  "findEventTargets": 0,
+  "findGameTargets": 0,
+  "ProviderDocumentSeasonTarget": 0,
+  "ProviderDocumentEventTarget": 0,
+  "ProviderDocumentGameTarget": 0
 }

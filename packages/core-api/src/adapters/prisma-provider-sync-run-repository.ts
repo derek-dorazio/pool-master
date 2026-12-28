@@ -6,32 +6,24 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type ProviderSyncRun as ProviderSyncRunRow } from '@prisma/client';
 import type {
+  BackgroundJobRepository,
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
   ProviderSyncRunMoveWrite,
   ProviderSyncRunOfJob,
 } from '@poolmaster/shared/db';
 import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncKind, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 
 export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'ingestion'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
   async create(input: ProviderSyncRunCreate): Promise<ProviderSyncRun> {
-    // One write: the Provider row and the event are reached by their keys.
-    const { providerCode, sportEventId, sportLeagueId, ...data } = toCreateData(input);
-    return toProviderSyncRun(await this.prisma.providerSyncRun.create({
-      data: {
-        ...data,
-        provider: { connect: { code: providerCode } },
-        ...(sportLeagueId !== null && { sportLeague: { connect: { id: sportLeagueId } } }),
-        ...(sportEventId !== null && { sportEvent: { connect: { id: sportEventId } } }),
-      },
-      include: RUN_RELATIONS,
-    }));
+    const { providerCode, ...columns } = toCreateData(input);
+    const providerIdOf = await providerIdsByCode(this.prisma, [providerCode]);
+    return toProviderSyncRun(await this.prisma.providerSyncRun.create({ data: { ...columns, providerId: providerIdOf(providerCode) }, include: RUN_RELATIONS }));
   }
 
   async createWithJob(
@@ -41,16 +33,8 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     // Ids chosen here, so the runs come back in the order given.
     const inputsWithIds = inputs.map((input) => ({ id: randomUUID(), ...toCreateData(input) }));
     return this.prisma.$transaction(async (tx) => {
-      // Each run is keyed to its Provider row (#2040), read once by code.
-      const providerIds = new Map((await tx.provider.findMany({
-        where: { code: { in: [...new Set(inputsWithIds.map((input) => input.providerCode))] } },
-        select: { id: true, code: true },
-      })).map((provider) => [provider.code, provider.id]));
-      const data = inputsWithIds.map(({ providerCode, ...input }) => {
-        const providerId = providerIds.get(providerCode);
-        if (providerId === undefined) throw new Error(`Provider ${providerCode} has no Provider row`);
-        return { ...input, providerId };
-      });
+      const providerIdOf = await providerIdsByCode(tx, inputsWithIds.map((input) => input.providerCode));
+      const data = inputsWithIds.map(({ providerCode, ...columns }) => ({ ...columns, providerId: providerIdOf(providerCode) }));
       const rows = await tx.providerSyncRun.createManyAndReturn({ data, omit: { detailsJson: true }, include: RUN_RELATIONS });
       const byId = new Map(rows.map((row) => [row.id, row]));
       const runs = data.map(({ id }) => {
@@ -58,7 +42,8 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
         if (!row) throw new Error(`Sync run ${id} was not written`);
         return toProviderSyncRun(row);
       });
-      await insertBackgroundJobs(tx, [job(runs)]);
+      // The job queue's owner writes it in this same unit of work, so it commits with the runs.
+      await this.jobQueue.enqueueAll([job(runs)]);
       return runs;
     });
   }
@@ -189,6 +174,17 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     }
     return [...counts.values()];
   }
+}
+
+/** The Provider row id each run is keyed to (#2040), by its provider's code: one read however many runs. */
+async function providerIdsByCode(prisma: Pick<TransactionClientFor<'ingestion'>, 'provider'>, codes: readonly ProviderCode[]): Promise<(code: ProviderCode) => string> {
+  const rows = await prisma.provider.findMany({ where: { code: { in: [...new Set(codes)] } }, select: { id: true, code: true } });
+  const ids = new Map(rows.map((row) => [row.code, row.id]));
+  return (code) => {
+    const id = ids.get(code);
+    if (id === undefined) throw new Error(`Provider ${code} has no Provider row`);
+    return id;
+  };
 }
 
 /** What a run reads with its row (#2040): its Provider's name and code, and its league's sport. */

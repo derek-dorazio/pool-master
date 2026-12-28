@@ -19,8 +19,7 @@ import {
   type ProviderRowRef,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
-import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -42,7 +41,7 @@ const SEED_GROUP_KIND = ProviderSyncFindingKind.SEED_GROUP_UNMAPPED;
 const { OPEN, RESOLVED } = ProviderSyncFindingStatus;
 
 /** The repository, each write run as a write route runs it (#3697). */
-const repository = () => eachCallAsWriteRoute(new PrismaProviderSyncFindingRepository(getAppPrisma()), [
+const repository = () => eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncFindings, [
   'raise', 'resolveOpenBelowError', 'resolveOpenOfCompetitionWithoutEventExceptValues', 'resolveOpenOfEvent', 'resolveOpenOfEventAtProviderExceptValues', 'resolveOpenOfEventValues', 'resolveOpenOfLeagueAtProvider', 'resolveOpenOfLeagueExceptParticipants', 'resolveOpenOfLeagueExceptValues', 'resolveOpenOfLeagueSlots', 'resolveOpenOfLeagueValues', 'resolveOpenOfLeagueWithoutEventValues', 'resolveOpenOfLeaguesAtSyncKind', 'resolveOpenOfProviderEventsExceptSlots', 'resolveOpenOfProviderExceptLeagueSyncKinds', 'resolveOpenOfProviderExceptSeasons', 'resolveOpenOfProviderExceptSlots', 'resolveOpenOfProviderExceptValues', 'resolveOpenOfProviders', 'resolveOpenOfSeasonEventsExceptValues', 'resolveOpenOfSeasonSlots', 'resolveOpenOfSeasonValueExceptSlots', 'resolveOpenOfSyncRun',
 ]);
 

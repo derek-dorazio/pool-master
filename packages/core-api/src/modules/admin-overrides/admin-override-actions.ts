@@ -44,6 +44,7 @@ import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
+import type { AdminOverridePlaces, PlacedAdminOverride } from './admin-override-places';
 import { eachFactRead } from './each-fact-read';
 import { ChampionshipYearClosedError } from '../championship/year-open';
 import { lockScopeOfFacts } from './scope-locks';
@@ -346,7 +347,7 @@ export interface AdminOverrideView {
 
 /** A standing override as the list of every one reads it, with what its fact holds now (in stored form; null for none). */
 export interface StandingAdminOverrideView {
-  override: ListedStandingAdminOverride;
+  override: PlacedAdminOverride<ListedStandingAdminOverride>;
   value: AdminOverrideStoredValue | null;
 }
 
@@ -394,6 +395,8 @@ export interface AdminOverrideTogetherResult {
 
 export interface AdminOverrideActionsDeps {
   overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'subjectOverrides' | 'open' | 'keepEachOverFeed' | 'closeManyByAdmin'>;
+  /** What the list of every standing override names each one's place by, asked of the owners of those rows. */
+  places: Pick<AdminOverridePlaces, 'placed'>;
   /** The scope's lock an action takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   facts: StoredFactAccesses;
@@ -466,11 +469,12 @@ export class AdminOverrideActions {
    * Every row with a standing override in every league, each with its standing overrides and what
    * each fact holds now (#3283): what a root admin holds by hand. One row per subject however many
    * of its values are held (#3284 slices 7+8), grouped by the one grouping the row read and the
-   * Findings list share, in the order of each row's oldest entry. The overrides in one read, then
-   * each fact's values in one read of its owner's rows, however many overrides.
+   * Findings list share, in the order of each row's oldest entry. The overrides in one read, their
+   * places in one read of each owner, then each fact's values in one read of its owner's rows,
+   * however many overrides.
    */
   async listStanding(): Promise<StandingAdminOverrideRowView[]> {
-    const standing = await this.deps.overrides.standingOverrides();
+    const standing = await this.deps.places.placed(await this.deps.overrides.standingOverrides());
     const values = await eachFactRead(standing, (fact, ofFact) => this.deps.facts[fact].readValues(ofFact));
     const views = standing.map((override) => ({ override, value: values.get(override.id) ?? null }));
     return groupByAdminOverrideSubject(views, ({ override }) => adminOverrideSubjectRefOf(override))

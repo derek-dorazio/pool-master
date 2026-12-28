@@ -433,6 +433,8 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     countNamingRatingProfiles: jest.fn().mockResolvedValue(new Map()),
     countNamingLockProfiles: jest.fn().mockResolvedValue(new Map()),
     findAddresses: jest.fn().mockResolvedValue(new Map()),
+    findMappingIdsSyncing: many(),
+    findMappingDefinitions: one(),
     ...overrides,
   };
 }
@@ -449,6 +451,10 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findSlotsNotOver: many(),
     findByProviderRefs: many(),
     findIdsAtProviderId: many(),
+    findIdsOfSportLeague: many(),
+    findIdsNamedByEventsProvider: many(),
+    findReadBy: many(),
+    addMissingProviderIds: jest.fn().mockResolvedValue(0),
     deleteProviderRefs: async () => undefined,
     findCoveredAtProvider: many(),
     findFieldFeedIds: async () => new Map(),
@@ -569,6 +575,8 @@ export function fakeParticipantProviderMappingRepo(
     findProvider: jest.fn().mockResolvedValue({ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }),
     bind: echoCreate('participant-provider-mapping'),
     findFedMappings: many(),
+    findWithoutIdAtProviders: many(),
+    addMissingProviderIds: jest.fn().mockResolvedValue(0),
     ...overrides,
   };
 }

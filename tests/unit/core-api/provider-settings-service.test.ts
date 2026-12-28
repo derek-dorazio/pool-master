@@ -1,9 +1,14 @@
-import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type SportConfig } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository, StatsReadingLeague } from '@poolmaster/shared/db';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider, providerRowOf } from '../../support/balldontlie-provider-rows';
+import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
+
+/** Each sport's row, its id read off its value. */
+const findBySport = (sport: Sport): Promise<SportConfig> => Promise.resolve({ id: `sport-${sport}`, sport } as SportConfig);
+const sportOfId = (sportId: string): Sport => expectDefined(Object.values(Sport).find((sport) => `sport-${sport}` === sportId));
 
 /** The provider rows in memory, with the repository's answers and what the table holds now. */
 function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository & { rowsNow(): ProviderSettings[] } {
@@ -12,6 +17,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
     rowsNow: () => rows,
     findAll: () => Promise.resolve(rows),
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
+    findRowByCode: (code) => Promise.resolve(rows.find((row) => row.code === code) ?? null),
     findByCode: (code) => Promise.resolve(rows.find((row) => row.code === code) ?? null),
     findEnabled: () => Promise.resolve(rows.filter((row) => row.isEnabled).map((row) => ({ ...row, leagues: row.leagues.filter((league) => league.isEnabled) }))),
     findLeagueById: (id) => Promise.resolve(rows.flatMap((row) => row.leagues.filter((league) => league.id === id).map((league) => ({ provider: providerRowOf(row), league })))[0] ?? null),
@@ -37,7 +43,8 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       const row = rows.find((each) => each.id === providerId);
       if (row === undefined) return Promise.reject(new Error('The service reads the provider before it adds a league'));
       if (row.leagues.some((each) => each.code === league.code)) return Promise.resolve('CODE_TAKEN' as const);
-      const saved: ProviderLeagueSettings = { ...league, id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true, listsPlayers: true, pollRankCount: league.pollRankCount ?? null };
+      const { sportId, ...columns } = league;
+      const saved: ProviderLeagueSettings = { ...columns, sport: sportOfId(sportId), id: `league-${league.code}`, providerId, webhookEventSet: ProviderWebhookEventSet.NONE, loadExpectations: [], isEnabled: true, listsPlayers: true, pollRankCount: league.pollRankCount ?? null };
       rows = rows.map((each) => (each.id === providerId ? { ...each, leagues: [...each.leagues, saved] } : each));
       return Promise.resolve(saved);
     },
@@ -70,7 +77,7 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
       return Promise.resolve({ contests, total: contests.length });
     }),
   };
-  return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger, clutchCards }), table, logger, repository, clutchCards };
+  return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger, clutchCards, sports: { findBySport } }), table, logger, repository, clutchCards };
 }
 
 const PROVIDER_ID = balldontlieTestProvider().id;

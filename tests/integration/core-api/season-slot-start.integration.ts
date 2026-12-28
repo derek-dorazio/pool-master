@@ -28,6 +28,7 @@ import { testSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { selectSyncProvider } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { recordStatements } from '../statement-log';
 import {
   asWriteRoute,
   cleanupTestData,
@@ -345,15 +346,40 @@ describe('PrismaSportLeagueSeasonRepository.findSlotStartTargets (#3498)', () =>
   });
 });
 
+describe('PrismaSportLeagueSeasonRepository.findSlotNames and findSeasonNames (#3975)', () => {
+  it('names each Season slot asked as its league names it, a test slot by its label, and each Season, in one read each, leaving out ids with no row and reading nothing for none', async () => {
+    const slot = await dayOnlySlot();
+    const testSlot = await dayOnlySlot({ isTestData: true });
+    const prisma = getPrisma();
+    const { definition } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slot.seasonSlotId }, select: { definition: { select: { name: true, slotKind: true, weekNumber: true } } } });
+    const { label } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: testSlot.seasonSlotId }, select: { label: true } });
+    const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: slot.sportLeagueSeasonId }, select: { name: true } });
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const slots = await recordStatements(() => seasons.findSlotNames([slot.seasonSlotId, testSlot.seasonSlotId, slot.seasonSlotId, randomUUID()]));
+    const names = await recordStatements(() => seasons.findSeasonNames([slot.sportLeagueSeasonId, slot.sportLeagueSeasonId, randomUUID()]));
+    const none = await recordStatements(async () => [await seasons.findSlotNames([]), await seasons.findSeasonNames([])]);
+
+    expect(label).not.toBeNull();
+    expect(slots.result.size).toBe(2);
+    expect(slots.result.get(slot.seasonSlotId)).toEqual(definition);
+    expect(slots.result.get(testSlot.seasonSlotId)).toMatchObject({ name: label });
+    expect([...names.result]).toEqual([[slot.sportLeagueSeasonId, season.name]]);
+    expect([slots, names].map(({ statements }) => statements.length)).toEqual([1, 1]);
+    expect(none.statements).toHaveLength(0);
+    expect(none.result.map((each) => each.size)).toEqual([0, 0]);
+  });
+});
+
 describe('PrismaAdminOverrideRepository with a Season slot\'s start fill (#3498)', () => {
   it('lists the fill among every standing override and the league\'s own, named by its Season and its slot, and reads it on its slot, leaving out another league\'s', async () => {
     const { url, admin, seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();
     const { adminOverrideId } = zSeasonSlotStartResponse.parse((await enter(url, admin.headers)).json());
-    const repository = integrationAdapters().adminOverrides;
+    const { adminOverrides: repository, adminOverridePlaces } = integrationAdapters();
     const { name: seasonName } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { name: true } });
 
     const listed = zStandingAdminOverridesResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/admin-overrides/standing', headers: withoutJsonBodyHeaders(admin.headers) })).json());
-    const ofLeague = await repository.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SLOT_START]);
+    const ofLeague = await adminOverridePlaces.named(await repository.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SLOT_START]));
     const onSlot = await repository.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, [seasonSlotId]);
 
     const where = { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId, sportLeagueSeasonId, seasonSlotId };
