@@ -506,6 +506,9 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       const unknown = await inject('GET', slotUrl(randomUUID(), 'tiers'));
       expect(unknown.statusCode).toBe(404);
       expect(unknown.json()).toMatchObject({ error: { code: 'SPORT_EVENT_SLOT_NOT_FOUND' } });
+      const unknownField = await inject('GET', slotUrl(randomUUID(), 'participants'));
+      expect(unknownField.statusCode).toBe(404);
+      expect(unknownField.json()).toMatchObject({ error: { code: 'SPORT_EVENT_SLOT_NOT_FOUND' } });
       const noSet = await inject('PUT', slotUrl(playIn.sportLeagueSeasonCompetitionSlotId, 'tiers'), { tiers: [{ tierKey: 'A', tierNumber: 1 }] });
       expect(noSet.statusCode).toBe(409);
       expect(noSet.json()).toMatchObject({ error: { code: 'SLOT_HOLDS_NO_TIER_SET' } });

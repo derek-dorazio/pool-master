@@ -359,6 +359,35 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventSlotTierRepository.findPickSetSlots', () => {
+      it('answers the same slots, sets held and pricing as the tier slots, in the same order, with nothing of how they were tiered or lock', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
+        const pricing = await leaguePricing(w, league);
+        await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: await setSlotOf(w, event), pricing, assignments: [] });
+        const unknown = randomUUID();
+        const slots = await w.tiers.findPickSetSlots([event, unknown]);
+        const tierSlots = (await w.tiers.findTierSlots([event])).get(event) ?? [];
+        expect(slots.get(event)).toEqual(tierSlots.map(({ id, sportEventId, seasonSlotId, slotDefinitionId, holdsTierSet, isTierSetSlot, holdsPlayerSet, pricing: priced }) => ({ id, sportEventId, seasonSlotId, slotDefinitionId, holdsTierSet, isTierSetSlot, holdsPlayerSet, pricing: priced })));
+        expect(slots.get(event)?.map((slot) => [slot.isTierSetSlot, slot.pricing])).toEqual([[true, pricing], [false, null]]);
+        expect(slots.get(unknown)).toEqual([]);
+      });
+    });
+
+    describe('SportEventSlotTierRepository.findSlotId', () => {
+      it('answers the event\'s slot in the Season slot named, and null for a Season slot of another event and an unknown one', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
+        const other = await w.event(league, { startsAt: at(19) });
+        const [, later] = (await w.tiers.findTierSlots([event])).get(event) ?? [];
+        expect(await w.tiers.findSlotId(event, later.seasonSlotId)).toBe(later.id);
+        expect(await w.tiers.findSlotId(other, later.seasonSlotId)).toBeNull();
+        expect(await w.tiers.findSlotId(event, randomUUID())).toBeNull();
+      });
+    });
+
     describe('SportEventSlotTierRepository.findBySlot', () => {
       it('answers the slot\'s tiers by number, not another slot\'s', async () => {
         const w = world();

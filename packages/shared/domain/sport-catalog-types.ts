@@ -315,6 +315,13 @@ export interface SportEventTierSlot {
   pricing: SlotPricing | null;
 }
 
+/**
+ * An event slot as the choice of the set a contest picks from reads it (#3988): which slot it is,
+ * which sets it holds, and what the set was priced with, for its salary cap. `SportEventTierSlot`
+ * adds how the set was tiered and what its lock rule reads.
+ */
+export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierLayout' | 'seasonSlotStatus' | 'locksAt'>;
+
 // --- Matches (#698) -----------------------------------------------------------
 // Core event data, beside the round schedule: one game of one round, two sides and a result.
 

@@ -4076,6 +4076,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "getEffectiveTiersAndValuations",
+      "now": 0,
+      "reason": "retired by #3988"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getEffectiveTiersForSportEvent",
+      "now": 0,
+      "reason": "retired by #3988"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findFinishedByLeague",
       "now": 0,
       "reason": "retired by #4066"

@@ -194,10 +194,11 @@ function fakes() {
     },
     tiers: {
       listTiers: fn([]),
-      replaceTiers: fn([]),
-      autoAssignTiers: fn([]),
-      replaceTierAssignments: fn([]),
-      autoAssignPrices: fn([]),
+      requirePlayedInSlot: fn('event-slot-1'),
+      replaceTiers: fn(undefined),
+      autoAssignTiers: fn(undefined),
+      replaceTierAssignments: fn(undefined),
+      autoAssignPrices: fn(undefined),
       previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
       replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
@@ -503,7 +504,9 @@ describe('rounds, field and tiers', () => {
     ] as const) {
       expect((await callHandler(handler, stubRequest({ params: slotParams, body, authUser: admin }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
-    expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32' });
+    // Read for the tier list and the tier list's save alone: the field read checks its slot without it (#3988).
+    expect(services.tiers.listTiers.mock.calls).toEqual([[EVENT_ID, { seasonSlotId: 'season-slot-r32' }], [EVENT_ID, { seasonSlotId: 'season-slot-r32' }]]);
+    expect(services.tiers.requirePlayedInSlot.mock.calls).toEqual([[EVENT_ID, 'season-slot-r32']]);
     expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [], admin: { userId: admin.userId } });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
     expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
