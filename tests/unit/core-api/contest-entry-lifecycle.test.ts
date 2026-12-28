@@ -406,6 +406,30 @@ describe('ContestService entries — renaming and tiebreakers', () => {
     expect(world.entries.get(created.id)?.slots.every((slot) => slot.tiebreakerValue === undefined)).toBe(true);
   });
 
+  it('refuses a tiebreaker on a squares entry with CONTEST_FORMAT_MISMATCH, since its boxes win by the game\'s score, and saves nothing', async () => {
+    const { world, owner, contest, service } = setup();
+    const created = await service.createEntry(contest.id, owner.id);
+    world.contests.set(contest.id, { ...contest, contestType: ContestType.SQUARES });
+
+    await expect(service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -3 })).rejects.toMatchObject({
+      code: 'CONTEST_FORMAT_MISMATCH',
+      message: 'A squares contest has no tiebreaker: its boxes win by the game\'s score.',
+    });
+    expect(world.entries.get(created.id)?.slots.every((slot) => slot.tiebreakerValue === undefined)).toBe(true);
+  });
+
+  it('passes on a failed save as it is, never as a taken name, when a new entry or a rename fails for another reason', async () => {
+    const { world, owner, contest } = setup();
+    const deps = world.contestServiceDeps();
+    const service = new ContestService(deps);
+    const created = await service.createEntry(contest.id, owner.id);
+    jest.spyOn(deps.entries, 'edit').mockRejectedValue(new Error('connection lost'));
+    jest.spyOn(deps.entries, 'create').mockRejectedValue(new Error('connection lost'));
+
+    await expect(service.updateEntry(contest.id, created.id, owner.id, { name: 'Sunday Charge' })).rejects.toThrow('connection lost');
+    await expect(service.createEntry(contest.id, owner.id)).rejects.toThrow('connection lost');
+  });
+
   it('fails as a fault (a 500) on a change by an active league member with no team', async () => {
     const { owner, commissioner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
@@ -640,6 +664,26 @@ describe('ContestService entries — reads', () => {
     world.contests.set(contest.id, { ...contest, status: ContestStatus.ACTIVE });
 
     await expect(service.getLeaderboard(contest.id, owner.id)).rejects.toMatchObject({ name: 'ContestOperationError', code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
+  });
+});
+
+describe('ContestService.findCanEnter — whether the viewer can start an entry', () => {
+  const counts = (contestId: string, entries: number, cap: number | null) => ({
+    allEntryCounts: new Map([[contestId, entries]]),
+    entryCaps: new Map([[contestId, cap]]),
+  });
+
+  it('lets a team owner start an entry while the open contest holds fewer entries than its cap, and not once it is full', async () => {
+    const { owner, contest, service } = setup();
+
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 9, 10))).toEqual(new Map([[contest.id, true]]));
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 10, 10))).toEqual(new Map([[contest.id, false]]));
+  });
+
+  it('lets nobody start an entry when no user is signed in', async () => {
+    const { contest, service } = setup();
+
+    expect(await service.findCanEnter([contest], undefined, counts(contest.id, 0, null))).toEqual(new Map([[contest.id, false]]));
   });
 });
 
