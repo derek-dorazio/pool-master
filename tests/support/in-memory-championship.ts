@@ -5,7 +5,7 @@
  * Its reads pass the same contract cases as the Prisma adapter (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, TrophyRun } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
 export class InMemoryChampionship implements ChampionshipRepository {
@@ -135,11 +135,21 @@ export class InMemoryChampionship implements ChampionshipRepository {
   async findOpenTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
     return (await this.findOpenHistoryContests(leagueId, closedYears)).flatMap(trophyRunOf);
   }
+
+  async findOpenSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
+    return (await this.findOpenHistoryContests(leagueId, closedYears)).flatMap((contest) => squadTrophyRunOf(contest, squadId));
+  }
 }
 
 /** A history contest as a run of its trophy, with who won it; none when it earns no trophy. */
 export function trophyRunOf({ contestId: _contestId, previousSeasonId: _previousSeasonId, rankedEntryCount: _rankedEntryCount, finishes, trophy, ...run }: HistoryContest): TrophyRun[] {
   return trophy === null ? [] : [{ ...run, trophy, winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId).sort(compareIds) }];
+}
+
+/** A history contest as a run of its trophy, with the squad's finish in it; none when it earns no trophy. */
+export function squadTrophyRunOf({ previousSeasonId: _previousSeasonId, finishes, trophy, ...run }: HistoryContest, squadId: string): SquadTrophyRun[] {
+  const own = finishes.find((finish) => finish.squadId === squadId);
+  return trophy === null ? [] : [{ ...run, trophy, squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount } }];
 }
 
 /** Went final at or after `since`: its end, or for a contest with no end the time it settled, as the adapter dates it. */
