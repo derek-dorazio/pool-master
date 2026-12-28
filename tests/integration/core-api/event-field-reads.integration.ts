@@ -25,21 +25,14 @@ import { asWriteRoute,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationAdapters, integrationPlayerFieldRows,
-  integrationEventFieldCache,
   integrationSyncFindings,
   integrationEventDerivations,
   viaRootAdminWriteRoute,
-  viaScoreSyncUnit,
   integrationTiers,
 } from '../helpers';
-import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement, expectCountsWithin } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, expectCountsWithin } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetKeptFields } from '../../support/kept-reads';
-import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
-import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
-import { ADMIN_SOURCE } from '../../support/fed-facts';
-import { calledVia } from '../../support/in-memory-background-jobs';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
@@ -49,8 +42,7 @@ import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 
 // An event's field against real Postgres (#1163): read in one repository call on one connection,
-// shared by every contest and pick screen on the event for 30 seconds, and read afresh once an
-// admin write to the event answers. A write to one field row answers with that row alone.
+// each time it is asked for (#4049), so a write shows on the next read. A write to one field row answers with that row alone.
 // No mocks.
 
 beforeAll(() => setupIntegrationTests());
@@ -116,7 +108,7 @@ describe('An event\'s field', () => {
   it('is read in one call on the field table, each row with its participant, whether it is in the event league, price, standing and rounds in round order, seeded first', async () => {
     const { event, ana, bea, cal } = await golfEvent();
 
-    const { result: field, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents()).adminField(event.id));
+    const { result: field, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents()).adminField(event.id));
 
     // The event's own row, then the field and each of its relations in one statement: no read per
     // row, and nothing else. No head-to-head game is read (#3985). The event's FIELD matches (a race,
@@ -145,8 +137,7 @@ describe('An event\'s field', () => {
       // The event's slot definitions (#2010), where templates are offered; and in the read of the
       // field's event, its slots in their places in play, one of which prices the field (#2044).
       ['SELECT sport_event_slots', 1],
-      // The root admin's field is kept between reads (#1163): one more row tells what the kept field hangs on.
-      ['SELECT sport_events', 3],
+      ['SELECT sport_events', 2],
       // The event's rounds are played in its slot (#2006): the slot's definition, read with the
       // field's event. The event's read joins its provider ids, slots and their places in play, Season,
       // league, its sync providers and sport into its own statement (#3290, #2042).
@@ -189,45 +180,13 @@ describe('An event\'s field', () => {
     }
   });
 
-  it('is read once for every root admin screen on the event while its versions stand, and again once this task forgets it', async () => {
-    const { event } = await golfEvent();
-    const fieldTabReads = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings(), testDomainEvents());
-    const slotDialogReads = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings(), testDomainEvents());
-    const fieldReads = (statements: readonly RecordedStatement[]) => statementsOn(statements, StatementVerb.SELECT, 'sport_event_participants');
-
-    const shared = await recordStatements(async () => {
-      await fieldTabReads.adminField(event.id);
-      await slotDialogReads.adminField(event.id);
-    });
-    forgetKeptFields();
-    const afterForget = await recordStatements(() => slotDialogReads.adminField(event.id));
-
-    expect(fieldReads(shared.statements)).toHaveLength(1);
-    expect(fieldReads(afterForget.statements)).toHaveLength(1);
-  });
-
-  it('is read afresh on another task once a score written there moves the event\'s results version, so the field shows what the board shows', async () => {
-    const { event, ana } = await golfEvent();
-    // Another API task: a cache of its own, which the write below never forgets.
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const anaOf = async () => (await otherTask.adminField(event.id)).find((row) => row.entry.id === ana.id)?.standing;
-
-    expect(await anaOf()).toMatchObject({ scoreToPar: -6, total: 138 });
-    // A root admin's correction of her first round, saved as the score save writes it: the standing
-    // is worked out and the event gets a new results version (#3113).
-    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
-      .updateRoundScore(event.id, 1, ana.id, { strokes: 66, scoreToPar: -6 }, ADMIN_SOURCE);
-
-    expect(await anaOf()).toMatchObject({ scoreToPar: -8, total: 136 });
-  });
-
-  it('is read afresh on another task once a root admin there writes a row\'s price by hand, which moves the event\'s field version and no results version (#3688)', async () => {
+  it('shows a row\'s price once a root admin writes it by hand, which moves the event\'s field version and no results version, so a kept leaderboard is worked out again (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const prisma = getPrisma();
     const slot = await tierSetSlot(prisma, event.id);
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const anaPrice = async () => (await otherTask.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
+    const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
+    const anaPrice = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
     const versions = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true, fieldVersion: true } });
 
     expect(await anaPrice()).toBe(12);
@@ -238,11 +197,11 @@ describe('An event\'s field', () => {
     expect(await versions()).toEqual({ resultsVersion: before.resultsVersion, fieldVersion: before.fieldVersion + 1 });
   });
 
-  it('is read afresh on another task once a root admin there saves a row\'s price in the field grid, which moves the event\'s field version (#3688)', async () => {
+  it('shows a row\'s price once a root admin saves it in the field grid, which moves the event\'s field version (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const admin = await createTestUser({ isRootAdmin: true });
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const anaPrice = async () => (await otherTask.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
+    const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
+    const anaPrice = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
     const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
 
     expect(await anaPrice()).toBe(12);
@@ -254,11 +213,12 @@ describe('An event\'s field', () => {
     expect(await fieldVersion()).toBe(before + 1);
   });
 
-  it('is read afresh on another task once a root admin removes a hand price on a row the pricing does not place, which closes the hand value with no price write (#3688)', async () => {
+  it('holds no hand price once a root admin removes it on a row the pricing does not place, which closes the hand value with no price write and moves the event\'s field version (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const admin = await createTestUser({ isRootAdmin: true });
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const anaHandPrice = async () => (await otherTask.adminField(event.id)).find((row) => row.entry.id === ana.id)?.handValues.priceOverrideId;
+    const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
+    const anaHandPrice = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.handValues.priceOverrideId;
+    const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
     const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
     expect(saved.statusCode).toBe(200);
     // Out of the field, Ana is placed by no pricing: removing her hand price writes no price.
@@ -267,65 +227,15 @@ describe('An event\'s field', () => {
     const held = await getPrisma().adminOverride.findFirstOrThrow({ where: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, status: 'OPEN', valuation: { sportEventParticipantId: ana.id } }, select: { id: true } });
 
     expect(await anaHandPrice()).toBe(held.id);
+    const before = await fieldVersion();
     const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${held.id}/removal`, headers: admin.headers, payload: {} });
 
     expect(removed.statusCode).toBe(200);
     expect(await anaHandPrice()).toBeNull();
+    expect(await fieldVersion()).toBe(before + 1);
   });
 
-  it('is read afresh on another task once a participant on it is renamed there, which moves the participant\'s version and no event\'s (#3688)', async () => {
-    const { event, ana } = await golfEvent();
-    const prisma = getPrisma();
-    const admin = await createTestUser({ isRootAdmin: true });
-    const otherTask = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents());
-    const anaName = async () => (await otherTask.adminField(event.id)).find((row) => row.entry.id === ana.id)?.participant.name;
-    const eventVersions = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true, fieldVersion: true } });
-
-    const named = await anaName();
-    const before = await eventVersions();
-    const renamed = await getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${ana.participantId}`, headers: admin.headers, payload: { name: 'Ana Renamed' } });
-
-    expect(renamed.statusCode).toBe(200);
-    expect(named).not.toBe('Ana Renamed');
-    expect(await anaName()).toBe('Ana Renamed');
-    expect(await eventVersions()).toEqual(before);
-  });
-
-  it('keeps a new key when one row leaves the field and another participant\'s version rises by the same amount, since the leaving row moves the results version (#3688)', async () => {
-    const { event, bea, cal } = await golfEvent();
-    const prisma = getPrisma();
-    const key = () => integrationAdapters().sportEvents.findFieldKey(event.id);
-    const before = expectDefined(await key());
-    const beaVersion = (await prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: bea.participantId }, select: { version: true } })).version;
-    const calVersion = (await prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: cal.participantId }, select: { version: true } })).version;
-
-    // Bea leaves through the field's writer; Cal's own version rises by Bea's, so their sum is what it was.
-    await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings(), testDomainEvents()).removeParticipant(event.id, bea.id));
-    await prisma.sportLeagueParticipant.update({ where: { id: cal.participantId }, data: { version: calVersion + beaVersion } });
-    const after = expectDefined(await key());
-
-    expect(after.participantVersions).toBe(before.participantVersions);
-    expect(after.resultsVersion).toBeGreaterThan(before.resultsVersion);
-  });
-
-  it('keys a poll on one statement whatever the field\'s size: the same one for a field of 2 and of 20, adding the participants\' versions (#3688)', async () => {
-    const keyStatements = async (size: number) => {
-      const { event, field } = await eventWithField(Sport.GOLF, Array.from({ length: size }, (_, index) => `Golfer ${index + 1}`));
-      await getPrisma().sportLeagueParticipant.update({ where: { id: field[0].participantId }, data: { version: 3 } });
-      const { result, statements } = await recordStatements(() => integrationAdapters().sportEvents.findFieldKey(event.id));
-      return { key: result, statements: statementCounts(statements) };
-    };
-
-    const small = await keyStatements(2);
-    const large = await keyStatements(20);
-
-    expect(small.statements).toEqual([['SELECT sport_events', 1]]);
-    expect(large.statements).toEqual(small.statements);
-    expect(small.key).toMatchObject({ participantVersions: 3 });
-    expect(large.key).toMatchObject({ participantVersions: 3 });
-  });
-
-  it('is read afresh as soon as an admin write to the event answers, so the next poll shows the change', async () => {
+  it('shows an admin write to the event on the next read', async () => {
     const { event, bea } = await golfEvent();
     const admin = await createTestUser({ isRootAdmin: true });
     const readField = async () => (await getApp().inject({
@@ -347,7 +257,7 @@ describe('An event\'s field', () => {
     expect(polled.find((row) => row.id === bea.id)?.oddsToWin).toBe(30);
   });
 
-  it('is read afresh once a participant on it is renamed, or the event\'s sport league re-ranks one, so the next poll shows it', async () => {
+  it('shows a participant\'s new name, and a new ranking in the event\'s sport league, on the next read', async () => {
     const { event, ana, bea } = await golfEvent();
     const { sportLeagueId } = event;
     const admin = await createTestUser({ isRootAdmin: true });
@@ -428,7 +338,7 @@ describe('An event\'s field, for every scoring family', () => {
       standings: [],
     });
 
-    const rows = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents()).adminField(event.id);
+    const rows = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents()).adminField(event.id);
     const results = await fieldGames.findResults(event.id);
 
     const byRow = new Map(rows.map((row) => [row.entry.id, row]));
@@ -446,7 +356,7 @@ describe('An event\'s field, for every scoring family', () => {
 describe('A write to one field row', () => {
   it('reads that row alone to answer, with the values the whole field read gives it', async () => {
     const { event, ana } = await golfEvent();
-    const service = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings(), testDomainEvents());
+    const service = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
 
     const { result: row, statements } = await recordStatements(() => service.getEventParticipant(event.id, ana.id));
 
@@ -454,7 +364,7 @@ describe('A write to one field row', () => {
     expect(fieldReads).toHaveLength(1);
     expect(statementParams(expectDefined(fieldReads[0]))).toContain(ana.id);
     expect(expectDefined(fieldReads[0]).sql).toContain('LIMIT');
-    const [fromField] = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), createEventFieldCache(), integrationSyncFindings(), testDomainEvents()).adminField(event.id);
+    const [fromField] = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents()).adminField(event.id);
     expect(row).toEqual(fromField);
   });
 

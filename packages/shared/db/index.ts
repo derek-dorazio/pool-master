@@ -16,6 +16,7 @@ export type {
   ContestConfigTemplateEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
+  ContestEntryLimit,
   ContestEntryEventPick,
   ContestEntryPickInEvent,
   ContestEntrySeasonTeamEventPick,
@@ -171,6 +172,9 @@ export type {
   GameProviderId,
   GameLock,
   SlotGameCounts,
+  SlotGamesPlayed,
+  PostponedOrMovedMatch,
+  NextSquaresLock,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,
@@ -353,7 +357,6 @@ export type {
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
-  EventFieldKey,
   LeagueMappingDefinitions,
   LeagueSyncMapping,
 } from './sport-catalog-ports';
@@ -397,7 +400,7 @@ export type {
 } from './cup-ports';
 export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearPlace, ChampionshipYearPlaces, FrozenChampionshipYearPlaces, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedYearContestFinishRecord, ClosedYearContestRecord, FinalContest, LeagueChampionshipYearKey, LeagueChampionshipYearCloseResult, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRecord, PointsProfileRepository, TrophySlotDefinition, YearCloseContest, YearCloseSquad } from './championship-ports';
 export type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, CrownedCup, CrownedCupChampions, CrownedCupReader, CrownedCupRecord, CrownedCupSquadPoints, CrownedCupSquadRow, CrownedCupStandings } from './closed-history-ports';
-export type { HistoryContest, HistoryContestTrophy } from './history-contest';
+export type { FinishedContest, HistoryContest, HistoryContestTrophy } from './history-contest';
 export type { EventPageOfferRow, EventPageRepository, EventPageRow } from './event-page-ports';
 export type {
   ContestExpansionRepository,

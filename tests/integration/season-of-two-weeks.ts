@@ -234,9 +234,7 @@ export async function correctResult(sportEventId: string, place: MatchPlace, res
   });
   // Each side's final as the root admin saves its line, the winner's first.
   const inOrder = [...result.sides].sort((a, b) => Number(b.sideNumber === result.winnerSideNumber) - Number(a.sideNumber === result.winnerSideNumber));
-  let matches: Awaited<ReturnType<ReturnType<typeof matchResults>['saveSideLine']>> = [];
-  for (const side of inOrder) matches = await matchResults().saveSideLine(sportEventId, gameId, side.sideNumber, { final: { score: side.score, shootoutScore: null } }, ADMIN_SOURCE);
-  return matches;
+  for (const side of inOrder) await matchResults().saveSideLine(sportEventId, gameId, side.sideNumber, { final: { score: side.score, shootoutScore: null } }, ADMIN_SOURCE);
 }
 
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */

@@ -190,6 +190,56 @@ export interface ContestConfiguration extends DomainEntity {
 }
 
 /**
+ * What a roster contest's picks are checked, dealt and counted by (#3987): its rules, and whether
+ * it covers a whole Season, which says the table its picks are in (`rosterPickPoolOf`). A pick
+ * change, a draw and the entry reminders read it.
+ * Don't use for: a room or receipt that also shows the tiebreaker (`ContestPickSetup`), or what a
+ * pick is worth (`ContestRosterScoring`).
+ */
+export type ContestRosterRules = Pick<ContestConfiguration, 'rules' | 'coverageMode'>;
+
+/**
+ * What a roster contest's room and its entry receipts show (#3987): the rules and coverage mode
+ * its picks are taken by, and the tiebreaker its entries guess.
+ * Don't use for: checking, dealing or counting picks, which no tiebreaker decides
+ * (`ContestRosterRules`), or what a pick is worth (`ContestRosterScoring`).
+ */
+export type ContestPickSetup = Pick<ContestConfiguration, 'rules' | 'coverageMode' | 'tiebreaker'>;
+
+/**
+ * What a pick'em's game picks are taken, scored and ranked by (#3987): its rules (mode and ranked
+ * slate), its scoring and its tiebreaker. A game pick week, the pick'em boards and their
+ * settlement read it.
+ * Don't use for: a roster board (`ContestRosterScoring`), or a bracket's, which has no rules of
+ * its own to read (`ContestBracketScoring`).
+ */
+export type ContestScoringSetup = Pick<ContestConfiguration, 'rules' | 'scoring' | 'tiebreaker'>;
+
+/**
+ * What a roster contest's picks are scored and ranked by (#3987): its scoring and tiebreaker, the
+ * rules that say how many picks count, and whether it covers a whole Season (which table the picks
+ * scored are in). The roster board and roster settlement read it.
+ * Don't use for: taking roster picks, which scores nothing (`ContestRosterRules`), or game picks
+ * (`ContestScoringSetup`).
+ */
+export type ContestRosterScoring = Pick<ContestConfiguration, 'rules' | 'coverageMode' | 'scoring' | 'tiebreaker'>;
+
+/**
+ * What a bracket contest's picks are scored and ranked by (#3987): its points per round and its
+ * tiebreaker. The bracket board and bracket settlement read it.
+ * Don't use for: any other contest type's board, whose rules decide what counts
+ * (`ContestRosterScoring`, `ContestScoringSetup`).
+ */
+export type ContestBracketScoring = Pick<ContestConfiguration, 'scoring' | 'tiebreaker'>;
+
+/**
+ * What an email's summary of a contest words (#3987): its rules, with the scoring the rules
+ * sentence tells, and its entries per member.
+ * Don't use for: ranking or settling (each board has its own scoring type above), or the check before an entry is made.
+ */
+export type ContestSummarySettings = Pick<Required<ContestConfiguration>, 'rules' | 'scoring' | 'maxEntriesPerSquad'>;
+
+/**
  * A contest's or template's tiebreaker (#368, #2018): what an entry guesses, and the lowest and
  * highest guess taken. Entries tied on score in a slot are ordered by the guess closest to the
  * actual value. The range is the league's, seeded on its templates.

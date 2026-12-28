@@ -50,7 +50,7 @@ export const survivorPredictionEngine: PredictionEngine = {
     // The week's pick is marked right or wrong as a straight-up pick is, 1 point when its team
     // wins: what the week screen shows. A survivor contest has no scoring settings (#2018): who
     // is still standing is the season read's.
-    return scoreGamePicks(games, predictions, { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 });
+    return scoreGamePicks(games, predictions, { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 }, new Map());
   },
 
   acceptsConfidence({ confidence }) {

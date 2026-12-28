@@ -1,8 +1,9 @@
-import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
+import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getProviderSyncRun, previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
+import { awaitJobsIdle } from '@poolmaster/test-data-documents';
 import { GamePickPreviewResponseSchema, ProviderManualSyncSubmissionResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
-import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
+import { awaitEventJobsStopped, cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
@@ -24,6 +25,8 @@ const created = { sportEventIds: new Set<string>() };
 afterAll(async () => {
   const db = getFunctionalPrisma();
   const eventIds = [...created.sportEventIds];
+  // The field refresh a test queued writes the event's field: it stops before the field is deleted.
+  await awaitEventJobsStopped(eventIds);
   if (eventIds.length) await unlinkContestsFromSportEvents(db, eventIds);
   await cleanupFunctionalData();
   await deleteTestDataLeagues(db);
@@ -135,6 +138,10 @@ describe('A root admin\'s event and schedule tools (#2687)', () => {
     expect(refreshed.response?.status).toBe(202);
     const submission = expectMatchesSchema(ProviderManualSyncSubmissionResponseSchema, refreshed.data);
     expect(submission.syncRuns.map((run) => ({ kind: run.kind, sportEventId: run.sportEventId, providerName: run.providerName }))).toEqual([{ kind: 'FIELD', sportEventId: eventId, providerName: 'Test data' }]);
+    // The refresh runs after the answer and writes the field again: it ends before the suite's clean-up deletes that field (#3950).
+    await awaitJobsIdle(admin.client, tournament.sportLeagueId, new Date(submission.submittedAt), 150_000);
+    const [{ id: syncRunId }] = submission.syncRuns;
+    expect((await getProviderSyncRun({ client: admin.client, path: { syncRunId } })).data.status).toBe('COMPLETED');
   });
 });
 

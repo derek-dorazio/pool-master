@@ -1,3 +1,4 @@
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
@@ -25,7 +26,6 @@ import { LeagueStatus,
   MatchFormat,
   type ContestTemplateSlot,
   SeasonSlotStatus,
-  squaresGameChoices,
   contestFormatForContestType,
   TiebreakerKind,
   TierSetKind,
@@ -93,6 +93,7 @@ function testSlotsLockedAtStart(cutoff: ContestCutoff, sportEvent: { startDate: 
 import { createBatchedContestOpeningReader, createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
+  configurationPartsOf,
   fakeContestRepo,
   fakeSportEventParticipantRepo,
 } from '../../support/repo-fakes';
@@ -245,10 +246,10 @@ function createContestConfigurationRepo(
     updatedAt: new Date(),
   };
 
+  const findForEditByContest = jest.fn().mockImplementation(async () => ({ ...state }));
   return {
-    findByContest: jest.fn().mockImplementation(async () => ({ ...state })),
-    findForEditByContest: jest.fn().mockImplementation(async () => ({ ...state })),
-    findByContests: jest.fn().mockImplementation(async () => [{ ...state }]),
+    ...configurationPartsOf(findForEditByContest),
+    findForEditByContest,
     editSettings: jest.fn().mockImplementation(async (_id, updates) => {
       Object.assign(state, updates, {
         updatedAt: new Date('2026-04-07T12:00:02.000Z'),
@@ -458,7 +459,7 @@ function createSportEventReader(overrides?: Partial<{
   isPlayerSetBuilt: jest.Mock;
   findKnockoutProblems: jest.Mock;
   findCutoffTimings: jest.Mock;
-  findSquaresGameChoices: jest.Mock;
+  findSquaresGameSlot: jest.Mock;
   findMatchStructures: jest.Mock;
   findEventShapes: jest.Mock;
 } {
@@ -477,7 +478,7 @@ function createSportEventReader(overrides?: Partial<{
     findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null]))),
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
     findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
-    findSquaresGameChoices: jest.fn().mockResolvedValue([]),
+    findSquaresGameSlot: jest.fn().mockResolvedValue(null),
     findMatchStructures: jest.fn(async () => ({ matches: [], slotTeams: new Map() })),
     findEventShapes: jest.fn(async () => []),
     // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
@@ -1049,7 +1050,7 @@ describe('ContestManagementService', () => {
       const opened = buildService();
       const detail = await opened.service.openContest('league-1', 'contest-1');
       expect(detail).toMatchObject({ status: ContestStatus.OPEN, squadsYetToEnter: [] });
-      expect(opened.configurations.findByContest).toHaveBeenCalledTimes(1);
+      expect(opened.configurations.findForEditByContest).toHaveBeenCalledTimes(1);
 
       const deleted = buildService();
       const draft = await deleted.contestCoreRepo.findWithDrawById('contest-1');
@@ -1797,7 +1798,7 @@ describe('ContestManagementService', () => {
 
   it('answers an internal error, not a 404, for a contest with no configuration, a state its one-transaction create rules out (#2626)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
+    (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValueOnce(null);
 
     const service = calledVia(new ContestManagementService({
       now: () => new Date(),
@@ -2162,7 +2163,7 @@ describe('ContestManagementService', () => {
 
     it('answers 404 CONTEST_NOT_FOUND changing settings of a contest with no contest row, and an internal error for one with no configuration', async () => {
       const configurationRepo = createContestConfigurationRepo();
-      (configurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
+      (configurationRepo.findForEditByContest as jest.Mock).mockResolvedValueOnce(null);
       await expect(build({ configurationRepo }).service.updateContestConfiguration('league-1', 'contest-1', expectDefined(CREATE.configuration)))
         .rejects.toThrow('has no configuration');
 
@@ -2208,7 +2209,7 @@ describe('ContestManagementService', () => {
 
     it('answers an internal error opening a draft with no configuration, a state its one-transaction create rules out', async () => {
       const configurationRepo = createContestConfigurationRepo();
-      (configurationRepo.findByContest as jest.Mock).mockResolvedValue(null);
+      (configurationRepo.findForEditByContest as jest.Mock).mockResolvedValue(null);
 
       await expect(build({ configurationRepo }).service.openContest('league-1', 'contest-1'))
         .rejects.toThrow('has no configuration');
@@ -2371,7 +2372,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
-    (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValue({
+    (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValue({
       scoring: GOLF_TEMPLATE_SCORING,
       id: 'config-1',
       contestId: 'contest-1',
@@ -2460,7 +2461,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
-    (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValue({
+    (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValue({
       scoring: GOLF_TEMPLATE_SCORING,
       id: 'config-1',
       contestId: 'contest-1',
@@ -2800,7 +2801,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findKnockoutProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, null]))),
       countCoveredRounds: jest.fn().mockResolvedValue(4),
       findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
-      findSquaresGameChoices: jest.fn().mockResolvedValue([]),
+      findSquaresGameSlot: jest.fn().mockResolvedValue(null),
       findMatchStructures: jest.fn(async () => ({ matches: [], slotTeams: new Map() })),
       findEventShapes: jest.fn(async () => []),
     };
@@ -2877,7 +2878,7 @@ describe('ContestManagementService — a contest of several events', () => {
     const configurationRepo = createContestConfigurationRepo();
     const logger = fakeLogger();
     if (options.storedConfigJson) {
-      (configurationRepo.findByContest as jest.Mock).mockResolvedValue({
+      (configurationRepo.findForEditByContest as jest.Mock).mockResolvedValue({
         scoring: GOLF_TEMPLATE_SCORING,
         id: 'config-1',
         contestId: 'contest-1',
@@ -3010,7 +3011,7 @@ describe('ContestManagementService — a contest of several events', () => {
   describe('changing the event and starting slot of a contest in Set up', () => {
     it('answers an internal error changing the event of a contest with no configuration, changing nothing', async () => {
       const { service, contestRepo, configurationRepo } = build({ contest: { status: ContestStatus.DRAFT } });
-      jest.mocked(configurationRepo.findByContest).mockResolvedValue(null);
+      jest.mocked(configurationRepo.findForEditByContest).mockResolvedValue(null);
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
         .rejects.toThrow('has no configuration');
@@ -3715,7 +3716,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo(SQUARES_SCORING, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 });
     const reader = createSportEventReader({ sport: Sport.FOOTBALL, playsMatches: true, gameCount: 1 });
-    // The event's one match, its Game 1 the game sent, read through the shared choices rule.
+    // The event's one match, its Game 1 the game sent, read through the shared rule for a squares Game.
     const match = legacyMatch({
       id: 'match-1',
       status: gameStatus ?? MatchStatus.SCHEDULED,
@@ -3723,8 +3724,8 @@ describe('ContestManagementService squares rules (#711)', () => {
       slot: roundSlot(SlotKind.FINAL, { seasonSlotId: `season-slot-${gameSlotDefinitionId}`, squaresEligible }),
     });
     const withGame = { ...match, games: match.games.map((game) => ({ ...game, id: gameStatus === null ? 'another-game' : GAME_ID })) };
-    reader.findSquaresGameChoices.mockImplementation(async (sportEventId: string, now: Date) =>
-      (sportEventId === EVENT_ID ? squaresGameChoices([withGame], now) : []));
+    reader.findSquaresGameSlot.mockImplementation(async (sportEventIds: readonly string[], gameId: string, now: Date) =>
+      gameReadersOver(inMemoryMatchReads(async () => [{ ...withGame, sportEventId: EVENT_ID }])).eventGames.squaresGameSlot(sportEventIds, gameId, now));
     const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
@@ -4109,7 +4110,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), ids) },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches }, games: store.gameRepo() }),
+      eventGames: gameReadersOver(inMemoryMatchReads(async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT, games: game.games.map((played) => ({ ...played, sportEventId: EVENT })) })))).eventGames,
       rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
     });
@@ -4166,7 +4167,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
     expect(cutoffTiming(squares, event, games).startDate).not.toEqual(event.startDate);
   });
 
-  it('counts the games without a spread, leaving out a cancelled one, and lists the squares Game choices', async () => {
+  it('counts the games without a spread, leaving out a cancelled one, and names the slot of a squares Game, but of none with no lock yet', async () => {
     const games = [
       legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, homeSpread: null, scheduledDate: new Date('2026-01-03T00:00:00.000Z') }),
       legacyMatch({ id: 'g2', status: MatchStatus.SCHEDULED, roundNumber: 2, homeSpread: -3.5, scheduledDate: new Date('2026-01-03T00:00:00.000Z') }),
@@ -4178,8 +4179,9 @@ describe('createContestSportEventReader field, game and price reads', () => {
     const everyRound = { slotDefinitionIds: games.map((game) => game.slot.slotDefinitionId) };
 
     await expect(reader.countEventGames([EVENT]).then((counts) => countedOver(counts.get(EVENT), everyRound).withoutSpread)).resolves.toBe(1);
-    // The open two locked at one moment are offered by round; the one with no lock is not.
-    await expect(reader.findSquaresGameChoices(EVENT, new Date('2026-01-01T00:00:00.000Z')).then((choices) => choices.map(({ game }) => game.id))).resolves.toEqual(['g1-g1', 'g2-g1']);
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    await expect(reader.findSquaresGameSlot([EVENT], 'g2-g1', now)).resolves.toBe(games[1].slot.seasonSlotId);
+    await expect(reader.findSquaresGameSlot([EVENT], 'g4-g1', now)).resolves.toBeNull();
   });
 });
 

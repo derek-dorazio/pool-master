@@ -18,7 +18,6 @@ import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
   PrismaContestEntryRepository,
   PrismaContestRepository,
-  PrismaSportEventRoundMatchRepository,
   PrismaSquaresRepository,
 } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
@@ -112,14 +111,6 @@ describe('the squares contests played on a Game', () => {
     expect((await resettles.findCandidates(seasonSlotId, { contestType: 'SQUARES', status: 'COMPLETED' })).map((candidate) => candidate.contestId)).toEqual([settled.contestId]);
     expect(await resettles.findCandidates(seasonSlotId, { contestType: 'PICK_EM', status: 'COMPLETED' })).toEqual([]);
   });
-
-  it('reads a Game\'s match by the Game\'s id, and none for an id no Game has', async () => {
-    const fixture = await seedSquaresContest();
-    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
-
-    expect((await matches.findByGameId(fixture.gameOneId))?.id).toBe(fixture.gameId);
-    expect(await matches.findByGameId(randomUUID())).toBeNull();
-  });
 });
 
 describe('PrismaSquaresRepository claiming and clearing', () => {
@@ -156,18 +147,20 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
     expect(await squares.findSquares(fixture.contestId)).toHaveLength(2);
   });
 
-  it('[leaves-others] PrismaSquaresRepository.clear clears a held box only for its holder, and answers empty for a box nobody holds, leaving the holder\'s other box', async () => {
+  it('[leaves-others] PrismaSquaresRepository.clear clears a held box only for its holder, and answers empty for a box nobody holds, leaving the holder\'s other boxes in its row and column', async () => {
     const fixture = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const [holder, other] = fixture.entryIds;
     await squares.claim(claimOf(fixture, holder, 2, 2));
-    await squares.claim(claimOf(fixture, holder, 3, 3));
+    // The holder's boxes in the same row and in the same column stay.
+    await squares.claim(claimOf(fixture, holder, 2, 5));
+    await squares.claim(claimOf(fixture, holder, 5, 2));
     const box = { contestId: fixture.contestId, rowIndex: 2, columnIndex: 2 };
 
     expect(await squares.clear({ ...box, contestEntryId: other })).toBe('empty');
     expect(await squares.clear({ ...box, contestEntryId: holder })).toBe('cleared');
     expect(await squares.clear({ ...box, contestEntryId: holder })).toBe('empty');
-    expect(await squares.findSquares(fixture.contestId)).toEqual([expect.objectContaining({ contestEntryId: holder, rowIndex: 3, columnIndex: 3 })]);
+    expect((await squares.findSquares(fixture.contestId)).map(({ contestEntryId, rowIndex, columnIndex }) => [contestEntryId, rowIndex, columnIndex]).sort((left, right) => String(left).localeCompare(String(right)))).toEqual([[holder, 2, 5], [holder, 5, 2]]);
   });
 
   it('refuses a box outside the 10x10 grid in the database', async () => {

@@ -403,6 +403,13 @@ export interface ContestCoveredSlot {
   /** A test slot (QA only): the sync never schedules it, so its event's start stands for its own. */
   isTestData: boolean;
   sportEventId: string | null;
+  /**
+   * Whether the contest has settled the slot's games (#4064): a pick'em or survivor week, or a
+   * bracket, whose picks then show what the settle saved on them
+   * (`ContestEntryRoundMatchPrediction.settled`). As of when the contest was read, so a reader of
+   * the picks reads the contest first. Always false for a roster contest, which counts no games.
+   */
+  gamesSettled: boolean;
   /** The competition the slot is in, such as REGULAR or CFP, and its name when it has one. */
   competitionCode: string;
   competitionName: string | null;

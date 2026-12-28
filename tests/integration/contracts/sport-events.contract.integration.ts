@@ -227,19 +227,6 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.findFieldKey', () => {
-      it('answers the event\'s results and field versions as they stand, with no participant versions for an event with no field, and null for an unknown id', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const event = await w.event(league, { startsAt: at(5) });
-        await w.events.markResultsChanged([event], []);
-        await w.events.markFieldChanged([event]);
-
-        expect(await w.events.findFieldKey(event)).toEqual({ resultsVersion: await w.resultsVersionOf(event), fieldVersion: await w.fieldVersionOf(event), participantVersions: 0 });
-        expect(await w.events.findFieldKey(randomUUID())).toBeNull();
-      });
-    });
-
     describe('SportEventRepository.markFieldChanged', () => {
       it('[leaves-others] moves each named event\'s field version up by one, once for an id named twice, leaving its results version, an event not named and an unknown id alone', async () => {
         const w = world();

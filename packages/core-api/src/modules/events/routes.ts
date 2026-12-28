@@ -25,7 +25,6 @@ import '@poolmaster/shared/dto/participants.dto';
 import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { createEventHandlers, type EventHandlerDeps } from './handler';
-import type { EventFieldCache } from './event-field-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
@@ -35,8 +34,6 @@ import { YEAR_CLOSED_REFUSAL } from '../championship/year-open';
 
 export interface EventsModuleOptions {
   ingestionService: IngestionService;
-  /** The app's one event field cache (#1163), kept at its inputs' versions, so every write that changes a field misses it (#3688). */
-  eventFieldCache: EventFieldCache;
   /** The app's one set of event services (#3004). */
   sportEventServices: EventHandlerDeps['services'];
   sportLeaguePageService: EventHandlerDeps['eventOverviews'];
@@ -74,7 +71,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   const handler = createEventHandlers({
     now: systemClock,
-    fieldCache: opts.eventFieldCache,
     services: opts.sportEventServices,
     ingestion: opts.ingestionService,
     eventOverviews: opts.sportLeaguePageService,
@@ -1074,7 +1070,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'A series Game\'s final counts the series again: a series it decides, or whose winner it changes, takes that result in the same write; 409 SERIES_RESULT_REOPENS where a decided series would be left with no winner. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. '
-        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket, and in \`entry\` the automatic Re-settle the change is followed by and the one it left queued. Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+        + `422 ${BRACKET_NOT_A_BRACKET} Returns the match changed, and in \`entry\` the automatic Re-settle the change is followed by and the one it left queued. Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'saveGameSideLine',
       params: {
         type: 'object',
@@ -1198,11 +1194,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'The kickoff is written through its owner (Game 1\'s is its match\'s) and its slot is dated again, as after any Game write, and an override on the Game records who entered it, when and why. '
         + 'The sync keeps the entered kickoff where the feed sends none or a day only; the feed\'s first timed kickoff replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. '
         + '404 EVENT_NOT_FOUND. 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in the event.'
-        + '409 GAME_KICKOFF_FED when the feed sent the Game\'s kickoff with its time. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the bracket. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '409 GAME_KICKOFF_FED when the feed sent the Game\'s kickoff with its time. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the match changed. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'enterGameKickoff',
       params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
       body: schemaRef('EnterGameKickoffRequest'),
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409) },
+      response: { 200: schemaRef('SportEventRoundMatchResponse'), ...errors(400, 401, 403, 404, 409) },
     },
     handler: handler.enterGameKickoff,
   });
@@ -1210,9 +1206,9 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.put('/:eventId/games/:gameId/status', {
     ...write,
     queryCeiling: {
-      statements: 34,
+      statements: 36,
       why: 'Calling off a synced week\'s last game writes the Game, the match and its standings, then moves the Season slot, the event slot and the event in the same unit of work, '
-        + 'with the override, its findings and the follow-up jobs, the slot\'s and the event\'s status moves each writing theirs, the event pages\' clear among them (#3830, #3884): a fixed number of statements whatever the week\'s size, held by the scaling case; this number is the week the suite calls off.',
+        + 'with the override, its findings and the follow-up jobs, the slot\'s and the event\'s status moves each writing theirs, the event pages\' clear among them (#3830, #3884), and reads the one Game named before and its one match after, each by id (#4052): a fixed number of statements whatever the week\'s size, held by the scaling case; this number is the week the suite calls off.',
     },
     schema: {
       tags: TAGS,
@@ -1225,7 +1221,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + '404 EVENT_NOT_FOUND. 422 SPORT_EVENT_NOT_BRACKET. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 409 SPORT_EVENT_TAKES_NO_SCORES for a cancelled event; a completed event takes it past its correction window too, since that window bounds the feed, not a root admin (#3798). 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event. '
         + '422 GAME_STATUS_INVALID for any other status, or a Game of a series. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds. '
-        + 'Returns the bracket, and in `entry` the standing picks and contests the cancellation reached, counted before it was written. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + 'Returns the match changed, and in `entry` the standing picks and contests the cancellation reached, counted before it was written. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'enterGameStatus',
       params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
       body: schemaRef('EnterGameStatusRequest'),

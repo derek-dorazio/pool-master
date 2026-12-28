@@ -48,7 +48,7 @@ describe('championship handlers', () => {
   });
   const calendar = new ChampionshipCalendarService({
     now: () => new Date(),
-    years: { readCalendarInput: () => Promise.resolve({ openContestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }) },
+    years: { readCalendarInput: () => Promise.resolve({ openContestYears: [], unfinishedContests: [], closedYears: [2025], unfinishedSlots: [], currentSeasonYears: [2026] }), readCurrentYearInput: () => Promise.resolve({ openContestYears: [], liveContestYears: [], closedYears: [2025], currentSeasonYears: [2026] }) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
     cups: { findOpenCupYears: () => Promise.resolve([]) },
     crownedCups: { findYears: () => Promise.resolve([]) },
@@ -61,6 +61,12 @@ describe('championship handlers', () => {
     const reply = await callHandler(handlers.getChampionshipCalendar, stubRequest({ params: { id: 'league-1' } }));
 
     expect(reply).toMatchObject({ statusCode: 200, body: { currentYear: 2026, years: [{ championshipYear: 2026, isClosed: false }, { championshipYear: 2025, isClosed: true }] } });
+  });
+
+  it('answers a league\'s current championship year alone', async () => {
+    const handlers = createChampionshipHandlers(service(jest.fn()), calendar);
+
+    expect(await callHandler(handlers.getCurrentChampionshipYear, stubRequest({ params: { id: 'league-1' } }))).toMatchObject({ statusCode: 200, body: { currentYear: 2026 } });
   });
 
   it('answers a league\'s championship year with it', async () => {

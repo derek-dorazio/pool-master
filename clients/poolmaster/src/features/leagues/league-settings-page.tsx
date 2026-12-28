@@ -19,7 +19,7 @@ import {
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
-import { useChampionshipCalendarQuery, useLeagueProfileNames } from '@/features/championships/use-championship-query';
+import { useCurrentChampionshipYear, useLeagueProfileNames } from '@/features/championships/use-championship-query';
 import { LeaguePaymentsSection } from '@/features/billing/payment-history-sections';
 import { hasPlanFeature, lowestPlanIncluding } from '@/features/plans/plan-features';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
@@ -68,7 +68,7 @@ export function LeagueSettingsPage() {
   const { members } = useLeagueMembersQuery(leagueId);
   const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(leagueId);
   // The points and championship profiles the league is on, named from the profiles the API lists (#2035).
-  const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
+  const currentYear = useCurrentChampionshipYear(leagueId);
   const profileNames = useLeagueProfileNames(league !== undefined && hasPlanFeature(league, PlanFeature.CUP_SETTINGS) ? league : null, currentYear);
   // Only a locked section names a plan, so the plan list is read only when one shows.
   const hasLockedSection = league !== undefined && (!hasPlanFeature(league, PlanFeature.CUP_SETTINGS) || !hasEventEmails(league));

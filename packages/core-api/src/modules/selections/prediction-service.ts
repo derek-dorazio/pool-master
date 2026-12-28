@@ -36,11 +36,11 @@ import { LeagueStatus,
   type ContestEntryStatusMove,
   ContestStatus,
   PickEmMode,
+  PickOutcome,
   PredictionVoidReason,
   type SportEventRoundSlot,
   ContestType,
   contestEntrySlotStatus,
-  gamePickVoidReasonOf,
   contestEntrySlotTiebreaker,
   entrySlotScope,
   entrySlotOfCoveredSlot,
@@ -51,7 +51,7 @@ import { LeagueStatus,
   type Contest,
   type ContestWithCoverage,
   type ContestWithDraw,
-  type ContestConfiguration,
+  type ContestScoringSetup,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
   type PickEmContestRules,
@@ -59,6 +59,7 @@ import { LeagueStatus,
   type SportEvent,
   type SquadMembership,
   type SportEventRoundMatchResults,
+  type SportEventRoundMatchSchedule,
   type SportEventRoundMatchStructure,
   type SportEventParticipant,
   survivorLivesOf,
@@ -75,17 +76,15 @@ import { LeagueStatus,
   rankedSlate,
   type SeasonSlotPoll,
   MatchStatus,
-  openingRoundNumber,
   AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, scoredWeekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
+import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
   BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
-  GamePickVoid,
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRepository,
@@ -123,6 +122,7 @@ import type { GamePicksReceiptNotice } from '../notifications/entry-receipts';
 import { PickEmRulesMissingError } from '../contests/pick-em-standings';
 import { loadSurvivorRecords, openWeekShapes, survivorPicksByEntry, survivorWeeksOf, type OpenSurvivorWeek, type SurvivorRecords, type SurvivorRecordsReadDeps } from '../contests/survivor-standings';
 import type { EventGamesReads } from '../events/event-games-reader';
+import type { GameResultsReads } from '../events/game-results-reader';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -130,13 +130,20 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findMovedToSlots'>;
-  /** The games of a survivor contest's other open weeks (#4052): who won decides a week, so no score is read. */
-  eventGames: Pick<EventGamesReads, 'slotShapes'>;
+  /** The slot each moved game now plays in, for a voided pick's words. */
+  matches: Pick<SportEventRoundMatchRepository, 'findMovedToSlots'>;
+  /**
+   * The games a pick screen lists, with their kickoffs and locks and who won: a week's, a whole
+   * bracket's or a preview's; the games of a survivor contest's other open weeks (#4052); and the
+   * games whose picks are void. No score is among them (#4064).
+   */
+  eventGames: Pick<EventGamesReads, 'slotShapes' | 'slotSchedules' | 'gameSchedules' | 'gamesOutOfSlot'>;
+  /** The scores of a week still being played, for a pool against the spread only. */
+  gameResults: Pick<GameResultsReads, 'slotResults'>;
   /** What a survivor contest's settled weeks saved (#4052). */
   slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
@@ -215,7 +222,7 @@ export function pickedSideOf<Side extends Pick<GamePickSide, 'predictedTeam' | '
 }
 
 export interface GamePickGame {
-  match: SportEventRoundMatchResults;
+  match: SportEventRoundMatchSchedule;
   /** The game's scheduled time, else its event's start. */
   kickoff: Date;
   /** Whether `kickoff` is the game's own scheduled time (#3140). */
@@ -234,7 +241,7 @@ export interface GamePickGame {
   revealed: boolean;
   /** Null when the entry has none, or the viewer may not see it yet. */
   pick: ContestEntryRoundMatchPrediction | null;
-  /** How the pick stands against the results; null with no pick shown, or where the type is not scored yet. */
+  /** How the pick stands: what its week's settlement saved once that week has settled, else against the results so far; null with no pick shown, or where it is not scored. */
   pickScore: ScoredBracketPick | null;
   /** A survivor pick's week, as the entry's season decides it (#1992); null with no pick shown, and outside a survivor pool. */
   survivorOutcome: SurvivorWeekOutcome | null;
@@ -284,7 +291,7 @@ export interface GamePicksView {
   tiebreakerValue: number | null;
   /** The contest's tiebreaker (#368): what the guess is of and its range; null when it has none. */
   tiebreaker: ContestTiebreaker | null;
-  /** Points so far and the most still possible; null while hidden or where the type is not scored yet. */
+  /** Points so far and the most still possible, one number once the week has settled; null while hidden, where it is not scored, and in a settled week whose picks earn no points (survivor). */
   points: number | null;
   maxPossiblePoints: number | null;
   games: GamePickGame[];
@@ -472,8 +479,6 @@ interface WeekSetup {
   sportEvent: SportEvent;
   /** The timing the contest's window runs on: the event's (#721). */
   window: EventTiming;
-  /** The event's opening round: a later round's game with no time yet has not kicked off (#785). */
-  openingRound: number;
   /** The event's field, and each row's seed as a reseeded bracket and the upset bonus read it. */
   field: SportEventParticipant[];
   seedOf: Map<string, number | null>;
@@ -484,26 +489,36 @@ interface WeekSetup {
   /** A bracket's teams seated to enter a reseeded round on no match of it (#2749); empty for any other contest type. */
   reseedByes: ReseedBye[];
   /** The week's games, in game-number order: cancelled games are not picked. A ranked pick'em shows them all, and picks its slate. */
-  weekGames: SportEventRoundMatchResults[];
+  weekGames: SportEventRoundMatchSchedule[];
   /** The games the entry picks, scores and gives confidence values to: the week's slate (#2165), every week game in an unranked pool. */
-  games: SportEventRoundMatchResults[];
+  games: SportEventRoundMatchSchedule[];
   /**
    * The games a confidence week's values range over (#2674): `games` and the week's covered games
    * in its slate that were postponed or moved away, whose voided picks keep their values. An
    * entry's week also counts a game cancelled after the entry gave it a value.
    */
-  confidenceGames: SportEventRoundMatchResults[];
+  confidenceGames: SportEventRoundMatchSchedule[];
   /** A ranked pick'em's slate and the polls it was set from (#2165); null in an unranked pool. */
   slate: (GamePicksSlate & { waiting: boolean; polls: ReadonlyMap<string, SeasonSlotPoll> }) | null;
   /** The game whose total points the tiebreaker guesses, among the week's games: the slot's, in or out of the slate. */
-  tiebreakerGame: SportEventRoundMatchResults | null;
+  tiebreakerGame: SportEventRoundMatchSchedule | null;
+}
+
+/** How an entry's picks for a week came out: each pick's outcome by match id, and what they add up to. */
+interface WeekScore extends Pick<PicksScore, 'picks'> {
+  points: number | null;
+  maxPossiblePoints: number | null;
 }
 
 interface WeekContext extends WeekSetup {
   contest: ContestWithDraw;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
   entrySlotId: string;
-  configuration: ContestConfiguration | null;
+  /** The Season slot of that covered slot: what a week's scores are read by. */
+  entrySeasonSlotId: string;
+  /** Whether the week has settled (#4064): its picks then show what settlement saved, and nothing is scored again. */
+  settled: boolean;
+  configuration: ContestScoringSetup | null;
   entry: ContestEntry & { squadName: string };
   /** The active memberships of the entry's squad: whose entry it is, and who gets its receipt (#2600). */
   squadMemberships: SquadMembership[];
@@ -538,10 +553,10 @@ function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: Read
  * its pick is closed for the contest given, an opened one for a preview.
  */
 function gameRow(
-  setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
+  setup: Pick<WeekSetup, 'engine' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
   contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   teams: TeamLookup,
-  match: SportEventRoundMatchResults,
+  match: SportEventRoundMatchSchedule,
   sides: PredictedSides | undefined,
   now: Date,
 ): Omit<GamePreview, 'pick'> {
@@ -549,7 +564,7 @@ function gameRow(
   return {
     match,
     ...weekGameKickoff(match, setup.sportEvent.startDate),
-    sides: scoredWeekGameSidesOf(match)(teams.byField).map((side) => {
+    sides: weekGameSidesOf(match)(teams.byField).map((side) => {
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
       const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);
@@ -744,7 +759,7 @@ export class PredictionService {
    * however many contests the games' picks are in.
    */
   async voidUnplayedGamePicks(sportEventId: string): Promise<{ voidedCount: number; contestCount: number }> {
-    const voids = this.unplayedGameVoids(await this.deps.matches.findBySportEvent(sportEventId));
+    const voids = (await this.deps.eventGames.gamesOutOfSlot(sportEventId)).map(({ sportEventRoundMatchId, reason }) => ({ sportEventRoundMatchId, reason }));
     if (voids.length === 0) return { voidedCount: 0, contestCount: 0 };
     const contestIds = await this.deps.predictions.findContestsToVoid(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
     if (contestIds.length === 0) return { voidedCount: 0, contestCount: 0 };
@@ -776,12 +791,11 @@ export class PredictionService {
    * not reach, and a run again reopens nothing.
    */
   async reopenVoidedEntryWeeks(sportEventId: string, contestId: string): Promise<{ reopenedCount: number }> {
-    const matches = await this.deps.matches.findBySportEvent(sportEventId);
-    const voids = this.unplayedGameVoids(matches);
-    if (voids.length === 0) return { reopenedCount: 0 };
-    const reached = await this.deps.predictions.findVoidedOnMatches(voids.map((each) => each.sportEventRoundMatchId), contestId);
+    const outOfSlot = await this.deps.eventGames.gamesOutOfSlot(sportEventId);
+    if (outOfSlot.length === 0) return { reopenedCount: 0 };
+    const reached = await this.deps.predictions.findVoidedOnMatches(outOfSlot.map((each) => each.sportEventRoundMatchId), contestId);
     // Each week a void reached is its own slot's (#2016, 18.A0): one reopen per entry and slot.
-    const seasonSlotOfMatch = new Map(matches.map((match) => [match.id, match.slot.seasonSlotId]));
+    const seasonSlotOfMatch = new Map(outOfSlot.map((game) => [game.sportEventRoundMatchId, game.seasonSlotId]));
     const slotsByEntry = new Map<string, Set<string>>();
     for (const pick of reached) {
       const seasonSlotId = seasonSlotOfMatch.get(pick.sportEventRoundMatchId);
@@ -794,14 +808,6 @@ export class PredictionService {
       }
     }
     return { reopenedCount };
-  }
-
-  /** The event's games that will not be played in their slot, each with the reason its picks are voided. */
-  private unplayedGameVoids(matches: readonly SportEventRoundMatchResults[]): GamePickVoid[] {
-    return matches.flatMap((match) => {
-      const reason = gamePickVoidReasonOf(match);
-      return reason === null ? [] : [{ sportEventRoundMatchId: match.id, reason }];
-    });
   }
 
   /**
@@ -1066,7 +1072,7 @@ export class PredictionService {
     return season.eliminatedInWeek < season.weekNumber ? selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season)) : null;
   }
 
-  private assertGameOpen(context: WeekContext, game: SportEventRoundMatchResults): void {
+  private assertGameOpen(context: WeekContext, game: SportEventRoundMatchSchedule): void {
     if (!areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now)) {
       this.deps.logger?.warn(
         { action: 'prediction.gameStarted', data: { entryId: context.entry.id, sportEventRoundMatchId: game.id } },
@@ -1100,11 +1106,13 @@ export class PredictionService {
     const { sportEventId } = scope;
     const entry = await this.deps.entries.findByIdWithSquad(entryId);
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
+    const entrySlot = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
+    if (entrySlot === undefined) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
 
     const [sportEvents, configuration, matches, predictions, memberships, field, fedPlaces] = await Promise.all([
       this.deps.sportEvents.findByIds([sportEventId]),
-      this.deps.configurations.findByContest(contestId),
-      this.deps.matches.findBySportEvent(sportEventId),
+      this.deps.configurations.findScoringSetupByContest(contestId),
+      this.weekSchedules(contestType, scope),
       this.deps.predictions.findByEntryAndEvent(entryId, sportEventId),
       this.deps.squadMemberships.findBySquads([entry.squadId]),
       this.deps.field.findBySportEvent(sportEventId),
@@ -1136,6 +1144,10 @@ export class PredictionService {
       ...setup,
       contest,
       entrySlotId: contestSeasonSlotId,
+      entrySeasonSlotId: entrySlot.seasonSlotId,
+      // Read with the contest, before the picks: a week that settles in between still reads as being
+      // played, and no pick reads as settled without what its settlement saved.
+      settled: entrySlot.gamesSettled,
       configuration,
       entry,
       weekMatchIds,
@@ -1147,6 +1159,17 @@ export class PredictionService {
       ownEntry: actorUserId !== undefined && memberships.some((membership) => membership.userId === actorUserId),
       now,
     };
+  }
+
+  /**
+   * The games a pick sheet works with. A weekly pool's are its week's slots' alone. A bracket reads
+   * its whole event: a play-in the contest leaves out still names the teams of the seats it feeds,
+   * and a team's games decide whether it is out.
+   */
+  private weekSchedules(contestType: PredictionContestType, { sportEventId, coveredSlots }: Pick<EntrySlotScope, 'sportEventId' | 'coveredSlots'>): Promise<SportEventRoundMatchSchedule[]> {
+    return contestType === ContestType.BRACKET
+      ? this.deps.eventGames.gameSchedules([sportEventId])
+      : this.deps.eventGames.slotSchedules([sportEventId], coveredSlots.map((slot) => slot.seasonSlotId));
   }
 
   /** The event's stored polls (#2165): read for a ranked pick'em only, which sets its slate from them. */
@@ -1170,7 +1193,7 @@ export class PredictionService {
     pickBasis: GamePickBasis,
     { coverage, coveredSlots }: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
     sportEvent: SportEvent,
-    matches: SportEventRoundMatchResults[],
+    matches: SportEventRoundMatchSchedule[],
     field: SportEventParticipant[],
     fedPlaces: EventBracketSeats | null,
     polls: ReadonlyMap<string, SeasonSlotPoll>,
@@ -1191,7 +1214,6 @@ export class PredictionService {
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
       window: cutoffTiming(contestCutoff(rules, { squaresGame: undefined, coveredSlots }), sportEvent, matches),
-      openingRound: openingRoundNumber(matches),
       field,
       seedOf: knockoutSeeds(field),
       withdrawn: withdrawnRowIds(field, matches),
@@ -1214,21 +1236,22 @@ export class PredictionService {
    * own: a round after the one that put the entry out takes no pick. When teams can be picked
    * again once every team is used (#787), only the week's own cycle counts, and a cycle holds
    * every team in any of the contest's weeks (#836): a week missing a postponed game's teams does
-   * not end a cycle early. The week already loaded is not read again: only the other events are
+   * not end a cycle early. The week already loaded is not read again: only the other weeks are
    * (#1201).
    */
   private async loadSeason(
     contest: ContestWithCoverage,
     entry: ContestEntry,
     contestSeasonSlotId: string,
-    week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatchResults[] },
+    week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatchSchedule[] },
     field: readonly SportEventParticipant[],
     { reuseTeamsOnceAllUsed, lives }: { reuseTeamsOnceAllUsed: boolean; lives: number },
     now: Date,
   ): Promise<{ frame: SeasonFrame; season: PredictionSeason }> {
-    // The other weeks still open are read by slot; this week's games are already loaded.
+    // The other weeks still open are read by slot, another round of this event among them; this week's games are already loaded.
+    const loadedSlotId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.seasonSlotId;
     const readOpenGames = async (open: readonly OpenSurvivorWeek[]): Promise<SportEventRoundMatchStructure[]> => {
-      const others = open.filter((slot) => slot.sportEventId !== week.sportEvent.id);
+      const others = open.filter((slot) => slot.seasonSlotId !== loadedSlotId);
       return [...week.matches, ...(others.length === 0 ? [] : await openWeekShapes(this.deps.eventGames)(others))];
     };
     const [records, teamCount] = await Promise.all([
@@ -1272,7 +1295,7 @@ export class PredictionService {
     const teams = await this.teamLookup(field);
     const predictionByMatchId = new Map(context.predictions.map((prediction) => [prediction.sportEventRoundMatchId, prediction]));
     const resolved = this.resolvePicks(context, context.predictions);
-    const score = this.scorePicks(context, resolved.kept);
+    const score = context.settled ? this.savedScore(context, resolved.kept) : await this.scorePicks(context, resolved.kept);
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
@@ -1357,7 +1380,7 @@ export class PredictionService {
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const [matches, field, fedPlaces, polls] = await Promise.all([
-      this.deps.matches.findBySportEvent(sportEvent.id),
+      this.deps.eventGames.gameSchedules([sportEvent.id]),
       this.deps.field.findBySportEvent(sportEvent.id),
       this.fedPlacesFor(rules.contestType, sportEvent.id),
       this.pollsFor(rules, sportEvent.id),
@@ -1432,8 +1455,22 @@ export class PredictionService {
     return season.eliminatedInWeek !== null && season.eliminatedInWeek < season.weekNumber ? season.eliminatedInSlotId : null;
   }
 
-  /** The entry's standing picks scored against the results so far, under the contest's scoring. */
-  private scorePicks(context: WeekContext, predictions: readonly WeekPrediction[]): PicksScore | null {
+  /**
+   * How the entry's picks came out in a settled week, as its settlement saved them (#4064): a
+   * corrected score changes nothing here until the week is settled again. A week not submitted
+   * counted for nothing, so it has none. A submitted pick with nothing saved is still undecided: a
+   * root admin can complete a week by hand with a game that has no result.
+   */
+  private savedScore(context: WeekContext, kept: readonly ContestEntryRoundMatchPrediction[]): WeekScore | null {
+    if (contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED) return null;
+    const picks = new Map(kept.map((pick) => [pick.sportEventRoundMatchId, { outcome: pick.settled?.result ?? PickOutcome.PENDING, points: pick.settled?.points ?? null }]));
+    // Nothing is added up in a survivor pool, whose picks earn no points.
+    const points = context.season !== null ? null : kept.reduce((total, pick) => total + (pick.settled?.points ?? 0), 0);
+    return { points, maxPossiblePoints: points, picks };
+  }
+
+  /** The entry's standing picks scored against the results so far, under the contest's scoring: a week still being played. */
+  private async scorePicks(context: WeekContext, predictions: readonly WeekPrediction[]): Promise<WeekScore | null> {
     return context.engine.scorePicks({
       configuration: context.configuration?.rules,
       games: context.games,
@@ -1442,6 +1479,14 @@ export class PredictionService {
       withdrawn: context.withdrawn,
       fedSeats: context.fedSeats,
       scoring: context.configuration?.scoring ?? null,
+      spreadResults: await this.spreadResults(context),
     });
+  }
+
+  /** The week's games with their scores, by match id: read only against the spread, and only once one of them is over. */
+  private async spreadResults(context: WeekContext): Promise<ReadonlyMap<string, SportEventRoundMatchResults>> {
+    if (!context.againstTheSpread || !context.games.some((game) => game.status === MatchStatus.COMPLETED)) return new Map();
+    const results = await this.deps.gameResults.slotResults(context.sportEvent.id, context.entrySeasonSlotId);
+    return new Map(results.map((match) => [match.id, match]));
   }
 }

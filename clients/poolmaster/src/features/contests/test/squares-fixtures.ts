@@ -3,7 +3,7 @@ import { SlotKind } from '@poolmaster/contract';
 import type {
   ContestDto,
   LeagueContextResponse,
-  SportEventRoundMatchDto,
+  SportEventRoundMatchGameDto,
   SquaresBoardResponse,
 } from '@/lib/api';
 import { bracketLeagueContextFixture } from './bracket-fixtures';
@@ -30,9 +30,9 @@ export function squaresContestFixture(overrides: Partial<ContestDto> = {}): Cont
   });
 }
 
-/** One game of the event as the contract carries it: the Chiefs on side 1, the Eagles on side 2. */
-export function squaresGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchDto {
-  return homeAwayMatchFixture({
+/** The one Game a board is played on: Game 1 of the Super Bowl, the Chiefs on side 1 and the Eagles on side 2. */
+export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchGameDto {
+  const [game] = homeAwayMatchFixture({
     id: 'game-1',
     sportEventId: 'event-1',
     roundNumber: 4,
@@ -43,7 +43,8 @@ export function squaresGameFixture(overrides: HomeAwayMatchFixture = {}): SportE
     isNeutralSite: true,
     scheduledDate: SQUARES_KICKOFF,
     ...overrides,
-  });
+  }).games;
+  return game;
 }
 
 /** The board of an open contest: two entries, the viewer's entry-1 holding one box. */
@@ -54,8 +55,7 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
     maxSquaresPerEntry: 2,
     gridSize: 10,
     periods: { unit: 'QUARTER', count: 4 },
-    game: squaresGameFixture(),
-    sportEventRoundMatchGameId: 'game-1-g1',
+    game: squaresBoardGameFixture(),
     scoreLines: {
       row: { periods: [null, null, null, null], total: null },
       column: { periods: [null, null, null, null], total: null },

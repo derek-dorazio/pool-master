@@ -4,7 +4,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, HistoryContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, type EventNameFields } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -16,7 +16,7 @@ const STANDING_SELECT = {
   played: true,
 } as const satisfies Prisma.LeagueChampionshipYearStandingSelect;
 
-const CONTEST_SELECT = {
+const FINISHED_CONTEST_SELECT = {
   id: true,
   contestId: true,
   contestName: true,
@@ -26,6 +26,10 @@ const CONTEST_SELECT = {
   settledAt: true,
   entryCount: true,
   rankedEntryCount: true,
+} as const satisfies Prisma.LeagueChampionshipYearContestSelect;
+
+const CONTEST_SELECT = {
+  ...FINISHED_CONTEST_SELECT,
   championshipCount: true,
 } as const satisfies Prisma.LeagueChampionshipYearContestSelect;
 
@@ -129,6 +133,14 @@ export class PrismaClosedYearReader implements ClosedYearReader {
       select: { contests: { select: { ...CONTEST_SELECT, finishes: { where: WON, orderBy: { squadId: 'asc' }, select: { squadId: true } } } } },
     });
     return year === null ? null : year.contests.map(({ finishes, ...row }) => ({ ...toClosedYearContest(row), winnerSquadIds: finishes.map((finish) => finish.squadId) }));
+  }
+
+  async findFinishedContests({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<FinishedContest[] | null> {
+    const year = await this.prisma.leagueChampionshipYear.findUnique({
+      where: { leagueId_championshipYear: { leagueId, championshipYear } },
+      select: { contests: { select: FINISHED_CONTEST_SELECT } },
+    });
+    return year?.contests.map(toFinishedContest) ?? null;
   }
 
   async findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null> {
@@ -240,10 +252,15 @@ export class PrismaClosedYearReader implements ClosedYearReader {
 
 type ContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT }>;
 type SquadContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT & { finishes: ReturnType<typeof wonOrOwnFinishes> } }>;
+type FinishedContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof FINISHED_CONTEST_SELECT }>;
 type HistoryContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof HISTORY_CONTEST_SELECT }>;
 
-function toClosedYearContest({ contestName, endedAt, settledAt, ...row }: ContestRow): Omit<ClosedYearContest, 'winnerSquadIds'> {
+function toFinishedContest({ contestName, endedAt, settledAt, ...row }: FinishedContestRow): FinishedContest {
   return { ...row, name: contestName, completedAt: endedAt ?? settledAt };
+}
+
+function toClosedYearContest({ championshipCount, ...row }: ContestRow): Omit<ClosedYearContest, 'winnerSquadIds'> {
+  return { ...toFinishedContest(row), championshipCount };
 }
 
 function toClosedYearSquadContest({ finishes, ...row }: SquadContestRow, squadId: string | null): ClosedYearSquadContest {

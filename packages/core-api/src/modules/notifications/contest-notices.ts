@@ -72,7 +72,7 @@ export interface ContestNoticeDeps extends ContestSummaryDeps {
   /** How many games an event has, for the email that says how it plays. */
   eventGames: Pick<EventGamesReads, 'gameCounts'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
-  configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
+  configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'> & ContestSummaryDeps['configurations'];
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent' | 'findCoveringEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   entries: Pick<ContestEntryRepository, 'findEntrants' | 'findEntrantsOfSlot' | 'findWithTiebreakerGuessOnSlot'>;
@@ -390,7 +390,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const sportEvent = sportEvents.at(0);
     if (contests.length === 0 || sportEvent === undefined) return [];
     // Every contest's rules, in one read: `contestCutoff` decides from them where each window closes.
-    const rulesOf = new Map((await this.deps.configurations.findByContests(contests.map((contest) => contest.id))).map((configuration) => [configuration.contestId, configuration.rules] as const));
+    const rulesOf = await this.deps.configurations.findRulesByContests(contests.map((contest) => contest.id));
     const now = this.deps.now();
     const slotLocks = new Map(moved.slotLocks.map((lock) => [lock.seasonSlotId, lock]));
     const atLocks = (contest: ContestWithDraw, which: 'previousLocksAt' | 'locksAt') => contestPickWindows(

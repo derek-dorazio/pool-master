@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { ContestStatus, SQUARES_GRID_SIZE, SQUARES_PER_ENTRY_MAX } from '@poolmaster/shared/domain';
-import { SlotPeriodsDtoSchema, SportEventRoundMatchDtoSchema } from './bracket.dto';
+import { SlotPeriodsDtoSchema, SportEventRoundMatchGameDtoSchema } from './bracket.dto';
 import { registerSchema } from './schema-registry';
 
 /** Error code for a box someone else claimed first. */
@@ -86,8 +86,7 @@ export const SquaresBoardResponseSchema = z.object({
   maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX).describe('How many boxes one entry may claim.'),
   gridSize: z.number().int().min(1).describe('How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it.'),
   periods: SlotPeriodsDtoSchema.describe('The periods the game is played in, its slot\'s (four quarters, or two halves in men\'s college basketball): a scoring moment ends each period, the last being the final score.'),
-  game: SportEventRoundMatchDtoSchema.describe('The match the contest\'s Game is a Game of, with its sides and every Game.'),
-  sportEventRoundMatchGameId: z.uuid().describe('The Game the contest is played on: one of `game.games`.'),
+  game: SportEventRoundMatchGameDtoSchema.describe('The Game the contest is played on: its kickoff, its status and its score. Its match\'s other Games are not sent.'),
   scoreLines: SquaresScoreLinesDtoSchema.describe('The Game\'s score by period, computed from its period scores.'),
   liveBox: SquaresLiveBoxDtoSchema.nullable().describe('The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.'),
   rowTeamName: z.string().nullable().describe('Side 1\'s team, down the side; null until it is known.'),

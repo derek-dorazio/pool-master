@@ -75,10 +75,11 @@ import { resultsVersionsSince } from '../results-version';
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
 
-/** Two weeks of one season far ahead, so no pick has locked. */
+/** Weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
 const HOUR_MS = 60 * 60_000;
 const WEEK_2 = new Date('2099-10-11T17:00:00.000Z');
+const WEEK_3 = new Date('2099-10-18T17:00:00.000Z');
 
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
@@ -255,6 +256,28 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
 
 
 describe('the slot a moved game went to, read for voided picks (#2016)', () => {
+  it('names a series by the slot its earliest moved Game went to, whatever order its Games were stored in, and answers only the matches asked', async () => {
+    const prisma = getPrisma();
+    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+    const from = await seedFootballWeek({ games: 2, startDate: WEEK_1, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_1.getUTCFullYear() });
+    const second = await seedFootballWeek({ games: 1, startDate: WEEK_2, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_2.getUTCFullYear() });
+    const third = await seedFootballWeek({ games: 1, startDate: WEEK_3, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_3.getUTCFullYear() });
+    const gameOf = async (sportEventId: string) => prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId } });
+    const [series, other] = from.games;
+    const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: series.id } });
+    // The series' Game 3 stored before its Game 2, and moved to a later week than Game 2; Game 1 not moved.
+    const later = { sportEventId: gameOne.sportEventId, sportEventRoundMatchId: series.id, sportEventSlotId: gameOne.sportEventSlotId };
+    await prisma.sportEventRoundMatchGame.create({ data: { ...later, gameNumber: 3, movedToGameId: (await gameOf(third.event.id)).id } });
+    await prisma.sportEventRoundMatchGame.create({ data: { ...later, gameNumber: 2, movedToGameId: (await gameOf(second.event.id)).id } });
+    // Another match of the week, moved too, and not asked for.
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: other.id }, data: { movedToGameId: (await gameOf(third.event.id)).id } });
+    const secondWeekSlot = expectDefined((await matches.findBySportEvent(second.event.id)).at(0)).slot;
+
+    const slots = await matches.findMovedToSlots([series.id]);
+
+    expect([...slots]).toEqual([[series.id, secondWeekSlot]]);
+  });
+
   it('reads the slots of 2 and of 20 moved games in the same statements', async () => {
     const prisma = getPrisma();
     const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
@@ -505,14 +528,18 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
         return { last: expectDefined(gameIds.at(-1)), callOff };
       },
       call: ({ last, callOff }) => callOff(last),
-      rowsShown: (response) => response.json<EnterGameStatusResponse>().matches.filter((match) => match.status === MatchStatus.CANCELLED).length,
+      // The answer is the one match called off: the week's last, whose number is how many games the week has.
+      rowsShown: (response) => {
+        const { match } = response.json<EnterGameStatusResponse>();
+        return match.status === MatchStatus.CANCELLED ? match.matchNumber : 0;
+      },
     });
   });
 
   // The three levels a call-off reaches, each pinned per table (#3830). These count SQL statements,
   // a relation load being one of its own, while the route's queryCeiling counts Prisma operations
   // (one per repository call, its relation loads included): different units, so the totals here
-  // (85, 99, 121) and the ceiling (34) are not meant to match, and neither is "fixed" to the other.
+  // (85, 99, 121) and the ceiling (36) are not meant to match, and neither is "fixed" to the other.
   it('sends a fixed set of statements per table at each level a synced week\'s call-off reaches: only its Game; the slot and its competition starting; the slot, the week and the competition ending', async () => {
     const { week, gameIds, callOff } = await callOffWeek(3);
     const measure = (gameId: string | undefined) => holdingBackgroundJobs(() => recordStatements(() => callOff(expectDefined(gameId))));

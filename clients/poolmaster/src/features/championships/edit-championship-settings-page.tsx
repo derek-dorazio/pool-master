@@ -15,7 +15,7 @@ import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { championshipReads, useChampionshipCalendarQuery, useChampionshipProfilesQuery } from './use-championship-query';
+import { championshipReads, useCurrentChampionshipYear, useChampionshipProfilesQuery } from './use-championship-query';
 import { cupReads } from './use-cups-query';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
@@ -83,7 +83,7 @@ export function EditChampionshipSettingsPage() {
 /** Reads the league's current year and what its settings pick from, then the form. */
 function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
   // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
-  const currentYear = useChampionshipCalendarQuery(league.id).data?.currentYear ?? null;
+  const currentYear = useCurrentChampionshipYear(league.id);
   const profilesQuery = useChampionshipProfilesQuery(league.id, currentYear);
   return (
     <QueryState error={displayString('page.championships.championshipSettingsWeCouldNot')} loading={displayString('page.championships.championshipSettingsLoadingTheChampionship')} query={profilesQuery} testId="edit-championships">

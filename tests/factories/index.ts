@@ -264,6 +264,7 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     endsAt: null,
     isTestData: false,
     sportEventId: null,
+    gamesSettled: false,
     competitionCode: 'REGULAR',
     competitionName: null,
     playOrder: coveredSlotsBuilt++,

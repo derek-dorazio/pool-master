@@ -29,7 +29,7 @@ import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, weeklySeasonTeamPi
 import type { LeaderboardResultsReads } from '../events/game-results-reader';
 
 export interface PickEmStandingsReadDeps {
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findInSeasonSlots'>;
   /** The games of the one week being ranked, with their results. */
   gameResults: Pick<LeaderboardResultsReads, 'slotResults'>;
@@ -87,7 +87,7 @@ export async function loadPickEmScoring(
   deps: Pick<PickEmStandingsReadDeps, 'configurations'>,
   contestId: string,
 ): Promise<PickEmScoring> {
-  const configuration = await deps.configurations.findByContest(contestId);
+  const configuration = await deps.configurations.findScoringSetupByContest(contestId);
   const rules = configuration?.rules;
   if (configuration === null || rules?.contestType !== ContestType.PICK_EM || !isPickEmScoring(configuration.scoring)) {
     throw new PickEmRulesMissingError(contestId);
@@ -173,9 +173,10 @@ export async function loadPickEmWeekStandings(
     else picksByEntry.set(prediction.contestEntryId, [prediction]);
   }
 
+  const results = new Map(matches.map((match) => [match.id, match]));
   const scored = entries.map((entry) => ({
     entry,
-    score: scoreGamePicks(games, picksByEntry.get(entry.id) ?? [], scoring),
+    score: scoreGamePicks(games, picksByEntry.get(entry.id) ?? [], scoring, results),
     tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
   }));
   // A pick'em week reads Games, not a field, so a winning score against par is not among its facts.

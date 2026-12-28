@@ -9,7 +9,7 @@ import {
   DRAWN_DIGITS,
   squaresBoardFixture,
   squaresContestFixture,
-  squaresGameFixture,
+  squaresBoardGameFixture,
   squaresLeagueContextFixture,
 } from './test/squares-fixtures';
 
@@ -273,7 +273,7 @@ describe('Squares contest leaderboard', () => {
         claimsOpen: false,
         drawOpen: false,
         digits: DRAWN_DIGITS,
-        game: squaresGameFixture({
+        game: squaresBoardGameFixture({
           status: 'COMPLETED',
           homeScore: 23,
           awayScore: 10,
@@ -312,8 +312,7 @@ describe('Squares contest leaderboard', () => {
   });
 
   it('opens on the Winners tab once the board\'s own Game of a series is decided, while the series is still being played', async () => {
-    const series = squaresGameFixture({ status: 'IN_PROGRESS' });
-    const gameThree = { ...series.games[0], id: 'game-1-g3', gameNumber: 3, status: 'COMPLETED' as const, isFinal: true };
+    const gameThree = { ...squaresBoardGameFixture({ status: 'COMPLETED' }), id: 'game-1-g3', gameNumber: 3 };
     primeMocks({
       contest: squaresContestFixture({ status: 'ACTIVE' }),
       board: squaresBoardFixture({
@@ -321,8 +320,7 @@ describe('Squares contest leaderboard', () => {
         claimsOpen: false,
         drawOpen: false,
         digits: DRAWN_DIGITS,
-        game: { ...series, games: [series.games[0], gameThree] },
-        sportEventRoundMatchGameId: 'game-1-g3',
+        game: gameThree,
       }),
     });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
@@ -355,7 +353,7 @@ describe('Squares contest leaderboard', () => {
         claimsOpen: false,
         drawOpen: false,
         digits: DRAWN_DIGITS,
-        game: squaresGameFixture({
+        game: squaresBoardGameFixture({
           status: 'IN_PROGRESS',
           homeScore: 10,
           awayScore: 17,

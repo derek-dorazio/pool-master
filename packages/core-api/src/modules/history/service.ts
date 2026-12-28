@@ -49,7 +49,7 @@ export interface ContestResultSquadFinishView {
 }
 
 /** One final contest on a contest list, of an open year or a closed one. */
-export interface ContestResultView {
+export interface FinishedContestView {
   /** The row's own id, unique in the list: the contest's in an open year, the closed year's saved row's in a closed one. */
   id: string;
   /** The contest, for the link to its page; null once a closed year's contest is gone. */
@@ -60,6 +60,10 @@ export interface ContestResultView {
   completedAt: Date;
   /** Entries ranked in it; for a squares contest, every entry in it. */
   rankedEntryCount: number;
+}
+
+/** A final contest with who won it. */
+export interface ContestResultView extends FinishedContestView {
   count: ContestResultCount;
   /** In name order. */
   winners: Squad[];
@@ -205,13 +209,13 @@ export interface RecurringSportLeagueView {
 
 export interface HistoryServiceDeps {
   /** The open years' contests and finishes. */
-  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests' | 'findSquadPlaces'>;
+  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinishedContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests' | 'findSquadPlaces'>;
   squads: Pick<SquadRepository, 'findActiveOfLeague' | 'findAllOfLeague' | 'findById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getSquadYear' | 'getSquadYears' | 'getYear' | 'listYears' | 'scoringOf'>;
   cups: Pick<CupService, 'listCrownedStandings' | 'listCupChampions' | 'listSquadCups' | 'listSquadCupsOfYear'>;
   /** Which of the league's years are closed (#2021), and what their closes saved of their contests (#3971). */
-  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests'>;
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findFinishedContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests'>;
   /** Only decides where League Home's recently final window opens (#3135). */
   now: Clock;
   logger?: HistoryLogger;
@@ -490,9 +494,7 @@ export class HistoryService {
    */
   async listSquadLatestContests(leagueId: string, squadId: string): Promise<SquadLatestContestsView> {
     await this.requireLeagueSquad(leagueId, squadId, 'history.latestContests.squadNotFound');
-    const closedYears = await this.deps.closedYears.findYearsWithContests(leagueId);
-    const openYears = await this.deps.finishes.findOpenFinalYears(leagueId, closedYears);
-    const years = [...openYears, ...closedYears].sort((left, right) => right - left);
+    const years = await this.listContestYears(leagueId);
     const newest = years.at(0);
     const previous = years.at(1);
     if (newest === undefined) return { contests: [], hasMore: false };
@@ -518,7 +520,17 @@ export class HistoryService {
     return views.sort(newestFinalFirst);
   }
 
-  /** Every contest that went final in a championship year, counted or not, newest first: the Championship page's list. */
+  /**
+   * Every championship year the league has a final contest in, newest first: the closed ones from
+   * what their closes saved, the open ones in season.
+   */
+  async listContestYears(leagueId: string): Promise<number[]> {
+    const closedYears = await this.deps.closedYears.findYearsWithContests(leagueId);
+    const openYears = await this.deps.finishes.findOpenFinalYears(leagueId, closedYears);
+    return [...openYears, ...closedYears].sort((left, right) => right - left);
+  }
+
+  /** Every contest that went final in a championship year, counted or not, newest first, with its winners: the Championship page's list. */
   async listYearContests(leagueId: string, year: number): Promise<ContestResultView[]> {
     const [closed, squadById] = await Promise.all([
       this.deps.closedYears.findContests({ leagueId, championshipYear: year }),
@@ -529,6 +541,19 @@ export class HistoryService {
       : closed.map((contest) => closedResultView(contest, null, squadById));
     this.deps.logger?.debug({ action: 'history.yearContests', data: { leagueId, year, isClosed: closed !== null, contestCount: views.length } }, 'Listed a year\'s final contests');
     return views.sort(newestFinalFirst);
+  }
+
+  /**
+   * Every contest that went final in a championship year, newest first, named with its entries and
+   * not who won it: Manage contests' History (#4066). No squad, league or profile is read for it.
+   */
+  async listYearFinishedContests(leagueId: string, year: number): Promise<FinishedContestView[]> {
+    const closed = await this.deps.closedYears.findFinishedContests({ leagueId, championshipYear: year });
+    const contests = closed ?? await this.deps.finishes.findFinishedContestsOfYear(leagueId, year);
+    this.deps.logger?.debug({ action: 'history.yearFinishedContests', data: { leagueId, year, isClosed: closed !== null, contestCount: contests.length } }, 'Listed a year\'s finished contests');
+    return contests
+      .map(({ entryCount, rankedEntryCount, ...contest }) => ({ ...contest, rankedEntryCount: entriesShown(contest.contestType, entryCount, rankedEntryCount) }))
+      .sort(newestFinalFirst);
   }
 
   /**
@@ -620,11 +645,16 @@ function closedResultView(contest: ClosedYearContest, squadFinish: ContestResult
     sportLeagueName: contest.sportLeagueName,
     contestType: contest.contestType,
     completedAt: contest.completedAt,
-    rankedEntryCount: contest.contestType === ContestType.SQUARES ? contest.entryCount : contest.rankedEntryCount,
+    rankedEntryCount: entriesShown(contest.contestType, contest.entryCount, contest.rankedEntryCount),
     count: contest.championshipCount,
     winners: namedSquads(contest.winnerSquadIds, squadById),
     squadFinish,
   };
+}
+
+/** The entries a list shows of a final contest: the ranked ones, or a squares contest's whole field, which ranks none. */
+function entriesShown(contestType: ContestType, entryCount: number, rankedEntryCount: number): number {
+  return contestType === ContestType.SQUARES ? entryCount : rankedEntryCount;
 }
 
 /** The squads of the ids, in name order. */
@@ -633,7 +663,7 @@ function namedSquads(squadIds: readonly string[], squadById: ReadonlyMap<string,
 }
 
 /** Newest final first, then by name: every list of final contests. */
-function newestFinalFirst(left: ContestResultView, right: ContestResultView): number {
+function newestFinalFirst(left: FinishedContestView, right: FinishedContestView): number {
   return right.completedAt.getTime() - left.completedAt.getTime() || left.name.localeCompare(right.name);
 }
 

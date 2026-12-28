@@ -1,6 +1,6 @@
 /**
  * A read this container computed lately, kept for a TTL so the viewers polling it share one
- * computation (#1162, #1163). Per container: each API task keeps its own, so a viewer can see a
+ * computation (#1162). Per container: each API task keeps its own, so a viewer can see a
  * value up to one TTL older than the latest write another task made.
  *
  * A computation in flight is shared too: a second caller asking while the first one's value is
@@ -87,65 +87,5 @@ export class ReadCache<T> {
     for (const [key, cached] of this.reads) {
       if (cached.expiresAt <= at) this.reads.delete(key);
     }
-  }
-}
-
-interface VersionedRead<T> {
-  /** The version of its inputs the value was computed at. */
-  version: string;
-  value: Promise<T>;
-}
-
-/**
- * A read this container computed lately, kept at the version of its inputs and for no time at all
- * (#3688): a value is answered only while its inputs' version is the one it was computed at, so a
- * write on any container that moves the version misses at once, and nothing is ever answered stale
- * by a clock. It keeps at most `maxKeys` keys, dropping the least recently read first, so a task
- * that reads many keys holds only those read lately.
- *
- * As `ReadCache`: a computation in flight is shared, one that fails is not kept, a read inside a
- * unit of work computes afresh and keeps nothing, and `forget` and `clear` drop a key or every key
- * at once and again at the commit.
- */
-export class VersionedReadCache<T> {
-  private readonly reads = new Map<string, VersionedRead<T>>();
-
-  constructor(private readonly maxKeys: number) {}
-
-  /** The value for `key` computed at `version`, else `compute`'s, kept at it. */
-  get(key: string, version: string, compute: () => Promise<T>): Promise<T> {
-    if (inUnitOfWork()) return compute();
-    const cached = this.reads.get(key);
-    if (cached && cached.version === version) {
-      // Read again: the most recently read key, the last to be dropped.
-      this.reads.delete(key);
-      this.reads.set(key, cached);
-      return cached.value;
-    }
-    const value = compute();
-    const entry = { version, value };
-    this.reads.delete(key);
-    this.reads.set(key, entry);
-    while (this.reads.size > this.maxKeys) {
-      const oldest = this.reads.keys().next();
-      if (oldest.done === true) break;
-      this.reads.delete(oldest.value);
-    }
-    value.catch(() => {
-      if (this.reads.get(key) === entry) this.reads.delete(key);
-    });
-    return value;
-  }
-
-  /** Drops `key`, so the next read of it computes afresh; again at the commit inside a unit of work. */
-  forget(key: string): void {
-    this.reads.delete(key);
-    afterCommit(() => { this.reads.delete(key); });
-  }
-
-  /** Drops every key, for a write that touches values under many keys at once; again at the commit. */
-  clear(): void {
-    this.reads.clear();
-    afterCommit(() => { this.reads.clear(); });
   }
 }

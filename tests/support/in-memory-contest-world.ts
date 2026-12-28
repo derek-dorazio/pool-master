@@ -79,6 +79,7 @@ import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/cor
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
 import {
+  configurationPartsOf,
   fakeLeagueRepo,
   fakeSportEventRepo,
   fakeUserRepo,
@@ -566,8 +567,6 @@ export class InMemoryContestWorld {
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
           .map(({ id, contestType, coveredSeasonSlotIds, squaresGame }) => ({ id, contestType, coveredSeasonSlotIds, squaresGame, templateId: this.presetOf(id) })),
-      findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
-      findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
       findSportLeagueIdsByYear: unexercised('ContestRepository.findSportLeagueIdsByYear'),
       findSportLeagueIdsOfEveryYear: unexercised('ContestRepository.findSportLeagueIdsOfEveryYear'),
@@ -658,13 +657,11 @@ export class InMemoryContestWorld {
   }
 
   configurationRepo(): ContestConfigurationRepository {
+    const findForEditByContest = async (contestId: string) =>
+      [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null;
     return {
-      findByContest: async (contestId) =>
-        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
-      findByContests: async (contestIds) =>
-        [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
-      findForEditByContest: async (contestId) =>
-        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
+      ...configurationPartsOf(findForEditByContest),
+      findForEditByContest,
       editSettings: async (id, { contestName, ...edit }) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);
@@ -1150,8 +1147,10 @@ export class InMemoryContestWorld {
         }),
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
-      saveSettledSlots: async (_contestId, slots) => {
+      saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
+        const contest = this.contests.get(contestId);
+        if (contest !== undefined) this.contests.set(contestId, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, gamesSettled: (this.settledSlots.get(slot.contestSeasonSlotId)?.countedGameCount ?? null) !== null })) });
       },
       upsertMany: async (contestId, contestSeasonSlotIds, writes) => {
         const slots = new Set(contestSeasonSlotIds);

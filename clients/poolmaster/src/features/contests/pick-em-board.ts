@@ -69,9 +69,10 @@ export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek
   };
 }
 
-/** A week's game as the API sends it (#3140): the board's current week, or a week's pick screen. */
+/** A week's game as the API sends it (#3140): the board's current week, with its scores, or a week's pick screen, which has none. */
 type WeekGame = Pick<PickEmBoardGameDto, 'sportEventRoundMatchId' | 'status' | 'kickoff' | 'kickoffScheduled'> & { sides: readonly WeekGameSide[] };
-type WeekGameSide = PickEmBoardGameDto['sides'][number];
+type BoardGameSide = PickEmBoardGameDto['sides'][number];
+type WeekGameSide = Omit<BoardGameSide, 'score'> & Partial<Pick<BoardGameSide, 'score'>>;
 type WeekGameTeam = NonNullable<WeekGameSide['team']>;
 
 /** One of the week's games: its id and status (for the shared Postponed chip, #1791) as the API sends them. */
@@ -110,7 +111,7 @@ function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => strin
     const winner = winningSide(game);
     if (winner) {
       const loser = opposingSide(game, winner.sideNumber);
-      return winner.score !== null && loser?.score != null
+      return winner.score != null && loser?.score != null
         ? `${sideLabel(winner)} ${String(winner.score)}${SCORE_DASH}${String(loser.score)}`
         : displayString('page.contests.pickEmBoardWon', { team: sideLabel(winner) });
     }

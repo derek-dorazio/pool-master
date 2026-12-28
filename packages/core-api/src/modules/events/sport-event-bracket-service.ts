@@ -46,7 +46,6 @@ import {
   eventSportDefinition,
   getSportDefinition,
   describeMatchPlace,
-  isAtPlace,
   type MatchPlace,
   MatchPlaceMap,
   matchPlaceOf,
@@ -66,7 +65,6 @@ import {
   SportEventStatus,
   sportVocabulary,
   isInField,
-  squaresGameChoices,
   type SquaresGameChoice,
   StartPrecision,
   MATCH_INITIAL_STATUS,
@@ -79,9 +77,11 @@ import {
   ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
+import type { EventGamesReads } from './event-games-reader';
 import { SportEventError } from './errors';
 import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
+import type { GameResultsReads } from './game-results-reader';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
@@ -234,7 +234,7 @@ interface LoadedBracket {
 
 /** A reseeded round with what its pairing is worked out from, and why it cannot be placed yet (null when it can). */
 interface ReseededRound {
-  bracket: SportEventRoundMatchResults[];
+  bracket: SportEventRoundMatchStructure[];
   seedOf: Map<string, number | null>;
   byes: ReseedBye[];
   blocker: ReturnType<typeof roundPlacementBlocker>;
@@ -258,6 +258,10 @@ export interface SportEventBracketServiceDeps {
   field: SportEventParticipantRepository;
   /** Every write of the bracket, and the reads being retired (#3964). */
   matches: SportEventRoundMatchRepository;
+  /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064). */
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'squaresGameChoices'>;
+  /** The event's games route, the match a spread changed, and whether a reseeded round has begun. */
+  gameResults: Pick<GameResultsReads, 'eventResults' | 'matchResults' | 'roundHoldsPeriodScore'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
@@ -292,17 +296,17 @@ export class SportEventBracketService {
   /** The bracket in round order, then match-number order; empty until it is loaded. */
   async listBracket(sportEventId: string): Promise<SportEventRoundMatchResults[]> {
     await this.requireBracketEvent(sportEventId);
-    return this.deps.matches.findBySportEvent(sportEventId);
+    return this.deps.gameResults.eventResults(sportEventId);
   }
 
   /**
-   * The Games a squares contest can be played on now (`squaresGameChoices`, #2050), the default
+   * The Games a squares contest can be played on now (#2050), the default
    * first: what Create contest lists, and the one rule create checks a chosen Game against.
    * 422 SPORT_EVENT_NOT_BRACKET for an event that plays no matches.
    */
   async listSquaresGameChoices(sportEventId: string): Promise<SquaresGameChoice[]> {
     await this.requireBracketEvent(sportEventId);
-    return squaresGameChoices(await this.deps.matches.findBySportEvent(sportEventId), this.deps.now());
+    return this.deps.eventGames.squaresGameChoices(sportEventId, this.deps.now());
   }
 
   /**
@@ -533,19 +537,17 @@ export class SportEventBracketService {
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     await requireYearOpen(this.deps.years, { sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
-    const bracket = await this.deps.matches.findBySportEvent(sportEventId);
-    const match = bracket.find((candidate) => isAtPlace(candidate, place));
-    if (!match) {
+    const match = await this.deps.eventGames.shapeAtPlace(sportEventId, place);
+    if (match === null) {
       throw new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     }
-    if (spread === matchSpread(match)) return match;
+    if (spread === matchSpread(match)) return this.deps.gameResults.matchResults(match.id);
     if (event.status !== SportEventStatus.DRAFT) {
       this.assertSpreadKept(event, match, spread);
       await this.assertSpreadUnpicked(event, match);
     }
     await this.writeSpread(match, spread);
-    const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
-    return updated as SportEventRoundMatchResults;
+    return this.deps.gameResults.matchResults(match.id);
   }
 
   /**
@@ -588,7 +590,7 @@ export class SportEventBracketService {
       return [];
     }
     const [bracket, field] = await Promise.all([
-      this.deps.matches.findBySportEvent(event.id),
+      this.deps.eventGames.eventShapes([event.id]),
       this.deps.field.findBySportEvent(event.id),
     ]);
     if (bracket.length === 0) {
@@ -725,14 +727,15 @@ export class SportEventBracketService {
     if (event.status === SportEventStatus.DRAFT) {
       throw new SportEventError(`Sport event ${sportEventId} is not released yet: set its pairings with the bracket.`, 'SPORT_EVENT_NOT_RELEASED', 409);
     }
-    const [bracket, field] = await Promise.all([
-      this.deps.matches.findBySportEvent(sportEventId),
+    const [bracket, field, holdsPeriodScore] = await Promise.all([
+      this.deps.eventGames.eventShapes([sportEventId]),
       this.deps.field.findBySportEvent(sportEventId),
+      this.deps.gameResults.roundHoldsPeriodScore(sportEventId, roundNumber),
     ]);
     if (!reseededRounds(bracket).has(roundNumber)) {
       throw new SportEventError(`Round ${roundNumber} of sport event ${sportEventId} is not reseeded: its teams come from the links of the round before.`, 'BRACKET_NOT_RESEEDED', 422);
     }
-    return { bracket, blocker: roundPlacementBlocker(bracket, roundNumber), seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(sportEventId, field) };
+    return { bracket, blocker: roundPlacementBlocker(bracket, roundNumber, holdsPeriodScore), seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(sportEventId, field) };
   }
 
   /** The teams entering a reseeded round on a bye, from the event's Season seats (#2749); none for an event with no seats. */
@@ -750,7 +753,7 @@ export class SportEventBracketService {
    * spread when it took the week and never checks again, so a cleared spread would score every
    * pick on the game as a push. 422 MATCH_SPREAD_REQUIRED.
    */
-  private assertSpreadKept(event: SportEvent, match: SportEventRoundMatchResults, spread: number | null | undefined): void {
+  private assertSpreadKept(event: SportEvent, match: SportEventRoundMatchStructure, spread: number | null | undefined): void {
     if (spread === null) {
       this.deps.logger?.warn({ sportEventId: event.id, ...matchPlaceOf(match) }, 'Refused clearing a released game\'s spread');
       throw new SportEventError(
@@ -765,7 +768,7 @@ export class SportEventBracketService {
    * A released game's spread is corrected only while nobody has picked the game (#720, design
    * Q5.9): a correction then changes no pick already made. 409 MATCH_SPREAD_LOCKED after that.
    */
-  private async assertSpreadUnpicked(event: SportEvent, match: SportEventRoundMatchResults): Promise<void> {
+  private async assertSpreadUnpicked(event: SportEvent, match: SportEventRoundMatchStructure): Promise<void> {
     if (await this.deps.predictions.hasAnyOnMatch(match.id)) {
       this.deps.logger?.warn({ sportEventId: event.id, ...matchPlaceOf(match) }, 'Refused a spread change on a game that has picks');
       throw new SportEventError(

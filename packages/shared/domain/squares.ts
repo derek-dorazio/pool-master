@@ -1,9 +1,7 @@
 import { MatchStatus, PeriodKind, SlotKind } from '@poolmaster/contract';
-import { gameScoreOf, hasPeriodScores, runningPeriodScores } from './match-sides';
+import { gameScoreOf, runningPeriodScores } from './match-sides';
 import { SQUARES_GRID_SIZE } from './contest-rules';
-import { isMatchUnplayed } from './match-status';
-import { isLocked } from './lock-time';
-import type { SportEventRoundMatchResults, SportEventRoundMatchGame } from './sport-catalog-types';
+import type { SportEventRoundMatchGame, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure } from './sport-catalog-types';
 
 /**
  * Squares pools (#711): a 10x10 grid on one Game, the one the commissioner chose (#2050), read by
@@ -177,33 +175,29 @@ export function squaresLiveBox(draw: Pick<ContestSquaresDraw, 'rowDigits' | 'col
   return { periodNumber: lines.livePeriodNumber, ...boxOf(draw, { row, column }) };
 }
 
-/** A Game a squares contest can be played on (#2050), with the match it is a Game of. */
+/**
+ * A Game a squares contest can be played on (#2050), as it is scheduled, with the match it is a
+ * Game of as its shape. No score: a Game with one takes no new squares contest.
+ */
 export interface SquaresGameChoice {
-  game: SportEventRoundMatchGame;
-  match: SportEventRoundMatchResults;
+  game: SportEventRoundMatchScheduledGame;
+  match: SportEventRoundMatchStructure;
 }
 
 /**
- * The Games a squares contest can be played on (#711, #2050), from an event's head-to-head
- * matches: a Game of a slot that takes squares (`squaresEligible`: a two-legged tie or a short
- * series says no), with a lock still ahead (#3078), with no period score in. The final's Games come
- * first, then by lock, round, match and game number, so the first is the default: Game 1 of the
- * soonest match. Create contest lists these, and create accepts only one of them.
+ * The Games a squares contest can be played on in the order Create contest lists them (#711,
+ * #2050): the final's Games first, then by lock, round, match and game number, so the first is the
+ * default: Game 1 of the soonest match. Called by the event games reader, over the Games the
+ * database finds can take one.
+ *
+ * Don't use for: deciding which Games can take a squares contest (`EventGamesReads.squaresGameChoices`).
  */
-export function squaresGameChoices(matches: readonly SportEventRoundMatchResults[], now: Date): SquaresGameChoice[] {
+export function inSquaresChoiceOrder(choices: readonly SquaresGameChoice[]): SquaresGameChoice[] {
   const lock = ({ game }: SquaresGameChoice) => game.locksAt?.getTime() ?? Number.POSITIVE_INFINITY;
   const isFinal = ({ match }: SquaresGameChoice) => Number(match.slot.slotKind === SlotKind.FINAL);
-  return matches
-    .filter((match) => match.slot.squaresEligible)
-    .flatMap((match) => match.games.map((game) => ({ game, match })))
-    // No grid on a Game with no lock yet, or one whose lock has passed (#3078).
-    .filter(({ game }) => isMatchUnplayed(game.status)
-      && !hasPeriodScores({ games: [game] })
-      && game.locksAt !== null
-      && !isLocked(game, now))
-    .sort((left, right) => isFinal(right) - isFinal(left)
-      || lock(left) - lock(right)
-      || left.match.roundNumber - right.match.roundNumber
-      || left.match.matchNumber - right.match.matchNumber
-      || left.game.gameNumber - right.game.gameNumber);
+  return [...choices].sort((left, right) => isFinal(right) - isFinal(left)
+    || lock(left) - lock(right)
+    || left.match.roundNumber - right.match.roundNumber
+    || left.match.matchNumber - right.match.matchNumber
+    || left.game.gameNumber - right.game.gameNumber);
 }

@@ -60,7 +60,7 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
       }
       for (const [ranking, ids] of idsByRanking) {
         // poolmaster-allow-query-in-loop: one update per changed ranking value, in one transaction; different values per row in one statement need the Prisma upgrade (waits on #2837)
-        await tx.sportLeagueParticipant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: participantFactsData({ ranking }) });
+        await tx.sportLeagueParticipant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: { ranking } });
       }
     });
   }
@@ -87,10 +87,10 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
   async edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipant> {
     const row = await this.prisma.sportLeagueParticipant.update({
       where: { id },
-      data: participantFactsData({
+      data: {
         ...(edit.shortName !== undefined && { shortName: edit.shortName }),
         ...(edit.ranking !== undefined && { ranking: edit.ranking }),
-      }),
+      },
     });
     await insertBackgroundJobs(this.prisma, jobs);
     return mapToSportLeagueParticipant(row);
@@ -104,13 +104,13 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
   async writeFacts({ participantId, values, enterableFacts, jobs }: ParticipantFactsWrite): Promise<void> {
     await this.prisma.sportLeagueParticipant.update({
       where: { id: participantId },
-      data: participantFactsData({
+      data: {
         ...(values.name !== undefined && { name: values.name }),
         ...(values.firstName !== undefined && { firstName: values.firstName }),
         ...(values.lastName !== undefined && { lastName: values.lastName }),
         ...(values.nationality !== undefined && { nationality: values.nationality }),
         ...(values.status !== undefined && { status: values.status }),
-      }),
+      },
     });
     await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
     await insertBackgroundJobs(this.prisma, jobs);
@@ -137,7 +137,7 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
   async refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void> {
     for (const { participantId, values } of refresh.changed) {
       // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
-      await this.prisma.sportLeagueParticipant.update({ where: { id: participantId }, data: participantFactsData(values) });
+      await this.prisma.sportLeagueParticipant.update({ where: { id: participantId }, data: values });
     }
     // What the values did to the standing overrides of the participants' own facts (#3285), with them.
     await applyAdminOverrideSyncEffects(this.prisma, refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
@@ -217,16 +217,5 @@ export function createParticipants(db: RepositoryClient | RepositoryTransactionC
 
 /** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
 export function updateParticipant(db: RepositoryClient | RepositoryTransactionClient, id: string, data: Prisma.SportLeagueParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
-  return db.sportLeagueParticipant.update({ where: { id }, data: participantFactsData(data), select: { id: true } });
-}
-
-/**
- * The data of every update of a participant's row, with the one more `version` (#3688) that tells
- * each event's field cache the participant's facts moved. Each write of a `SportLeagueParticipant` row in this
- * file goes through it, so no write can change a fact and leave the version where it was; a new
- * write method passes its data through it too. A caller writes only what changed (the bulk syncs
- * send only the changed rows), so an unchanged participant keeps its version.
- */
-function participantFactsData<Data extends Omit<Prisma.SportLeagueParticipantUncheckedUpdateManyInput, 'version'>>(data: Data): Data & { version: { increment: 1 } } {
-  return { ...data, version: { increment: 1 } };
+  return db.sportLeagueParticipant.update({ where: { id }, data, select: { id: true } });
 }

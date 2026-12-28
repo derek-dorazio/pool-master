@@ -15,7 +15,7 @@ import { EditChampionshipSettingsPage } from '@/features/championships/edit-cham
 import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan-page';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
-import { buildChampionshipCalendar, buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/championships/test/fixtures';
+import { buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/championships/test/fixtures';
 import { LegacyEditLeagueRedirect } from '@/routes/legacy-redirects';
 import { CommissionerToolsLayout } from './commissioner-tools-layout';
 import { EditEventEmailsPage } from './edit-event-emails-page';
@@ -51,7 +51,7 @@ const listLeagueSquadsMock = vi.fn();
 const listSportLeaguesMock = vi.fn();
 const refreshTokenMock = vi.fn();
 const updateLeagueCupSettingsMock = vi.fn();
-const getChampionshipCalendarMock = vi.fn();
+const getCurrentChampionshipYearMock = vi.fn();
 const listChampionshipProfilesMock = vi.fn();
 const updateLeagueDetailsMock = vi.fn();
 const updateLeagueEventEmailSettingsMock = vi.fn();
@@ -77,7 +77,7 @@ bindApiMocks({
   listSportLeagues: listSportLeaguesMock,
   refreshToken: refreshTokenMock,
   updateLeagueCupSettings: updateLeagueCupSettingsMock,
-  getChampionshipCalendar: getChampionshipCalendarMock,
+  getCurrentChampionshipYear: getCurrentChampionshipYearMock,
   listChampionshipProfiles: listChampionshipProfilesMock,
   updateLeagueDetails: updateLeagueDetailsMock,
   updateLeagueEventEmailSettings: updateLeagueEventEmailSettingsMock,
@@ -158,7 +158,7 @@ function primeMocks({
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
   getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess(Array.isArray(favorites) ? { favoriteSportLeagueIds: [] } : favorites));
-  getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
+  getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
   refreshTokenMock.mockResolvedValue({ data: null });
@@ -200,7 +200,7 @@ afterEach(() => {
     activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock, updateLeagueFeatureSwitchesMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listSportLeaguesMock,
-    refreshTokenMock, updateLeagueCupSettingsMock, getChampionshipCalendarMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
+    refreshTokenMock, updateLeagueCupSettingsMock, getCurrentChampionshipYearMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
     updateLeaguePlanMock, getLeagueSetupGuideMock, confirmLeagueSetupSettingsMock,
   ]) {
     mock.mockReset();

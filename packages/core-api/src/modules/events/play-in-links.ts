@@ -8,7 +8,7 @@
 
 import type { EventBracketSeats, PlayInMatchAdvances, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { isMatchDecided, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type PlayInLink, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { isMatchDecided, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type PlayInLink, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 
 /** One play-in link as a root admin sends it: one target, a seat or a match and side, each checked here. */
 export interface PlayInLinkInput {
@@ -113,6 +113,18 @@ export function changedPlayInMatches(seasonSlotId: string, before: readonly Play
   })));
 }
 
+/**
+ * The Season slots whose matches `playInAdvancesOf` reads: the play-in slot itself, whose matches
+ * send teams on, and the slot of each seat the links send one to.
+ */
+export function playInLinkSlotIds(seasonSlotId: string, seats: Pick<EventBracketSeats, 'seats'>, links: readonly PlayInLink[]): string[] {
+  const targets = links.flatMap((link) => {
+    const { target } = link;
+    return target.kind === PlayInLinkTargetKind.SEAT ? seats.seats.filter((seat) => seat.seatId === target.seatId).map((seat) => seat.slotId) : [];
+  });
+  return [...new Set([seasonSlotId, ...targets])];
+}
+
 /** Why the new links cannot be laid onto the event's stored bracket: a decided play-in match, or a released bracket missing a target. */
 export type PlayInApplyRefusal = { kind: 'DECIDED'; matchNumber: number } | { kind: 'TARGET_NOT_STORED'; matchNumber: number };
 
@@ -127,7 +139,7 @@ export type PlayInApplyRefusal = { kind: 'DECIDED'; matchNumber: number } | { ki
 export function playInAdvancesOf(
   seasonSlotId: string,
   event: { isDraft: boolean; seats: EventBracketSeats },
-  stored: readonly SportEventRoundMatchResults[],
+  stored: readonly SportEventRoundMatchStructure[],
   changed: ReadonlySet<number>,
   links: readonly PlayInLink[],
 ): PlayInMatchAdvances[] | PlayInApplyRefusal {

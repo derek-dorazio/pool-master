@@ -111,10 +111,9 @@ describe('a match\'s results writers give its event a new results version (#3113
     const moved = async () => (await since())[0];
 
     const { id: gameOneId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 }, select: { id: true } });
-    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
-    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED, await bracket());
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
     const cancelled = await moved();
-    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED, await bracket());
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
 
     expect(cancelled).toBeGreaterThan(0);
     expect(await moved()).toBe(cancelled);
@@ -173,7 +172,7 @@ describe('a cancelled game clears the event pages (#3913)', () => {
     const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
 
-    await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED, await bracket());
+    await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED);
 
     expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } })).toBe(1);
   });
@@ -182,10 +181,10 @@ describe('a cancelled game clears the event pages (#3913)', () => {
     const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
     const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
     const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
-    await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED, await bracket());
+    await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED);
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
 
-    await matchResults().enterGameStatus(event.id, gameOne, MATCH_INITIAL_STATUS, await bracket());
+    await matchResults().enterGameStatus(event.id, gameOne, MATCH_INITIAL_STATUS);
 
     expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } })).toBe(1);
   });
