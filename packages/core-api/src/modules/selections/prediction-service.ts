@@ -51,7 +51,7 @@ import { LeagueStatus,
   type Contest,
   type ContestWithCoverage,
   type ContestWithDraw,
-  type ContestConfiguration,
+  type ContestScoringSetup,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
   type PickEmContestRules,
@@ -130,7 +130,7 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest'>;
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
@@ -503,7 +503,7 @@ interface WeekContext extends WeekSetup {
   contest: ContestWithDraw;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
   entrySlotId: string;
-  configuration: ContestConfiguration | null;
+  configuration: ContestScoringSetup | null;
   entry: ContestEntry & { squadName: string };
   /** The active memberships of the entry's squad: whose entry it is, and who gets its receipt (#2600). */
   squadMemberships: SquadMembership[];
@@ -1103,7 +1103,7 @@ export class PredictionService {
 
     const [sportEvents, configuration, matches, predictions, memberships, field, fedPlaces] = await Promise.all([
       this.deps.sportEvents.findByIds([sportEventId]),
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findScoringSetupByContest(contestId),
       this.deps.matches.findBySportEvent(sportEventId),
       this.deps.predictions.findByEntryAndEvent(entryId, sportEventId),
       this.deps.squadMemberships.findBySquads([entry.squadId]),

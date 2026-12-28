@@ -93,6 +93,7 @@ function testSlotsLockedAtStart(cutoff: ContestCutoff, sportEvent: { startDate: 
 import { createBatchedContestOpeningReader, createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
+  configurationPartsOf,
   fakeContestRepo,
   fakeSportEventParticipantRepo,
 } from '../../support/repo-fakes';
@@ -245,10 +246,10 @@ function createContestConfigurationRepo(
     updatedAt: new Date(),
   };
 
+  const findForEditByContest = jest.fn().mockImplementation(async () => ({ ...state }));
   return {
-    findByContest: jest.fn().mockImplementation(async () => ({ ...state })),
-    findForEditByContest: jest.fn().mockImplementation(async () => ({ ...state })),
-    findByContests: jest.fn().mockImplementation(async () => [{ ...state }]),
+    ...configurationPartsOf(findForEditByContest),
+    findForEditByContest,
     editSettings: jest.fn().mockImplementation(async (_id, updates) => {
       Object.assign(state, updates, {
         updatedAt: new Date('2026-04-07T12:00:02.000Z'),
@@ -1049,7 +1050,7 @@ describe('ContestManagementService', () => {
       const opened = buildService();
       const detail = await opened.service.openContest('league-1', 'contest-1');
       expect(detail).toMatchObject({ status: ContestStatus.OPEN, squadsYetToEnter: [] });
-      expect(opened.configurations.findByContest).toHaveBeenCalledTimes(1);
+      expect(opened.configurations.findForEditByContest).toHaveBeenCalledTimes(1);
 
       const deleted = buildService();
       const draft = await deleted.contestCoreRepo.findWithDrawById('contest-1');
@@ -1797,7 +1798,7 @@ describe('ContestManagementService', () => {
 
   it('answers an internal error, not a 404, for a contest with no configuration, a state its one-transaction create rules out (#2626)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
-    (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
+    (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValueOnce(null);
 
     const service = calledVia(new ContestManagementService({
       now: () => new Date(),
@@ -2162,7 +2163,7 @@ describe('ContestManagementService', () => {
 
     it('answers 404 CONTEST_NOT_FOUND changing settings of a contest with no contest row, and an internal error for one with no configuration', async () => {
       const configurationRepo = createContestConfigurationRepo();
-      (configurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
+      (configurationRepo.findForEditByContest as jest.Mock).mockResolvedValueOnce(null);
       await expect(build({ configurationRepo }).service.updateContestConfiguration('league-1', 'contest-1', expectDefined(CREATE.configuration)))
         .rejects.toThrow('has no configuration');
 
@@ -2208,7 +2209,7 @@ describe('ContestManagementService', () => {
 
     it('answers an internal error opening a draft with no configuration, a state its one-transaction create rules out', async () => {
       const configurationRepo = createContestConfigurationRepo();
-      (configurationRepo.findByContest as jest.Mock).mockResolvedValue(null);
+      (configurationRepo.findForEditByContest as jest.Mock).mockResolvedValue(null);
 
       await expect(build({ configurationRepo }).service.openContest('league-1', 'contest-1'))
         .rejects.toThrow('has no configuration');
@@ -2371,7 +2372,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
-    (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValue({
+    (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValue({
       scoring: GOLF_TEMPLATE_SCORING,
       id: 'config-1',
       contestId: 'contest-1',
@@ -2460,7 +2461,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
-    (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValue({
+    (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValue({
       scoring: GOLF_TEMPLATE_SCORING,
       id: 'config-1',
       contestId: 'contest-1',
@@ -2877,7 +2878,7 @@ describe('ContestManagementService — a contest of several events', () => {
     const configurationRepo = createContestConfigurationRepo();
     const logger = fakeLogger();
     if (options.storedConfigJson) {
-      (configurationRepo.findByContest as jest.Mock).mockResolvedValue({
+      (configurationRepo.findForEditByContest as jest.Mock).mockResolvedValue({
         scoring: GOLF_TEMPLATE_SCORING,
         id: 'config-1',
         contestId: 'contest-1',
@@ -3010,7 +3011,7 @@ describe('ContestManagementService — a contest of several events', () => {
   describe('changing the event and starting slot of a contest in Set up', () => {
     it('answers an internal error changing the event of a contest with no configuration, changing nothing', async () => {
       const { service, contestRepo, configurationRepo } = build({ contest: { status: ContestStatus.DRAFT } });
-      jest.mocked(configurationRepo.findByContest).mockResolvedValue(null);
+      jest.mocked(configurationRepo.findForEditByContest).mockResolvedValue(null);
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
         .rejects.toThrow('has no configuration');

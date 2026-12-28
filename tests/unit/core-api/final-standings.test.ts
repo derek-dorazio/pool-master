@@ -50,20 +50,20 @@ describe('readFinalStandings', () => {
   });
 
   it('names a roster contest\'s scoring definition, which writes its totals', async () => {
-    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findByContest: async () => strokePlay })), tiered);
+    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findForEditByContest: async () => strokePlay })), tiered);
 
     expect(final.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
   });
 
   it('names no scoring definition for a count contest, even where its configuration holds one', async () => {
-    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findByContest: async () => strokePlay })), squares);
+    const final = await readFinalStandings(deps([standing('a', 1)], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findForEditByContest: async () => strokePlay })), squares);
 
     expect(final.scoringDefinitionId).toBeNull();
   });
 
   it('reads no configuration for a roster contest that ended with no standings, and names no scoring definition', async () => {
     const findByContest = jest.fn(async () => strokePlay);
-    const final = await readFinalStandings(deps([], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findByContest })), tiered);
+    const final = await readFinalStandings(deps([], [entry('a', 1, 'Alpha')], fakeContestConfigurationRepo({ findForEditByContest: findByContest })), tiered);
 
     expect(final).toEqual({ scoringDefinitionId: null, entries: [] });
     expect(findByContest).not.toHaveBeenCalled();

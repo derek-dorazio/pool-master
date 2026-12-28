@@ -8,11 +8,16 @@ import type {
   ContestConfigTemplateEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
+  ContestEntryLimit,
 } from '@poolmaster/shared/db';
 import type {
   ContestConfigTemplate,
   OfferedTemplate,
   ContestConfiguration,
+  ContestPickSetup,
+  ContestRules,
+  ContestScoringSetup,
+  ContestTiebreaker,
   ContestTemplateSlot,
   MatchFormat,
   ContestType,
@@ -40,8 +45,75 @@ export class PrismaContestConfigurationRepository
 {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  async findByContest(contestId: string): Promise<ContestConfiguration | null> {
-    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfiguration}${contestId}`, async () => {
+  async findRulesByContest(contestId: string): Promise<ContestRules | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationRules}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: RULES_SELECT, relationLoadStrategy: 'join' });
+      return row === null ? null : toContestRules(row.rulesConfiguration);
+    });
+  }
+
+  async findRulesByContests(contestIds: readonly string[]): Promise<Map<string, ContestRules>> {
+    if (contestIds.length === 0) return new Map();
+    const rows = await this.prisma.contestConfiguration.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: { contestId: true, ...RULES_SELECT },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.map((row) => [row.contestId, toContestRules(row.rulesConfiguration)]));
+  }
+
+  async findPickSetupByContest(contestId: string): Promise<ContestPickSetup | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationPickSetup}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({
+        where: { contestId },
+        select: { ...RULES_SELECT, ...TIEBREAKER_SELECT, template: { select: TEMPLATE_COVERAGE_MODE_SELECT } },
+        relationLoadStrategy: 'join',
+      });
+      return row === null ? null : {
+        rules: toContestRules(row.rulesConfiguration),
+        coverageMode: row.template.coverageMode,
+        tiebreaker: mapTiebreaker(row.scoringConfiguration),
+      };
+    });
+  }
+
+  async findScoringSetupByContest(contestId: string): Promise<ContestScoringSetup | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationScoringSetup}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: SCORING_SETUP_SELECT, relationLoadStrategy: 'join' });
+      return row === null ? null : toScoringSetup(row);
+    });
+  }
+
+  async findScoringSetupByContests(contestIds: readonly string[]): Promise<ContestScoringSetup[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestConfiguration.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: SCORING_SETUP_SELECT,
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(toScoringSetup);
+  }
+
+  async findTiebreakerByContest(contestId: string): Promise<ContestTiebreaker | null> {
+    const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: TIEBREAKER_SELECT, relationLoadStrategy: 'join' });
+    return row === null ? null : mapTiebreaker(row.scoringConfiguration);
+  }
+
+  async findEntryLimitByContest(contestId: string): Promise<ContestEntryLimit | null> {
+    return this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: { maxEntriesPerSquad: true } });
+  }
+
+  async findEntryLimitsByContests(contestIds: readonly string[]): Promise<Map<string, ContestEntryLimit>> {
+    if (contestIds.length === 0) return new Map();
+    const rows = await this.prisma.contestConfiguration.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: { contestId: true, maxEntriesPerSquad: true },
+    });
+    return new Map(rows.map(({ contestId, maxEntriesPerSquad }) => [contestId, { maxEntriesPerSquad }]));
+  }
+
+  async findForEditByContest(contestId: string): Promise<ContestConfiguration | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationForEdit}${contestId}`, async () => {
       const row = await this.prisma.contestConfiguration.findUnique({
         where: { contestId },
         include: CONFIGURATION_INCLUDE,
@@ -51,22 +123,6 @@ export class PrismaContestConfigurationRepository
     });
   }
 
-  async findForEditByContest(contestId: string): Promise<ContestConfiguration | null> {
-    // The same configuration `findByContest` reads, under its request memo: a request asking both reads it once.
-    return this.findByContest(contestId);
-  }
-
-  async findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]> {
-    if (contestIds.length === 0) return [];
-    const rows = await this.prisma.contestConfiguration.findMany({
-      where: { contestId: { in: [...contestIds] } },
-      include: CONFIGURATION_INCLUDE,
-      relationLoadStrategy: 'join',
-    });
-    return rows.map(mapContestConfiguration);
-  }
-
-  /** Writes a contest's configuration with its own scoring and rules rows, the template's tiebreaker copied onto it (#2018, #2120). */
   /** Edit contest's one write: the rules and entry limit, any scoring and name, in one transaction (#2018, #2120, #2626). */
   async editSettings(id: string, edit: ContestConfigurationEdit): Promise<ContestConfiguration> {
     const row = await forgettingReads([ReadMemoKey.contestConfiguration, ReadMemoKey.contest], () => this.prisma.$transaction(async (tx) => {
@@ -232,7 +288,33 @@ export class PrismaContestConfigTemplateRepository
   }
 }
 
-/** A configuration's scoring and rules, read with their owner (#2018, #2120). */
+/** A configuration's rules, and none of its scoring (#3987). */
+const RULES_SELECT = { rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE } } as const satisfies Prisma.ContestConfigurationSelect;
+
+/** A configuration's tiebreaker, and none of the scoring settings beside it (#3987). */
+const TIEBREAKER_SELECT = {
+  scoringConfiguration: { select: { tiebreaker: SCORING_CONFIGURATION_INCLUDE.tiebreaker } },
+} as const satisfies Prisma.ContestConfigurationSelect;
+
+/** What `ContestScoringSetup` is read from. */
+const SCORING_SETUP_SELECT = {
+  contestId: true,
+  ...RULES_SELECT,
+  scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+  template: { select: TEMPLATE_COVERAGE_MODE_SELECT },
+} as const satisfies Prisma.ContestConfigurationSelect;
+
+function toScoringSetup(row: Prisma.ContestConfigurationGetPayload<{ select: typeof SCORING_SETUP_SELECT }>): ContestScoringSetup {
+  return {
+    contestId: row.contestId,
+    rules: toContestRules(row.rulesConfiguration),
+    coverageMode: row.template.coverageMode,
+    scoring: mapScoring(row.scoringConfiguration),
+    tiebreaker: mapTiebreaker(row.scoringConfiguration),
+  };
+}
+
+/** A whole configuration, as the edit page's read and write answer it: its scoring and rules with their owner (#2018, #2120). */
 const CONFIGURATION_INCLUDE = {
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },

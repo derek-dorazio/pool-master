@@ -33,7 +33,7 @@ import {
   isPredictionContestType,
   type Contest,
   type ContestWithDraw,
-  type ContestConfiguration,
+  type ContestPickSetup,
   type ContestEntry,
   type RosterContestType,
 } from '@poolmaster/shared/domain';
@@ -82,7 +82,7 @@ import type { PickSheetParticipant, SelectionPickResult, SelectionTierConfig } f
 /** What a pick change reads, and nothing more (#3973): see the module comment. */
 export interface EntryPickChangeServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest'>;
   /** The one entry the change is on, never the contest's entries, and no squad. */
   entries: Pick<ContestEntryRepository, 'findById'>;
   /** Whether the actor has a seat on that entry's squad, never every squad's memberships. */
@@ -124,7 +124,7 @@ interface PickChange {
   sportEvent: SportEventPickTiming;
   /** The covered slot whose entry rows hold the entry's status (`entryOnlySlotOf`, #2016). */
   entrySlotId: string;
-  configuration: ContestConfiguration | null;
+  configuration: ContestPickSetup | null;
   /** The set the contest picks from: its tiers and cap, and which rows are on it. */
   sheet: PickSheet;
   salaryCap: number | null;
@@ -278,7 +278,7 @@ export class EntryPickChangeService {
     if (!sportEvent || entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
 
     const [configuration, entry] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findById(entryId),
     ]);
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);

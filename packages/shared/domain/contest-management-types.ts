@@ -190,6 +190,22 @@ export interface ContestConfiguration extends DomainEntity {
 }
 
 /**
+ * What a contest's entries pick by (#3987): its rules, whether it covers a whole Season (which
+ * table its roster picks are in, `rosterPickPoolOf`), and the tiebreaker its entries guess. The
+ * roster rooms, draws, pick changes, receipts and entry reminders read it.
+ * Don't use for: what a pick is worth (`ContestScoringSetup`), or a check of the rules alone.
+ */
+export type ContestPickSetup = Pick<ContestConfiguration, 'rules' | 'coverageMode' | 'tiebreaker'>;
+
+/**
+ * What a contest's picks are scored and ranked by (#3987): its scoring and tiebreaker, the rules
+ * that say which picks count, and whether it covers a whole Season (which table the picks scored
+ * are in). The boards, settlement and a game pick week read it.
+ * Don't use for: taking roster picks, which scores nothing (`ContestPickSetup`).
+ */
+export type ContestScoringSetup = Pick<ContestConfiguration, 'contestId' | 'rules' | 'coverageMode' | 'scoring' | 'tiebreaker'>;
+
+/**
  * A contest's or template's tiebreaker (#368, #2018): what an entry guesses, and the lowest and
  * highest guess taken. Entries tied on score in a slot are ordered by the guess closest to the
  * actual value. The range is the league's, seeded on its templates.

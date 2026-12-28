@@ -888,7 +888,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
 
   it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
     const context = setup();
-    const service = calledVia(new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findByContest: async () => null } }), viaMemberRequest);
+    const service = calledVia(new ContestService({ ...context.deps, configurations: { ...context.deps.configurations, findRulesByContest: async () => null } }), viaMemberRequest);
     await expect(service.getSurvivorLeaderboard(context.contest.id, context.userOf('Alice'))).rejects.toThrow('has no survivor rules');
   });
 });

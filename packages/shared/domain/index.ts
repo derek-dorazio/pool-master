@@ -146,6 +146,8 @@ export type {
   ContestConfigTemplate,
   OfferedTemplate,
   ContestConfiguration,
+  ContestPickSetup,
+  ContestScoringSetup,
   ContestConfigurationWrite,
   ContestTiebreaker,
   SportEvent,

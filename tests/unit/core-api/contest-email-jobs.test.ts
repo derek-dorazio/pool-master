@@ -60,7 +60,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contests: { findWithCoverageById: jest.fn(async () => contest), findWithDrawById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
     finalStandings: {
-      configurations: fakeContestConfigurationRepo({ findByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: TIERED_RULES })) }),
+      configurations: fakeContestConfigurationRepo({ findForEditByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: TIERED_RULES })) }),
       standings: { findByContest: jest.fn(async () => standings) },
       entries: {
         findByContestWithSquad: jest.fn(async () => [

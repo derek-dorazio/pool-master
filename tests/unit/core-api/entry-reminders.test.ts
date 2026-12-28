@@ -119,9 +119,17 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
         },
       },
       configurations: {
-        findByContest: async (contestId) => {
+        findPickSetupByContest: async (contestId) => {
           reads.push(`rules:${contestId}`);
-          return world.configurationRepo().findByContest(contestId);
+          return world.configurationRepo().findPickSetupByContest(contestId);
+        },
+        findScoringSetupByContest: async (contestId) => {
+          reads.push(`scoring:${contestId}`);
+          return world.configurationRepo().findScoringSetupByContest(contestId);
+        },
+        findEntryLimitByContest: async (contestId) => {
+          reads.push(`entryLimit:${contestId}`);
+          return world.configurationRepo().findEntryLimitByContest(contestId);
         },
       },
       matches: {
@@ -671,7 +679,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(outbox.rows).toHaveLength(1);
   });
 
-  it('checks each due contest in a job of its own, reading only its own rules, events and sport league, with no games for a bracket closing at the event\'s start', async () => {
+  it('checks each due contest in a job of its own, reading only its own rules, events and sport league and what the email\'s summary words, each once, with no games for a bracket closing at the event\'s start', async () => {
     const tournament = world.addSportEvent({
       name: 'March Madness',
       sportLeagueId: 'NCAA',
@@ -692,7 +700,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(outbox.rows).toHaveLength(3);
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.CONTEST_ENTRY_REMINDERS).map((row) => row.payload))
       .toEqual(contests.map((contest) => ({ contestId: contest.id })));
-    expect([...reads].sort()).toEqual(contests.flatMap((contest) => [`events:${tournament.id}`, `rules:${contest.id}`, 'sportLeague:NCAA']).sort());
+    expect([...reads].sort()).toEqual(contests.flatMap((contest) => [`events:${tournament.id}`, `rules:${contest.id}`, `scoring:${contest.id}`, `entryLimit:${contest.id}`, 'sportLeague:NCAA']).sort());
   });
 
   it('checks each contest once, then reads nothing until its next reminder time, which it stores on the contest (#1170)', async () => {

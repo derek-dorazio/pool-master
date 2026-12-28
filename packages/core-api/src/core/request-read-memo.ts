@@ -193,7 +193,16 @@ export const ReadMemoKey = {
   contestRow: 'contest:row:',
   /** A contest with its coverage and draw (#3986): under the contest's prefix too, so the same writes forget it. */
   contestWithDraw: 'contest:with-draw:',
+  /** Every remembered part of a contest's configuration (#3987): what a write of it forgets. */
   contestConfiguration: 'contest-configuration:',
+  /** A contest's rules: under its configuration's prefix, so every write that forgets the configuration forgets them. */
+  contestConfigurationRules: 'contest-configuration:rules:',
+  /** What a contest's entries pick by (`ContestPickSetup`): under the configuration's prefix too. */
+  contestConfigurationPickSetup: 'contest-configuration:pick-setup:',
+  /** What a contest's picks are scored by (`ContestScoringSetup`): under the configuration's prefix too. */
+  contestConfigurationScoringSetup: 'contest-configuration:scoring-setup:',
+  /** A contest's whole configuration, for the commissioner's edit page: under the configuration's prefix too. */
+  contestConfigurationForEdit: 'contest-configuration:for-edit:',
   squad: 'squad:',
   squadMembership: 'squad-membership:',
   sportEvent: 'sport-event:',

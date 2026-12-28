@@ -216,7 +216,7 @@ export class ContestEmailJobs {
 
   /** The contest's pick windows on the event as they stand (`contestPickWindows`), reading its rules, and its event's Games only where they decide a window. */
   private async windowsOf(contest: ContestWithDraw, sportEvent: SportEvent): Promise<Array<ContestPickWindow<SportEvent>>> {
-    const rules = (await this.deps.finalStandings.configurations.findByContest(contest.id))?.rules;
+    const rules = await this.deps.finalStandings.configurations.findRulesByContest(contest.id) ?? undefined;
     const matches = pickWindowsReadMatches(contest, rules) ? await this.deps.matches.findBySportEvent(sportEvent.id) : [];
     return contestPickWindows(contest, rules, [sportEvent], matches);
   }

@@ -187,7 +187,7 @@ export async function loadContestScoringConfiguration(
   deps: Pick<ContestLeaderboardReadDeps, 'configurations'>,
   contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds'>,
 ): Promise<ContestScoringConfigurationRow | null> {
-  const configuration = await deps.configurations.findByContest(contest.id);
+  const configuration = await deps.configurations.findScoringSetupByContest(contest.id);
   if (!configuration) {
     return null;
   }

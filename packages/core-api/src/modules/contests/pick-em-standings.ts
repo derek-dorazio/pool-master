@@ -87,7 +87,7 @@ export async function loadPickEmScoring(
   deps: Pick<PickEmStandingsReadDeps, 'configurations'>,
   contestId: string,
 ): Promise<PickEmScoring> {
-  const configuration = await deps.configurations.findByContest(contestId);
+  const configuration = await deps.configurations.findScoringSetupByContest(contestId);
   const rules = configuration?.rules;
   if (configuration === null || rules?.contestType !== ContestType.PICK_EM || !isPickEmScoring(configuration.scoring)) {
     throw new PickEmRulesMissingError(contestId);

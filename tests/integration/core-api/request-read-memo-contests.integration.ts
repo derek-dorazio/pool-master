@@ -190,19 +190,44 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     expect(after.team?.squadId).toBe(squad.id);
   });
 
-  it('reads no contest and no configuration after the request deletes the contest', async () => {
+  it('reads no contest and no part of its configuration after the request deletes the contest', async () => {
     const { contest } = await seed();
     const { contests, configurations } = repos();
     await asWriteRoute(async () => writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null));
 
     const after = await runWithReadMemo(async () => {
       await contests.findWithDrawById(contest.id);
-      await configurations.findByContest(contest.id);
+      const parts = () => Promise.all([
+        configurations.findRulesByContest(contest.id), configurations.findPickSetupByContest(contest.id),
+        configurations.findScoringSetupByContest(contest.id), configurations.findForEditByContest(contest.id),
+      ]);
+      const before = await parts();
       await contests.delete(contest.id);
-      return { contest: await contests.findWithDrawById(contest.id), configuration: await configurations.findByContest(contest.id) };
+      return { before, contest: await contests.findWithDrawById(contest.id), parts: await parts() };
     });
 
-    expect(after).toEqual({ contest: null, configuration: null });
+    expect(after.before).not.toContain(null);
+    expect(after).toMatchObject({ contest: null, parts: [null, null, null, null] });
+  });
+
+  it('sees the new rules, scoring and tiebreaker setup after the request edits the contest\'s settings, whichever part it had read (#3987)', async () => {
+    const { contest } = await seed();
+    const { configurations } = repos();
+    const written = await asWriteRoute(async () => writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null));
+    const rules = { ...testRules('TIERED'), picksPerTier: 3, countedScores: 2 };
+
+    const after = await runWithReadMemo(async () => {
+      const read = async () => [
+        await configurations.findRulesByContest(contest.id), (await configurations.findPickSetupByContest(contest.id))?.rules,
+        (await configurations.findScoringSetupByContest(contest.id))?.rules, (await configurations.findForEditByContest(contest.id))?.rules,
+      ];
+      const before = await read();
+      await asWriteRoute(() => configurations.editSettings(written.id, { rules, maxEntriesPerSquad: null }));
+      return { before, now: await read() };
+    });
+
+    expect(after.before).toEqual(Array(4).fill(testRules('TIERED')));
+    expect(after.now).toEqual(Array(4).fill(rules));
   });
 
   it("sees a covered slot's new status after the request moves it (#3834)", async () => {

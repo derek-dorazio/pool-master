@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestScoringSetup, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -770,14 +770,45 @@ export function fakeContestEntrySlotStandingRepo(
 export function fakeContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
-  const repo: Omit<ContestConfigurationRepository, 'findForEditByContest'> & Partial<ContestConfigurationRepository> = {
-    findByContest: one(),
-    findByContests: many(),
+  const findForEditByContest: ContestConfigurationRepository['findForEditByContest'] = overrides.findForEditByContest ?? one();
+  return {
+    // Each part is that of the configuration `findForEditByContest` answers, unless a test stubs the part's own read.
+    ...configurationPartsOf((contestId) => findForEditByContest(contestId)),
     editSettings: echoUpdate(),
     ...overrides,
+    findForEditByContest,
   };
-  // The same configuration `findByContest` answers, unless a test stubs it.
-  return { findForEditByContest: (contestId: string) => repo.findByContest(contestId), ...repo };
+}
+
+/**
+ * The reads of a configuration's parts (#3987), each answering its part of the whole configuration
+ * `whole` gives and nothing beside it, so a caller given a part it did not ask for fails its test.
+ */
+export function configurationPartsOf(
+  whole: (contestId: string) => Promise<ContestConfiguration | null>,
+): Omit<ContestConfigurationRepository, 'findForEditByContest' | 'editSettings'> {
+  const eachOf = async (contestIds: readonly string[]) => (await Promise.all([...new Set(contestIds)].map(async (contestId) => ({ contestId, configuration: await whole(contestId) }))))
+    .flatMap(({ contestId, configuration }) => (configuration === null ? [] : [{ ...configuration, contestId }]));
+  const scoringSetupOf = ({ contestId, rules, coverageMode, scoring, tiebreaker }: ContestConfiguration): ContestScoringSetup => ({ contestId, rules, coverageMode, scoring, tiebreaker });
+  return {
+    findRulesByContest: async (contestId) => (await whole(contestId))?.rules ?? null,
+    findRulesByContests: async (contestIds) => new Map((await eachOf(contestIds)).map(({ contestId, rules }) => [contestId, rules])),
+    findPickSetupByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : { rules: configuration.rules, coverageMode: configuration.coverageMode, tiebreaker: configuration.tiebreaker };
+    },
+    findScoringSetupByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : scoringSetupOf(configuration);
+    },
+    findScoringSetupByContests: async (contestIds) => (await eachOf(contestIds)).map(scoringSetupOf),
+    findTiebreakerByContest: async (contestId) => (await whole(contestId))?.tiebreaker ?? null,
+    findEntryLimitByContest: async (contestId) => {
+      const configuration = await whole(contestId);
+      return configuration === null ? null : { maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };
+    },
+    findEntryLimitsByContests: async (contestIds) => new Map((await eachOf(contestIds)).map(({ contestId, maxEntriesPerSquad }) => [contestId, { maxEntriesPerSquad: maxEntriesPerSquad ?? null }])),
+  };
 }
 
 export function fakeContestConfigTemplateRepo(

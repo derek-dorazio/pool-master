@@ -44,7 +44,7 @@ import {
   type Contest,
   type ContestWithDraw,
   type ContestEntry,
-  type ContestConfiguration,
+  type ContestPickSetup,
   type RosterContestType,
   type SportLeagueParticipant,
   type SportEvent,
@@ -117,7 +117,7 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
-  configurations: ContestConfigurationRepository;
+  configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest'>;
   entries: ContestEntryRepository;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: LeagueMembershipRepository;
@@ -202,7 +202,7 @@ interface DrawContext {
   pool: RosterPickPool;
   sportEvent: SportEvent;
   entrySlotId: string;
-  configuration: ContestConfiguration | null;
+  configuration: ContestPickSetup | null;
   entries: ContestEntry[];
   pickWindow: SelectionContext['pickWindow'];
   acceptsPicks: boolean;
@@ -660,7 +660,7 @@ export class SelectionService {
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, sheet] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
       this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
@@ -698,7 +698,7 @@ export class SelectionService {
     const sportEvent = await this.findContestEvent(contest, roomEventIdOf(contest, { contestSeasonSlotId: entrySlotId ?? undefined, now }));
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findPickSetupByContest(contestId),
       // The entries it deals to and submits, with their slot rows and no squad.
       this.deps.entries.findToDeal(contestId),
       // The rows it deals from: ids, participant and status, no seeds or names.
@@ -751,7 +751,7 @@ export class SelectionService {
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const now = this.now();
     const [configuration, entries, eventField, seatedTeams] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+      this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       tierSetKindOf(contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
