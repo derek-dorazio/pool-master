@@ -64,6 +64,17 @@ describe('rankRecords', () => {
     expect(record(records, RecordType.BACK_TO_BACK_CHAMPIONS)?.nextBest).toBeNull();
   });
 
+  it('runs contests settled at the same moment in name order, and two of one name in id order, whatever order they arrive in', () => {
+    const settledAt = new Date('2025-04-14T00:00:00.000Z');
+    const level = (id: string, name: string, place: number) => buildHistoryContest(id, 2025, [['eagles', place]], { name, settledAt });
+    // Alpha 2nd, then the two Bravos, 3rd and 5th, then Zulu 6th: a podium run of two, of one with the Bravos swapped.
+    const contests = [level('9', 'Alpha', 2), level('1', 'Bravo', 3), level('2', 'Bravo', 5), level('0', 'Zulu', 6)];
+
+    for (const arrived of [contests, [...contests].reverse()]) {
+      expect(stand(record(rankBook(arrived, []), RecordType.LONGEST_PODIUM_RUN)?.best)).toEqual([2, [['eagles', 2025, null]]]);
+    }
+  });
+
   it('counts wins in a year and of all time, a shared 1st counting for each', () => {
     const records = rankBook([
       finish('eagles', 1, 2024),
