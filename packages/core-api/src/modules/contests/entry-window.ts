@@ -402,31 +402,64 @@ export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isReveale
 /** A match of a slot as its pick window reads it: whether it is played and whether both its teams are known. */
 type SlotWindowMatch = Pick<SportEventRoundMatchStructure, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatchStructure['slot'], 'seasonSlotId'> };
 
+/** A covered slot as its pick window reads it. */
+type WindowedSlot = CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string };
+
+/** The slot's event as its pick window reads it: its timing, and which of its slots play matches. */
+type WindowedEvent = EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] };
+
+/** One covered slot's window as its cutoff times it: on that slot alone for `SLOT` scope, else the whole contest's. */
+function slotWindowTiming(cutoff: ContestCutoff, slot: WindowedSlot, sportEvent: WindowedEvent, locks: readonly GameLock[], scope: PickWindowScope): EventTiming {
+  const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && scope === PickWindowScope.SLOT ? { ...cutoff, coveredSlots: [slot] } : cutoff;
+  return cutoffTiming(ofSlot, sportEvent, locks);
+}
+
+/** Whether the slot is played as matches; one played as a field (a golf round, a race) has no matchups to wait for. */
+function slotPlaysMatches(slot: Pick<WindowedSlot, 'slotDefinitionId'>, sportEvent: WindowedEvent): boolean {
+  return sportEvent.slotDefinitions.some((definition) => definition.id === slot.slotDefinitionId && definition.matchFormat === MatchFormat.HEAD_TO_HEAD);
+}
+
+/**
+ * Whether the slot's matchups decide if it is open at `now`, so whether `slotPickWindow` must be
+ * given them: its window still takes picks and it is played as matches. A closed slot is not open
+ * whatever its matchups are. Called by the contests module's window reads before they ask
+ * `EventGamesReads.slotShapes`, for the slots to name.
+ *
+ * Don't use for: whether the slot is open (`slotPickWindow`).
+ */
+export function slotWindowNeedsMatchups(
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
+  cutoff: ContestCutoff,
+  slot: WindowedSlot,
+  sportEvent: WindowedEvent,
+  locks: readonly GameLock[],
+  now: Date,
+  scope: PickWindowScope,
+): boolean {
+  return slotPlaysMatches(slot, sportEvent) && areEventPicksOpen(contest, slotWindowTiming(cutoff, slot, sportEvent, locks, scope), now);
+}
 
 /**
  * The pick window of one covered slot of a contest, at `now`: the contest's cutoff (`cutoffTiming`),
  * taken on that slot alone for `SLOT` scope, opened by `areEventPicksOpen` once the slot's matchups
  * are known and revealed by `areEventPicksRevealed`. `matches` are the slot's matches as their
- * shape (other slots' are ignored), and `locks` the lock of the Game a cutoff at one Game names,
+ * shape (other slots' are ignored), needed only where `slotWindowNeedsMatchups`, and `locks` the lock of the Game a cutoff at one Game names,
  * read for no other cutoff. For `CONTEST` scope the caller passes the contest's first covered
  * slot, whose window every slot shares.
  */
 export function slotPickWindow(
   contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   cutoff: ContestCutoff,
-  slot: CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string },
-  sportEvent: (EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] }) | undefined,
+  slot: WindowedSlot,
+  sportEvent: WindowedEvent | undefined,
   matches: readonly SlotWindowMatch[],
   locks: readonly GameLock[],
   now: Date,
   scope: PickWindowScope,
 ): SlotPickWindow {
   if (sportEvent === undefined) return { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false };
-  const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && scope === PickWindowScope.SLOT ? { ...cutoff, coveredSlots: [slot] } : cutoff;
-  const timing = cutoffTiming(ofSlot, sportEvent, locks);
-  // A slot played as a field (a golf round, a race) has no matchups to wait for.
-  const playsMatches = sportEvent.slotDefinitions.some((definition) => definition.id === slot.slotDefinitionId && definition.matchFormat === MatchFormat.HEAD_TO_HEAD);
-  const matchupsKnown = !playsMatches
+  const timing = slotWindowTiming(cutoff, slot, sportEvent, locks, scope);
+  const matchupsKnown = !slotPlaysMatches(slot, sportEvent)
     || (matches.some((match) => match.slot.seasonSlotId === slot.seasonSlotId && match.status !== MatchStatus.CANCELLED)
       && isSlotFieldDecided(matches, slot.seasonSlotId));
   return {

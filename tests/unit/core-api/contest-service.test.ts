@@ -623,7 +623,7 @@ describe('ContestService', () => {
   });
 
   describe('findSlotPickWindows', () => {
-    it('gives each covered week its own pick window from one read of the contest\'s games, with picking not over while a week is still to come (#2016)', async () => {
+    it('gives each covered week its own pick window from one read of the matchups of the week not closed yet, with picking not over while a week is still to come (#2016)', async () => {
       const now = new Date('2026-12-10T12:00:00.000Z');
       const week14Start = new Date('2026-12-06T18:00:00.000Z');
       const week15Start = new Date('2026-12-13T18:00:00.000Z');
@@ -649,8 +649,8 @@ describe('ContestService', () => {
 
       const { pickWindows, isPickingOver } = await service.findSlotPickWindows(contest, eventsById);
 
-      // One read of both weeks' matchups, by the slots whose windows are worked out, and no Game's lock: the cutoff is no one Game's.
-      expect(slotShapes.mock.calls).toEqual([[['event-14', 'event-15'], ['week-14', 'week-15']]]);
+      // Week 14 has closed, so its matchups decide nothing and are not read; and no Game's lock: the cutoff is no one Game's.
+      expect(slotShapes.mock.calls).toEqual([[['event-15'], ['week-15']]]);
       expect(gameLocks).not.toHaveBeenCalled();
       expect(pickWindows).toEqual(new Map([
         [weeks[0].contestSeasonSlotId, { closesAt: week14Start, isOpen: false, isRevealed: true, hasClosed: true }],
@@ -689,6 +689,8 @@ describe('ContestService', () => {
       expect(slotShapes.mock.calls).toEqual([[['playoffs'], ['round-1']]]);
 
       const afterKickoff = await windowsAt(new Date(firstKickoff.getTime() + 60_000));
+      // Its one window has closed, so no matchup is asked for again.
+      expect(slotShapes).toHaveBeenCalledTimes(1);
       expect([...afterKickoff.pickWindows.values()].map((window) => window.isOpen)).toEqual([false, false, false, false]);
       expect(afterKickoff.isPickingOver).toBe(true);
     });
