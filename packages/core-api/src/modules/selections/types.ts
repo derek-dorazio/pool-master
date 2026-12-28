@@ -65,7 +65,7 @@ export interface ParticipantValuation {
  * `tiers` is resolved here so every group-by-tier call site reads it rather than re-deriving
  * it (plans/124 §4.6b).
  */
-export interface SelectionContext<Entry extends ContestEntry = ContestEntry> {
+export interface SelectionContext {
   contest: ContestWithDraw;
   /** The contest's type: the room serves roster contests only (#716). */
   contestType: RosterContestType;
@@ -85,8 +85,8 @@ export interface SelectionContext<Entry extends ContestEntry = ContestEntry> {
    * contest reads it.
    */
   salaryCap: number | null;
-  /** The contest's entries with their slot rows: the room shows no team, and a submit's hold its name for the receipt. */
-  entries: Entry[];
+  /** The contest's entries with their slot rows: the room shows no team. */
+  entries: ContestEntry[];
   squadMemberships: SquadMembership[];
   /** The event's effective tiers and prices per field row, as the entry receipt lists them. */
   valuations: ParticipantValuationView[];

@@ -1322,13 +1322,12 @@ export class ContestService {
     }
     const scoring = await loadPickEmScoring(this.deps, contestId);
     const now = this.now();
-    const [events, entries, frozenWeeks, settledSlots] = await Promise.all([
+    const [events, counted, frozenWeeks, settledSlots] = await Promise.all([
       this.findContestEvents(contest),
-      this.deps.entries.findByContestWithSquad(contestId),
+      this.deps.entries.findSubmittedWithSquad(contestId),
       this.deps.slotStandings.findByContest(contestId),
       this.deps.slotStandings.findSettledGameSlots([contestId]),
     ]);
-    const counted = entries.filter(hasSubmittedAnySlot);
     const countedIds = counted.map((entry) => entry.id);
     const settledSlotOf = new Map(settledSlots.map((slot) => [slot.contestSeasonSlotId, slot]));
 
@@ -1574,7 +1573,7 @@ export class ContestService {
     // The weeks being played show their games' scores, so their results are read, each week's own (#4052).
     const readOpenGames: OpenWeekGamesRead<SportEventRoundMatchResults> = async (open) =>
       (await Promise.all(open.map(({ sportEventId, seasonSlotId }) => this.deps.gameResults.slotResults(sportEventId, seasonSlotId)))).flat();
-    const counted = (await this.deps.entries.findByContestWithSquad(contestId)).filter(hasSubmittedAnySlot);
+    const counted = await this.deps.entries.findSubmittedWithSquad(contestId);
     const season = await loadSurvivorSeason(this.deps, contest, counted, now, rules.lives, readOpenGames);
     if (contest.status === ContestStatus.COMPLETED) requireSettledWeeks(contest, season.weeks);
     // The games of the picks a settled or cancelled week shows: who played where, and no score.

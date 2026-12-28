@@ -332,7 +332,8 @@ export class SquaresService {
       'Drew a squares contest\'s numbers',
     );
     // The draw read the boxes under the contest lock, so a box claimed or cleared since the load
-    // is in them; the entries it submitted are read again, the rest is as loaded (#1201).
+    // is in them; the entries are read again with their teams' names, which the receipts carry. The
+    // rest is as loaded (#1201).
     const entries = await this.deps.entries.findNamesByContestWithSquad(contestId);
     const board = await this.buildBoard({ ...context, squares: drawnBoxes, entries, draw });
     await this.deps.receipts?.squaresDrawn({ board, entries, sportEventId: context.sportEventId });

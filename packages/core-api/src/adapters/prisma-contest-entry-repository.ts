@@ -72,6 +72,11 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return rows.map(mapToEntryWithSquad);
   }
 
+  async findSubmittedWithSquad(contestId: string): Promise<ContestEntryWithSquad[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId, ...SUBMITTED_ENTRY_WHERE }, include: SQUAD_AND_SLOTS, orderBy: ENTRY_ORDER });
+    return rows.map(mapToEntryWithSquad);
+  }
+
   async findSubmittedForSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntryWithSquad[]> {
     const rows = await this.prisma.contestEntry.findMany({ where: submittedSlotWhere(contestId, contestSeasonSlotId), include: SQUAD_AND_SLOTS, orderBy: ENTRY_ORDER });
     return rows.map(mapToEntryWithSquad);
@@ -131,6 +136,16 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return rows.map(mapToEntryWithSquad);
   }
 
+  async findSubmittedByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestEntry.findMany({
+      where: { contestId: { in: [...contestIds] }, ...SUBMITTED_ENTRY_WHERE },
+      include: SQUAD_AND_SLOTS,
+      orderBy: [{ contestId: 'asc' }, { entryNumber: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.map(mapToEntryWithSquad);
+  }
+
   async countByContests(contestIds: readonly string[]): Promise<Map<string, number>> {
     const counts = new Map(contestIds.map((contestId) => [contestId, 0]));
     if (!contestIds.length) return counts;
@@ -158,11 +173,6 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async findByContest(contestId: string): Promise<ContestEntry[]> {
     const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, orderBy: ROOM_ORDER, include: ENTRY_SLOTS });
     return rows.map(mapToEntry);
-  }
-
-  async findToSubmit(contestId: string): Promise<ContestEntryWithSquad[]> {
-    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, orderBy: ROOM_ORDER, include: SQUAD_AND_SLOTS });
-    return rows.map(mapToEntryWithSquad);
   }
 
   async findToDeal(contestId: string): Promise<ContestEntry[]> {

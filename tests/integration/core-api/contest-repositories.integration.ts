@@ -1821,8 +1821,6 @@ describe('ContestEntryRepository — the order entries are read in', () => {
     const early = await entry(randomUUID(), bravo.id, 2, 1);
 
     expect((await repos().entries.findByContest(contest.id)).map((row) => row.id)).toEqual([early.id, tiedLow.id, tiedHigh.id, late.id]);
-    // A submit answers with the room, so it lists them in the same order, each with its team's name.
-    expect((await repos().entries.findToSubmit(contest.id)).map((row) => [row.id, row.squadName])).toEqual([[early.id, bravo.name], [tiedLow.id, alpha.name], [tiedHigh.id, bravo.name], [late.id, alpha.name]]);
   });
 });
 
@@ -2022,8 +2020,8 @@ describe('ContestEntryRepository', () => {
       expect((await repos().entries.findToSettleSlot(contest.id, laterSlot)).map((entry) => entry.id)).toEqual([draft.id]);
     });
 
-    it('findToSettleWeeks lists the entries that submitted any week by entry number, with their weeks\' statuses, leaving out one that submitted none', async () => {
-      const { contest, event, squads, first, second, draft } = await entriesOnTwoEvents();
+    it('findToSettleWeeks, findSubmittedWithSquad and findSubmittedByContestsWithSquad list the entries that submitted any week by entry number, with their weeks\' statuses, leaving out one that submitted none; the two board reads name each entry\'s squad and the settle does not', async () => {
+      const { contest, event, suffix, squads, first, second, draft } = await entriesOnTwoEvents();
       const idle = await createEntry(contest.id, squads[0].id, 2, 'Never submitted');
       const firstSlot = await entrySlotOf(contest.id, event.id);
 
@@ -2032,6 +2030,17 @@ describe('ContestEntryRepository', () => {
       expect(settled.map((entry) => entry.id)).toEqual([first.id, second.id, draft.id]);
       expect(settled.map((entry) => entry.id)).not.toContain(idle.id);
       expect(settled.map((entry) => contestEntrySlotStatus(entry, firstSlot))).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
+      const board = await repos().entries.findSubmittedWithSquad(contest.id);
+      expect(board.map((entry) => entry.squadName)).toEqual([`Alpha ${suffix}`, `Bravo ${suffix}`, `Bravo ${suffix}`]);
+      expect(settled).toEqual(board.map(({ squadName: _squadName, ...entry }) => entry));
+      const other = await createContest(contest.leagueId, event.id, 'Another board');
+      const elsewhere = await createEntry(other.id, expectDefined(squads[0]).id, 1, 'Elsewhere');
+      await submitEntryEvent(elsewhere.id, event.id, new Date());
+      const boards = await repos().entries.findSubmittedByContestsWithSquad([contest.id, other.id]);
+      expect(boards.filter((entry) => entry.contestId === contest.id)).toEqual(board);
+      expect(boards.map((entry) => entry.contestId)).toEqual([contest.id, contest.id, contest.id, other.id].sort());
+      await expect(repos().entries.findSubmittedByContestsWithSquad([contest.id])).resolves.toEqual(board);
+      await expect(repos().entries.findSubmittedByContestsWithSquad([])).resolves.toEqual([]);
     });
 
     it('findNamesByContest and findNamesByContestWithSquad list every entry by entry number with its number, name and team, the second with the team\'s name', async () => {

@@ -754,6 +754,11 @@ export class InMemoryContestWorld {
     return this.entriesInOrder(contestId).filter((entry) => entry.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'));
   }
 
+  /** The contest's entries that submitted any slot, as a board lists them. */
+  private submittedAnySlot(contestId: string): ContestEntry[] {
+    return this.entriesInOrder(contestId).filter((entry) => entry.slots.some((slot) => slot.status === 'SUBMITTED'));
+  }
+
   entryRepo(): ContestEntryRepository {
     return {
       findById: async (id) => this.entries.get(id) ?? null,
@@ -764,15 +769,16 @@ export class InMemoryContestWorld {
       },
       findByContest: async (contestId) =>
         [...this.entries.values()].filter((entry) => entry.contestId === contestId),
-      findToSubmit: async (contestId) =>
-        [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => this.withSquad(entry)),
       findToRemind: async (contestId) =>
         [...this.entries.values()].filter((entry) => entry.contestId === contestId)
           .map(({ id, squadId, slots }) => ({ id, squadId, slots: slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status })) })),
       findByContestWithSquad: async (contestId) => this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)),
       findSubmittedForSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId).map((entry) => this.withSquad(entry)),
       findToSettleSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId),
-      findToSettleWeeks: async (contestId) => this.entriesInOrder(contestId).filter((entry) => entry.slots.some((slot) => slot.status === 'SUBMITTED')),
+      findToSettleWeeks: async (contestId) => this.submittedAnySlot(contestId),
+      findSubmittedWithSquad: async (contestId) => this.submittedAnySlot(contestId).map((entry) => this.withSquad(entry)),
+      findSubmittedByContestsWithSquad: async (contestIds) =>
+        [...contestIds].sort((left, right) => left.localeCompare(right)).flatMap((contestId) => this.submittedAnySlot(contestId)).map((entry) => this.withSquad(entry)),
       findNamesByContest: async (contestId) =>
         this.entriesInOrder(contestId).map(({ id, squadId, entryNumber, name }) => ({ id, squadId, entryNumber, name })),
       findNamesByContestWithSquad: async (contestId) =>

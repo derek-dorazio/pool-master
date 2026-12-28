@@ -32,7 +32,7 @@ import type { ContestService } from '../../../packages/core-api/src/modules/cont
 import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
-import { buildCoveredSlot, buildMembership } from '../../factories';
+import { buildCoveredSlot, buildMembership, buildSquad } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
 import {
   fakeContestConfigurationRepo,
@@ -43,6 +43,7 @@ import {
   fakeParticipantRepo,
   fakeSportEventParticipantRepo,
   fakeSquadMembershipRepo,
+  fakeSquadRepo,
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventPlayOf, sportEventRowOf } from '../../support/sport-event-reads';
@@ -337,12 +338,12 @@ function setup(options: SetupOptions = {}) {
     entries: fakeContestEntryRepo({
       findByContest: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
       findByContestWithSquad: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)),
-      findToSubmit: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)),
       findToDeal: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
     }),
     memberships: fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(options.actorMembership ?? null),
     }),
+    squads: fakeSquadRepo({ findById: jest.fn(async (id: string) => buildSquad({ id, name: `Team ${id}` })) }),
     squadMemberships: fakeSquadMembershipRepo({
       findBySquads: jest
         .fn()
@@ -1183,9 +1184,9 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     expect(receipt.valuations).toEqual(VALUATIONS);
     expect(receipt.squadMemberships).toEqual([squadMembership(SQUAD_ID, OWNER_USER_ID)]);
     expect(receipt.entries.map((row) => [row.id, row.squadName])).toEqual([[ENTRY_ID, `Team ${SQUAD_ID}`]]);
-    // The submit's one read of the entries holds their teams' names, so the receipt reads none.
-    expect(deps.entries.findToSubmit).toHaveBeenCalledTimes(1);
-    expect(deps.entries.findByContest).not.toHaveBeenCalled();
+    // The room names no team, so the receipt reads the one team it names.
+    expect(deps.entries.findByContest).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(deps.squads.findById).mock.calls).toEqual([[SQUAD_ID]]);
     expect(receipt.contestSeasonSlotId).toBe(ENTRY_SLOT_ID);
   });
 
@@ -1212,6 +1213,25 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     expect(writeStatus).toHaveBeenCalledTimes(1);
     expect(view.entries.find((row) => row.id === ENTRY_ID)?.pickCount).toBe(COMPLETE.length);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'selection.submitEntry.receiptFailed' }),
+      expect.any(String),
+    );
+  });
+
+  it('still answers with the submitted room when the entry\'s team cannot be read, sending no receipt and logging why, because the picks are already submitted (#3990)', async () => {
+    const { service, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    const logger = fakeLogger();
+    deps.logger = logger;
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
+    deps.entryReceipts = { sendEntrySubmittedEmails };
+    deps.squads = fakeSquadRepo({ findById: jest.fn(async () => null) });
+
+    const view = await service.submitEntry(submitEntryInput());
+
+    expect(writeStatus).toHaveBeenCalledTimes(1);
+    expect(view.entries.find((row) => row.id === ENTRY_ID)?.pickCount).toBe(COMPLETE.length);
+    expect(sendEntrySubmittedEmails).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'selection.submitEntry.receiptFailed' }),
       expect.any(String),
