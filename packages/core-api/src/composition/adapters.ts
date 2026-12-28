@@ -40,7 +40,6 @@ import type {
   ProviderRemapRepository,
   RefreshTokenRepository,
   SeasonCompetitionStatusRepository,
-  AdminOverrideRepository,
   SlotNamePatternRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
@@ -105,7 +104,6 @@ import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-r
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
 import { PrismaSeasonCompetitionStatusRepository } from '../adapters/prisma-season-competition-status-repository';
-import { PrismaAdminOverrideRepository } from '../adapters/prisma-admin-override-repository';
 import { PrismaSlotNamePatternRepository } from '../adapters/prisma-slot-name-pattern-repository';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
@@ -201,7 +199,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma, locks);
   // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
   const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
-  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma, scopeLocks);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(prisma);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
@@ -266,7 +263,6 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     fieldGames,
     bracketSeats,
     seasonCompetitionStatuses,
-    adminOverrides,
     slotStatuses,
     slotTiebreakers,
     scopeLocks,

@@ -301,7 +301,8 @@ export interface SportLeagueRepository {
   /**
    * Each of these sport leagues' name and web address (its own URL segment and its sport's), by
    * sport league id, in one read; an id with no league is left out.
-   * Called by: `EventPageReader`, which addresses each event page by its league.
+   * Called by: `EventPageReader`, which addresses each event page by its league, and
+   * `AdminOverridePlaces`, which names the league of each standing override.
    * Don't use for: the league's settings or sync (`findByIds`, `findFeedSource`).
    */
   findAddresses(ids: readonly string[]): Promise<Map<string, SportLeagueAddress>>;
@@ -2331,6 +2332,20 @@ export interface SportLeagueSeasonRepository {
    */
   findSlotsByIds(seasonSlotIds: readonly string[]): Promise<SeasonSlotWithEvent[]>;
   /**
+   * What each of these Season slots is called (#3498), by slot id, in one read; an unknown id is
+   * left out, and no ids read nothing.
+   * Called by: `AdminOverridePlaces`, which names the slot a standing override is on.
+   * Don't use for: a slot's dates, status or event (`findSlotsByIds`).
+   */
+  findSlotNames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotName>>;
+  /**
+   * Each of these Seasons' names, by Season id, in one read; an unknown id is left out, and no ids
+   * read nothing.
+   * Called by: `AdminOverridePlaces`, which names the Season a standing override is in.
+   * Don't use for: a Season's schedule state (`findScheduleStates`).
+   */
+  findSeasonNames(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
    * Adds a labelled test slot of a definition to a Season (#2004), copying the definition's series
    * format and pairing, in the Season's phase for the definition's phase. Says why when it adds
    * none: the definition is not one of the league's, the Season lacks its phase, or the Season
@@ -2746,6 +2761,14 @@ export interface SeasonSlotWithEvent {
   sportLeagueSeasonId: string;
   /** The event covering it; null while it is free. */
   sportEventId: string | null;
+}
+
+/** What a Season slot is called (`SportLeagueSeasonRepository.findSlotNames`). */
+export interface SeasonSlotName {
+  /** A test slot's label, or the league's proper name for it; null: screens use the word for its kind. */
+  name: string | null;
+  slotKind: SlotKind;
+  weekNumber: number | null;
 }
 
 /** A labelled test slot to add to a Season (#2004). */

@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { EventGrouping, Sport } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from '../../../packages/core-api/src/adapters/event-names';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -59,5 +59,29 @@ describe('eventNamesOf', () => {
     const names = await eventNamesOf(getAppPrisma(), [showcase]);
 
     expect(() => eventNameIn(names, 'not-read')).toThrow('Sport event not-read was not among the events whose names were read.');
+  });
+});
+
+describe('EventNameReader.findNamed (#3975)', () => {
+  it('names each event asked with its sport league, a week event by its league and week number, in one read of the events and the fixed batch for the week events, leaving out an id with no event', async () => {
+    const { league, week3, showcase } = await weekEvents();
+    const { eventNames } = integrationOwners().events;
+
+    const { result, statements } = await recordStatements(() => eventNames.findNamed([week3.id, showcase.id, week3.id, randomUUID()]));
+    const named = await recordStatements(() => eventNames.findNamed([showcase.id]));
+
+    expect(new Map(result)).toEqual(new Map([
+      [week3.id, { name: { name: null, weekName: { league: league.name, weekNumber: 3 } }, sportLeagueId: league.id }],
+      [showcase.id, { name: { name: 'Thanksgiving Showcase', weekName: null }, sportLeagueId: league.id }],
+    ]));
+    expectAtMostStatements(statements, 5);
+    expect(named.statements).toHaveLength(1);
+  });
+
+  it('reads nothing for no events', async () => {
+    const { result, statements } = await recordStatements(() => integrationOwners().events.eventNames.findNamed([]));
+
+    expect(result.size).toBe(0);
+    expect(statements).toHaveLength(0);
   });
 });

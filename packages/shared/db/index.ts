@@ -186,7 +186,7 @@ export type {
   FeedMatchWrite,
   FeedBracketWrite,
 } from './match-ports';
-export type { EventNameReader, EventNameRow } from './event-name-ports';
+export type { EventNameReader, EventNameRow, NamedLeagueEvent } from './event-name-ports';
 export type { WeekPollReader, WeekPollWriter, WeekPollFillEffects, WeekPollWrite } from './week-poll-ports';
 export type { ScopeLocks } from './scope-lock-ports';
 export type { SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerGame, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
@@ -289,6 +289,7 @@ export type {
   SportLeagueSeasonRepository,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
+  SeasonSlotName,
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
   SeasonSlotTeam,
@@ -429,7 +430,7 @@ export type {
   RatingWrite,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentLoadTime,

@@ -18,6 +18,7 @@ import type { EmailService } from '../modules/email';
 import { ContestEntryPickService } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
 import { ParticipantFactEntries } from '../modules/participants/participant-fact-entries';
+import { AdminOverridePlaces } from '../modules/admin-overrides/admin-override-places';
 import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import type { DomainEvents } from '../modules/domain-events';
 import { EventResults } from '../modules/events/event-derivations';
@@ -247,12 +248,12 @@ export function buildAccountServices(adapters: Adapters, deps: {
   return { authService, passwordResetService, emailChangeUndoService, userService };
 }
 
-export function buildParticipantService(adapters: Adapters, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
+export function buildParticipantService(adapters: ModulePorts, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
   return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.domainEvents, deps.now), deps.logger);
 }
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
-export function buildParticipantFactEntries(adapters: Adapters, domainEvents: Pick<DomainEvents, 'collect'>, now: Clock): ParticipantFactEntries {
+export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents: Pick<DomainEvents, 'collect'>, now: Clock): ParticipantFactEntries {
   return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }), domainEvents, now });
 }
 
@@ -279,10 +280,10 @@ export function buildProviderDocumentScopes(adapters: ModulePorts): ProviderDocu
  * Findings rows share, built from the repositories alone, so the findings service can take it.
  * Build it once in the composition root and hand the same one to both.
  */
-export function buildAdminOverrideOffers(adapters: Adapters, owners: Owners, now: Clock): AdminOverrideOffers {
+export function buildAdminOverrideOffers(adapters: ModulePorts, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: owners.events.weekPolls, rankedContests: adapters.contests, now })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
     years: adapters.championshipYears,
     startGames: adapters.upcomingStarts,
     slots: adapters.sportLeagueSeasons,
@@ -346,6 +347,11 @@ function buildLeaguePollSizes(adapters: Adapters, owners: Owners): LeaguePollSiz
   return new LeaguePollSizes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, providers: owners.ingestion.providerSettings });
 }
 
+/** What a list of standing overrides names each one's place by (#3975): joined from the events', the sport catalog's and the participants' owners. */
+function buildAdminOverridePlaces(adapters: Adapters, owners: Owners): AdminOverridePlaces {
+  return new AdminOverridePlaces({ events: owners.events.eventNames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, sportLeagues: adapters.sportLeagues });
+}
+
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
 function buildEventPageReader(adapters: Adapters, owners: Owners): EventPageReader {
   return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: adapters.sportLeagues, templates: adapters.contestConfigTemplates });
@@ -368,6 +374,9 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     ...owners.platform,
     ...owners.jobQueue,
     ...owners.ingestion,
+    // The owner's write of a sync's effects is not here: only a fact's own writer is handed it.
+    adminOverrides: owners.adminOverrides.adminOverrides,
+    adminOverridePlaces: buildAdminOverridePlaces(adapters, owners),
     leaguePollSizes: buildLeaguePollSizes(adapters, owners),
     eventPageReader: buildEventPageReader(adapters, owners),
   };

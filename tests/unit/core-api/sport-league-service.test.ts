@@ -1,10 +1,11 @@
 import { sportPlay } from '../../support/sport-play';
-import { namedAt } from '../../support/standing-overrides';
+import { NAMED_PLACE_OWNERS } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
+import { AdminOverridePlaces } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-places';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import {
   fakeParticipantRepo,
@@ -166,6 +167,7 @@ function buildService(overrides: {
     providerPollSizes: { findPollRankCounts: overrides.polls?.findPollRankCounts ?? jest.fn().mockResolvedValue(new Map()) },
     // No admin override stands on the league's Games unless a test says so.
     overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
+    overridePlaces: new AdminOverridePlaces(NAMED_PLACE_OWNERS),
     // No Clutch Card is set up, open or live, unless a test says so.
     clutchCards: {
       findUnfinishedPlayerPickContests: overrides.clutchCards?.findUnfinishedPlayerPickContests ?? overrides.clutchCards?.holdUnfinishedPlayerPickContests ?? jest.fn().mockResolvedValue(NO_CONTESTS),
@@ -790,9 +792,9 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('lists the standing overrides of the facts the switching syncs write, each with what the first sync from the new provider does to it by its kind (a fill of a correctable fact gives way too), and reads none for a change that switches nothing', async () => {
-    const NAME = { name: 'The Open', weekName: null };
+    const NAME = { name: 'Divisional', weekName: null };
     const standing = (id: string, fact: AdminOverrideFact, kind: AdminOverrideKind, where: AdminOverrideLocation) => ({
-      id, fact, kind, status: AdminOverrideStatus.OPEN, subjectId: `subject-${id}`, where, named: namedAt(where, { sportEventName: NAME.name, sportLeagueSeasonName: '2026' }),
+      id, fact, kind, status: AdminOverrideStatus.OPEN, subjectId: `subject-${id}`, where,
       enteredByUserId: 'admin', enteredAt: new Date('2026-12-01'), note: 'Entered by hand', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
     });
     const atGame = (gameId: string) => ({ subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId }) as const;

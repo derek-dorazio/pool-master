@@ -14,6 +14,7 @@ import type {
   SeasonSlotWindowTarget,
   SeasonSlotStartTarget,
   SeasonSlotStartWrite,
+  SeasonSlotName,
   SeasonSlotWithEvent,
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
@@ -501,6 +502,22 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (seasonSlotIds.length === 0) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...seasonSlotIds] } }, select: SLOT_WITH_EVENT_SELECT });
     return rows.map(toSlotWithEvent);
+  }
+
+  async findSlotNames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotName>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: [...new Set(seasonSlotIds)] } },
+      select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.map(({ id, label, definition }) => [id, { name: label ?? definition.name, slotKind: definition.slotKind, weekNumber: definition.weekNumber }] as const));
+  }
+
+  async findSeasonNames(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (sportLeagueSeasonIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...new Set(sportLeagueSeasonIds)] } }, select: { id: true, name: true } });
+    return new Map(rows.map(({ id, name }) => [id, name] as const));
   }
 
   async createTestSlot(input: TestSeasonSlotCreate): Promise<TestSlotCreateResult> {

@@ -347,11 +347,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     sportEventChanged: contestNotices,
   });
   // The one participant service (#3004): the participants routes and the sync findings' resolution.
-  const participantService = buildParticipantService(adapters, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
+  const participantService = buildParticipantService(ports, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
   // A participant's name, nationality and status: their one writer, which the override actions write through (#3285).
-  const participantFactEntries = buildParticipantFactEntries(adapters, domainEvents, now);
+  const participantFactEntries = buildParticipantFactEntries(ports, domainEvents, now);
   // Which actions a root admin override offers now (#3349): one rule for the override's read and its Findings rows.
-  const adminOverrideOffers = buildAdminOverrideOffers(adapters, owners, now);
+  const adminOverrideOffers = buildAdminOverrideOffers(ports, now);
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = buildProviderSyncFindingService(ports, {
     offers: adminOverrideOffers,
@@ -388,7 +388,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
     domainEvents,
-    overrides: adapters.adminOverrides,
+    overrides: ports.adminOverrides,
     findings: syncFindings,
     now,
     logger: app.log,
@@ -801,7 +801,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       }, 'Ingested live scores (typed LiveScoreResult)');
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: now,
-        ports: adapters,
+        ports,
         years: adapters.championshipYears,
         providerCode,
         providerRowId,
@@ -862,8 +862,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     years: adapters.championshipYears,
     seasons: adapters.sportLeagueSeasons,
     cups: adapters.cups,
-    overrides: adapters.adminOverrides,
-    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }),
+    overrides: ports.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }),
     unitOfWork: jobUnitOfWork,
     domainEvents,
     now,
@@ -893,7 +893,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       schedule: seasonSchedule,
       mappings: adapters.participantProviderMappings,
       writer: owners.events.weekPollWriter,
-      overrides: adapters.adminOverrides,
+      overrides: ports.adminOverrides,
       findings: syncFindings,
       derivations: eventDerivations,
       now,
@@ -912,7 +912,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     rosterSource: seasonSchedule,
     rosters: adapters.sportLeagueRosters,
     participants: adapters.participants,
-    adminOverrides: adapters.adminOverrides,
+    adminOverrides: ports.adminOverrides,
     findings: syncFindings,
     runMarks: fetchingJobRunMarks,
     runLedger: providerSyncRunLedger,
@@ -929,7 +929,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     stats: adapters.gamePlayerStats,
     scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
-    overrides: adapters.adminOverrides,
+    overrides: ports.adminOverrides,
     scores: gamePlayerScores,
     unitOfWork: jobUnitOfWork,
   });
@@ -1264,7 +1264,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(adminOverridesModule, {
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({
-      overrides: adapters.adminOverrides,
+      overrides: ports.adminOverrides,
+      places: ports.adminOverridePlaces,
       scopeLocks: adapters.scopeLocks,
       facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
       findings: syncFindings,
@@ -1276,7 +1277,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       logger: app.log.child({ module: 'admin-overrides.service' }),
     }),
   });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, overrides: adapters.adminOverrides, now: now }) });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, overrides: ports.adminOverrides, now: now }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',

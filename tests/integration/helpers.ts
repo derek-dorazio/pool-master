@@ -229,7 +229,7 @@ export const integrationEventFieldCache = createEventFieldCache();
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {
-  return buildAdminOverrideOffers(integrationAdapters(prisma), integrationOwners(prisma), () => new Date());
+  return buildAdminOverrideOffers(integrationAdapters(prisma), () => new Date());
 }
 
 /** Each kind of data that has its one owner (#3975), over the test database, as index.ts builds them. */
@@ -798,7 +798,7 @@ export function integrationSyncFindings(
   const adapters = integrationAdapters(prisma);
   const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: testCurrentJobStart });
   return buildProviderSyncFindingService(adapters, {
-    offers: buildAdminOverrideOffers(adapters, integrationOwners(prisma), now ?? (() => new Date())),
+    offers: buildAdminOverrideOffers(adapters, now ?? (() => new Date())),
     now: now ?? (() => new Date()),
     providers,
     participants: buildParticipantService(adapters, { domainEvents: testDomainEvents(), now: () => new Date() }),

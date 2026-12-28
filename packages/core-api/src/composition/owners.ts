@@ -1,6 +1,7 @@
 // Where each kind of data gets its one owner (#3975; rules/architecture-rules.md §5 *The service, layer by layer*).
 
 import type {
+  AdminOverrideRepository,
   AdminOverrideSyncEffectWriter,
   BackgroundJobRepository,
   ChampionshipProfileRepository,
@@ -23,11 +24,12 @@ import type {
   ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   ProviderSyncRunRepository,
+  ScopeLocks,
   WeekPollReader,
   WeekPollWriter,
 } from '@poolmaster/shared/db';
 import { DueRowClaims } from '../adapters/due-row-claims';
-import { PrismaAdminOverrideSyncEffectWriter } from '../adapters/prisma-admin-override-repository';
+import { PrismaAdminOverrideRepository, PrismaAdminOverrideSyncEffectWriter } from '../adapters/prisma-admin-override-repository';
 import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
@@ -47,6 +49,7 @@ import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-do
 import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-settings-repository';
 import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepositoryDeps } from '../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
+import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
@@ -138,6 +141,17 @@ function buildIngestionOwner(client: ClientFor<'ingestion'>, deps: ProviderSyncF
   return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings };
 }
 
+/**
+ * The admin overrides owner: every value a root admin holds by hand, and the one write of what a
+ * sync does to them, which each fact's owner is handed. It holds the ids of each override's place;
+ * what a place is called is asked of the owner of its row (`AdminOverridePlaces`).
+ */
+function buildAdminOverridesOwner(client: ClientFor<'adminOverrides'>, scopeLocks: Pick<ScopeLocks, 'lock'>) {
+  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(client, scopeLocks);
+  const syncEffects: AdminOverrideSyncEffectWriter = new PrismaAdminOverrideSyncEffectWriter(client);
+  return { adminOverrides, syncEffects };
+}
+
 /** What the platform owner is handed besides its client. */
 export interface PlatformOwnerDeps {
   /** The lock a save of the settings takes on their row. */
@@ -188,14 +202,14 @@ function buildCupsOwner(client: ClientFor<'cups'>) {
  * each other.
  */
 export function buildOwners(fullClient: AppDatabase) {
-  // The admin overrides owner's, built here from the whole client until that owner has its builder (#3975).
   const repositoryClient: RepositoryClient = fullClient;
-  const overrideSyncEffects: AdminOverrideSyncEffectWriter = new PrismaAdminOverrideSyncEffectWriter(repositoryClient);
   // The two that run raw locking statements, which only they may (#3154).
   const locks = new RowLocks(fullClient);
   const claims = new DueRowClaims(fullClient);
+  // The scope locks are the row owners' until each has its named lock (#3993, #3994).
+  const adminOverrides = buildAdminOverridesOwner(clientFor<'adminOverrides'>(repositoryClient), new PrismaScopeLocks(locks));
   const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
-  const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects });
+  const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient));
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient));
   const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
@@ -203,7 +217,7 @@ export function buildOwners(fullClient: AppDatabase) {
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
-  return { events, championship, cups, profiles, eventPages, email, platform, jobQueue, ingestion };
+  return { adminOverrides, events, championship, cups, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
 /**
