@@ -793,7 +793,10 @@ export class PrismaContestRepository implements ContestRepository {
       const sportEventIds = [...new Set(next.map((slot) => slot.sportEventId))];
       const removed = [...new Set(contest.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot === null ? [] : [seasonSlot.eventSlot.sportEventId])))]
         .filter((eventId) => !sportEventIds.includes(eventId));
-      if (removed.length > 0) {
+      // Read under the contest's lock, which an entry create takes too. A contest still in Set up
+      // has none, so no entry's picks or slot rows to remove or write.
+      const entries = await tx.contestEntry.findMany({ where: { contestId: id }, select: { id: true } });
+      if (entries.length > 0 && removed.length > 0) {
         // A Season-team pick (#2971) is of no one event, and is dealt only once the contest is
         // past Set up, so none is here to remove.
         await tx.contestEntryPick.deleteMany({
@@ -825,11 +828,11 @@ export class PrismaContestRepository implements ContestRepository {
         orderBy: COVERED_SLOT_ORDER,
       }));
       const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: covered.map((slot) => ({ contestSeasonSlotId: slot.id })) });
-      await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
-      const entries = await tx.contestEntry.findMany({ where: { contestId: id }, select: { id: true } });
-      const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
-      // A contest still in Set up has no entries, so nothing to write.
-      if (rows.length > 0) await createEntrySlots(tx, rows);
+      if (entries.length > 0) {
+        await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
+        const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
+        if (rows.length > 0) await createEntrySlots(tx, rows);
+      }
       // The contest itself changed, so its `updatedAt` moves, which an open contest page watches (#4095).
       await updateContest(tx, id, {});
       return { status: 'replaced' as const };
