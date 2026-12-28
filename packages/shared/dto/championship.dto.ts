@@ -128,7 +128,7 @@ const ChampionshipCalendarResponseSchema = z.object({
 export const CurrentChampionshipYearResponseSchema = z.object({
   currentYear: ChampionshipCalendarResponseSchema.shape.currentYear,
 }).describe('The championship year the league is in now, the one its calendar names (#3979).');
-export type CurrentChampionshipYearResponse = z.infer<typeof CurrentChampionshipYearResponseSchema>;
+
 export type ChampionshipCalendarResponse = z.infer<typeof ChampionshipCalendarResponseSchema>;
 
 export const PointsProfilePlaceDtoSchema = z.object({

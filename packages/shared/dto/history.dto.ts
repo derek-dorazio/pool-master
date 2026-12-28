@@ -69,7 +69,6 @@ export type ContestResultListResponse = z.infer<typeof ContestResultListResponse
 export const ContestFinishedYearsResponseSchema = z.object({
   years: z.array(z.number().int()).describe('Each championship year the league has a completed contest in, newest first, a closed year\'s as its close saved them. Empty when none has finished.'),
 }).describe('The years a league has finished contests in.');
-export type ContestFinishedYearsResponse = z.infer<typeof ContestFinishedYearsResponseSchema>;
 
 export const HistorySummaryTileDtoSchema = z.object({
   tile: z.enum(SummaryTile).describe('MOST_CHAMPIONSHIPS: league championships won, years over only. MOST_CUPS: crowned cups won.'),

@@ -1,4 +1,5 @@
-import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponse, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
+import type { z } from 'zod';
+import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchema, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
@@ -70,7 +71,7 @@ export function toChampionshipYearAdminDto(view: ChampionshipYearAdminView): Cha
   };
 }
 
-export function toCurrentChampionshipYearResponse(currentYear: number | null): CurrentChampionshipYearResponse {
+export function toCurrentChampionshipYearResponse(currentYear: number | null): z.infer<typeof CurrentChampionshipYearResponseSchema> {
   return { currentYear };
 }
 

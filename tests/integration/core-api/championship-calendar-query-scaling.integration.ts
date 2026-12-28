@@ -1,7 +1,8 @@
 /**
- * The championship calendar (#2021) and the current year's own read (#3979) each cost the same SQL statements for a league with 2 contest
- * years as for 20: its contests, closed years, slots still to play and current Seasons are each
- * read once. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
+ * The championship calendar (#2021) and the current year's own read (#3979) each cost the same SQL
+ * statements for a league with 2 contest years as for 20: its contests, closed years, slots still
+ * to play and current Seasons are each read once. `rules/testing-rules.md` §9B *Query Scaling
+ * Tests* says when a route needs one.
  */
 import { CurrentChampionshipYearResponseSchema, type ChampionshipCalendarResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
