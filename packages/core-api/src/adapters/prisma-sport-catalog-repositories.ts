@@ -1472,8 +1472,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts> {
-    const [scheduledRoundCount, setups, seats, scoredFormatRows] = await Promise.all([
-      this.prisma.sportEventRound.count({ where: { sportEventId: event.id } }),
+    const [setups, seats, scoredFormatRows] = await Promise.all([
       // The setups a commissioner could make a contest on the event from: every setup belongs to one
       // sport league (#1825), a few dozen at most. Each with how many of its slots the event plays,
       // in the same statement, for those that pick from its tiers or under its price cap.
@@ -1513,7 +1512,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       orderBy: { orderIndex: 'asc' },
       select: { name: true },
     });
-    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name), formatScored: scoredFormatRows === null ? null : scoredFormatRows > 0 };
+    return { contestSetupCount, rosterSetupCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name), formatScored: scoredFormatRows === null ? null : scoredFormatRows > 0 };
   }
 
   async findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]> {

@@ -1241,11 +1241,9 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect(await repos().events.findRowById(event.id)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
   });
 
-  it('counts an event\'s rounds, the active setups its league offers, the active tiered or budget ones over its own slot and its bracket seats, in three statements (the setups and their slot counts read together)', async () => {
+  it('counts the active setups an event\'s league offers, the active tiered or budget ones over its own slot and its bracket seats, in two statements (the setups and their slot counts read together)', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
-    const { rounds } = repos();
-    await createRoundRows(getPrisma(), rounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }, { roundNumber: 2, scheduledDate: event.startDate }]);
     const template = { coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Setup', description: 'Setup', sortOrder: 1 } as const;
     const [ownScoring = '', offScoring = ''] = await newScoringConfigurationIds(getPrisma(), 2);
     await getPrisma().contestConfigTemplate.createMany({
@@ -1257,15 +1255,14 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     const { result, statements } = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
 
-    expect(result.scheduledRoundCount).toBe(2);
     // Its own active setup; the retired one is not counted.
     expect(result.contestSetupCount).toBe(1);
     // Neither covers the event's slot, so neither is one its tiers and prices serve.
     expect(result.rosterSetupCount).toBe(0);
     // A test event's slots have no bracket seats, so it has no seats check.
     expect(result.emptySeatCount).toBeNull();
-    // Its rounds counted, its setups with their slot counts in one statement, and its seats.
-    expectAtMostStatements(statements, 3);
+    // Its setups with their slot counts in one statement, and its seats.
+    expectAtMostStatements(statements, 2);
 
     // Tiered over the event's slot counts; a pick'em over it does not.
     const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });

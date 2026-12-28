@@ -1075,7 +1075,6 @@ export class InMemorySportEvents {
       findNotifiedEventsByProviderId: unexercised('SportEventRepository.findNotifiedEventsByProviderId'),
       findNotifiedEventsOfGames: unexercised('SportEventRepository.findNotifiedEventsOfGames'),
       findReleaseFacts: async (event) => ({
-        scheduledRoundCount: this.roundRows.filter((round) => round.sportEventId === event.id).length,
         contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
         rosterSetupCount: this.rosterSetupCounts.get(event.id) ?? 1,
         emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,

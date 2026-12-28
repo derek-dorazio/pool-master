@@ -478,9 +478,8 @@ export interface ProviderNotifiedEvent {
   externalId: string | null;
 }
 
-/** The counts a release's ready checks read of one event besides its admin counts (#1823). */
+/** The counts a release's ready checks read of one event besides its admin counts and its own round count (#1823). */
 export interface SportEventReleaseFacts {
-  scheduledRoundCount: number;
   contestSetupCount: number;
   /** The active tiered and budget setups covering one of the event's slots: those the field's tiers and prices serve. */
   rosterSetupCount: number;
@@ -1114,8 +1113,10 @@ export interface SportEventRepository {
    */
   findEmptyTierNumbers(sportEventSlotId: string): Promise<number[]>;
   /**
-   * What only a release's ready checks read of one event (#1823), each a count: its scheduled
-   * rounds, and the active contest setups its sport league offers.
+   * What only a release's ready checks read of one event (#1823), each a count: the active contest
+   * setups its sport league offers, and its seats and seed groups still to fill.
+   * Called by: `SportEventService`, for a draft's ready checks.
+   * Don't use for: its rounds, which its own read counts (`findWithRoundCounts`).
    */
   findReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
   /**

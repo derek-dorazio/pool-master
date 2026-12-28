@@ -505,7 +505,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findNotifiedEventsByProviderId: many(),
     findNotifiedEventsOfGames: many(),
     findIdsWithContestsAtCutoff: many(),
-    findReleaseFacts: jest.fn().mockResolvedValue({ scheduledRoundCount: 4, contestSetupCount: 1 }),
+    findReleaseFacts: jest.fn().mockResolvedValue({ contestSetupCount: 1 }),
     findAutoReleaseCandidates: many(),
     recordAutoReleaseCheck: nothing(),
     findAutoReleaseCheck: jest.fn().mockResolvedValue(null),
