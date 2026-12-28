@@ -11,7 +11,7 @@ import type { OpenChampionshipReader } from '../championship/open-championship-r
 import { type ContestResultView, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
 
 export interface OpenHistoryReaderDeps {
-  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinishedContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests' | 'findSquadPlaces'>;
+  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinishedContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests'>;
   /** The profiles the finishes score on are named by the league's row (#1176: read once per request). */
   leagues: Pick<LeagueRepository, 'findById'>;
   /** How the finishes are scored and which contests count, the championship's own answer. */
@@ -31,11 +31,6 @@ export class OpenHistoryReader {
   /** What the trophies, records and recurring contests are worked out from, of the open years. */
   async readHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     return this.deps.finishes.findOpenHistoryContests(leagueId, closedYears);
-  }
-
-  /** The places a squad finished in over the open years: the open part of its all-time medals. */
-  async readSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
-    return this.deps.finishes.findSquadPlaces(leagueId, squadId, closedYears);
   }
 
   /** An open year's final contests with their winners: the Championship page's list. */

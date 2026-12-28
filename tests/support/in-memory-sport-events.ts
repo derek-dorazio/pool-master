@@ -815,6 +815,7 @@ export class InMemorySportEvents {
   sportLeagueRepo(): SportLeagueRepository {
     return {
       findById: async (id) => this.sportLeagues.find((row) => row.id === id) ?? null,
+      findNames: unexercised('SportLeagueRepository.findNames'),
       findByIds: unexercised('SportLeagueRepository.findByIds'),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),

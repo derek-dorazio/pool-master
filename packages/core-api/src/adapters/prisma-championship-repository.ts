@@ -107,11 +107,6 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map(settledFinishOf);
   }
 
-  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
-    const rows = await this.prisma.contestSquadFinish.findMany({ where: { squadId, leagueId, championshipYear: { notIn: [...closedYears] } }, select: { place: true } });
-    return rows.map((row) => row.place);
-  }
-
   async countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>> {
     const rows = await this.prisma.contest.groupBy({
       by: ['championshipYear'],

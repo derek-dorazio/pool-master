@@ -414,6 +414,7 @@ export function fakeSportRepo(overrides: Partial<SportRepository> = {}): SportRe
 export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = {}): SportLeagueRepository {
   return {
     findById: one(),
+    findNames: jest.fn().mockResolvedValue(new Map()),
     findByIds: many(),
     findAll: many(),
     findEventSynced: many(),

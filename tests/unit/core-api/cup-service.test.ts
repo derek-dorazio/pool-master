@@ -21,10 +21,11 @@ import {
   SquadStatus,
 } from '@poolmaster/shared/domain';
 import { buildCupService } from '../../../packages/core-api/src/composition/services';
+import type { OpenYears } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
 import type { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { InMemoryCups, seasonCupDefinition, type InMemoryCupContest } from '../../support/in-memory-cups';
 import { fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
-import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
+import { scoringOn, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { expectDefined } from '../../support/expect-defined';
 
 const LEAGUE = 'league-1';
@@ -83,6 +84,7 @@ function serviceDeps(cups: InMemoryCups, squads: Squad[] = [EAGLES, BIRDIES, BOG
     sportLeagues: fakeSportLeagueRepo({
       findById: jest.fn().mockImplementation(async (id: string) => ({ id, name: id === PGA ? 'PGA Tour' : 'NFL' })),
       findByIds: jest.fn().mockImplementation(async (ids: string[]) => ids.map((id) => ({ id, name: id === PGA ? 'PGA Tour' : 'NFL' }))),
+      findNames: jest.fn().mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, id === PGA ? 'PGA Tour' : 'NFL']))),
     }),
     now: () => CROWNED_AT,
   };
@@ -405,10 +407,22 @@ describe('CupService (#841)', () => {
     return built;
   }
 
-  it('lists every season\'s cups with their champions, an open one\'s leaders, as each season\'s own list ranks them, none for a season with no cup or only a draft (#1166)', async () => {
-    const { service } = await twoSeasons();
+  /** What a history page reads of the league's open years, on the finishes the cups' contests settled with. */
+  async function openYearsOf(cups: InMemoryCups): Promise<OpenYears> {
+    const finishes = await cups.findFinishes(cups.contests.map((row) => row.id));
+    return {
+      leagueId: LEAGUE,
+      cupName: 'Pool Cup',
+      leagueSquads: [EAGLES, BIRDIES, BOGEYS],
+      ...scoringOn(),
+      finishes: finishes.map((finish) => ({ ...finish, leagueId: LEAGUE, championshipYear: 2026, settledAt: CROWNED_AT })),
+    };
+  }
 
-    const cups = await service.listCupChampions(LEAGUE);
+  it('lists every season\'s cups with their champions, an open one\'s leaders, as each season\'s own list ranks them, none for a season with no cup or only a draft (#1166)', async () => {
+    const { cups: world, service } = await twoSeasons();
+
+    const cups = await service.listCupChampions(await openYearsOf(world));
 
     expect(cups.map((row) => [row.cup.championshipYear, row.cup.sportLeagueName, row.cup.status, row.contestsCounted, row.winners.map((winner) => winner.name)]).sort((left, right) => String(left).localeCompare(String(right)))).toEqual([
       [2025, 'PGA Tour', CupStatus.CROWNED, 1, ['Birdies']],
@@ -418,10 +432,11 @@ describe('CupService (#841)', () => {
   });
 
   it('gives one squad its row of every cup, and of one season\'s, each the row that season\'s list shows it, with the field and the contests counted', async () => {
-    const { service } = await twoSeasons();
+    const { cups, service } = await twoSeasons();
+    const openYears = await openYearsOf(cups);
 
-    const every = await service.listSquadCups(LEAGUE, BIRDIES);
-    const seasons = [...await service.listSquadCupsOfYear(LEAGUE, BIRDIES, 2026), ...await service.listSquadCupsOfYear(LEAGUE, BIRDIES, 2025)];
+    const every = await service.listSquadCups(openYears, BIRDIES);
+    const seasons = [...await service.listSquadCupsOfYear(openYears, BIRDIES, 2026), ...await service.listSquadCupsOfClosedYear(LEAGUE, BIRDIES, 2025)];
 
     expect(every).toHaveLength(3);
     expect(every).toEqual(expect.arrayContaining(seasons));
@@ -437,12 +452,12 @@ describe('CupService (#841)', () => {
   it('gives the final places of a season\'s crowned cups alone, as its list shows them, for the year in review', async () => {
     const { service } = await twoSeasons();
 
-    const [crowned] = await service.listCrownedStandings(LEAGUE, 2025);
+    const [crowned] = await service.listCrownedStandings(LEAGUE, 2025, [EAGLES, BIRDIES, BOGEYS]);
     const [view] = await service.listSeasonCups(LEAGUE, 2025);
 
     expect(crowned).toMatchObject({ cup: view.cup, isShown: true, contestsCounted: 1 });
     expect(crowned.standings).toEqual(view.standings.map(({ pointsAfter: _pointsAfter, ...row }) => row));
-    expect(await service.listCrownedStandings(LEAGUE, 2026)).toEqual([]);
+    expect(await service.listCrownedStandings(LEAGUE, 2026, [EAGLES, BIRDIES, BOGEYS])).toEqual([]);
   });
 
   it('opens a crowned cup with its frozen standings and an open one with its live ones, reading both from one season list (#1166)', async () => {

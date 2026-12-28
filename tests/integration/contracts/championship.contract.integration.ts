@@ -197,20 +197,6 @@ describeRepositoryContract<ChampionshipWorld>(
       });
     });
 
-    describe('ChampionshipRepository.findSquadPlaces', () => {
-      it('answers the squad\'s places in the league outside the closed years named, not another squad\'s', async () => {
-        const w = world();
-        const contest = await w.contest({ championshipYear: 2026, settledAt: at('2026-04-01') });
-        const [eagles, birdies] = [await w.squad(), await w.squad()];
-        await w.championship.replaceContestFinishes(contest, [finish(w, contest, eagles, 1), finish(w, contest, birdies, 2)]);
-        const lastYear = await w.contest({ championshipYear: 2025, settledAt: at('2025-04-01') });
-        await w.championship.replaceContestFinishes(lastYear, [finish(w, lastYear, birdies, 3, 2025)]);
-        expect(await w.championship.findSquadPlaces(w.leagueId, birdies, [2025])).toEqual([2]);
-        expect((await w.championship.findSquadPlaces(w.leagueId, birdies, [])).sort((left, right) => left - right)).toEqual([2, 3]);
-        expect(await w.championship.findSquadPlaces(w.otherLeagueId, birdies, [])).toEqual([]);
-      });
-    });
-
     describe('ChampionshipRepository.findFinalContestsOfYear', () => {
       it('answers the league\'s completed contests of the year, squares too, not a live one, another year\'s or another league\'s', async () => {
         const w = world();

@@ -43,7 +43,6 @@ const boom = new Error('database down');
 
 describe('championship handlers', () => {
   const service = (getYear: ChampionshipService['getYear']) => stubInstance(ChampionshipService, {
-    listYears: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getYear,
   });
   const calendar = new ChampionshipCalendarService({

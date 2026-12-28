@@ -236,6 +236,12 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     });
   }
 
+  async findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } });
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async findByIds(ids: readonly string[]): Promise<SportLeague[]> {
     if (ids.length === 0) {
       return [];

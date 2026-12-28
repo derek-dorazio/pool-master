@@ -11,11 +11,11 @@ export interface ClosedChampionshipReaderDeps {
   closedYears: Pick<ClosedYearReader, 'findChampionship' | 'findChampions' | 'findSquadYear' | 'findSquadYears'>;
 }
 
-/** A squad's closed years, and which of the league's years are closed. */
+/** A squad's row of every closed year of the league, and which of those years were played. */
 export interface ClosedSquadYears {
-  /** Every closed year of the league, whether or not it was played. */
-  closedYears: number[];
   years: SquadChampionshipYearView[];
+  /** The closed years a counted contest went final in: a squad's history leaves out one nobody played, unless a cup was. */
+  playedYears: ReadonlySet<number>;
 }
 
 /** The league's closed years with their champions, and which of its years are closed. */
@@ -48,22 +48,22 @@ export class ClosedChampionshipReader {
   }
 
   /**
-   * One squad's row of every closed year that was played, and of each of `alsoYears` that is closed:
-   * the closed part of its whole history.
-   * Don't use for: the open years (`OpenChampionshipReader.readYears`).
+   * One squad's row of every closed year of the league, played or not: the closed part of its whole
+   * history, and which of the league's years are closed.
+   * Don't use for: the open years (`OpenChampionshipReader.readYears`), or one year (`readSquadYear`).
    */
-  async readSquadYears(leagueId: string, squad: Squad, alsoYears: readonly number[]): Promise<ClosedSquadYears> {
+  async readSquadYears(leagueId: string, squad: Squad): Promise<ClosedSquadYears> {
     const closed = await this.deps.closedYears.findSquadYears(leagueId, squad.id);
     return {
-      closedYears: closed.map((row) => row.championshipYear),
-      years: closed.filter((row) => row.contestsCounted > 0 || alsoYears.includes(row.championshipYear)).map((row) => closedSquadYear(row, squad)),
+      years: closed.map((row) => closedSquadYear(row, squad)),
+      playedYears: new Set(closed.filter((row) => row.contestsCounted > 0).map((row) => row.championshipYear)),
     };
   }
 
   /**
    * Every closed year that was played with its champions, naming `leagueSquads`: the closed part of
    * the All years list and of the record book's championships.
-   * Don't use for: the open years' leaders (`OpenChampionshipReader.readLeaders`).
+   * Don't use for: the open years' leaders (`openYearLeaders`).
    */
   async readChampions(leagueId: string, leagueSquads: readonly Squad[]): Promise<ClosedYearSummaries> {
     const closed = await this.deps.closedYears.findChampions(leagueId);

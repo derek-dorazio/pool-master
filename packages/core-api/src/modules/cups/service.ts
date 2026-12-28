@@ -14,6 +14,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { CupRepository, SquadRepository } from '@poolmaster/shared/db';
 import { compareByEnumOrder, contestCountsInCup, type Cup, CupNameOrder, CupStatus, type Squad } from '@poolmaster/shared/domain';
+import type { OpenYears } from '../championship/open-championship-reader';
 import type { CrownedCupHistory } from './crowned-cup-history';
 import { type CrownedCupStandingsView, type CupChampionsView, CupNotFoundError, type CupProjectionView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
 import type { CupCrowning, CupCrowningHold, OpenCupReader } from './open-cup-reader';
@@ -83,44 +84,57 @@ export class CupService {
     return views;
   }
 
-  /** Every cup of the league with its champions, an open one with its leaders, in `compareCupViews` order: the All years summary. */
-  async listCupChampions(leagueId: string): Promise<CupChampionsView[]> {
+  /**
+   * Every cup of the league with its champions, an open one with its leaders on what the page read
+   * of the open years, in `compareCupViews` order: the All years summary.
+   */
+  async listCupChampions(openYears: OpenYears): Promise<CupChampionsView[]> {
+    const { leagueId, leagueSquads } = openYears;
     // The open cups first, as `listSeasonCups` reads them.
-    const [open, squads] = await Promise.all([this.deps.cups.findOpenByLeague(leagueId), this.deps.squads.findAllOfLeague(leagueId)]);
-    const crowned = await this.deps.crowned.readChampions(leagueId, squads);
-    const views = [...await this.deps.open.readLeaders(leagueId, stillOpen(open, crowned), squads), ...crowned].sort(compareCupViews);
+    const open = await this.deps.cups.findOpenByLeague(leagueId);
+    const crowned = await this.deps.crowned.readChampions(leagueId, leagueSquads);
+    const views = [...await this.deps.open.readLeaders(stillOpen(open, crowned), openYears), ...crowned].sort(compareCupViews);
     this.deps.logger?.debug({ action: 'cup.champions', data: { leagueId, cupCount: views.length, crownedCount: crowned.length } }, 'Listed every cup\'s champions');
     return views;
   }
 
-  /** One squad's row of each of the league's cups of one season, in `compareCupViews` order: a year on its squad page. */
-  async listSquadCupsOfYear(leagueId: string, squad: Squad, championshipYear: number): Promise<SquadCupView[]> {
+  /** One squad's row of each of the league's cups of one open season, some of them crowned, in `compareCupViews` order: a year still running on its squad page. */
+  async listSquadCupsOfYear(openYear: OpenYears, squad: Squad, championshipYear: number): Promise<SquadCupView[]> {
     // The open cups first, as `listSeasonCups` reads them.
-    const open = await this.deps.cups.findOpenByLeagueYear(leagueId, championshipYear);
-    return this.squadCupViews(leagueId, squad, open, await this.deps.crowned.readSquadCupsOfYear(leagueId, squad, championshipYear));
+    const open = await this.deps.cups.findOpenByLeagueYear(openYear.leagueId, championshipYear);
+    return this.squadCupViews(openYear, squad, open, await this.deps.crowned.readSquadCupsOfYear(openYear.leagueId, squad, championshipYear));
+  }
+
+  /**
+   * One squad's row of each of the league's cups of one closed season, in `compareCupViews` order: a
+   * year that is over on its squad page. A year closes only once its every cup is crowned.
+   * Don't use for: a year still running (`listSquadCupsOfYear`).
+   */
+  async listSquadCupsOfClosedYear(leagueId: string, squad: Squad, championshipYear: number): Promise<SquadCupView[]> {
+    return (await this.deps.crowned.readSquadCupsOfYear(leagueId, squad, championshipYear)).sort(compareCupViews);
   }
 
   /** One squad's row of every cup of the league, of every season, in `compareCupViews` order: its whole history. */
-  async listSquadCups(leagueId: string, squad: Squad): Promise<SquadCupView[]> {
+  async listSquadCups(openYears: OpenYears, squad: Squad): Promise<SquadCupView[]> {
     // The open cups first, as `listSeasonCups` reads them.
-    const open = await this.deps.cups.findOpenByLeague(leagueId);
-    return this.squadCupViews(leagueId, squad, open, await this.deps.crowned.readSquadCups(leagueId, squad));
+    const open = await this.deps.cups.findOpenByLeague(openYears.leagueId);
+    return this.squadCupViews(openYears, squad, open, await this.deps.crowned.readSquadCups(openYears.leagueId, squad));
   }
 
   /**
    * The final places of the league's crowned cups of one season, in `compareCupViews` order: the
    * year in review, which goes out once the year has closed, when every cup of it is crowned.
    */
-  async listCrownedStandings(leagueId: string, championshipYear: number): Promise<CrownedCupStandingsView[]> {
-    const crowned = await this.deps.crowned.readStandingsOfYear(leagueId, championshipYear, await this.deps.squads.findAllOfLeague(leagueId));
+  async listCrownedStandings(leagueId: string, championshipYear: number, leagueSquads: readonly Squad[]): Promise<CrownedCupStandingsView[]> {
+    const crowned = await this.deps.crowned.readStandingsOfYear(leagueId, championshipYear, leagueSquads);
     this.deps.logger?.debug({ action: 'cup.crownedStandings', data: { leagueId, championshipYear, cupCount: crowned.length } }, 'Read a season\'s crowned cups');
     return crowned.sort(compareCupViews);
   }
 
   /** One squad's rows of the open cups given, less any crowned since, with its crowned ones. */
-  private async squadCupViews(leagueId: string, squad: Squad, open: readonly Cup[], crowned: readonly SquadCupView[]): Promise<SquadCupView[]> {
-    const openCups = stillOpen(open, crowned);
-    const openViews = openCups.length === 0 ? [] : await this.deps.open.readSquadCups(leagueId, squad, openCups, await this.deps.squads.findAllOfLeague(leagueId));
+  private async squadCupViews(openYears: OpenYears, squad: Squad, open: readonly Cup[], crowned: readonly SquadCupView[]): Promise<SquadCupView[]> {
+    const { leagueId } = openYears;
+    const openViews = await this.deps.open.readSquadCups(squad, stillOpen(open, crowned), openYears);
     const views = [...openViews, ...crowned].sort(compareCupViews);
     this.deps.logger?.debug({ action: 'cup.squadCups', data: { leagueId, squadId: squad.id, openCount: openViews.length, crownedCount: crowned.length } }, 'Read a squad\'s cups');
     return views;

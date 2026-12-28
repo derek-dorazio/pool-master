@@ -41,6 +41,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { recordStatements, statementsOn, statementTarget, StatementVerb } from '../statement-log';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 
 beforeAll(() => setupIntegrationTests());
@@ -195,5 +196,40 @@ describe('the pages of a year that is over (#3971)', () => {
     expect(unlinked).not.toEqual(saved);
     expect(await pagesOf(year)).toEqual(unlinked);
     expect(saved.cups.flatMap((cup) => cup.contests.map((row) => [row.name, row.count]))).toEqual([['Masters pool', CupContestCount.COUNTED], ['Open pool', CupContestCount.COUNTED]]);
+  });
+});
+
+/** What a page of the open years is worked out from, which it hands to each of its parts rather than have them read it again. */
+const PAGE_INPUTS = ['leagues', 'league_championship_years', 'platform_championship_profiles', 'platform_points_profiles', 'platform_points_profile_places'];
+
+describe('the pages of a league\'s open years (#3983)', () => {
+  it.each([
+    ['the All years summary', () => 'summary', []],
+    // The cups' contests and the trophies' runs are two questions about contests, so where both
+    // answer the same ones their Seasons' slots, setups and sports league are read for each.
+    ['a team\'s whole history', (squadId: string) => `squads/${squadId}/years`, ['contest_configurations', 'sport_event_slots', 'sport_leagues']],
+    ['a team\'s year', (squadId: string) => `squads/${squadId}?year=${String(YEAR)}`, []],
+  ])('%s reads the league\'s teams, years, profiles and finishes once, and no whole sports league', async (_page, pathOf, readForTwoQuestions) => {
+    const { league, commissioner, squadIds } = await playedYear();
+    const path = `/api/v1/leagues/${league.id}/history/${pathOf(squadIds.bo)}`;
+
+    const { result, statements } = await recordStatements(() => get(path, commissioner));
+
+    expect(result.statusCode).toBe(200);
+    const readTwice = statements.filter(({ sql, params }, index) => statements.findIndex((other) => other.sql === sql && other.params === params) !== index);
+    expect(new Set(readTwice.map((statement) => statementTarget(statement)))).toEqual(new Set(readForTwoQuestions.map((table) => `SELECT ${table}`)));
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squads').filter(({ sql }) => sql.includes('"squads"."league_id" = '))).toHaveLength(1);
+    for (const table of PAGE_INPUTS) expect([table, statementsOn(statements, StatementVerb.SELECT, table).filter(({ sql }, index, all) => all.findIndex((other) => other.sql === sql) !== index)]).toEqual([table, []]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_league_sync_providers')).toEqual([]);
+  });
+
+  it('read no contest or finish of a year that has closed', async () => {
+    const world = await playedYear();
+    await endTheYear(world);
+    for (const page of ['summary', `squads/${world.squadIds.bo}/years`, `squads/${world.squadIds.bo}?year=${String(YEAR)}`]) {
+      const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${world.league.id}/history/${page}`, world.commissioner));
+      expect(result.statusCode).toBe(200);
+      expect(statements.filter(({ params }) => params.includes(world.masters.id) || params.includes(world.open.id))).toEqual([]);
+    }
   });
 });

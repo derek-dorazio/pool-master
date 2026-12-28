@@ -5,6 +5,7 @@
  */
 import type { ChampionshipProfileRepository, ChampionshipRepository, PointsProfileRepository } from '@poolmaster/shared/db';
 import {
+  ChampionshipCounting,
   type ChampionshipProfile,
   type ChampionshipYearProfiles,
   countedChampionshipFinishes,
@@ -31,6 +32,20 @@ type LeagueProfiles = Pick<League, 'id' | 'platformPointsProfileId' | 'platformC
 /** The league row's part of an open year: its scoring, and what it calls its championship. */
 type OpenYearLeague = LeagueProfiles & Pick<League, 'cupName'>;
 
+/**
+ * What a league's open years are worked out from, read once for a page and handed to everything on
+ * it (#3983): the championship's places and the open cups' both come from the same finishes.
+ */
+export interface OpenYears extends ChampionshipScoring {
+  leagueId: string;
+  /** What the league calls its championship. */
+  cupName: string;
+  /** Every squad of the league, inactive ones too. */
+  leagueSquads: readonly Squad[];
+  /** The years' settled finishes, counted in the championship or not, in the order they settled. */
+  finishes: readonly SettledContestSquadFinish[];
+}
+
 /** A finish an open championship year counts, with its points. */
 type ScoredFinish = SettledContestSquadFinish & { points: number };
 
@@ -43,49 +58,39 @@ export interface OpenChampionshipReaderDeps {
 export class OpenChampionshipReader {
   constructor(private readonly deps: OpenChampionshipReaderDeps) {}
 
-  /** One open year's standings, tiles and progress, naming and ranking `leagueSquads`: the Championship page, and a squad's row of it. */
-  async readYear(league: OpenYearLeague, year: number, leagueSquads: readonly Squad[]): Promise<ChampionshipYearView> {
-    const [finishes, unfinished, { profiles, cupContestIds }] = await Promise.all([
-      this.deps.finishes.findByLeagueYear(league.id, year),
-      this.deps.finishes.countUnfinishedContestsByYear(league.id),
-      this.readScoring(league, [year]),
-    ]);
-    return openYearView(
-      { leagueId: league.id, year, cupName: league.cupName, unfinished: unfinished.get(year) ?? 0 },
-      countedChampionshipFinishes(profiles, finishes, cupContestIds),
-      leagueSquads,
-    );
+  /**
+   * What every open year of the league is worked out from: a page over all its years. `closedYears`
+   * are the ones left out.
+   * Don't use for: one year (`loadYear`).
+   */
+  async loadYears(league: OpenYearLeague, closedYears: readonly number[], leagueSquads: readonly Squad[]): Promise<OpenYears> {
+    return this.openYearsOf(league, leagueSquads, await this.deps.finishes.findOfOpenYears(league.id, closedYears));
   }
 
   /**
-   * Every open year with a counted finish, and each of `alsoYears` that is open: a squad's whole
-   * history, which takes its row of each. `closedYears` are the ones left out.
-   * Don't use for: who leads each year (`readLeaders`).
+   * What one open year is worked out from: the Championship page, and a year on a squad's page.
+   * Don't use for: every open year (`loadYears`).
    */
-  async readYears(league: OpenYearLeague, closedYears: readonly number[], alsoYears: readonly number[], leagueSquads: readonly Squad[]): Promise<ChampionshipYearView[]> {
-    const [finishes, unfinished] = await Promise.all([
-      this.readFinishes(league, closedYears),
-      this.deps.finishes.countUnfinishedContestsByYear(league.id),
-    ]);
-    const years = new Set([...finishes.keys(), ...alsoYears.filter((year) => !closedYears.includes(year))]);
-    return [...years].map((year) => openYearView(
-      { leagueId: league.id, year, cupName: league.cupName, unfinished: unfinished.get(year) ?? 0 },
-      finishes.get(year) ?? [],
-      leagueSquads,
-    ));
+  async loadYear(league: OpenYearLeague, year: number, leagueSquads: readonly Squad[]): Promise<OpenYears> {
+    return this.openYearsOf(league, leagueSquads, await this.deps.finishes.findByLeagueYear(league.id, year));
+  }
+
+  /** One open year's standings, tiles and progress, from what `loadYear` read of it. */
+  async readYear(openYear: OpenYears, year: number): Promise<ChampionshipYearView> {
+    const unfinished = await this.deps.finishes.countUnfinishedContestsByYear(openYear.leagueId);
+    return openYearView(openYear, year, unfinished.get(year) ?? 0, countedFinishesByYear(openYear).get(year) ?? []);
   }
 
   /**
-   * Every open year with a counted finish and who leads it: the open part of the All years list.
-   * `closedYears` are the ones left out.
-   * Don't use for: a year's standings (`readYear`, `readYears`).
+   * The standings, tiles and progress of each open year named, from what `loadYears`
+   * read of them.
+   * Don't use for: one year (`readYear`), or who leads each year (`openYearLeaders`), which reads nothing more.
    */
-  async readLeaders(league: LeagueProfiles, closedYears: readonly number[], leagueSquads: readonly Squad[]): Promise<ChampionshipYearSummaryView[]> {
-    return [...await this.readFinishes(league, closedYears)].map(([year, finishes]) => ({
-      year,
-      isOver: false,
-      leaders: squadsNamed(rankChampionshipYear(leagueSquads, finishes).filter((row) => row.position === 1 && row.points > 0).map((row) => row.squadId), leagueSquads),
-    }));
+  async readYears(openYears: OpenYears, years: readonly number[]): Promise<ChampionshipYearView[]> {
+    if (years.length === 0) return [];
+    const unfinished = await this.deps.finishes.countUnfinishedContestsByYear(openYears.leagueId);
+    const finishes = countedFinishesByYear(openYears);
+    return years.map((year) => openYearView(openYears, year, unfinished.get(year) ?? 0, finishes.get(year) ?? []));
   }
 
   /**
@@ -96,32 +101,51 @@ export class OpenChampionshipReader {
    */
   async readScoring(league: LeagueProfiles, openYears: readonly number[]): Promise<ChampionshipScoring> {
     const { platformPointsProfileId, platformChampionshipProfileId } = league;
-    const [points, championships, cupContestIds] = await Promise.all([
+    const [points, championships] = await Promise.all([
       this.deps.pointsProfiles.findByIds([platformPointsProfileId]),
       this.deps.championshipProfiles.findByIds([platformChampionshipProfileId]),
-      this.deps.finishes.findCupContestIds(league.id, openYears),
     ]);
+    const championship = requireProfile(championships, platformChampionshipProfileId, 'Championship');
     return {
-      profiles: {
-        points: requireProfile(points, platformPointsProfileId, 'Points'),
-        championship: requireProfile(championships, platformChampionshipProfileId, 'Championship'),
-      },
-      cupContestIds,
+      profiles: { points: requireProfile(points, platformPointsProfileId, 'Points'), championship },
+      // Only a championship on Cup contests asks which contests those are.
+      cupContestIds: championship.counting === ChampionshipCounting.CUP_CONTESTS ? await this.deps.finishes.findCupContestIds(league.id, openYears) : new Set(),
     };
   }
 
-  /** Each open year's counted finishes, in the order settled, by year; a year with none is left out. */
-  private async readFinishes(league: LeagueProfiles, closedYears: readonly number[]): Promise<ReadonlyMap<number, ScoredFinish[]>> {
-    const finishes = await this.deps.finishes.findOfOpenYears(league.id, closedYears);
-    const { profiles, cupContestIds } = await this.readScoring(league, [...new Set(finishes.map((finish) => finish.championshipYear))]);
-    const byYear = new Map<number, ScoredFinish[]>();
-    for (const finish of countedChampionshipFinishes(profiles, finishes, cupContestIds)) {
-      const rows = byYear.get(finish.championshipYear);
-      if (rows === undefined) byYear.set(finish.championshipYear, [finish]);
-      else rows.push(finish);
-    }
-    return byYear;
+  private async openYearsOf(league: OpenYearLeague, leagueSquads: readonly Squad[], finishes: readonly SettledContestSquadFinish[]): Promise<OpenYears> {
+    const scoring = await this.readScoring(league, [...new Set(finishes.map((finish) => finish.championshipYear))]);
+    return { ...scoring, leagueId: league.id, cupName: league.cupName, leagueSquads, finishes };
   }
+}
+
+/** The open years with a counted finish. */
+export function playedYearsOf(openYears: OpenYears): number[] {
+  return [...countedFinishesByYear(openYears).keys()];
+}
+
+/**
+ * Every open year with a counted finish and who leads it: the open part of the All years list.
+ * Don't use for: a year's standings (`OpenChampionshipReader.readYears`).
+ */
+export function openYearLeaders(openYears: OpenYears): ChampionshipYearSummaryView[] {
+  const { leagueSquads } = openYears;
+  return [...countedFinishesByYear(openYears)].map(([year, finishes]) => ({
+    year,
+    isOver: false,
+    leaders: squadsNamed(rankChampionshipYear(leagueSquads, finishes).filter((row) => row.position === 1 && row.points > 0).map((row) => row.squadId), leagueSquads),
+  }));
+}
+
+/** Each year's counted finishes with their points, in the order settled; a year with none is left out. */
+function countedFinishesByYear({ profiles, finishes, cupContestIds }: OpenYears): ReadonlyMap<number, ScoredFinish[]> {
+  const byYear = new Map<number, ScoredFinish[]>();
+  for (const finish of countedChampionshipFinishes(profiles, finishes, cupContestIds)) {
+    const rows = byYear.get(finish.championshipYear);
+    if (rows === undefined) byYear.set(finish.championshipYear, [finish]);
+    else rows.push(finish);
+  }
+  return byYear;
 }
 
 /** The profile a league names: never deleted while named, so a missing one is a broken row. */
@@ -135,11 +159,7 @@ function requireProfile<T extends PointsProfile | ChampionshipProfile>(profiles:
  * An open year from its counted finishes (in the order they were settled) and the league's squads,
  * ranked by `rankChampionshipYear` as its close will save it.
  */
-function openYearView(
-  { leagueId, year, cupName, unfinished }: { leagueId: string; year: number; cupName: string; unfinished: number },
-  finishes: readonly ScoredFinish[],
-  leagueSquads: readonly Squad[],
-): ChampionshipYearView {
+function openYearView({ leagueId, cupName, leagueSquads }: OpenYears, year: number, unfinished: number, finishes: readonly ScoredFinish[]): ChampionshipYearView {
   const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
   const ranked = rankChampionshipYear(leagueSquads, finishes);
   const before = positionsBeforeLatest(ranked.map((row) => row.squadId), finishes);

@@ -23,8 +23,8 @@ import {
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
 import { ChampionshipLeagueNotFoundError, type ChampionshipYearSummaryView, type ChampionshipYearView, squadChampionshipYearOf, type SquadChampionshipYearView } from './championship-views';
-import type { ClosedChampionshipReader } from './closed-championship-reader';
-import type { OpenChampionshipReader } from './open-championship-reader';
+import type { ClosedChampionshipReader, ClosedSquadYears, ClosedYearSummaries } from './closed-championship-reader';
+import { openYearLeaders, type OpenChampionshipReader, type OpenYears, playedYearsOf } from './open-championship-reader';
 
 type ChampionshipLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
 
@@ -104,31 +104,55 @@ export class ChampionshipService {
     const leagueSquads = await this.deps.squads.findAllOfLeague(leagueId);
     const closed = await this.deps.closed.readYear(leagueId, year, leagueSquads);
     this.deps.logger?.debug({ action: 'championship.year', data: { leagueId, year, isClosed: closed !== null } }, 'Read a championship year');
-    return closed ?? this.deps.open.readYear(await this.requireLeague(leagueId, year), year, leagueSquads);
-  }
-
-  /** One squad's row of one championship year: a year on its squad page, read as `getYear` reads the whole. */
-  async getSquadYear(leagueId: string, squad: Squad, year: number): Promise<SquadChampionshipYearView> {
-    const closed = await this.deps.closed.readSquadYear(leagueId, squad, year);
-    this.deps.logger?.debug({ action: 'championship.squadYear', data: { leagueId, squadId: squad.id, year, isClosed: closed !== null } }, 'Read a squad\'s championship year');
-    if (closed !== null) return closed;
-    const [league, leagueSquads] = await Promise.all([this.requireLeague(leagueId, year), this.deps.squads.findAllOfLeague(leagueId)]);
-    return squadChampionshipYearOf(await this.deps.open.readYear(league, year, leagueSquads), squad.id);
+    return closed ?? this.getOpenYear(await this.deps.open.loadYear(await this.requireLeague(leagueId, year), year, leagueSquads), year);
   }
 
   /**
-   * One squad's row of every year with a counted contest, and of each of `alsoYears`, newest first:
-   * a squad's whole history. Its closed years come from the squad's own saved rows; only the open
-   * years' finishes are read.
+   * What the league's open years are worked out from (`OpenYears`), read once for a history page
+   * and handed to every read on it, the cups' too (#3983). `closedYears` are the years the page read
+   * from what their closes saved, so a year closing meanwhile is in one part.
+   * Don't use for: one year (`loadOpenYear`).
    */
-  async getSquadYears(leagueId: string, squad: Squad, alsoYears: readonly number[]): Promise<SquadChampionshipYearView[]> {
-    const [league, leagueSquads] = await Promise.all([this.requireLeague(leagueId, null), this.deps.squads.findAllOfLeague(leagueId)]);
-    // The closed years first: the open part reads every other year, so a year closing in between is
-    // in one of the two.
-    const closed = await this.deps.closed.readSquadYears(leagueId, squad, alsoYears);
-    const open = await this.deps.open.readYears(league, closed.closedYears, alsoYears, leagueSquads);
-    this.deps.logger?.debug({ action: 'championship.squadYears', data: { leagueId, squadId: squad.id, closedYearCount: closed.closedYears.length, openYearCount: open.length } }, 'Read a squad\'s championship years');
-    return [...closed.years, ...open.map((year) => squadChampionshipYearOf(year, squad.id))].sort(newestYearFirst);
+  async loadOpenYears(leagueId: string, closedYears: readonly number[], leagueSquads: readonly Squad[]): Promise<OpenYears> {
+    return this.deps.open.loadYears(await this.requireLeague(leagueId, null), closedYears, leagueSquads);
+  }
+
+  /** What one open year is worked out from: a year still running on a squad's page. */
+  async loadOpenYear(leagueId: string, year: number): Promise<OpenYears> {
+    const [league, leagueSquads] = await Promise.all([this.requireLeague(leagueId, year), this.deps.squads.findAllOfLeague(leagueId)]);
+    return this.deps.open.loadYear(league, year, leagueSquads);
+  }
+
+  /** One open year, from what was read of it: its standings, medal tiles and progress. */
+  async getOpenYear(openYear: OpenYears, year: number): Promise<ChampionshipYearView> {
+    return this.deps.open.readYear(openYear, year);
+  }
+
+  /**
+   * One squad's row of a closed year, null when the league has not closed it: a year on its squad page.
+   * Don't use for: an open year (`getOpenYear`), or every year (`listClosedSquadYears`).
+   */
+  async getClosedSquadYear(leagueId: string, squad: Squad, year: number): Promise<SquadChampionshipYearView | null> {
+    return this.deps.closed.readSquadYear(leagueId, squad, year);
+  }
+
+  /** One squad's row of every closed year, and which of them were played: the closed part of its whole history, which `getSquadYears` completes. */
+  async listClosedSquadYears(leagueId: string, squad: Squad): Promise<ClosedSquadYears> {
+    return this.deps.closed.readSquadYears(leagueId, squad);
+  }
+
+  /**
+   * One squad's row of every year with a counted contest, and of each of `cupYears`, newest first:
+   * a squad's whole history, from its closed years and the open ones already read.
+   */
+  async getSquadYears(closed: ClosedSquadYears, openYears: OpenYears, squad: Squad, cupYears: ReadonlySet<number>): Promise<SquadChampionshipYearView[]> {
+    const closedYears = new Set(closed.years.map((row) => row.year));
+    const open = await this.deps.open.readYears(openYears, [...new Set([...playedYearsOf(openYears), ...cupYears])].filter((year) => !closedYears.has(year)));
+    this.deps.logger?.debug({ action: 'championship.squadYears', data: { leagueId: openYears.leagueId, squadId: squad.id, closedYearCount: closed.years.length, openYearCount: open.length } }, 'Read a squad\'s championship years');
+    return [
+      ...closed.years.filter((row) => closed.playedYears.has(row.year) || cupYears.has(row.year)),
+      ...open.map((year) => squadChampionshipYearOf(year, squad.id)),
+    ].sort(newestYearFirst);
   }
 
   private async requireLeague(leagueId: string, year: number | null): Promise<League> {
@@ -170,16 +194,16 @@ export class ChampionshipService {
   }
 
   /**
-   * Every year the league has a counted finish in, newest first, with who leads or won it: a closed
-   * year's champions are the ones its close saved.
+   * The league's closed years with their champions, and which of its years are closed: the closed
+   * part of the All years list, and the record book's championships.
    */
-  async listYears(leagueId: string): Promise<ChampionshipYearSummaryView[]> {
-    const [league, leagueSquads] = await Promise.all([this.requireLeague(leagueId, null), this.deps.squads.findAllOfLeague(leagueId)]);
-    // The closed years first, as `getSquadYears` reads them.
-    const closed = await this.deps.closed.readChampions(leagueId, leagueSquads);
-    const open = await this.deps.open.readLeaders(league, closed.closedYears, leagueSquads);
-    this.deps.logger?.debug({ action: 'championship.years', data: { leagueId, closedYearCount: closed.closedYears.length, openYearCount: open.length } }, 'Listed championship years');
-    return [...closed.years, ...open].sort(newestYearFirst);
+  async listClosedYears(leagueId: string, leagueSquads: readonly Squad[]): Promise<ClosedYearSummaries> {
+    return this.deps.closed.readChampions(leagueId, leagueSquads);
+  }
+
+  /** The open years with a counted finish and who leads each, from what was read of them: the open part of the All years list. */
+  listOpenYears(openYears: OpenYears): ChampionshipYearSummaryView[] {
+    return openYearLeaders(openYears);
   }
 }
 

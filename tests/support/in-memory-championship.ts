@@ -54,12 +54,6 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && !closedYears.includes(finish.championshipYear)));
   }
 
-  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
-    return this.finishes
-      .filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId && !closedYears.includes(finish.championshipYear))
-      .map((finish) => finish.place);
-  }
-
   /** Every cup contest the test names, whatever year is asked: which contests a cup counts is the database's question. */
   async findCupContestIds(): Promise<Set<string>> {
     return new Set(this.cupContestIds);

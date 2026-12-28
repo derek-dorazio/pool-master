@@ -25,6 +25,7 @@ import {
   squadContestFinishes,
   trophyForPlace,
 } from '@poolmaster/shared/domain';
+import type { OpenYears } from '../championship/open-championship-reader';
 import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupStandingView, type CupView, type SquadCupView } from './cup-views';
 
 /**
@@ -54,7 +55,7 @@ export interface OpenCupReaderDeps {
   /** The points profile an open cup scores on (#2035): the league's. */
   pointsProfiles: Pick<PointsProfileRepository, 'findByIds'>;
   liveContests: CupLivePositions;
-  sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findByIds'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findByIds' | 'findNames'>;
 }
 
 /** A final contest of a cup with each squad's finish in it. */
@@ -106,16 +107,12 @@ export class OpenCupReader {
     const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
 
     return listed.map((row): CupView => {
-      const sportLeagueName = sportLeagueNames.get(row.cup.sportLeagueId);
-      if (sportLeagueName === undefined) {
-        throw new CupNotFoundError(`Cup ${row.cup.id}'s sports league no longer exists.`);
-      }
       const { contests, settled, counted } = seasonOf(profile, row.contests, byContest);
       const squads = cupSquads(leagueSquads, counted);
       const covered = coveredSlots(row, seasons);
       return {
         leagueId,
-        cup: openIdentity(row, sportLeagueName),
+        cup: openIdentity(row, requireName(row.cup, sportLeagueNames)),
         crownedAt: null,
         standings: openStandings(profile, squads, counted, runningPoints(profile, squads, counted)),
         contests: contests.map((contest): CupContestView => {
@@ -141,27 +138,49 @@ export class OpenCupReader {
   }
 
   /**
-   * The open cups given with who leads each: the open part of the All years summary.
-   * Don't use for: a crowned cup's champions (`CrownedCupHistory.readChampions`).
+   * The open cups given with who leads each, on what the page read of the league's open years: the
+   * open part of the All years summary.
+   * Don't use for: a crowned cup's champions (`CrownedCupHistory.readChampions`), or the Cups page (`readCups`).
    */
-  async readLeaders(leagueId: string, cups: readonly Cup[], leagueSquads: readonly Squad[]): Promise<CupChampionsView[]> {
-    return (await this.readCups(leagueId, cups, leagueSquads)).map((view) => ({
-      cup: view.cup,
-      isShown: view.isShown,
-      contestsCounted: countedContestsOf(view),
-      winners: byName(view.standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad)),
+  async readLeaders(cups: readonly Cup[], openYears: OpenYears): Promise<CupChampionsView[]> {
+    return (await this.readPlaces(cups, openYears)).map(({ standings, ...cup }) => ({
+      ...cup,
+      winners: byName(standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad)),
     }));
   }
 
-  /** One squad's row of each of the open cups given. Every squad ranks in an open cup, so its standings need them all. */
-  async readSquadCups(leagueId: string, squad: Squad, cups: readonly Cup[], leagueSquads: readonly Squad[]): Promise<SquadCupView[]> {
-    return (await this.readCups(leagueId, cups, leagueSquads)).map((view) => ({
-      cup: view.cup,
-      isShown: view.isShown,
-      contestsCounted: countedContestsOf(view),
-      squadCount: view.standings.length,
-      standing: view.standings.find((row) => row.squad.id === squad.id) ?? null,
+  /**
+   * One squad's row of each of the open cups given, on what the page read of the league's open
+   * years: a squad's page. Every squad ranks in an open cup, so its row needs them all.
+   */
+  async readSquadCups(squad: Squad, cups: readonly Cup[], openYears: OpenYears): Promise<SquadCupView[]> {
+    return (await this.readPlaces(cups, openYears)).map(({ standings, ...cup }) => ({
+      ...cup,
+      squadCount: standings.length,
+      standing: standings.find((row) => row.squad.id === squad.id) ?? null,
     }));
+  }
+
+  /**
+   * Each open cup's places without its contests or its season's slots: what a page of many cups
+   * shows. It reads the cups' definitions, contests and sports league names; the finishes, points
+   * profile and squads are the page's own.
+   */
+  private async readPlaces(cups: readonly Cup[], { leagueId, profiles, finishes, leagueSquads }: OpenYears): Promise<Array<Pick<CupChampionsView, 'cup' | 'isShown' | 'contestsCounted'> & { standings: CupStandingView[] }>> {
+    const listed = cups.length === 0 ? [] : await this.listedCups(leagueId, cups);
+    if (listed.length === 0) return [];
+    const names = await this.deps.sportLeagues.findNames([...new Set(listed.map(({ cup }) => cup.sportLeagueId))]);
+    const byContest = groupByContest(finishes);
+    return listed.map((row) => {
+      const { counted } = seasonOf(profiles.points, row.contests, byContest);
+      const squads = cupSquads(leagueSquads, counted);
+      return {
+        cup: openIdentity(row, requireName(row.cup, names)),
+        isShown: counted.length > 0,
+        contestsCounted: counted.length,
+        standings: openStandings(profiles.points, squads, counted, runningPoints(profiles.points, squads, counted)),
+      };
+    });
   }
 
   /** One squad's points in an open cup, each counted contest scored on the league's profile now. */
@@ -315,6 +334,12 @@ export class OpenCupReader {
   }
 }
 
+function requireName(cup: Cup, names: ReadonlyMap<string, string>): string {
+  const name = names.get(cup.sportLeagueId);
+  if (name === undefined) throw new CupNotFoundError(`Cup ${cup.id}'s sports league no longer exists.`);
+  return name;
+}
+
 function openIdentity({ cup, definition }: Pick<ListedCup, 'cup' | 'definition'>, sportLeagueName: string): CupIdentityView {
   return {
     id: cup.id,
@@ -325,11 +350,6 @@ function openIdentity({ cup, definition }: Pick<ListedCup, 'cup' | 'definition'>
     properName: definition.properName,
     status: cup.status,
   };
-}
-
-/** How many of a cup's contests counted in it. */
-function countedContestsOf(view: Pick<CupView, 'contests'>): number {
-  return view.contests.filter((contest) => contest.count === CupContestCount.COUNTED).length;
 }
 
 /**

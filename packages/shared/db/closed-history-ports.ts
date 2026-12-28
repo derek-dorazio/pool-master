@@ -104,7 +104,7 @@ export interface ClosedYearReader {
   /**
    * The places the squad finished in over the contests of the named closed years, counted in the
    * championship or not: the closed part of its all-time medals.
-   * Don't use for: the open years' (`ChampionshipRepository.findSquadPlaces`).
+   * Don't use for: the open years' (`ChampionshipRepository.findOfOpenYears`, which the page has read).
    */
   findSquadPlaces(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<number[]>;
   /**
