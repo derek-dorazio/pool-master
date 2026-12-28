@@ -20,7 +20,8 @@ import {
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { CupService } from '../../../packages/core-api/src/modules/cups/service';
+import { buildCupService } from '../../../packages/core-api/src/composition/services';
+import type { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { InMemoryCups, seasonCupDefinition, type InMemoryCupContest } from '../../support/in-memory-cups';
 import { fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
@@ -96,7 +97,8 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   cups.stateScheduleComplete(KEY.sportLeagueId, KEY.championshipYear);
   /** Each live contest's leaderboard places as they stand. */
   const live = new Map<string, RankedContestEntry[]>();
-  const service = new CupService(serviceDeps(cups, squads, live));
+  const deps = serviceDeps(cups, squads, live);
+  const service = buildCupService(deps, deps);
   /** The league's Season Cup of the key's Season and sports league, as contest creation makes it. */
   const ensure = (key: Omit<CupKey, 'cupDefinitionId'>, cupDefinitionId = seasonCupDefinition(key.sportLeagueId).id) => cups.ensure({ ...key, cupDefinitionId });
   /** Crowns the cup as the crowning job does once it is due, and reads it back. */
@@ -593,7 +595,7 @@ describe('CupService (#841)', () => {
       await ensure(KEY);
       contest('masters', [['eagles', 1]]);
       const crowned = await crown(cups.cups[0]?.id ?? '');
-      const weekLater = new CupService({ ...serviceDeps(cups), now: () => new Date(CROWNED_AT.getTime() + 7 * 24 * 60 * 60 * 1000) });
+      const weekLater = buildCupService(serviceDeps(cups), { ...serviceDeps(cups), now: () => new Date(CROWNED_AT.getTime() + 7 * 24 * 60 * 60 * 1000) });
 
       expect(crowned.isRecentlyCrowned).toBe(true);
       expect(crowned.expectedCrowning).toBeNull();

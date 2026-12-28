@@ -42,7 +42,15 @@ import { PredictionService, type PredictionServiceDeps } from '../modules/select
 import { SquaresService, type SquaresServiceDeps } from '../modules/selections/squares-service';
 import { SelectionService, type SelectionServiceDeps } from '../modules/selections/service';
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../modules/selections/entry-pick-change-service';
+import { ClosedChampionshipReader, type ClosedChampionshipReaderDeps } from '../modules/championship/closed-championship-reader';
+import { OpenChampionshipReader, type OpenChampionshipReaderDeps } from '../modules/championship/open-championship-reader';
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
+import { CrownedCupHistory, type CrownedCupHistoryDeps } from '../modules/cups/crowned-cup-history';
+import { OpenCupReader, type OpenCupReaderDeps } from '../modules/cups/open-cup-reader';
+import { CupService, type CupServiceDeps } from '../modules/cups/service';
+import { ClosedHistoryReader, type ClosedHistoryReaderDeps } from '../modules/history/closed-history-reader';
+import { OpenHistoryReader, type OpenHistoryReaderDeps } from '../modules/history/open-history-reader';
+import { HistoryService, type HistoryServiceDeps } from '../modules/history/service';
 import { SlotResettleService, type SlotResettleServiceDeps } from '../modules/events/slot-resettle-service';
 import { SlotStatusService, type SlotStatusServiceDeps } from '../modules/events/slot-status-service';
 import { AdminSlotStatusService, type AdminSlotStatusServiceDeps } from '../modules/events/admin-slot-status-service';
@@ -144,15 +152,60 @@ export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<Entry
   });
 }
 
-export function buildChampionshipService(adapters: ModulePorts, deps: Omit<ChampionshipServiceDeps, 'finishes' | 'leagues' | 'squads' | 'closedYears' | 'pointsProfiles' | 'championshipProfiles'>): ChampionshipService {
+/** What reading and writing a league's championship takes, whichever year it is (#863). */
+type ChampionshipPorts = ClosedChampionshipReaderDeps & Pick<ChampionshipServiceDeps, 'leagues' | 'squads'> & {
+  championships: ChampionshipServiceDeps['finishes'] & OpenChampionshipReaderDeps['finishes'];
+  pointsProfiles: ChampionshipServiceDeps['pointsProfiles'] & OpenChampionshipReaderDeps['pointsProfiles'];
+  championshipProfiles: ChampionshipServiceDeps['championshipProfiles'] & OpenChampionshipReaderDeps['championshipProfiles'];
+};
+
+/** A league's championship, read by one reader for its closed years and another for its open ones (#4016). */
+export function buildChampionshipService(ports: ChampionshipPorts, deps: Pick<ChampionshipServiceDeps, 'logger'>): ChampionshipService {
   return new ChampionshipService({
     ...deps,
-    finishes: adapters.championships,
-    leagues: adapters.leagues,
-    squads: adapters.squads,
-    closedYears: adapters.closedYears,
-    pointsProfiles: adapters.pointsProfiles,
-    championshipProfiles: adapters.championshipProfiles,
+    closed: new ClosedChampionshipReader({ closedYears: ports.closedYears }),
+    open: buildOpenChampionshipReader(ports),
+    finishes: ports.championships,
+    leagues: ports.leagues,
+    squads: ports.squads,
+    pointsProfiles: ports.pointsProfiles,
+    championshipProfiles: ports.championshipProfiles,
+  });
+}
+
+function buildOpenChampionshipReader(ports: Omit<OpenChampionshipReaderDeps, 'finishes'> & { championships: OpenChampionshipReaderDeps['finishes'] }): OpenChampionshipReader {
+  return new OpenChampionshipReader({ finishes: ports.championships, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles });
+}
+
+/** What reading and making a league's cups takes, open or crowned (#841). */
+type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Omit<OpenCupReaderDeps, 'cups' | 'liveContests'> & Pick<CupServiceDeps, 'squads'> & {
+  cups: CupServiceDeps['cups'] & OpenCupReaderDeps['cups'];
+};
+
+/** A league's cups, read by one reader once crowned and another while open (#4016). */
+export function buildCupService(ports: CupPorts, deps: Pick<CrownedCupHistoryDeps, 'now'> & Pick<OpenCupReaderDeps, 'liveContests'> & Pick<CupServiceDeps, 'logger'>): CupService {
+  return new CupService({
+    logger: deps.logger,
+    crowned: new CrownedCupHistory({ crownedCups: ports.crownedCups, now: deps.now }),
+    open: new OpenCupReader({ cups: ports.cups, leagues: ports.leagues, pointsProfiles: ports.pointsProfiles, liveContests: deps.liveContests, sportLeagues: ports.sportLeagues }),
+    cups: ports.cups,
+    squads: ports.squads,
+  });
+}
+
+/** What reading a league's history takes, whichever year it is (#837). */
+type HistoryPorts = ClosedHistoryReaderDeps & Pick<HistoryServiceDeps, 'leagues' | 'squads'> & Omit<OpenChampionshipReaderDeps, 'finishes'> & {
+  championships: OpenHistoryReaderDeps['finishes'] & OpenChampionshipReaderDeps['finishes'];
+};
+
+/** A league's history, read by one reader for its closed years and another for its open ones (#4016). */
+export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServiceDeps, 'championship' | 'cups' | 'now' | 'logger'>): HistoryService {
+  return new HistoryService({
+    ...deps,
+    closed: new ClosedHistoryReader({ closedYears: ports.closedYears }),
+    open: new OpenHistoryReader({ finishes: ports.championships, leagues: ports.leagues, championship: buildOpenChampionshipReader(ports) }),
+    squads: ports.squads,
+    leagues: ports.leagues,
   });
 }
 

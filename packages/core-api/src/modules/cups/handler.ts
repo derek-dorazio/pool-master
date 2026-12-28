@@ -2,12 +2,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ListCupsQuery } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
 import { toCupDto, toCupProjectionDto, toCupSquadPointsDto } from '../../mappers/cups.mapper';
-import {
-  CupCrownedError,
-  CupNotFoundError,
-  CupSquadNotFoundError,
-  type CupService,
-} from './service';
+import { CupNotFoundError } from './cup-views';
+import { CupCrownedError, CupSquadNotFoundError, type CupService } from './service';
 
 /** The cup route handlers; each calls `CupService`. */
 export function createCupHandlers(service: CupService) {

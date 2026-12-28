@@ -36,10 +36,10 @@ import {
   toSquadHistoryDto,
   toSquadYearDto,
 } from '../../../packages/core-api/src/mappers/history.mapper';
-import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
-import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/service';
+import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/championship-views';
+import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { buildCup, buildCupContest } from '../../factories';
-import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/history-views';
 
 function squad(id: string, name: string): Squad {
   return { id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, status: SquadStatus.ACTIVE, leagueId: 'league-1', createdBy: 'user-1', createdAt: new Date(0), updatedAt: new Date(0) };

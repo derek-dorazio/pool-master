@@ -11,7 +11,8 @@ import {
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
+import { buildChampionshipService } from '../../../packages/core-api/src/composition/services';
+import { OpenChampionshipReader } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
 import { InMemoryClosedYears, closeInMemoryYear } from '../../support/in-memory-closed-years';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryCups } from '../../support/in-memory-cups';
@@ -44,14 +45,14 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   cups.addLeague(LEAGUE, undefined, 'Derek\'s Pool Cup');
   const finishes = new InMemoryChampionship();
   const closedYears = new InMemoryClosedYears();
-  const service = new ChampionshipService({
-    finishes,
+  const service = buildChampionshipService({
+    championships: finishes,
     leagues: cups.leagues,
     squads: fakeSquadRepo({ findAllOfLeague: jest.fn().mockResolvedValue(squads) }),
     closedYears,
     pointsProfiles: cups.pointsProfiles,
     championshipProfiles: new InMemoryChampionshipProfiles(),
-  });
+  }, {});
   /** Settles a contest with its ranked entries, as settlement hands it over. */
   const settle = async (
     id: string,
@@ -173,11 +174,12 @@ describe('ChampionshipService (#863)', () => {
   });
 
   it('scores open years\' contest lists on the profiles the league is on now, even once it has closed a year on others', async () => {
-    const { close, cups, service } = build();
+    const { close, cups, finishes } = build();
+    const open = new OpenChampionshipReader({ finishes, pointsProfiles: cups.pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
     close(2025, { points: FIELD_BEATEN_PROFILE, championship: CUP_CONTESTS_PROFILE });
     cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
 
-    const scoring = await service.scoringOf({ id: LEAGUE, platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }, [2026]);
+    const scoring = await open.readScoring({ id: LEAGUE, platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }, [2026]);
 
     expect(scoring.profiles).toEqual({ points: TOP_TEN_PROFILE, championship: ALL_CONTESTS_PROFILE });
   });

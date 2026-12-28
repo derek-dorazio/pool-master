@@ -8,7 +8,7 @@ import { BackgroundJobType, CupStatus, JobTrigger, ProviderSyncFindingKind, type
 import { CupCrowningService, type CupCrowningServiceDeps } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
-import type { CupCrowning, CupCrowningHold } from '../../../packages/core-api/src/modules/cups/service';
+import type { CupCrowning, CupCrowningHold } from '../../../packages/core-api/src/modules/cups/open-cup-reader';
 import { endOfAnswer } from '../../support/job-answers';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');

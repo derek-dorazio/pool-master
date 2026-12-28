@@ -13,9 +13,8 @@ import {
   type Squad,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
-import { CupService } from '../../../packages/core-api/src/modules/cups/service';
-import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
+import { buildChampionshipService, buildCupService, buildHistoryService } from '../../../packages/core-api/src/composition/services';
+import type { HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryClosedYears, closeInMemoryYear } from '../../support/in-memory-closed-years';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
 import { InMemoryChampionshipProfiles } from '../../support/points-profiles';
@@ -82,29 +81,20 @@ async function leagueWithSeasons(seasonCount: number) {
     findByIds: jest.fn((ids: readonly string[]) => Promise.resolve(ids.map((id) => buildSportLeague({ id, name: SPORT_LEAGUES.get(id) ?? id })))),
   });
   const reads = { count: 0 };
-  const cupService = new CupService({
+  const ports = {
+    championships: counted(finishes, reads),
+    closedYears: counted(closedYears, reads),
     cups: counted(cups, reads),
     crownedCups: counted(cups.crownedCups, reads),
     leagues: counted(cups.leagues, reads),
     pointsProfiles: counted(cups.pointsProfiles, reads),
-    liveContests: { livePositionsOfMany: () => Promise.resolve(new Map()) },
+    championshipProfiles: counted(new InMemoryChampionshipProfiles(), reads),
     squads: counted(squads, reads),
     sportLeagues: counted(sportLeagues, reads),
-    now: () => NOW,
-  });
-  const championship = new ChampionshipService({ finishes: counted(finishes, reads), leagues: counted(cups.leagues, reads), squads: counted(squads, reads), closedYears: counted(closedYears, reads),
-    pointsProfiles: counted(cups.pointsProfiles, reads),
-    championshipProfiles: counted(new InMemoryChampionshipProfiles(), reads),
-  });
-  const history = new HistoryService({
-    finishes: counted(finishes, reads),
-    squads: counted(squads, reads),
-    leagues: counted(fakeLeagueRepo(), reads),
-    championship,
-    cups: cupService,
-    closedYears: counted(closedYears, reads),
-    now: () => HISTORY_NOW,
-  });
+  };
+  const cupService = buildCupService(ports, { liveContests: { livePositionsOfMany: () => Promise.resolve(new Map()) }, now: () => NOW });
+  const championship = buildChampionshipService(ports, {});
+  const history = buildHistoryService({ ...ports, leagues: counted(fakeLeagueRepo(), reads) }, { championship, cups: cupService, now: () => HISTORY_NOW });
 
   for (let index = 0; index < seasonCount; index += 1) {
     const championshipYear = 2026 - index;

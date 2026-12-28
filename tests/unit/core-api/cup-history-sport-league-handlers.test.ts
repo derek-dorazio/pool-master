@@ -11,16 +11,11 @@ import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProvid
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { createCupHandlers } from '../../../packages/core-api/src/modules/cups/handler';
-import {
-  CupCrownedError,
-  CupNotFoundError,
-  CupSquadNotFoundError,
-  CupService,
-  type CupProjectionView,
-  type CupView,
-} from '../../../packages/core-api/src/modules/cups/service';
+import { CupNotFoundError, type CupProjectionView, type CupView } from '../../../packages/core-api/src/modules/cups/cup-views';
+import { CupCrownedError, CupService, CupSquadNotFoundError } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
-import { HistorySquadNotFoundError, HistoryService, type RecurringSportLeagueView, type SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import type { RecurringSportLeagueView, SquadYearView } from '../../../packages/core-api/src/modules/history/history-views';
+import { HistorySquadNotFoundError, HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';

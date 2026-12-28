@@ -12,7 +12,8 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ChampionshipCalendarView } from '../modules/championship/calendar-service';
 import type { ChampionshipYearAdminView } from '../modules/championship/year-admin-service';
-import type { ChampionshipProfilesView, ChampionshipStandingView, ChampionshipYearView } from '../modules/championship/service';
+import type { ChampionshipStandingView, ChampionshipYearView } from '../modules/championship/championship-views';
+import type { ChampionshipProfilesView } from '../modules/championship/service';
 
 /** The championship's name: the year and the league's cup name, "2026 Derek's Pool Cup". */
 export function championshipName(year: number, cupName: string): string {

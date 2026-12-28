@@ -57,7 +57,6 @@ import { raiseParticipantEventVersionsJobHandler } from '../modules/events/parti
 import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
-import { HistoryService } from '../modules/history/service';
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { readPublicReadCacheTtlMs } from '../core/public-cache';
@@ -75,7 +74,6 @@ import { ChampionshipYearSettleScheduler } from '../modules/championship/year-se
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
 import { CupCrowningService } from '../modules/cups/cup-crowning-service';
 import { ProviderRemapService } from '../modules/ingestion/remap/provider-remap-service';
-import { CupService } from '../modules/cups/service';
 import { createEventPageService } from '../modules/event-pages/wiring';
 import { ChampionshipCalendarService } from '../modules/championship/calendar-service';
 import { sportsModule } from '../modules/sports/routes';
@@ -228,6 +226,8 @@ import {
   buildBackgroundJobQueue,
   buildContestEntryPickService,
   buildChampionshipService,
+  buildCupService,
+  buildHistoryService,
   buildDrawReceipts,
   buildEventSyncJobs,
   buildLockTimeService,
@@ -488,28 +488,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
   const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
-  const cupService = new CupService({
-    now: now,
-    cups: adapters.cups,
-    crownedCups: ports.crownedCups,
-    leagues: adapters.leagues,
-    pointsProfiles: ports.pointsProfiles,
-    liveContests: contestService,
-    squads: adapters.squads,
-    sportLeagues: adapters.sportLeagues,
-    logger: app.log,
-  });
+  const cupService = buildCupService(ports, { now, liveContests: contestService, logger: app.log });
   // A league's past (#837), for its routes and the year's review.
-  const historyService = new HistoryService({
-    finishes: adapters.championships,
-    squads: adapters.squads,
-    leagues: adapters.leagues,
-    championship: championshipService,
-    cups: cupService,
-    closedYears: ports.closedYears,
-    now: now,
-    logger: app.log,
-  });
+  const historyService = buildHistoryService(ports, { championship: championshipService, cups: cupService, now, logger: app.log });
   // A closed year's review goes out by itself (#2666), on its own job.
   const yearReviews = new YearReviewService({
     history: historyService,
