@@ -342,8 +342,8 @@ describe('offeringEventsOf', () => {
     const offerings = offeringsOf([squares], slots, eventsOf(underWay), NO_TEAMS, NOW);
 
     expect(offerings).toHaveLength(2);
-    expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), eventsOf(underWay), NOW)).toEqual([
-      { sportEventId: 'event-po', nextSlotName: 'Super Bowl' },
+    expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), new Map([['event-po', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
+      { sportEventId: 'event-po', championshipYear: 2026, nextSlotName: 'Super Bowl' },
     ]);
   });
 
@@ -353,8 +353,8 @@ describe('offeringEventsOf', () => {
     const underWay = event('event-sb', -1, { status: SportEventStatus.IN_PROGRESS });
     const offerings = offeringsOf([{ ...bracket, contestType: ContestType.SQUARES }], [slot], eventsOf(underWay), NO_TEAMS, NOW);
 
-    expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), eventsOf(underWay), NOW)).toEqual([
-      { sportEventId: 'event-sb', nextSlotName: null },
+    expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), new Map([['event-sb', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
+      { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null },
     ]);
   });
 });

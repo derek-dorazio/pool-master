@@ -1,6 +1,6 @@
 /**
  * #2709 — a league's favorite sport leagues against the database: the commissioner's read lists
- * them in the platform's sport league order with the first one's sport, costs the same statements
+ * them in the platform's sport league order, costs the same statements
  * for 2 favorites as for 20, and the commissioner notices read every league's favorites in one go.
  */
 import { randomUUID } from 'crypto';
@@ -32,7 +32,7 @@ async function seedFavorites(count: number) {
 }
 
 describe('League favorite sport leagues (#2709)', () => {
-  it('lists a league\'s favorites by sport then name, the first one\'s sport its preferred sport', async () => {
+  it('lists a league\'s favorites by sport then name', async () => {
     const prisma = getPrisma();
     const { commissioner, league } = await seedLeagueWithTeams(0);
     const golfB = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `B Golf ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
@@ -45,7 +45,6 @@ describe('League favorite sport leagues (#2709)', () => {
     const read = okBody(await get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner), LeagueFavoriteSportLeaguesResponseSchema);
 
     expect(read.favoriteSportLeagueIds).toEqual(sportsInOrder);
-    expect(read.preferredSportLeagueId).toBe(sportsInOrder[0]);
   });
 
   it('reads each league\'s favorites in one statement, leaving out a league that favors none', async () => {

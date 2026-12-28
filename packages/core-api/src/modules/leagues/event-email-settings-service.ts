@@ -8,29 +8,15 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import type { League, Sport } from '@poolmaster/shared/domain';
+import type { League } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
 import { isActiveLeague } from '@poolmaster/shared/domain';
-import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
-import { sportsInPickerOrder } from './favorite-sports';
-
-/** A league's favorites and the sports Create contest lists for it (#3953). */
-export interface LeaguePickerSports {
-  /** The league's favorite sport leagues, in the platform's sport league order. */
-  favorites: { sportLeagueId: string; sport: Sport }[];
-  /** The sports a contest can be made in now, the favorites' sports first, then the rest in display order. */
-  sports: Sport[];
-  /** The first favorite whose sport is offered: the sport league Create contest opens on. Null with none. */
-  preferredSportLeagueId: string | null;
-}
 
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   favorites: LeagueFavoriteSportLeagueRepository;
   sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
-  /** The sport leagues with what they offer (#2020), which says which sports a contest can be made in (`sportContestTypesOf`). */
-  sportLeagueSummaries: Pick<SportLeagueService, 'listSportLeagues'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -39,17 +25,12 @@ export class LeagueEventEmailSettingsService {
   constructor(private readonly deps: LeagueEventEmailSettingsServiceDeps) {}
 
   /**
-   * The league's favorites, in the platform's sport league order, and the sports Create contest lists for it as chips (#2722, #3953): the
-   * offered sports (`sportContestTypesOf`'s, one of whose sport leagues is on) in picker order
-   * (`sportsInPickerOrder`: the favorites' sports first), and the favorite it opens on: the first
-   * whose sport is offered.
+   * The league's favorite sport league ids, in the platform's sport league order, for its settings
+   * and the favorites form. Don't use for: Create contest's menu (`CreateContestMenuReader.menuOf`,
+   * which gives the favorites with the leagues it uses).
    */
-  async pickerSportsOf(leagueId: string): Promise<LeaguePickerSports> {
-    const [favorites, sportLeagues] = await Promise.all([this.deps.favorites.findByLeague(leagueId), this.deps.sportLeagueSummaries.listSportLeagues()]);
-    const offered = sportContestTypesOf(sportLeagues).filter((entry) => entry.isOffered).map((entry) => entry.sport);
-    const sports = sportsInPickerOrder(favorites, offered).filter((sport) => offered.includes(sport));
-    const preferred = favorites.find((favorite) => sports.includes(favorite.sport)) ?? null;
-    return { favorites, sports, preferredSportLeagueId: preferred?.sportLeagueId ?? null };
+  async favoritesOf(leagueId: string): Promise<string[]> {
+    return (await this.deps.favorites.findByLeague(leagueId)).map((favorite) => favorite.sportLeagueId);
   }
 
   /** Replaces the league's favorite sport leagues and delivery. Each id must be a sport league; repeats count once. */

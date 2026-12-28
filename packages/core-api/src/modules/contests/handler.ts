@@ -14,8 +14,6 @@ import {
   type PredictionLeaderboardQuery,
   type ListContestsQuery,
   type MyContestEntriesResponse,
-  type ListSportLeaguesUsedQuery,
-  type SportLeaguesUsedResponse,
   type LeaguePlanUsageResponse,
 } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
@@ -550,19 +548,6 @@ export function createCreateContestHandler(
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;
     }
-  };
-}
-
-/** `listSportLeaguesUsed` (#947): the sports leagues a league's contests use in one championship year. */
-export function createListSportLeaguesUsedHandler(contestManagementService: ContestManagementService) {
-  return async function listSportLeaguesUsed(
-    request: FastifyRequest<{ Params: { id: string }; Querystring: ListSportLeaguesUsedQuery }>,
-  ): Promise<SportLeaguesUsedResponse> {
-    const logger = createRequestContextLogger(request);
-    const { championshipYear, sportLeagueIds: offered } = request.query;
-    const used = await contestManagementService.listSportLeaguesUsed(request.params.id, championshipYear, offered);
-    logger.debug({ leagueId: request.params.id, championshipYear, count: used.sportLeagueIds.length, overCap: used.overCapSportLeagueIds.length }, 'list sports leagues used route completed');
-    return { championshipYear, ...used };
   };
 }
 

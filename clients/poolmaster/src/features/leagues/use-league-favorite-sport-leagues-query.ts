@@ -8,9 +8,9 @@ export function favoriteSportLeagueReads(leagueId: string) {
 }
 
 /**
- * A league's favorite sport leagues (#2709), in the platform's sport league order, and its
- * preferred sport: the sport of the first favorite, which Create contest opens on. The API owns
- * both; commissioners only, so pass `enabled: false` for anyone else.
+ * A league's favorite sport leagues (#2709), in the platform's sport league order, for its settings
+ * and the favorites form. Commissioners only, so pass `enabled: false` for anyone else. Create
+ * contest's menu has its own read (`useCreateContestMenuQuery`).
  */
 export function useLeagueFavoriteSportLeaguesQuery(leagueId: string, options: { enabled?: boolean } = {}) {
   return useQuery({

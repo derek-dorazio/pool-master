@@ -37,9 +37,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const last = expectDefined(ordered.at(-1));
 
     const none = LeagueFavoriteSportLeaguesResponseSchema.parse(expectDefined((await getLeagueFavoriteSportLeagues({ client: commissioner.client, path: { id: league.id } })).data));
-    // The sports Create contest lists (#3953): each with a sport league on, in the sports' display order while there are no favorites.
-    const offered = [...new Set(ordered.filter((sportLeague) => sportLeague.isActive).map((sportLeague) => sportLeague.sport))];
-    expect(none).toEqual({ favoriteSportLeagueIds: [], sports: offered, preferredSportLeagueId: null });
+    expect(none).toEqual({ favoriteSportLeagueIds: [] });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,
@@ -55,13 +53,8 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(2);
 
     const favorites = LeagueFavoriteSportLeaguesResponseSchema.parse(expectDefined((await getLeagueFavoriteSportLeagues({ client: commissioner.client, path: { id: league.id } })).data));
-    // The favorites' offered sports come first, and the form opens on the first of them.
-    const favoredSports = [...new Set([first.sport, last.sport])].filter((sport) => offered.includes(sport));
-    expect(favorites).toEqual({
-      favoriteSportLeagueIds: [first.id, last.id],
-      sports: [...favoredSports, ...offered.filter((sport) => !favoredSports.includes(sport))],
-      preferredSportLeagueId: [first, last].find((favorite) => offered.includes(favorite.sport))?.id ?? null,
-    });
+    // Each once, in the platform's order, whatever order they were sent in.
+    expect(favorites).toEqual({ favoriteSportLeagueIds: [first.id, last.id] });
 
     const unknown = await updateLeagueEventEmailSettings({
       throwOnError: false,

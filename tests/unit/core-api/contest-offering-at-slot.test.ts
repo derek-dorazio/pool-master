@@ -233,7 +233,7 @@ describe('unconfirmedOtherPresets', () => {
 });
 
 /** The offerings service over the playoffs: the league's contests, its templates, and one contest it can find with its configuration. */
-function service(leagueContests: RunningContestShape[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string; slots?: OfferableSeasonSlot[] } = {}) {
+function service(leagueContests: RunningContestShape[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string; slots?: OfferableSeasonSlot[]; sportLeaguesUsed?: string[] } = {}) {
   // The Super Bowl on an event of its own, where a case needs a second event.
   const slots = (options.slots ?? SLOTS).map((row) => (options.superBowlEventId !== undefined && row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: options.superBowlEventId } : row));
   // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
@@ -249,10 +249,15 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     rounds: store.roundRepo(),
     seats: { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() },
   });
+  const eventState = (id: string): ContestCreateSportEventState => ({
+    ...PLAYOFF_EVENT, id, name: 'NFL Playoffs', weekName: null, status: options.eventStatus ?? PLAYOFF_EVENT.status, sport: Sport.FOOTBALL, sportLeagueId: NFL, sportLeagueSeasonId: SEASON, championshipYear: 2026,
+    slotDefinitionIds: slots.filter((row) => row.sportEventId === id).map((row) => row.slot.slotDefinitionId), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
+  });
   const deps = {
     contests: fakeContestRepo({
       findRunningShapesByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests),
       findWithSportById: jest.fn(async (_id: string) => options.found ?? null),
+      findSportLeagueIdsByYear: jest.fn(async (_leagueId: string, _championshipYear: number) => options.sportLeaguesUsed ?? []),
     }),
     configTemplates: fakeContestConfigTemplateRepo({
       findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
@@ -275,10 +280,8 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     },
     sportEventReader: {
       ...reader,
-      findByIds: jest.fn(async (sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => sportEventIds.map((id) => ({
-        ...PLAYOFF_EVENT, id, name: 'NFL Playoffs', weekName: null, status: options.eventStatus ?? PLAYOFF_EVENT.status, sport: Sport.FOOTBALL, sportLeagueId: NFL, sportLeagueSeasonId: SEASON, championshipYear: 2026,
-        slotDefinitionIds: slots.filter((row) => row.sportEventId === id).map((row) => row.slot.slotDefinitionId), participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
-      }))),
+      findByIds: jest.fn(async (sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => sportEventIds.map(eventState)),
+      findById: jest.fn(async (sportEventId: string) => eventState(sportEventId)),
       findSlots: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, slots.filter((row) => row.sportEventId === id).map((row) => row.slot)]))),
       findActiveFieldPrices: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, options.prices ?? []]))),
     },
@@ -329,9 +332,31 @@ describe('ContestManagementService.offeringAtSlot', () => {
   it('answers no offering and no contest for a template it cannot find or one with no offering on the slot, reading no contests', async () => {
     const { deps, service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'])]);
 
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [] });
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [] });
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
     expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
+  });
+
+  it('answers that the plan has no room when the event\'s championship year already uses the plan\'s sports leagues a year in other leagues, as createContest refuses', async () => {
+    // Platinum allows 50 sports leagues a year: the year uses all 50, none of them the NFL.
+    const fifty = Array.from({ length: 50 }, (_, index) => `sport-league-${String(index)}`);
+    const { deps, service: management } = service([], undefined, { sportLeaguesUsed: fifty });
+
+    const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
+
+    expect(read.overPlanCap).toBe(true);
+    expect(deps.contests.findSportLeagueIdsByYear).toHaveBeenCalledWith('league-1', 2026);
+    // The year comes from the event the offerings were read with: the event is not read again.
+    expect(deps.sportEventReader.findById).not.toHaveBeenCalled();
+  });
+
+  it('answers that the plan has room when the full year already uses the offering\'s own sports league, or has room to spare', async () => {
+    const usesNfl = [NFL, ...Array.from({ length: 49 }, (_, index) => `sport-league-${String(index)}`)];
+    const { service: atCap } = service([], undefined, { sportLeaguesUsed: usesNfl });
+    const { service: roomy } = service([], undefined, { sportLeaguesUsed: ['sport-league-1'] });
+
+    expect((await atCap.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).overPlanCap).toBe(false);
+    expect((await roomy.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).overPlanCap).toBe(false);
   });
 });
 

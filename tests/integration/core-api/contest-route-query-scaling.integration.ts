@@ -31,7 +31,6 @@ import {
   ContestOfferingAtSlotResponseSchema,
   ContestOfferingListResponseSchema,
   ContestStartListResponseSchema,
-  LeagueFavoriteSportLeaguesResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
   GamePicksResponseSchema,
@@ -39,12 +38,14 @@ import {
   MyContestEntriesResponseSchema,
   PickEmLeaderboardResponseSchema,
   SelectionStateResponseSchema,
-  SportLeaguesUsedResponseSchema,
+  CreateContestMenuResponseSchema,
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { randomUUID } from 'crypto';
 import { expectDefined } from '../../support/expect-defined';
+import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
   asJobUnit,
@@ -909,12 +910,12 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET the sports leagues a championship year's contests use, checking each offered one against the cap: the same statements for 2 sports leagues as for 20", async () => {
+  it("GET Create contest's menu: the same statements for 2 sports leagues used as for 20", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contests/sports-leagues-used',
+      route: 'GET /api/v1/leagues/{id}/contest-management/menu',
       seed: (contests) => seedContestsInSportLeagues(contests, { status: ContestStatus.OPEN, startsInDays: 30 }),
-      call: ({ league, championshipYear, sportLeagueIds, viewer }) => get(`/api/v1/leagues/${league.id}/contests/sports-leagues-used?championshipYear=${String(championshipYear)}${sportLeagueIds.map((id) => `&sportLeagueIds=${id}`).join('')}`, viewer),
-      rowsShown: (response) => okBody(response, SportLeaguesUsedResponseSchema).sportLeagueIds.length,
+      call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contest-management/menu`, viewer),
+      rowsShown: (response) => okBody(response, CreateContestMenuResponseSchema).yourLeagues.filter((each) => each.isUsed).length,
     });
   });
 
@@ -1336,22 +1337,19 @@ describe('A league\'s offerings are one event\'s, and its favorites read lists t
     expect(answer.offerings.map((offering) => [offering.opening, offering.openingReason])).toEqual(answer.offerings.map(() => ['NOT_YET', 'EVENT_NOT_RELEASED']));
   });
 
-  it('lists the offered sports in display order, the favorites\' sport first, and opens on it', async () => {
+  it('marks Create contest\'s menu with the sports leagues the league\'s contests use, puts them in "Your leagues" before its favorites, and counts as many as it marks', async () => {
     const prisma = getPrisma();
-    const { league, commissioner, sportLeagueId } = await seedOfferings({ templates: 1, events: 1 });
-    const displayOrder = (await prisma.sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
-    const read = async () => okBody(await get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner), LeagueFavoriteSportLeaguesResponseSchema);
+    const { league, viewer, sportLeagueIds: [used] } = await seedContestsInSportLeagues(1, { status: ContestStatus.OPEN, startsInDays: 30 });
+    const favorite = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Favorite Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: favorite.id } });
 
-    const plain = await read();
-    expect(plain.sports).toContain(Sport.GOLF);
-    expect(plain.sports).toEqual(displayOrder.filter((sport) => plain.sports.includes(sport)));
-    expect(plain.preferredSportLeagueId).toBeNull();
+    const menu = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/menu`, viewer), CreateContestMenuResponseSchema);
 
-    await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId } });
-    const favored = await read();
-
-    expect(favored.sports).toEqual([Sport.GOLF, ...plain.sports.filter((sport) => sport !== Sport.GOLF)]);
-    expect(favored.preferredSportLeagueId).toBe(sportLeagueId);
+    expect(menu.yourLeagues.map((each) => [each.sportLeagueId, each.isUsed])).toEqual([[used, true], [favorite.id, false]]);
+    expect(menu.openingSportLeagueId).toBe(used);
+    const marked = menu.sports.flatMap((sport) => sport.leagues).filter((each) => each.isUsed).map((each) => each.sportLeagueId);
+    expect(marked).toEqual([used]);
+    expect(menu.years.flatMap((year) => year.sportLeagueIds)).toEqual(marked);
   });
 });
 

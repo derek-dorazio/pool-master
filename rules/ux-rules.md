@@ -710,7 +710,16 @@ administration area (root admin included), reusing the same shared components.
     (`contests/new`) is for browsing; most set-ups start from an event email or
     event page, which link straight to Set up. It uses How to Play's picker: the
     sport column opened to its leagues on a computer, sport chips with a league
-    row of underlined tabs on a phone, with no "every sport" line. A league's
+    row of underlined tabs on a phone, with no "every sport" line. Above every
+    sport it lists **Your leagues**: the sports leagues the league already has a
+    contest in for an open championship year, then its favorites, in the API's
+    order; on a phone they are the row's first chips. It opens on the league a
+    link names, else the group's first, and on a phone that league's chip in the
+    group is the chosen one, so the row opens at the group. A sport or league in
+    use carries a small check (named "Has a contest counted by your plan"), and
+    a plan with a cap shows one line per open year, "Sports leagues in YYYY: n
+    of m.", counting exactly the leagues marked. All of it comes from one API
+    read (`getCreateContestMenu`); the page sorts and filters nothing. A league's
     events come in the API's two groups, **Ready for contests** and **Coming
     soon**, and a tile shows only the event's name, its start date with "in N
     days", and at its far right its contest types as small How to Play pictures.

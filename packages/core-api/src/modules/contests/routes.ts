@@ -23,7 +23,6 @@ import {
   createContestHandlers,
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
-  createListSportLeaguesUsedHandler,
 } from './handler';
 import type { ContestManagementService } from '../contest-management/service';
 import type { PlanModuleOptions } from '../plans/routes';
@@ -44,7 +43,6 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
   const writableLeague = requireWritableLeague(opts.leagues, leagueFromPath);
   const handlers = createContestHandlers(contestService);
   const createContest = createCreateContestHandler(contestService, contestManagementService);
-  const listSportLeaguesUsed = createListSportLeaguesUsedHandler(contestManagementService);
   const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
 
   // --- League-scoped contest routes (under /api/v1/leagues/:id/contests) ---
@@ -132,25 +130,6 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     preHandler: writableLeague,
     handler: createContest,
-  });
-
-  fastify.get('/sports-leagues-used', {
-    schema: {
-      tags: ['Contests'],
-      summary: 'List the sports leagues a league\'s contests use in a championship year',
-      description:
-        'The different sports leagues of the league\'s contests of one championship year, drafts included (#947): what the plan\'s sports leagues a year counts. Given the sports leagues a page offers, it also says which a new contest that year would put over the cap, so Create contest and Start lock those offerings on this answer. Commissioners of the league only.',
-      operationId: 'listSportLeaguesUsed',
-      querystring: schemaRef('ListSportLeaguesUsedQuery'),
-      response: {
-        200: schemaRef('SportLeaguesUsedResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    handler: listSportLeaguesUsed,
   });
 
   fastify.get('/plan-usage', {

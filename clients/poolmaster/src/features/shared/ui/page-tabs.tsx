@@ -1,6 +1,7 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { ChoiceMark } from "./choice-mark";
 import { cn } from "./class-names";
 import { useScrollRow } from "./scroll-row";
 
@@ -11,6 +12,8 @@ type PageTabBase = {
   countHint?: string;
   /** Unique within its strip: a link strip keys its tabs by name, since two can share an address. */
   label: string;
+  /** A small mark after the name, named by this text on hover and for screen readers (`ChoiceMark`). */
+  mark?: string;
   testId?: string;
 };
 
@@ -35,10 +38,11 @@ const TAB_CLASS_NAME =
   "whitespace-nowrap border-b-2 border-transparent pb-2.5 pt-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 const ACTIVE_TAB_CLASS_NAME = "border-selected text-foreground";
 
-function TabLabel({ count, countHint, label }: PageTabBase) {
+function TabLabel({ count, countHint, label, mark, testId }: PageTabBase) {
   return (
     <>
       {label}
+      {mark === undefined ? null : <>{" "}<ChoiceMark label={mark} testId={testId === undefined ? undefined : `${testId}-mark`} /></>}
       {count === undefined ? null : (
         <>
           {" "}
@@ -68,7 +72,7 @@ export function PageTabs(props: PageTabsProps): ReactNode {
             key={item.label}
             to={item.to}
           >
-            <TabLabel count={item.count} countHint={item.countHint} label={item.label} />
+            <TabLabel count={item.count} countHint={item.countHint} label={item.label} mark={item.mark} testId={item.testId} />
           </Link>
         ))}
       </nav>
@@ -84,7 +88,7 @@ export function PageTabs(props: PageTabsProps): ReactNode {
           key={item.value}
           value={item.value}
         >
-          <TabLabel count={item.count} countHint={item.countHint} label={item.label} />
+          <TabLabel count={item.count} countHint={item.countHint} label={item.label} mark={item.mark} testId={item.testId} />
         </TabsPrimitive.Trigger>
       ))}
     </TabsPrimitive.List>

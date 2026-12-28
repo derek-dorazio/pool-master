@@ -46,6 +46,7 @@ import { LeagueService } from '../modules/leagues/service';
 import { InvitationService } from '../modules/leagues/invitation-service';
 import { MemberService } from '../modules/leagues/member-service';
 import { MemberDirectoryService } from '../modules/leagues/member-directory-service';
+import { CreateContestMenuReader } from '../modules/contest-management/create-contest-menu';
 import { LeagueEventEmailSettingsService } from '../modules/leagues/event-email-settings-service';
 import { LeagueFeatureSwitchService } from '../modules/leagues/feature-switch-service';
 import { LeagueSetupGuideService } from '../modules/leagues/setup-guide-service';
@@ -696,7 +697,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagues: adapters.leagues,
     favorites: adapters.leagueFavoriteSportLeagues,
     sportLeagues: adapters.sportLeagues,
-    sportLeagueSummaries: sportEventServices.sportLeagues,
     logger: app.log,
   });
   const leagueFeatureSwitchService = new LeagueFeatureSwitchService({ now: now,
@@ -1159,6 +1159,12 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     contestManagementService,
+    createContestMenu: new CreateContestMenuReader({
+      sports: adapters.sports,
+      sportLeagues: adapters.sportLeagues,
+      favorites: adapters.leagueFavoriteSportLeagues,
+      openYears: contestManagementService,
+    }),
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(contestsByIdModule, {

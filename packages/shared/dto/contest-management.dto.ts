@@ -11,6 +11,7 @@ import {
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
 import { EVENT_NAME_FIELDS } from './common.dto';
+import { YearSportLeagueUsageDtoSchema } from './plans.dto';
 import {
   BracketContestRulesSchema,
   BudgetContestRulesSchema,
@@ -406,7 +407,7 @@ const EffectiveTierDtoSchema = z.object({
 }).describe('One inherited event tier and its participant assignments.');
 export type EffectiveTierDto = z.infer<typeof EffectiveTierDtoSchema>;
 
-export const ContestManagementSportEventDtoSchema = z.object({
+const ContestManagementSportEventDtoSchema = z.object({
   sportEventId: z.string().describe('One event the contest covers.'),
   effectiveTiers: z.array(EffectiveTierDtoSchema).describe(
     "Read-only tier structure a tiered contest inherits from this event (plans/124 §4.6/§5.3), Tier 1 first in tier-number order, which a client keeps (#3140). Empty when the event has no tiers defined yet, and always empty for any other format, which does not pick by tier. Never contest-configured.",
@@ -545,7 +546,32 @@ export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtS
 export const ContestOfferingAtSlotResponseSchema = z.object({
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460, #3468): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on its slots, as ContestOfferingDto.sameFormatRunning gives them (#3468): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
-}).describe('The league\'s contest already on a template\'s offering on one Season slot (#2693).');
+  overPlanCap: z.boolean().describe('Whether createContest would refuse a contest of the offering with PLAN_SPORTS_LEAGUE_LIMIT_REACHED now (#947): its event\'s championship year already uses the league plan\'s sports leagues a year, and none of them is the offering\'s sports league. The same rule and count createContest refuses by. Start shows the plan\'s limit instead of Set up. False when the plan has no such cap, or the template has no offering on the slot now.'),
+}).describe('What a league\'s Start shows for a template\'s offering on one Season slot (#2693): its contest already running it, other presets running there, and whether the plan has room for it.');
+
+const CreateContestMenuLeagueDtoSchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league; listContestEvents reads its events.'),
+  name: z.string().describe('Its name, as the menu shows it ("NFL").'),
+  urlSegment: z.string().describe('Its segment in the page\'s link (`?league=nfl`).'),
+  sportUrlSegment: z.string().describe('Its sport\'s segment in the page\'s link (`?sport=football`), so a "Your leagues" line links without finding its sport.'),
+  isUsed: z.boolean().describe('Whether the league\'s contests use it in a championship year still open, as the Plan page counts them (`years`): the menu marks it. Indication only: nothing is locked.'),
+}).describe('One sport league of Create contest\'s side menu.');
+
+const CreateContestMenuSportDtoSchema = z.object({
+  sport: z.enum(Sport).describe('The sport.'),
+  name: z.string().describe('Its name, as the menu shows it ("Football").'),
+  urlSegment: z.string().describe('Its segment in the page\'s link (`?sport=football`).'),
+  isUsed: z.boolean().describe('Whether one of its leagues is used (CreateContestMenuLeagueDto.isUsed): the menu marks the sport too.'),
+  leagues: z.array(CreateContestMenuLeagueDtoSchema).min(1).describe('Its active sport leagues, in the platform\'s order.'),
+}).describe('One sport of Create contest\'s side menu, with its leagues.');
+
+export const CreateContestMenuResponseSchema = z.object({
+  yourLeagues: z.array(CreateContestMenuLeagueDtoSchema).describe('The "Your leagues" group above the full menu (#3960): the sport leagues the league\'s contests use in an open championship year, then its favorite sport leagues (#2709) not already there, each once, each group in the platform\'s order. Only active sport leagues. Empty with neither: the page shows no group.'),
+  sports: z.array(CreateContestMenuSportDtoSchema).describe('Every sport with an active sport league, in the platform\'s order, each with its active leagues: the full menu. Every office league sees every one (the plan\'s cap is createContest\'s refusal). A client shows them as given and sorts or filters nothing.'),
+  openingSportLeagueId: z.uuid().nullable().describe('The sport league the page opens on when its link names none: the first of `yourLeagues`. Null when the group is empty: the page opens on the first sport\'s first league.'),
+  years: z.array(YearSportLeagueUsageDtoSchema).describe('Each open championship year the league has a contest in, oldest first, with its sports leagues used, as LeaguePlanUsageResponse.years gives them (the same owner): the page\'s "Sports leagues in 2026: n of m" line, the cap from the league\'s plan entitlements.'),
+}).describe('Create contest\'s side menu for one office league (#3960): its own "Your leagues" group and used marks over the full sport and league menu, and its sports leagues used each open year.');
+export type CreateContestMenuResponse = z.infer<typeof CreateContestMenuResponseSchema>;
 
 const ContestStartDtoSchema = z.object({
   sportEventId: z.uuid().describe('The event the contest would cover from this start (setContestCoverage\'s sportEventIds).'),
@@ -574,6 +600,9 @@ registerSchema('ContestEventGroupDto', ContestEventGroupDtoSchema);
 registerSchema('ContestEventListResponse', ContestEventListResponseSchema);
 registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
 registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);
+registerSchema('CreateContestMenuLeagueDto', CreateContestMenuLeagueDtoSchema);
+registerSchema('CreateContestMenuSportDto', CreateContestMenuSportDtoSchema);
+registerSchema('CreateContestMenuResponse', CreateContestMenuResponseSchema);
 registerSchema('ContestStartDto', ContestStartDtoSchema);
 registerSchema('ContestStartListResponse', ContestStartListResponseSchema);
 registerSchema('EffectiveTierDto', EffectiveTierDtoSchema);

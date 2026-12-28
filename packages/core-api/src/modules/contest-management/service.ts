@@ -162,7 +162,6 @@ export interface OfferingsEvent extends OfferingEvent {
   weekName: EventWeekName | null;
   sport: Sport;
   startDate: Date;
-  championshipYear: number;
   /** Whether its play has begun (`hasSportEventStarted`): the header then says it is under way. */
   hasStarted: boolean;
 }
@@ -308,12 +307,6 @@ export interface ContestStart {
   startsAt: Date | null;
   /** Whether it is the start the contest has now. */
   isCurrent: boolean;
-}
-
-/** A championship year's sports leagues used, and which offered ones a new contest would put over the cap. */
-export interface SportLeaguesUsed {
-  sportLeagueIds: string[];
-  overCapSportLeagueIds: string[];
 }
 
 export interface ContestManagementServiceDeps {
@@ -587,22 +580,41 @@ export class ContestManagementService {
    * The offerings' event checks and games are read for this template's offerings on the slot alone
    * (#3960). The template, the offerings' reads, and the league's current contests.
    */
-  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null } & OfferingRunning> {
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; overPlanCap: boolean } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
-      return { offering: null, ...NOTHING_RUNNING };
+      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
     }
     const now = this.now();
-    const { offerings } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
+    const { offerings, events } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
-      return { offering: null, ...NOTHING_RUNNING };
+      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
     }
-    const running = offeringRunning(await this.contestRepo.findRunningShapesByLeague(input.leagueId, now), offering);
-    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length }, 'contest management offering at slot read');
-    return { offering, ...running };
+    const [running, overPlanCap] = await Promise.all([
+      this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
+      this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
+    ]);
+    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, overPlanCap }, 'contest management offering at slot read');
+    return { offering, overPlanCap, ...running };
+  }
+
+  /**
+   * Whether createContest would refuse a contest of the offering for the plan's sports leagues a
+   * year now (#947): the same cap (`yearLimits`), count (`findSportLeagueIdsByYear`, its event's
+   * championship year, as the offerings read already has it) and rule (`isOverSportLeagueCap`) the
+   * contest write refuses by under the league's lock. Reads nothing more without a cap.
+   * Use for: Start's answer for one offering. Don't use for: the sports leagues used each open year
+   * (`listOpenYearSportLeagues`).
+   */
+  private async overPlanCap(leagueId: string, sportLeagueId: string, championshipYear: number | null): Promise<boolean> {
+    if (championshipYear === null) return false;
+    const limits = await this.yearLimits(leagueId, sportLeagueId);
+    if (limits.sportLeaguesPerYear === null) return false;
+    const used = await this.contestRepo.findSportLeagueIdsByYear(leagueId, championshipYear);
+    return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, sportLeagueId);
   }
 
   /**
@@ -1374,28 +1386,14 @@ export class ContestManagementService {
 
 
   /**
-   * The sports leagues the league's contests use in one championship year (#947), for Create
-   * contest's counter, and which of the `offered` sports leagues a new contest that year would put
-   * over the plan's cap, so a page locks an offering on the API's answer.
-   */
-  async listSportLeaguesUsed(leagueId: string, championshipYear: number, offered: readonly string[] = []): Promise<SportLeaguesUsed> {
-    this.logger.debug({ leagueId, championshipYear, offeredCount: offered.length }, 'contest management list sports leagues used start');
-    const [sportLeagueIds, { caps }] = await Promise.all([
-      this.contestRepo.findSportLeagueIdsByYear(leagueId, championshipYear),
-      offered.length === 0 ? Promise.resolve({ caps: null }) : this.planEntitlements.forLeague(leagueId),
-    ]);
-    const cap = caps?.[PlanCap.SPORTS_LEAGUES_PER_YEAR] ?? null;
-    return {
-      sportLeagueIds,
-      overCapSportLeagueIds: [...new Set(offered)].filter((sportLeagueId) => isOverSportLeagueCap(sportLeagueIds, cap, sportLeagueId)),
-    };
-  }
-
-  /**
    * The sports leagues the league's contests use in each championship year not yet closed (#947,
    * #2021), oldest first: what the commissioner Plan page counts against the cap. A closed year is
    * left out of the Plan page until the championship-year decision (#2657), though Create still
-   * counts its sports leagues against the cap.
+   * counts its sports leagues against the cap. The one owner of "used under the plan".
+   *
+   * Use for: the Plan page's lines, and Create contest's menu marks and its "n of m" line
+   * (`CreateContestMenuReader`). Don't use for: whether one new contest fits the cap (`overPlanCap`,
+   * which counts its own year as createContest does).
    */
   async listOpenYearSportLeagues(leagueId: string): Promise<{ championshipYear: number; sportLeagueIds: string[] }[]> {
     const [byYear, closed] = await Promise.all([
