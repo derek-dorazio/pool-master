@@ -2690,6 +2690,16 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
       [firstSlot]: [41, 14], [secondSlot]: [null, 13], [otherSlot]: [51, 16], [otherSecondSlot]: [null, null],
     });
   });
+
+  it('ContestRepository.findWithCoverageById says a covered slot\'s games have settled once its settle saved a count of them, 0 included, and not while it is open or saved a tiebreaker alone (#4064)', async () => {
+    const { contest, firstSlot, secondSlot } = await twoWeeks('Settled weeks');
+    const settled = async () => new Map(expectDefined(await repos().contests.findWithCoverageById(contest.id)).coveredSlots.map((slot) => [slot.contestSeasonSlotId, slot.gamesSettled]));
+
+    expect(await settled()).toEqual(new Map([[firstSlot, false], [secondSlot, false]]));
+    await repos().slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: firstSlot, tiebreakerActual: null, countedGameCount: 0 }, { contestSeasonSlotId: secondSlot, tiebreakerActual: 280, countedGameCount: null }]);
+
+    expect(await settled()).toEqual(new Map([[firstSlot, true], [secondSlot, false]]));
+  });
 });
 
 describe('EventLifecycleService — starting an event\'s contests on the ports (#247)', () => {

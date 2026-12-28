@@ -1152,7 +1152,6 @@ export class InMemoryContestWorld {
           return settled === undefined || settled.countedGameCount === null ? [] : [{ contestId: contest.id, contestSeasonSlotId, tiebreakerActual: settled.tiebreakerActual, countedGameCount: settled.countedGameCount }];
         }))
         .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId)),
-      isGameSlotSettled: async (contestSeasonSlotId) => (this.settledSlots.get(contestSeasonSlotId)?.countedGameCount ?? null) !== null,
       findSettledSurvivorWeeks: async (contestEntryIds) => [...this.slotStandings.entries()].filter(([, row]) => contestEntryIds.includes(row.contestEntryId))
         .sort(([, left], [, right]) => compareIds(left.contestEntryId, right.contestEntryId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId))
         .flatMap(([key, { contestEntryId, contestSeasonSlotId }]) => {
@@ -1161,8 +1160,10 @@ export class InMemoryContestWorld {
         }),
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
-      saveSettledSlots: async (_contestId, slots) => {
+      saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
+        const contest = this.contests.get(contestId);
+        if (contest !== undefined) this.contests.set(contestId, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, gamesSettled: (this.settledSlots.get(slot.contestSeasonSlotId)?.countedGameCount ?? null) !== null })) });
       },
       upsertMany: async (contestId, contestSeasonSlotIds, writes) => {
         const slots = new Set(contestSeasonSlotIds);

@@ -82,7 +82,6 @@ import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
 import type {
   ContestConfigurationRepository,
-  ContestEntrySlotStandingRepository,
   ContestEntryRoundMatchPredictionChange,
   BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
@@ -145,8 +144,8 @@ export interface PredictionServiceDeps {
   eventGames: Pick<EventGamesReads, 'slotShapes' | 'slotSchedules' | 'gameSchedules' | 'gamesOutOfSlot'>;
   /** The scores of a week still being played, for a pool against the spread only. */
   gameResults: Pick<GameResultsReads, 'slotResults'>;
-  /** What a survivor contest's settled weeks saved (#4052), and whether the sheet's own week has settled (#4064). */
-  slotStandings: SurvivorRecordsReadDeps['slotStandings'] & Pick<ContestEntrySlotStandingRepository, 'isGameSlotSettled'>;
+  /** What a survivor contest's settled weeks saved (#4052). */
+  slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
@@ -1105,15 +1104,10 @@ export class PredictionService {
       throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
     }
     const { sportEventId } = scope;
-    // Asked before the picks are read, never beside them: a week that settles in between then still
-    // reads as being played, and no pick reads as settled without what its settlement saved.
-    const [entry, settled] = await Promise.all([
-      this.deps.entries.findByIdWithSquad(entryId),
-      this.deps.slotStandings.isGameSlotSettled(contestSeasonSlotId),
-    ]);
+    const entry = await this.deps.entries.findByIdWithSquad(entryId);
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
-    const entrySeasonSlotId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.seasonSlotId;
-    if (entrySeasonSlotId === undefined) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
+    const entrySlot = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
+    if (entrySlot === undefined) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
 
     const [sportEvents, configuration, matches, predictions, memberships, field, fedPlaces] = await Promise.all([
       this.deps.sportEvents.findByIds([sportEventId]),
@@ -1150,8 +1144,10 @@ export class PredictionService {
       ...setup,
       contest,
       entrySlotId: contestSeasonSlotId,
-      entrySeasonSlotId,
-      settled,
+      entrySeasonSlotId: entrySlot.seasonSlotId,
+      // Read with the contest, before the picks: a week that settles in between still reads as being
+      // played, and no pick reads as settled without what its settlement saved.
+      settled: entrySlot.gamesSettled,
       configuration,
       entry,
       weekMatchIds,

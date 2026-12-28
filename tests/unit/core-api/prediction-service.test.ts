@@ -961,7 +961,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
         contestId: contest.id, sportEventRoundMatchIds: [games.thursday.id, games.sunday.id, games.monday.id],
         picks: picks.flatMap((row) => { const settled = saved.get(row.sportEventRoundMatchId); return settled ? [{ predictionId: row.id, settled: { ...settled, sportEventParticipantId: expectDefined(row.sportEventParticipantId) } }] : []; }),
       });
-      world.settledSlots.set(entrySlotId, { tiebreakerActual: null, countedGameCount: 3 });
+      await world.slotStandingRepo().saveSettledSlots(contest.id, [{ contestSeasonSlotId: entrySlotId, tiebreakerActual: null, countedGameCount: 3 }]);
       return context;
     }
 

@@ -153,6 +153,7 @@ const CONTEST_WITH_COVERAGE_SELECT = {
     select: {
       id: true,
       sportLeagueSeasonCompetitionSlotId: true,
+      countedGameCount: true,
       seasonSlot: { select: COVERED_SEASON_SLOT_SELECT },
     },
     orderBy: COVERED_SLOT_ORDER,
@@ -955,13 +956,16 @@ function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereIn
 }
 
 type ContestWithCoverageRow = Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_COVERAGE_SELECT }>;
-type CoveredSeasonSlotRow = ContestWithCoverageRow['seasonSlots'][number]['seasonSlot'];
+type CoveredSlotRow = ContestWithCoverageRow['seasonSlots'][number];
 
-function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: CoveredSeasonSlotRow, playOrder: number): ContestCoveredSlot {
+function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): ContestCoveredSlot {
+  const slot = covered.seasonSlot;
   return {
     playOrder,
-    contestSeasonSlotId,
-    seasonSlotId,
+    contestSeasonSlotId: covered.id,
+    seasonSlotId: covered.sportLeagueSeasonCompetitionSlotId,
+    // Settlement saves a count of games on each slot it settles whose games score picks.
+    gamesSettled: covered.countedGameCount !== null,
     slotDefinitionId: slot.sportLeagueCompetitionSlotId,
     key: slot.definition.key,
     // A test slot is told apart from its definition's other test slots by its label, beside the
@@ -1006,7 +1010,7 @@ function toContestWithCoverage(row: ContestWithCoverageRow): ContestWithCoverage
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
     coveredSeasonSlotIds: seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
     // `seasonSlots` are in play order (`inPlayOrder`): each slot's place there is its play order.
-    coveredSlots: seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }, playOrder) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot, playOrder)),
+    coveredSlots: seasonSlots.map(toCoveredSlot),
   };
 }
 
