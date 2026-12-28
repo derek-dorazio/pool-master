@@ -364,37 +364,71 @@ const ContestTypeCatalogSetupDtoSchema = z.object({
   templateKey: z.string().describe('Its stable key: the same setup under two sport leagues shares it.'),
   name: z.string().describe('Its name, as How to Play and Contest types show it.'),
   description: z.string().describe('Its one-line description.'),
-}).describe('One contest setup as the contest types pages show it: no slots, rules or scoring.');
+  sportLeagueId: z.uuid().describe('Its sport league, which a Create contest link on it names, so it opens on that league.'),
+}).describe('One contest setup as How to Play and Contest types show it: no slots, rules or scoring.');
 
-const ContestTypeCatalogTileDtoSchema = z.object({
+const HowToPlayTileDtoSchema = z.object({
   contestType: z.enum(contestTypeValues).describe('The format the tile is.'),
-  featured: ContestTypeCatalogSetupDtoSchema.describe('The setup that leads it: the default when there is one, else the first in the catalog order.'),
-  variations: z.array(ContestTypeCatalogSetupDtoSchema).describe('The same league\'s other setups of the format, in the catalog order. Always empty on a sport\'s own tiles.'),
-}).describe('One contest type as a sport or a sport league offers it.');
+  featured: ContestTypeCatalogSetupDtoSchema.describe('The setup that shows the format: on a sport league, its default when there is one, else its first in the catalog order; on a sport, its first league\'s.'),
+}).describe('One contest type as How to Play shows it, a sport\'s or a sport league\'s: no other setups of it.');
 
-const ContestTypeCatalogLeagueDtoSchema = z.object({
-  sportLeagueId: z.uuid().describe('The sport league.'),
-  name: z.string().describe('Its name, as the pages call it.'),
+const HowToPlayLeagueDtoSchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league, which a Create contest link names.'),
+  name: z.string().describe('Its name, as the page calls it.'),
   urlSegment: z.string().describe('Its stored URL segment, the page link\'s `league` (`?sport=golf&league=pga`).'),
-  tiles: z.array(ContestTypeCatalogTileDtoSchema).min(1).describe('Its formats in its own order (each where its default sits), one tile each with its variations.'),
+  tiles: z.array(HowToPlayTileDtoSchema).min(1).describe('Its formats in its own order (each where its default sits).'),
 }).describe('A switched-on sport league with at least one active setup.');
 
-const ContestTypeCatalogSportDtoSchema = z.object({
+const HowToPlaySportDtoSchema = z.object({
   sport: z.enum(Sport).describe('The sport.'),
   name: z.string().describe('Its display name.'),
   urlSegment: z.string().describe('Its stored URL segment, the page link\'s `sport` (`?sport=golf`).'),
-  tiles: z.array(ContestTypeCatalogTileDtoSchema).min(1).describe('Its formats, each once, in its leagues\' order, each led by the first league\'s featured setup, with no variations: How to Play\'s tiles for the sport.'),
-  leagues: z.array(ContestTypeCatalogLeagueDtoSchema).min(1).describe('Its switched-on sport leagues with a setup, in the platform order.'),
+  tiles: z.array(HowToPlayTileDtoSchema).min(1).describe('Its formats, each once, in its leagues\' order, each shown by its first league\'s featured setup: the page\'s tiles for the sport.'),
+  leagues: z.array(HowToPlayLeagueDtoSchema).min(1).describe('Its switched-on sport leagues with a setup, in the platform order.'),
 }).describe('A sport with at least one switched-on sport league that has an active setup.');
 
-export const ContestTypeCatalogResponseSchema = z.object({
-  sports: z.array(ContestTypeCatalogSportDtoSchema).describe('In the sports\' display order. The pages show it as sent: they group, sort and filter nothing.'),
-}).describe('The contest types pages\' catalog (#3977): How to Play and a league\'s Contest types.');
-export type ContestTypeCatalogResponse = z.infer<typeof ContestTypeCatalogResponseSchema>;
+const HowToPlayCatalogResponseSchema = z.object({
+  sports: z.array(HowToPlaySportDtoSchema).describe('In the sports\' display order. The page shows it as sent: it groups, sorts and filters nothing.'),
+}).describe('How to Play\'s contest types (#3977): each sport\'s and each sport league\'s formats, one setup each.');
+export type HowToPlayCatalogResponse = z.infer<typeof HowToPlayCatalogResponseSchema>;
+
+const ContestTypesTileDtoSchema = z.object({
+  contestType: z.enum(contestTypeValues).describe('The format the tile is.'),
+  featured: ContestTypeCatalogSetupDtoSchema.describe('The setup that leads it: the default when there is one, else the first in the catalog order.'),
+  variations: z.array(ContestTypeCatalogSetupDtoSchema).describe('The sport league\'s other setups of the format, in the catalog order.'),
+}).describe('One contest type as a sport league offers it on Contest types, with every setup of it.');
+
+const ContestTypesLeagueDtoSchema = z.object({
+  sportLeagueId: z.uuid().describe('The sport league, which each tile\'s Create contest link names.'),
+  name: z.string().describe('Its name, as the page calls it.'),
+  urlSegment: z.string().describe('Its stored URL segment, the page link\'s `league` (`?sport=golf&league=pga`).'),
+  tiles: z.array(ContestTypesTileDtoSchema).min(1).describe('Its formats in its own order (each where its default sits), one tile each with its variations.'),
+}).describe('A switched-on sport league with at least one active setup.');
+
+const ContestTypesSportDtoSchema = z.object({
+  sport: z.enum(Sport).describe('The sport.'),
+  name: z.string().describe('Its display name.'),
+  urlSegment: z.string().describe('Its stored URL segment, the page link\'s `sport` (`?sport=golf`).'),
+  leagues: z.array(ContestTypesLeagueDtoSchema).min(1).describe('Its switched-on sport leagues with a setup, in the platform order.'),
+}).describe('A sport with at least one switched-on sport league that has an active setup.');
+
+const ContestTypesCatalogResponseSchema = z.object({
+  sports: z.array(ContestTypesSportDtoSchema).describe('In the sports\' display order. The page shows it as sent: it groups, sorts and filters nothing.'),
+}).describe('A league\'s Contest types page (#3977): each sport league\'s every active setup, by format.');
+export type ContestTypesCatalogResponse = z.infer<typeof ContestTypesCatalogResponseSchema>;
+
+const ContestConfigTemplateChoiceDtoSchema = ContestConfigTemplateDtoSchema.omit({ slots: true })
+  .describe('A contest template as Create contest\'s Set up uses it on one event (#3977): its rules and scoring, without the slots it covers, which the read already matched to the event.');
+export type ContestConfigTemplateChoiceDto = z.infer<typeof ContestConfigTemplateChoiceDtoSchema>;
+
+const ContestConfigTemplateChoiceListResponseSchema = z.object({
+  templates: z.array(ContestConfigTemplateChoiceDtoSchema).describe('In the catalog order: each format in the order the sport league lists it, led by its default. A client keeps this order.'),
+}).describe('Create contest\'s choices on one event: its sport league\'s active templates covering one of its slot definitions.');
+export type ContestConfigTemplateChoiceListResponse = z.infer<typeof ContestConfigTemplateChoiceListResponseSchema>;
 
 export const ContestConfigTemplateListResponseSchema = z.object({
   templates: z.array(ContestConfigTemplateDtoSchema).describe('In the catalog order: the platform\'s sport league order (by sport, then each league\'s place among its sport\'s, then name), then each league\'s defaults first, then by sort order, name and key. A league\'s formats come in the order of SportLeagueDto.contestTypes, each led by its default. A client keeps this order.'),
-}).describe('Contest templates whole, with their slots and rules: a sport league\'s for the root admin, or Create contest\'s choices for one event.');
+}).describe('A sport league\'s contest templates whole, active or not, with their slots and rules: the root admin League page.');
 export type ContestConfigTemplateListResponse = z.infer<
   typeof ContestConfigTemplateListResponseSchema
 >;
@@ -653,10 +687,16 @@ registerSchema('ContestManagementResponse', ContestManagementResponseSchema);
 registerSchema('ListContestConfigTemplatesQuery', ListContestConfigTemplatesQuerySchema);
 registerSchema('ListContestConfigTemplateChoicesQuery', ListContestConfigTemplateChoicesQuerySchema);
 registerSchema('ContestTypeCatalogSetupDto', ContestTypeCatalogSetupDtoSchema);
-registerSchema('ContestTypeCatalogTileDto', ContestTypeCatalogTileDtoSchema);
-registerSchema('ContestTypeCatalogLeagueDto', ContestTypeCatalogLeagueDtoSchema);
-registerSchema('ContestTypeCatalogSportDto', ContestTypeCatalogSportDtoSchema);
-registerSchema('ContestTypeCatalogResponse', ContestTypeCatalogResponseSchema);
+registerSchema('HowToPlayTileDto', HowToPlayTileDtoSchema);
+registerSchema('HowToPlayLeagueDto', HowToPlayLeagueDtoSchema);
+registerSchema('HowToPlaySportDto', HowToPlaySportDtoSchema);
+registerSchema('HowToPlayCatalogResponse', HowToPlayCatalogResponseSchema);
+registerSchema('ContestTypesTileDto', ContestTypesTileDtoSchema);
+registerSchema('ContestTypesLeagueDto', ContestTypesLeagueDtoSchema);
+registerSchema('ContestTypesSportDto', ContestTypesSportDtoSchema);
+registerSchema('ContestTypesCatalogResponse', ContestTypesCatalogResponseSchema);
+registerSchema('ContestConfigTemplateChoiceDto', ContestConfigTemplateChoiceDtoSchema);
+registerSchema('ContestConfigTemplateChoiceListResponse', ContestConfigTemplateChoiceListResponseSchema);
 registerSchema('ContestConfigTemplateListResponse', ContestConfigTemplateListResponseSchema);
 registerSchema('UpdateContestConfigTemplateRequest', UpdateContestConfigTemplateRequestSchema);
 registerSchema('ContestConfigTemplateResponse', ContestConfigTemplateResponseSchema);

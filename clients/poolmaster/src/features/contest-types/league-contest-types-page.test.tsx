@@ -8,19 +8,19 @@ import { bindApiMocks } from '@/test/msw-api';
 import { catalogLeague, catalogSetup, catalogSport, catalogTile } from '@/test/contest-catalog-fixture';
 import { LeagueContestTypesPage } from './league-contest-types-page';
 
-const { getLeagueByCodeMock, getContestTypeCatalogMock, mockLogger } = vi.hoisted(() => {
+const { getLeagueByCodeMock, getContestTypesCatalogMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
   return {
     getLeagueByCodeMock: vi.fn(),
-    getContestTypeCatalogMock: vi.fn(),
+    getContestTypesCatalogMock: vi.fn(),
     mockLogger: logger,
   };
 });
 
 bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
-  getContestTypeCatalog: getContestTypeCatalogMock,
+  getContestTypesCatalog: getContestTypesCatalogMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -53,7 +53,7 @@ function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true, sports =
       squadMembership: null,
     },
   });
-  getContestTypeCatalogMock.mockResolvedValue({ data: { sports } });
+  getContestTypesCatalogMock.mockResolvedValue({ data: { sports } });
 }
 
 function renderPage(path = '/league/BIGDAWGS/admin/contest-types') {
@@ -70,7 +70,7 @@ function renderPage(path = '/league/BIGDAWGS/admin/contest-types') {
 }
 
 afterEach(() => {
-  for (const mock of [getLeagueByCodeMock, getContestTypeCatalogMock]) {
+  for (const mock of [getLeagueByCodeMock, getContestTypesCatalogMock]) {
     mock.mockReset();
   }
 });
@@ -217,7 +217,7 @@ describe('League › Contest types', () => {
 
   it('says the contest types could not be loaded when the catalog fails, rather than showing an empty menu', async () => {
     primeMocks('MEMBER');
-    getContestTypeCatalogMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } });
+    getContestTypesCatalogMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } });
     renderPage();
 
     expect(await screen.findByText("We couldn't load the contest types.")).toBeInTheDocument();

@@ -31,7 +31,7 @@ import type { SelectionPickResult, SelectionView } from '../../../packages/core-
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { createSquaresHandlers } from '../../../packages/core-api/src/modules/selections/squares-handler';
 import { SquaresService, type SquaresBoard } from '../../../packages/core-api/src/modules/selections/squares-service';
-import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import { buildContest, buildContestConfigTemplateDto, buildLeague } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
@@ -163,8 +163,11 @@ describe('league event email settings handler', () => {
 describe('contest config template handlers', () => {
   const template = buildContestConfigTemplateDto({ id: 't1' });
 
-  const caches = () => ({ lists: new ReadCache<ContestConfigTemplateDto[]>(60_000), catalog: new ReadCache<ContestTypeCatalogSport[]>(60_000) });
+  const caches = () => ({ lists: new ReadCache<ContestConfigTemplateDto[]>(60_000), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(60_000), catalog: new ReadCache<ContestTypeCatalogSport[]>(60_000) });
   const catalogSport: ContestTypeCatalogSport = { sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', tiles: [], leagues: [] };
+  // Create contest's choices carry no slots.
+  const choice: ContestConfigTemplateChoiceDto & { slots?: unknown } = { ...template };
+  delete choice.slots;
 
   it('keeps the root admin\'s list by sport league, and reads the service once per sport league', async () => {
     const listSportLeagueTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
@@ -179,7 +182,7 @@ describe('contest config template handlers', () => {
   });
 
   it('answers two choices requests that differ only in the order of their slot definitions, or in a field the query does not name, from one kept read (#3244)', async () => {
-    const listChoices = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+    const listChoices = jest.fn((..._args: unknown[]) => Promise.resolve([choice]));
     const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listChoices }), caches(), () => new Date());
 
     await callHandler(handlers.listChoices, stubRequest({ query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a', 'def-b'] } }));
@@ -190,32 +193,37 @@ describe('contest config template handlers', () => {
     expect(listChoices).toHaveBeenCalledWith('sl-1', ['def-a', 'def-b']);
   });
 
-  it('answers the contest types catalog from one kept read for everyone', async () => {
+  it('answers How to Play and Contest types both from one kept grouping, read once for everyone', async () => {
     const contestTypeCatalog = jest.fn(() => Promise.resolve([catalogSport]));
     const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { contestTypeCatalog }), caches(), () => new Date());
 
-    const first = await callHandler(handlers.getCatalog, stubRequest({}));
-    await callHandler(handlers.getCatalog, stubRequest({}));
+    const howToPlay = await callHandler(handlers.getHowToPlayCatalog, stubRequest({}));
+    const contestTypes = await callHandler(handlers.getContestTypesCatalog, stubRequest({}));
+    await callHandler(handlers.getContestTypesCatalog, stubRequest({}));
 
-    expect(first.body).toEqual({ sports: [catalogSport] });
+    expect(howToPlay.body).toEqual({ sports: [{ sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', tiles: [], leagues: [] }] });
+    expect(contestTypes.body).toEqual({ sports: [{ sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', leagues: [] }] });
     expect(contestTypeCatalog).toHaveBeenCalledTimes(1);
   });
 
-  it('clears the kept lists and the kept catalog once an update lands, so the next reads go afresh', async () => {
+  it('clears the kept lists, choices and contest types grouping once an update lands, so the next reads go afresh', async () => {
     const listSportLeagueTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
+    const listChoices = jest.fn((..._args: unknown[]) => Promise.resolve([choice]));
     const contestTypeCatalog = jest.fn(() => Promise.resolve([catalogSport]));
     const updateTemplate = jest.fn((..._args: unknown[]) => Promise.resolve(template));
-    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listSportLeagueTemplates, contestTypeCatalog, updateTemplate }), caches(), () => new Date());
+    const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listSportLeagueTemplates, listChoices, contestTypeCatalog, updateTemplate }), caches(), () => new Date());
+    const choicesQuery = { query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a'] } };
     await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }));
-    await callHandler(handlers.getCatalog, stubRequest({}));
+    await callHandler(handlers.listChoices, stubRequest(choicesQuery));
+    await callHandler(handlers.getHowToPlayCatalog, stubRequest({}));
 
     const reply = await callHandler(handlers.updateTemplate, stubRequest({ params: { templateId: 't1' }, body: {} }));
     await callHandler(handlers.listTemplates, stubRequest({ query: { sportLeagueId: 'sl-1' } }));
-    await callHandler(handlers.getCatalog, stubRequest({}));
+    await callHandler(handlers.listChoices, stubRequest(choicesQuery));
+    await callHandler(handlers.getContestTypesCatalog, stubRequest({}));
 
     expect(reply.body).toEqual({ template });
-    expect(listSportLeagueTemplates).toHaveBeenCalledTimes(2);
-    expect(contestTypeCatalog).toHaveBeenCalledTimes(2);
+    expect([listSportLeagueTemplates.mock.calls.length, listChoices.mock.calls.length, contestTypeCatalog.mock.calls.length]).toEqual([2, 2, 2]);
   });
 
   it('passes an unexpected list failure on to the global error handler', async () => {

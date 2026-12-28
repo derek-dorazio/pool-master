@@ -530,7 +530,6 @@ describe('SDK Functional: Root Admin', () => {
     expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor']));
     // Squares are played on single postseason games, never on a regular-season week (#2019).
     expect(keys.filter((key) => key.startsWith('nfl-bracket') || key === 'nfl-squares')).toEqual([]);
-    expect(onWeek.data.templates.every((template) => template.slots.some((slot) => slot.id === week.id))).toBe(true);
 
     const bracket = await templateOf('nfl-bracket-doubling');
     expectFunctionalError(

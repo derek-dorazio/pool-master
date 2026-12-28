@@ -19,7 +19,7 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { useContestTypeCatalogQuery, type ContestCatalogLeague, type ContestCatalogSport, type ContestTypeTile } from './contest-catalog';
+import { useHowToPlayCatalogQuery, type HowToPlayCatalogLeague, type HowToPlayCatalogSport, type HowToPlayTile } from './contest-catalog';
 import { CreateContestAction } from './create-contest-action';
 import { EveryLeagueCard } from './every-league-card';
 import { FORMAT_GUIDES } from './format-guides';
@@ -53,7 +53,7 @@ function SportThumb({ sport, className }: { sport: Sport; className?: string }) 
 }
 
 /** The sports a tile is played on, as small icons on one line, "+N" for the rest. */
-function SportIcons({ sports, testId }: { sports: readonly Pick<ContestCatalogSport, 'sport' | 'name'>[]; testId: string }) {
+function SportIcons({ sports, testId }: { sports: readonly Pick<HowToPlayCatalogSport, 'sport' | 'name'>[]; testId: string }) {
   return (
     <OneLineRow
       className="px-1"
@@ -66,7 +66,7 @@ function SportIcons({ sports, testId }: { sports: readonly Pick<ContestCatalogSp
 }
 
 /** A sport's leagues on one short line: the first three by name, then how many more. */
-function leagueSummary(leagues: readonly ContestCatalogLeague[]) {
+function leagueSummary(leagues: readonly HowToPlayCatalogLeague[]) {
   const names = leagues.slice(0, 3).map((league) => league.name).join(' · ');
   return leagues.length > 3 ? `${names} + ${leagues.length - 3} more` : names;
 }
@@ -83,9 +83,9 @@ function StepList({ steps }: { steps: readonly string[] }) {
 }
 
 /** A sport as the page's switch offers it: its catalog, and its leagues. */
-type HowToPlaySport = FilterableSport & { catalog: ContestCatalogSport };
+type HowToPlaySport = FilterableSport & { catalog: HowToPlayCatalogSport };
 
-function toHowToPlaySport(catalog: ContestCatalogSport): HowToPlaySport {
+function toHowToPlaySport(catalog: HowToPlayCatalogSport): HowToPlaySport {
   return {
     sport: catalog.sport,
     urlSegment: catalog.urlSegment,
@@ -100,16 +100,16 @@ function toHowToPlaySport(catalog: ContestCatalogSport): HowToPlaySport {
  * How many ways to play the page shows: the formats among `tiles`. The heading's number, and the
  * column's beside each sport (#1716).
  */
-function wayCountOf(tiles: readonly ContestTypeTile[]) {
+function wayCountOf(tiles: readonly HowToPlayTile[]) {
   return FORMAT_ORDER.filter((contestType) => tiles.some((tile) => tile.contestType === contestType)).length;
 }
 
 interface FormatCardProps {
   contestType: ContestType;
   /** The sports that offer it; with a sport chosen, only that one. */
-  sports: ContestCatalogSport[];
+  sports: HowToPlayCatalogSport[];
   /** The formats of the chosen sport or sport leagues, or null with every sport shown. */
-  chosen: ContestTypeTile[] | null;
+  chosen: HowToPlayTile[] | null;
   isOpen: boolean;
   onToggle: () => void;
   /** The active leagues the viewer runs, for Create contest. */
@@ -181,7 +181,7 @@ export function HowToPlayPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'how-to-play-page' }), []);
   const { locale } = useDisplayPreferences();
   const auth = useAuth();
-  const catalogQuery = useContestTypeCatalogQuery();
+  const catalogQuery = useHowToPlayCatalogQuery();
   const catalog = useMemo(() => catalogQuery.data ?? [], [catalogQuery.data]);
   const sports = useMemo(() => catalog.map(toHowToPlaySport), [catalog]);
   const [searchParams] = useSearchParams();

@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestTypeCatalogResponse, EffectiveTierDto } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -13,6 +13,7 @@ import {
   isPickEmScoring,
   ScoringDefinition,
   type ContestConfigTemplate,
+  type TemplateChoice,
   type ContestRules,
   type ContestScoring,
 } from '@poolmaster/shared/domain';
@@ -74,11 +75,18 @@ export function mapContestConfigTemplateDto(
   template: ContestConfigTemplate,
   pollRankCount: number | null,
 ): ContestConfigTemplateDto {
+  return { ...mapContestTemplateChoiceDto(template, pollRankCount), slots: template.slots.map((slot) => ({ ...slot })) };
+}
+
+/** A template as Create contest's choices send it (#3977): everything a whole template has but its slots. */
+export function mapContestTemplateChoiceDto(
+  template: TemplateChoice,
+  pollRankCount: number | null,
+): ContestConfigTemplateChoiceDto {
   return {
     id: template.id,
     sportLeagueId: template.sportLeagueId,
     coverageMode: template.coverageMode,
-    slots: template.slots.map((slot) => ({ ...slot })),
     contestFormat: contestFormatForContestType(template.contestType),
     contestType: template.contestType,
     templateKey: template.templateKey,
@@ -156,15 +164,34 @@ export function toContestEventListResponse({ listings, comingSoonWithinWeeks, ne
   };
 }
 
-/** The contest types catalog (#3977) as the service grouped it: its own shape, sent as is. */
-export function toContestTypeCatalogResponse(sports: readonly ContestTypeCatalogSport[]): ContestTypeCatalogResponse {
-  const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured }, variations: tile.variations.map((setup) => ({ ...setup })) });
+/**
+ * How to Play's answer (#3977) from the service's one grouping: each sport's and sport league's
+ * formats with the setup that shows each, and no variations, which the page never shows.
+ */
+export function toHowToPlayCatalogResponse(sports: readonly ContestTypeCatalogSport[]): HowToPlayCatalogResponse {
+  const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured } });
   return {
     sports: sports.map((sport) => ({
       sport: sport.sport,
       name: sport.name,
       urlSegment: sport.urlSegment,
       tiles: sport.tiles.map(tileOf),
+      leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
+    })),
+  };
+}
+
+/**
+ * Contest types' answer (#3977) from the service's one grouping: each sport league's tiles with
+ * every setup, and no sport-level tiles, which the page never shows.
+ */
+export function toContestTypesCatalogResponse(sports: readonly ContestTypeCatalogSport[]): ContestTypesCatalogResponse {
+  const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured }, variations: tile.variations.map((setup) => ({ ...setup })) });
+  return {
+    sports: sports.map((sport) => ({
+      sport: sport.sport,
+      name: sport.name,
+      urlSegment: sport.urlSegment,
       leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
     })),
   };

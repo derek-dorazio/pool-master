@@ -33,7 +33,7 @@ export function CreateContestAction({ layout = 'inline', leagues, template, test
   if (!template || leagues.length === 0) {
     return null;
   }
-  const pathIn = (league: LeagueDto) => buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id);
+  const pathIn = (league: LeagueDto) => buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id, template.sportLeagueId);
   if (layout === 'compact') {
     const name = displayString('page.contestTypes.createContestNamed', { type: typeName });
     if (leagues.length === 1) {

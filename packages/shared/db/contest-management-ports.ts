@@ -2,6 +2,7 @@ import type {
   BackgroundJobRequest,
   ContestConfigTemplate,
   OfferedTemplate,
+  TemplateChoice,
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestEntryPick,
@@ -127,10 +128,12 @@ export interface ContestConfigTemplateRepository {
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
+   * Answers each without its slots (`TemplateChoice`), which Set up never reads.
    * Don't use for: a league's whole offering (`findActiveOfLeagues`), the contest types pages
-   * (`findCatalogEntries`), or one template (`findById`).
+   * (`findCatalogEntries`), the root admin's list with each setup's slots (`findOfLeague`), or one
+   * template (`findById`).
    */
-  findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplate[]>;
+  findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]>;
   /**
    * Updates the template in one transaction. `slotDefinitionIds` replaces the slots it covers;
    * `isDefault: true` first unsets the default of its sport league and contest type (#2010).

@@ -112,7 +112,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
 }
 
 describe('ContestConfigTemplateService.listChoices', () => {
-  it('lists Create contest\'s choices: the league\'s active templates covering any of the asked slot definitions, in sort order, each with its coverage and slots', async () => {
+  it('lists Create contest\'s choices: the league\'s active templates covering any of the asked slot definitions, in sort order, each with its coverage and rules and without its slots', async () => {
     const masters = slot({ id: 'masters' });
     const { service } = templateStore([
       template({ id: 'masters-special', slots: [masters], sortOrder: 2, name: 'Masters special' }),
@@ -125,7 +125,8 @@ describe('ContestConfigTemplateService.listChoices', () => {
     const listed = await service.listChoices('pga-league', ['masters']);
 
     expect(listed.map((row) => row.id)).toEqual(['every-tournament', 'masters-special']);
-    expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [{ id: 'open' }, { id: 'masters' }] });
+    expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT });
+    expect(listed.every((row) => !('slots' in row))).toBe(true);
     expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null, scoring: TEST_SCORING });
   });
 });
@@ -178,8 +179,8 @@ describe('ContestConfigTemplateService.contestTypeCatalog grouping (#3977)', () 
       .toEqual([[Sport.GOLF, ['pga-league', 'lpga-league']], [Sport.FOOTBALL, ['nfl-league']]]);
     expect(catalog[0].leagues[0].tiles).toEqual([{
       contestType: ContestType.TIERED,
-      featured: { id: 'pga-tiered', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf' },
-      variations: [{ id: 'pga-tiered-big', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf' }],
+      featured: { id: 'pga-tiered', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga-league' },
+      variations: [{ id: 'pga-tiered-big', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga-league' }],
     }]);
   });
 
@@ -195,10 +196,10 @@ describe('ContestConfigTemplateService.contestTypeCatalog grouping (#3977)', () 
       .toEqual([[ContestType.TIERED, 'pga-tiered', 0], [ContestType.SURVIVOR, 'lpga-survivor', 0]]);
   });
 
-  it('sends no setup\'s slots or rules: a tile setup carries only its id, key, name and description', async () => {
+  it('sends no setup\'s slots or rules: a tile setup carries only its id, key, name, description and sport league', async () => {
     const [sport] = await contestTypeCatalogOf([entry('pga-tiered', 'pga-league', ContestType.TIERED)]);
 
-    expect(Object.keys(sport.leagues[0].tiles[0].featured).sort()).toEqual(['description', 'id', 'name', 'templateKey']);
+    expect(Object.keys(sport.leagues[0].tiles[0].featured).sort()).toEqual(['description', 'id', 'name', 'sportLeagueId', 'templateKey']);
   });
 });
 

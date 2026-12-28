@@ -8,7 +8,8 @@ import {
   getSportLeague,
   withdrawContestEntry,
   listContestEntries,
-  getContestTypeCatalog,
+  getContestTypesCatalog,
+  getHowToPlayCatalog,
   listContestConfigTemplates,
   listMyContestEntries,
   listContests,
@@ -328,17 +329,30 @@ describe('SDK Functional: Contests and Entries', () => {
     });
   });
 
-  it('lets a signed-out visitor read the contest types catalog, each sport once with its switched-on leagues under it, each setup with its name and description and no rules, for the How to Play page', async () => {
-    const response = await getContestTypeCatalog({ throwOnError: false, client: getSdkClient() });
+  it('lets a signed-out visitor read the Contest types page\'s setups: each sport once with its switched-on leagues, each setup with its name, description and league and no rules', async () => {
+    const response = await getContestTypesCatalog({ throwOnError: false, client: getSdkClient() });
 
     expect(response.response?.status).toBe(200);
     const sports = expectDefined(response.data).sports;
     expect(new Set(sports.map((sport) => sport.sport)).size).toBe(sports.length);
     expect(sports.map((sport) => sport.sport)).toEqual(expect.arrayContaining([Sport.FOOTBALL, Sport.GOLF]));
     expect(sports.every((sport) => sport.leagues.length > 0 && sport.leagues.every((league) => league.tiles.length > 0))).toBe(true);
-    const setups = sports.flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured, ...tile.variations])));
-    expect(setups.every((setup) => setup.name.length > 0 && setup.description.length > 0)).toBe(true);
-    expect(setups.every((setup) => !('configuration' in setup) && !('slots' in setup))).toBe(true);
+    const setups = sports.flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured, ...tile.variations].map((setup) => ({ setup, league: league.sportLeagueId })))));
+    expect(setups.every(({ setup, league }) => setup.name.length > 0 && setup.description.length > 0 && setup.sportLeagueId === league)).toBe(true);
+    expect(setups.every(({ setup }) => !('configuration' in setup) && !('slots' in setup))).toBe(true);
+  });
+
+  it('lets a signed-out visitor read How to Play\'s contest types: the same sports and leagues as Contest types, one setup per format', async () => {
+    const [howToPlay, contestTypes] = await Promise.all([
+      getHowToPlayCatalog({ throwOnError: false, client: getSdkClient() }),
+      getContestTypesCatalog({ throwOnError: false, client: getSdkClient() }),
+    ]);
+
+    expect(howToPlay.response?.status).toBe(200);
+    const formatsOf = (sports: readonly { leagues: readonly { sportLeagueId: string; tiles: readonly { contestType: string; featured: { id: string } }[] }[] }[]) => sports
+      .flatMap((sport) => sport.leagues.map((league) => [league.sportLeagueId, league.tiles.map((tile) => [tile.contestType, tile.featured.id])]));
+    expect(formatsOf(expectDefined(howToPlay.data).sports)).toEqual(formatsOf(expectDefined(contestTypes.data).sports));
+    expect(expectDefined(howToPlay.data).sports.every((sport) => sport.tiles.length > 0)).toBe(true);
   });
 
   it('lets a signed-out visitor list the sport leagues, each named with its sport and carrying no second display name', async () => {

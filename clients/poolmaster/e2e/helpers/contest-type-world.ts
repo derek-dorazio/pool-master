@@ -4,7 +4,7 @@ import type {
   ContestConfigTemplateListResponse,
   ContestOfferingListResponse,
   ContestResponse,
-  ContestTypeCatalogResponse,
+  ContestTypesCatalogResponse,
   SportEventBracketResponse,
 } from '@poolmaster/contract/sdk';
 import { expectOk, type AuthHeaders } from './admin-api';
@@ -43,10 +43,10 @@ export async function bearerHeaders(api: APIRequestContext, identifier: string, 
 
 /**
  * Every setup the API serves, whole, the Clutch Card's only where a league offers it (#2030): the
- * contest types catalog names them (#3977), and each catalog league's own list gives them whole.
+ * Contest types page's answer names them (#3977), and each of its leagues' own list gives them whole.
  */
 export async function servedTemplates(admin: Call): Promise<ContestConfigTemplateDto[]> {
-  const { sports } = await admin<ContestTypeCatalogResponse>('get', '/api/v1/contest-config-templates/catalog');
+  const { sports } = await admin<ContestTypesCatalogResponse>('get', '/api/v1/contest-config-templates/contest-types');
   const leagues = sports.flatMap((sport) => sport.leagues);
   const served = new Set(leagues.flatMap((league) => league.tiles.flatMap((tile) => [tile.featured.id, ...tile.variations.map((setup) => setup.id)])));
   const lists = await Promise.all(leagues.map((league) => admin<ContestConfigTemplateListResponse>('get', `/api/v1/contest-config-templates/?sportLeagueId=${league.sportLeagueId}`)));

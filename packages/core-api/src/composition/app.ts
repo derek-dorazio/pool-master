@@ -62,7 +62,7 @@ import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { readPublicReadCacheTtlMs } from '../core/public-cache';
 import { ReadCache } from '../core/read-cache';
-import type { ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
@@ -1189,10 +1189,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
+  // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
+  // league save clears it, since it lists only switched-on leagues.
+  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,
-    contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), catalog: new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs) },
+    contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(publicReadTtlMs), catalog: contestTypesCatalogCache },
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, leaguePollSizes, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
@@ -1227,6 +1230,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     cdn,
     eventFieldCache,
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
+    contestTypesCatalogCache,
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
     sportLeaguePageService,

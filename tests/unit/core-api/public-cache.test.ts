@@ -135,8 +135,9 @@ describe('the public read list stays in step with the auth guard and CloudFront 
     // Each listed route answers 200 above with no session; a route the guard protects would be 401.
     expect([...PUBLIC_CACHED_READS].sort()).toEqual([
       '/api/v1/contest-config-templates',
-      '/api/v1/contest-config-templates/catalog',
       '/api/v1/contest-config-templates/choices',
+      '/api/v1/contest-config-templates/contest-types',
+      '/api/v1/contest-config-templates/how-to-play',
       '/api/v1/event-pages',
       '/api/v1/event-pages/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
       '/api/v1/event-pages/:sportUrlSegment/:urlSegment',

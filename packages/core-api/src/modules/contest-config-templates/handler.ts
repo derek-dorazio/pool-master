@@ -1,13 +1,15 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
+  ContestConfigTemplateChoiceDto,
   ContestConfigTemplateDto,
-  ContestTypeCatalogResponse,
+  ContestTypesCatalogResponse,
+  HowToPlayCatalogResponse,
   UpdateContestConfigTemplateRequest,
   ListContestConfigTemplateChoicesQuery,
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
-import { toContestTypeCatalogResponse } from '../../mappers/contest-management.mapper';
+import { toContestTypesCatalogResponse, toHowToPlayCatalogResponse } from '../../mappers/contest-management.mapper';
 import { sendError } from '../../core/error-handler';
 import type { ReadCache } from '../../core/read-cache';
 import {
@@ -23,7 +25,14 @@ import {
 
 /** The public reads this container answered lately (#1181), by what each asked; an update that lands clears them. */
 export interface ContestConfigTemplateReadCaches {
+  /** The root admin League page's lists, by sport league. */
   lists: ReadCache<ContestConfigTemplateDto[]>;
+  /** Create contest's choices, by event's league and slot definitions. */
+  choices: ReadCache<ContestConfigTemplateChoiceDto[]>;
+  /**
+   * The contest types pages' one grouping, both pages' answers built from it. A sport league save
+   * clears it too, since it lists only switched-on leagues (`sportLeaguesModule`).
+   */
   catalog: ReadCache<ContestTypeCatalogSport[]>;
 }
 
@@ -34,22 +43,33 @@ export function createContestConfigTemplateHandlers(
 ) {
   const lists = caches.lists;
   return {
-    getCatalog,
+    getHowToPlayCatalog,
+    getContestTypesCatalog,
     listChoices,
     listTemplates,
     updateTemplate,
   };
 
-  /** The contest types pages' catalog, one answer for everyone. */
-  async function getCatalog(): Promise<ContestTypeCatalogResponse> {
-    return toContestTypeCatalogResponse(await caches.catalog.get('catalog', now(), () => service.contestTypeCatalog()));
+  /** The contest types pages' one grouping, read once for both answers. */
+  function catalog() {
+    return caches.catalog.get('catalog', now(), () => service.contestTypeCatalog());
+  }
+
+  /** How to Play's answer, one for everyone. */
+  async function getHowToPlayCatalog(): Promise<HowToPlayCatalogResponse> {
+    return toHowToPlayCatalogResponse(await catalog());
+  }
+
+  /** A league's Contest types answer, one for everyone. */
+  async function getContestTypesCatalog(): Promise<ContestTypesCatalogResponse> {
+    return toContestTypesCatalogResponse(await catalog());
   }
 
   async function listChoices(request: FastifyRequest<{ Querystring: ListContestConfigTemplateChoicesQuery }>) {
     const { sportLeagueId, slotDefinitionIds } = request.query;
     // A cache key only, never read back: the definitions in one order, so any order asked hits it.
-    const key = JSON.stringify(['choices', sportLeagueId, [...slotDefinitionIds].sort()]);
-    return { templates: await lists.get(key, now(), () => service.listChoices(sportLeagueId, slotDefinitionIds)) };
+    const key = JSON.stringify([sportLeagueId, [...slotDefinitionIds].sort()]);
+    return { templates: await caches.choices.get(key, now(), () => service.listChoices(sportLeagueId, slotDefinitionIds)) };
   }
 
   async function listTemplates(request: FastifyRequest<{ Querystring: ListContestConfigTemplatesQuery }>) {
@@ -70,6 +90,7 @@ export function createContestConfigTemplateHandlers(
         request.body,
       );
       lists.clear();
+      caches.choices.clear();
       caches.catalog.clear();
       return { template };
     } catch (error) {

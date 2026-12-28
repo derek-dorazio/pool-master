@@ -1,14 +1,17 @@
 import type { ContestType, Sport } from '@poolmaster/contract';
-import type { ContestTypeCatalogResponse } from '@/lib/api';
+import type { ContestTypesCatalogResponse } from '@/lib/api';
 
-type CatalogSport = ContestTypeCatalogResponse['sports'][number];
+type CatalogSport = ContestTypesCatalogResponse['sports'][number];
 type CatalogLeague = CatalogSport['leagues'][number];
-type CatalogTile = CatalogSport['tiles'][number];
+type CatalogTile = CatalogLeague['tiles'][number];
 type CatalogSetup = CatalogTile['featured'];
 
-/** A setup as the catalog names it: `<key> name` and `<key> description.`, its id given or the key's. */
+/**
+ * A setup as Contest types names it: `<key> name` and `<key> description.`, its id given or the
+ * key's. Its sport league is the section's that `catalogLeague` puts it in.
+ */
 export function catalogSetup(templateKey: string, id = `tpl-${templateKey}`): CatalogSetup {
-  return { id, templateKey, name: `${templateKey} name`, description: `${templateKey} description.` };
+  return { id, templateKey, name: `${templateKey} name`, description: `${templateKey} description.`, sportLeagueId: '' };
 }
 
 /** One format's tile, led by `featured`, with the league's other setups of it. */
@@ -16,19 +19,21 @@ export function catalogTile(contestType: ContestType, featured: CatalogSetup, va
   return { contestType, featured, variations };
 }
 
-/** A sport league's section, its URL segment its name in lower case with dashes. */
+/**
+ * A sport league's section, its URL segment its name in lower case with dashes, and each of its
+ * setups named as its own, as the API sends them.
+ */
 export function catalogLeague(sportLeagueId: string, name: string, tiles: CatalogTile[]): CatalogLeague {
-  return { sportLeagueId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), tiles };
+  const own = (setup: CatalogSetup) => ({ ...setup, sportLeagueId });
+  return {
+    sportLeagueId,
+    name,
+    urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    tiles: tiles.map((tile) => ({ ...tile, featured: own(tile.featured), variations: tile.variations.map(own) })),
+  };
 }
 
-/**
- * A sport as the catalog sends it, its URL segment given; its own tiles are each format once, led
- * by the first league to offer it, as the API sends them. A test that needs other sport tiles
- * passes them.
- */
-export function catalogSport(sport: Sport, name: string, urlSegment: string, leagues: CatalogLeague[], tiles?: CatalogTile[]): CatalogSport {
-  const sportTiles = tiles ?? leagues.flatMap((league) => league.tiles)
-    .filter((tile, index, all) => all.findIndex((other) => other.contestType === tile.contestType) === index)
-    .map((tile) => ({ ...tile, variations: [] }));
-  return { sport, name, urlSegment, tiles: sportTiles, leagues };
+/** A sport as Contest types gets it, its URL segment given, with its sport league sections. */
+export function catalogSport(sport: Sport, name: string, urlSegment: string, leagues: CatalogLeague[]): CatalogSport {
+  return { sport, name, urlSegment, leagues };
 }

@@ -1317,7 +1317,7 @@ describe('ContestConfigTemplateRepository', () => {
     await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).edit(templateId, { active: false });
   }
 
-  it('findActiveCoveringSlotDefinitions returns Create contest\'s choices: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
+  it('findActiveCoveringSlotDefinitions returns Create contest\'s choices without their slots: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
@@ -1331,10 +1331,9 @@ describe('ContestConfigTemplateRepository', () => {
 
     const templates = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveCoveringSlotDefinitions(pga.id, [masters, lpgaMajor]);
 
-    expect(ours(templates).map((template) => [template.templateKey, template.slots.map((slot) => slot.id)])).toEqual([
-      [`${prefix}masters`, [masters]],
-      [`${prefix}both`, expect.arrayContaining([masters, open])],
-    ]);
+    expect(ours(templates).map((template) => template.templateKey)).toEqual([`${prefix}masters`, `${prefix}both`]);
+    // Set up reads no setup's slots, so the read answers none.
+    expect(ours(templates).every((template) => !('slots' in template))).toBe(true);
   });
 
   it('findActiveCoveringSlotDefinitions returns nothing for no slot definition, without reading', async () => {

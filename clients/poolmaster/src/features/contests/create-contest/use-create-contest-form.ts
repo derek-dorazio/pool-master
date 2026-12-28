@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { ContestFormat, ContestOpening, ContestType, sportVocabulary } from '@poolmaster/contract';
-import { getEventOptions, listContestConfigTemplateChoicesOptions, type ContestConfigTemplateDto, type ContestConfigTemplateListResponse, type ContestOfferingDto, type LeagueDto, type SportEventResponse } from '@/lib/api';
+import { getEventOptions, listContestConfigTemplateChoicesOptions, type ContestConfigTemplateChoiceDto, type ContestConfigTemplateChoiceListResponse, type ContestOfferingDto, type LeagueDto, type SportEventResponse } from '@/lib/api';
 import {
   EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
@@ -153,13 +153,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     // Create contest's choices are always active ones (#2984). An event with no slot is offered
     // none, so it reads nothing.
     ...readWhenKnown(listContestConfigTemplateChoicesOptions, league?.id && sportLeagueId && slotDefinitionIds?.length ? { query: { sportLeagueId, slotDefinitionIds } } : null),
-    select: (answer: ContestConfigTemplateListResponse) => answer.templates,
+    select: (answer: ContestConfigTemplateChoiceListResponse) => answer.templates,
     retry: false,
   });
   // The event's templates once known: none for an event with no slot, else the API's answer.
   const hasLeague = Boolean(league?.id);
   const hasSlots = (slotDefinitionIds?.length ?? 0) > 0;
-  const offeredTemplates = useMemo((): ContestConfigTemplateDto[] | undefined => {
+  const offeredTemplates = useMemo((): ContestConfigTemplateChoiceDto[] | undefined => {
     if (!hasLeague || selectedEvent === null) return undefined;
     return hasSlots ? templatesQuery.data : [];
   }, [hasLeague, hasSlots, selectedEvent, templatesQuery.data]);

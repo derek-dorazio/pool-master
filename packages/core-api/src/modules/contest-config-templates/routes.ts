@@ -39,20 +39,36 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
     return payload;
   });
 
-  fastify.get('/catalog', {
+  fastify.get('/how-to-play', {
     // #803, #3977 — platform-seeded product copy read by the public How to Play page, identical for every viewer.
     access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: ['Contest Config Templates'],
-      summary: 'Read the contest types catalog',
+      summary: 'Read How to Play\'s contest types',
       description:
-        'The contest types pages\' catalog (#3977): How to Play and a league\'s Contest types. Every sport with a switched-on sport league that has an active setup, in the sports\' display order; its formats as How to Play\'s tiles; then each such sport league in the platform order with its own tiles, one per format, led by its default, with its other setups of the format as variations. '
-        + 'Each setup is its id, key, name and description only: no slots, rules or scoring. A player-pick setup of a league that does not offer the Clutch Card is left out, as Create contest leaves it out (#2030). The pages show it as sent. Anyone may read it, signed in or not. '
-        + 'Don\'t use for: what a contest is made from (listContestConfigTemplateChoices on an event, then the setup whole), or the root admin\'s list of a sport league\'s setups (listContestConfigTemplates).',
-      operationId: 'getContestTypeCatalog',
-      response: { 200: schemaRef('ContestTypeCatalogResponse') },
+        'How to Play\'s contest types (#3977). Every sport with a switched-on sport league that has an active setup, in the sports\' display order, with its formats each shown by one setup; then each such sport league in the platform order with its formats, each shown by its default (else its first setup). '
+        + 'Each setup is its id, key, name and description only: no slots, rules or scoring, and no other setups of a format, which the page never shows. Built from the same grouping as getContestTypesCatalog, so the two pages agree. A player-pick setup of a league that does not offer the Clutch Card is left out, as Create contest leaves it out (#2030). The page shows it as sent. Anyone may read it, signed in or not. '
+        + 'Don\'t use for: a league\'s Contest types page, which lists every setup (getContestTypesCatalog); what a contest is made from (listContestConfigTemplateChoices on an event); or the root admin\'s list of a sport league\'s setups (listContestConfigTemplates).',
+      operationId: 'getHowToPlayCatalog',
+      response: { 200: schemaRef('HowToPlayCatalogResponse') },
     },
-    handler: handlers.getCatalog,
+    handler: handlers.getHowToPlayCatalog,
+  });
+
+  fastify.get('/contest-types', {
+    // #3977 — platform-seeded product copy read by a league's Contest types page, identical for every viewer.
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
+    schema: {
+      tags: ['Contest Config Templates'],
+      summary: 'Read the Contest types page\'s setups',
+      description:
+        'A league\'s Contest types page (#3977): every switched-on sport league that has an active setup, by sport in the sports\' display order, then the platform order, each with its formats in its own order, one tile each led by its default (else its first setup), with its other setups of the format as variations. '
+        + 'Each setup is its id, key, name and description only: no slots, rules or scoring. Built from the same grouping as getHowToPlayCatalog, so the two pages agree. A player-pick setup of a league that does not offer the Clutch Card is left out (#2030). The page shows it as sent. Anyone may read it, signed in or not. '
+        + 'Don\'t use for: How to Play, which shows one setup per format (getHowToPlayCatalog); what a contest is made from (listContestConfigTemplateChoices on an event); or the root admin\'s list of a sport league\'s setups (listContestConfigTemplates).',
+      operationId: 'getContestTypesCatalog',
+      response: { 200: schemaRef('ContestTypesCatalogResponse') },
+    },
+    handler: handlers.getContestTypesCatalog,
   });
 
   fastify.get('/choices', {
@@ -61,11 +77,11 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
       tags: ['Contest Config Templates'],
       summary: 'List Create contest\'s template choices on an event',
       description:
-        'Create contest\'s choices for one event: its sport league\'s active templates covering one of its slot definitions (#2010), whole, with their slots and rules, in the catalog order. Another league\'s template is never listed, whatever it covers. Anyone may read them, signed in or not. '
-        + 'Don\'t use for: the contest types pages (getContestTypeCatalog), or a sport league\'s templates active or not (listContestConfigTemplates).',
+        'Create contest\'s choices for one event: its sport league\'s active templates covering one of its slot definitions (#2010), with their rules and scoring, in the catalog order. No template\'s slots, which the read matched to the event and Set up never shows. Another league\'s template is never listed, whatever it covers. Anyone may read them, signed in or not. '
+        + 'Don\'t use for: the contest types pages (getHowToPlayCatalog, getContestTypesCatalog), or a sport league\'s templates active or not, with their slots (listContestConfigTemplates).',
       operationId: 'listContestConfigTemplateChoices',
       querystring: schemaRef('ListContestConfigTemplateChoicesQuery'),
-      response: { 200: schemaRef('ContestConfigTemplateListResponse'), 400: schemaRef('ErrorEnvelope') },
+      response: { 200: schemaRef('ContestConfigTemplateChoiceListResponse'), 400: schemaRef('ErrorEnvelope') },
     },
     handler: handlers.listChoices,
   });
@@ -77,7 +93,7 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
       summary: 'List a sport league\'s contest configuration templates',
       description:
         'One sport league\'s templates, active or not, whole, in the catalog order: the root admin League page. Anyone may read them, signed in or not: they are platform reference data. '
-        + 'Don\'t use for: the contest types pages (getContestTypeCatalog), or Create contest\'s choices on an event (listContestConfigTemplateChoices, active ones covering its slots).',
+        + 'Don\'t use for: the contest types pages (getHowToPlayCatalog, getContestTypesCatalog), or Create contest\'s choices on an event (listContestConfigTemplateChoices, active ones covering its slots).',
       operationId: 'listContestConfigTemplates',
       querystring: schemaRef('ListContestConfigTemplatesQuery'),
       response: {

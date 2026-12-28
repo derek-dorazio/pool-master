@@ -8,7 +8,7 @@ import {
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { Heading, PageHeader, QueryState, SectionCard, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { contestTypeCount, useContestTypeCatalogQuery, type ContestCatalogSetup } from './contest-catalog';
+import { contestTypeCount, useContestTypesCatalogQuery, type ContestCatalogSetup } from './contest-catalog';
 import { ContestTypeTileCard } from './contest-type-tile';
 import { EveryLeagueCard } from './every-league-card';
 import { SportChipRow } from './sport-chip-row';
@@ -38,7 +38,7 @@ export function LeagueContestTypesPage() {
   // Commissioner tools admits only commissioners and root admins, so every type links to Create;
   // whether the league takes a new contest is the API's (an inactive league refuses it, #2692).
 
-  const catalogQuery = useContestTypeCatalogQuery();
+  const catalogQuery = useContestTypesCatalogQuery();
   // The switch offers each sport's leagues (#1701), and counts the contest types the sport lists (#1716).
   const filterable = useMemo(() => (catalogQuery.data ?? []).map((sport) => ({
     ...sport,

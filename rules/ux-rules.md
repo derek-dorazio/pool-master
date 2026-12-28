@@ -555,8 +555,9 @@ administration area (root admin included), reusing the same shared components.
     full set of contest types all year, whatever events are open now, says so
     in one line ("This is the full set of contests available throughout the
     year."), and every tile links to Create contest on that setup; Create
-    contest says which events can take it. Both pages read one catalog
-    (`getContestTypeCatalog`) and show it as sent (#3977). Every template is one
+    contest says which events can take it. Each page has its own read
+    (`getHowToPlayCatalog`, `getContestTypesCatalog`), both built by one grouping
+    in the API, and shows it as sent (#3977). Every template is one
     sport league's (#1825), seeded by migration: a setup two leagues share, such
     as golf's on the PGA TOUR and the LPGA Tour, is a copy per league, and there
     is no create or copy-from in the UI. An open card

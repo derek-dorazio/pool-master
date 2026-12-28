@@ -30,10 +30,9 @@ const { authState, listContestConfigTemplatesMock, listEventPagesMock, listLeagu
 });
 
 /**
- * The contest types catalog as the API groups it (#3977), from the test's templates and sport
- * leagues: each active league's own templates in the order given, one tile per format led by its
- * first, the rest its variations; each sport's tiles each format once, led by its first league's.
- * A failed template answer fails the catalog.
+ * How to Play's answer as the API groups it (#3977), from the test's templates and sport leagues:
+ * each active league's formats in its templates' order, each shown by its first template; each
+ * sport's formats once, shown by its first league's. A failed template answer fails it.
  */
 async function servedCatalog(): Promise<ApiMockResult | undefined> {
   const templatesAnswer = await listContestConfigTemplatesMock();
@@ -45,21 +44,20 @@ async function servedCatalog(): Promise<ApiMockResult | undefined> {
       const own = templates.filter((each) => each.sportLeagueId === league.id);
       const types = [...new Set(own.map((each) => each.contestType))];
       const tiles = types.map((contestType) => {
-        const [featured, ...variations] = own.filter((each) => each.contestType === contestType).map(({ id, templateKey, name, description }) => ({ id, templateKey, name, description }));
-        return { contestType, featured, variations };
+        const [featured] = own.filter((each) => each.contestType === contestType).map(({ id, templateKey, name, description, sportLeagueId }) => ({ id, templateKey, name, description, sportLeagueId }));
+        return { contestType, featured };
       });
       return tiles.length ? [{ sportLeagueId: league.id, name: league.name, urlSegment: league.urlSegment, tiles }] : [];
     });
     const first = leagues.find((league) => league.sport === sport);
     const tiles = sportLeagues.flatMap((league) => league.tiles)
-      .filter((tile, index, all) => all.findIndex((other) => other.contestType === tile.contestType) === index)
-      .map((tile) => ({ ...tile, variations: [] }));
+      .filter((tile, index, all) => all.findIndex((other) => other.contestType === tile.contestType) === index);
     return sportLeagues.length && first ? [{ sport, name: first.sportName, urlSegment: first.sportUrlSegment, tiles, leagues: sportLeagues }] : [];
   });
   return { data: { sports } };
 }
 
-bindApiMocks({ getContestTypeCatalog: vi.fn(servedCatalog), listEventPages: listEventPagesMock, listLeagues: listLeaguesMock });
+bindApiMocks({ getHowToPlayCatalog: vi.fn(servedCatalog), listEventPages: listEventPagesMock, listLeagues: listLeaguesMock });
 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
 
@@ -390,24 +388,24 @@ describe('How to Play', () => {
   });
 
   describe('Create contest inside a way to play', () => {
-    it('opens Create contest in the one league a commissioner runs, on the chosen league\'s template', async () => {
+    it('opens Create contest in the one league a commissioner runs, on the chosen sport league\'s template, opened on that sport league', async () => {
       signInTo([buildLeague({ id: 'office', leagueCode: 'OFFICE', name: 'Office pool' })]);
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
       renderPage('/how-to-play?sport=football&league=ncaamf');
 
       fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
       expect(await screen.findByTestId('how-to-play-format-TIERED-create'))
-        .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-cfp-tiered');
+        .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-cfp-tiered&sportLeague=cfp');
     });
 
-    it('starts on the most popular sport\'s first league\'s template while every sport is shown', async () => {
+    it('starts on the most popular sport\'s first league\'s template and that league while every sport is shown', async () => {
       signInTo([buildLeague({ id: 'office', leagueCode: 'OFFICE', name: 'Office pool' })]);
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
       renderPage();
 
       fireEvent.click(await screen.findByTestId('how-to-play-format-TIERED-toggle'));
       expect(await screen.findByTestId('how-to-play-format-TIERED-create'))
-        .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered');
+        .toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
     });
 
     it('asks a commissioner of several active leagues which one, leaving out an inactive league', async () => {
@@ -422,8 +420,8 @@ describe('How to Play', () => {
       fireEvent.click(await screen.findByTestId('how-to-play-format-SQUARES-toggle'));
       const create = await screen.findByTestId('how-to-play-format-SQUARES-create');
       expect(create).toHaveTextContent('Create contest in');
-      expect(within(create).getByTestId('how-to-play-format-SQUARES-create-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-squares');
-      expect(within(create).getByTestId('how-to-play-format-SQUARES-create-FAMILY')).toHaveAttribute('href', '/league/FAMILY/admin/contests/new?template=id-nfl-squares');
+      expect(within(create).getByTestId('how-to-play-format-SQUARES-create-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-squares&sportLeague=nfl');
+      expect(within(create).getByTestId('how-to-play-format-SQUARES-create-FAMILY')).toHaveAttribute('href', '/league/FAMILY/admin/contests/new?template=id-nfl-squares&sportLeague=nfl');
       expect(within(create).queryByTestId('how-to-play-format-SQUARES-create-OLD')).not.toBeInTheDocument();
     });
 
@@ -550,7 +548,7 @@ describe('How to Play', () => {
 
       const create = await screen.findByRole('link', { name: 'Create a Squares contest' });
       expect(create).toHaveTextContent('+ Create');
-      expect(create).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-squares');
+      expect(create).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-squares&sportLeague=nfl');
       // A sibling of the tile's toggle, never inside it.
       expect(screen.getByTestId('how-to-play-format-SQUARES-toggle')).not.toContainElement(create);
       expect(screen.getByTestId('how-to-play-format-SQUARES-actions')).toContainElement(create);
@@ -571,8 +569,8 @@ describe('How to Play', () => {
       fireEvent.pointerDown(create, { button: 0, ctrlKey: false, pointerType: 'mouse' });
       const menu = await screen.findByTestId('how-to-play-format-TIERED-quick-create-menu');
       expect(menu).toHaveTextContent('Create contest in');
-      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered');
-      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-FAMILY')).toHaveAttribute('href', '/league/FAMILY/admin/contests/new?template=id-nfl-tiered');
+      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
+      expect(within(menu).getByTestId('how-to-play-format-TIERED-quick-create-FAMILY')).toHaveAttribute('href', '/league/FAMILY/admin/contests/new?template=id-nfl-tiered&sportLeague=nfl');
     });
 
     it('shows a member who runs no league no "+ Create"', async () => {
