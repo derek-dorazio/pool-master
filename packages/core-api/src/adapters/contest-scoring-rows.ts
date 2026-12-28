@@ -13,12 +13,17 @@ import {
 } from '@poolmaster/shared/domain';
 import type { RepositoryTransactionClient } from '../core/repository-client';
 
-/** What every scoring configuration read joins: its settings rows and tiebreaker. */
-export const SCORING_CONFIGURATION_INCLUDE = {
-  tiebreaker: { select: { kind: true, min: true, max: true } },
+/** The settings rows `mapScoring` reads, and no tiebreaker. */
+export const SCORING_SETTINGS_INCLUDE = {
   strokesToPar: { select: { unplayedRoundToPar: true } },
   finishPoints: { select: { didNotFinishPoints: true, places: { select: { place: true, points: true }, orderBy: { place: 'asc' } } } },
   gamePoints: { select: { pointsPerWin: true, roundMultiplier: true, upsetBonusPerSeed: true, nonKnockoutPointsPerWin: true, pickBasis: true } },
+} as const satisfies Prisma.ContestScoringConfigurationInclude;
+
+/** A scoring configuration's settings rows and its tiebreaker, for a read that needs both. */
+export const SCORING_CONFIGURATION_INCLUDE = {
+  tiebreaker: { select: { kind: true, min: true, max: true } },
+  ...SCORING_SETTINGS_INCLUDE,
 } as const satisfies Prisma.ContestScoringConfigurationInclude;
 
 /** A scoring configuration row read with `SCORING_CONFIGURATION_INCLUDE`. */
@@ -40,7 +45,7 @@ export function mapTiebreaker(row: Pick<ScoringConfigurationRow, 'tiebreaker'>):
  * The configuration's scoring. A participant definition always has its settings row (every write
  * makes it); one without it is a data defect and fails loudly here, never read as a guess.
  */
-export function mapScoring(row: ScoringConfigurationRow): ContestScoring {
+export function mapScoring(row: Omit<ScoringConfigurationRow, 'tiebreaker'>): ContestScoring {
   const missing = (): never => {
     throw new Error(`Scoring configuration ${row.id} scores by ${row.scoringDefinition} but has no settings row`);
   };

@@ -264,7 +264,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
     }),
     configurations: fakeContestConfigurationRepo({
-      findByContest: jest.fn(async (contestId: string) => ({ id: 'configuration-1', contestId, templateId: FROM_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD), ...options.configured, maxEntriesPerSquad: 1, scoring: CLUTCH_SCORING, tiebreaker: null, coverageMode: TemplateCoverageMode.FROM_SLOT, createdAt: NOW, updatedAt: NOW })),
+      findForEditByContest: jest.fn(async (contestId: string) => ({ id: 'configuration-1', contestId, templateId: FROM_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD), ...options.configured, maxEntriesPerSquad: 1, scoring: CLUTCH_SCORING, tiebreaker: null, coverageMode: TemplateCoverageMode.FROM_SLOT, createdAt: NOW, updatedAt: NOW })),
     }),
     // No tiers placed and every pool valued, unless a case prices the starts.
     tiers: stubInstance(SportEventTierService, {
@@ -428,7 +428,7 @@ describe('ContestManagementService.listContestStarts', () => {
 
   it('fails the read for a contest with no configuration, which every contest is created with', async () => {
     const { deps, service: management } = service([], [FROM_ROUND_CARD], { found: moving() });
-    jest.mocked(deps.configurations.findByContest).mockResolvedValue(null);
+    jest.mocked(deps.configurations.findForEditByContest).mockResolvedValue(null);
 
     await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toThrow('Contest contest-moving has no configuration');
   });

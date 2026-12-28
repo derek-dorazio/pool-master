@@ -77,7 +77,7 @@ const AUTOMATIC_DRAW = Symbol('automatic squares draw');
 
 export interface SquaresServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
-  configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -349,8 +349,8 @@ export class SquaresService {
     const isCommissioner = await this.isCommissioner(contest, actor);
     if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
     const sportEventId = contest.sportEventIds.at(0);
-    const [configuration, sportEvent, matched, entries, squares, draw] = await Promise.all([
-      this.deps.configurations.findByContest(contestId),
+    const [rules, sportEvent, matched, entries, squares, draw] = await Promise.all([
+      this.deps.configurations.findRulesByContest(contestId),
       sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findById(sportEventId),
       // The grid's one Game and its match's shape, not its event's every match (#1201, #2019).
       contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.gameResults.gameResult(contest.squaresGame.sportEventRoundMatchGameId),
@@ -360,7 +360,6 @@ export class SquaresService {
     ]);
     if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
     const played = matched?.match.sportEventId === sportEvent.id ? matched : null;
-    const rules = configuration?.rules;
     const periods = played?.match.slot.periods ?? null;
     if (!played || rules?.contestType !== ContestType.SQUARES || periods === null) {
       this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: played !== null, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');

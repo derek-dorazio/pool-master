@@ -180,14 +180,16 @@ export function rankContestEvent(input: {
 }
 
 /**
- * The contest's counting and scoring configuration, or null when it has none. Its scoring is read
- * with the configuration, typed by its definition (#2018).
+ * A roster contest's counting and scoring configuration, or null when it has none, for its board
+ * and its settlement. Its scoring is read with the configuration, typed by its definition (#2018).
+ * Don't use for: a bracket's or a pick'em's scoring (`loadBracketStandings`, `loadPickEmScoring`),
+ * or the format of a settled contest's totals (`readFinalStandings`).
  */
 export async function loadContestScoringConfiguration(
   deps: Pick<ContestLeaderboardReadDeps, 'configurations'>,
   contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds'>,
 ): Promise<ContestScoringConfigurationRow | null> {
-  const configuration = await deps.configurations.findByContest(contest.id);
+  const configuration = await deps.configurations.findRosterScoringByContest(contest.id);
   if (!configuration) {
     return null;
   }

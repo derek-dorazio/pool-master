@@ -15,6 +15,7 @@ export type {
   ContestConfigTemplateEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
+  ContestEntryLimit,
   ContestEntryEventPick,
   ContestEntryPickInEvent,
   ContestEntrySeasonTeamEventPick,

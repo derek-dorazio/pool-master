@@ -371,15 +371,19 @@ describe('a contest\'s coverage once made (#2971)', () => {
 });
 
 describe('the reads a whole-Season contest adds (#2971)', () => {
-  it('ContestConfigurationRepository.findByContest reads the coverage mode of the template the contest was made from with its configuration, and no configuration for a contest with none', async () => {
+  it('ContestConfigurationRepository.findRosterRulesByContest, findPickSetupByContest and findRosterScoringByContest read the coverage mode of the template the contest was made from, and nothing for a contest with none', async () => {
     const fixture = await seedSeasonContest();
     const bare = await seedSeasonContest();
     const configurations = integrationAdapters().contestConfigurations;
     const configuration = await withFixtureConfiguration(getPrisma(), { id: fixture.contestId, contestType: ContestType.RANDOM_DRAW });
     const template = await getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: configuration.templateId }, select: { coverageMode: true } });
 
-    await expect(configurations.findByContest(fixture.contestId)).resolves.toMatchObject({ coverageMode: template.coverageMode });
-    await expect(configurations.findByContest(bare.contestId)).resolves.toBeNull();
+    await expect(configurations.findRosterRulesByContest(fixture.contestId)).resolves.toMatchObject({ coverageMode: template.coverageMode });
+    await expect(configurations.findPickSetupByContest(fixture.contestId)).resolves.toMatchObject({ coverageMode: template.coverageMode });
+    await expect(configurations.findRosterScoringByContest(fixture.contestId)).resolves.toMatchObject({ coverageMode: template.coverageMode });
+    await expect(configurations.findRosterRulesByContest(bare.contestId)).resolves.toBeNull();
+    await expect(configurations.findPickSetupByContest(bare.contestId)).resolves.toBeNull();
+    await expect(configurations.findRosterScoringByContest(bare.contestId)).resolves.toBeNull();
   });
 
   it('BracketSeatRepository.findSeasonTeamIds lists the Season\'s teams by id, and none of another Season\'s', async () => {

@@ -324,7 +324,7 @@ function setup(options: SetupOptions = {}) {
       )),
     }),
     configurations: fakeContestConfigurationRepo({
-      findByContest: jest.fn().mockResolvedValue(
+      findForEditByContest: jest.fn().mockResolvedValue(
         options.configuration === null ? null : configuration({ ...(options.coverageMode !== undefined && { coverageMode: options.coverageMode }), ...options.configuration }),
       ),
     }),

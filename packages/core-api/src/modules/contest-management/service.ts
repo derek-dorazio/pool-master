@@ -644,11 +644,7 @@ export class ContestManagementService {
       this.logger.debug({ contestId, status: contest.status, contestType: contest.contestType }, 'contest management list starts: coverage cannot change');
       return [];
     }
-    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
-    if (!configuration) {
-      this.logger.error({ contestId }, 'contest management found a contest with no configuration');
-      throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
-    }
+    const configuration = await this.configurationOf(contestId);
     const template = await this.templateOf(contestId, configuration);
     const now = this.now();
     const [running, coverable] = await Promise.all([
@@ -879,11 +875,11 @@ export class ContestManagementService {
   }
 
   /**
-   * The contest's configuration. A contest is created with its configuration in one transaction
+   * The contest's whole configuration, for the edit page, an edit, opening or a coverage change. A contest is created with its configuration in one transaction
    * (#2626), so a contest without one is a broken invariant, answered as an internal error.
    */
   private async configurationOf(contestId: string): Promise<ContestConfiguration> {
-    const configuration = await this.contestConfigurationRepo.findByContest(contestId);
+    const configuration = await this.contestConfigurationRepo.findForEditByContest(contestId);
     if (!configuration) {
       this.logger.error({ contestId }, 'contest management found a contest with no configuration');
       throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);

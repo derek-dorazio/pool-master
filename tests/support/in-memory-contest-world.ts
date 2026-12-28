@@ -79,6 +79,7 @@ import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/cor
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
 import {
+  configurationPartsOf,
   fakeLeagueRepo,
   fakeSportEventRepo,
   fakeUserRepo,
@@ -662,13 +663,11 @@ export class InMemoryContestWorld {
   }
 
   configurationRepo(): ContestConfigurationRepository {
+    const findForEditByContest = async (contestId: string) =>
+      [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null;
     return {
-      findByContest: async (contestId) =>
-        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
-      findByContests: async (contestIds) =>
-        [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
-      findForEditByContest: async (contestId) =>
-        [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
+      ...configurationPartsOf(findForEditByContest),
+      findForEditByContest,
       editSettings: async (id, { contestName, ...edit }) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);
