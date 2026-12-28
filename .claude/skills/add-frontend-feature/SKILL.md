@@ -21,6 +21,12 @@ If the feature needs a contract change that does not exist yet, **the exported S
 land first.** Building against an intended-but-unexported contract means rewriting when it
 arrives, and it hides whether the contract is actually right.
 
+## Picking the call
+
+Read the operation's comment in the generated SDK before using it. `Purpose:` must be your need,
+`Don't use for:` must not be, and `Detail:` names the call for one row. A list row that lacks
+something the design shows is raised with the plan, not filled in by a second call per row.
+
 ## Before you build any UI
 
 Search for a component with the same shape before writing a card, row, table or section:
@@ -41,6 +47,9 @@ several are scanner-enforced, so a miss fails CI rather than review.
   write names stale reads with `readsOf` (`rules/react-ui-rules.md` §4 *Generated Query Options*). Every mutation
   explicitly invalidates, updates cache, or navigates away. "The next render will refetch"
   is not one of those three.
+- **One list read, detail on open** — a list page calls its list read once. A row's detail is
+  read when the row is opened, for that one id, never for every row
+  (`rules/react-ui-rules.md` §4 *A list page reads its list once*).
 - **Component reuse** — repeated markup and helpers get extracted or routed to shared UI
   primitives. No bare `<button>`/`<input>`/`<textarea>` where a shared primitive exists.
 - **Theme discipline** — semantic theme tokens and CSS variables. No inline theme styles,

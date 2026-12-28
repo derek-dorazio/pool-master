@@ -280,7 +280,7 @@ Form rules (#1598), for every member and signed-out form:
 - If commissioner-visible inactive leagues need special treatment in the
   compact selector, start with subtle row styling rather than another status
   icon.
-- Richer per-league status (active/inactive indicator, counts) belongs on
+- Richer per-league status (an active/inactive indicator) belongs on
   **League Home** (`/league/:leagueCode`), the league's landing page; the
   league's settings and lifecycle actions belong in Commissioner tools. See §12
   and `requirements/product-requirements/navigation-and-entry-points.md`.
@@ -366,7 +366,8 @@ administration area (root admin included), reusing the same shared components.
    need: they join by invite link) is not shown. Every page opens with the same
    `PageHeader`: an optional breadcrumb line, the title straight on the page with no card, an optional icon, one short fact line, and at most
    two small actions or the page's search at the right. Its status slot holds one
-   compact chip (a contest's Live or Final, "12 entries", "3 members") at the far
+   compact chip (a contest's Live or Final; a count only on the page that lists
+   those rows, §15 item 8) at the far
    right of the header's first line, beside the breadcrumb or at the end of the
    title row, and stays on that line on a phone, so it adds no height. No sentence says what
    the page is; a helper line stays only when it states a rule the reader needs.
@@ -892,8 +893,12 @@ extra text answers:
 7. **Detail a viewer opens is loaded when it is opened.** A list, board or grid row shows a
    summary from the list's own answer. What a `DetailsPeek` or an `ExpandableRow` adds about
    one thing (one game's score, one entry's picks) is read by that thing's id when it opens,
-   never sent ahead for every row (`architecture-rules.md` §2 *Contract-First API
-   Architecture*).
+   never sent ahead for every row (`architecture-rules.md` §2 *A list answers summaries; an id
+   answers the detail*).
+8. **A count shows where its list shows.** "14 entries" is printed above the entries, by the grid
+   or the list's heading, and not on a card, row or menu that leads there
+   (`architecture-rules.md` §5 *Every data call says what it is for*, **A list's count belongs to
+   the page that lists it**).
 
 The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 `InfoPopover` or sets a `title=` attribute on a DOM element.
