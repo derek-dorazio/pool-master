@@ -27,7 +27,6 @@ import { buildAdapters } from './composition/adapters';
 import { buildOwners } from './composition/owners';
 
 import { ProviderRegistry } from './modules/ingestion/core';
-import { createEventFieldCache } from './modules/events/event-field-cache';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { registerProviderAdapters, requireEnabledProvidersBuilt, requireNoTestDataProvider, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
 import {
@@ -62,8 +61,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
   const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())));
-  // The event fields this task read lately (#1163): one cache for every field reader and writer, and the routes that forget them.
-  const eventFieldCache = createEventFieldCache();
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once and handed out as its port (#3004).
@@ -100,7 +97,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
     cdn: createCdnInvalidator(process.env, app.log, systemClock),
     emailEvents: { verifier: new SnsMessageVerifier({ now: systemClock }), topicArn: readSesEventsTopicArn(), confirmSubscription: visitSubscribeUrl },
-    eventFieldCache,
     leagueMembershipCache,
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes

@@ -124,7 +124,7 @@ import {
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
-import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
+import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, settledWeekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames } from './pick-em-standings';
 import { narrowedEntries } from './leaderboard-narrowing';
 import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
@@ -255,8 +255,8 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964), and the boards' games with no score (#4052). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'batchedForLeaderboards'>;
+  /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -641,21 +641,21 @@ export class ContestService {
 
   /**
    * Each live contest's progress (#1782, #2515), by contest id, for a list: over each contest's
-   * covered slots, with one read of games for the one-slot prediction contests among them,
+   * covered slots, with one count of games for the one-slot prediction contests among them,
    * however many there are.
    */
   async findLiveProgress(contests: readonly ContestWithCoverage[]): Promise<Map<string, ContestProgress>> {
-    const gameEventIds = [...new Set(contests.flatMap((contest) => slotCountedByGames(contest)?.sportEventId ?? []))];
-    const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(gameEventIds);
-    const gamesByEvent = new Map<string, SportEventRoundMatchResults[]>();
-    for (const game of games) {
-      const ofEvent = gamesByEvent.get(game.sportEventId);
-      if (ofEvent) ofEvent.push(game);
-      else gamesByEvent.set(game.sportEventId, [game]);
-    }
+    const played = contests.flatMap((contest) => {
+      const slot = slotCountedByGames(contest);
+      return slot === null || slot.sportEventId === null ? [] : [{ seasonSlotId: slot.seasonSlotId, sportEventId: slot.sportEventId }];
+    });
+    const counts = played.length === 0 ? [] : await this.deps.eventGames.slotGamesPlayed(
+      [...new Set(played.map((slot) => slot.sportEventId))],
+      [...new Set(played.map((slot) => slot.seasonSlotId))],
+    );
     return new Map(contests.flatMap((contest) => {
-      const sportEventId = slotCountedByGames(contest)?.sportEventId;
-      const progress = describeContestProgress(contest, sportEventId ? gamesByEvent.get(sportEventId) ?? [] : []);
+      const slot = slotCountedByGames(contest);
+      const progress = describeContestProgress(contest, slot === null ? null : counts.find((count) => count.seasonSlotId === slot.seasonSlotId && count.sportEventId === slot.sportEventId) ?? null);
       return progress ? [[contest.id, progress] as const] : [];
     }));
   }
@@ -1415,7 +1415,7 @@ export class ContestService {
     // for their chip), each side with its team and result, and its score only while the week is live.
     const currentLive = weeks.find((week) => week.weekId === currentWeek?.weekId)?.live ?? null;
     const currentWeekGames = currentWeek === undefined || !currentWeek.started ? [] : currentLive === null
-      ? boardWeekGames(scheduledOf(currentWeek), currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: weekGameSidesOf(game.match) }))
+      ? boardWeekGames(scheduledOf(currentWeek), currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: settledWeekGameSidesOf(game.match) }))
       : boardWeekGames(currentLive.weekMatches, currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: scoredWeekGameSidesOf(game.match) }));
     const gameRowIds = weekGameFieldRowIds(currentWeekGames.map(({ match }) => match));
     const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);

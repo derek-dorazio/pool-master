@@ -10,7 +10,6 @@ import {
   squaresPeriodNames,
   winningPeriodsByPlace,
 } from './squares-board';
-import { squaresGameFixture } from './test/squares-fixtures';
 
 describe('squares board helpers', () => {
   it('tags a quarters game\'s winning boxes Q1, Q2, Q3 and Final, a halves game\'s H1 and Final, and a hockey game\'s P1, P2 and Final', () => {
@@ -60,8 +59,12 @@ describe('squares board helpers', () => {
 
   it('names a game away team first, "vs" at a neutral site, and a side still to be decided as such', () => {
     const names = new Map([['field-chiefs', 'Chiefs']]);
-    expect(formatSquaresGameTeams(squaresGameFixture(), names)).toBe('Chiefs vs To be decided');
-    expect(formatSquaresGameTeams(squaresGameFixture({ isNeutralSite: false }), names)).toBe('Chiefs @ To be decided');
+    const choice = (away: 'AWAY' | 'NONE', home: 'HOME' | 'NONE') => ({ sides: [
+      { sideNumber: 1, sportEventParticipantId: 'field-chiefs', homeAway: away },
+      { sideNumber: 2, sportEventParticipantId: 'field-eagles', homeAway: home },
+    ] });
+    expect(formatSquaresGameTeams(choice('NONE', 'NONE'), names)).toBe('Chiefs vs To be decided');
+    expect(formatSquaresGameTeams(choice('AWAY', 'HOME'), names)).toBe('Chiefs @ To be decided');
   });
 
   it('names each period of the score table by its short name, first to last', () => {

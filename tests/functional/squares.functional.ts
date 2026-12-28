@@ -118,9 +118,9 @@ describe('SDK Functional: Super Bowl squares', () => {
     // The API lists the Games a squares contest can be played on, the Super Bowl's first and its default (#2050).
     const choices = expectMatchesSchema(SquaresGameChoicesResponseSchema, (await listEventSquaresGames({ client: commissioner.client, path: { eventId: event.id } })).data);
     const [firstChoice] = choices.games;
-    expect([firstChoice.match.id, firstChoice.gameNumber]).toEqual([superBowl.id, 1]);
+    expect(firstChoice).toMatchObject({ sportEventRoundMatchGameId: expectDefined(superBowl.games[0]).id, gameNumber: 1, roundNumber: superBowl.roundNumber });
     expect(choices.defaultSportEventRoundMatchGameId).toBe(firstChoice.sportEventRoundMatchGameId);
-    expect(choices.games.every((choice) => choice.match.status === 'SCHEDULED')).toBe(true);
+    expect(firstChoice.sides.map((side) => side.sportEventParticipantId)).toEqual(superBowl.sides.map((side) => side.sportEventParticipantId));
     const superBowlGameId = firstChoice.sportEventRoundMatchGameId;
     const contest = await createContest({
       throwOnError: false,
@@ -300,7 +300,7 @@ describe('SDK Functional: squares on a title game, scored at the end of each of 
         body: {
           name: `College Squares ${RUN} ${periods.unit}`,
           sportEventIds: [eventId],
-          sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, eventId, final.id),
+          sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, eventId, final),
           contestType: ContestType.SQUARES,
           templateId: await contestTemplateFor([eventId], ContestType.SQUARES),
         },

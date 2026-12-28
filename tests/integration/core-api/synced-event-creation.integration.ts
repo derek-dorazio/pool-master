@@ -15,7 +15,7 @@ import { zAdminOverrideResponse, zErrorEnvelope, zSportEventResponse } from '@po
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
-import { createTestUser, drainBackgroundJobs, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes, integrationOwners } from '../helpers';
+import { createTestUser, drainBackgroundJobs, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes, integrationOwners } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -116,7 +116,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     integrationAdapters(prisma), undefined, integrationTiers(prisma),
     createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
-    undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
+    undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
     new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
   );
   // One ledger marks the run and records its outcome, as the app wires it.
@@ -479,7 +479,7 @@ describe('Synced event creation', () => {
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
       createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
-      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma));
+      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma));
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });

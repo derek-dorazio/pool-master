@@ -6,6 +6,7 @@
  * recorded.
  */
 import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, type ContestStandingsAbout } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { legacyMatch } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import type { StandingsEmailPosition } from '@poolmaster/shared/db';
@@ -172,23 +173,18 @@ describe('lastFinishedMatchRound', () => {
     expect(lastFinishedMatchRound([game(1, MatchStatus.COMPLETED, DONE), game(1, MatchStatus.IN_PROGRESS, DONE)])).toBeNull();
   });
 
-  it('is the highest round whose every game has a result or was cancelled, finished when the last of its games finished, whatever was written after', () => {
+  it('is the highest round whose every game has a result or was cancelled', () => {
     expect(lastFinishedMatchRound([
-      game(1, MatchStatus.COMPLETED, after(DONE, -1440), { completedAt: after(DONE, -1440) }),
-      game(2, MatchStatus.COMPLETED, after(DONE, 15), { completedAt: after(DONE, -30) }),
-      game(2, MatchStatus.COMPLETED, after(DONE, -60), { completedAt: after(DONE, -60) }),
+      game(1, MatchStatus.COMPLETED, DONE),
+      game(2, MatchStatus.COMPLETED, DONE),
       game(2, MatchStatus.CANCELLED, DONE),
-      game(3, MatchStatus.SCHEDULED, after(DONE, -2000)),
-    ])).toEqual({ roundNumber: 2, finishedAt: after(DONE, -30) });
+      game(3, MatchStatus.SCHEDULED, DONE),
+    ])).toBe(2);
   });
 
-  it('is finished when its last game was written when every game of the round was cancelled', () => {
-    expect(lastFinishedMatchRound([
-      game(1, MatchStatus.CANCELLED, after(DONE, -30)),
-      game(1, MatchStatus.CANCELLED, DONE),
-    ])).toEqual({ roundNumber: 1, finishedAt: DONE });
+  it('is a round whose every game was cancelled, since none is left to play', () => {
+    expect(lastFinishedMatchRound([game(1, MatchStatus.CANCELLED, DONE), game(1, MatchStatus.CANCELLED, DONE), game(2, MatchStatus.SCHEDULED, DONE)])).toBe(1);
   });
-
 });
 
 describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
@@ -335,7 +331,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           };
         },
       },
-      matches: { findBySportEvent: async (sportEventId) => matches.get(sportEventId) ?? [] },
+      eventGames: gameReadersOver(inMemoryMatchReads(async () => [...matches.entries()].flatMap(([sportEventId, games]) => games.map((game) => ({ ...game, sportEventId }))))).eventGames,
       sportLeagues: { findById: async () => (sportLeagueFound ? buildSportLeague({ name: 'PGA Tour' }) : null) },
       positions: {
         findByContest: async (contestId) => new Map(
@@ -1204,6 +1200,22 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
 
     // The check queued for the round's last result runs a buffer after it.
     await standings().queueDue(after(done, 31));
+
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After First Round: March Madness']);
+  });
+
+  it('sends a bracket round whose every game was cancelled once the last of them is written off, since none of its games has a result to time it by', async () => {
+    const writtenOff = new Date('2026-03-21T04:30:00.000Z');
+    const { league, tournament, contest } = liveBracket(writtenOff);
+    const ana = member(league.id, 'Ana');
+    bracketBoards.set(contest.id, { entries: [bracketRow('e1', ana.squad, 1, 30, 190)] });
+    matches.set(tournament.id, [
+      game(1, MatchStatus.CANCELLED, after(writtenOff, -600)),
+      game(1, MatchStatus.CANCELLED, writtenOff),
+      ...[2, 3, 4, 5, 6].map((roundNumber) => game(roundNumber, MatchStatus.SCHEDULED, new Date(0))),
+    ]);
+
+    await standings().queueDue(after(writtenOff, 31));
 
     expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After First Round: March Madness']);
   });

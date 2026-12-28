@@ -1,15 +1,4 @@
-/**
- * Each API task keeps the event fields it read at their versions (#3688). A test that changes what
- * a field comes from in the database directly moves none of those versions, so the kept field
- * would still answer: `forgetKeptFields` drops every field the test app keeps, as a write that
- * tells would.
- */
 import type { PrismaClient } from '@prisma/client';
-import { integrationEventFieldCache } from '../integration/helpers';
-
-export function forgetKeptFields(): void {
-  integrationEventFieldCache.clear();
-}
 
 /**
  * Gets the contest's next board computed afresh (#3114), for a test that changes what the board is

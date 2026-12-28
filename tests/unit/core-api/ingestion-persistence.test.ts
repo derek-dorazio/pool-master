@@ -19,8 +19,6 @@ import { buildAdapters } from '../../../packages/core-api/src/composition/adapte
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { modulePorts } from '../../../packages/core-api/src/composition/services';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
@@ -312,45 +310,11 @@ describe('IngestionPersistence', () => {
     expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ranking: 5 } }));
   });
 
-  // #1163 — a viewer's read of the event's field is shared for 30 seconds; once sync writes the
-  // field, this container reads it afresh.
-  describe('the event\'s field this container read lately', () => {
-    const NOW = new Date('2026-10-28T20:00:00.000Z');
+  describe('whose field the feed states, and the games handed to the games sync', () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       participants: [{ externalId: 'golfer-01', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1 }],
     };
-
-    function syncedEvent(createField: jest.Mock) {
-      return fieldSyncPrisma({
-        externalId: 'golfer-01',
-        eventRow: linkedRow(),
-        linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
-        fieldRow: null,
-        createField,
-      });
-    }
-
-    async function cacheHoldingTheField() {
-      const fieldCache = new ReadCache<SportEventParticipantView[]>();
-      await fieldCache.get('sport-event-1', NOW, async () => []);
-      return fieldCache;
-    }
-
-    async function readsAfresh(fieldCache: ReadCache<SportEventParticipantView[]>): Promise<boolean> {
-      let read = false;
-      await fieldCache.get('sport-event-1', NOW, async () => { read = true; return []; });
-      return read;
-    }
-
-    it('forgets the event\'s field once sync writes it, so the next read of it is current', async () => {
-      const fieldCache = await cacheHoldingTheField();
-      const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
-
-      await persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
-
-      expect(await readsAfresh(fieldCache)).toBe(true);
-    });
 
     it('writes the whole feed\'s field and hands its games sync every feed game for an event of a feed-fielded competition, though its matchday slots are placed by date window (#2241)', async () => {
       const createField = jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]);
@@ -392,15 +356,6 @@ describe('IngestionPersistence', () => {
       expect(written.games).toEqual(games);
     });
 
-    it('forgets it too when writing the field fails partway, since some rows may have been written', async () => {
-      const fieldCache = await cacheHoldingTheField();
-      const prisma = syncedEvent(jest.fn().mockRejectedValue(new Error('connection reset')));
-
-      await expect(persistenceOver(prisma, testDomainEvents(), () => new Date(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
-        .rejects.toThrow('connection reset');
-
-      expect(await readsAfresh(fieldCache)).toBe(true);
-    });
   });
 
   it('writes the sync\'s follow-up job with a field sync that changes a row, then the event\'s new results version with its live standings, in the sync\'s unit of work, and wakes the runner after it (#1435, #1466, #1952, #3113)', async () => {
@@ -704,7 +659,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
   }
 
   const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }) =>
-    persistenceOver(prisma, testDomainEvents(), () => new Date(), undefined, undefined, findings);
+    persistenceOver(prisma, testDomainEvents(), () => new Date(), undefined, findings);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, with a CREATED change row for that row, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');

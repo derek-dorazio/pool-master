@@ -2,13 +2,13 @@ import { PeriodUnit, assertNever } from '@poolmaster/contract';
 import { displayString, type DisplayForm } from '@poolmaster/contract/display-strings';
 import type {
   SlotPeriodsDto,
-  SportEventRoundMatchDto,
   EventFieldTeamDto,
   SquaresBoardResponse,
   SquaresBoxDto,
+  SquaresGameChoicesResponse,
   SquaresWinnerDto,
 } from '@/lib/api';
-import { billedSides } from '@/lib/match-sides';
+import { billedPickSides } from '@/lib/match-sides';
 
 /** The grid's positions, top to bottom and left to right, for a grid of the API's size. */
 export function squaresPositions(gridSize: number): number[] {
@@ -106,8 +106,8 @@ function sideName(participantId: string | null, namesById: ReadonlyMap<string, s
 }
 
 /** "Chiefs @ Eagles", or "vs" at a neutral site: how a game is named in the picker. */
-export function formatSquaresGameTeams(game: SportEventRoundMatchDto, namesById: ReadonlyMap<string, string>) {
-  const { first, second, isNeutralSite } = billedSides(game);
+export function formatSquaresGameTeams(game: Pick<SquaresGameChoicesResponse['games'][number], 'sides'>, namesById: ReadonlyMap<string, string>) {
+  const { first, second, isNeutralSite } = billedPickSides(game);
   return `${sideName(first?.sportEventParticipantId ?? null, namesById)} ${isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAtShort')} ${sideName(second?.sportEventParticipantId ?? null, namesById)}`;
 }
 

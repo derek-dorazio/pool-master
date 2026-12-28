@@ -1158,8 +1158,10 @@ export class InMemoryContestWorld {
         }),
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
-      saveSettledSlots: async (_contestId, slots) => {
+      saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
+        const contest = this.contests.get(contestId);
+        if (contest !== undefined) this.contests.set(contestId, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, gamesSettled: (this.settledSlots.get(slot.contestSeasonSlotId)?.countedGameCount ?? null) !== null })) });
       },
       upsertMany: async (contestId, contestSeasonSlotIds, writes) => {
         const slots = new Set(contestSeasonSlotIds);

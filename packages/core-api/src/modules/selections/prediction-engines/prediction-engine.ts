@@ -15,6 +15,7 @@ import {
   type ContestRules,
   type PredictionContestType,
   type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   type SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
 import type { PickWindow } from '../../contests/entry-window';
@@ -24,7 +25,7 @@ import type { ReseedBye } from '../../events/bracket-reseed';
 /** What a pick screen's game is ordered by: its kickoff and its place in the event. */
 export interface PickScreenGameOrder {
   kickoff: Date;
-  match: Pick<SportEventRoundMatchResults, 'roundNumber' | 'matchNumber'>;
+  match: Pick<SportEventRoundMatchStructure, 'roundNumber' | 'matchNumber'>;
 }
 
 /** A bracket's games in bracket order: round, then match. */
@@ -144,7 +145,7 @@ export interface PredictionEngine {
    * the slot's tiebreaker (#2048), a bracket's from its FINAL slot; null while there is none. The
    * tiebreaker locks, and is revealed, with that game's pick, and every entry gives one to submit.
    */
-  tiebreakerGame(input: { games: readonly SportEventRoundMatchResults[] }): SportEventRoundMatchResults | null;
+  tiebreakerGame<Match extends SportEventRoundMatchStructure>(input: { games: readonly Match[] }): Match | null;
 
   /**
    * The teams each game offers the entry, and which of its picks stand: the game's own two teams
@@ -152,7 +153,7 @@ export interface PredictionEngine {
    * when it was already saved, and refused when it is being saved.
    */
   resolvePicks<Pick extends WeekPrediction>(input: {
-    games: readonly SportEventRoundMatchResults[];
+    games: readonly SportEventRoundMatchStructure[];
     predictions: readonly Pick[];
     seedOf: ReadonlyMap<string, number | null>;
     /** The field rows withdrawn after the draw (#704), out of their games. */
@@ -188,13 +189,15 @@ export interface PredictionEngine {
    */
   scorePicks(input: {
     configuration: ContestRules | undefined;
-    games: readonly SportEventRoundMatchResults[];
+    games: readonly SportEventRoundMatchStructure[];
     predictions: readonly WeekPrediction[];
     seedOf: ReadonlyMap<string, number | null>;
     withdrawn: ReadonlySet<string>;
     fedSeats: readonly FedSeat[];
     /** The contest's scoring: a bracket's knockout points, a pick'em's correct-pick settings. */
     scoring: ContestScoring | null;
+    /** A pool against the spread's completed games with their results, by match id; empty for any other, which reads only who won. */
+    spreadResults: ReadonlyMap<string, SportEventRoundMatchResults>;
   }): PicksScore | null;
 
   /** Everything that stops the week being submitted, empty when it may be. */

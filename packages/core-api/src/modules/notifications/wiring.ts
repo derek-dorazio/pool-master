@@ -238,7 +238,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: JobRequests;
   readConfig: () => EmailConfig;
@@ -253,7 +253,7 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventPa
     sportEvents: ports.sportEvents,
     eventField: createEventFieldReader(ports),
     slotStandings: ports.contestEntrySlotStandings,
-    matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     rounds: ports.sportEventRounds,
     sportLeagues: ports.sportLeagues,
     positions: ports.standingsEmailPositions,

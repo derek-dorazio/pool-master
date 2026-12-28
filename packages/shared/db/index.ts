@@ -170,6 +170,9 @@ export type {
   GameProviderId,
   GameLock,
   SlotGameCounts,
+  SlotGamesPlayed,
+  PostponedOrMovedMatch,
+  NextSquaresLock,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,
@@ -353,7 +356,6 @@ export type {
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
-  EventFieldKey,
   LeagueMappingDefinitions,
   LeagueSyncMapping,
 } from './sport-catalog-ports';

@@ -138,7 +138,7 @@ export interface EntryReminderDeps {
   /** By event, for cutoffs and a week's games. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** The games of a survivor season's open weeks, for who is out: who won, and no score (#4052). */
-  eventGames: Pick<EventGamesReads, 'slotShapes'>;
+  eventGames: Pick<EventGamesReads, 'slotShapes' | 'slotSchedules'>;
   /** What a survivor season's settled weeks saved, for who is out (#4052). */
   slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   entries: Pick<ContestEntryRepository, 'findByContest'>;
@@ -481,7 +481,11 @@ export class EntryReminders {
       }
       case ContestType.PICK_EM:
       case ContestType.BRACKET: {
-        const allGames = await deps.matches.findBySportEvent(sportEvent.id);
+        // The slots of this event the draft picks: a pick'em week's one, or every round a bracket covers.
+        const seasonSlotIds = due.contest.coveredSlots
+          .filter((slot) => slot.sportEventId === sportEvent.id && due.coverage.slotDefinitionIds.includes(slot.slotDefinitionId))
+          .map((slot) => slot.seasonSlotId);
+        const allGames = await deps.eventGames.slotSchedules([sportEvent.id], seasonSlotIds);
         // The games the entry picks, as its pick screen has them (#2014, #2016), and its picks that stand.
         const games = contestPickedGames(rules.contestType, allGames, due.coverage);
         const gameIds = new Set(games.map((game) => game.id));

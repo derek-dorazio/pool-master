@@ -18,7 +18,6 @@ import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-com
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { ReadCache } from '../../core/read-cache';
-import type { EventFieldCache } from '../events/event-field-cache';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import { buildSportLeagueHandlers } from './handler';
 import type { SportLeagueService } from '../sport-catalog/sport-league-service';
@@ -55,8 +54,6 @@ const SEASON_SLOT_PARAMS = {
 
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
-  /** The app's one event field cache (#1163): a write here forgets what it changed. */
-  eventFieldCache: EventFieldCache;
   /** The public list this container read lately, by its filters (#1181), built by the composition root (#3244). */
   sportLeagueListCache: ReadCache<SportLeagueListResponse>;
   /** The app's one sport league, overview, page and Season admin services (#3004). */
@@ -79,12 +76,9 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, opts.seasonScheduleStateService, opts.adminSlotStatusService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
-  // A ranking write changes the participants every event of the sport league shows on its field
-  // (#1163, #1853). Rare enough to forget every event field this container read. A write that
-  // lands also changes the public list, and the event pages that name the sport league (#1181).
+  // A write that lands changes the public list, and the event pages that name the sport league (#1181).
   fastify.addHook('onSend', async (request, reply, payload) => {
     if (request.method === 'GET' || request.method === 'HEAD') return payload;
-    opts.eventFieldCache.clear();
     if (reply.statusCode < 400) {
       lists.clear();
       opts.cdn.invalidate([PublicReadPath.SPORT_LEAGUES, PublicReadPath.EVENT_PAGES]);

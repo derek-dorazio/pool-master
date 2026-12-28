@@ -82,7 +82,6 @@ import type { SeasonSlotGamesService } from './season-slot-games-service';
 import type { UnplacedGamesRead } from './unplaced-games-read';
 import { toUnplacedGameDto } from '../../mappers/unplaced-games.mapper';
 import type { SeasonSlotWindowService } from './season-slot-window-service';
-import type { EventFieldCache } from './event-field-cache';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse, SportEventPlayerFieldQuery } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, mapUpcomingSportEventToDto, toSeasonSlotStartConsequenceDto, toSeasonSlotStartResponse, toSeasonSlotWindowResponse, toWeekPollFillConsequenceDto, toWeekPollResponse } from '../../mappers/sport-catalog.mapper';
@@ -125,8 +124,6 @@ export interface EventHandlerDeps {
   jobs: Pick<JobStarter, 'enqueueAll'>;
   /** The moment an answer's readiness and sync kinds are read as of (#3082). */
   now: Clock;
-  /** The app's one event field cache (#1163): a slot write forgets its event's field. */
-  fieldCache: EventFieldCache;
 }
 
 /**
@@ -134,7 +131,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs, now }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, seasonSlotStarts, weekPollFills, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -459,8 +456,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
           rootAdminUserId(request),
           teamsSetAt === undefined ? undefined : new Date(teamsSetAt),
         );
-      // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
-      if (slot.sportEventId !== null) fieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
@@ -469,8 +464,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSlotPlayInLinksRequest }>,
     ): Promise<SeasonSlotBracketSeatsResponse> => {
       const slot = await services.seats.setPlayInLinks(request.params.seasonSlotId, request.body.links, rootAdminUserId(request));
-      // A link changes which seats hold release and the First Four's seeds, so the event's field is read afresh (#1163).
-      if (slot.sportEventId !== null) fieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
@@ -481,8 +474,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     /** A root admin loads a Season slot's bracket seats from the league's provider's seeds (#2182, 10h.2c.4), then reviews them. */
     loadSeasonSlotProviderSeeds: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSlotBracketSeatsResponse> => {
       const slot = await services.seats.loadProviderSeeds(request.params.seasonSlotId, rootAdminUserId(request));
-      // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
-      if (slot.sportEventId !== null) fieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
