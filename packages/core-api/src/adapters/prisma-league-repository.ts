@@ -15,6 +15,11 @@ import type { WithoutStatus } from './without-status';
 /** A league created at the same moment as another with its code names the code it lost (#2869). */
 const LEAGUE_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_code'], key: UniqueKey.LEAGUE_CODE }];
 
+/** An active league not on Free whose renewal date is after `after` and at or before `through`. */
+function planEndingBetween(after: Date, through: Date) {
+  return { status: LeagueStatus.ACTIVE, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through } } satisfies Prisma.LeagueWhereInput;
+}
+
 export class PrismaLeagueRepository implements LeagueRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
@@ -218,12 +223,17 @@ export class PrismaLeagueRepository implements LeagueRepository {
     }));
   }
 
-  async findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]> {
+  async findPlansEndingBetween(after: Date, through: Date): Promise<League[]> {
     const rows = await this.prisma.league.findMany({
-      where: { status: LeagueStatus.ACTIVE, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through }, ...(leagueIds === undefined ? {} : { id: { in: [...leagueIds] } }) },
+      where: planEndingBetween(after, through),
       orderBy: [{ planRenewsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToLeague);
+  }
+
+  async findWithPlanEndingBetween(id: string, after: Date, through: Date): Promise<League | null> {
+    const row = await this.prisma.league.findUnique({ where: { id, ...planEndingBetween(after, through) } });
+    return row === null ? null : mapToLeague(row);
   }
 
   /** Ended means what `RowLocks.leaguesWithEndedPlans` locks: a paid plan renewed at or before `now`. */

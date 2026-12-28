@@ -7,7 +7,7 @@
  */
 
 import type { SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { eventFeedRef, feedEventIdOf, ProviderSyncKind, type UnplacedProviderGameReason } from '@poolmaster/shared/domain';
+import { eventFeedRef, feedEventIdOf, ProviderSyncKind, type ProviderCode, type UnplacedProviderGameReason } from '@poolmaster/shared/domain';
 import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import { feedOfEvent } from '../ingestion/persistence/ingestion-persistence';
 import { SportEventError } from './errors';
@@ -20,7 +20,7 @@ export interface UnplacedGamesReadDeps {
   registry: Pick<ProviderRegistry, 'forEvent'>;
   providerGames: Pick<ProviderGameSlateService, 'unplacedGames'>;
   /** The teams' names, for those on the event's field. */
-  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
 }
@@ -78,10 +78,10 @@ export class UnplacedGamesRead {
   }
 
   /** Each team's name by the provider's id, for the teams on the event's field: three reads, however many. */
-  private async namesOnField(sportEventId: string, providerCode: Parameters<UnplacedGamesReadDeps['mappings']['findByProviderExternalIds']>[0], feedIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  private async namesOnField(sportEventId: string, providerCode: ProviderCode, feedIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
     if (feedIds.length === 0) return new Map();
     const [mappings, field] = await Promise.all([
-      this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, [...new Set(feedIds)]),
+      this.deps.mappings.findByExternalIdsOnEvent(sportEventId, providerCode, [...new Set(feedIds)]),
       this.deps.field.findBySportEvent(sportEventId),
     ]);
     const onField = new Set(field.map((row) => row.participantId));

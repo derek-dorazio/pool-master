@@ -885,6 +885,17 @@ situation silently depends on the code of all the others.
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a
   limit, an id list) is fine.
+- **A selector every caller fixes is two methods (#3990).** If every call site passes the
+  selector as a fixed value, the selector is choosing between features, and the method is two
+  methods: each is named for its caller's question, and the option and its `Cases:` list go. A
+  selector stays only where a caller passes a value it knows only at run time, to narrow the one
+  question it asks. "Fixed" is about the choice, not the id beside it: a settle that always
+  narrows to a slot and a board that never does are two callers of two questions, though the slot's
+  id differs each time. The same test applies to a write with a scope option (one event's
+  contests, or every open one) and to an adapter helper several adapters call. A contest's
+  entries are the worked case: `findByContestWithSquad`, `findSubmittedForSlot`,
+  `findToSettleSlot`, `findToSettleWeeks` and `findNamesByContest` were one method and an option,
+  and a settle read every entry's team name it never used.
 - **Repositories are held to this hardest.** One repository method runs one query shape. A
   method whose `where` is assembled from forks for different callers is split into a method
   per caller's question, and each is tested against Postgres for its own cases
@@ -904,7 +915,8 @@ situation silently depends on the code of all the others.
   conditional spread, and use `Prisma.skip` only where leaving the field out is the meant case
   (never in a `where`).
 - **At most two optional selectors (rule R1).** A repository query method takes at most two
-  optional selectors: an optional parameter, an optional field of a filter object, a key of a
+  optional selectors, each narrowing one caller's question by a value known only at run time
+  (*A selector every caller fixes is two methods*, above): an optional parameter, an optional field of a filter object, a key of a
   union argument that a fork tests, or a boolean flag that changes which rows it picks or their
   order. Required inputs (an id, the moment asked about, a limit) do not count. The measure is
   the distinct inputs its forks test, so a union's final `else` arm, which no fork tests, is not

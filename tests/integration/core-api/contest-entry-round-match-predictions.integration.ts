@@ -1056,47 +1056,60 @@ describe('moveEntrySlotStatus, the one writer of an entry\'s status for a slot (
     select: { contestSeasonSlotId: true, status: true, submittedAt: true },
   })).sort((left, right) => left.contestSeasonSlotId.localeCompare(right.contestSeasonSlotId));
 
-  it('[every-slot] moves a row in a status the move starts from, stamps a submit with its time, and answers the row it moved', async () => {
+  it('moves a row in a status the move starts from, stamps a submit with its time, and answers the row it moved', async () => {
     const { event } = await createWeek('Week 1', AT);
-    const { entry } = await createPickEmEntry([event.id]);
+    const { contest, entry } = await createPickEmEntry([event.id]);
     const slotId = slotOf(event.id);
 
-    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, { contestEntryIds: [entry.id] }, SUBMIT, AT));
+    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, AT));
 
     expect(moved).toEqual([{ contestEntryId: entry.id, contestSeasonSlotId: slotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
     expect(await rowsOf(entry.id)).toEqual([{ contestSeasonSlotId: slotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
 
-    const back = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, { contestEntryIds: [entry.id], contestSeasonSlotId: slotId }, TO_DRAFT, LATER));
-    expect(back).toEqual([{ contestEntryId: entry.id, contestSeasonSlotId: slotId, status: ContestEntryStatus.DRAFT, submittedAt: null }]);
+    const back = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(tx, { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotId }, TO_DRAFT, LATER));
+    expect(back).toEqual({ contestEntryId: entry.id, contestSeasonSlotId: slotId, status: ContestEntryStatus.DRAFT, submittedAt: null });
   });
 
   it('neither moves nor answers a row another caller already moved, so its first submit time stands', async () => {
     const { event } = await createWeek('Week 1', AT);
     const { entry } = await createPickEmEntry([event.id]);
-    await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, { contestEntryIds: [entry.id] }, SUBMIT, AT));
+    await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, AT));
 
-    const second = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, { contestEntryIds: [entry.id] }, SUBMIT, LATER));
+    const second = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, LATER));
 
     expect(second).toEqual([]);
     expect(await rowsOf(entry.id)).toEqual([{ contestSeasonSlotId: slotOf(event.id), status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
   });
 
-  it('[one-slot] [leaves-others] moves only the entry\'s row for the slot asked of, leaving its row for another slot and another entry\'s row as they were', async () => {
+  it('[leaves-others] moveEntrySlotStatusOf moves only the entry\'s row for the slot asked of, leaving its row for another slot and another entry\'s row as they were', async () => {
     const week1 = await createWeek('Week 1', AT);
     const week2 = await createWeek('Week 2', LATER);
-    const { entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
+    const { contest, entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
     const firstSlotId = slotOf(week1.event.id);
     const secondSlotId = slotOf(week2.event.id);
     const { entry: other } = await createPickEmEntry([week1.event.id]);
     const otherBefore = await rowsOf(other.id);
 
-    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, { contestEntryIds: [entry.id], contestSeasonSlotId: firstSlotId }, SUBMIT, AT));
+    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(tx, { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: firstSlotId }, SUBMIT, AT));
 
-    expect(moved.map((row) => row.contestSeasonSlotId)).toEqual([firstSlotId]);
+    expect(moved?.contestSeasonSlotId).toBe(firstSlotId);
     expect(await rowsOf(entry.id)).toEqual([
       { contestSeasonSlotId: firstSlotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
       { contestSeasonSlotId: secondSlotId, status: ContestEntryStatus.DRAFT, submittedAt: null },
     ].sort((left, right) => left.contestSeasonSlotId.localeCompare(right.contestSeasonSlotId)));
+    expect(await rowsOf(other.id)).toEqual(otherBefore);
+  });
+
+  it('[leaves-others] moveEntrySlotStatus moves every row of the entries asked of, leaving another entry\'s row as it was', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', LATER);
+    const { entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
+    const { entry: other } = await createPickEmEntry([week1.event.id]);
+    const otherBefore = await rowsOf(other.id);
+
+    await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, AT));
+
+    expect((await rowsOf(entry.id)).map((row) => row.status)).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED]);
     expect(await rowsOf(other.id)).toEqual(otherBefore);
   });
 

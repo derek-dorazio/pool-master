@@ -1132,12 +1132,12 @@ describe('game scores from a provider', () => {
     const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
     const read = await games.findBySportEvent(event.id, ProviderCode.BALLDONTLIE);
-    const byStaleId = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1']);
-    const byNewId = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1-new']);
+    const byStaleId = await games.findGameIdsByProviderExternalIds(event.id, ProviderCode.BALLDONTLIE, ['g1']);
+    const byNewId = await games.findGameIdsByProviderExternalIds(event.id, ProviderCode.BALLDONTLIE, ['g1-new']);
 
     expect(read.find((each) => each.game.id === gameOne.id)?.externalId).toBe('g1-new');
     expect(byStaleId).toEqual([]);
-    expect(byNewId.map((each) => [each.game.id, each.externalId])).toEqual([[gameOne.id, 'g1-new']]);
+    expect(byNewId).toEqual([{ gameId: gameOne.id, externalId: 'g1-new' }]);
   });
 
   it('marks a match postponed, its live score taken off, when the provider postpones its game, and writes a batch of live scores in one statement each, with one more for each Game whose play starts (#3558)', async () => {
@@ -2667,18 +2667,23 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     return { event, g1: gameOf('g1'), g2: gameOf('g2') };
   }
 
-  it('[of-event] findByProviderExternalIds reads the Game a provider id names in the event\'s league, leaving out the Game the same id names in another league', async () => {
-    const { event, g1 } = await semifinalGames();
-    const other = await linkedBracket(Sport.BASKETBALL, `Other id league ${randomUUID()}`);
-    const otherG1 = expectDefined((await gamesOf(other.event.id)).find((game) => game.providerGameId === 'g1'), 'g1').id;
+  it('findGamesHeldElsewhere reads the Game and event that hold a provider id in the asking event\'s league, leaving out the Game the same id names in another league and the event\'s own', async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    await linkedBracket(Sport.BASKETBALL, `Other id league ${randomUUID()}`);
+    const asking = await linkedBracket(undefined, undefined, undefined, false);
+    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
-    const found = await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1']);
+    const elsewhere = await games.findGamesHeldElsewhere(asking.event.id, ProviderCode.BALLDONTLIE, ['g1', 'g2', 'nobody']);
 
-    expect(found.map((each) => each.game.id)).toEqual([g1]);
-    expect(found.map((each) => each.game.id)).not.toContain(otherG1);
+    expect([...elsewhere].sort((left, right) => left.providerGameId.localeCompare(right.providerGameId))).toEqual([
+      { providerGameId: 'g1', sportEventRoundMatchGameId: g1, sportEventId: event.id },
+      { providerGameId: 'g2', sportEventRoundMatchGameId: g2, sportEventId: event.id },
+    ]);
+    await expect(games.findGamesHeldElsewhere(event.id, ProviderCode.BALLDONTLIE, ['g1'])).resolves.toEqual([]);
+    await expect(games.findGamesHeldElsewhere(asking.event.id, ProviderCode.BALLDONTLIE, [])).resolves.toEqual([]);
   });
 
-  it('[of-provider-league] findByProviderExternalIds reads the Games a provider id names under the provider league a webhook names, and none under another provider league', async () => {
+  it('findNotifiedGames reads the Games a provider id names, each with its event, under the provider league a webhook names, and none under another provider league', async () => {
     const { event, g1 } = await semifinalGames();
     const { providerLeague } = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({
       where: { sportLeague: { sportEvents: { some: { id: event.id } } } },
@@ -2686,11 +2691,11 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     });
     const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
-    const named = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { providerLeagueCode: providerLeague.code }, ['g1']);
-    const elsewhere = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { providerLeagueCode: providerLeague.code === 'nfl' ? 'nba' : 'nfl' }, ['g1']);
+    const named = await games.findNotifiedGames(ProviderCode.BALLDONTLIE, providerLeague.code, 'g1');
+    const elsewhere = await games.findNotifiedGames(ProviderCode.BALLDONTLIE, providerLeague.code === 'nfl' ? 'nba' : 'nfl', 'g1');
 
-    expect(named.map((each) => each.game.id)).toContain(g1);
-    expect(elsewhere.map((each) => each.game.id)).not.toContain(g1);
+    expect(named).toContainEqual({ sportEventRoundMatchGameId: g1, sportEventId: event.id });
+    expect(elsewhere.map((each) => each.sportEventRoundMatchGameId)).not.toContain(g1);
   });
 
   it('records a game\'s notification on the Games it names and leaves the event\'s other Games unmarked', async () => {

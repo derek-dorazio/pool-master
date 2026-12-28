@@ -5,7 +5,7 @@
  * `gameKickoffOf`'s (Game 1's is its Match's, #2947). A kickoff the feed sent as a day only (#3098)
  * is due across its whole day in its sport league's time zone (`dayOnlyDay`) and the wait after,
  * which SQL cannot work out per row: a read first takes the scheduled day-only Games within the band
- * of that window (`dayOnlyGamesDueForScoresInBand`) and asks the domain rule which are due. The sync
+ * of that window (`dayOnlyGamesDueInLeagues`, `dayOnlyGamesDueOnEvents`) and asks the domain rule which are due. The sync
  * tick reads the live events through it, and an event's own notification is recorded on the Games it
  * picks (#2008), so the quiet check and the notification agree on which Games are in play.
  */
@@ -14,27 +14,17 @@ import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, isScheduledGameDu
 import type { RepositoryClient } from '../core/repository-client';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 
-/** Which Games a day-only pre-read may answer: those of the sport leagues a tick reads, or of the events a notification names. */
-export type DayOnlyGameScope = { readonly sportLeagueIds: readonly string[] } | { readonly sportEventIds: readonly string[] };
-
 /**
- * The scheduled Games whose kickoff the feed sent as a day only that are due for scores at `now`
- * (`isScheduledGameDueForScores` in their sport league's time zone), by id. Only those stored within
- * the band of the window are read: a day whose UTC day is further off is not due in any zone. The
- * read is scoped as the read it feeds is: the sport leagues a sync tick asked for, or the events a
- * notification names.
- * Cases:
- * - by-league: the Games of the sport leagues a sync tick reads (live events, box scores)
- * - by-event: the Games of the events a provider notification names (its notification write)
- * Due: a scheduled day-only Game whose day has begun and not ended more than the wait ago: the read that takes these ids syncs its scores.
+ * The scheduled day-only Games among those `games` names that are due for scores at `now`
+ * (`isScheduledGameDueForScores` in their sport league's time zone), by id: the day has begun, and
+ * has not ended more than the wait ago. Only those stored within the band of the window are read: a
+ * day whose UTC day is further off is not due in any zone.
  */
-export async function dayOnlyGamesDueForScoresInBand(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, scope: DayOnlyGameScope): Promise<string[]> {
-  const games = await prisma.sportEventRoundMatchGame.findMany({
+async function dayOnlyGamesDue(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, games: Prisma.SportEventRoundMatchGameWhereInput): Promise<string[]> {
+  const stored = await prisma.sportEventRoundMatchGame.findMany({
     where: {
       status: MatchStatus.SCHEDULED,
-      ...('sportLeagueIds' in scope
-        ? { eventSlot: { sportEvent: { sportLeagueId: { in: [...scope.sportLeagueIds] } } } }
-        : { sportEventId: { in: [...scope.sportEventIds] } }),
+      ...games,
       ...gameKickoffWhere({ lte: new Date(now.getTime() + DAY_ONLY_BAND_MS), gte: new Date(scoresDueSince(now).getTime() - DAY_MS - DAY_ONLY_BAND_MS) }, StartPrecision.DATE),
     },
     select: {
@@ -47,13 +37,33 @@ export async function dayOnlyGamesDueForScoresInBand(prisma: Pick<RepositoryClie
     },
     orderBy: { id: 'asc' },
   });
-  return games.flatMap((game) => {
+  return stored.flatMap((game) => {
     const kickoff = gameKickoffWithPrecisionOf(game, game.match);
     return kickoff !== null && isScheduledGameDueForScores(kickoff, game.eventSlot.sportEvent.sportLeague.timeZone, now) ? [game.id] : [];
   });
 }
 
-/** The Games in play at `now`, given the day-only Games due for scores then (`dayOnlyGamesDueForScoresInBand`). */
+/**
+ * The day-only Games of these sport leagues due for scores at `now`, by id: what a sync tick takes
+ * into its live events and box score reads.
+ *
+ * Don't use for a provider's notification: `dayOnlyGamesDueOnEvents` reads only the events it names.
+ */
+export function dayOnlyGamesDueInLeagues(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, sportLeagueIds: readonly string[]): Promise<string[]> {
+  return dayOnlyGamesDue(prisma, now, { eventSlot: { sportEvent: { sportLeagueId: { in: [...sportLeagueIds] } } } });
+}
+
+/**
+ * The day-only Games of these events due for scores at `now`, by id: what a provider's
+ * notification takes into its write of the Games in play on the events it names.
+ *
+ * Don't use for a sync tick: `dayOnlyGamesDueInLeagues` reads the sport leagues it was asked for.
+ */
+export function dayOnlyGamesDueOnEvents(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, sportEventIds: readonly string[]): Promise<string[]> {
+  return dayOnlyGamesDue(prisma, now, { sportEventId: { in: [...sportEventIds] } });
+}
+
+/** The Games in play at `now`, given the day-only Games due for scores then (`dayOnlyGamesDueInLeagues`, `dayOnlyGamesDueOnEvents`). */
 export function gameInPlayWhere(now: Date, dayOnlyDue: readonly string[]): Prisma.SportEventRoundMatchGameWhereInput {
   return {
     OR: [

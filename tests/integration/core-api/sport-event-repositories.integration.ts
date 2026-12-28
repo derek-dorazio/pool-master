@@ -1028,7 +1028,7 @@ describe('Participant and provider-mapping repositories — additions', () => {
     await expect(mappings.findByParticipant(ana.id)).resolves.toEqual([expect.objectContaining({ externalId: 'pg-1' })]);
   });
 
-  it('PrismaSportLeagueParticipantProviderMappingRepository.findByProviderExternalIds: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
+  it('PrismaSportLeagueParticipantProviderMappingRepository.findByExternalIdsOnEvent: finds a provider\'s identifier in the league of the event asked about, leaving out the same identifier in another league', async () => {
     const { mappings } = repos();
     const event = await createEvent('Mapped Open');
     const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
@@ -1041,8 +1041,8 @@ describe('Participant and provider-mapping repositories — additions', () => {
       });
     }
 
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['ev-1', 'ev-2'])).resolves.toEqual([
-      expect.objectContaining({ participantId: eve.id, externalId: 'ev-1' }),
+    await expect(mappings.findByExternalIdsOnEvent(event.id, ProviderCode.BALLDONTLIE, ['ev-1', 'ev-2'])).resolves.toEqual([
+      { participantId: eve.id, externalId: 'ev-1' },
     ]);
   });
 });

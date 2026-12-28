@@ -14,7 +14,7 @@ import type {
   SquadMembership,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool } from '@poolmaster/shared/db';
-import type { ContestEntryPickRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
+import type { ContestEntryPickRepository, ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
@@ -249,6 +249,9 @@ interface SetupOptions {
   seasonTeamIds?: string[];
 }
 
+/** An entry as a receipt's read gives it: with its team's name. */
+const withSquadName = (row: ContestEntry): ContestEntryWithSquad => ({ ...row, squadName: `Team ${row.squadId}` });
+
 function setup(options: SetupOptions = {}) {
   // The picks held, written by the pick writes, so a read after a write sees what it did.
   const held = [...(options.picks ?? [])];
@@ -329,9 +332,9 @@ function setup(options: SetupOptions = {}) {
       ),
     }),
     entries: fakeContestEntryRepo({
-      findByContest: jest
-        .fn()
-        .mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
+      findByContest: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
+      findByContestWithSquad: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)),
+      findByIdWithSquad: jest.fn(async (id: string) => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).filter((row) => row.id === id).map(withSquadName)[0] ?? null),
       findToDeal: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
     }),
     memberships: fakeLeagueMembershipRepo({
@@ -1175,7 +1178,9 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     expect(receipt.configuration?.rules).toEqual(ONE_PER_TIER.rules);
     expect(receipt.valuations).toEqual(VALUATIONS);
     expect(receipt.squadMemberships).toEqual([squadMembership(SQUAD_ID, OWNER_USER_ID)]);
-    expect(receipt.entries.map((row) => row.id)).toEqual([ENTRY_ID]);
+    // The room names no team, so the one entry is read with its team's name; its other reads are the room's.
+    expect(receipt.entries.map((row) => [row.id, row.squadName])).toEqual([[ENTRY_ID, `Team ${SQUAD_ID}`]]);
+    expect(deps.entries.findByContestWithSquad).not.toHaveBeenCalled();
     expect(receipt.contestSeasonSlotId).toBe(ENTRY_SLOT_ID);
   });
 

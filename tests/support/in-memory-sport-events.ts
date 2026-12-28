@@ -19,7 +19,7 @@ import type { EventGames, SlotGameCounts } from '@poolmaster/shared/db';
 import type {
   CoveredProviderEvent,
   SportLeagueParticipantProviderMappingRepository,
-  ProviderMappingScope,
+  ParticipantAtProvider,
   SportLeagueParticipantRepository,
   SportEventCreate,
   SportEventParticipantCreate,
@@ -854,12 +854,12 @@ export class InMemorySportEvents {
     };
   }
 
-  /** The sport league a mapping lookup is scoped to holds the participant (#1853). */
-  private inScope(participantId: string, scope: ProviderMappingScope): boolean {
-    const participant = this.participants.find((row) => row.id === participantId);
-    if (!participant) return false;
-    const sportLeagueId = 'sportEventId' in scope ? this.events.find((event) => event.id === scope.sportEventId)?.sportLeagueId : scope.sportLeagueId;
-    return sportLeagueId === participant.sportLeagueId;
+  /** The sport league's participants these ids of the provider name (#1853); none without a league. */
+  private participantsNamed(sportLeagueId: string | undefined, providerCode: ProviderCode, externalIds: readonly string[]): ParticipantAtProvider[] {
+    const inLeague = new Set(this.participants.filter((row) => row.sportLeagueId === sportLeagueId).map((row) => row.id));
+    return this.mappings
+      .filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id && externalIds.includes(row.externalId) && inLeague.has(row.participantId))
+      .map(({ participantId, externalId }) => ({ participantId, externalId }));
   }
 
   mappingRepo(): SportLeagueParticipantProviderMappingRepository {
@@ -868,8 +868,9 @@ export class InMemorySportEvents {
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
       findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
       addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
-      findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
-        && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
+      findByExternalIdsOnEvent: async (sportEventId, providerCode, externalIds) =>
+        this.participantsNamed(this.events.find((event) => event.id === sportEventId)?.sportLeagueId, providerCode, externalIds),
+      findByExternalIdsInLeague: async (sportLeagueId, providerCode, externalIds) => this.participantsNamed(sportLeagueId, providerCode, externalIds),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       findProvider: async (providerId) => {
         const code = Object.values(ProviderCode).find((candidate) => TEST_PROVIDER_ROWS[candidate].id === providerId);
@@ -1518,18 +1519,22 @@ export class InMemorySportEvents {
         .map((game) => mapped(game, providerCode)),
       // A game id is one league's (#2678): the league of the event scoped to, or the leagues synced
       // from the provider league named (a league the store never made is taken to be).
-      findByProviderExternalIds: async (providerCode, scope, externalIds) => {
-        const leagueOfEvent = (sportEventId: string) => this.events.find((event) => event.id === sportEventId)?.sportLeagueId;
-        const inScope = (game: SportEventRoundMatchGame) => {
-          const sportLeagueId = leagueOfEvent(game.sportEventId);
-          if ('sportEventId' in scope) return sportLeagueId === leagueOfEvent(scope.sportEventId);
-          const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
-          return league === undefined || syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueCode === scope.providerLeagueCode;
-        };
+      findGamesHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
+        const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
         return this.gameRows
-          .filter((game) => inScope(game) && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
-          .map((game) => mapped(game, providerCode));
+          .filter((game) => game.sportEventId !== sportEventId && leagueOf(game.sportEventId) === leagueOf(sportEventId))
+          .flatMap((game) => this.gameMappings
+            .filter((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId))
+            .map((mapping) => ({ providerGameId: mapping.externalId, sportEventRoundMatchGameId: game.id, sportEventId: game.sportEventId })));
       },
+      findNotifiedGames: async (providerCode, providerLeagueCode, providerGameId) => this.gameRows
+        .filter((game) => {
+          const sportLeagueId = this.events.find((event) => event.id === game.sportEventId)?.sportLeagueId;
+          const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
+          return (league === undefined || syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueCode === providerLeagueCode)
+            && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && mapping.externalId === providerGameId);
+        })
+        .map((game) => ({ sportEventRoundMatchGameId: game.id, sportEventId: game.sportEventId })),
       applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods, enterableFacts }) => {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);

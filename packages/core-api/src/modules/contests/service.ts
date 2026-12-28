@@ -115,7 +115,7 @@ import {
 import { toBracketLeaderboardResponse, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
 import { toPickEmLeaderboardResponse, type PickEmLeaderboardEntryPickRow, type PickEmLeaderboardEntryRow, type PickEmLeaderboardMissedPickRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
 import { countedForContest, requireSavedStandings, requireSettledWeeks, savedPlaces } from './settled-contest-checks';
-import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracket, type BracketEntryStanding } from './bracket-standings';
+import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracket, type BracketEntryStanding, type BracketStandings } from './bracket-standings';
 import {
   DEFAULT_BOARD,
   LeaderboardKind,
@@ -144,7 +144,6 @@ import {
   resolveLineupSize,
   resolveContestScoringDefinition,
   type ContestEntryEventScore,
-  type ContestLeaderboardEntryInput,
   type ContestScoringResolutionFailure,
   type ParticipantScore,
 } from './contest-leaderboard-calculator';
@@ -158,6 +157,7 @@ import {
   scoreContestField,
   submittedLeaderboardEntries,
   toLeaderboardEntryInput,
+  type LeaderboardEntryOf,
 } from './contest-leaderboard-reads';
 import {
   ContestCutoffKind,
@@ -1062,7 +1062,7 @@ export class ContestService {
     // Each event's places, for a one-slot contest's totals to keep its tiebreaker order (#368).
     const eventPlaces: Array<{ entryId: string; position: number | null }> = [];
     const resultsByEntry = new Map<string, ContestEntryEventResultRow[]>();
-    const entriesById = new Map<string, ContestLeaderboardEntryInput>();
+    const entriesById = new Map<string, LeaderboardEntryOf<ContestEntryWithSquad>>();
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
     let shown!: { field: SportEventParticipantView[]; matches: SportEventRoundMatchStructure[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
     for (const event of revealed) {
@@ -1149,7 +1149,7 @@ export class ContestService {
         entryName: total.entryName,
         entryNumber: total.entryNumber,
         squadId: total.entry.squadId,
-        squadName: total.entry.squad.name,
+        squadName: total.entry.contestEntry.squadName,
         score: total.score,
         position: standsLevel ? levelPlace.position : total.position,
         displayPosition: standsLevel ? levelPlace.displayPosition : total.displayPosition,
@@ -1246,7 +1246,7 @@ export class ContestService {
       },
     });
     // What every row says of its entry, live or settled.
-    const rowOf = ({ entry, position, displayPosition, champion }: Pick<BracketEntryStanding, 'entry' | 'position' | 'displayPosition' | 'champion'>) => ({
+    const rowOf = ({ entry, position, displayPosition, champion }: Pick<BracketEntryStanding<ContestEntryWithSquad>, 'entry' | 'position' | 'displayPosition' | 'champion'>) => ({
       entryId: entry.id,
       entryName: entry.name,
       entryNumber: entry.entryNumber,
@@ -1263,9 +1263,9 @@ export class ContestService {
         ...rowOf(standing), points: standing.points, maxPossiblePoints: standing.points, correctPickCount: standing.correctPickCount,
       })));
     }
-    let standings: Awaited<ReturnType<typeof loadBracketStandings>>;
+    let standings: BracketStandings<ContestEntryWithSquad>;
     try {
-      standings = await loadBracketStandings(this.deps, contest, event);
+      standings = await loadBracketStandings(this.deps, contest, event, (id, slotId) => this.deps.entries.findSubmittedForSlot(id, slotId));
     } catch (error) {
       if (!(error instanceof BracketScoringUnavailableError)) throw error;
       this.logger.error({ contestId, reason: error.reason }, 'bracket leaderboard refused: the contest cannot be scored');
@@ -1576,7 +1576,8 @@ export class ContestService {
     // The weeks being played show their games' scores, so their results are read, each week's own (#4052).
     const readOpenGames: OpenWeekGamesRead<SportEventRoundMatchResults> = async (open) =>
       (await Promise.all(open.map(({ sportEventId, seasonSlotId }) => this.deps.gameResults.slotResults(sportEventId, seasonSlotId)))).flat();
-    const season = await loadSurvivorSeason(this.deps, contest, now, rules.lives, readOpenGames);
+    const counted = (await this.deps.entries.findByContestWithSquad(contestId)).filter(hasSubmittedAnySlot);
+    const season = await loadSurvivorSeason(this.deps, contest, counted, now, rules.lives, readOpenGames);
     if (contest.status === ContestStatus.COMPLETED) requireSettledWeeks(contest, season.weeks);
     // The games of the picks a settled or cancelled week shows: who played where, and no score.
     const closedWeeks = season.weeks.filter((week) => week.settled || week.cancelled);

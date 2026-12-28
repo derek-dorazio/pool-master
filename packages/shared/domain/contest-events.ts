@@ -101,9 +101,14 @@ export function entrySlotScope(
   return { sportEventId: covered.sportEventId, coveredSlots: [...contest.coveredSlots], coverage: { slotDefinitionIds: contest.coveredSlotDefinitionIds } };
 }
 
+/** An entry's status on each slot it has a row for, and nothing else the row holds. */
+export interface EntrySlotStatuses {
+  slots: readonly Pick<ContestEntry['slots'][number], 'contestSeasonSlotId' | 'status'>[];
+}
+
 /** The entry's status for one covered slot of its contest; a DRAFT when the entry has no row for it. */
 export function contestEntrySlotStatus(
-  entry: Pick<ContestEntry, 'slots'>,
+  entry: EntrySlotStatuses,
   contestSeasonSlotId: string | null,
 ): ContestEntryStatus {
   return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.status ?? ContestEntryStatus.DRAFT;
@@ -126,7 +131,7 @@ export function contestEntrySlotSubmittedAt(
 }
 
 /** Whether the entry has submitted at least one slot: what makes it count as an entry (#481). */
-export function hasSubmittedAnySlot(entry: Pick<ContestEntry, 'slots'>): boolean {
+export function hasSubmittedAnySlot(entry: EntrySlotStatuses): boolean {
   return entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED);
 }
 

@@ -6,16 +6,14 @@
 import type {
   ContestConfigurationRepository,
   ContestEntryPickRepository,
-  ContestEntryRepository,
   ContestEntrySeasonTeamEventPick,
-  ContestEntryWithSquad,
   FieldGameRepository,
   GamePlayerScoreRepository,
   ScoringFieldRow,
   SportEventParticipantView,
 } from '@poolmaster/shared/db';
 import { rosterPickPoolOf } from '@poolmaster/shared/db';
-import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { LeaderboardFieldReads, SettlementFieldReads } from '../events/event-field-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
@@ -37,7 +35,6 @@ export interface ContestLeaderboardReadDeps {
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
   fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   configurations: ContestConfigurationRepository;
-  entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
 }
 
@@ -202,20 +199,23 @@ export async function loadContestScoringConfiguration(
   };
 }
 
-/** A contest entry as the leaderboard reads it: its name, its squad, and its picks in one event. */
-export function toLeaderboardEntryInput(
-  entry: ContestEntryWithSquad,
+/** An entry as an event ranks it, with the entry the caller read, whose team's name a board shows. */
+export type LeaderboardEntryOf<Entry extends ContestEntry> = ContestLeaderboardEntryInput & { contestEntry: Entry };
+
+/** A contest entry as an event ranks it: its name and number, its guess, and its picks in one event. */
+export function toLeaderboardEntryInput<Entry extends ContestEntry>(
+  entry: Entry,
   picks: ContestLeaderboardEntryInput['picks'],
   entrySlotId: string | null,
-): ContestLeaderboardEntryInput {
+): LeaderboardEntryOf<Entry> {
   return {
     id: entry.id,
     entryNumber: entry.entryNumber,
     name: entry.name,
     squadId: entry.squadId,
-    squad: { name: entry.squadName },
     tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
     picks,
+    contestEntry: entry,
   };
 }
 
@@ -266,11 +266,11 @@ export async function loadEventPicks(
 }
 
 /** Of the contest's entries, those that SUBMITTED the event (on its entry slot, #2016), in the order given, each with its picks there. */
-export function submittedLeaderboardEntries(
-  entries: readonly ContestEntryWithSquad[],
+export function submittedLeaderboardEntries<Entry extends ContestEntry>(
+  entries: readonly Entry[],
   event: { sportEventId: string; entrySlotId: string | null },
   picks: ReadonlyMap<string, EntryEventPicks>,
-): ContestLeaderboardEntryInput[] {
+): LeaderboardEntryOf<Entry>[] {
   const eventPicks = picks.get(event.sportEventId);
   return entries
     .filter((entry) => contestEntrySlotStatus(entry, event.entrySlotId) === ContestEntryStatus.SUBMITTED)

@@ -240,7 +240,7 @@ export class StrokePlayResultService {
 
     const externalIds = [...new Set(rounds.map((round) => round.participantExternalId))];
     const participantIdByExternalId = new Map(
-      (await this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds)).map((mapping) => [mapping.externalId, mapping.participantId]),
+      (await this.deps.mappings.findByExternalIdsOnEvent(sportEventId, providerCode, externalIds)).map((mapping) => [mapping.externalId, mapping.participantId]),
     );
     const entryIdByParticipantId = new Map(
       (await this.deps.field.findBySportEvent(sportEventId)).map((entry) => [entry.participantId, entry.id]),

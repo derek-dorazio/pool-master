@@ -260,9 +260,9 @@ function world({
     }),
     entries: fakeContestEntryRepo({
       lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(!goneWithItsLeague),
-      findByContestWithSquad: mockFn<ContestEntryRepository['findByContestWithSquad']>(async (_contestId, options) =>
-        entries.filter((row) => options?.submittedFor === undefined
-          || row.slots.some((slot) => slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED'))),
+      findToSettleSlot: mockFn<ContestEntryRepository['findToSettleSlot']>(async (_contestId, contestSeasonSlotId) =>
+        entries.filter((row) => row.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'))),
+      findNamesByContest: mockFn<ContestEntryRepository['findNamesByContest']>(async () => entries),
     }),
     picks: fakeContestEntryPickRepo({
       findByEntriesAndEvents: jest.fn().mockImplementation(async (entryIds: readonly string[], sportEventIds: readonly string[]) =>

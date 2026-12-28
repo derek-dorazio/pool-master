@@ -8,16 +8,16 @@
  * saved (`loadSettledBracket`).
  */
 import type {
-  BracketSeatRepository,
   ContestEntryRepository,
-  ContestEntryRoundMatchPredictionRepository,
   ContestEntryWithSquad,
+  BracketSeatRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
-import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -58,8 +58,8 @@ export interface BracketChampionPick {
   outcome: PickOutcome;
 }
 
-export interface BracketEntryStanding {
-  entry: ContestEntryWithSquad;
+export interface BracketEntryStanding<Entry extends ContestEntry> {
+  entry: Entry;
   score: BracketScore;
   /** The team the entry picks to win the final, and how that pick stands; null with no final pick standing. */
   champion: BracketChampionPick | null;
@@ -69,7 +69,10 @@ export interface BracketEntryStanding {
   displayPosition: string;
 }
 
-export interface BracketStandings {
+/** How a caller reads the entries that submitted a bracket's one slot: with their teams' names only where it shows them. */
+export type SubmittedEntriesRead<Entry extends ContestEntry> = (contestId: string, contestSeasonSlotId: string) => Promise<readonly Entry[]>;
+
+export interface BracketStandings<Entry extends ContestEntry> {
   /** The event was cancelled: it counts for nothing (#743), so no entry scores and no game counts. */
   eventCancelled: boolean;
   /** The bracket's games, cancelled ones left out (all of them when the event was cancelled): an entry picks each one. */
@@ -83,7 +86,7 @@ export interface BracketStandings {
   /** The team each pick stands for, by pick id: its team, or the team its play-in-fed seat holds now; null for a seat not yet filled (#3969). */
   pickTeams: Map<string, string | null>;
   /** Ranked, best first. */
-  entries: BracketEntryStanding[];
+  entries: BracketEntryStanding<Entry>[];
 }
 
 /** Why a bracket cannot be scored: its rule failed to resolve, or names another definition than knockout round points. */
@@ -121,7 +124,7 @@ export interface SettledBracket {
 }
 
 export interface SettledBracketReadDeps {
-  entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
+  entries: Pick<ContestEntryRepository, 'findSubmittedForSlot'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findSettledGameSlots'>;
   /** The champion picks' teams: their field rows for the seed, then their participants for the name. */
@@ -140,7 +143,7 @@ export interface SettledBracketReadDeps {
 export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>): Promise<SettledBracket> {
   const contestId = contest.id;
   const entrySlotId = entryOnlySlotOf(contest);
-  const entries = entrySlotId === null ? [] : await deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId });
+  const entries = entrySlotId === null ? [] : await deps.entries.findSubmittedForSlot(contestId, entrySlotId);
   if (!countedForContest(contest)) {
     const level = scoreRankOf(1, entries.length > 1);
     return { gameCount: 0, tiebreakerActual: null, entries: entries.map((entry) => ({ entry, ...level, points: 0, correctPickCount: 0, champion: null })) };
@@ -186,20 +189,22 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: 
 /**
  * The contest's entries that submitted the event, scored and ranked. A cancelled event counts for
  * nothing (#743): none of its games is scored, so every entry stands unscored with nothing left
- * to reach, whatever results the games hold.
+ * to reach, whatever results the games hold. `readSubmitted` reads those entries: the board's with each
+ * team's name, a settle's without.
  */
-export async function loadBracketStandings(
+export async function loadBracketStandings<Entry extends ContestEntry>(
   deps: BracketStandingsReadDeps,
   contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds' | 'contestType' | 'coveredSlots'>,
   sportEvent: Pick<SportEvent, 'id' | 'status'>,
-): Promise<BracketStandings> {
+  readSubmitted: SubmittedEntriesRead<Entry>,
+): Promise<BracketStandings<Entry>> {
   const contestId = contest.id;
   const sportEventId = sportEvent.id;
   const entrySlotId = entryOnlySlotOf(contest);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
   const [configuration, entries, matches, teams, eventSeats] = await Promise.all([
     deps.configurations.findBracketScoringByContest(contestId),
-    entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId }),
+    entrySlotId === null ? [] : readSubmitted(contestId, entrySlotId),
     deps.eventGames.eventShapes([sportEventId]),
     deps.eventField.bracketTeams(sportEventId),
     deps.seats.findForEvent(sportEventId),

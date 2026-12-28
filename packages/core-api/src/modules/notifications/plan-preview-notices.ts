@@ -39,7 +39,7 @@ export const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_
 export interface PlanPreviewNoticeDeps {
   /** The league's commissioners, whom the reminder goes to. */
   users: Pick<UserRepository, 'findActiveCommissioners'>;
-  leagues: Pick<LeagueRepository, 'findPlansEndingBetween'>;
+  leagues: Pick<LeagueRepository, 'findWithPlanEndingBetween'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
   /** A league's job asks after its own league only (#2967). */
@@ -81,8 +81,8 @@ export class PlanPreviewNotices {
     const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (today === null) return DISCARD_BACKGROUND_JOB;
     // Still active, not on Free and ending within the window, as the sweep found it.
-    const league = (await this.deps.leagues.findPlansEndingBetween(now, new Date(now.getTime() + LOOKAHEAD_MS), [leagueId])).at(0);
-    if (league === undefined) return DISCARD_BACKGROUND_JOB;
+    const league = await this.deps.leagues.findWithPlanEndingBetween(leagueId, now, new Date(now.getTime() + LOOKAHEAD_MS));
+    if (league === null) return DISCARD_BACKGROUND_JOB;
     const reminder = reminderOf(league, today);
     if (reminder === null) return DISCARD_BACKGROUND_JOB;
     // Only this league's own reminder, the subject its send records, never every league told (#2967).

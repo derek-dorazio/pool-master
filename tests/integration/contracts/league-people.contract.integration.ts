@@ -412,7 +412,7 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('LeagueRepository.findPlansEndingBetween', () => {
-      it('answers the active paid leagues renewing in the window, soonest first, narrowed to the leagues named', async () => {
+      it('answers the active paid leagues renewing in the window, soonest first; findWithPlanEndingBetween answers the one league asked about when it is one of them', async () => {
         const w = world();
         const late = await league(w);
         const soon = await league(w);
@@ -424,9 +424,10 @@ describeRepositoryContract<LeaguePeople>(
         await w.setPlan(free.id, LeaguePlan.FREE, day(7));
         await w.setPlan(closed.id, LeaguePlan.PRO, day(7));
         await w.setPlan(outside.id, LeaguePlan.PRO, day(5));
-        const mine = [late.id, soon.id, free.id, closed.id, outside.id];
-        expect(ids(await w.leagues.findPlansEndingBetween(day(5), day(8), mine))).toEqual([soon.id, late.id]);
-        expect(ids(await w.leagues.findPlansEndingBetween(day(5), day(8), [late.id]))).toEqual([late.id]);
+        const mine = new Set([late.id, soon.id, free.id, closed.id, outside.id]);
+        expect(ids(await w.leagues.findPlansEndingBetween(day(5), day(8))).filter((id) => mine.has(id))).toEqual([soon.id, late.id]);
+        const asked = await Promise.all([late, soon, free, closed, outside].map(({ id }) => w.leagues.findWithPlanEndingBetween(id, day(5), day(8))));
+        expect(asked.map((row) => row?.id ?? null)).toEqual([late.id, soon.id, null, null, null]);
       });
     });
 

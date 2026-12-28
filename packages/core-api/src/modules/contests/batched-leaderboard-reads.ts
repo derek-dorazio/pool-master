@@ -108,13 +108,9 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findSettledSeasonTeamPicks: (slotIds) => loadEach(settledSeasonTeamPicks, slotIds),
     }),
     entries: withReads(deps.entries, {
-      findByContestWithSquad: async (contestId, options) => {
-        const contestEntries = await entries.load(contestId);
-        const { submittedFor } = options ?? {};
-        return submittedFor === undefined
-          ? contestEntries
-          : contestEntries.filter((entry) => contestEntrySlotStatus(entry, submittedFor) === ContestEntryStatus.SUBMITTED);
-      },
+      findByContestWithSquad: (contestId) => entries.load(contestId),
+      findSubmittedForSlot: async (contestId, contestSeasonSlotId) =>
+        (await entries.load(contestId)).filter((entry) => contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED),
     }),
     picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds) => picks.load({ entryIds, sportEventIds }) }),
     sportEvents: withReads(deps.sportEvents, { findByIds: (ids) => sportEvents.load(ids) }),

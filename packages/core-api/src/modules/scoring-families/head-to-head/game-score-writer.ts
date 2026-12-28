@@ -85,6 +85,7 @@ import type {
   GameSideScoreWrite,
   MatchStatusWrite,
   SportLeagueParticipantProviderMappingRepository,
+  GameHeldElsewhere,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,
@@ -107,9 +108,9 @@ import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 export interface GameScoreWriterDeps {
   providerCode: ProviderCode;
   matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent' | 'applyStatuses'>;
-  games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findByProviderExternalIds' | 'applySync'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findGamesHeldElsewhere' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
-  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
   results: Pick<MatchResultService, 'recordResults' | 'writeFedGameStatuses'>;
   /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
@@ -209,8 +210,8 @@ async function writeGameScoresOnce(
   const mappedHere = new Map(storedGames.flatMap((each) => (each.externalId === null ? [] : [[each.externalId, each.game] as const])));
   const matchById = new Map(loaded.map((match) => [match.id, match]));
   const unmapped = games.filter((game) => !mappedHere.has(game.providerGameId));
-  const elsewhere = new Map((await deps.games.findByProviderExternalIds(providerCode, { sportEventId }, unmapped.map((game) => game.providerGameId)))
-    .flatMap((each) => (each.externalId === null || each.game.sportEventId === sportEventId ? [] : [[each.externalId, each.game] as const])));
+  const elsewhere = new Map((await deps.games.findGamesHeldElsewhere(sportEventId, providerCode, unmapped.map((game) => game.providerGameId)))
+    .map((each) => [each.providerGameId, each]));
   const sidedMatches = unmapped.length === 0 ? [] : loaded.filter(hasBothSides);
   // A final or live game has a score to place on its match's sides; a game not under way has none.
   const scoredOfMapped = games.filter((game) => SCORED_STATES.has(game.state) && mappedHere.has(game.providerGameId));
@@ -848,7 +849,7 @@ function placeUnmappedGames(
   matches: readonly SidedMatch[],
   storedGames: readonly ProviderMappedGame[],
   batchIds: ReadonlySet<string>,
-  elsewhere: ReadonlyMap<string, SportEventRoundMatchGame>,
+  elsewhere: ReadonlyMap<string, GameHeldElsewhere>,
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
   sportEventId: string,
@@ -898,7 +899,7 @@ function placeUnmappedGames(
       placement.placed.push({ feed, gameId, gameNumber, match, stored: stored?.game ?? null });
       const movedFrom = elsewhere.get(feed.providerGameId);
       if (movedFrom !== undefined) {
-        placement.moved.push({ id: movedFrom.id, movedToGameId: gameId });
+        placement.moved.push({ id: movedFrom.sportEventRoundMatchGameId, movedToGameId: gameId });
         placement.gamesChangedEventIds.add(movedFrom.sportEventId);
         placement.movedFromEventIds.add(movedFrom.sportEventId);
         placement.findings.push({ kind: ProviderSyncFindingKind.GAME_MOVED, providerValue: feed.providerGameId });
@@ -1044,7 +1045,7 @@ async function participantsOfSides(deps: Pick<GameScoreWriterDeps, 'eventPartici
 async function participantsOfTeams(deps: Pick<GameScoreWriterDeps, 'providerCode' | 'mappings'>, sportEventId: string, games: readonly GameScoreUpdate[]): Promise<Map<string, string>> {
   const ids = [...new Set(games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]))];
   if (ids.length === 0) return new Map();
-  const mappings = await deps.mappings.findByProviderExternalIds(deps.providerCode, { sportEventId }, ids);
+  const mappings = await deps.mappings.findByExternalIdsOnEvent(sportEventId, deps.providerCode, ids);
   return new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
 }
 

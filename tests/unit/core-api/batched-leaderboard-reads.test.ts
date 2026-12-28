@@ -110,13 +110,13 @@ describe('batchedLeaderboardDeps', () => {
     expect(reads.configurations.findBracketScoringByContests).toHaveBeenCalledTimes(1);
   });
 
-  it('gives each contest its entries, only those submitted for a slot when asked, in one read', async () => {
+  it('gives each contest its entries, and the entries that submitted a slot, in one read', async () => {
     const { reads, deps } = ports();
 
     const [all, submitted, other] = await Promise.all([
       deps.entries.findByContestWithSquad('c1'),
-      deps.entries.findByContestWithSquad('c1', { submittedFor: 'week-1' }),
-      deps.entries.findByContestWithSquad('c2', {}),
+      deps.entries.findSubmittedForSlot('c1', 'week-1'),
+      deps.entries.findByContestWithSquad('c2'),
     ]);
 
     expect([all.map((row) => row.id), submitted.map((row) => row.id), other.map((row) => row.id)]).toEqual([['e1', 'e2'], ['e1'], ['e3']]);

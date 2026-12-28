@@ -155,11 +155,13 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfProviderEventsExceptSlots: resolve('resolveOpenOfProviderEventsExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
+    resolveOpenOfSeasonSlotNotSeenSince: resolve('resolveOpenOfSeasonSlotNotSeenSince'),
     resolveOpenOfCup: resolve('resolveOpenOfCup'),
     resolveOpenOfOverrides: resolve('resolveOpenOfOverrides'),
     resolveOpenOfLeagues: resolve('resolveOpenOfLeagues'),
     resolveOpenOfLeagueExceptParticipants: resolve('resolveOpenOfLeagueExceptParticipants'),
     resolveOpenOfLeagueAtProvider: resolve('resolveOpenOfLeagueAtProvider'),
+    resolveOpenOfLeagueAtProviderNotSeenSince: resolve('resolveOpenOfLeagueAtProviderNotSeenSince'),
     resolveOpenOfLeagueValues: resolve('resolveOpenOfLeagueValues'),
     resolveOpenOfLeagueCompetitionValues: resolve('resolveOpenOfLeagueCompetitionValues'),
     resolveOpenOfLeagueExceptValues: resolve('resolveOpenOfLeagueExceptValues'),
@@ -692,7 +694,7 @@ describe('ProviderSyncFindingService league resolves by source', () => {
 
     await findings.resolveOfLeagueOfProviderNotSeenSince(PROVIDER_ROW, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', lastSeenBefore: runStartedAt });
 
-    expect(table.resolved).toEqual([{ resolveOpenOfLeagueAtProvider: { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', provider: PROVIDER_ROW, lastSeenBefore: runStartedAt } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfLeagueAtProviderNotSeenSince: { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', provider: PROVIDER_ROW, lastSeenBefore: runStartedAt } }]);
   });
 
   it('resolves the Provider\'s slot findings of the kind given but those of the Season slots still holding it', async () => {
@@ -791,9 +793,9 @@ describe('ProviderSyncFindingService after a Re-settle (18.B)', () => {
     await findings.resolveResettledSlot('slot-1', NOW);
 
     expect(table.resolved).toEqual([
-      { resolveOpenOfSeasonSlots: { kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotIds: ['slot-1'], lastSeenBefore: NOW } },
-      { resolveOpenOfSeasonSlots: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotIds: ['slot-1'], lastSeenBefore: NOW } },
-      { resolveOpenOfSeasonSlots: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotIds: ['slot-1'], lastSeenBefore: NOW } },
+      { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
+      { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
+      { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
     ]);
   });
 });

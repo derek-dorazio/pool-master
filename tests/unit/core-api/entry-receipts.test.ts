@@ -225,7 +225,7 @@ describe('EntryReceipts', () => {
   /** The drawn board with its contest's entries and event, as SquaresService hands them over. */
   async function drawn(board: DrawnSquaresBoard, sent: EntryReceipts = receipts()): Promise<void> {
     const [entries, sportEvent] = await Promise.all([
-      world.entryRepo().findByContestWithSquad(board.contest.id),
+      world.entryRepo().findNamesByContestWithSquad(board.contest.id),
       world.sportEventRepo().findById(world.contests.get(board.contest.id)?.sportEventIds[0] ?? ''),
     ]);
     if (!sportEvent) throw new Error('event missing');

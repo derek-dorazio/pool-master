@@ -950,7 +950,7 @@ describe('SportLeagueParticipantRepository — reads and writes', () => {
     await expect(mappings.findByParticipant(participant.id)).resolves.toEqual([]);
   });
 
-  it('PrismaSportLeagueParticipantProviderMappingRepository.findByProviderExternalIds: [by-league] by a sport league, finds the provider ids asked for of that league\'s own participants only, though another league has the same feed id (#2165)', async () => {
+  it('PrismaSportLeagueParticipantProviderMappingRepository.findByExternalIdsInLeague: finds the provider ids asked for of that league\'s own participants only, though another league has the same feed id (#2165)', async () => {
     const sport = await golfSport();
     const mappings = eachCallAsWriteRoute(new PrismaSportLeagueParticipantProviderMappingRepository(getAppPrisma()), ['bind']);
     const [mine, unasked] = [await createParticipant(sport.id, 'Polled'), await createParticipant(sport.id, 'Not asked')];
@@ -961,7 +961,7 @@ describe('SportLeagueParticipantRepository — reads and writes', () => {
     await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-2', participantId: unasked.id, sportLeagueId: unasked.sportLeagueId, mappedAt });
     await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'poll-1', participantId: elsewhere.id, sportLeagueId: other.id, mappedAt });
 
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportLeagueId: mine.sportLeagueId }, ['poll-1'])).resolves.toEqual([expect.objectContaining({ participantId: mine.id, externalId: 'poll-1' })]);
+    await expect(mappings.findByExternalIdsInLeague(mine.sportLeagueId, ProviderCode.BALLDONTLIE, ['poll-1'])).resolves.toEqual([{ participantId: mine.id, externalId: 'poll-1' }]);
   });
 
   it('reads no provider identities when asked about no external ids, though the provider has some', async () => {
@@ -970,7 +970,8 @@ describe('SportLeagueParticipantRepository — reads and writes', () => {
     const participant = await createParticipant(sport.id, 'Unasked');
     await mappings.bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'feed-7', participantId: participant.id, sportLeagueId: participant.sportLeagueId, mappedAt: new Date('2026-05-01T00:00:00.000Z') });
 
-    await expect(mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: randomUUID() }, [])).resolves.toEqual([]);
+    await expect(mappings.findByExternalIdsOnEvent(randomUUID(), ProviderCode.BALLDONTLIE, [])).resolves.toEqual([]);
+    await expect(mappings.findByExternalIdsInLeague(participant.sportLeagueId, ProviderCode.BALLDONTLIE, [])).resolves.toEqual([]);
   });
 });
 

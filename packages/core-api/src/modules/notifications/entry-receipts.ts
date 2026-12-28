@@ -15,6 +15,7 @@ import { eventNameLabel, roundLabels } from '@poolmaster/shared/display-strings'
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryWithSquad,
+  EntryNameWithSquad,
   LeagueRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
@@ -97,7 +98,7 @@ export type DrawnSquaresBoard = Pick<SquaresBoard, 'contest' | 'rowTeamName' | '
 /** The drawn board with the contest's entries and its event, as SquaresService already holds them. */
 export interface DrawnSquares {
   board: DrawnSquaresBoard;
-  entries: readonly ContestEntryWithSquad[];
+  entries: readonly EntryNameWithSquad[];
   sportEvent: SportEvent;
 }
 
@@ -225,7 +226,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   /** The receipt for every active owner of the entry's squad, to queue in one batch with the others. */
   private ownerEmails(setting: ReceiptSetting, input: {
     contest: ContestRow;
-    entry: ContestEntryWithSquad;
+    entry: EntryNameWithSquad;
     sportEvent: SportEvent;
     about: EmailSubjectByTemplate[typeof TEMPLATE_KEY];
     data: Pick<ContestEntryCompletedEmailData, 'submittedAt' | 'tiebreaker' | 'receipt'>;

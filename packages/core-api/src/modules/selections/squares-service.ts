@@ -24,7 +24,7 @@ import type {
   ContestConfigurationRepository,
   ContestEntryRepository,
   ContestEntryStandingRepository,
-  ContestEntryWithSquad,
+  EntryName,
   ContestRepository,
   ContestSquaresRepository,
   LeagueMembershipRepository,
@@ -78,7 +78,7 @@ const AUTOMATIC_DRAW = Symbol('automatic squares draw');
 export interface SquaresServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
-  entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
+  entries: Pick<ContestEntryRepository, 'findNamesByContest' | 'findNamesByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
@@ -163,7 +163,7 @@ interface SquaresContext {
   match: SportEventRoundMatchStructure;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
-  entries: ContestEntryWithSquad[];
+  entries: EntryName[];
   squares: ContestEntrySquare[];
   draw: ContestSquaresDraw | null;
   isCommissioner: boolean;
@@ -336,9 +336,9 @@ export class SquaresService {
     );
     // The draw read the boxes under the contest lock, so a box claimed or cleared since the load
     // is in them; the entries it submitted are read again, the rest is as loaded (#1201).
-    const drawn = { ...context, squares: drawnBoxes, entries: await this.deps.entries.findByContestWithSquad(contestId), draw };
-    const board = await this.buildBoard(drawn);
-    await this.deps.receipts?.squaresDrawn({ board, entries: drawn.entries, sportEvent: context.sportEvent });
+    const entries = await this.deps.entries.findNamesByContestWithSquad(contestId);
+    const board = await this.buildBoard({ ...context, squares: drawnBoxes, entries, draw });
+    await this.deps.receipts?.squaresDrawn({ board, entries, sportEvent: context.sportEvent });
     return { outcome: 'drawn', board };
   }
 
@@ -354,7 +354,7 @@ export class SquaresService {
       sportEventId === undefined ? Promise.resolve(null) : this.deps.sportEvents.findById(sportEventId),
       // The grid's one Game and its match's shape, not its event's every match (#1201, #2019).
       contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.gameResults.gameResult(contest.squaresGame.sportEventRoundMatchGameId),
-      this.deps.entries.findByContestWithSquad(contestId),
+      this.deps.entries.findNamesByContest(contestId),
       this.deps.squares.findSquares(contestId),
       this.deps.squares.findDraw(contestId),
     ]);
@@ -443,7 +443,7 @@ export class SquaresService {
   private async withBoxesReread(context: SquaresContext): Promise<SquaresContext> {
     const [squares, entries] = await Promise.all([
       this.deps.squares.findSquares(context.contest.id),
-      this.deps.entries.findByContestWithSquad(context.contest.id),
+      this.deps.entries.findNamesByContest(context.contest.id),
     ]);
     return { ...context, squares, entries };
   }
@@ -467,7 +467,7 @@ export class SquaresService {
   }
 
   /** Whether the actor is a member of the entry's squad. */
-  private async ownsEntry(entry: ContestEntryWithSquad, actor: SquaresActor): Promise<boolean> {
+  private async ownsEntry(entry: EntryName, actor: SquaresActor): Promise<boolean> {
     const memberships = await this.deps.squadMemberships.findBySquads([entry.squadId]);
     return memberships.some((membership) => membership.userId === actor.userId);
   }

@@ -707,13 +707,6 @@ interface NoEnterableGameFacts {
  */
 export type SportEventRoundMatchGameSync = SportEventRoundMatchGameSyncBase & (SourcedGameFacts | NoEnterableGameFacts);
 
-/**
- * Where a provider's game ids are looked up (#2678): the mapping of the provider by an event's
- * league, in any of that league's events, or every league mapping of one provider league, as a
- * webhook names it.
- */
-export type GameIdScope = { sportEventId: string } | { providerLeagueCode: string };
-
 /** A Game a provider league names by an id (#3288), with its event and league. */
 export interface GameNamedAtProvider {
   sportLeagueId: string;
@@ -721,6 +714,12 @@ export interface GameNamedAtProvider {
   sportEventRoundMatchGameId: string;
   providerGameId: string;
 }
+
+/** A Game of another event that holds a provider's game id: the Game and event a moved game leaves. */
+export type GameHeldElsewhere = Pick<GameNamedAtProvider, 'providerGameId' | 'sportEventRoundMatchGameId' | 'sportEventId'>;
+
+/** A Game a provider's notification names, and the event it is in. */
+export type NotifiedGame = Pick<GameNamedAtProvider, 'sportEventRoundMatchGameId' | 'sportEventId'>;
 
 /** A Game's id at a provider mapping, to add where the Game has none there (#3288). */
 export interface GameProviderIdRow {
@@ -736,7 +735,7 @@ export interface SportEventRoundMatchGameRepository {
    * mapping to it (#3288), each with its event, by Game id. A moved Game's place is its newer
    * one's. One read however many ids.
    * Called by: `ProviderDocumentService`, for the events a SCORES or BOX_SCORES document is for.
-   * Don't use for: a Game with its scores (`findByProviderExternalIds`).
+   * Don't use for: an event's Games with their scores (`findBySportEvent`).
    */
   findNamedAtProviderLeague(providerLeagueId: string, kind: typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES, providerGameIds: readonly string[]): Promise<GameNamedAtProvider[]>;
   /**
@@ -775,7 +774,7 @@ export interface SportEventRoundMatchGameRepository {
    * differ, which has the feed's ids in hand. One statement however many ids.
    *
    * Don't use for: every Game's id (use `findProviderIdsBySportEvent`); a Game with its scores (use
-   * `findByProviderExternalIds`); an id another event's Game holds (use `findProviderIdsHeldElsewhere`).
+   * `findBySportEvent`); an id another event's Game holds (use `findProviderIdsHeldElsewhere`).
    */
   findGameIdsByProviderExternalIds(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<GameProviderId[]>;
   /**
@@ -784,7 +783,7 @@ export interface SportEventRoundMatchGameRepository {
    * from another event. The ids are ones no Game of this event holds. For the feed's placement,
    * asked through the event games reader's `providerIdsHeldElsewhere`. One statement however many ids.
    *
-   * Don't use for: the Game that holds an id (use `findByProviderExternalIds`); this event's own
+   * Don't use for: the Game that holds an id (use `findGamesHeldElsewhere`); this event's own
    * Games' ids (use `findProviderIdsBySportEvent`).
    */
   findProviderIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<string[]>;
@@ -793,23 +792,29 @@ export interface SportEventRoundMatchGameRepository {
    * for each, by match and game number. Called by the score sync's writer, which compares each score.
    *
    * Don't use for: matching a feed's game ids, which reads only those (use
-   * `findByProviderExternalIds`); the Games' provider ids alone (use `findProviderIdsBySportEvent`);
+   * `findGameIdsByProviderExternalIds`); the Games' provider ids alone (use `findProviderIdsBySportEvent`);
    * their times and statuses (use the match port's `findSchedulesBySportEvents`).
    */
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
   /**
-   * The Games the provider's game ids are mapped to within `scope` (#2678): a game id is one
-   * league mapping's, never assumed across leagues. One per id and league mapping at most.
+   * The Games of other events in the same league that hold these provider game ids, each with the id,
+   * its Game and its event, at the mapping of the event's league its syncs read (#2678), in no order:
+   * a game id is one league mapping's, never assumed across leagues. For the score sync, which moves
+   * each here from the event the feed moved it out of. One statement however many ids.
    *
-   * Don't use for: whether another event holds an id (use `findProviderIdsHeldElsewhere`).
-   *
-   * Cases:
-   * - of-event: the ids at the selected mapping of the event's league, as a sync reads them
-   * - of-provider-league: the ids at every league's selected mapping of one provider league, as a webhook names it
-   *
-   * Don't use for: an event's whole schedule (`findBySportEvent`).
+   * Don't use for: which ids are held elsewhere and nothing of the Games (use
+   * `findProviderIdsHeldElsewhere`); a webhook's game (use `findNotifiedGames`).
    */
-  findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
+  findGamesHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<GameHeldElsewhere[]>;
+  /**
+   * The Games a provider's notification names by its game id, each with its event, in no order: at
+   * every league's selected mapping of the one provider league the webhook names (#2678), so one Game
+   * a league at most.
+   *
+   * Don't use for: a sync's game ids, which are its event's league's (use
+   * `findGameIdsByProviderExternalIds` and `findGamesHeldElsewhere`).
+   */
+  findNotifiedGames(providerCode: ProviderCode, providerLeagueCode: string, providerGameId: string): Promise<NotifiedGame[]>;
   /** One score sync's writes, all or none, with the jobs that follow them. */
   applySync(sync: SportEventRoundMatchGameSync, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Records when a provider's notification about each of these Games arrived (#1499). */

@@ -11,10 +11,8 @@
  */
 import type {
   ContestEntryRoundMatchPredictionRepository,
-  ContestEntryRepository,
   ContestEntrySeasonPrediction,
   ContestEntrySlotStandingRepository,
-  ContestEntryWithSquad,
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -22,9 +20,9 @@ import {
   SeasonSlotStatus,
   contestEntrySlotStatus,
   entrySlotOfCoveredSlot,
-  hasSubmittedAnySlot,
   type Contest,
   type ContestEntry,
+  type EntrySlotStatuses,
   type SportEvent,
   type SportEventRoundMatchStructure,
   isLocked,
@@ -41,10 +39,6 @@ export interface SurvivorRecordsReadDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvents'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findSettledGameSlots' | 'findSettledSurvivorWeeks'>;
-}
-
-export interface SurvivorStandingsReadDeps extends SurvivorRecordsReadDeps {
-  entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
 }
 
 /** The slot of an event an open week is played in: what its games are read by. */
@@ -101,8 +95,8 @@ export interface SurvivorSeasonWeek<Game extends SportEventRoundMatchStructure =
   games: Game[];
 }
 
-export interface SurvivorEntryStanding {
-  entry: ContestEntryWithSquad;
+export interface SurvivorEntryStanding<Entry extends ContestEntry> {
+  entry: Entry;
   run: SurvivorRun;
   /** The entry's pick in each week, by the week's covered slot. */
   picks: Map<string, SurvivorSeasonPick>;
@@ -115,10 +109,10 @@ export interface SurvivorEntryStanding {
   displayPosition: string;
 }
 
-export interface SurvivorSeasonStandings<Game extends SportEventRoundMatchStructure = SportEventRoundMatchStructure> {
+export interface SurvivorSeasonStandings<Game extends SportEventRoundMatchStructure, Entry extends ContestEntry> {
   weeks: SurvivorSeasonWeek<Game>[];
   /** Ranked, best first: every entry that submitted a week. */
-  entries: SurvivorEntryStanding[];
+  entries: SurvivorEntryStanding<Entry>[];
 }
 
 /**
@@ -167,7 +161,7 @@ async function loadSurvivorWeeks<Game extends SportEventRoundMatchStructure>(
 
 /** The entry's weeks as its run reads them, from its picks across the season and what its settled weeks saved, each by the week's covered slot. */
 export function survivorWeeksOf(
-  entry: Pick<ContestEntry, 'slots'>,
+  entry: EntrySlotStatuses,
   weeks: readonly SurvivorSeasonWeek[],
   picks: ReadonlyMap<string, SurvivorSeasonPick>,
   saved: ReadonlyMap<string, SurvivorSavedWeek>,
@@ -256,27 +250,27 @@ export async function loadSurvivorRecords<Game extends SportEventRoundMatchStruc
 }
 
 /** An entry's run through the contest's weeks, from the records read for it: the one way its season is worked out. */
-export function survivorRunOf(entry: Pick<ContestEntry, 'id' | 'slots'>, records: SurvivorRecords, lives: number): SurvivorRun {
+export function survivorRunOf(entry: Pick<ContestEntry, 'id'> & EntrySlotStatuses, records: SurvivorRecords, lives: number): SurvivorRun {
   const { weeks, picksByEntry, savedByEntry } = records;
   return survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>(), savedByEntry.get(entry.id) ?? new Map<string, SurvivorSavedWeek>()), lives);
 }
 
 /**
- * The season so far: every entry that submitted a week, run through the weeks with the contest's
+ * The season so far: `counted`, every entry that submitted a week, run through the weeks with the contest's
  * `lives` (`survivorLivesOf`, #1754) and ranked: entries still standing first, then more lives
  * left, then more weeks survived. Entries out have no life left, and the one out later survived
  * more weeks. Entries that tie share a place. Settled weeks count as they were saved; `savedSlotIds`
  * as `loadSurvivorRecords` reads it.
  */
-export async function loadSurvivorSeason<Game extends SportEventRoundMatchStructure>(
-  deps: SurvivorStandingsReadDeps,
+export async function loadSurvivorSeason<Game extends SportEventRoundMatchStructure, Entry extends ContestEntry>(
+  deps: SurvivorRecordsReadDeps,
   contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  counted: readonly Entry[],
   now: Date,
   lives: number,
   readOpenGames: OpenWeekGamesRead<Game>,
   savedSlotIds?: ReadonlySet<string>,
-): Promise<SurvivorSeasonStandings<Game>> {
-  const counted = (await deps.entries.findByContestWithSquad(contest.id)).filter(hasSubmittedAnySlot);
+): Promise<SurvivorSeasonStandings<Game, Entry>> {
   const records = await loadSurvivorRecords(deps, contest, counted.map((entry) => entry.id), now, readOpenGames, { savedSlotIds });
   const { weeks, picksByEntry } = records;
 

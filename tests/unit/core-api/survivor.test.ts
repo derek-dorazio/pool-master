@@ -766,6 +766,15 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     expect(board.weeks.map((week) => [week.weekNumber, week.started, week.aliveCount])).toEqual([[1, true, 3], [2, true, 1], [3, false, 0]]);
   });
 
+  it('leaves an entry that never submitted a week off the board', async () => {
+    const context = setup();
+    context.enter('Eve', []);
+    context.playWeek1();
+    context.setNow(later(WEEK_2, 2));
+
+    expect((await context.leaderboard()).entries.map((entry) => entry.entryName).sort()).toEqual(['Alice', 'Bob', 'Cara', 'Dan']);
+  });
+
   it('tells each viewer in their entries\' places whether their entry is out, as the board has it, so a later week asks only entries still in for picks', async () => {
     const context = setup();
     context.playWeek1();

@@ -65,7 +65,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
       configurations,
       standings: { findByContest: jest.fn(async () => standings) },
       entries: {
-        findByContestWithSquad: jest.fn(async () => [
+        findNamesByContestWithSquad: jest.fn(async () => [
           entry('entry-1', 'Alpha', 'squad-1', 'Team One'),
           entry('entry-2', 'Bravo', 'squad-2', 'Team Two'),
         ]),
