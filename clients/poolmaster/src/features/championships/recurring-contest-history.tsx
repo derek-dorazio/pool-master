@@ -65,10 +65,10 @@ export function RecurringContestHistory({ leagueCode, leagueId, squadId }: { lea
         )] : season.finishes.map((finish) => (
           <SectionRow
             facts={displayString('page.championships.recurringOfEntries', { count: finish.rankedEntryCount, n: finish.rankedEntryCount })}
-            key={finish.contestId}
+            key={finish.id}
             name={season.seasonName}
-            testId={`recurring-history-contest-${finish.contestId}`}
-            to={buildLeagueContestPath(leagueCode, finish.contestId)}
+            testId={`recurring-history-contest-${finish.id}`}
+            to={finish.contestId === null ? undefined : buildLeagueContestPath(leagueCode, finish.contestId)}
             value={formatPlace({ position: finish.place, tied: finish.tied })}
           />
         ))))}

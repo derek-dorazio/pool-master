@@ -55,11 +55,11 @@ export function MoreContestsCard({
           {finals.map((contest) => (
             <SectionRow
               facts={describeRecentlyFinal(contest, locale)}
-              isHighlighted={contest.contestId === focusContestId}
-              key={contest.contestId}
+              isHighlighted={contest.contestId !== null && contest.contestId === focusContestId}
+              key={contest.id}
               name={contest.name}
-              testId={`league-home-final-${contest.contestId}`}
-              to={buildLeagueContestPath(leagueCode, contest.contestId)}
+              testId={`league-home-final-${contest.id}`}
+              to={contest.contestId === null ? undefined : buildLeagueContestPath(leagueCode, contest.contestId)}
             />
           ))}
         </SectionRows>

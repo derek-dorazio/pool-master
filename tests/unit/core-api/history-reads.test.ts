@@ -104,7 +104,6 @@ async function leagueWithSeasons(seasonCount: number) {
     cups: cupService,
     closedYears: counted(closedYears, reads),
     now: () => HISTORY_NOW,
-    contests: { findFinishedYearsByLeague: () => Promise.resolve([]) },
   });
 
   for (let index = 0; index < seasonCount; index += 1) {

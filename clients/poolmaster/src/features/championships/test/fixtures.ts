@@ -180,6 +180,7 @@ export function buildRunningChampionship(overrides: Partial<ChampionshipDto> = {
 /** A contest that went final in 2026: the Masters, won by Birdie Bandits from 12 entries. */
 export function buildContestResult(overrides: Partial<ContestResultSummaryDto> = {}): ContestResultSummaryDto {
   return {
+    id: overrides.contestId ?? 'contest-1',
     contestId: 'contest-1',
     name: 'Masters Tiers',
     sportLeagueName: 'PGA Tour',
@@ -189,8 +190,6 @@ export function buildContestResult(overrides: Partial<ContestResultSummaryDto> =
     count: 'COUNTED',
     winners: [{ squadId: 'team-2', squadName: 'Birdie Bandits', squadIconKey: 'CAPTAIN_SMILE_SUNSET' }],
     squadFinish: null,
-    // A team with a finish in a contest entered it.
-    squadEntered: overrides.squadFinish !== undefined && overrides.squadFinish !== null,
     ...overrides,
   };
 }
@@ -289,8 +288,8 @@ export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
           name: 'Masters Tiered: 1 golfer per tier',
           contestType: 'TIERED',
           seasons: [
-            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-masters-26', place: 1, tied: true, rankedEntryCount: 12 }] },
-            { seasonId: '00000000-0000-4000-8000-000000000402', seasonName: '2025', year: 2025, finishes: [{ contestId: 'contest-masters-25', place: 3, tied: false, rankedEntryCount: 1 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-masters-26', contestId: 'contest-masters-26', place: 1, tied: true, rankedEntryCount: 12 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000402', seasonName: '2025', year: 2025, finishes: [{ id: 'contest-masters-25', contestId: 'contest-masters-25', place: 3, tied: false, rankedEntryCount: 1 }] },
             { seasonId: '00000000-0000-4000-8000-000000000403', seasonName: '2024', year: 2024, finishes: [] },
           ],
         },
@@ -300,7 +299,7 @@ export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
           name: 'US Open Tiered: 1 golfer per tier',
           contestType: 'TIERED',
           seasons: [
-            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-us-open-26', place: 7, tied: false, rankedEntryCount: 12 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-us-open-26', contestId: 'contest-us-open-26', place: 7, tied: false, rankedEntryCount: 12 }] },
           ],
         },
       ],
@@ -315,7 +314,7 @@ export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
           name: 'NFL Playoffs Bracket',
           contestType: 'BRACKET',
           seasons: [
-            { seasonId: '00000000-0000-4000-8000-000000000404', seasonName: '2025-26', year: 2026, finishes: [{ contestId: 'contest-bracket-26', place: 2, tied: false, rankedEntryCount: 9 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000404', seasonName: '2025-26', year: 2026, finishes: [{ id: 'contest-bracket-26', contestId: 'contest-bracket-26', place: 2, tied: false, rankedEntryCount: 9 }] },
           ],
         },
       ],

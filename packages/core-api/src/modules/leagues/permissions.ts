@@ -370,8 +370,7 @@ export function squadInPath(
     }
     const squadId = paramOf(request, 'squadId');
     if (!squadId) {
-      await sendError(reply, 400, 'SQUAD_ID_REQUIRED', 'Squad id is required');
-      return null;
+      throw new Error(`Squad scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :squadId`);
     }
     const squad = await squadRepo.findById(squadId);
     if (!squad || squad.leagueId !== leagueId) {
