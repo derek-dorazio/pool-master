@@ -2,7 +2,7 @@
  * What names a final contest's trophy, read with the contest: the setup it was made from, the
  * definitions of the Season slots it covers in play order, its one event's name, its sports league
  * and Season, and the Season before it. One select and one assembly, shared by the two reads that
- * need them: the open years' trophy contests (`ChampionshipRepository.findTrophyContests`) and the
+ * need them: the open years' history contests (`ChampionshipRepository.findOpenHistoryContests`) and the
  * year close's contests (`LeagueChampionshipYearRepository.readCloseContests`), so the trophy key
  * the close stores is built from the same parts the open year shows.
  * Don't use for: a closed year's trophies. Those read the ids and names the close stored.

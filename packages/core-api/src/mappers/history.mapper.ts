@@ -6,6 +6,7 @@ import { cupName, toCupPlaceDto } from './cups.mapper';
 
 export function toContestResultSummaryDto(view: ContestResultView): ContestResultSummaryDto {
   return {
+    id: view.id,
     contestId: view.contestId,
     name: view.name,
     sportLeagueName: view.sportLeagueName,
@@ -20,7 +21,6 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
       displayPlace: scoreRankOf(view.squadFinish.place, view.squadFinish.tied).displayPosition,
       points: view.squadFinish.points,
     },
-    squadEntered: view.squadEntered,
   };
 }
 
@@ -99,7 +99,7 @@ function toRecordStandDto(view: RecordStandView): RecordStandDto {
     holders: view.holders.map((holder) => ({
       squad: toChampionshipSquadDto(holder.squad),
       year: holder.year,
-      contestId: holder.contest?.id ?? null,
+      contestId: holder.contest?.contestId ?? null,
       contestName: holder.contest?.name ?? null,
     })),
   };
@@ -141,7 +141,7 @@ export function toRecurringSportLeagueDto(view: RecurringSportLeagueView): Recur
         seasonId: season.seasonId,
         seasonName: season.seasonName,
         year: season.year,
-        finishes: season.finishes.map(({ contestId, place, tied, rankedEntryCount }) => ({ contestId, place, tied, rankedEntryCount })),
+        finishes: season.finishes.map(({ id, contestId, place, tied, rankedEntryCount }) => ({ id, contestId, place, tied, rankedEntryCount })),
       })),
     })),
   };

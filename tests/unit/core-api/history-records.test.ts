@@ -2,40 +2,39 @@
  * The record book (#873): each record ranked from the league's counted contest finishes and its
  * championships of years over, with every holder on a tie and the next best.
  */
-import { RecordType, ContestType, isHallOfLameRecord, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import type { HistoryContest } from '@poolmaster/shared/db';
+import { RecordType, ContestType, isHallOfLameRecord } from '@poolmaster/shared/domain';
 import type { PerpetualTrophy } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { rankRecords, type RankedRecord } from '../../../packages/core-api/src/modules/history/records';
+import { buildHistoryContest } from '../../support/in-memory-championship';
 
 let settled = 0;
 
-/** A squad's finish, settled after every finish made before it. */
-function finish(squadId: string, place: number, overrides: Partial<SettledContestSquadFinish> = {}): SettledContestSquadFinish {
+/** A contest and each squad's place in it, settled after every contest made before it, with 10 entries ranked. */
+function contest(championshipYear: number, places: Array<[string, number]>, overrides: Partial<HistoryContest> = {}): HistoryContest {
   settled += 1;
-  return {
-    leagueId: 'league',
-    championshipYear: 2025,
-    squadId,
-    contestId: `contest-${String(settled)}`,
-    place,
-    tiedCount: 1,
+  return buildHistoryContest(`contest-${String(settled)}`, championshipYear, places, {
     rankedEntryCount: 10,
     settledAt: new Date(Date.UTC(2025, 0, 1) + settled * 60_000),
     ...overrides,
-  };
+  });
 }
 
+/** A contest one squad placed in. */
+const finish = (squadId: string, place: number, championshipYear = 2025) => contest(championshipYear, [[squadId, place]]);
+
 /** The record book alone, the Hall of Lame hidden, as for most tests here. */
-function rankBook(finishes: SettledContestSquadFinish[], championships: Parameters<typeof rankRecords>[1]): RankedRecord[] {
-  return rankRecords(finishes, championships, [], { hallOfLame: false });
+function rankBook(contests: HistoryContest[], championships: Parameters<typeof rankRecords>[1]): RankedRecord[] {
+  return rankRecords(contests, championships, [], { hallOfLame: false });
 }
 
 function record(records: RankedRecord[], type: RecordType): RankedRecord | undefined {
   return records.find((row) => row.type === type);
 }
 
-/** A stand as `[value, [squadId, year, contestId][]]`. */
+/** A stand as `[value, [squadId, year, contest id][]]`. */
 function stand(row: RankedRecord['best'] | null | undefined) {
-  return row ? [row.value, row.holders.map((holder) => [holder.squadId, holder.year, holder.contestId])] : null;
+  return row ? [row.value, row.holders.map((holder) => [holder.squadId, holder.year, holder.contest?.id ?? null])] : null;
 }
 
 describe('rankRecords', () => {
@@ -65,12 +64,22 @@ describe('rankRecords', () => {
     expect(record(records, RecordType.BACK_TO_BACK_CHAMPIONS)?.nextBest).toBeNull();
   });
 
+  it('runs contests settled at the same moment in name order, and two of one name in id order, whatever order they arrive in', () => {
+    const settledAt = new Date('2025-04-14T00:00:00.000Z');
+    const level = (id: string, name: string, place: number) => buildHistoryContest(id, 2025, [['eagles', place]], { name, settledAt });
+    // Alpha 2nd, then the two Bravos, 3rd and 5th, then Zulu 6th: a podium run of two, of one with the Bravos swapped.
+    const contests = [level('9', 'Alpha', 2), level('1', 'Bravo', 3), level('2', 'Bravo', 5), level('0', 'Zulu', 6)];
+
+    for (const arrived of [contests, [...contests].reverse()]) {
+      expect(stand(record(rankBook(arrived, []), RecordType.LONGEST_PODIUM_RUN)?.best)).toEqual([2, [['eagles', 2025, null]]]);
+    }
+  });
+
   it('counts wins in a year and of all time, a shared 1st counting for each', () => {
     const records = rankBook([
-      finish('eagles', 1, { championshipYear: 2024 }),
-      finish('eagles', 1, { championshipYear: 2025 }),
-      finish('eagles', 1, { championshipYear: 2025, tiedCount: 2 }),
-      finish('birdies', 1, { championshipYear: 2025, tiedCount: 2, contestId: 'contest-3' }),
+      finish('eagles', 1, 2024),
+      finish('eagles', 1),
+      contest(2025, [['eagles', 1], ['birdies', 1]]),
     ], []);
 
     expect(stand(record(records, RecordType.MOST_WINS_IN_A_YEAR)?.best)).toEqual([2, [['eagles', 2025, null]]]);
@@ -81,13 +90,13 @@ describe('rankRecords', () => {
 
   it('finds the longest run of contests on the podium in settlement order, ending in the year it ended, a 4th breaking it', () => {
     const records = rankBook([
-      finish('eagles', 1, { championshipYear: 2024 }),
-      finish('eagles', 3, { championshipYear: 2024 }),
-      finish('eagles', 2, { championshipYear: 2025 }),
-      finish('eagles', 4, { championshipYear: 2025 }),
-      finish('eagles', 1, { championshipYear: 2025 }),
-      finish('birdies', 2, { championshipYear: 2025 }),
-      finish('birdies', 5, { championshipYear: 2025 }),
+      finish('eagles', 1, 2024),
+      finish('eagles', 3, 2024),
+      finish('eagles', 2),
+      finish('eagles', 4),
+      finish('eagles', 1),
+      finish('birdies', 2),
+      finish('birdies', 5),
     ], []);
 
     expect(stand(record(records, RecordType.LONGEST_PODIUM_RUN)?.best)).toEqual([3, [['eagles', 2025, null]]]);
@@ -96,9 +105,9 @@ describe('rankRecords', () => {
 
   it('names the win with the most ranked entries and its contest, the next biggest after it', () => {
     const records = rankBook([
-      finish('eagles', 1, { rankedEntryCount: 12, contestId: 'masters' }),
-      finish('birdies', 1, { rankedEntryCount: 40, contestId: 'super-bowl' }),
-      finish('bogeys', 2, { rankedEntryCount: 60, contestId: 'march-madness' }),
+      contest(2025, [['eagles', 1]], { rankedEntryCount: 12, id: 'masters' }),
+      contest(2025, [['birdies', 1]], { rankedEntryCount: 40, id: 'super-bowl' }),
+      contest(2025, [['bogeys', 2]], { rankedEntryCount: 60, id: 'march-madness' }),
     ], []);
 
     expect(stand(record(records, RecordType.BIGGEST_FIELD_WON)?.best)).toEqual([40, [['birdies', 2025, 'super-bowl']]]);
@@ -120,7 +129,7 @@ describe('rankRecords', () => {
       contestType: ContestType.TIERED,
       plates: plates.map(([year, contestId, winnerSquadIds]) => {
         const previousYear = year in previous ? previous[year] ?? null : year - 1;
-        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}`, contestIds: [contestId], winnerSquadIds };
+        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}`, contests: [buildHistoryContest(contestId, year)], winnerSquadIds };
       }),
     });
     const repeat = (trophies: PerpetualTrophy[]) => record(rankRecords([], [], trophies, { hallOfLame: false }), RecordType.REPEAT_WINNER);
@@ -164,8 +173,7 @@ describe('rankRecords', () => {
     it('counts 2nd and 4th places, a shared place counting for each', () => {
       const records = rankRecords([
         finish('eagles', 2),
-        finish('eagles', 2, { tiedCount: 2 }),
-        finish('birdies', 2, { tiedCount: 2, contestId: 'contest-2' }),
+        contest(2025, [['eagles', 2], ['birdies', 2]]),
         finish('birdies', 4),
       ], [], [], { hallOfLame: true });
 
@@ -175,13 +183,11 @@ describe('rankRecords', () => {
     });
 
     it('counts a last place as the worst squad place in a contest of three or more squads, every squad on it on a tie', () => {
-      const contest = (contestId: string, rankedEntryCount: number, rows: Array<[string, number]>) =>
-        rows.map(([squadId, place]) => finish(squadId, place, { contestId, rankedEntryCount }));
       const records = rankRecords([
-        ...contest('big', 5, [['eagles', 1], ['birdies', 3], ['bogeys', 3]]),
-        ...contest('small', 6, [['eagles', 1], ['bogeys', 2]]),
-        ...contest('all-won', 4, [['eagles', 1], ['birdies', 1], ['bogeys', 1]]),
-        ...contest('again', 3, [['bogeys', 1], ['eagles', 2], ['birdies', 3]]),
+        contest(2025, [['eagles', 1], ['birdies', 3], ['bogeys', 3]]),
+        contest(2025, [['eagles', 1], ['bogeys', 2]]),
+        contest(2025, [['eagles', 1], ['birdies', 1], ['bogeys', 1]]),
+        contest(2025, [['bogeys', 1], ['eagles', 2], ['birdies', 3]]),
       ], [], [], { hallOfLame: true });
 
       // Birdies last in big (tied) and again; Bogeys last in big only. A contest of fewer than LAST_PLACE_MIN_SQUADS squads has no last.
@@ -192,8 +198,7 @@ describe('rankRecords', () => {
     it('gives no last place in a contest of only two squads, however many entries they have', () => {
       // Eagles hold 1st, 3rd, 4th and 5th of five entries; Birdies' one entry is 2nd: a runner-up, not last.
       const records = rankRecords([
-        finish('eagles', 1, { contestId: 'two-squads', rankedEntryCount: 5 }),
-        finish('birdies', 2, { contestId: 'two-squads', rankedEntryCount: 5 }),
+        contest(2025, [['eagles', 1], ['birdies', 2]], { rankedEntryCount: 5 }),
       ], [], [], { hallOfLame: true });
 
       expect(record(records, RecordType.MOST_LAST_PLACES)).toBeUndefined();
@@ -202,12 +207,12 @@ describe('rankRecords', () => {
 
     it('counts the longest run of contests placed in without a win, in settlement order, a run still going included', () => {
       const records = rankRecords([
-        finish('eagles', 2, { championshipYear: 2024 }),
-        finish('eagles', 5, { championshipYear: 2024 }),
-        finish('eagles', 1, { championshipYear: 2025 }),
-        finish('birdies', 3, { championshipYear: 2025 }),
-        finish('eagles', 4, { championshipYear: 2025 }),
-        finish('birdies', 2, { championshipYear: 2026 }),
+        finish('eagles', 2, 2024),
+        finish('eagles', 5, 2024),
+        finish('eagles', 1),
+        finish('birdies', 3),
+        finish('eagles', 4),
+        finish('birdies', 2, 2026),
       ], [], [], { hallOfLame: true });
 
       // Eagles went two without a win to 2024, then won; Birdies' two is still running in 2026.

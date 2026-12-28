@@ -42,14 +42,14 @@ export function ChampionshipContestList({
           <ContestRow
             completedAt={contest.completedAt}
             details={contest.sportLeagueName}
-            isHighlighted={contest.contestId === focusContestId}
-            key={contest.contestId}
+            isHighlighted={contest.contestId !== null && contest.contestId === focusContestId}
+            key={contest.id}
             name={contest.name}
             note={state.note}
             startsAt={null}
             status={state.badge ? <StatusBadge tone="neutral">{state.badge}</StatusBadge> : null}
-            testId={`${testIdPrefix}-${contest.contestId}`}
-            to={buildLeagueContestPath(leagueCode, contest.contestId)}
+            testId={`${testIdPrefix}-${contest.id}`}
+            to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
             trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, withPoints, locale) : null}
           />
         );

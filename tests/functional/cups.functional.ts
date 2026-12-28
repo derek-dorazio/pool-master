@@ -1,6 +1,6 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
+import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listSquadCountedContests, listSquadEnteredContests, listYearContests, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
@@ -241,24 +241,20 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).offeredYears).toEqual([year]);
 
     // --- Drill-through: the year's contests newest first, then the member's Played and its 1sts --
-    const yearContests = async (query: { squadId?: string; place?: number; finishOf?: string; enteredOnly?: boolean }) => ContestResultListResponseSchema.parse(expectDefined((await listContestResults({
-      client: member.client,
-      path: { id: league.id },
-      query: { year, ...query },
-    })).data)).contests;
-    expect((await yearContests({})).map((row) => [row.contestId, row.count, row.winners.length, row.rankedEntryCount, row.sportLeagueName])).toEqual([
+    const path = { id: league.id };
+    const memberPath = { ...path, squadId: memberSquadId };
+    const yearContests = ContestResultListResponseSchema.parse(expectDefined((await listYearContests({ client: member.client, path, query: { year } })).data)).contests;
+    expect(yearContests.map((row) => [row.contestId, row.count, row.winners.length, row.rankedEntryCount, row.sportLeagueName])).toEqual([
       [valleyContest, ContestResultCount.COUNTED, 1, 2, MAJORS],
       [harbourContest, ContestResultCount.COUNTED, 1, 2, MAJORS],
     ]);
-    expect((await yearContests({ squadId: memberSquadId })).map((row) => [row.contestId, row.squadFinish])).toEqual([
+    const countedContests = async (place?: number) => ContestResultListResponseSchema.parse(expectDefined((await listSquadCountedContests({ client: member.client, path: memberPath, query: { year, place } })).data)).contests;
+    expect((await countedContests()).map((row) => [row.contestId, row.squadFinish])).toEqual([
       [valleyContest, { place: 2, tied: false, displayPlace: '2', points: 800 }],
       [harbourContest, { place: 1, tied: false, displayPlace: '1', points: 1000 }],
     ]);
-    expect((await yearContests({ squadId: memberSquadId, place: 1 })).map((row) => row.contestId)).toEqual([harbourContest]);
-    const placeAlone = await listContestResults({ throwOnError: false, client: member.client, path: { id: league.id }, query: { year, place: 1 } });
-    expect(placeAlone.response?.status).toBe(400);
-    expect(placeAlone.error?.error.code).toBe('SQUAD_ID_REQUIRED');
-    const strangerSquad = await listContestResults({ throwOnError: false, client: member.client, path: { id: league.id }, query: { year, squadId: randomUUID() } });
+    expect((await countedContests(1)).map((row) => row.contestId)).toEqual([harbourContest]);
+    const strangerSquad = await listSquadCountedContests({ throwOnError: false, client: member.client, path: { ...path, squadId: randomUUID() }, query: { year } });
     expect(strangerSquad.response?.status).toBe(404);
     expect(strangerSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
     // My team's Past contests (#3135): the latest few the team entered, newest first, and All a year
@@ -268,11 +264,12 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       path: { id: league.id, squadId: memberSquadId },
     })).data));
     expect(latest).toMatchObject({ hasMore: false });
-    expect(latest.contests.map((row) => [row.contestId, row.squadEntered, row.squadFinish?.place])).toEqual([
-      [valleyContest, true, 2],
-      [harbourContest, true, 1],
+    expect(latest.contests.map((row) => [row.contestId, row.squadFinish?.place])).toEqual([
+      [valleyContest, 2],
+      [harbourContest, 1],
     ]);
-    expect((await yearContests({ finishOf: memberSquadId, enteredOnly: true })).map((row) => row.contestId)).toEqual([valleyContest, harbourContest]);
+    const enteredContests = ContestResultListResponseSchema.parse(expectDefined((await listSquadEnteredContests({ client: member.client, path: memberPath, query: { year } })).data)).contests;
+    expect(enteredContests.map((row) => row.contestId)).toEqual([valleyContest, harbourContest]);
 
     // --- No cup weight (#2023): every contest counts x1, and the opt-out route is gone ---------
     const optOut = await commissioner.client.put({
@@ -355,6 +352,20 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const crownedProjection = await getCupProjection({ throwOnError: false, client: member.client, path: { id: league.id, cupId } });
     expect(crownedProjection.response?.status).toBe(409);
     expect(crownedProjection.error?.error.code).toBe('CUP_CROWNED');
+
+    // --- Perpetual trophies (#874, #2024): the Harbour Marathon picks, a slot that awards a trophy, make one from their first Season ---
+    const perpetual = async () => PerpetualTrophyListResponseSchema.parse(expectDefined((await listPerpetualTrophies({ client: member.client, path: { id: league.id } })).data)).trophies;
+    /** A trophy as `[name, contestType, [seasonName, member won][]]`. */
+    const shape = (trophies: Awaited<ReturnType<typeof perpetual>>) => trophies.map((row) => [row.name, row.contestType, row.plates.map((plate) => [plate.seasonName, plate.winners.map((squad) => squad.squadId === memberSquadId)])]);
+    // Each race's slot awards no trophy until its definition says so: the reference data's fact, set here.
+    expect(await perpetual()).toEqual([]);
+    const setHarbourTrophy = (awardsTrophy: boolean) => db.sportLeagueCompetitionSlot.update({
+      where: { sportLeagueId_key: { sportLeagueId: majors.sportLeagueId, key: races.slotKeyOf('harbour') } },
+      data: { awardsTrophy },
+    });
+    await setHarbourTrophy(true);
+    const firstPlate = [`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [[String(SEASON), [true]]]];
+    expect(shape(await perpetual())).toEqual([firstPlate]);
 
     // Past the settle date the year end runs (#2666), closing the year on the custom points.
     await runYearEnd(league.id, SEASON);
@@ -452,17 +463,11 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(unknownSquad.response?.status).toBe(404);
     expect(unknownSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
-    // --- Perpetual trophies (#874, #2024): the Harbour Marathon picks, a slot that awards a trophy, make one from their first Season ---
-    const perpetual = async () => PerpetualTrophyListResponseSchema.parse(expectDefined((await listPerpetualTrophies({ client: member.client, path: { id: league.id } })).data)).trophies;
-    /** A trophy as `[name, contestType, [seasonName, member won][]]`. */
-    const shape = (trophies: Awaited<ReturnType<typeof perpetual>>) => trophies.map((row) => [row.name, row.contestType, row.plates.map((plate) => [plate.seasonName, plate.winners.map((squad) => squad.squadId === memberSquadId)])]);
-    // Each race's slot awards no trophy until its definition says so: the reference data's fact, set here.
-    expect(await perpetual()).toEqual([]);
-    await db.sportLeagueCompetitionSlot.update({
-      where: { sportLeagueId_key: { sportLeagueId: majors.sportLeagueId, key: races.slotKeyOf('harbour') } },
-      data: { awardsTrophy: true },
-    });
-    expect(shape(await perpetual())).toEqual([[`Harbour Marathon ${RUN} ${tieredTemplate.name}`, ContestType.TIERED, [[String(SEASON), [true]]]]]);
+    // --- Perpetual trophies once the year is closed: each plate is the one the close saved, so taking
+    // the slot's trophy away afterwards changes nothing the league won ---
+    await setHarbourTrophy(false);
+    expect(shape(await perpetual())).toEqual([firstPlate]);
+    await setHarbourTrophy(true);
     // The next Season's Harbour Marathon is run in the same slot definition, as the same race is each year.
     await inCurrentSeason(majors.sportLeagueId, SEASON + 1);
     const nextSeasonId = expectDefined((await db.sportLeague.findUniqueOrThrow({ where: { id: majors.sportLeagueId }, select: { currentSeasonId: true } })).currentSeasonId ?? undefined);

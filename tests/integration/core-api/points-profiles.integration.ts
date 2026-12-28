@@ -8,7 +8,7 @@ import {
   PrismaLeagueChampionshipYearRepository,
   PrismaLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
 import { ALL_CONTESTS_PROFILE, CLOSED_ON_DEFAULTS, CUP_CONTESTS_PROFILE, emptyYearRecord, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
 
@@ -100,7 +100,10 @@ describe('points profiles (#2035)', () => {
     await years.close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), emptyYearRecord({ platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id }), []);
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: STANDARD_PROFILE.id } });
 
-    expect(await integrationAdapters().closedYears.findFrozenProfiles({ leagueId: league.id, championshipYear: 2025 })).toEqual({
+    expect(await getPrisma().leagueChampionshipYear.findUniqueOrThrow({
+      where: { leagueId_championshipYear: { leagueId: league.id, championshipYear: 2025 } },
+      select: { platformPointsProfileId: true, platformChampionshipProfileId: true },
+    })).toEqual({
       platformPointsProfileId: TOP_TEN_PROFILE.id,
       platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
     });

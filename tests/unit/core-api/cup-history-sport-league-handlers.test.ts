@@ -20,7 +20,7 @@ import {
   type CupView,
 } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
-import { HistorySquadNotFoundError, HistorySquadRequiredError, HistoryService, type RecurringSportLeagueView, type SquadYearView } from '../../../packages/core-api/src/modules/history/service';
+import { HistorySquadNotFoundError, HistoryService, type RecurringSportLeagueView, type SquadYearView } from '../../../packages/core-api/src/modules/history/service';
 import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
@@ -109,7 +109,7 @@ describe('history handlers', () => {
       slotDefinitionIds: ['masters'],
       name: 'Masters Tiered',
       contestType: ContestType.TIERED,
-      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-1', contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
     }],
   };
   const service = {
@@ -121,6 +121,8 @@ describe('history handlers', () => {
     } }] })),
     getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
+    listSquadCountedContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
+    listSquadEnteredContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     listSquadLatestContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [], hasMore: true })),
     listRecentlyFinal: jest.fn((..._args: unknown[]) => Promise.resolve([])),
@@ -164,7 +166,7 @@ describe('history handlers', () => {
         slotDefinitionIds: ['masters'],
         name: 'Masters Tiered',
         contestType: 'TIERED',
-        seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+        seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-1', contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
       }],
     }] });
   });
@@ -173,7 +175,8 @@ describe('history handlers', () => {
     ['getSquadHistory', 'getSquadHistory'],
     ['getSquadRecurringContests', 'getSquadRecurringContests'],
     ['getSquadYear', 'getSquadYear'],
-    ['listContestResults', 'listYearContests'],
+    ['listSquadCountedContests', 'listSquadCountedContests'],
+    ['listSquadEnteredContests', 'listSquadEnteredContests'],
     ['getSquadLatestContests', 'listSquadLatestContests'],
     ['listRecentlyFinalContests', 'listRecentlyFinal'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
@@ -185,21 +188,20 @@ describe('history handlers', () => {
     await expect(callHandler(broken[handler], request())).rejects.toBe(boom);
   });
 
-  it('lists a year\'s contest results filtered by squad and place, and refuses a place filter with no squad with 400 SQUAD_ID_REQUIRED', async () => {
-    const ok = await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, squadId: 's1', place: 1 } }));
-    const failing = createHistoryHandlers(stubInstance(HistoryService, { listYearContests: () => Promise.reject(new HistorySquadRequiredError('Name a squad')) }), plan([]));
+  it('lists a year\'s contests, a squad\'s counted ones with or without a place, and the ones it entered, each from its own service read', async () => {
+    const params = { id: 'league-1', squadId: 's1' };
 
-    const refused = await callHandler(failing.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, place: 1 } }));
+    const answers = [
+      await callHandler(handlers.listYearContests, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } })),
+      await callHandler(handlers.listSquadCountedContests, stubRequest({ params, query: { year: 2026, place: 1 } })),
+      await callHandler(handlers.listSquadCountedContests, stubRequest({ params, query: { year: 2026 } })),
+      await callHandler(handlers.listSquadEnteredContests, stubRequest({ params, query: { year: 2026 } })),
+    ];
 
-    expect(ok.body).toEqual({ contests: [] });
-    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026, { squadId: 's1', place: 1, finishOf: undefined, enteredOnly: undefined });
-    expect(refused).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_ID_REQUIRED' } } });
-  });
-
-  it('passes the squad whose finish every listed contest carries, and whether to list only its entered contests, on to the service', async () => {
-    await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, finishOf: 's1', enteredOnly: true } }));
-
-    expect(service.listYearContests).toHaveBeenLastCalledWith('league-1', 2026, { squadId: undefined, place: undefined, finishOf: 's1', enteredOnly: true });
+    expect(answers.map((answer) => answer.body)).toEqual(answers.map(() => ({ contests: [] })));
+    expect(service.listYearContests).toHaveBeenCalledWith('league-1', 2026);
+    expect(service.listSquadCountedContests.mock.calls).toEqual([['league-1', 's1', 2026, 1], ['league-1', 's1', 2026, null]]);
+    expect(service.listSquadEnteredContests).toHaveBeenCalledWith('league-1', 's1', 2026);
   });
 
   it('answers a team\'s latest past contests and whether All shows more, and the recently final contests with finishOf\'s finish', async () => {

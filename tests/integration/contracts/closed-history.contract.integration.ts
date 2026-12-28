@@ -41,8 +41,8 @@ interface HistoryWorld {
 interface ClosedYearSeed {
   /** Each squad's [id, position, points, contests played]. */
   standings: ReadonlyArray<readonly [squadId: string, position: number, points: number, played: number]>;
-  /** Each contest: whether it counted, and who entered, with the place each took or null for none. */
-  contests?: ReadonlyArray<{ counted: boolean; entered: ReadonlyArray<readonly [squadId: string, place: number | null]> }>;
+  /** Each contest: whether it counted, and who entered, with the place each took or null for none; its name and when it ended when a case orders by them. */
+  contests?: ReadonlyArray<{ name?: string; ended?: Date; counted: boolean; entered: ReadonlyArray<readonly [squadId: string, place: number | null]> }>;
 }
 
 interface ClosedYearsWorld extends HistoryWorld {
@@ -55,9 +55,9 @@ interface ClosedYearsWorld extends HistoryWorld {
 function closedContest(contestId: string, season: { sportLeagueId: string; sportLeagueSeasonId: string }, seed: NonNullable<ClosedYearSeed['contests']>[number]) {
   const placed = seed.entered.filter(([, place]) => place !== null).length;
   return {
-    contestId, contestName: `Contest ${contestId}`, contestType: ContestType.TIERED, setupName: null, trophyTemplateId: null, trophySlotDefinitionIds: [],
+    contestId, contestName: seed.name ?? `Contest ${contestId}`, contestType: ContestType.TIERED, setupName: null, trophyTemplateId: null, trophySlotDefinitionIds: [],
     ...season, sportLeagueName: TOUR, seasonName: 'Season', previousSeasonId: null, eventName: null, eventWeekNumber: null, soleSlotName: null,
-    endedAt: ENDED, settledAt: ENDED, entryCount: seed.entered.length, rankedEntryCount: placed,
+    endedAt: seed.ended ?? ENDED, settledAt: seed.ended ?? ENDED, entryCount: seed.entered.length, rankedEntryCount: placed,
     championshipCount: seed.counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED,
     countedInCup: false,
     finishes: seed.entered.map(([squadId, place]): ClosedYearContestFinishRecord => (place === null
@@ -233,12 +233,118 @@ describeRepositoryContract<ClosedYearsWorld>(
       });
     });
 
-    describe('ClosedYearReader.findFrozenProfiles', () => {
-      it('answers the two profiles the year closed on, and null for a year the league has not closed', async () => {
+    /** Each contest a list answers as its winners, and the asking squad's finish when the list has one, in winner order. */
+    const listed = (contests: ReadonlyArray<{ winnerSquadIds: string[]; squadFinish?: { place: number; tied: boolean; points: number } | null }> | null) => (contests ?? [])
+      .map((contest) => [contest.winnerSquadIds, contest.squadFinish?.place ?? null] as const)
+      .sort((left, right) => String(left).localeCompare(String(right)));
+    const inOrder = (rows: ReadonlyArray<readonly [string[], number | null]>) => [...rows].sort((left, right) => String(left).localeCompare(String(right)));
+
+    describe('ClosedYearReader.findContests', () => {
+      it('answers every contest the close saved, counted or not, with its winners and entries, none for a year with none and null for a year the league has not closed', async () => {
+        const w = world();
+        const [ann, bo] = await closedLeague(w);
+        const contests = await w.closedYears.findContests({ leagueId: w.leagueId, championshipYear: 2025 });
+        expect(listed(contests)).toEqual(inOrder([[[ann], null], [[bo], null], [[], null]]));
+        expect(contests?.find((contest) => contest.winnerSquadIds.includes(ann))).toMatchObject({
+          contestType: ContestType.TIERED, sportLeagueName: TOUR, completedAt: ENDED, entryCount: 3, rankedEntryCount: 2, championshipCount: ContestResultCount.COUNTED, winnerSquadIds: [ann],
+        });
+        for (const contest of contests ?? []) expect(contest.name).toBe(`Contest ${String(contest.contestId)}`);
+        expect(contests?.filter((contest) => contest.championshipCount === ContestResultCount.NOT_COUNTED)).toHaveLength(1);
+        expect(await w.closedYears.findContests({ leagueId: w.leagueId, championshipYear: 2024 })).toEqual([]);
+        expect(await w.closedYears.findContests({ leagueId: w.leagueId, championshipYear: 2022 })).toBeNull();
+        expect(await w.closedYears.findContests({ leagueId: w.otherLeagueId, championshipYear: 2025 })).toEqual([]);
+      });
+    });
+
+    describe('ClosedYearReader.findSquadCountedContests', () => {
+      it('[every-place] answers the counted contests the squad placed in with its saved finish, not one left uncounted, one it only entered or another year\'s', async () => {
+        const w = world();
+        const [ann, bo, cy] = await closedLeague(w);
+        const key = { leagueId: w.leagueId, championshipYear: 2025 };
+        expect(listed(await w.closedYears.findSquadCountedContests(key, cy, null))).toEqual(inOrder([[[ann], 4], [[bo], 5]]));
+        expect((await w.closedYears.findSquadCountedContests(key, ann, null))?.map((contest) => contest.squadFinish)).toEqual([{ place: 1, tied: false, points: 999 }]);
+        expect(listed(await w.closedYears.findSquadCountedContests(key, bo, null))).toEqual([[[bo], 1]]);
+        expect(await w.closedYears.findSquadCountedContests({ leagueId: w.leagueId, championshipYear: 2022 }, cy, null)).toBeNull();
+        expect(await w.closedYears.findSquadCountedContests({ leagueId: w.otherLeagueId, championshipYear: 2025 }, cy, null)).toEqual([]);
+      });
+
+      it('[one-place] answers only the counted contests the squad finished in that place', async () => {
+        const w = world();
+        const [ann, bo, cy] = await closedLeague(w);
+        const key = { leagueId: w.leagueId, championshipYear: 2025 };
+        expect(listed(await w.closedYears.findSquadCountedContests(key, cy, 5))).toEqual([[[bo], 5]]);
+        expect(await w.closedYears.findSquadCountedContests(key, cy, 1)).toEqual([]);
+        // The contest it was 9th in did not count.
+        expect(await w.closedYears.findSquadCountedContests(key, ann, 9)).toEqual([]);
+      });
+    });
+
+    describe('ClosedYearReader.findSquadEnteredContests', () => {
+      it('answers every contest of the year the squad entered, counted or not, one it did not place in with no finish, and null for a year the league has not closed', async () => {
+        const w = world();
+        const [ann, bo] = await closedLeague(w);
+        const key = { leagueId: w.leagueId, championshipYear: 2025 };
+        expect(listed(await w.closedYears.findSquadEnteredContests(key, bo))).toEqual(inOrder([[[ann], null], [[bo], 1]]));
+        expect(listed(await w.closedYears.findSquadEnteredContests(key, ann))).toEqual(inOrder([[[ann], 1], [[], 9]]));
+        expect(await w.closedYears.findSquadEnteredContests({ leagueId: w.leagueId, championshipYear: 2022 }, ann)).toBeNull();
+        expect(await w.closedYears.findSquadEnteredContests({ leagueId: w.otherLeagueId, championshipYear: 2025 }, ann)).toEqual([]);
+      });
+    });
+
+    describe('ClosedYearReader.findSquadLatestContests', () => {
+      it('answers the newest contests of the year the squad entered up to the limit, the last settled first and level ones by name, each with its finish or none, not one it did not enter, and null for a year the league has not closed', async () => {
+        const w = world();
+        const [ann, bo] = await w.squads(2) as [string, string];
+        const day = (iso: string) => new Date(`${iso}T23:00:00.000Z`);
+        await w.close(2025, { standings: [[ann, 1, 900, 1]], contests: [
+          { name: 'Alpha', ended: day('2025-02-01'), counted: true, entered: [[ann, 1]] },
+          { name: 'Bravo', ended: day('2025-04-01'), counted: true, entered: [[bo, 1], [ann, null]] },
+          { name: 'Zulu', ended: day('2025-06-01'), counted: false, entered: [[bo, 1], [ann, 2]] },
+          { name: 'Able', ended: day('2025-04-01'), counted: true, entered: [[ann, 3]] },
+          { name: 'Theirs', ended: day('2025-07-01'), counted: true, entered: [[bo, 1]] },
+        ] });
+        await w.close(2024, { standings: [[ann, 1, 900, 1]], contests: [{ name: 'Year before', ended: day('2025-08-01'), counted: true, entered: [[ann, 1]] }] });
+        const key = { leagueId: w.leagueId, championshipYear: 2025 };
+        const latest = async (limit: number) => (await w.closedYears.findSquadLatestContests(key, ann, limit))?.map((contest) => [contest.name, contest.squadFinish?.place ?? null]);
+        expect(await latest(3)).toEqual([['Zulu', 2], ['Able', 3], ['Bravo', null]]);
+        expect(await latest(10)).toEqual([['Zulu', 2], ['Able', 3], ['Bravo', null], ['Alpha', 1]]);
+        expect(await w.closedYears.findSquadLatestContests({ leagueId: w.leagueId, championshipYear: 2022 }, ann, 3)).toBeNull();
+        expect(await w.closedYears.findSquadLatestContests({ leagueId: w.otherLeagueId, championshipYear: 2025 }, ann, 3)).toBeNull();
+      });
+    });
+
+    describe('ClosedYearReader.findContestsFinalSince', () => {
+      it('answers the contests of the closed years named that went final at or after the moment, with the squad\'s finish when one is named, none of another league', async () => {
+        const w = world();
+        const [ann, bo, cy] = await closedLeague(w);
+        expect(listed(await w.closedYears.findContestsFinalSince(w.leagueId, [2025], ENDED, cy))).toEqual(inOrder([[[ann], 4], [[bo], 5], [[], null]]));
+        expect(listed(await w.closedYears.findContestsFinalSince(w.leagueId, [2023], ENDED, null))).toEqual([[[cy], null]]);
+        expect(await w.closedYears.findContestsFinalSince(w.leagueId, [2025, 2023], new Date(ENDED.getTime() + 1), cy)).toEqual([]);
+        expect(await w.closedYears.findContestsFinalSince(w.leagueId, [], ENDED, cy)).toEqual([]);
+        expect(await w.closedYears.findContestsFinalSince(w.otherLeagueId, [2025, 2023], ENDED, cy)).toEqual([]);
+      });
+    });
+
+    describe('ClosedYearReader.findYearsWithContests', () => {
+      it('answers the league\'s closed years that hold a contest newest first, not one nothing went final in or another league\'s', async () => {
         const w = world();
         await closedLeague(w);
-        expect(await w.closedYears.findFrozenProfiles({ leagueId: w.leagueId, championshipYear: 2025 })).toEqual(CLOSED_ON_DEFAULTS);
-        expect(await w.closedYears.findFrozenProfiles({ leagueId: w.leagueId, championshipYear: 2022 })).toBeNull();
+        expect(await w.closedYears.findYearsWithContests(w.leagueId)).toEqual([2025, 2023]);
+        expect(await w.closedYears.findYearsWithContests(w.otherLeagueId)).toEqual([]);
+      });
+    });
+
+    describe('ClosedYearReader.findHistoryContests', () => {
+      it('answers the contests of the closed years named with who placed, best first, leaving out who only entered, another year\'s and another league\'s', async () => {
+        const w = world();
+        const [ann, bo, cy] = await closedLeague(w);
+        const contests = await w.closedYears.findHistoryContests(w.leagueId, [2025]);
+        expect(contests.map((contest) => contest.finishes.map((finish) => [finish.squadId, finish.place, finish.tiedCount])).sort((left, right) => String(left).localeCompare(String(right))))
+          .toEqual([[[ann, 1, 1], [cy, 4, 1]], [[bo, 1, 1], [cy, 5, 1]], [[ann, 9, 1]]].sort((left, right) => String(left).localeCompare(String(right))));
+        for (const contest of contests) expect(contest).toMatchObject({ season: { championshipYear: 2025, name: 'Season' }, sportLeagueName: TOUR, trophy: null, completedAt: ENDED, settledAt: ENDED });
+        expect(await w.closedYears.findHistoryContests(w.leagueId, [2025, 2023])).toHaveLength(4);
+        expect(await w.closedYears.findHistoryContests(w.leagueId, [])).toEqual([]);
+        expect(await w.closedYears.findHistoryContests(w.otherLeagueId, [2025])).toEqual([]);
       });
     });
   },

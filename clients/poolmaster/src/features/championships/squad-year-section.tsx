@@ -8,7 +8,7 @@ import { ChampionshipStandingsGrid } from './championship-standings-grid';
 import { describeContestResultFilter, type ContestResultFilter } from './championship-view';
 import { describeMovement } from './cup-view';
 import { SQUAD_MEDAL_TILES, describeSquadChampionship, describeSquadCup } from './squad-year-view';
-import { useChampionshipContestsQuery, useSquadYearQuery } from './use-championship-query';
+import { useSquadCountedContestsQuery, useSquadYearQuery } from './use-championship-query';
 
 /**
  * One year of a squad on its squad page (#872, mockup E): its cut of the Championships views, read
@@ -34,7 +34,7 @@ export function SquadYearSection({
   const squadYearQuery = useSquadYearQuery(leagueId, squad.id, year);
   const [place, setPlace] = useState<number | null>(null);
   const filter = useMemo<ContestResultFilter>(() => ({ squadId: squad.id, place }), [squad.id, place]);
-  const contestsQuery = useChampionshipContestsQuery(leagueId, year, filter);
+  const contestsQuery = useSquadCountedContestsQuery(leagueId, year, squad.id, place);
   const championship = squadYearQuery.data?.championship ?? null;
   const cups = squadYearQuery.data?.cups ?? [];
   const isOver = squadYearQuery.data?.isOver ?? false;

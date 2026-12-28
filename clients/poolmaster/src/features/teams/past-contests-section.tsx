@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useSearchParams } from 'react-router';
 import { ChampionshipContestList } from '@/features/championships/championship-contest-list';
-import { useChampionshipContestsQuery, useSquadLatestContestsQuery } from '@/features/championships/use-championship-query';
+import { useSquadEnteredContestsQuery, useSquadLatestContestsQuery } from '@/features/championships/use-championship-query';
 import { chooseContestHistoryYear } from '@/features/contests/contest-history';
 import { useContestFinishedYearsQuery } from '@/features/contests/use-league-contests-query';
 import { PAST_CONTESTS_PARAMS, buildLeagueTeamPastContestsPath } from '@/features/leagues/league-routing';
@@ -31,7 +31,7 @@ export function PastContestsSection({
   // The latest few and whether All shows more are the API's (#3135); All lists a year at a time,
   // only the contests the team entered, each with its finish (#1570, #1763).
   const latestQuery = useSquadLatestContestsQuery(leagueId, squadId, !showAll);
-  const yearQuery = useChampionshipContestsQuery(leagueId, showAll ? year : null, null, squadId);
+  const yearQuery = useSquadEnteredContestsQuery(leagueId, squadId, showAll ? year : null);
   const resultsQuery = showAll ? yearQuery : latestQuery;
   const shown = showAll ? yearQuery.data : latestQuery.data?.contests;
   const hasMore = latestQuery.data?.hasMore ?? false;

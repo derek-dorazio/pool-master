@@ -282,6 +282,7 @@ describe('cup mappers', () => {
 
 describe('history mappers', () => {
   const result: ContestResultView = {
+    id: 'saved-masters',
     contestId: 'masters',
     name: 'Masters Pool',
     sportLeagueName: 'PGA Tour',
@@ -291,11 +292,11 @@ describe('history mappers', () => {
     count: ContestResultCount.COUNTED,
     winners: [eagles],
     squadFinish: { place: 2, tied: false, points: 80 },
-    squadEntered: true,
   };
 
   it('summarises a contest result with its winners and the squad\'s place, "T" on a tie', () => {
     expect(toContestResultSummaryDto(result)).toEqual({
+      id: 'saved-masters',
       contestId: 'masters',
       name: 'Masters Pool',
       sportLeagueName: 'PGA Tour',
@@ -305,7 +306,6 @@ describe('history mappers', () => {
       count: ContestResultCount.COUNTED,
       winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
       squadFinish: { place: 2, tied: false, displayPlace: '2', points: 80 },
-      squadEntered: true,
     });
     expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tied: true, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
   });
@@ -394,7 +394,7 @@ describe('history mappers', () => {
         { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, cup: pgaCup },
       ],
       years: [],
-      plates: [{ trophy, plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [eagles] } }],
+      plates: [{ trophy, plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [eagles] } }],
     };
 
     expect(toSquadHistoryDto(view)).toEqual({
@@ -418,7 +418,7 @@ describe('history mappers', () => {
       best: {
         value: 3,
         holders: [
-          { squad: eagles, year: 2025, contest: { id: 'masters', name: 'Masters Pool', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: new Date('2025-04-13T23:00:00.000Z'), championshipYear: 2025 } },
+          { squad: eagles, year: 2025, contest: { contestId: 'masters', name: 'Masters Pool' } },
           { squad: birdies, year: null, contest: null },
         ],
       },
@@ -462,8 +462,8 @@ describe('history mappers', () => {
     expect(toPerpetualTrophyDto({
       ...trophy,
       plates: [
-        { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [eagles] },
-        { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
+        { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [eagles] },
+        { seasonId: 's-2025', seasonName: '2025', year: 2025, winners: [] },
       ],
     })).toEqual({
       templateId: trophy.templateId,
