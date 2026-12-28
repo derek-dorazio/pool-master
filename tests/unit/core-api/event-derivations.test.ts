@@ -39,7 +39,7 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
         return { changedCount: 1, movedCompetitionIds: ['playoffs'], events: sportEventIds.map((id) => buildSportEvent({ id })), followEvents: () => step('event', 1)(sportEventIds) };
       },
     },
-    competitions: { refreshOfEvents: async (events, moved) => step('competitions', 1)(events.map((event) => event.id), moved) },
+    competitions: { refreshOfEvents: async (events, moved) => { steps.push(`competitions(${JSON.stringify(events.map((event) => event.id))}, ${JSON.stringify(moved)})`); } },
     results: {
       record: async (ids, changes) => {
         if (ids.length > 0 || changes.length > 0) steps.push(`results(${JSON.stringify(ids)}, ${JSON.stringify(changes.map((change) => change.type))})`);
@@ -60,11 +60,11 @@ const STATUSES = statuses(false);
 const AFTER_A_RESULT = statuses(true);
 
 describe('EventDerivations.afterWrite', () => {
-  it('runs the slots, the event and the moved slots\' competitions in that order for a write that changed no schedule fact, adding up what each moved', async () => {
+  it('runs the slots and the event, then asks for the moved slots\' competitions, in that order for a write that changed no schedule fact, adding up what the slots and the event moved', async () => {
     const { service, steps } = derivations();
 
     await expect(service.afterWrite(['event-1'], [])).resolves.toEqual({
-      changedCount: 3, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 1, eventStatus: 1, competitions: 1, results: 0,
+      changedCount: 2, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 1, eventStatus: 1, results: 0,
     });
     expect(steps).toEqual(STATUSES);
   });

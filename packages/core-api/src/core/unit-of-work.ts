@@ -29,7 +29,24 @@ interface UnitOfWorkScope {
   readonly rowLocksHeld: Map<string, RowLockStrength>;
   /** Whether the unit has taken a Season competition's or phase's row, the last locks of the order (#3888). */
   statusLocksTaken: boolean;
+  /** What the unit's work reported for the status refresh that closes it (`refreshStatusesAtClose`, #4068). */
+  readonly statusMoves: StatusMoves[];
+  /** That refresh, from the first report; run only while a report stands. */
+  statusRefresh: StatusRefresh | null;
+  /** Whether the unit is closing: its work is done and the status refresh has begun. */
+  closing: boolean;
 }
+
+/** What one step of a unit reports for the status refresh that closes it (#4068). */
+export interface StatusMoves {
+  /** The Season competitions a real slot of which the step moved. */
+  readonly movedCompetitionIds: readonly string[];
+  /** The events that play a FINAL whose result the step may have changed: their competitions' champions follow it. */
+  readonly finalEventIds: readonly string[];
+}
+
+/** Refreshes the Season competitions, and their phases, that everything the unit reported reaches. */
+export type StatusRefresh = (moves: readonly StatusMoves[]) => Promise<void>;
 
 /**
  * Postgres's row lock strengths, weakest first: each blocks every lock the ones below it block,
@@ -72,6 +89,37 @@ export function rememberStatusLocks(): void {
 /** Whether the open unit of work took a Season competition's or phase's row lock, after which no other lock may come. */
 export function statusLocksTaken(): boolean {
   return scope.getStore()?.statusLocksTaken ?? false;
+}
+
+/**
+ * Reports a step's moves for the Season competition and phase status refresh, which the open unit
+ * of work runs once, as its last step before it commits, over every report made in it (#4068).
+ *
+ * For the work that takes the unit's final locks, and only that. Those rows are the last of the
+ * lock order, so a refresh run where a derivation ends would refuse every lock of the steps after
+ * it; run as the unit closes, nothing is left to come after it. It is inside the transaction: its
+ * writes commit with the unit's, and its failure rolls them all back. It is not a "before commit"
+ * hook for follow-up work: that is a domain event's handler, or a service call where its result is
+ * needed (`architecture-rules.md` §4). Until the unit closes, a competition's and a phase's status
+ * read as they stood before it (`architecture-rules.md` §5 *What shares a transaction*).
+ *
+ * Throws with no unit open, where there is nothing to close, and once the refresh has begun, when
+ * a report would be lost.
+ */
+export function refreshStatusesAtClose(moves: StatusMoves, refresh: StatusRefresh): void {
+  const open = scope.getStore();
+  if (open === undefined) throw new Error('A status refresh needs an open unit of work: it is the step that closes one');
+  if (open.closing) throw new Error('A status move was reported after the unit of work began its closing refresh, so nothing would refresh it');
+  open.statusMoves.push(moves);
+  open.statusRefresh ??= refresh;
+}
+
+/** Closes the unit once its work is done: the status refresh over everything reported, after which no other row lock may come. */
+async function closeUnit(open: UnitOfWorkScope): Promise<void> {
+  if (open.statusRefresh === null || open.statusMoves.length === 0) return;
+  open.closing = true;
+  open.statusLocksTaken = true;
+  await open.statusRefresh(open.statusMoves);
 }
 
 const scope = new AsyncLocalStorage<UnitOfWorkScope>();
@@ -340,7 +388,8 @@ export function writesCommitOneByOne<T>(reason: string, work: () => T): T {
  * wrong write.
  *
  * An undone savepoint leaves the unit as it was when the step began (#3061): the `afterCommit`
- * hooks queued inside it are dropped, since a hook never runs after a rollback, and the request's
+ * hooks queued inside it are dropped, since a hook never runs after a rollback, the status moves
+ * reported inside it are too (#4068), since the slots did not move, and the request's
  * read memo forgets every read made inside it, since those reads saw rows that are gone. The
  * `afterUnitOfWork` hooks and `keepWhateverTheOutcome` records queued inside it stay: they run
  * whatever the outcome by their own promise. A kept step keeps everything it queued.
@@ -358,6 +407,7 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
     // A savepoint, which Prisma's interactive transactions cannot open: one of the few raw statements (`repository-client.ts`).
     await outsideQueryUsage(async () => { await open.tx.$executeRaw`SAVEPOINT may_fail_on_constraint`; });
     const hooksBefore = open.afterCommit.length;
+    const statusMovesBefore = open.statusMoves.length;
     const restoreReads = readMemoMark();
     // Postgres releases a lock taken inside a savepoint rolled back to, so the unit forgets it too (#3731).
     const locksBefore = new Map(open.rowLocksHeld);
@@ -370,6 +420,7 @@ export async function mayFailOnConstraint<T>(work: () => Promise<T>): Promise<T>
       // Undoes only the failed write, keeping the transaction usable, and what the step queued in memory with it.
       await outsideQueryUsage(async () => { await open.tx.$executeRaw`ROLLBACK TO SAVEPOINT may_fail_on_constraint`; });
       open.afterCommit.splice(hooksBefore);
+      open.statusMoves.splice(statusMovesBefore);
       restoreReads();
       open.rowLocksHeld.clear();
       for (const [key, strength] of locksBefore) open.rowLocksHeld.set(key, strength);
@@ -389,7 +440,8 @@ export function outsideUnitOfWork<T>(work: () => T): T {
 
 /**
  * Runs `work` as one unit of work: its writes commit together when it returns and roll back when it
- * throws; its `afterCommit` hooks run after the commit. Inside an open unit of work it joins it,
+ * throws; its `afterCommit` hooks run after the commit. The status refresh its work asked for
+ * (`refreshStatusesAtClose`) runs once `work` returns, before the commit. Inside an open unit of work it joins it,
  * so a service that opens one can be called from a route or job that already has.
  */
 export function unitOfWork<T>(client: AppDatabase, work: () => Promise<T>, limits: UnitOfWorkLimits): Promise<T> {
@@ -436,7 +488,14 @@ async function unitOfWorkOn<T>(base: PrismaClient, work: () => Promise<T>, limit
         // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
         // awaited, so the await sits inside the uncounted scope.
         await outsideQueryUsage(async () => { await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`; });
-        return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0, rowLocksHeld: new Map(), statusLocksTaken: false }, work);
+        const open: UnitOfWorkScope = {
+          tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0, rowLocksHeld: new Map(), statusLocksTaken: false, statusMoves: [], statusRefresh: null, closing: false,
+        };
+        return scope.run(open, async () => {
+          const answer = await work();
+          await closeUnit(open);
+          return answer;
+        });
       },
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },
     );

@@ -91,8 +91,8 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
   const locks = { refreshHeldEventLocks: jest.fn(async (_sportEventIds: readonly string[], _created: readonly string[]) => ({ changedCount: 1 })) };
   const competitions = {
-    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })),
-    refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => ({ changedCount: 0 })),
+    refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => undefined),
+    refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => undefined),
   };
   const tiebreakers = { refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })) };
   const contests = {
@@ -614,7 +614,7 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
 });
 
 describe('SlotStatusService.cancelUnplayedWeek', () => {
-  it('cancels a slot no event plays and no contest covers, and moves its Season competition\'s status in the same unit of work, with no refresh job', async () => {
+  it('cancels a slot no event plays and no contest covers, and asks for its Season competition\'s refresh in the same unit of work, with no refresh job', async () => {
     const { slotStatuses, store, competitions } = service([]);
     store.unplayed.set('week-26', { seasonSlotId: 'week-26', sportLeagueId: 'league-1', seasonCompetitionId: 'competition-1' });
 
