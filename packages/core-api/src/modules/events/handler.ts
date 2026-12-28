@@ -323,7 +323,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     listEventSlotParticipants: async (request: FastifyRequest<SlotParams>): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
-      await tiers.listTiers(eventId, { seasonSlotId });
+      // 404 SPORT_EVENT_SLOT_NOT_FOUND for a Season slot the event is not played in.
+      await tiers.tierSetSlot(eventId, { seasonSlotId });
       return slotFieldResponse(eventId, seasonSlotId);
     },
 

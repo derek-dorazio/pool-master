@@ -847,7 +847,10 @@ export interface SportEventRepository {
   countUnpricedActiveParticipants(slot: ValuedSlot): Promise<number>;
   /**
    * Tiers in each event slot's set of each kind asked (#2044, #2054): by set kind, then slot id,
-   * for every kind and slot asked about (0 where none), in one grouped read however many.
+   * for every kind and slot asked about (0 where none), in one grouped read however many. For an
+   * event's summary, and the tier count of a contest's rules sentence and reminders
+   * (`SportEventTierService.countTiersOfSet`).
+   * Don't use for: how many are placed in each tier (`SportEventSlotTierRepository.countValuations`).
    */
   countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>>;
   /**
@@ -1372,7 +1375,7 @@ export interface SportEventParticipantRepository {
    * Use it for: a pick change's picked row and the rows its entry holds, and a drawn contest's
    * receipts' dealt rows (`SportEventTierService.getPickSheetRows`).
    * Don't use it for: the room or anything shown on a screen (`findBySportEvent` with the tier
-   * service's `getEffectiveTiersAndValuations`), a field page (`findFieldForEvent`), or a budget's
+   * service's `roomPickSet`), a field page (`findFieldForEvent`), or a budget's
    * cheapest open places (`findCheapestOpenRows`).
    * Cases:
    * - team-rows: a FIELD set, the event's team rows (no team row of their own)
