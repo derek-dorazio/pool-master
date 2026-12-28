@@ -22,6 +22,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
+  LeagueRepository,
   PlayerTierSetRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -40,6 +41,7 @@ export interface ContestManagementPorts {
   readonly contestConfigTemplates: ContestConfigTemplateRepository;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contests: ContestRepository;
+  readonly leagues: LeagueRepository;
   /** Which championship years a league has closed (#3971): the Plan page counts the others. */
   readonly closedYears: ClosedYearReader;
   readonly playerTierSets: PlayerTierSetRepository;
@@ -56,7 +58,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'closedYears' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -75,6 +77,7 @@ export function createContestManagementService(
   return new ContestManagementService({
     now: systemClock,
     contests: ports.contests,
+    leagues: ports.leagues,
     configTemplates: ports.contestConfigTemplates,
     configurations: ports.contestConfigurations,
     tiers: options.tiers,

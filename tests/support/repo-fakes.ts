@@ -59,7 +59,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntryRepository,
   ContestEntryStandingRepository,
-  ContestHead,
   ContestRepository,
   ContestSquaresRepository,
   LeagueInvitationRepository,
@@ -81,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Contest, ContestEntry, ContestWithCoverage, ContestWithPreset, LeagueInvitation, RunningContestShape, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -582,8 +581,9 @@ export function fakeParticipantProviderMappingRepo(
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds' | 'findWithCoverageById'> & Partial<ContestRepository> = {
-    findById: one(),
+  const repo: Omit<ContestRepository, 'findRowById' | 'findWithCoverageById' | 'findWithDrawById' | 'findRowsByIds' | 'findWithDrawByIds'> & Partial<ContestRepository> = {
+    // The deepest read: every shallower one answers from it, below.
+    findWithSportById: one(),
     findSquadsYetToEnter: many(),
     // Each contest asked about, with results newer on every read: a fake service computes every
     // board it reads, as the in-memory world's does (#3114).
@@ -600,6 +600,8 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findSportLeagueIdsOfEveryYear: jest.fn().mockResolvedValue(new Map()),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     findBySportEvent: many(),
+    findCoveringEvent: many(),
+    findLiveIdsOnEvent: many(),
     findSquaresOnGames: many(),
     countCancellationReach: jest.fn().mockResolvedValue({ pickContestCount: 0, pickCount: 0, squaresContestCount: 0 }),
     findIdsCoveringSeasonSlot: many(),
@@ -630,31 +632,41 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     lockRankedContestsOfWeek: nothing(),
     ...overrides,
   };
-  // The head is the stubbed contest's own fields unless a test stubs it.
+  const each = <C>(read: (id: string) => Promise<C | null>) => jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map(read))).flatMap((contest) => (contest === null ? [] : [contest])));
+  // Each shallower read answers what it reads of the contest `findWithSportById` gives, unless a test stubs it.
+  const findRowById = repo.findRowById ?? jest.fn(async (id: string) => rowOf(await repo.findWithSportById(id)));
+  const findWithDrawById = repo.findWithDrawById ?? jest.fn(async (id: string) => withDrawOf(await repo.findWithSportById(id)));
   return {
-    findHeadById: async (id: string) => headOf(await repo.findById(id)),
-    // The narrow reads answer from the stubbed whole contests unless a test stubs them.
-    findWithCoverageById: async (id: string) => withCoverageOf(await repo.findById(id)),
-    // The contests `findById` answers, as a batched read of them does (#3114: a board's computation reads its contest that way).
+    findWithCoverageById: jest.fn(async (id: string) => withCoverageOf(await repo.findWithSportById(id))),
+    findRowsByIds: each((id) => findRowById(id)),
+    findWithDrawByIds: each((id) => findWithDrawById(id)),
     ...repo,
-    findByIds: repo.findByIds ?? jest.fn(async (ids: readonly string[]) => (await Promise.all(ids.map((id) => repo.findById(id)))).flatMap((contest) => (contest ? [contest] : []))),
+    findRowById,
+    findWithDrawById,
   };
 }
 
-/** The contest as `findWithCoverageById` reads it: its own row and covered slots, nothing joined. */
-export function withCoverageOf(contest: Contest | null): ContestWithCoverage | null {
+/** The contest as `findRowById` reads it: its own columns, nothing joined. */
+export function rowOf(contest: ContestRow | null): ContestRow | null {
   if (contest === null) return null;
-  const { id, leagueId, name, status, contestType, sportLeagueSeasonId, championshipYear, createdAt, updatedAt, sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds } = contest;
-  return { id, leagueId, name, status, contestType, sportLeagueSeasonId, championshipYear, createdAt, updatedAt, sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds };
+  const { id, leagueId, name, status, contestType, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt } = contest;
+  return { id, leagueId, name, status, contestType, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt };
 }
 
-/** The contest as `findRunningShapesByLeague` reads it: what the one-contest-per-format rule compares. */
-export function runningShapeOf({ id, contestType, templateId, coveredSeasonSlotIds, squaresGame }: ContestWithPreset): RunningContestShape {
-  return { id, contestType, templateId, coveredSeasonSlotIds, squaresGame };
+/** The contest as `findWithCoverageById` reads it: its own row and its covered slots. */
+export function withCoverageOf(contest: ContestWithCoverage | null): ContestWithCoverage | null {
+  const row = rowOf(contest);
+  if (contest === null || row === null) return null;
+  const { sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds, coveredSlots } = contest;
+  return { ...row, sportEventIds, coveredSlotDefinitionIds, coveredSeasonSlotIds, coveredSlots };
 }
 
-function headOf(contest: Contest | null): ContestHead | null {
-  return contest && { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt };
+/** The contest as `findWithDrawById` reads it: with its coverage, league status, draw and squares Game. */
+export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | null {
+  const covered = withCoverageOf(contest);
+  if (contest === null || covered === null) return null;
+  const { leagueStatus, drawnAt, squaresGame } = contest;
+  return { ...covered, leagueStatus, drawnAt, squaresGame };
 }
 
 export function fakeContestEntryRepo(
@@ -690,7 +702,7 @@ export function fakeContestEntryRepo(
  * cannot see; a test that reads them passes its own `create`.
  */
 /** Wraps an echoed contest in the created result `create` answers with when the season has room. */
-function createdContest(create: (input: ContestCreate) => Promise<Contest>): ContestRepository['create'] {
+function createdContest(create: (input: ContestCreate) => Promise<ContestRow>): ContestRepository['create'] {
   return jest.fn(async (input: ContestCreate) => ({ status: 'created' as const, contest: await create(input) }));
 }
 
@@ -729,6 +741,7 @@ export function fakeContestEntryStandingRepo(
   return {
     findByContest: many(),
     findWinnersByContests: many(),
+    findSettledChampions: many(),
     countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
@@ -742,6 +755,10 @@ export function fakeContestEntrySlotStandingRepo(
     findByContest: many(),
     findByContests: many(),
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
+    findSettledGameSlots: many(),
+    findSettledSurvivorWeeks: many(),
+    findSettledPicks: many(),
+    findSettledSeasonTeamPicks: many(),
     upsertMany: nothing(),
     saveSettledSlots: nothing(),
     ...overrides,

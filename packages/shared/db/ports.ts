@@ -39,8 +39,11 @@ import type {
   ContestReach,
   SlotFinishReach,
   ProviderRowRef,
+  ContestRow,
   SettledPick,
   ContestWithCoverage,
+  ContestWithDraw,
+  ContestWithSport,
   RunningContestShape,
 } from '../domain';
 
@@ -1106,12 +1109,6 @@ export interface DrawOwingReceipts {
 }
 
 /**
- * A contest's own row, without its Season, sport or covered slots (#2089): what a leaderboard
- * poll needs to check the reader's league and whether its stored board is current.
- */
-export type ContestHead = Pick<Contest, 'id' | 'leagueId' | 'updatedAt'>;
-
-/**
  * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
  * called by the one creation path, `ContestManagementService.createContest` (#245).
  */
@@ -1165,6 +1162,12 @@ export interface ContestLeaderboardInputVersions {
   events: { sportEventId: string; resultsVersion: number; scheduleVersion: number; fieldVersion: number }[];
 }
 
+/** A squares contest and the Game it is played on, by their ids (`ContestRepository.findSquaresOnGames`). */
+export interface SquaresContestOnGame {
+  id: string;
+  sportEventRoundMatchGameId: string;
+}
+
 /** A ranked pick'em contest of a sport league not yet final (set up, open or live), as the provider switch gate names it (#2567). */
 export interface UnfinishedRankedContest {
   id: string;
@@ -1174,15 +1177,32 @@ export interface UnfinishedRankedContest {
 
 export interface ContestRepository {
   /**
-   * The whole contest with every shared join (Season, league status, covered slots and events, draw,
-   * squares game). Being retired (#3986), and gains no caller: #3986 adds four named reads and each
-   * use moves to one, a check on the contest's own row to `findRowById`, a caller that wants only the
-   * events covered (the opening notice, the settled email, live standings) to `findCoveredEventIds`,
-   * settlement, boards, opening and coverage edits to `findWithCoverageById`, and the pick loaders
-   * to `findForEntryById`.
-   * Don't use for: a contest's league and version (`findHeadById`).
+   * The contest's own columns, joining nothing and remembered for the request; null when there is
+   * none (#3986, #2089): for whose league it is in, its name, type or status.
+   * Don't use for: its slots or events (`findWithCoverageById`).
    */
-  findById(id: string): Promise<Contest | null>;
+  findRowById(id: string): Promise<ContestRow | null>;
+  /**
+   * The contest's own row and the Season slots it covers, in play order, with the events they are
+   * played in (#3986); null when there is none: for settling it or naming one of its slots.
+   * Don't use for: a check of its row alone (`findRowById`), or whether it takes or shows picks
+   * (`findWithDrawById`).
+   */
+  findWithCoverageById(id: string): Promise<ContestWithCoverage | null>;
+  /**
+   * The contest with its coverage, its league's status, its draw and its squares Game, remembered
+   * for the request; null when there is none (#3986): for whether it takes entries and picks,
+   * whether it shows them, and when it closes. The pick rooms, the boards and opening it read it.
+   * Don't use for: a check of its row (`findRowById`) or of its slots alone (`findWithCoverageById`),
+   * or a contest page, which also names its sport (`findWithSportById`).
+   */
+  findWithDrawById(id: string): Promise<ContestWithDraw | null>;
+  /**
+   * The contest as its page shows it, with its draw and its Season's sport; null when there is none
+   * (#3986). One statement, joined.
+   * Don't use for: anything but answering a contest on its page (`findWithDrawById`).
+   */
+  findWithSportById(id: string): Promise<ContestWithSport | null>;
   /**
    * The active teams of the contest's league with no entry in it that submitted an event (#3437),
    * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says
@@ -1190,19 +1210,17 @@ export interface ContestRepository {
    */
   findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /**
-   * The contest's id, league and last change, remembered for the request; null when there is none
-   * (#2089): for a scope check on its league. Not its row: no status, name or type (`findById`).
+   * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for a
+   * cup's projection, which picks each contest's board by its type.
+   * Don't use for: computing their boards (`findWithDrawByIds`).
    */
-  findHeadById(id: string): Promise<ContestHead | null>;
+  findRowsByIds(ids: readonly string[]): Promise<ContestRow[]>;
   /**
-   * The contest's own row and the Season slots it covers, in play order (#3986): for a check of
-   * its coverage, such as the starts Change event lists (#3960). One read with no league, sport,
-   * draw or slot detail; null when there is none. Don't use for a screen of the contest or an
-   * entry's pick loader (`findById`), nor for a permission check alone (`findHeadById`).
+   * `findWithDrawById` for several contests in one read, missing ones left out (#1315, #3986): for
+   * the boards computed together, each of which reads its own contest.
+   * Don't use for: their names, types or statuses alone (`findRowsByIds`).
    */
-  findWithCoverageById(id: string): Promise<ContestWithCoverage | null>;
-  /** The contests under `ids`, in one read, missing ones left out (#1315). */
-  findByIds(ids: readonly string[]): Promise<Contest[]>;
+  findWithDrawByIds(ids: readonly string[]): Promise<ContestWithDraw[]>;
   /**
    * What each contest's leaderboard is computed from, as versions (#3114): the contest's own
    * `updatedAt`, its latest entry's, and each covered event with its results version
@@ -1210,10 +1228,18 @@ export interface ContestRepository {
    * left out. The leaderboard cache's key read, and nothing else.
    */
   findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]>;
-  /** The league's contests in one of `statuses`, newest first. */
-  findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
-  /** The contests of any of these leagues in any of these statuses, in one read, oldest first (#3169). */
-  findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
+  /**
+   * The league's contests in one of `statuses`, with their draws, newest first: for which of them
+   * take entries now and the viewer's entries in them.
+   * Don't use for: the league's contest pages (`findCurrentByLeague`).
+   */
+  findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
+  /**
+   * The contests of any of these leagues in any of these statuses, with their draws, in one read,
+   * oldest first (#3169): for how many of each league's contests take entries now.
+   * Don't use for: one league's contests (`findByLeague`).
+   */
+  findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
   /**
    * How many of each league's contests are in a status a league counts as active
    * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read; a league with none is absent from the map.
@@ -1223,11 +1249,12 @@ export interface ContestRepository {
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
    * slot whose lock has passed by `now` (#3078). A DRAFT with no events stays, and so does a
-   * squares draft with its game, which closes later.
+   * squares draft with its game, which closes later. Each as its page shows it, for the league's
+   * contest list. Don't use for: what already runs on a set of slots (`findRunningShapesByLeague`).
    *
    * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */
-  findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]>;
+  findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithSport[]>;
   /**
    * The league's current contests as `findCurrentByLeague` counts them, each as the
    * one-contest-per-format rule reads it (`contestsRunningOnSlots`, #3986): id, type, preset,
@@ -1247,14 +1274,34 @@ export interface ContestRepository {
   findSportLeagueIdsByYear(leagueId: string, championshipYear: number): Promise<string[]>;
   /** The same for every championship year the league has a contest in, by year. */
   findSportLeagueIdsOfEveryYear(leagueId: string): Promise<ReadonlyMap<number, string[]>>;
-  /** The event's contests in any of these statuses, oldest first. */
-  findBySportEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
+  /**
+   * The event's contests in any of these statuses, with their draws, oldest first: for which of
+   * them close now or at a moved lock.
+   * Don't use for: whom a change of the event is told (`findCoveringEvent`), or the live contests a
+   * standings email may go to (`findLiveIdsOnEvent`).
+   */
+  findBySportEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
+  /**
+   * The event's contests in any of these statuses, with the slots each covers, oldest first: whom a
+   * change of the event, or of one of its slots' tiebreaker games, is told.
+   * Don't use for: when a contest's picks close, which its draw and squares Game decide
+   * (`findBySportEvent`), or one email's live contests (`findLiveIdsOnEvent`).
+   */
+  findCoveringEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestWithCoverage[]>;
+  /**
+   * The ids of the event's ACTIVE contests of any of these contest types, oldest first (#3986,
+   * #4003): which contests' standings emails a results write may owe, each then checked in a job of
+   * its own.
+   * Don't use for: anything else of the event's contests (`findBySportEvent`).
+   */
+  findLiveIdsOnEvent(sportEventId: string, contestTypes: readonly ContestType[]): Promise<string[]>;
   /**
    * The squares contests in any of these statuses played on any of these Games (#2019), oldest
-   * first, in one read however many Games: a decided Game's settle job and a score correction's
-   * check read them.
+   * first, each by its id with its Game, in one read however many Games: a decided Game's settle
+   * job and a score correction's check read them.
+   * Don't use for: a squares contest's own details (`findWithDrawById`).
    */
-  findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
+  findSquaresOnGames(gameIds: readonly string[], statuses: readonly Contest['status'][]): Promise<SquaresContestOnGame[]>;
   /**
    * What calling a single game off reaches (#3284, #3830): the standing (not voided) picks on its
    * match and the contests they are in, since a pick on it then counts for nothing, and the squares
@@ -1298,13 +1345,17 @@ export interface ContestRepository {
    * cover it.
    */
   countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
-  /** The contests on any of the events, each once, oldest first (#1255). */
-  findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /**
-   * One league's contests on any of the events, each once, oldest first (#2850): a league's
-   * commissioner notices job reads only its own league's.
+   * The contests on any of the events, each once with its coverage, oldest first (#1255): for the
+   * commissioner notices sweep, which leagues already run a contest on a set of slots.
+   * Don't use for: one league's notices job (`findLeagueContestsOnSportEvents`).
    */
-  findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<Contest[]>;
+  findBySportEvents(sportEventIds: readonly string[]): Promise<ContestWithCoverage[]>;
+  /**
+   * One league's contests on any of the events, each once with its coverage, oldest first (#2850):
+   * a league's commissioner notices job reads only its own league's.
+   */
+  findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<ContestWithCoverage[]>;
   /**
    * One league's completed contests that cover one of these events and no other (#3955), each as
    * its id and name, oldest first: the contests a C1 or C2 names last year's winners of, on the
@@ -1320,12 +1371,12 @@ export interface ContestRepository {
    * every draft; a draft on a later slot of an event already under way is read by that slot.
    * Due: a draft whose covered slot locks within the window: the draft-event notice tells its commissioner.
    */
-  findDraftsLockingBy(query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<Contest[]>;
+  findDraftsLockingBy(query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<ContestWithDraw[]>;
   /**
    * The same drafts of one league (#2850): a league's commissioner notices job reads only its own.
    * Due: a draft whose covered slot locks within the window: the draft-event notice tells its commissioner.
    */
-  findLeagueDraftsLockingBy(leagueId: string, query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<Contest[]>;
+  findLeagueDraftsLockingBy(leagueId: string, query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<ContestWithDraw[]>;
   /**
    * The ids of the open or live Sweepstakes (random draw) contests still undrawn, with an entry,
    * a covered slot of which (not cancelled) locked by `now` (#2700, #3078), however long ago
@@ -1348,7 +1399,7 @@ export interface ContestRepository {
    * so the job clears its check.
    * Due: a contest's next reminder check has come: the reminder job runs it.
    */
-  findReminderCheckDue(contestId: string, now: Date): Promise<Contest | null>;
+  findReminderCheckDue(contestId: string, now: Date): Promise<ContestWithDraw | null>;
   /**
    * Sets when one contest's reminders are next checked, or clears it with null (#1170), when its
    * check is still at or before `sweptAt`, the time its job read it: a recheck made while the job
@@ -1524,13 +1575,16 @@ export interface ContestYearFull {
   sportLeagueCount: number;
 }
 
+/** A contest a new or moved one runs into (#3460): its id, and its name and type, which the refusal names it by. */
+export type RunningContestNamed = Pick<Contest, 'id' | 'name' | 'contestType'>;
+
 /**
  * The league's current contest a new or moved contest would duplicate (#3460, #3468): the same
  * contest type and preset on the same slots (`contestsRunningOnSlots`).
  */
 export interface ContestAlreadyRunning {
   status: 'alreadyRunning';
-  contest: Contest;
+  contest: RunningContestNamed;
 }
 
 /**
@@ -1539,11 +1593,11 @@ export interface ContestAlreadyRunning {
  */
 export interface ContestSameFormatRunning {
   status: 'sameFormatRunning';
-  contests: [Contest, ...Contest[]];
+  contests: [RunningContestNamed, ...RunningContestNamed[]];
 }
 
 export type ContestCreateResult =
-  | { status: 'created'; contest: Contest }
+  | { status: 'created'; contest: ContestRow }
   | ContestYearFull
   | ContestAlreadyRunning
   | ContestSameFormatRunning;
@@ -1849,7 +1903,20 @@ export interface ContestEntryRoundMatchPredictionSaveResult {
  * field row stands for; null for a bracket's pick of a play-in-fed seat, which a survivor or
  * pick'em pool, the readers of this, never holds.
  */
-export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & { sportEventId: string; participantId: string | null };
+export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & {
+  sportEventId: string;
+  /** The Season slot its game is played in: the week it is a pick of (#4052). */
+  seasonSlotId: string;
+  participantId: string | null;
+};
+
+/** A pick that settled as wrong (#3969), as a board names it: whose, of which week, and the team picked. */
+export interface MissedPick {
+  contestId: string;
+  contestEntryId: string;
+  seasonSlotId: string;
+  participantId: string;
+}
 
 /** A game whose picks are void, and why (#2016). */
 export interface GamePickVoid {
@@ -1883,8 +1950,28 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * Don't use for: one entry's pick sheet (`findByEntryAndEvent`).
    */
   findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
-  /** Several entries' picks on several events' games, each with its event and team: a survivor season's read (#719). */
+  /**
+   * Several entries' picks on several events' games, each with its event, week and team: a survivor
+   * season's read (#719).
+   * Don't use for: named weeks (`findInSeasonSlots`).
+   */
   findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  /**
+   * Several entries' picks on the games of the named Season slots (#4052), by entry, each in game
+   * order, with what settlement saved on each: the weeks a pick'em board scores live or lists pick by
+   * pick, and the week a settle scores.
+   * Don't use for: a whole survivor season (`findByEntriesAndEvents`), a bracket
+   * (`findByEntriesAndEvent`), or the wrong picks of settled weeks (`findMissedInSettledSlots`).
+   */
+  findInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  /**
+   * The contests' picks that settlement saved as wrong (#3969, #4052), by entry, each in game order:
+   * the teams a pick'em board says an entry missed in its settled weeks. A pick of a week not
+   * settled is none of them. One statement however many contests.
+   * Don't use for: a week under way (scored from its results), or how many picks were right
+   * (`correctPickCount` on the standing).
+   */
+  findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]>;
   /**
    * The contests of the given types with a standing (not voided) pick on the games (#2916): the
    * contests a void of them would reach. One read.

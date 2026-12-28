@@ -9,9 +9,9 @@ import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 export const FIELD_ROWS = { teamSportEventParticipantId: null } as const satisfies Prisma.SportEventParticipantWhereInput;
 
 /**
- * Runs a write of field rows, then forgets the request's remembered field rows and field results
- * (#2371), whether or not it succeeded: every write to `sport_event_participants` runs inside it.
+ * Runs a write of field rows, then forgets the request's remembered field rows, field counts and
+ * field results (#2371), whether or not it succeeded: every write to `sport_event_participants` runs inside it.
  */
 export function forgettingFieldRows<T>(write: () => Promise<T>): Promise<T> {
-  return forgettingReads([ReadMemoKey.sportEventFieldRows, ReadMemoKey.sportEventFieldResults], write);
+  return forgettingReads([ReadMemoKey.sportEventFieldRows, ReadMemoKey.sportEventFieldCount, ReadMemoKey.sportEventFieldResults], write);
 }

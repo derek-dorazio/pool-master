@@ -18,7 +18,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntryStandingRepository,
-  ContestHead,
   ContestRepository,
   ContestEntryRepository,
   ContestEntryTotals,
@@ -40,16 +39,23 @@ import type {
   FieldGameRepository,
   GamePlayerScoreRepository,
   WeekPollReader,
+  SettledSlotPick,
 } from '@poolmaster/shared/db';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type {
   Contest,
+  ContestRow,
+  ContestWithCoverage,
+  ContestWithDraw,
+  ContestWithSport,
   ContestConfiguration,
   ContestEntry,
-  ContestEntryRoundMatchPrediction,
   LeagueMembership,
   RankedContestEntry,
   SportEvent,
   SportEventRoundMatchResults,
+  SportEventRoundMatchSchedule,
+  SportEventRoundMatchStructure,
   SquadMembership,
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
@@ -86,7 +92,6 @@ import {
   matchHomeAwayOf,
   matchScoreOf,
   currentCoveredSlot,
-  standingPicks,
   tiebreakerGuessIssue,
   formatTiebreakerGuess,
   GamePickBasis,
@@ -109,28 +114,28 @@ import {
 } from '../../mappers/contests.mapper';
 import { toBracketLeaderboardResponse, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
 import { toPickEmLeaderboardResponse, type PickEmLeaderboardEntryPickRow, type PickEmLeaderboardEntryRow, type PickEmLeaderboardMissedPickRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
-import { BracketScoringUnavailableError, loadBracketStandings } from './bracket-standings';
+import { countedForContest, requireSavedStandings, requireSettledWeeks, savedPlaces } from './settled-contest-checks';
+import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracket, type BracketEntryStanding } from './bracket-standings';
 import {
   DEFAULT_BOARD,
   LeaderboardKind,
   leaderboardKindOf,
-  nextKickoffAfter,
+  nextStartAfter,
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
-import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
-import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
+import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
+import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames } from './pick-em-standings';
 import { narrowedEntries } from './leaderboard-narrowing';
 import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
-import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
+import { weeklyTeamPicks } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
-import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
-import { loadSurvivorSeason, type SurvivorSeasonPick } from './survivor-standings';
+import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorSeasonPick, type SurvivorSeasonWeek } from './survivor-standings';
 import { toSurvivorLeaderboardResponse, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
 import {
-  applySettledContestStandings,
+  settledContestEntryStandings,
   applySettledContestTotals,
   rankContestTotals,
   oneSlotPlaces,
@@ -170,7 +175,8 @@ import {
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';
-import type { EventGamesReads } from '../events/event-games-reader';
+import type { EventGamesReads, LeaderboardGamesReads } from '../events/event-games-reader';
+import type { GameResultsReads, LeaderboardResultsReads } from '../events/game-results-reader';
 import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
@@ -200,7 +206,7 @@ export interface ContestViewer {
  * reads none of it again.
  */
 export interface EntrySubmittedReceiptInput {
-  contest: Contest;
+  contest: ContestWithDraw;
   sportEvent: SportEvent;
   configuration: ContestConfiguration | null;
   /** The contest's salary cap, as the room read it with its set (#2050); null unless priced. */
@@ -243,14 +249,16 @@ export interface ContestServiceDeps {
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents' | 'findInSeasonSlots' | 'findMissedInSettledSlots'>;
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findResultsBySportEvent'>;
-  /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964). */
-  eventGames: Pick<EventGamesReads, 'slotShapes' | 'gameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  /** The covered slots' matchups and a named Game's lock, for the pick windows (#3964), and the boards' games with no score (#4052). */
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'batchedForLeaderboards'>;
+  /** One slot's results, for a board's week being played and a bracket's final (#4052). */
+  gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A survivor leaderboard's opponents' field rows, for their teams (#1757). */
@@ -361,9 +369,9 @@ export class ContestService {
   async getContest(
     contestId: string,
     viewer?: ContestViewer,
-  ): Promise<Contest | null> {
+  ): Promise<ContestWithSport | null> {
     this.logger.debug({ contestId }, 'contest get start');
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithSportById(contestId);
     if (!contest) {
       this.logger.warn({ contestId }, 'contest get missing contest');
       return null;
@@ -384,7 +392,7 @@ export class ContestService {
    * The league's current contests the viewer can see (#1161). DRAFT contests only for its
    * commissioners (#117). A finished contest is the history module's, a championship year at a time.
    */
-  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<Contest[]> {
+  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<ContestWithSport[]> {
     const contests = await this.deps.contests.findCurrentByLeague(leagueId, this.now());
     if (await this.canManageContests(leagueId, viewer)) {
       return contests;
@@ -417,7 +425,7 @@ export class ContestService {
   }
 
   /** The contests' sport events, by id, read once each (#577); every event of each contest (#713). */
-  async findEventsForContests(contests: readonly Contest[]): Promise<Map<string, SportEvent>> {
+  async findEventsForContests(contests: readonly ContestWithCoverage[]): Promise<Map<string, SportEvent>> {
     const eventIds = [...new Set(contests.flatMap((contest) => contest.sportEventIds))];
     const events = await this.deps.sportEvents.findByIds(eventIds);
     return new Map(events.map((event) => [event.id, event]));
@@ -428,7 +436,7 @@ export class ContestService {
    * (#2044, `contestTierSetSlot`): the first slot the contest covers holding a set. Empty for a
    * contest of another contest type, which picks from no set.
    */
-  async findTierSetSeasonSlots(contest: Contest): Promise<Map<string, string>> {
+  async findTierSetSeasonSlots(contest: ContestWithCoverage): Promise<Map<string, string>> {
     if (tierSetKindOf(contest.contestType) === null) return new Map();
     const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.seasonSlotId]));
@@ -439,7 +447,7 @@ export class ContestService {
    * (`findTierSetSeasonSlots`'s), by event, for `entryLineup` (#3140). One read of the sets however
    * many entries the picks belong to; none for a contest whose picks show neither.
    */
-  private async lineupValuesOf(contest: Contest, picks: readonly ContestEntryPickWithParticipant[]): Promise<Map<string, EventPickValues>> {
+  private async lineupValuesOf(contest: ContestWithCoverage, picks: readonly ContestEntryPickWithParticipant[]): Promise<Map<string, EventPickValues>> {
     const sportEventIds = [...new Set(picks.map((pick) => pick.sportEventId))];
     return lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
       ? new Map<string, EventPickValues>()
@@ -447,7 +455,7 @@ export class ContestService {
   }
 
   /** The contest's events, in its sequence order. */
-  private async findContestEvents(contest: Contest): Promise<SportEvent[]> {
+  private async findContestEvents(contest: ContestWithCoverage): Promise<SportEvent[]> {
     const eventsById = await this.findEventsForContests([contest]);
     return contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []);
   }
@@ -456,7 +464,7 @@ export class ContestService {
    * Each event's timing as the contest's window runs on it (#721): its first covered Game's
    * (#2013), or for squares its Game's kickoff (#711). Only squares reads its rules for it.
    */
-  private async findContestWindows<Event extends SportEvent>(contest: Contest, events: readonly Event[]): Promise<Array<EventWindow<Event>>> {
+  private async findContestWindows<Event extends SportEvent>(contest: ContestWithDraw, events: readonly Event[]): Promise<Array<EventWindow<Event>>> {
     const cutoff = (await this.findCutoffs([contest])).get(contest.id);
     const games = cutoff === undefined || events.length === 0 ? [] : await this.deps.matches.findBySportEvents(events.map((event) => event.id));
     return eventWindows(events, contest, cutoff ?? contestCutoff(undefined, contest), games);
@@ -467,9 +475,9 @@ export class ContestService {
    * there are (#1248): their rules in one read and their cutoff games in one more. `eventsOf`
    * gives each contest's events, already read.
    */
-  private async findWindowsOfContests<Event extends SportEvent>(
-    contests: readonly Contest[],
-    eventsOf: (contest: Contest) => readonly Event[],
+  private async findWindowsOfContests<Event extends SportEvent, C extends ContestWithDraw>(
+    contests: readonly C[],
+    eventsOf: (contest: C) => readonly Event[],
   ): Promise<Map<string, Array<EventWindow<Event>>>> {
     const cutoffs = await this.findCutoffs(contests);
     const gameEventIds = contests.filter((contest) => cutoffs.has(contest.id)).flatMap((contest) => eventsOf(contest).map((event) => event.id));
@@ -481,7 +489,7 @@ export class ContestService {
    * The cutoff of each contest whose window closes at one Game's kickoff, by contest id: a squares
    * grid's (#711). Every other contest's closes at its first covered Game, which needs no Game read. Only squares reads its rules for it, a lone contest through its remembered point read (#1176) and several in one read.
    */
-  private async findCutoffs(contests: readonly Contest[]): Promise<Map<string, ContestCutoff>> {
+  private async findCutoffs(contests: readonly ContestWithDraw[]): Promise<Map<string, ContestCutoff>> {
     const ruled = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
     const onlyRuled = soleItem(ruled);
     const configurations = onlyRuled !== undefined
@@ -495,7 +503,7 @@ export class ContestService {
   }
 
   /** The ids of the contest's events whose picks everyone may see as of now (#713). */
-  private async findRevealedEventIds(contest: Contest): Promise<Set<string>> {
+  private async findRevealedEventIds(contest: ContestWithDraw): Promise<Set<string>> {
     const now = this.now();
     const windows = await this.findContestWindows(contest, await this.findContestEvents(contest));
     return new Set(windows.filter(({ window }) => areEventPicksRevealed(contest, window, now)).map(({ event }) => event.id));
@@ -505,7 +513,7 @@ export class ContestService {
    * Each contest's entry cap (#987): its league plan's, raised by its expansion. Read for showing;
    * an entry is checked against the cap under the contest's lock (`createEntry`).
    */
-  async findEntryCaps(contests: readonly Contest[]): Promise<Map<string, number | null>> {
+  async findEntryCaps(contests: readonly ContestRow[]): Promise<Map<string, number | null>> {
     // Each league's entitlements read once, however many of its contests are named.
     const ofLeague = new Map<string, Promise<PlanEntitlements>>();
     const entitlementsOf = (leagueId: string): Promise<PlanEntitlements> => {
@@ -541,7 +549,7 @@ export class ContestService {
    * stored on the contest; do not add a column. The same few reads however many contests
    * (`findWindowsOfContests`).
    */
-  async findContestTimes(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
+  async findContestTimes(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
     const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
     return new Map(contests.map((contest) => [contest.id, contestTimesOf(windows.get(contest.id) ?? [])]));
   }
@@ -551,7 +559,7 @@ export class ContestService {
    * `currentCoveredSlot` at this service's clock, by the covered slots' locks; a contest covering
    * no slot is left out.
    */
-  findCurrentSlotIds(contests: readonly Contest[]): Map<string, string> {
+  findCurrentSlotIds(contests: readonly ContestWithCoverage[]): Map<string, string> {
     const now = this.now();
     return new Map(contests.flatMap((contest) => {
       const current = currentCoveredSlot(contest.coveredSlots, now);
@@ -567,7 +575,7 @@ export class ContestService {
    * and the lock of its one Game for a contest that closes at a Game. `eventsById` holds the
    * contest's events, already read.
    */
-  async findSlotPickWindows(contest: Contest, eventsById: ReadonlyMap<string, SportEvent>): Promise<{ pickWindows: Map<string, SlotPickWindow>; isPickingOver: boolean }> {
+  async findSlotPickWindows(contest: ContestWithDraw, eventsById: ReadonlyMap<string, SportEvent>): Promise<{ pickWindows: Map<string, SlotPickWindow>; isPickingOver: boolean }> {
     const now = this.now();
     // A contest picked once (a bracket, a field contest) has one window, its first slot's under the
     // whole contest's cutoff, which every slot shares; a weekly one gives each slot its own.
@@ -599,7 +607,7 @@ export class ContestService {
    * contests, and one with no slot open, are left out. One read of games for every such contest,
    * however many are listed.
    */
-  async findOpenPickSlots(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
+  async findOpenPickSlots(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
     const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
     if (weekly.length === 0) return new Map();
     const now = this.now();
@@ -626,7 +634,7 @@ export class ContestService {
    * the list and the one-contest read share: its first covered slot whose window (`pickWindows`, by
    * `contestSeasonSlotId`) is open. Null for any other contest, and while no slot is open.
    */
-  openPickSlotOf(contest: Contest, pickWindows: ReadonlyMap<string, Pick<SlotPickWindow, 'isOpen'>>): string | null {
+  openPickSlotOf(contest: ContestWithCoverage, pickWindows: ReadonlyMap<string, Pick<SlotPickWindow, 'isOpen'>>): string | null {
     if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest)) return null;
     return contest.coveredSlots.find((slot) => pickWindows.get(slot.contestSeasonSlotId)?.isOpen === true)?.contestSeasonSlotId ?? null;
   }
@@ -636,7 +644,7 @@ export class ContestService {
    * covered slots, with one read of games for the one-slot prediction contests among them,
    * however many there are.
    */
-  async findLiveProgress(contests: readonly Contest[]): Promise<Map<string, ContestProgress>> {
+  async findLiveProgress(contests: readonly ContestWithCoverage[]): Promise<Map<string, ContestProgress>> {
     const gameEventIds = [...new Set(contests.flatMap((contest) => slotCountedByGames(contest)?.sportEventId ?? []))];
     const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(gameEventIds);
     const gamesByEvent = new Map<string, SportEventRoundMatchResults[]>();
@@ -655,7 +663,7 @@ export class ContestService {
   /** Deletes a contest. Only allowed when status is DRAFT. */
   async deleteContest(contestId: string): Promise<void> {
     this.logger.debug({ contestId }, 'contest delete start');
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findRowById(contestId);
     if (!contest) {
       this.logger.warn({ contestId }, 'contest delete missing contest');
       throw new ContestNotFoundError(contestId);
@@ -704,7 +712,7 @@ export class ContestService {
    * an active squad in the league has none.
    */
   async getContestEntrySummary(
-    contest: Contest,
+    contest: ContestRow,
     userId: string,
   ): Promise<{ totals: ContestEntryTotals; myEntryIds: string[] }> {
     const [totals, myEntryIds] = await Promise.all([
@@ -748,7 +756,7 @@ export class ContestService {
    * the ones not kept computed side by side on reads batched across them (#1315), as a cup's
    * projection does. An entry the board does not rank is left out.
    */
-  private async placesOfEntries(contests: readonly Contest[], entryIds: ReadonlySet<string>): Promise<ContestEntryPlaceDto[]> {
+  private async placesOfEntries(contests: readonly ContestRow[], entryIds: ReadonlySet<string>): Promise<ContestEntryPlaceDto[]> {
     if (contests.length === 0) return [];
     const boards = await this.liveBoardsOf(contests, { picksHidden: 'debug' });
     return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition, isOut }) => (
@@ -794,11 +802,11 @@ export class ContestService {
    * web offers to start or add an entry only on this answer. A few reads however many contests.
    */
   async findCanEnter(
-    contests: readonly Contest[],
+    contests: readonly ContestWithDraw[],
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     /** The contests whose entries are open, when the caller has already read them (`findEntryChoices`). */
-    entriesOpen?: readonly Contest[],
+    entriesOpen?: readonly ContestRow[],
   ): Promise<Map<string, boolean>> {
     const canEnter = new Map(contests.map((contest) => [contest.id, false]));
     const leagueId = contests.at(0)?.leagueId;
@@ -899,7 +907,7 @@ export class ContestService {
    * the viewer's team is read only when My entries is asked.
    */
   private async narrowedRead<Board extends { entries: Array<{ squadId: string; entryName: string; squadName: string }> }>(
-    head: ContestHead,
+    head: ContestRow,
     requesterUserId: string,
     read: LeaderboardRead<Board>,
     narrowing: { mine?: boolean; search?: string },
@@ -910,10 +918,10 @@ export class ContestService {
   }
 
   /** The roster board of the shown event: `sportEventId`, else the default board of the latest revealed one. */
-  private async rosterBoardOf(head: ContestHead, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
+  private async rosterBoardOf(head: ContestRow, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     if (requestedSportEventId === undefined) return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
-    const shownSlot = firstCoveredSlotOfEvent(await this.contestOfHead(head), requestedSportEventId);
+    const shownSlot = firstCoveredSlotOfEvent(await this.coverageOfHead(head), requestedSportEventId);
     if (shownSlot === null) throw eventNotInContest();
     return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, shownSlot);
   }
@@ -923,14 +931,14 @@ export class ContestService {
    * inputs' key is unchanged and no start has revealed picks since, else computed now. A contest
    * whose board is not of `kind` computes, which refuses it as that leaderboard's read does.
    */
-  private async cachedLeaderboardOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
+  private async cachedLeaderboardOf<Kind extends LeaderboardKind>(head: ContestRow, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
     const read = await this.leaderboards.get({ contestId: head.id, kind, shownSlot });
     return { etag: read.etag, board: boardOfKind(head.id, read.board.stored, kind) };
   }
 
   /** One board as the cache computes it: the contest read afresh, after the key (#3114). */
   private async computeBoardOf(subject: BoardSubject): Promise<ComputedLeaderboard> {
-    const contest = await this.deps.contests.findById(subject.contestId);
+    const contest = await this.deps.contests.findWithDrawById(subject.contestId);
     if (!contest) throw new ContestNotFoundError(subject.contestId);
     const { board, validUntil } = await this.computeStoredLeaderboard(contest, subject.kind, subject.shownSlot);
     return { stored: board, validUntil };
@@ -942,7 +950,7 @@ export class ContestService {
    * survivor board's next event or game to start, whose picks it reveals. A bracket reveals every
    * pick when it starts, so only a result changes its board after.
    */
-  private async computeStoredLeaderboard(contest: Contest, kind: LeaderboardKind, shownSlot: string | null): Promise<{ board: StoredLeaderboard; validUntil: Date | null }> {
+  private async computeStoredLeaderboard(contest: ContestWithDraw, kind: LeaderboardKind, shownSlot: string | null): Promise<{ board: StoredLeaderboard; validUntil: Date | null }> {
     switch (kind) {
       case LeaderboardKind.ROSTER: {
         const shownEvent = shownSlot === DEFAULT_BOARD ? undefined : eventOfCoveredSlot(contest, shownSlot);
@@ -970,12 +978,12 @@ export class ContestService {
    * standings emails read (#877), computed afresh from fields read now, so an email never
    * reports a board older than the scores that queued it.
    */
-  async leaderboardOf(contest: Contest, requestedSportEventId?: string): Promise<ContestLeaderboardModel> {
+  async leaderboardOf(contest: ContestWithDraw, requestedSportEventId?: string): Promise<ContestLeaderboardModel> {
     return (await this.boardOf(contest, requestedSportEventId)).leaderboard;
   }
 
   private async boardOf(
-    contest: Contest,
+    contest: ContestWithDraw,
     requestedSportEventId: string | undefined,
   ): Promise<{ leaderboard: ContestLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
@@ -1040,44 +1048,54 @@ export class ContestService {
 
     // The contest's entries and their picks are read once for every event (#1162), and picks
     // only in the events scored live here: the shown one, and each other one not settled or
-    // cancelled. A settled event answers from its frozen standings alone.
+    // cancelled. A settled event answers from its frozen standings alone, and a completed contest
+    // scores none live: an event of it with nothing saved counted for nothing (#4052).
+    const completed = contest.status === ContestStatus.COMPLETED;
     const contestEntries = await this.deps.entries.findByContestWithSquad(contestId);
     const scoredLive = revealed.filter((event) => event.id === shownEvent.id
-      || (!settledByEvent.has(event.id) && event.status !== SportEventStatus.CANCELLED));
+      || (!completed && !settledByEvent.has(event.id) && event.status !== SportEventStatus.CANCELLED));
     const picks = await loadEventPicks(this.deps, contestEntries.map((entry) => entry.id), scoredLive.map((event) => event.id));
 
     // Each revealed event's standings: frozen once it settled, else computed from its field. The
-    // shown event is always computed too, for its picks' scores.
+    // shown event's field is always scored, for how each pick's participant did; a settled one's
+    // rows and its picks' results are the saved ones.
     const eventScores: ContestEntryEventScore[] = [];
     // Each event's places, for a one-slot contest's totals to keep its tiebreaker order (#368).
     const eventPlaces: Array<{ entryId: string; position: number | null }> = [];
     const resultsByEntry = new Map<string, ContestEntryEventResultRow[]>();
     const entriesById = new Map<string, ContestLeaderboardEntryInput>();
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
-    let shown!: { field: SportEventParticipantView[]; matches: SportEventRoundMatchResults[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
+    let shown!: { field: SportEventParticipantView[]; matches: SportEventRoundMatchStructure[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
     for (const event of revealed) {
       const entries = submittedLeaderboardEntries(contestEntries, { sportEventId: event.id, entrySlotId: entryOnlySlotOf(contest) }, picks.inField);
       for (const entry of entries) entriesById.set(entry.id, entry);
       const settled = settledByEvent.get(event.id) ?? [];
+      if (completed && countedForContest(contest, event.id)) requireSavedStandings(contestId, entries.map((entry) => entry.id), settled);
+      const uncounted = event.status === SportEventStatus.CANCELLED || (completed && settled.length === 0);
       const isShown = event.id === shownEvent.id;
       let rows: ContestEntryStandingRow[] | null = null;
-      if (isShown || (settled.length === 0 && event.status !== SportEventStatus.CANCELLED)) {
+      if (isShown || (settled.length === 0 && !uncounted)) {
         // The board lists the shown event's rows; any other event is scored alone.
         const shownField = isShown ? loadLeaderboardField(this.deps, contest, event.id) : null;
         const [field, matches] = await Promise.all([shownField ?? loadScoringField(this.deps, contest, event.id), loadScoredMatches(this.deps, event, scoring.scoring)]);
         const fieldScores = await scoreContestField(this.deps, { contestId, sportEventId: event.id, field, matches, event, scoring: scoring.scoring, coverage: scoring.coverage });
-        const { rows: rankedRows, scores } = rankContestEvent({ field, scores: fieldScores, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null });
-        rows = rankedRows;
-        if (settled.length > 0) {
-          rows = applySettledContestStandings(rows, settled.map(toSettledStanding));
-        }
+        rows = settled.length > 0
+          ? settledContestEntryStandings({
+            submitted: entries,
+            standings: settled.map(toSettledStanding),
+            settledPicks: await this.settledPicksOf(scoring.rosterPickPool, settled),
+            scores: fieldScores,
+            direction,
+          })
+          // An event that counted for nothing in a completed contest lists its picks unscored.
+          : rankContestEvent({ field, scores: completed ? fieldScores.map((score) => ({ ...score, score: null })) : fieldScores, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null }).rows;
         if (shownField !== null) {
-          shown = { field: await shownField, matches, rows, asOf: settled.at(0)?.asOf ?? latestAsOf(scores) };
+          shown = { field: await shownField, matches, rows, asOf: settled.at(0)?.asOf ?? latestAsOf(fieldScores) };
         }
       }
       // A cancelled event counts for nothing (#743): its picks still show, but no result of it
       // reaches an entry's events or its total.
-      if (event.status === SportEventStatus.CANCELLED) continue;
+      if (uncounted) continue;
       // A settled event answers from its frozen standings, which also hold the entries that
       // missed it (#714); a live one from the rows computed above.
       const results = rows && settled.length === 0
@@ -1110,16 +1128,11 @@ export class ContestService {
     let totals = rankContestTotals([...entriesById.values()], eventScores, direction, oneSlotPlaces(contest, eventPlaces));
     // A settled contest answers from its frozen totals (#246); a live one sums its events. Both
     // count picks under the contest's counting rule as configured (#2016).
-    if (contest.status === ContestStatus.COMPLETED) {
+    if (completed) {
       const standings = await this.deps.standings.findByContest(contestId);
-      if (standings.length > 0) {
-        totals = applySettledContestTotals(totals, standings.map(toSettledStanding));
-      } else if (events.every((event) => event.status === SportEventStatus.CANCELLED)) {
-        // Every event was cancelled (#743): the contest completed with no standings by design.
-        this.logger.debug({ contestId }, 'completed contest had every event cancelled; leaderboard lists entries unscored');
-      } else {
-        this.logger.warn({ contestId }, 'completed contest has no settled standings; leaderboard computed live');
-      }
+      // An entry with no result in any event that counted (#743) has no standing, and shows unscored.
+      requireSavedStandings(contestId, resultsByEntry.keys(), standings);
+      totals = applySettledContestTotals(totals, standings.map(toSettledStanding));
     }
 
     // Live before the first score (#1768, #2632), every entry holds 1st together; a final board
@@ -1180,11 +1193,22 @@ export class ContestService {
     return { leaderboard, validUntil: nextReveal };
   }
 
+  /** What settlement saved for each roster pick of a settled event (#3970), from the one table that holds the contest's picks. */
+  private async settledPicksOf(pool: RosterPickPool, settled: readonly Pick<ContestEntrySlotStandingResult, 'contestSeasonSlotId'>[]): Promise<SettledSlotPick[]> {
+    const slotIds = [...new Set(settled.map((standing) => standing.contestSeasonSlotId))];
+    switch (pool) {
+      case RosterPickPool.EVENT_FIELD:
+        return this.deps.slotStandings.findSettledPicks(slotIds);
+      case RosterPickPool.SEASON_TEAMS:
+        return this.deps.slotStandings.findSettledSeasonTeamPicks(slotIds);
+    }
+  }
+
   /**
    * A bracket contest's leaderboard (#721): every submitted entry's points, the most it can still
    * reach, and its place, once the event has started and picks are revealed. A COMPLETED contest
-   * answers from the standings frozen at settlement, so a later result correction does not change
-   * a settled place.
+   * answers from what its settle saved (`loadSettledBracket`), so a later result correction
+   * changes nothing on it.
    */
   async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
@@ -1195,7 +1219,7 @@ export class ContestService {
    * The same bracket leaderboard for a contest already in hand, with no reader to check: what the
    * bracket round emails read (#877), each entry's champion pick among them.
    */
-  async bracketStandingsOf(contest: Contest): Promise<{ leaderboard: BracketLeaderboardModel }> {
+  async bracketStandingsOf(contest: ContestWithDraw): Promise<{ leaderboard: BracketLeaderboardModel }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.BRACKET) {
       throw new ContestOperationError(
@@ -1212,6 +1236,34 @@ export class ContestService {
         'CONTEST_LEADERBOARD_PICKS_HIDDEN',
       );
     }
+    const boardOf = (gameCount: number, finalTotalPoints: number | null, entries: BracketLeaderboardEntryRow[]): { leaderboard: BracketLeaderboardModel } => ({
+      leaderboard: {
+        contestId,
+        sportEventId: event.id,
+        eventCancelled: event.status === SportEventStatus.CANCELLED,
+        gameCount,
+        finalTotalPoints,
+        entries: entries.sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName)),
+      },
+    });
+    // What every row says of its entry, live or settled.
+    const rowOf = ({ entry, position, displayPosition, champion }: Pick<BracketEntryStanding, 'entry' | 'position' | 'displayPosition' | 'champion'>) => ({
+      entryId: entry.id,
+      entryName: entry.name,
+      entryNumber: entry.entryNumber,
+      squadId: entry.squadId,
+      squadName: entry.squadName,
+      position,
+      displayPosition,
+      tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)),
+      champion,
+    });
+    if (contest.status === ContestStatus.COMPLETED) {
+      const settled = await loadSettledBracket(this.deps, contest);
+      return boardOf(settled.gameCount, settled.tiebreakerActual, settled.entries.map((standing) => ({
+        ...rowOf(standing), points: standing.points, maxPossiblePoints: standing.points, correctPickCount: standing.correctPickCount,
+      })));
+    }
     let standings: Awaited<ReturnType<typeof loadBracketStandings>>;
     try {
       standings = await loadBracketStandings(this.deps, contest, event);
@@ -1221,37 +1273,9 @@ export class ContestService {
       // A contest scored by another definition than knockout round points is one a bracket does not rank.
       throw leaderboardScoringRefusal(contestId, error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason);
     }
-    const frozen = contest.status === ContestStatus.COMPLETED
-      ? new Map((await this.deps.standings.findByContest(contestId)).map((standing) => [standing.contestEntryId, standing]))
-      : new Map<string, never>();
-    const entries = standings.entries.map((standing): BracketLeaderboardEntryRow => {
-      const settled = frozen.get(standing.entry.id);
-      return {
-        entryId: standing.entry.id,
-        entryName: standing.entry.name,
-        entryNumber: standing.entry.entryNumber,
-        squadId: standing.entry.squadId,
-        squadName: standing.entry.squadName,
-        position: settled?.position ?? standing.position,
-        displayPosition: settled?.displayPosition ?? standing.displayPosition,
-        points: settled?.totalScore ?? standing.score.points,
-        maxPossiblePoints: settled?.totalScore ?? standing.score.maxPossiblePoints,
-        // Not frozen at settlement: a result corrected after it can move this count, never the place or points.
-        correctPickCount: standing.score.correctPickCount,
-        tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entryOnlySlotOf(contest)),
-        champion: standing.champion,
-      };
-    }).sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName));
-    return {
-      leaderboard: {
-        contestId,
-        sportEventId: event.id,
-        eventCancelled: standings.eventCancelled,
-        gameCount: standings.gameCount,
-        finalTotalPoints: standings.finalTotalPoints,
-        entries,
-      },
-    };
+    return boardOf(standings.gameCount, standings.tiebreakerActual, standings.entries.map((standing) => ({
+      ...rowOf(standing), points: standing.score.points, maxPossiblePoints: standing.score.maxPossiblePoints, correctPickCount: standing.score.correctPickCount,
+    })));
   }
 
   /**
@@ -1264,7 +1288,7 @@ export class ContestService {
    * (#3114).
    */
   async livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>> {
-    const contests = new Map((await this.deps.contests.findByIds(contestIds)).map((contest) => [contest.id, contest]));
+    const contests = new Map((await this.deps.contests.findRowsByIds(contestIds)).map((contest) => [contest.id, contest]));
     const boards = await this.liveBoardsOf(contestIds.map((contestId) => {
       const contest = contests.get(contestId);
       if (contest === undefined) throw new ContestNotFoundError(contestId);
@@ -1276,8 +1300,8 @@ export class ContestService {
   /**
    * A pick'em contest's season leaderboard (#717): each entry that submitted a week, with its
    * points and place in every week that has started and its season total. A settled week answers
-   * from the standings frozen at its settlement, with its winners marked; a week under way is
-   * scored live, and a pick only scores once its game is played, so a live week shows nothing a
+   * from what its settle saved, its winners marked and no score read; a week under way is
+   * scored live, from its own games, and a pick only scores once its game is played, so a live week shows nothing a
    * game's kickoff has not revealed. A COMPLETED contest's totals and places are the frozen ones.
    */
   async getPickEmLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<PickEmLeaderboardResponse>> {
@@ -1286,12 +1310,12 @@ export class ContestService {
   }
 
   /** The same pick'em leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
-  async pickEmLeaderboardOf(contest: Contest): Promise<PickEmLeaderboardModel> {
+  async pickEmLeaderboardOf(contest: ContestWithDraw): Promise<PickEmLeaderboardModel> {
     return (await this.pickEmBoardOf(contest)).leaderboard;
   }
 
   /** The pick'em leaderboard, with the next kickoff of the season's games, whose picks it reveals (#1435). */
-  private async pickEmBoardOf(contest: Contest): Promise<{ leaderboard: PickEmLeaderboardModel; validUntil: Date | null }> {
+  private async pickEmBoardOf(contest: ContestWithDraw): Promise<{ leaderboard: PickEmLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.PICK_EM) {
       throw new ContestOperationError(
@@ -1301,121 +1325,99 @@ export class ContestService {
     }
     const scoring = await loadPickEmScoring(this.deps, contestId);
     const now = this.now();
-    const [events, entries, frozenWeeks] = await Promise.all([
+    const [events, entries, frozenWeeks, settledSlots] = await Promise.all([
       this.findContestEvents(contest),
       this.deps.entries.findByContestWithSquad(contestId),
       this.deps.slotStandings.findByContest(contestId),
+      this.deps.slotStandings.findSettledGameSlots([contestId]),
     ]);
     const counted = entries.filter(hasSubmittedAnySlot);
-    // Every week's games in one read (#762): a week's game count and tiebreaker total need no more.
-    // A ranked pick'em's polls too, in one read for every week (#2165).
-    const matchesByEvent = new Map<string, SportEventRoundMatchResults[]>();
-    const [seasonMatches, polls] = await Promise.all([
-      this.deps.matches.findBySportEvents(events.map((event) => event.id)),
-      loadPickEmPolls(this.deps, scoring, events.map((event) => event.id)),
-    ]);
-    for (const match of seasonMatches) {
-      const weekMatches = matchesByEvent.get(match.sportEventId);
-      if (weekMatches) weekMatches.push(match);
-      else matchesByEvent.set(match.sportEventId, [match]);
-    }
+    const countedIds = counted.map((entry) => entry.id);
+    const settledSlotOf = new Map(settledSlots.map((slot) => [slot.contestSeasonSlotId, slot]));
 
     // A pick'em week is a covered slot (18.A0): a weekly league's event plays one, a ONE_EVENT
-    // season's event every week. Each week opens and is revealed on its own slot's window.
+    // season's event every week. Each week opens and is revealed on its own slot's window. A
+    // cancelled week counts for nothing (#743), so it is settled as it stands.
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const contestWeeks = contestWeeksOf(contest, eventsById).map((week) => {
-      const eventMatches = matchesByEvent.get(week.event.id) ?? [];
-      const window = cutoffTiming(contestCutoff(undefined, { coveredSlots: [week.slot] }), week.event, eventMatches);
-      return { ...week, eventMatches, started: areEventPicksRevealed(contest, window, now) };
+      const window = cutoffTiming(contestCutoff(undefined, { squaresGame: undefined, coveredSlots: [week.slot] }), week.event, []);
+      const weekId = week.slot.contestSeasonSlotId;
+      const cancelled = week.slot.status === SeasonSlotStatus.CANCELLED;
+      return { ...week, weekId, cancelled, settled: cancelled || settledSlotOf.has(weekId), started: areEventPicksRevealed(contest, window, now) };
     });
-    const weekOfMatch = new Map<string, string>();
-    for (const week of contestWeeks) {
-      for (const match of week.eventMatches) if (match.slot.seasonSlotId === week.slot.seasonSlotId) weekOfMatch.set(match.id, week.slot.contestSeasonSlotId);
-    }
-
-    // #1751 — every started week's picks in one read, for how many each entry got right, the teams
-    // it missed and the current week's picks game by game; the week under way scores from it too.
-    // A voided pick counts for nothing (#2016), and a pick on a week not started is not read here.
-    const startedWeekIds = new Set(contestWeeks.filter((week) => week.started && week.event.status !== SportEventStatus.CANCELLED).map((week) => week.slot.contestSeasonSlotId));
-    const seasonPicks = weeklySeasonTeamPicks(standingPicks(await this.deps.predictions.findByEntriesAndEvents(
-      counted.map((entry) => entry.id),
-      [...new Set(contestWeeks.filter((week) => startedWeekIds.has(week.slot.contestSeasonSlotId)).map((week) => week.event.id))],
-    ))).filter((pick) => {
-      const weekId = weekOfMatch.get(pick.sportEventRoundMatchId);
-      return weekId !== undefined && startedWeekIds.has(weekId);
-    });
-    // Each entry's picks by week, and each week's picks: by entry id, then the week's covered slot.
-    const picksOf = new Map<string, Map<string, typeof seasonPicks>>();
-    const weekPicksOf = new Map<string, typeof seasonPicks>();
-    for (const pick of seasonPicks) {
-      const weekId = weekOfMatch.get(pick.sportEventRoundMatchId);
-      if (weekId === undefined) continue;
-      const byWeek = picksOf.get(pick.contestEntryId) ?? new Map<string, typeof seasonPicks>();
-      byWeek.set(weekId, [...(byWeek.get(weekId) ?? []), pick]);
-      picksOf.set(pick.contestEntryId, byWeek);
-      weekPicksOf.set(weekId, [...(weekPicksOf.get(weekId) ?? []), pick]);
-    }
-    const entryWeekPicks = (contestEntryId: string, weekId: string) => picksOf.get(contestEntryId)?.get(weekId) ?? [];
+    if (contest.status === ContestStatus.COMPLETED) requireSettledWeeks(contest, contestWeeks.map(({ weekId, settled, cancelled }) => ({ contestSeasonSlotId: weekId, settled, cancelled })));
+    const currentWeek = boardCurrentWeek(contestWeeks);
+    const isLive = (week: (typeof contestWeeks)[number]) => week.started && !week.settled;
+    // The games read with no score (#4052): those of the weeks still to start, for how many each
+    // asks for and when they kick off, and those of the current week once it has settled, to show.
+    const showsSettledWeek = currentWeek !== undefined && currentWeek.started && currentWeek.settled;
+    const scheduledWeeks = contestWeeks.filter((week) => (!week.started && !week.settled) || (showsSettledWeek && week.weekId === currentWeek.weekId));
+    const openEventIds = [...new Set(contestWeeks.filter((week) => !week.settled).map((week) => week.event.id))];
+    const [scheduled, polls, missedPicks, currentSettledPicks] = await Promise.all([
+      scheduledWeeks.length === 0 ? [] : this.deps.eventGames.slotSchedules([...new Set(scheduledWeeks.map((week) => week.event.id))], scheduledWeeks.map((week) => week.slot.seasonSlotId)),
+      // A ranked pick'em's polls in one read for every week still open (#2165).
+      loadPickEmPolls(this.deps, scoring, openEventIds),
+      settledSlots.length === 0 ? [] : this.deps.predictions.findMissedInSettledSlots([contestId]),
+      showsSettledWeek ? this.deps.predictions.findInSeasonSlots(countedIds, [currentWeek.slot.seasonSlotId]) : [],
+    ]);
+    const scheduledOf = (week: (typeof contestWeeks)[number]) => scheduled.filter((match) => match.sportEventId === week.event.id && match.slot.seasonSlotId === week.slot.seasonSlotId);
 
     const weeks = await Promise.all(contestWeeks.map(async (week) => {
-      const { slot, event, eventMatches, started } = week;
-      const weekId = slot.contestSeasonSlotId;
-      const games = pickEmWeekGames(slot, eventMatches, scoring.rankedTopN, polls);
+      const { weekId, slot, event, settled } = week;
       const frozen = frozenWeeks.filter((standing) => standing.contestSeasonSlotId === weekId);
-      // A week settles by freezing its submitted entries; a cancelled week, or a completed one no
-      // entry submitted, has none to freeze and counts as settled as it stands.
-      const settled = frozen.length > 0
-        || games.slotCancelled
-        || (slot.status === SeasonSlotStatus.COMPLETED
-          && !entries.some((entry) => contestEntrySlotStatus(entry, weekId) === ContestEntryStatus.SUBMITTED));
-      // Only a week under way is scored live: a settled week answers from its frozen standings,
-      // and one not started shows no points (#762).
-      const live = started && !settled
-        // Only the weeks under way are scored live, from the picks read above.
-        ? await loadPickEmWeekStandings(this.deps, contest, slot, event, scoring, eventMatches, weekPicksOf.get(weekId) ?? [], polls)
-        : null;
-      const cells = new Map<string, { points: number | null; position: number | null; displayPosition: string | null }>(
-        settled
-          ? frozen.map((standing) => [standing.contestEntryId, {
-            points: standing.totalScore,
-            position: standing.position,
-            displayPosition: standing.displayPosition,
-          }])
-          : (live?.entries ?? []).map((standing) => [standing.entry.id, {
-            points: standing.score.points,
-            position: standing.position,
-            displayPosition: standing.displayPosition,
-          }]),
-      );
-      const winnerEntryIds = settled ? frozen.filter((standing) => standing.position === 1).map((standing) => standing.contestEntryId) : [];
-      return { ...week, weekId, games, settled, cells, winnerEntryIds, live };
+      // Only a week under way is scored live, from its own slot's results (#4052): a settled week
+      // answers from its frozen standings, and one not started shows no points (#762).
+      const live = isLive(week) ? await loadPickEmWeekStandings(this.deps, { slot, sportEventId: event.id, scoring, entries: counted, polls }) : null;
+      const cells = new Map<string, PickEmWeekCell>(live === null
+        ? frozen.map((standing) => [standing.contestEntryId, {
+          points: standing.totalScore,
+          position: standing.position,
+          displayPosition: standing.displayPosition,
+          correctPickCount: standing.correctPickCount,
+        }])
+        : live.entries.map((standing) => [standing.entry.id, {
+          points: standing.score.points,
+          position: standing.position,
+          displayPosition: standing.displayPosition,
+          correctPickCount: standing.score.correctPickCount,
+        }]));
+      return {
+        ...week,
+        live,
+        cells,
+        gameCount: live?.gameCount ?? settledSlotOf.get(weekId)?.countedGameCount ?? pickEmWeekGames(slot, scheduledOf(week), scoring.rankedTopN, polls).games.length,
+        winnerEntryIds: settled ? frozen.filter((standing) => standing.position === 1).map((standing) => standing.contestEntryId) : [],
+      };
     }));
 
-    // Each entry's picks scored once a week, by entry id then week: the week under way from its
-    // live standings, a settled week against its games here.
-    const scoresOf = new Map<string, Map<string, BracketScore>>();
-    const setScore = (contestEntryId: string, weekId: string, score: BracketScore) => {
-      scoresOf.set(contestEntryId, (scoresOf.get(contestEntryId) ?? new Map<string, BracketScore>()).set(weekId, score));
+    // #1751 — the teams each entry missed, by entry then week: a settled week's from its picks'
+    // saved results, a live one's from the picks just scored.
+    const missedOf = new Map<string, Map<string, { participantId: string }[]>>();
+    const addMissed = (contestEntryId: string, weekId: string, participantId: string) => {
+      const byWeek = missedOf.get(contestEntryId) ?? new Map<string, { participantId: string }[]>();
+      byWeek.set(weekId, [...(byWeek.get(weekId) ?? []), { participantId }]);
+      missedOf.set(contestEntryId, byWeek);
     };
-    for (const { weekId, games, live, started } of weeks) {
-      if (!started || games.slotCancelled) continue;
-      if (live) for (const standing of live.entries) setScore(standing.entry.id, weekId, standing.score);
-      else for (const entry of counted) setScore(entry.id, weekId, scoreGamePicks(games.games, entryWeekPicks(entry.id, weekId), scoring));
+    const weekIdOfSlot = new Map(contestWeeks.map((week) => [week.slot.seasonSlotId, week.weekId]));
+    for (const missed of missedPicks) {
+      const weekId = weekIdOfSlot.get(missed.seasonSlotId);
+      if (weekId !== undefined) addMissed(missed.contestEntryId, weekId, missed.participantId);
     }
-    const scoreOf = (contestEntryId: string, weekId: string) => scoresOf.get(contestEntryId)?.get(weekId);
-    const missedParticipantIds = new Set(seasonPicks.flatMap((pick) => {
-      const weekId = weekOfMatch.get(pick.sportEventRoundMatchId);
-      return weekId !== undefined && scoreOf(pick.contestEntryId, weekId)?.picks.get(pick.sportEventRoundMatchId)?.outcome === PickOutcome.BUSTED
-        ? [pick.participantId]
-        : [];
-    }));
-    const currentWeek = boardCurrentWeek(weeks);
+    for (const { weekId, live } of weeks) {
+      const scoreOf = new Map(live?.entries.map((standing) => [standing.entry.id, standing.score]) ?? []);
+      for (const pick of live?.picks ?? []) {
+        if (scoreOf.get(pick.contestEntryId)?.picks.get(pick.sportEventRoundMatchId)?.outcome === PickOutcome.BUSTED) addMissed(pick.contestEntryId, weekId, pick.participantId);
+      }
+    }
+    const missedParticipantIds = new Set([...missedOf.values()].flatMap((byWeek) => [...byWeek.values()].flat().map((missed) => missed.participantId)));
+
     // #3140 — the current week's games once it has started (`boardWeekGames`: postponed ones kept
-    // for their chip), each side with its team and result.
-    const currentWeekMatches = currentWeek?.started
-      ? boardWeekGames(currentWeek.eventMatches, currentWeek.slot.seasonSlotId, currentWeek.event.startDate)
-      : [];
-    const gameRowIds = weekGameFieldRowIds(currentWeekMatches.map(({ match }) => match));
+    // for their chip), each side with its team and result, and its score only while the week is live.
+    const currentLive = weeks.find((week) => week.weekId === currentWeek?.weekId)?.live ?? null;
+    const currentWeekGames = currentWeek === undefined || !currentWeek.started ? [] : currentLive === null
+      ? boardWeekGames(scheduledOf(currentWeek), currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: weekGameSidesOf(game.match) }))
+      : boardWeekGames(currentLive.weekMatches, currentWeek.slot.seasonSlotId, currentWeek.event.startDate).map((game) => ({ ...game, sidesOf: scoredWeekGameSidesOf(game.match) }));
+    const gameRowIds = weekGameFieldRowIds(currentWeekGames.map(({ match }) => match));
     const gameRows = gameRowIds.length === 0 ? [] : await this.deps.fieldRows.findByIds(gameRowIds);
     const participants = await this.deps.participants.findByIds([...new Set([...missedParticipantIds, ...gameRows.map((row) => row.participantId)])]);
     const participantById = new Map(participants.map((participant) => [participant.id, participant]));
@@ -1423,13 +1425,33 @@ export class ContestService {
       .filter((participant) => missedParticipantIds.has(participant.id))
       .map((participant) => [participant.id, participant.shortName ?? participant.name]));
     const teamOf = teamByFieldRow(new Map(gameRows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))])));
-    const currentWeekGames = currentWeekMatches.map(({ match, kickoff, kickoffScheduled }) => ({
-      sportEventRoundMatchId: match.id,
-      kickoff,
-      kickoffScheduled,
-      status: match.status,
-      sides: weekGameSidesOf(match, teamOf),
-    }));
+
+    // An entry's picks of the current week, in game order, each with how it stands (#1751): in a
+    // live week only the games whose picks their kickoff has revealed, so the shared board never
+    // shows a pick another entry could still copy; in a settled one every pick it saved a result for.
+    // Grouped by entry once, whatever the contest's size: each entry's row then looks its own up.
+    const currentWeekPicks = new Map<string, PickEmLeaderboardEntryPickRow[]>();
+    const addCurrentPick = (contestEntryId: string, pick: PickEmLeaderboardEntryPickRow) => {
+      const picks = currentWeekPicks.get(contestEntryId);
+      if (picks) picks.push(pick);
+      else currentWeekPicks.set(contestEntryId, [pick]);
+    };
+    if (currentWeek !== undefined && currentLive !== null) {
+      const scoreOf = new Map(currentLive.entries.map((standing) => [standing.entry.id, standing.score]));
+      const picksByGame = new Map(currentLive.weekMatches.map((game): [string, typeof currentLive.picks] => [game.id, []]));
+      for (const pick of currentLive.picks) picksByGame.get(pick.sportEventRoundMatchId)?.push(pick);
+      for (const game of currentLive.weekMatches) {
+        if (!areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, currentWeek.event, game, now)) continue;
+        for (const { contestEntryId, sportEventParticipantId } of picksByGame.get(game.id) ?? []) {
+          // A pick on a game the week does not count has no score, and is left out.
+          const scored = scoreOf.get(contestEntryId)?.picks.get(game.id);
+          if (scored !== undefined) addCurrentPick(contestEntryId, { sportEventRoundMatchId: game.id, sportEventParticipantId, outcome: scored.outcome });
+        }
+      }
+    }
+    for (const { contestEntryId, sportEventRoundMatchId, sportEventParticipantId, settled } of weeklyTeamPicks(currentSettledPicks)) {
+      if (settled !== null) addCurrentPick(contestEntryId, { sportEventRoundMatchId, sportEventParticipantId, outcome: settled.result });
+    }
 
     const totals = new Map(rankContestTotals(
       counted,
@@ -1441,15 +1463,20 @@ export class ContestService {
       }))),
       'HIGHER_IS_BETTER',
       // A one-week contest's total keeps the week's tiebreaker order (#368).
-      oneSlotPlaces(contest, weeks.flatMap(({ live }) => live?.entries.map((standing) => ({ entryId: standing.entry.id, position: standing.position })) ?? [])),
+      oneSlotPlaces(contest, weeks.flatMap(({ cells }) => [...cells].map(([entryId, { position }]) => ({ entryId, position })))),
     ).map((total) => [total.entryId, total]));
-    const seasonFrozen = contest.status === ContestStatus.COMPLETED
-      ? new Map((await this.deps.standings.findByContest(contestId)).map((standing) => [standing.contestEntryId, standing]))
-      : new Map<string, never>();
+    // A completed contest's totals are the saved ones: an entry with no week that counted has none, and stays unranked.
+    if (contest.status === ContestStatus.COMPLETED) {
+      const standings = await this.deps.standings.findByContest(contestId);
+      requireSavedStandings(contestId, weeks.flatMap(({ cells }) => [...cells.keys()]), standings);
+      for (const { contestEntryId, position, displayPosition, totalScore } of standings) {
+        const total = totals.get(contestEntryId);
+        if (total !== undefined) totals.set(contestEntryId, { ...total, position, displayPosition, score: totalScore });
+      }
+    }
 
     const rows = counted.map((entry): PickEmLeaderboardEntryRow => {
       const total = totals.get(entry.id);
-      const settled = seasonFrozen.get(entry.id);
       return {
         entryId: entry.id,
         entryName: entry.name,
@@ -1457,13 +1484,12 @@ export class ContestService {
         squadId: entry.squadId,
         squadName: entry.squadName,
         // Unranked until the entry has a started week.
-        position: settled?.position ?? total?.position ?? null,
-        displayPosition: settled?.displayPosition ?? total?.displayPosition ?? null,
-        totalPoints: settled?.totalScore ?? total?.score ?? 0,
+        position: total?.position ?? null,
+        displayPosition: total?.displayPosition ?? null,
+        totalPoints: total?.score ?? 0,
         weeks: weeks.map(({ weekId, event, cells, winnerEntryIds }) => {
           const cell = cells.get(entry.id);
           const submitted = contestEntrySlotStatus(entry, weekId) === ContestEntryStatus.SUBMITTED;
-          const score = submitted ? scoreOf(entry.id, weekId) : undefined;
           return {
             contestSeasonSlotId: weekId,
             sportEventId: event.id,
@@ -1472,19 +1498,12 @@ export class ContestService {
             position: cell?.position ?? null,
             displayPosition: cell?.displayPosition ?? null,
             weeklyWinner: winnerEntryIds.includes(entry.id),
-            correctPickCount: score?.correctPickCount ?? null,
-            missedPicks: score ? entryWeekPicks(entry.id, weekId)
-              .filter((pick) => score.picks.get(pick.sportEventRoundMatchId)?.outcome === PickOutcome.BUSTED)
-              .flatMap((pick) => missedPickOf(pick, teamLabelOf)) : [],
+            correctPickCount: cell?.correctPickCount ?? null,
+            missedPicks: (missedOf.get(entry.id)?.get(weekId) ?? []).flatMap((missed) => missedPickOf(missed, teamLabelOf)),
           };
         }),
         // A week the entry has not submitted counts for nothing, so none of its picks show.
-        currentWeekPicks: currentWeek && contestEntrySlotStatus(entry, currentWeek.weekId) === ContestEntryStatus.SUBMITTED ? revealedWeekPicks(
-          currentWeek,
-          entryWeekPicks(entry.id, currentWeek.weekId),
-          scoreOf(entry.id, currentWeek.weekId),
-          (game) => areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, currentWeek.event, game, now),
-        ) : [],
+        currentWeekPicks: currentWeek && contestEntrySlotStatus(entry, currentWeek.weekId) === ContestEntryStatus.SUBMITTED ? currentWeekPicks.get(entry.id) ?? [] : [],
       };
     }).sort((left, right) =>
       (left.position ?? Number.MAX_SAFE_INTEGER) - (right.position ?? Number.MAX_SAFE_INTEGER)
@@ -1499,7 +1518,7 @@ export class ContestService {
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       rankedTopN: scoring.rankedTopN,
-      weeks: weeks.map(({ weekId, event, name, startDate, games, started, settled, cells, winnerEntryIds }) => ({
+      weeks: weeks.map(({ weekId, event, name, startDate, gameCount, started, settled, cells, winnerEntryIds }) => ({
         contestSeasonSlotId: weekId,
         sportEventId: event.id,
         name,
@@ -1507,23 +1526,30 @@ export class ContestService {
         status: event.status,
         started,
         settled,
-        gameCount: games.games.length,
-        tiebreakerTotalPoints: games.tiebreakerTotalPoints,
+        gameCount,
         // #1778 — the entries on the board the week placed, counted once from the week's own places.
         placedEntryCount: rows.filter((row) => (cells.get(row.entryId)?.position ?? null) !== null).length,
         winnerEntryIds,
       })),
       entries: rows,
-      currentWeekGames,
+      currentWeekGames: currentWeekGames.map(({ match, kickoff, kickoffScheduled, sidesOf }) => ({
+        sportEventRoundMatchId: match.id,
+        kickoff,
+        kickoffScheduled,
+        status: match.status,
+        sides: sidesOf(teamOf),
+      })),
     };
-    return { leaderboard, validUntil: nextKickoffAfter(now, events, [...matchesByEvent.values()].flat()) };
+    const openGames = [...scheduled, ...weeks.flatMap(({ live }) => live?.weekMatches ?? [])];
+    return { leaderboard, validUntil: nextStartAfter(now, [...events.map((event) => event.startDate), ...contestWeeks.map((week) => week.slot.locksAt), ...openGames.map((game) => game.scheduledDate)]) };
   }
 
   /**
    * A survivor contest's leaderboard (#719): each entry that submitted a week, whether it is still
    * in or the week that put it out, and its weeks survived, entries still in first. Each week shows
-   * the entry's outcome and, once its game has kicked off, the team it picked. Read live from the
-   * results; a COMPLETED contest's places are the ones frozen at settlement.
+   * the entry's outcome and, once its game has kicked off, the team it picked. A settled week is what
+   * its settle saved, with no score read; an open week is read live from its own games. A
+   * COMPLETED contest's places are the ones frozen at settlement.
    */
   async getSurvivorLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<SurvivorLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
@@ -1531,12 +1557,12 @@ export class ContestService {
   }
 
   /** The same survivor leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
-  async survivorLeaderboardOf(contest: Contest): Promise<SurvivorLeaderboardModel> {
+  async survivorLeaderboardOf(contest: ContestWithDraw): Promise<SurvivorLeaderboardModel> {
     return (await this.survivorBoardOf(contest)).leaderboard;
   }
 
   /** The survivor leaderboard, with the next kickoff of the season's games, whose picks it reveals (#1435). */
-  private async survivorBoardOf(contest: Contest): Promise<{ leaderboard: SurvivorLeaderboardModel; validUntil: Date | null }> {
+  private async survivorBoardOf(contest: ContestWithDraw): Promise<{ leaderboard: SurvivorLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.SURVIVOR) {
       throw new ContestOperationError(
@@ -1548,12 +1574,31 @@ export class ContestService {
     // The contest's own rules: the season is worked out by them and the board carries them (#3162).
     const rules = (await this.deps.configurations.findByContest(contestId))?.rules;
     if (rules?.contestType !== ContestType.SURVIVOR) throw new Error(`Survivor contest ${contestId} has no survivor rules.`);
-    const season = await loadSurvivorSeason(this.deps, contest, now, rules.lives);
-    const gameById = new Map(season.weeks.flatMap(({ event, games }) => games.map((game) => [game.id, { event, game }] as const)));
+    // The weeks being played show their games' scores, so their results are read, each week's own (#4052).
+    const readOpenGames: OpenWeekGamesRead<SportEventRoundMatchResults> = async (open) =>
+      (await Promise.all(open.map(({ sportEventId, seasonSlotId }) => this.deps.gameResults.slotResults(sportEventId, seasonSlotId)))).flat();
+    const season = await loadSurvivorSeason(this.deps, contest, now, rules.lives, readOpenGames);
+    if (contest.status === ContestStatus.COMPLETED) requireSettledWeeks(contest, season.weeks);
+    // The games of the picks a settled or cancelled week shows: who played where, and no score.
+    const closedWeeks = season.weeks.filter((week) => week.settled || week.cancelled);
+    const closedPickMatchIds = [...new Set(season.entries.flatMap(({ entry, picks }) => closedWeeks.flatMap((week) => {
+      const pick = picks.get(week.contestSeasonSlotId);
+      return pick !== undefined && contestEntrySlotStatus(entry, week.contestSeasonSlotId) === ContestEntryStatus.SUBMITTED ? [pick.sportEventRoundMatchId] : [];
+    })))];
+    const closedGames = closedPickMatchIds.length === 0 ? [] : await this.deps.eventGames.matchSchedules(closedPickMatchIds);
+    const weekOfSlot = new Map(season.weeks.map((week) => [week.seasonSlotId, week]));
+    const shownGames: ShownSurvivorGame[] = [
+      ...season.weeks.flatMap((week) => week.games.map((game) => ({ week, game, scoreOf: (sideNumber: number) => matchScoreOf(game, sideNumber) }))),
+      ...closedGames.flatMap((game) => {
+        const week = weekOfSlot.get(game.slot.seasonSlotId);
+        return week === undefined ? [] : [{ week, game, scoreOf: () => null }];
+      }),
+    ];
+    const gameById = new Map(shownGames.map((shownGame) => [shownGame.game.id, shownGame]));
     const isRevealed = (sportEventRoundMatchId: string) => {
       const found = gameById.get(sportEventRoundMatchId);
       return found !== undefined
-        && areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, found.event, found.game, now);
+        && (found.week.settled || areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, contest, found.week.event, found.game, now));
     };
     // Only a submitted week's pick is shown, from its game's kickoff: a draft one never counted,
     // and the entry is out for not submitting.
@@ -1578,7 +1623,7 @@ export class ContestService {
     const participantById = new Map((participantIds.size === 0 ? [] : await this.deps.participants.findByIds([...participantIds]))
       .map((participant) => [participant.id, participant]));
     const gameOf = (pick: SurvivorSeasonPick): SurvivorLeaderboardPickGameRow | null => {
-      const game = gameById.get(pick.sportEventRoundMatchId)?.game;
+      const { game, scoreOf } = gameById.get(pick.sportEventRoundMatchId) ?? {};
       const opponentRow = opponentRowOf(pick);
       const opponentId = opponentRow === null ? undefined : participantOfRow.get(opponentRow);
       const opponent = opponentId === undefined ? undefined : participantById.get(opponentId);
@@ -1588,7 +1633,7 @@ export class ContestService {
       }
       // An opponent is found only from the picked team's side, so the side is there whenever it is.
       const pickedSide = game ? sideOfParticipant(game, pick.sportEventParticipantId) : null;
-      if (!game || !opponent || pickedSide === null) return null;
+      if (!game || !scoreOf || !opponent || pickedSide === null) return null;
       return {
         opponent: opponent.name,
         opponentShortName: opponent.shortName ?? null,
@@ -1596,16 +1641,15 @@ export class ContestService {
         homeAway: matchHomeAwayOf(game, pickedSide.sideNumber),
         scheduledDate: game.scheduledDate,
         status: game.status,
-        teamScore: matchScoreOf(game, pickedSide.sideNumber),
-        opponentScore: matchScoreOf(game, opposingSideOf(game, pickedSide.sideNumber).sideNumber),
+        teamScore: scoreOf(pickedSide.sideNumber),
+        opponentScore: scoreOf(opposingSideOf(game, pickedSide.sideNumber).sideNumber),
       };
     };
-    const settled = contest.status === ContestStatus.COMPLETED
-      ? new Map((await this.deps.standings.findByContest(contestId)).map((standing) => [standing.contestEntryId, standing]))
-      : new Map<string, never>();
+    // A completed season's places are the ones its settle saved, for every entry in it.
+    const savedPlaceOf = contest.status === ContestStatus.COMPLETED ? savedPlaces(contestId, await this.deps.standings.findByContest(contestId)) : null;
 
-    const entries = season.entries.map(({ entry, run, picks, alive, position, displayPosition }) => {
-      const frozen = settled.get(entry.id);
+    const entries = season.entries.map(({ entry, run, picks, alive, ...live }) => {
+      const { position, displayPosition } = savedPlaceOf === null ? live : savedPlaceOf(entry.id);
       return {
         entryId: entry.id,
         entryName: entry.name,
@@ -1617,8 +1661,8 @@ export class ContestService {
         weeksSurvived: run.weeksSurvived,
         livesLeft: run.livesLeft,
         livesLost: run.livesLost,
-        position: frozen?.position ?? position,
-        displayPosition: frozen?.displayPosition ?? displayPosition,
+        position,
+        displayPosition,
         weeks: season.weeks.map(({ contestSeasonSlotId, event }, index) => {
           const pick = shownPick(entry, contestSeasonSlotId, picks.get(contestSeasonSlotId));
           const team = pick === undefined ? undefined : participantById.get(pick.participantId);
@@ -1634,11 +1678,11 @@ export class ContestService {
       };
     }).sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName));
 
-    // A week is decided once its outcome is known: cancelled, or every game final or called off.
+    // A week is decided once its outcome is known: settled, cancelled, or every game final or called off.
     // Decided on the week's own games, never its event's status: a playoff's round is decided while
     // the playoffs play on (#2695).
     const decidedOf = (week: (typeof season.weeks)[number]) =>
-      week.cancelled || (week.games.length > 0 && week.games.every((game) => isMatchDecided(game.status)));
+      week.settled || week.cancelled || (week.games.length > 0 && week.games.every((game) => isMatchDecided(game.status)));
     const currentWeek = boardCurrentWeek(season.weeks);
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
@@ -1666,7 +1710,7 @@ export class ContestService {
       })),
       entries,
     };
-    const validUntil = nextKickoffAfter(now, season.weeks.map((week) => week.event), season.weeks.flatMap((week) => week.games));
+    const validUntil = nextStartAfter(now, season.weeks.flatMap((week) => [week.event.startDate, week.startDate, week.locksAt, ...week.games.map((game) => game.scheduledDate)]));
     return { leaderboard, validUntil };
   }
 
@@ -1754,7 +1798,7 @@ export class ContestService {
    * is that answer too: the web offers ✎ on the viewer's own entries only on it.
    */
   async findEntryChoices(
-    contest: Contest,
+    contest: ContestWithDraw,
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
@@ -2035,8 +2079,8 @@ export class ContestService {
    * A leaderboard's contest as a poll needs it (#2089): its own row alone, which says whether a
    * kept board is current. The route's gate has checked the reader is a member of its league.
    */
-  private async leaderboardContest(contestId: string, requesterUserId: string): Promise<ContestHead> {
-    const head = await this.deps.contests.findHeadById(contestId);
+  private async leaderboardContest(contestId: string, requesterUserId: string): Promise<ContestRow> {
+    const head = await this.deps.contests.findRowById(contestId);
     if (!head) {
       this.logger.warn({ contestId, userId: requesterUserId }, 'contest leaderboard missing contest');
       throw new ContestNotFoundError(contestId);
@@ -2044,9 +2088,9 @@ export class ContestService {
     return head;
   }
 
-  /** The whole contest a leaderboard's row names, read when its board is computed or an event is shown. */
-  private async contestOfHead(head: ContestHead): Promise<Contest> {
-    const contest = await this.deps.contests.findById(head.id);
+  /** The slots a leaderboard's contest covers, read only when an event's board is asked for. */
+  private async coverageOfHead(head: ContestRow): Promise<ContestWithCoverage> {
+    const contest = await this.deps.contests.findWithCoverageById(head.id);
     if (!contest) throw new ContestNotFoundError(head.id);
     return contest;
   }
@@ -2072,11 +2116,11 @@ export class ContestService {
     userId: string,
     access: 'read' | 'act',
   ): Promise<{
-    contest: Contest;
+    contest: ContestWithDraw;
     membership: LeagueMembership | null;
     squadMembership: SquadMembership | null;
   }> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) {
       this.logger.warn({ contestId, userId }, 'contest entry context missing contest');
       throw new ContestNotFoundError(contestId);
@@ -2120,7 +2164,7 @@ export class ContestService {
    * Whether entries can be created, renamed or left now: see entry-window.ts. Also how long the
    * contest can be expanded (#987).
    */
-  async areEntriesOpen(contest: Contest): Promise<boolean> {
+  async areEntriesOpen(contest: ContestWithDraw): Promise<boolean> {
     return (await this.filterEntriesOpen([contest])).length > 0;
   }
 
@@ -2129,7 +2173,7 @@ export class ContestService {
    * reads however many there are (#1248). Only an OPEN contest's events and rules are read: no
    * other takes entries.
    */
-  async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
+  async filterEntriesOpen<C extends ContestWithDraw>(contests: readonly C[]): Promise<C[]> {
     const facts = await this.entryFactsOf(contests);
     return contests.filter((contest) => facts.get(contest.id)?.entriesOpen === true);
   }
@@ -2140,7 +2184,7 @@ export class ContestService {
    * `contestTimesOf`. Only an OPEN contest's events and rules are read; any other is answered
    * closed with no lock, as no other takes entries.
    */
-  private async entryFactsOf(contests: readonly Contest[]): Promise<Map<string, { entriesOpen: boolean; locksAt: Date | null }>> {
+  private async entryFactsOf(contests: readonly ContestWithDraw[]): Promise<Map<string, { entriesOpen: boolean; locksAt: Date | null }>> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventsById = open.length === 0 ? new Map<string, SportEvent>() : await this.findEventsForContests(open);
     const now = this.now();
@@ -2186,7 +2230,7 @@ export class ContestService {
   }
 
   private async loadEntryDetailDtos(
-    contest: Contest,
+    contest: ContestWithCoverage,
     options: { requesterSquadId: string | null; revealedEventIds: ReadonlySet<string> },
   ): Promise<ContestEntryDto[]> {
     const rows = (await this.deps.entries.findByContestWithSquad(contest.id)).filter((row) => (
@@ -2243,7 +2287,7 @@ export class ContestService {
   }
 
   /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */
-  private async assertEntryFieldReady(contest: Contest, userId: string): Promise<void> {
+  private async assertEntryFieldReady(contest: ContestWithCoverage, userId: string): Promise<void> {
     const firstSportEventId = contest.sportEventIds.at(0);
     if (!firstSportEventId) {
       return;
@@ -2488,30 +2532,19 @@ function boardOfKind<K extends LeaderboardKind>(contestId: string, stored: Store
   return stored.board as StoredBoardOf<K>;
 }
 
-/**
- * An entry's picks on a week's games, in game order, each with how it stands (#1751): only the
- * games whose picks have been revealed by their kickoff, so the shared board never shows a pick
- * another entry could still copy. A pick on a game the week no longer counts is left out.
- */
-function revealedWeekPicks(
-  week: { games: PickEmWeekGames },
-  picks: readonly TeamPick<ContestEntryRoundMatchPrediction>[],
-  score: BracketScore | undefined,
-  isRevealed: (game: SportEventRoundMatchResults) => boolean,
-): PickEmLeaderboardEntryPickRow[] {
-  const pickOf = new Map(picks.map((pick) => [pick.sportEventRoundMatchId, pick]));
-  return week.games.games.flatMap((game) => {
-    const pick = pickOf.get(game.id);
-    if (!pick || !isRevealed(game)) {
-      return [];
-    }
-    return [{
-      sportEventRoundMatchId: game.id,
-      // Null for a tie pick (#792).
-      sportEventParticipantId: pick.sportEventParticipantId,
-      outcome: score?.picks.get(game.id)?.outcome ?? PickOutcome.PENDING,
-    }];
-  });
+/** One entry's week on the pick'em board: its points and place, saved or live, and how many picks it got right. */
+interface PickEmWeekCell {
+  points: number | null;
+  position: number | null;
+  displayPosition: string | null;
+  correctPickCount: number | null;
+}
+
+/** A game a survivor board shows a pick on: its week, the game as scheduled, and its sides' scores, null in a week no longer open. */
+interface ShownSurvivorGame {
+  week: SurvivorSeasonWeek;
+  game: SportEventRoundMatchSchedule;
+  scoreOf: (sideNumber: number) => number | null;
 }
 
 /** A pick that did not come true, named by its team (#1751); null names a tie pick. */

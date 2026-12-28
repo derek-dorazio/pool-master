@@ -54,7 +54,7 @@ import {
   contestEntrySlotStatus,
   getTieredRosterSize,
   picksSlotBySlot,
-  type Contest,
+  type ContestWithDraw,
   type ContestCoveredSlot,
   type ContestEntry,
   survivorLivesOf,
@@ -80,7 +80,8 @@ import {
   type ContestCutoff,
 } from '../contests/entry-window';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf, type SurvivorSeasonPick } from '../contests/survivor-standings';
+import { loadSurvivorRecords, openWeekShapes, survivorRunOf, type SurvivorRecordsReadDeps } from '../contests/survivor-standings';
+import type { EventGamesReads } from '../events/event-games-reader';
 import {
   emailRecipientOf,
   EntryReminderKind,
@@ -94,7 +95,6 @@ import {
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
-import { survivorRun } from '../scoring-families/head-to-head/survivor';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest } from './contest-summary';
 import { activeLeagueMembers } from './league-members';
@@ -135,8 +135,12 @@ export interface EntryReminderDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** The contest's rules: its cutoff, and a draft's roster size. */
   configurations: Pick<ContestConfigurationRepository, 'findByContest'>;
-  /** By event for cutoffs and a week's games; across events for a survivor season. */
+  /** By event, for cutoffs and a week's games. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  /** The games of a survivor season's open weeks, for who is out: who won, and no score (#4052). */
+  eventGames: Pick<EventGamesReads, 'slotShapes'>;
+  /** What a survivor season's settled weeks saved, for who is out (#4052). */
+  slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   entries: Pick<ContestEntryRepository, 'findByContest'>;
   /** A roster draft's picks, for its progress. */
   picks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
@@ -163,7 +167,7 @@ export interface EntryReminderDeps {
  * survivor week, 18.A0), else one event of a contest picked once.
  */
 interface DueReminder {
-  contest: Contest;
+  contest: ContestWithDraw;
   rules: ContestRules | undefined;
   /** The rounds the window picks (#2014): a pick'em week's slot, or every round a bracket covers. */
   coverage: ContestRoundCoverage;
@@ -261,7 +265,7 @@ export class EntryReminders {
    */
   private async remindersOf(
     deps: EntryReminderDeps,
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     reminderHours: readonly number[],
     now: Date,
@@ -446,12 +450,10 @@ export class EntryReminders {
    * with no pick, or no team left. An entry that lost a life it stays in with is still reminded.
    */
   private async survivorEntriesOut(deps: EntryReminderDeps, due: DueReminder, entries: ContestEntry[]): Promise<Set<string>> {
-    const weeks = await loadSurvivorWeeks(deps, due.contest, due.now);
-    const predictions = await this.deps.predictions.findByEntriesAndEvents(entries.map((entry) => entry.id), due.contest.sportEventIds);
-    const picksByEntry = survivorPicksByEntry(predictions, weeks);
+    const records = await loadSurvivorRecords(deps, due.contest, entries.map((entry) => entry.id), due.now, openWeekShapes(deps.eventGames));
     const lives = survivorLivesOf(due.rules);
     return new Set(entries
-      .filter((entry) => survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>()), lives).eliminatedAt !== null)
+      .filter((entry) => survivorRunOf(entry, records, lives).eliminatedAt !== null)
       .map((entry) => entry.id));
   }
 
@@ -504,7 +506,7 @@ export class EntryReminders {
  * (null) for a contest no longer taking picks or a random draw already dealt, which has nothing
  * to pick, and the end of the quiet hours for one opened less than 6 hours ago.
  */
-function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
+function checkAgainAt(contest: ContestWithDraw, now: Date): Date | null | undefined {
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return null;
   if (contest.drawnAt !== undefined) return null;
   if (contest.openedAt === undefined) return undefined;
@@ -520,7 +522,7 @@ function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
  * (a regular season) sends each week's notice as the week before it closes, not every week at once.
  */
 function openedWindow(
-  contest: Contest,
+  contest: ContestWithDraw,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, SportEvent>,
   games: readonly SportEventRoundMatchResults[],

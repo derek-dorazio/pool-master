@@ -4146,7 +4146,8 @@ model ContestSeasonSlot {
   /// slot's games less cancelled ones, a ranked pick'em's slate rather than the whole week; the
   /// "of 14" beside a correct count. The same for every entry, and it differs by contest on the same
   /// week, so it is kept here. Written for every format whose picks are on games (pick'em, survivor,
-  /// bracket), null for one that scores no games, and nothing reads "is settled" from its null.
+  /// bracket), so a count says the contest's slot has settled (`findSettledGameSlots`, #4052); null for
+  /// one that scores no games, whose slot standings say it, so a null never says a slot is open.
   /// Don't use for: an entry's decided picks (`ContestEntrySlotStanding.scoredPickCount`, which a
   /// voided pick leaves out), or a live board's game count.
   /// Source: COMPUTED (settlement). Write: SYNCED.

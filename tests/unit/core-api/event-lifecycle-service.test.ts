@@ -925,7 +925,7 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
   it('settles the squares contests on the Game already live and takes no contest live when one is still OPEN while its go-live job is due: it runs again at once, after that job (#2927)', async () => {
     const settlement = fakeSettlement();
     const contests = contestDeps();
-    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ ...STARTED_CONTEST, id: 'squares-1' }]);
+    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ id: 'squares-1', sportEventRoundMatchGameId: 'game-1' }]);
     const jobs = startedJobs();
     jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(true);
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
@@ -944,7 +944,7 @@ describe('EventLifecycleService settling a decided Game\'s squares contests in a
     const settlement = fakeSettlement();
     settlement.squaresContestsToSettleOnGame.mockResolvedValue({ contestIds: ['squares-1'], gameCancelled: true });
     const contests = contestDeps();
-    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ ...STARTED_CONTEST, id: 'squares-1' }]);
+    jest.mocked(contests.contests.findSquaresOnGames).mockResolvedValue([{ id: 'squares-1', sportEventRoundMatchGameId: 'game-1' }]);
     const jobs = startedJobs();
     const hasActiveJob = jest.spyOn(jobTableOf(jobs), 'hasActiveJob');
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');

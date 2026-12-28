@@ -9,6 +9,7 @@ import type {
   CoverableSeasonSlotRow,
   EventMatchStructures,
   ContestYearLimits,
+  LeagueRepository,
   SportLeagueSeasonRepository,
   ClosedYearReader,
   ClutchCardOfferingReader,
@@ -62,6 +63,9 @@ import {
 import type {
   BudgetContestRules,
   Contest,
+  ContestRow,
+  ContestWithCoverage,
+  ContestWithDraw,
   ContestConfigTemplate,
   ContestConfiguration,
   ContestRoundCoverage,
@@ -83,6 +87,7 @@ import type {
   ContestTiebreaker,
   ContestRulesInput,
   RunningContestShape,
+  League,
   SportEventRoundMatchStructure,
 } from '@poolmaster/shared/domain';
 import {
@@ -157,7 +162,6 @@ export interface OfferingsEvent extends OfferingEvent {
   weekName: EventWeekName | null;
   sport: Sport;
   startDate: Date;
-  championshipYear: number;
   /** Whether its play has begun (`hasSportEventStarted`): the header then says it is under way. */
   hasStarted: boolean;
 }
@@ -305,14 +309,10 @@ export interface ContestStart {
   isCurrent: boolean;
 }
 
-/** A championship year's sports leagues used, and which offered ones a new contest would put over the cap. */
-export interface SportLeaguesUsed {
-  sportLeagueIds: string[];
-  overCapSportLeagueIds: string[];
-}
-
 export interface ContestManagementServiceDeps {
   contests: ContestRepository;
+  /** A contest's league, for whether it still takes changes where the contest is read by its row alone. */
+  leagues: Pick<LeagueRepository, 'findById'>;
   configTemplates: ContestConfigTemplateRepository;
   configurations: ContestConfigurationRepository;
   tiers: SportEventTierService;
@@ -457,6 +457,7 @@ function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlot
 
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
+  private readonly leagues: ContestManagementServiceDeps['leagues'];
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
@@ -480,6 +481,7 @@ export class ContestManagementService {
 
   constructor(deps: ContestManagementServiceDeps) {
     this.contestRepo = deps.contests;
+    this.leagues = deps.leagues;
     this.contestConfigTemplateRepo = deps.configTemplates;
     this.contestConfigurationRepo = deps.configurations;
     this.sportEventTierService = deps.tiers;
@@ -578,22 +580,41 @@ export class ContestManagementService {
    * The offerings' event checks and games are read for this template's offerings on the slot alone
    * (#3960). The template, the offerings' reads, and the league's current contests.
    */
-  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null } & OfferingRunning> {
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; overPlanCap: boolean } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
-      return { offering: null, ...NOTHING_RUNNING };
+      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
     }
     const now = this.now();
-    const { offerings } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
+    const { offerings, events } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
-      return { offering: null, ...NOTHING_RUNNING };
+      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
     }
-    const running = offeringRunning(await this.contestRepo.findRunningShapesByLeague(input.leagueId, now), offering);
-    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length }, 'contest management offering at slot read');
-    return { offering, ...running };
+    const [running, overPlanCap] = await Promise.all([
+      this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
+      this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
+    ]);
+    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, overPlanCap }, 'contest management offering at slot read');
+    return { offering, overPlanCap, ...running };
+  }
+
+  /**
+   * Whether createContest would refuse a contest of the offering for the plan's sports leagues a
+   * year now (#947): the same cap (`yearLimits`), count (`findSportLeagueIdsByYear`, its event's
+   * championship year, as the offerings read already has it) and rule (`isOverSportLeagueCap`) the
+   * contest write refuses by under the league's lock. Reads nothing more without a cap.
+   * Use for: Start's answer for one offering. Don't use for: the sports leagues used each open year
+   * (`listOpenYearSportLeagues`).
+   */
+  private async overPlanCap(leagueId: string, sportLeagueId: string, championshipYear: number | null): Promise<boolean> {
+    if (championshipYear === null) return false;
+    const limits = await this.yearLimits(leagueId, sportLeagueId);
+    if (limits.sportLeaguesPerYear === null) return false;
+    const used = await this.contestRepo.findSportLeagueIdsByYear(leagueId, championshipYear);
+    return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, sportLeagueId);
   }
 
   /**
@@ -685,6 +706,7 @@ export class ContestManagementService {
     if (input.sportEventRoundMatchGameId !== undefined) {
       await this.assertBeforeCutoff(sportEvents, input.contestType, contestCutoff(resolvedConfiguration.configuration, {
         squaresGame: { sportEventRoundMatchGameId: input.sportEventRoundMatchGameId },
+        coveredSlots: [],
       }));
     }
     const squaresGameSlotId = await this.assertSquaresGame(input, sportEvents);
@@ -767,6 +789,7 @@ export class ContestManagementService {
     // Game's kickoff, was asked before its Game was checked.
     if (input.sportEventRoundMatchGameId === undefined) {
       await this.assertBeforeCutoff(sportEvents, contestType, contestCutoff(resolvedConfiguration.configuration, {
+        squaresGame: undefined,
         coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
       }));
     }
@@ -828,7 +851,7 @@ export class ContestManagementService {
    * Only a tiered contest picks by tier, so only its tiers are read, every event's in one read
    * (#1201); any other format's events carry an empty list.
    */
-  private async resolveContestSportEvents(contest: Contest): Promise<ContestManagementSportEventDto[]> {
+  private async resolveContestSportEvents(contest: ContestWithCoverage): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
     const tiersByEvent = picksByTier(contest.contestType)
       ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
@@ -844,7 +867,7 @@ export class ContestManagementService {
    * A budget contest's salary cap (#2050): its first event's first covered slot's pricing, read
    * there and never stored on the rules. Null for any other contest, and until that slot is priced.
    */
-  private async contestSalaryCap(contest: Contest): Promise<number | null> {
+  private async contestSalaryCap(contest: ContestWithCoverage): Promise<number | null> {
     const first = contest.sportEventIds.at(0);
     if (contest.contestType !== ContestType.BUDGET_PICK || first === undefined) return null;
     const caps = await this.sportEventTierService.salaryCaps([first], contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
@@ -852,7 +875,7 @@ export class ContestManagementService {
   }
 
   /** The league's weekly poll size, bounding a pick'em's top N (#2165); read only for a pick'em, the one contest type it bounds. */
-  private async pollRankCountOf(contest: Contest): Promise<number | null> {
+  private async pollRankCountOf(contest: ContestRow): Promise<number | null> {
     return contest.contestType === ContestType.PICK_EM ? this.pollSizes.ofSeason(contest.sportLeagueSeasonId) : null;
   }
 
@@ -875,7 +898,7 @@ export class ContestManagementService {
    */
   async getContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management get contest start');
-    const contest = await this.contestRepo.findById(contestId);
+    const contest = await this.contestRepo.findWithDrawById(contestId);
     if (!contest || contest.leagueId !== leagueId) {
       this.logger.warn({ contestId }, 'contest management get contest missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
@@ -892,7 +915,7 @@ export class ContestManagementService {
   }
 
   /** The commissioner's view of a contest whose configuration the caller has already read. */
-  private async detailOf(contest: Contest, configuration: ContestConfiguration): Promise<ContestManagementDetailDto> {
+  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
@@ -911,12 +934,12 @@ export class ContestManagementService {
     input: UpdateContestConfigurationRequest,
   ): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management update configuration start');
-    const contest = await this.contestRepo.findById(contestId);
+    const contest = await this.contestRepo.findWithDrawById(contestId);
     if (!contest || contest.leagueId !== leagueId) {
       this.logger.warn({ leagueId, contestId }, 'contest management update configuration missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    this.assertLeagueWritable(contest);
+    this.assertLeagueWritable(contest, { status: contest.leagueStatus });
     const configuration = await this.configurationOf(contestId);
     // Only a draft's configuration can change (#117). Once the contest is open to the league,
     // members enter against these rules, so they are locked for good: nothing returns a contest
@@ -976,8 +999,8 @@ export class ContestManagementService {
    * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
    * contest as loaded (`leagueStatus`), so the check costs no query.
    */
-  private assertLeagueWritable(contest: Pick<Contest, 'id' | 'leagueId' | 'leagueStatus'>): void {
-    if (!isLeagueReadOnly({ status: contest.leagueStatus })) return;
+  private assertLeagueWritable(contest: ContestRow, league: Pick<League, 'status'>): void {
+    if (!isLeagueReadOnly(league)) return;
     this.logger.warn({ leagueId: contest.leagueId, contestId: contest.id }, 'contest management refused a change in an inactive league');
     throw new ContestManagementError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
   }
@@ -991,14 +1014,14 @@ export class ContestManagementService {
    */
   async openContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management open contest start');
-    const contest = await this.contestRepo.findById(contestId);
+    const contest = await this.contestRepo.findWithDrawById(contestId);
     // The route's gate proves the caller commissions `leagueId`; a contest in another league is
     // not theirs to open, and answers as missing.
     if (!contest || contest.leagueId !== leagueId) {
       this.logger.warn({ leagueId, contestId }, 'contest management open contest missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    this.assertLeagueWritable(contest);
+    this.assertLeagueWritable(contest, { status: contest.leagueStatus });
     if (contest.status !== ContestStatus.DRAFT) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
@@ -1037,7 +1060,7 @@ export class ContestManagementService {
 
     // Answered as getContest answers it, from the contest read again now it is open; opening
     // changes no configuration, so the one read above stands.
-    const openContest = await this.contestRepo.findById(contestId);
+    const openContest = await this.contestRepo.findWithDrawById(contestId);
     if (!openContest) {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
@@ -1068,12 +1091,13 @@ export class ContestManagementService {
     input: SetContestCoverageRequest,
   ): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId, sportEventIds: input.sportEventIds, startingSlotId: input.startingSlotId }, 'contest management set coverage start');
-    const contest = await this.contestRepo.findById(contestId);
-    if (!contest || contest.leagueId !== leagueId) {
+    // The contest's own row and its league's: the slots it covers now are replaced, never read.
+    const [contest, league] = await Promise.all([this.contestRepo.findRowById(contestId), this.leagues.findById(leagueId)]);
+    if (!contest || !league || contest.leagueId !== leagueId) {
       this.logger.warn({ leagueId, contestId }, 'contest management set coverage missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    this.assertLeagueWritable(contest);
+    this.assertLeagueWritable(contest, league);
     const refusal = coverageChangeRefusal(contest);
     if (refusal === CoverageChangeRefusal.NOT_SET_UP) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management set coverage refused outside Set up');
@@ -1165,6 +1189,7 @@ export class ContestManagementService {
     await this.assertSeasonPoolValued(template, contest.contestType, sportEvent.id, reads);
     // The new coverage's window must still be ahead on every event (#2639), as at create.
     await this.assertBeforeCutoff(sportEvents, contest.contestType, contestCutoff(configuration.rules, {
+      squaresGame: undefined,
       coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
     }), reads);
     // The rules are checked against the new events as at create: a budget contest's roster must
@@ -1221,7 +1246,7 @@ export class ContestManagementService {
   }
 
   /** The contest's events in its sequence order, read together (#1355); each must still exist. */
-  private async findContestSportEvents(contest: Contest): Promise<ContestCreateSportEventState[]> {
+  private async findContestSportEvents(contest: ContestWithCoverage): Promise<ContestCreateSportEventState[]> {
     const byId = new Map((await this.sportEventReader.findByIds(contest.sportEventIds)).map((sportEvent) => [sportEvent.id, sportEvent]));
     return contest.sportEventIds.map((sportEventId) => {
       const sportEvent = byId.get(sportEventId);
@@ -1281,7 +1306,7 @@ export class ContestManagementService {
    * The teams an Open contest is still waiting on (#3437), as the repository reads them; none for
    * a contest in any other status, where nobody can enter. One read, for an Open contest only.
    */
-  private async squadsYetToEnterOf(contest: Contest): Promise<ContestSquadYetToEnter[]> {
+  private async squadsYetToEnterOf(contest: ContestRow): Promise<ContestSquadYetToEnter[]> {
     return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest.id) : [];
   }
 
@@ -1290,7 +1315,7 @@ export class ContestManagementService {
    * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
    * here as there, never a check quietly skipped (#2302).
    */
-  private async openBlockedBy(contest: Contest, configuration: { rules: ContestRules }): Promise<ContestOpenRefusal | null> {
+  private async openBlockedBy(contest: ContestWithDraw, configuration: { rules: ContestRules }): Promise<ContestOpenRefusal | null> {
     if (contest.status !== ContestStatus.DRAFT) return null;
     return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.rules, contest));
   }
@@ -1361,28 +1386,14 @@ export class ContestManagementService {
 
 
   /**
-   * The sports leagues the league's contests use in one championship year (#947), for Create
-   * contest's counter, and which of the `offered` sports leagues a new contest that year would put
-   * over the plan's cap, so a page locks an offering on the API's answer.
-   */
-  async listSportLeaguesUsed(leagueId: string, championshipYear: number, offered: readonly string[] = []): Promise<SportLeaguesUsed> {
-    this.logger.debug({ leagueId, championshipYear, offeredCount: offered.length }, 'contest management list sports leagues used start');
-    const [sportLeagueIds, { caps }] = await Promise.all([
-      this.contestRepo.findSportLeagueIdsByYear(leagueId, championshipYear),
-      offered.length === 0 ? Promise.resolve({ caps: null }) : this.planEntitlements.forLeague(leagueId),
-    ]);
-    const cap = caps?.[PlanCap.SPORTS_LEAGUES_PER_YEAR] ?? null;
-    return {
-      sportLeagueIds,
-      overCapSportLeagueIds: [...new Set(offered)].filter((sportLeagueId) => isOverSportLeagueCap(sportLeagueIds, cap, sportLeagueId)),
-    };
-  }
-
-  /**
    * The sports leagues the league's contests use in each championship year not yet closed (#947,
    * #2021), oldest first: what the commissioner Plan page counts against the cap. A closed year is
    * left out of the Plan page until the championship-year decision (#2657), though Create still
-   * counts its sports leagues against the cap.
+   * counts its sports leagues against the cap. The one owner of "used under the plan".
+   *
+   * Use for: the Plan page's lines, and Create contest's menu marks and its "n of m" line
+   * (`CreateContestMenuReader`). Don't use for: whether one new contest fits the cap (`overPlanCap`,
+   * which counts its own year as createContest does).
    */
   async listOpenYearSportLeagues(leagueId: string): Promise<{ championshipYear: number; sportLeagueIds: string[] }[]> {
     const [byYear, closed] = await Promise.all([

@@ -761,8 +761,8 @@ export class LeagueEventsSync {
    * Cancels a rating window's week the feed lists no game in, read before the unit of work opened
    * (#3005). The window names only weeks that have ended, so such a week was not played (a week
    * after the regular season ends, a break): the next run names the next week rather than this one
-   * again. Last in its unit: it moves the slot's Season competition, whose row is the last lock of
-   * the order (`architecture-rules.md` §5), and everything else the sync writes locks before it.
+   * again. After the import, which may still put an event on the slot from the slate: a slot an
+   * event plays is not cancelled.
    */
   private async cancelWeekWithoutGames(ratingWeek: RatingWeekSlot | undefined, games: readonly ProviderRegularSeasonGame[] | null): Promise<void> {
     if (ratingWeek === undefined || games === null || games.length > 0) return;

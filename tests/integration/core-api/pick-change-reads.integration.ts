@@ -74,36 +74,30 @@ describe('PUT /selections/:contestId/entries/:entryId/picks/:sportEventParticipa
       ['INSERT contest_entry_picks', 1],
       ['SELECT contest_config_template_slots', 1],
       ['SELECT contest_configurations', 1],
-      ['SELECT contest_draws', 1],
       // The route's league scope, the one entry by id, and the pick write's lock on it: never the contest's entries.
       ['SELECT contest_entries', 3],
       ['SELECT contest_entry_picks', 2],
-      ['SELECT contest_entry_season_team_picks', 2],
+      ['SELECT contest_entry_season_team_picks', 1],
       ['SELECT contest_entry_slots', 2],
-      ['SELECT contest_season_slots', 1],
-      ['SELECT contest_squares_draws', 1],
-      ['SELECT contest_squares_games', 1],
-      ['SELECT contests', 1],
+      // The route's league scope reads the contest's own row; the pick reads it with its
+      // league's status, coverage, draw and squares Game, in one joined statement (#3986).
+      ['SELECT contests', 2],
       ['SELECT league_memberships', 1],
-      ['SELECT leagues', 2],
+      ['SELECT leagues', 1],
       // The picked row's event, the picked row by id, the picked and held rows by id under the
       // entry's lock, and the answer's picks' rows: never the sheet's every row.
       ['SELECT sport_event_participants', 4],
       ['SELECT sport_event_slot_tiers', 1],
-      ['SELECT sport_event_slots', 2],
+      ['SELECT sport_event_slots', 1],
       ['SELECT sport_events', 2],
-      ['SELECT sport_league_competition_slots', 2],
-      ['SELECT sport_league_competitions', 2],
+      ['SELECT sport_league_competition_slots', 1],
+      ['SELECT sport_league_competitions', 1],
       // The answer's picks read alone names the participants; the field is never read by name.
       ['SELECT sport_league_participants', 1],
-      ['SELECT sport_league_phases', 2],
-      ['SELECT sport_league_season_competition_slots', 2],
-      ['SELECT sport_league_seasons', 1],
-      ['SELECT sport_leagues', 1],
-      ['SELECT sports', 1],
+      ['SELECT sport_league_phases', 1],
+      ['SELECT sport_league_season_competition_slots', 1],
       // The actor's seat on the entry's squad alone, never every entered squad's members.
       ['SELECT squad_memberships', 1],
-      ['SELECT squads', 1],
       ['SELECT users', 1],
     ]);
   });

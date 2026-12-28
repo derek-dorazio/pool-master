@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { ChoiceMark } from "./choice-mark";
 import { cn } from "./class-names";
 
 /**
@@ -13,6 +14,8 @@ export type ChoiceListItem = {
   depth?: 0 | 1 | 2;
   isChosen: boolean;
   label: string;
+  /** A small mark after the label, named by this text on hover and for screen readers (`ChoiceMark`). */
+  mark?: string;
   /** Runs as the link is followed, before the page shows the choice. */
   onClick?: () => void;
   testId?: string;
@@ -62,7 +65,10 @@ export function ChoiceList({
               replace
               to={item.to}
             >
-              <span className="min-w-0">{item.label}</span>
+              <span className="inline-flex min-w-0 items-center gap-1">
+                {item.label}
+                {item.mark === undefined ? null : <ChoiceMark label={item.mark} testId={item.testId === undefined ? undefined : `${item.testId}-mark`} />}
+              </span>
               {item.count === undefined ? null : (
                 <>
                   {" "}

@@ -163,8 +163,8 @@ access is left to a hook a route adds, a list of paths, or a scan that reads the
   - `leagueScope(membershipRepo, leagueOf)`. The resolver says where the league comes from:
     `leagueFromPath` (`:id`), `existingLeagueFromPath(leagueRepo)` for a route that reads the league
     itself (a missing league is 404, not a membership 403), `leagueFromCodeInPath(findByCode)`
-    (`:leagueCode`), `leagueOfContest(contestRepo)` or `leagueOfContestRow(contestRepo)`
-    (`:contestId`). `LEAGUE_MEMBER` admits an active member of any role; `COMMISSIONER` an active
+    (`:leagueCode`), `leagueOfContest(contestRepo)` (`:contestId`, from the contest's own row
+    alone). `LEAGUE_MEMBER` admits an active member of any role; `COMMISSIONER` an active
     commissioner, and records COMMISSIONER on any job the request queues (#1861).
   - `squadInPath` (`/leagues/:id/squads/:squadId`), `callersSquadInLeague` (a team route whose path
     names no squad) and `invitationSquadInPath` (`:invitationId`, the invitation's squad), for

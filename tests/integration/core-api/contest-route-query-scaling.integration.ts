@@ -17,6 +17,7 @@ import {
   type ContestRules,
     contestEntryStatusMoveTo,
   storedContestRules,
+  SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
@@ -30,7 +31,6 @@ import {
   ContestOfferingAtSlotResponseSchema,
   ContestOfferingListResponseSchema,
   ContestStartListResponseSchema,
-  LeagueFavoriteSportLeaguesResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
   GamePicksResponseSchema,
@@ -38,14 +38,17 @@ import {
   MyContestEntriesResponseSchema,
   PickEmLeaderboardResponseSchema,
   SelectionStateResponseSchema,
-  SportLeaguesUsedResponseSchema,
+  CreateContestMenuResponseSchema,
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { randomUUID } from 'crypto';
 import { expectDefined } from '../../support/expect-defined';
+import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
+  asJobUnit,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -58,9 +61,10 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { testDomainEvents } from '../../support/domain-events';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { oneEventSlotId } from '../../support/test-slots';
@@ -535,12 +539,15 @@ const RULES_OF: Record<PredictionType, ContestRules> = {
   [ContestType.SURVIVOR]: storedContestRules({ contestType: ContestType.SURVIVOR }),
 };
 
+/** The settlement service as a job calls it. */
+const integrationSettlement = () => calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+
 /**
  * An ACTIVE pick'em or survivor contest over `weeks` NFL weeks of `games` games, each team of the
  * league in it with one entry that submitted every week: the home team in every game in a
  * pick'em pool, the first game's home team in a survivor pool. Every week but the last is played,
- * the home teams winning, and settled: a pick'em week's entry standings frozen. The last is under
- * way with its first game played.
+ * the home teams winning, and settled by the settlement itself, so each holds all that a settled
+ * board reads (#4052). The last is under way with its first game played.
  */
 async function seedPredictionContest(contestType: PredictionType, { entries, weeks, games = 3 }: { entries: number; weeks: number; games?: number }) {
   const prisma = getPrisma();
@@ -569,8 +576,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
   await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, RULES_OF[contestType])} });
   const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
-  const covering = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id));
-  const settledAt = new Date();
+  const covering = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
   const contestEntries = [];
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
@@ -594,16 +600,12 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
         at: new Date(week.event.startDate.getTime() - HOUR),
       });
     }
-    if (contestType === ContestType.PICK_EM) {
-      await prisma.contestEntrySlotStanding.createMany({
-        data: await Promise.all(season.slice(0, -1).map(async ({ event }) => ({
-          contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id), position: 1, displayPosition: 'T1',
-          scoredPickCount: games, asOf: settledAt, settledAt, totalScore: games,
-        }))),
-      });
-    }
     contestEntries.push(entry);
   }
+  // A root admin finishes the played weeks' slots: settlement is what fills them, not their roll-up.
+  const rootAdmin = await createTestUser({ isRootAdmin: true });
+  for (const { event } of season.slice(0, -1)) await setEventSlotsStatusByHand(prisma, event.id, SeasonSlotStatus.COMPLETED, rootAdmin.user.id);
+  await asJobUnit(() => integrationSettlement().settleContest(contest.id, { settleAt: new Date() }));
   return { ...seeded, contest, season, entries: contestEntries };
 }
 
@@ -764,7 +766,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a team contest's leaderboard: the same statements for a field of 4 teams as for 40, the event's results read in one statement (#3985)", async () => {
+  it("GET a team contest's leaderboard: the same statements for a field of 4 teams as for 40, scored from its games' winners without reading a score (#3985, #4052)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/leaderboard',
       seed: (games) => seedTeamRosterContest({ games }),
@@ -775,19 +777,18 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     const { result: response, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner));
 
     expect(okBody(response, ContestLeaderboardResponseSchema).entries.map((entry) => entry.totalScoreText)).toEqual(['2', '2']);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_match_game_side_results')).toHaveLength(1);
+    expect(statementsNamingScores(statements)).toEqual([]);
   });
 
-  it("settles a team contest reading its event's results in one statement and its field without a game (#3985)", async () => {
+  it("settles a team contest from its games' winners, reading neither a score nor its field with games (#3985, #4052)", async () => {
     const { contest, event } = await seedTeamRosterContest({ games: 2 });
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED } });
-    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
 
-    const { statements } = await recordStatements(() => finishSlotsAndSettle(settlement, event.id, { settleAt: new Date() }));
+    const { statements } = await recordStatements(() => finishSlotsAndSettle(integrationSettlement(), event.id, { settleAt: new Date() }));
 
     const frozen = await getPrisma().contestEntryStanding.findMany({ where: { contestId: contest.id } });
     expect(frozen.map((row) => row.totalScore)).toEqual([2, 2]);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_match_game_side_results')).toHaveLength(1);
+    expect(statementsNamingScores(statements)).toEqual([]);
   });
 
   it("GET a contest's entries: the same statements for 2 entries as for 20 (#1197)", async () => {
@@ -909,12 +910,12 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET the sports leagues a championship year's contests use, checking each offered one against the cap: the same statements for 2 sports leagues as for 20", async () => {
+  it("GET Create contest's menu: the same statements for 2 sports leagues used as for 20", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contests/sports-leagues-used',
+      route: 'GET /api/v1/leagues/{id}/contest-management/menu',
       seed: (contests) => seedContestsInSportLeagues(contests, { status: ContestStatus.OPEN, startsInDays: 30 }),
-      call: ({ league, championshipYear, sportLeagueIds, viewer }) => get(`/api/v1/leagues/${league.id}/contests/sports-leagues-used?championshipYear=${String(championshipYear)}${sportLeagueIds.map((id) => `&sportLeagueIds=${id}`).join('')}`, viewer),
-      rowsShown: (response) => okBody(response, SportLeaguesUsedResponseSchema).sportLeagueIds.length,
+      call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contest-management/menu`, viewer),
+      rowsShown: (response) => okBody(response, CreateContestMenuResponseSchema).yourLeagues.filter((each) => each.isUsed).length,
     });
   });
 
@@ -1336,22 +1337,19 @@ describe('A league\'s offerings are one event\'s, and its favorites read lists t
     expect(answer.offerings.map((offering) => [offering.opening, offering.openingReason])).toEqual(answer.offerings.map(() => ['NOT_YET', 'EVENT_NOT_RELEASED']));
   });
 
-  it('lists the offered sports in display order, the favorites\' sport first, and opens on it', async () => {
+  it('marks Create contest\'s menu with the sports leagues the league\'s contests use, puts them in "Your leagues" before its favorites, and counts as many as it marks', async () => {
     const prisma = getPrisma();
-    const { league, commissioner, sportLeagueId } = await seedOfferings({ templates: 1, events: 1 });
-    const displayOrder = (await prisma.sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
-    const read = async () => okBody(await get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner), LeagueFavoriteSportLeaguesResponseSchema);
+    const { league, viewer, sportLeagueIds: [used] } = await seedContestsInSportLeagues(1, { status: ContestStatus.OPEN, startsInDays: 30 });
+    const favorite = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Favorite Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: favorite.id } });
 
-    const plain = await read();
-    expect(plain.sports).toContain(Sport.GOLF);
-    expect(plain.sports).toEqual(displayOrder.filter((sport) => plain.sports.includes(sport)));
-    expect(plain.preferredSportLeagueId).toBeNull();
+    const menu = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/menu`, viewer), CreateContestMenuResponseSchema);
 
-    await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId } });
-    const favored = await read();
-
-    expect(favored.sports).toEqual([Sport.GOLF, ...plain.sports.filter((sport) => sport !== Sport.GOLF)]);
-    expect(favored.preferredSportLeagueId).toBe(sportLeagueId);
+    expect(menu.yourLeagues.map((each) => [each.sportLeagueId, each.isUsed])).toEqual([[used, true], [favorite.id, false]]);
+    expect(menu.openingSportLeagueId).toBe(used);
+    const marked = menu.sports.flatMap((sport) => sport.leagues).filter((each) => each.isUsed).map((each) => each.sportLeagueId);
+    expect(marked).toEqual([used]);
+    expect(menu.years.flatMap((year) => year.sportLeagueIds)).toEqual(marked);
   });
 });
 

@@ -11,7 +11,6 @@ import { CreateLeagueModal } from '@/features/leagues/create-league-modal';
 import { LeagueIcon } from '@/features/leagues/league-icon';
 import { buildLeagueAdminContestPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
-import { useSportLeaguesUsedQuery } from '@/features/plans/use-sport-leagues-used';
 import {
   Button,
   CopyButton,
@@ -38,10 +37,8 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
   // The API says whether the league already has the offer's contest, by the slots it covers (#2693).
   const atSlotQuery = useContestOfferingAtSlotQuery(offer ? { leagueId: league.id, templateId: offer.template.id, seasonSlotId: offer.nextSlot.seasonSlotId } : null);
   const cap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
-  const isCapCounted = offer !== null && cap !== null;
-  const usedQuery = useSportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : [], isCapCounted);
-  const isChecking = (offer !== null && atSlotQuery.isPending) || (isCapCounted && usedQuery.isPending);
-  const checkError = offer !== null ? atSlotQuery.error ?? (isCapCounted ? usedQuery.error : null) : null;
+  const isChecking = offer !== null && atSlotQuery.isPending;
+  const checkError = offer !== null ? atSlotQuery.error : null;
   const testId = `start-league-${league.leagueCode}`;
 
   useEffect(() => {
@@ -51,8 +48,8 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
   }, [checkError, league.id, logger]);
 
   const existingContestId = offer ? atSlotQuery.data?.existingContestId ?? null : null;
-  // The API answers whether the offer's sports league would put the year over the plan's cap.
-  const isCapped = offer !== null && (usedQuery.data?.overCapSportLeagueIds.includes(offer.template.sportLeagueId) ?? false);
+  // The API answers whether createContest would refuse the offer for the plan's sports leagues a year.
+  const isCapped = offer !== null && (atSlotQuery.data?.overPlanCap ?? false);
 
   const [description, action] = checkError
     ? [displayString('page.eventPages.startCheckFailed'), null]

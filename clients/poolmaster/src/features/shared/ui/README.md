@@ -356,7 +356,9 @@ Choices kept in the page's link, as a row of pill links that scrolls on a phone.
 
 ### `ChoiceList`
 A column of indented links in a card, such as every sport and league beside How to Play's cards.
-- **Props that matter:** each item's `depth` and `tone` (`heading`, `muted`).
+- **Props that matter:** each item's `depth` and `tone` (`heading`, `muted`), and `mark`, a small
+  tick named on hover (`ChoiceMark`), such as Create contest's sports leagues used this year.
+  `ChoiceChips` and `PageTabs` items take the same `mark`.
 - **Story:** [choice-list.stories.tsx](./choice-list.stories.tsx)
 
 ### `LockedChoice`

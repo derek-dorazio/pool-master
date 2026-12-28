@@ -1,0 +1,181 @@
+/**
+ * The boards of settled contests on the real settle path (#4052): each answers from what its settle
+ * saved, so its reads name no score and a result corrected afterwards moves nothing on it until the
+ * slot's Re-settle saves the facts again (`domain-model-concepts.md` *settle*). The roster boards'
+ * cases are in `roster-pick-results.integration.ts`, beside the picks they settle.
+ */
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import {
+  ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
+} from '@poolmaster/shared/domain';
+import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { passSlotKickoffs } from '../../support/clock-passes';
+import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { testDomainEvents } from '../../support/domain-events';
+import { expectDefined } from '../../support/expect-defined';
+import { rowSideId, rowSideTeam } from '../../support/match-rows';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import {
+  asJobUnit, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests,
+  teardownIntegrationTests,
+} from '../helpers';
+import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { integrationPlanEntitlements } from '../plan-entitlements';
+import { correctResult, playGames, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { recordStatements, statementsNamingScores } from '../statement-log';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+type GameRow = Awaited<ReturnType<typeof seedFootballWeek>>['games'][number];
+
+/** The contests service of a task that keeps no board yet, so each read is worked out from the database. */
+const freshService = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+
+/** An OPEN contest of the rules' type on the event, with one submitted entry per list of picks: a side of each game. */
+async function contestWithPicks(sportEventId: string, rules: ContestRules, entryPicks: readonly (readonly [GameRow, number])[][]) {
+  const prisma = getPrisma();
+  const { league, squads, commissioner } = await seedLeagueWithTeams(entryPicks.length);
+  const created = await prisma.contest.create({
+    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Settled board ${randomUUID().slice(0, 8)}`, status: ContestStatus.OPEN, contestType: rules.contestType },
+  });
+  const templateId = await contestTemplateId(prisma, created.id);
+  await prisma.contestConfiguration.create({
+    data: { contestId: created.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await newRulesConfigurationId(prisma, rules) },
+  });
+  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(created.id));
+  for (const [index, picks] of entryPicks.entries()) {
+    const squad = expectDefined(squads[index]);
+    const entry = await prisma.contestEntry.create({
+      data: {
+        contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${String(index + 1)}`,
+        slots: { create: contest.coveredSlots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, status: ContestEntryStatus.SUBMITTED, submittedAt: new Date(), tiebreakerValue: 37 })) },
+      },
+    });
+    await prisma.contestEntryRoundMatchPrediction.createMany({
+      data: picks.map(([game, side]) => ({ contestEntryId: entry.id, sportEventRoundMatchId: game.id, sportEventRoundMatchSideId: rowSideId(game, side), sportEventParticipantId: rowSideTeam(game, side), pickedAt: new Date() })),
+    });
+  }
+  const admin = (await createTestUser({ isRootAdmin: true })).user.id;
+  const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+  /** The named slots completed, and the contest settled as its slots stand. */
+  const settle = async (seasonSlotIds: readonly string[]) => {
+    await setSlotStatusByHand(prisma, [...seasonSlotIds], SeasonSlotStatus.COMPLETED, admin);
+    await asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
+  };
+  return { contest, viewerId: commissioner.user.id, settle };
+}
+
+/** The game's result corrected by a root admin, the away team now winning 24-20, with no Re-settle run. */
+async function awayWonAfterAll(sportEventId: string, game: GameRow) {
+  const stored = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(sportEventId)).find((match) => match.id === game.id));
+  await correctResult(sportEventId, matchPlaceOf(stored), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+}
+
+/** The weeks less their event's own status: a hand-made correction moves it on, and it is nothing settlement saved. */
+const withoutStatus = <Week extends { status: string }>(weeks: readonly Week[]) => weeks.map(({ status: _status, ...week }) => week);
+
+/** Reads what settlement decided of the board, corrects `game` against what was settled, and reads it again on a task that kept nothing: the same answer, neither read naming a score. */
+async function expectCorrectionMovesNothing<Board>(read: () => Promise<Board>, sportEventId: string, game: GameRow): Promise<Board> {
+  const settled = await recordStatements(read);
+  await awayWonAfterAll(sportEventId, game);
+  const corrected = await recordStatements(read);
+  expect(corrected.result).toEqual(settled.result);
+  expect(statementsNamingScores([...settled.statements, ...corrected.statements])).toEqual([]);
+  return settled.result;
+}
+
+describe('a settled board answers from what its settle saved (#4052)', () => {
+  it('shows a settled pick\'em season\'s points, places and picks with no score read, and the same after a game is corrected with no Re-settle', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const games = [...week1.games, ...week2.games];
+    const { contest, viewerId, settle } = await contestWithPicks(event.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, [
+      games.map((game) => [game, HOME_SIDE] as const),
+      games.map((game, index) => [game, index === games.length - 1 ? AWAY_SIDE : HOME_SIDE] as const),
+    ]);
+    const seasonSlotIds = contest.coveredSlots.map((slot) => slot.seasonSlotId);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(getPrisma(), event.id, slotId);
+    await playGames(event.id, games.map((game) => game.id));
+    await settle(seasonSlotIds);
+
+    const board = await expectCorrectionMovesNothing(async () => {
+      const { entries, weeks } = (await freshService().getPickEmLeaderboard(contest.id, viewerId)).board;
+      return { entries, weeks: withoutStatus(weeks) };
+    }, event.id, expectDefined(week2.games.at(-1)));
+
+    expect(board.weeks.map((week) => [week.settled, week.gameCount])).toEqual([[true, 2], [true, 2]]);
+    expect(board.entries.map((entry) => [entry.entryName, entry.position, entry.totalPoints, entry.weeks.map((week) => week.points)])).toEqual([
+      ['Entry 1', 1, 4, [2, 2]],
+      ['Entry 2', 2, 3, [2, 1]],
+    ]);
+  });
+
+  it('shows a settled survivor week as it was saved with no score read, and the same after its game is corrected with no Re-settle', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
+    const { contest, viewerId, settle } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+      [[first, AWAY_SIDE], [second, HOME_SIDE]],
+    ]);
+    const week1SlotId = expectDefined(contest.coveredSlots[0]).seasonSlotId;
+    await passSlotKickoffs(getPrisma(), event.id, week1SlotId);
+    await playGames(event.id, week1.games.map((game) => game.id));
+    await settle([week1SlotId]);
+
+    const read = async () => {
+      const { entries, weeks } = (await freshService().getSurvivorLeaderboard(contest.id, viewerId)).board;
+      return { entries, weeks: withoutStatus(weeks) };
+    };
+    const settled = await read();
+    await awayWonAfterAll(event.id, first);
+
+    // Week 2 is still open, so its own results are read, and none of week 1's.
+    const { result: corrected, statements } = await recordStatements(read);
+    expect(corrected).toEqual(settled);
+    const week1SlotNamed = statementsNamingScores(statements).filter((statement) => statement.params.includes(week1SlotId));
+    expect(week1SlotNamed).toEqual([]);
+    expect(corrected.entries.map((entry) => [entry.entryName, entry.weeksSurvived, entry.weeks[0]?.outcome])).toEqual([
+      ['Entry 1', 1, SurvivorWeekOutcome.SURVIVED],
+      ['Entry 2', 0, SurvivorWeekOutcome.ELIMINATED],
+    ]);
+  });
+
+  it('shows a COMPLETED bracket\'s points, places, champions and final total with no game read, and the same after its final is corrected with no Re-settle', async () => {
+    const prisma = getPrisma();
+    const { event, games, final: loadedFinal } = await seedFootballWeek({ games: 2, rounds: 2, final: true, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED });
+    const final = expectDefined(loadedFinal);
+    const [first, second] = [expectDefined(games[0]), expectDefined(games[1])];
+    // Both semifinals' home teams reach the final: the first's on side 2, the second's on side 1.
+    const finalists = [rowSideTeam(second, HOME_SIDE), rowSideTeam(first, HOME_SIDE)];
+    for (const [index, sportEventParticipantId] of finalists.entries()) {
+      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: final.id, sideNumber: index + 1 }, data: { sportEventParticipantId } });
+    }
+    const played = { ...final, sides: final.sides.map((side) => ({ ...side, sportEventParticipantId: expectDefined(finalists[side.sideNumber - 1]) })) };
+    const { contest, viewerId, settle } = await contestWithPicks(event.id, { contestType: ContestType.BRACKET }, [
+      [[first, HOME_SIDE], [second, HOME_SIDE], [played, HOME_SIDE]],
+      [[first, HOME_SIDE], [second, HOME_SIDE], [played, AWAY_SIDE]],
+    ]);
+    const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const seasonSlotIds = slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(prisma, event.id, slotId);
+    await playGames(event.id, [first.id, second.id, final.id]);
+    await settle(seasonSlotIds);
+    expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
+
+    const board = await expectCorrectionMovesNothing(async () => (await freshService().getBracketLeaderboard(contest.id, viewerId)).board, event.id, played);
+
+    expect([board.gameCount, board.entries.map((entry) => [entry.entryName, entry.position, entry.correctPickCount, entry.champion?.outcome])]).toEqual([3, [
+      ['Entry 1', 1, 3, 'CORRECT'],
+      ['Entry 2', 2, 2, 'BUSTED'],
+    ]]);
+  });
+});

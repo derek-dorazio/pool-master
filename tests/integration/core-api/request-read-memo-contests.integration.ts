@@ -6,11 +6,13 @@ import {
   LeagueRole,
   ContestType,
   LockSource,
+  ParticipantType,
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
+  PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
   PrismaSquadMembershipRepository,
@@ -32,6 +34,7 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 
 // The request read memo over the contest, configuration, team membership, sport event and sport
 // league reads against Postgres (#1200): within one request each row is read once and shared, a
@@ -83,13 +86,13 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const read = () => runWithReadMemo(async () => {
       const firstEvent = expectDefined(await sportEvents.findById(event.id));
       const first = {
-        contest: await contests.findById(contest.id),
+        contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
         event: firstEvent,
         sportLeague: await sportLeagues.findById(firstEvent.sportLeagueId),
       };
       const again = {
-        contest: await contests.findById(contest.id),
+        contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
         event: await sportEvents.findById(event.id),
         sportLeague: await sportLeagues.findById(firstEvent.sportLeagueId),
@@ -121,6 +124,32 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     expect(point).toBe(batch[0]);
   });
 
+  it('counts an event\'s field once per request, and counts it again after the request adds to or removes from the field', async () => {
+    const { event } = await seed();
+    const { sportEvents } = repos();
+    const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const golfer = await getPrisma().sportLeagueParticipant.create({
+      data: { sportLeagueId: event.sportLeagueId, name: `Memo Golfer ${randomUUID().slice(0, 6)}`, participantType: ParticipantType.INDIVIDUAL },
+    });
+    const count = async () => (await sportEvents.countParticipants([event.id])).get(event.id);
+
+    const { statements } = await recordStatements(() => runWithReadMemo(async () => {
+      expect(await count()).toBe(0);
+      expect(await count()).toBe(0);
+    }));
+    const counts = await runWithReadMemo(async () => {
+      const before = await count();
+      await asWriteRoute(() => field.createMany(event.id, [{ participantId: golfer.id }]));
+      const added = await count();
+      const row = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id } });
+      await asWriteRoute(() => field.delete(row.id));
+      return { before, added, removed: await count() };
+    });
+
+    expectAtMostStatements(statements, 1);
+    expect(counts).toEqual({ before: 0, added: 1, removed: 0 });
+  });
+
   it('sees writes made earlier in the same request through the repositories', async () => {
     const { contest, event } = await seed();
     const { contests, sportEvents, sportLeagues } = repos();
@@ -128,13 +157,13 @@ describe('request read memo over contests, teams and events (#1200)', () => {
 
     const after = await runWithReadMemo(async () => {
       const before = expectDefined(await sportEvents.findById(event.id));
-      await contests.findById(contest.id);
+      await contests.findWithDrawById(contest.id);
       await sportLeagues.findById(before.sportLeagueId);
       await asWriteRoute(() => contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() }));
       await asWriteRoute(() => sportEvents.edit(event.id, { name: renamed }));
       await asWriteRoute(() => sportLeagues.setActive(before.sportLeagueId, false));
       return {
-        contest: await contests.findById(contest.id),
+        contest: await contests.findWithDrawById(contest.id),
         event: await sportEvents.findById(event.id),
         sportLeague: await sportLeagues.findById(before.sportLeagueId),
       };
@@ -167,10 +196,10 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     await asWriteRoute(async () => writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null));
 
     const after = await runWithReadMemo(async () => {
-      await contests.findById(contest.id);
+      await contests.findWithDrawById(contest.id);
       await configurations.findByContest(contest.id);
       await contests.delete(contest.id);
-      return { contest: await contests.findById(contest.id), configuration: await configurations.findByContest(contest.id) };
+      return { contest: await contests.findWithDrawById(contest.id), configuration: await configurations.findByContest(contest.id) };
     });
 
     expect(after).toEqual({ contest: null, configuration: null });
@@ -181,13 +210,13 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const { contests } = repos();
 
     const after = await runWithReadMemo(async () => {
-      const before = expectDefined(await contests.findById(contest.id));
+      const before = expectDefined(await contests.findWithDrawById(contest.id));
       const slot = expectDefined(before.coveredSlots[0]);
       expect(slot.status).toBe(SeasonSlotStatus.SCHEDULED);
       await asWriteRoute(() => new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(
         slot.seasonSlotId, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, movedAt: new Date() }, [],
       ));
-      return expectDefined(await contests.findById(contest.id));
+      return expectDefined(await contests.findWithDrawById(contest.id));
     });
 
     expect(after.coveredSlots.map((slot) => slot.status)).toEqual([SeasonSlotStatus.IN_PROGRESS]);
@@ -199,7 +228,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const locksAt = new Date('2026-06-04T11:30:00.000Z');
 
     const after = await runWithReadMemo(async () => {
-      const [before] = await contests.findByIds([contest.id]);
+      const [before] = await contests.findWithDrawByIds([contest.id]);
       const slot = expectDefined(expectDefined(before).coveredSlots[0]);
       expect(slot.locksAt).not.toEqual(locksAt);
       await asJobUnit(() => new PrismaSportLeagueSeasonRepository(getAppPrisma()).writeLocks({
@@ -208,7 +237,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
         now: new Date('2026-06-01T00:00:00.000Z'),
         jobs: [],
       }));
-      return contests.findByIds([contest.id]);
+      return contests.findWithDrawByIds([contest.id]);
     });
 
     expect(after.flatMap((read) => read.coveredSlots.map((slot) => slot.locksAt))).toEqual([locksAt]);

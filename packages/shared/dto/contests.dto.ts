@@ -219,8 +219,6 @@ const KnockoutTeamGameDtoSchema = z.object({
   roundNumber: z.number().int().describe('The round the match was played in; the board\'s round names name it.'),
   opponentId: z.string().nullable().describe('The field row (`sportEventParticipantId`, as `participants[].id`) the team played; null where the other side was never filled, as in a walkover.'),
   outcome: z.enum([MatchSideOutcome.WON, MatchSideOutcome.LOST, MatchSideOutcome.TIED]).describe('How the match went for the team: WON, LOST, or TIED for a group matchday that ended level.'),
-  score: z.number().int().nullable().describe('The team\'s score in the match; null for a match with no score, such as a walkover.'),
-  opponentScore: z.number().int().nullable().describe('The opponent\'s score in the match; null as `score` is.'),
 }).describe('One completed match of a picked team\'s, from its own side (#3140).');
 
 const KnockoutTeamNextGameDtoSchema = z.object({

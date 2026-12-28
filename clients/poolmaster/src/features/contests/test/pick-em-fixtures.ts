@@ -226,11 +226,11 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
     weeks: [
       {
         contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', name: 'Week 1', startDate: WEEK_1_START, status: 'COMPLETED',
-        started: true, settled: true, gameCount: 3, tiebreakerTotalPoints: 41, placedEntryCount: 1, winnerEntryIds: ['entry-2'],
+        started: true, settled: true, gameCount: 3, placedEntryCount: 1, winnerEntryIds: ['entry-2'],
       },
       {
         contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', name: 'Week 2', startDate: WEEK_2_START, status: 'IN_PROGRESS',
-        started: true, settled: false, gameCount: 3, tiebreakerTotalPoints: null, placedEntryCount: 2, winnerEntryIds: [],
+        started: true, settled: false, gameCount: 3, placedEntryCount: 2, winnerEntryIds: [],
       },
     ],
     entries: [

@@ -189,8 +189,10 @@ export const ReadMemoKey = {
   league: 'league:',
   leagueMembership: 'league-membership:',
   contest: 'contest:',
-  /** A contest's own row (#2089): under the contest's prefix, so every write that forgets the contest forgets it. */
-  contestHead: 'contest:head:',
+  /** A contest's own row (#2089, #3986): under the contest's prefix, so every write that forgets the contest forgets it. */
+  contestRow: 'contest:row:',
+  /** A contest with its coverage and draw (#3986): under the contest's prefix too, so the same writes forget it. */
+  contestWithDraw: 'contest:with-draw:',
   contestConfiguration: 'contest-configuration:',
   squad: 'squad:',
   squadMembership: 'squad-membership:',
@@ -205,6 +207,8 @@ export const ReadMemoKey = {
   sportEventSeatSeeds: 'sport-event:seat-seeds:',
   /** An event's field rows (#2371), by the event: under the event's prefix too; every field-row write forgets them. */
   sportEventFieldRows: 'sport-event:field-rows:',
+  /** How many rows an event's field has (#3986), by the event: under the event's prefix too; every field-row write forgets them. */
+  sportEventFieldCount: 'sport-event:field-count:',
   /** An event's FIELD Games' results, a golf round's or a race's (#2371), by the event: under the event's prefix too; every result write forgets them. */
   sportEventFieldResults: 'sport-event:field-results:',
   /** A week event's league and week number (#2314), by the event: under the event's prefix too; both are set once, so nothing forgets them sooner. */

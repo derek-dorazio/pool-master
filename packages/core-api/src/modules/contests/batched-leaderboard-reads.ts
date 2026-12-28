@@ -15,6 +15,11 @@ import { ContestEntryStatus, contestEntrySlotStatus } from '@poolmaster/shared/d
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestServiceDeps } from './service';
 
+/** The rows of each of `keys` from a read batched by key, key by key. */
+async function loadEach<Row>(read: BatchedRead<string, Row[]>, keys: readonly string[]): Promise<Row[]> {
+  return (await Promise.all([...new Set(keys)].map((key) => read.load(key)))).flat();
+}
+
 /**
  * A batched read of rows by entry and event: one read across every entry and event asked for,
  * each asker given the rows of its own entries in its own events, in the read's order.
@@ -39,27 +44,59 @@ function batchedByEntriesAndEvents<Row>(
   });
 }
 
+/** As `batchedByEntriesAndEvents`, by entry and Season slot. */
+function batchedByEntriesAndSlots<Row>(
+  readMany: (entryIds: readonly string[], slotIds: readonly string[]) => Promise<readonly Row[]>,
+  keysOf: (row: Row) => { entryId: string; slotId: string },
+): BatchedRead<{ entryIds: readonly string[]; slotIds: readonly string[] }, Row[]> {
+  return new BatchedRead(async (asks) => {
+    const rows = await readMany([...new Set(asks.flatMap((ask) => ask.entryIds))], [...new Set(asks.flatMap((ask) => ask.slotIds))]);
+    return asks.map((ask) => {
+      const entryIds = new Set(ask.entryIds);
+      const slotIds = new Set(ask.slotIds);
+      return rows.filter((row) => {
+        const { entryId, slotId } = keysOf(row);
+        return entryIds.has(entryId) && slotIds.has(slotId);
+      });
+    });
+  });
+}
+
 /** `deps` with every per-contest leaderboard read batched across the contests read together. */
 export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestServiceDeps {
-  const contests = batchedByIds((ids) => deps.contests.findByIds(ids), (contest) => contest.id);
+  const contests = batchedByIds((ids) => deps.contests.findWithDrawByIds(ids), (contest) => contest.id);
   const configurations = batchedByIds((contestIds) => deps.configurations.findByContests(contestIds), (configuration) => configuration.contestId);
   const slotStandings = batchedByKey((contestIds) => deps.slotStandings.findByContests(contestIds), (standing) => standing.contestId);
+  const settledGameSlots = batchedByKey((contestIds) => deps.slotStandings.findSettledGameSlots(contestIds), (slot) => slot.contestId);
+  const settledSurvivorWeeks = batchedByKey((entryIds) => deps.slotStandings.findSettledSurvivorWeeks(entryIds), (week) => week.contestEntryId);
+  const settledPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledPicks(slotIds), (pick) => pick.contestSeasonSlotId);
+  const settledSeasonTeamPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledSeasonTeamPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const entries = batchedByKey((contestIds) => deps.entries.findByContestsWithSquad(contestIds), (entry) => entry.contestId);
   const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
   const sportEvents = batchedByIds((ids) => deps.sportEvents.findByIds(ids), (event) => event.id);
-  const matches = batchedByKey((sportEventIds) => deps.matches.findBySportEvents(sportEventIds), (match) => match.sportEventId);
   const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
   const predictions = batchedByEntriesAndEvents(
     (entryIds, sportEventIds) => deps.predictions.findByEntriesAndEvents(entryIds, sportEventIds),
     (prediction) => ({ entryId: prediction.contestEntryId, sportEventId: prediction.sportEventId }),
   );
+  const slotPicks = batchedByEntriesAndSlots(
+    (entryIds, seasonSlotIds) => deps.predictions.findInSeasonSlots(entryIds, seasonSlotIds),
+    (prediction) => ({ entryId: prediction.contestEntryId, slotId: prediction.seasonSlotId }),
+  );
+  const missedPicks = batchedByKey((contestIds) => deps.predictions.findMissedInSettledSlots(contestIds), (pick) => pick.contestId);
   const participants = batchedByIds((ids) => deps.participants.findByIds(ids), (participant) => participant.id);
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
   return {
     ...deps,
-    contests: withReads(deps.contests, { findById: async (id) => (await contests.load([id])).at(0) ?? null }),
+    contests: withReads(deps.contests, { findWithDrawById: async (id) => (await contests.load([id])).at(0) ?? null }),
     configurations: withReads(deps.configurations, { findByContest: async (contestId) => (await configurations.load([contestId])).at(0) ?? null }),
-    slotStandings: withReads(deps.slotStandings, { findByContest: (contestId) => slotStandings.load(contestId) }),
+    slotStandings: withReads(deps.slotStandings, {
+      findByContest: (contestId) => slotStandings.load(contestId),
+      findSettledGameSlots: (contestIds) => loadEach(settledGameSlots, contestIds),
+      findSettledSurvivorWeeks: (entryIds) => loadEach(settledSurvivorWeeks, entryIds),
+      findSettledPicks: (slotIds) => loadEach(settledPicks, slotIds),
+      findSettledSeasonTeamPicks: (slotIds) => loadEach(settledSeasonTeamPicks, slotIds),
+    }),
     entries: withReads(deps.entries, {
       findByContestWithSquad: async (contestId, options) => {
         const contestEntries = await entries.load(contestId);
@@ -71,23 +108,20 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     }),
     picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds) => picks.load({ entryIds, sportEventIds }) }),
     sportEvents: withReads(deps.sportEvents, { findByIds: (ids) => sportEvents.load(ids) }),
-    matches: {
-      findBySportEvent: (sportEventId) => matches.load(sportEventId),
-      // One event's results for each board that scores its field, the boards' events read together.
-      findResultsBySportEvent: (sportEventId) => matches.load(sportEventId),
-      // By event, as the port's read orders them.
-      findBySportEvents: async (sportEventIds) => (await Promise.all([...new Set(sportEventIds)].sort().map((sportEventId) => matches.load(sportEventId)))).flat(),
-    },
     fieldGames: {
       // By event, as the port's read orders them.
-      findFieldRounds: async (sportEventIds) => (await Promise.all([...new Set(sportEventIds)].sort().map((sportEventId) => fieldRounds.load(sportEventId)))).flat(),
+      findFieldRounds: (sportEventIds) => loadEach(fieldRounds, [...sportEventIds].sort()),
     },
     predictions: {
       findByEntriesAndEvent: (entryIds, sportEventId) => predictions.load({ entryIds, sportEventIds: [sportEventId] }),
       findByEntriesAndEvents: (entryIds, sportEventIds) => predictions.load({ entryIds, sportEventIds }),
+      findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),
+      findMissedInSettledSlots: (contestIds) => loadEach(missedPicks, contestIds),
     },
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },
     eventField: deps.eventField.batchedForLeaderboards(),
+    eventGames: withReads(deps.eventGames, deps.eventGames.batchedForLeaderboards()),
+    gameResults: withReads(deps.gameResults, deps.gameResults.batchedForLeaderboards()),
   };
 }

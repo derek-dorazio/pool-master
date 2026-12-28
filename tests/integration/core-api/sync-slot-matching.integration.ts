@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
@@ -15,7 +15,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders, integrationOwners } from '../helpers';
+import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonCompetitionStatuses, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders, integrationOwners } from '../helpers';
 import { inParts } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -593,6 +593,34 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED } });
     expect(findings.map((finding) => [finding.sportEventId, finding.seasonSlotId, finding.severity, finding.providerId, finding.status, finding.seenCount])).toEqual([
       [sportEventId, slotId, ProviderSyncFindingSeverity.WARNING, null, ProviderSyncFindingStatus.OPEN, 2],
+    ]);
+  });
+
+  it('puts a week a root admin started by hand back to SCHEDULED, with its Season competition and phase, and still updates the week after it, in one sync (#4068)', async () => {
+    const { league, slotIdOf } = await weekLeague();
+    const week = (place: ProviderPlace, start: string, end: string, venue: string | null = null): SlateEvent => ({ ...slateEvent(`nfl-2027-week-${String(weekNumberOf(place))}`, null, [play(place, start, end)]), venue });
+    await runSync(buildSync({ events: [week(reg(1), '2027-10-07T00:15:00Z', '2027-10-12T00:15:00Z'), week(reg(2), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')] }), league.id);
+    const started = expectDefined(slotIdOf(reg(1)));
+    await setSlotStatusByHand(getPrisma(), [started], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
+    const { sportLeagueSeasonCompetitionId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: started }, select: { sportLeagueSeasonCompetitionId: true } });
+    await asJobUnit(() => integrationSeasonCompetitionStatuses().refreshCompetition(sportLeagueSeasonCompetitionId));
+    const statuses = async () => {
+      const row = await getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({
+        where: { id: sportLeagueSeasonCompetitionId }, select: { status: true, seasonPhase: { select: { status: true } }, slots: { select: { id: true, status: true } } },
+      });
+      return { slot: row.slots.find((slot) => slot.id === started)?.status, competition: row.status, phase: row.seasonPhase.status };
+    };
+    expect(await statuses()).toEqual({ slot: SeasonSlotStatus.IN_PROGRESS, competition: SeasonCompetitionStatus.IN_PROGRESS, phase: SeasonCompetitionStatus.IN_PROGRESS });
+
+    // The first week moves a day, so the import derives it and its slot goes back; the second week's
+    // event then takes its own row lock, after that derivation.
+    const moved = buildSync({ events: [week(reg(1), '2027-10-08T00:15:00Z', '2027-10-12T00:15:00Z'), week(reg(2), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z', 'New Stadium')] });
+    await runSync(moved, league.id);
+
+    expect(await statuses()).toEqual({ slot: SeasonSlotStatus.SCHEDULED, competition: SeasonCompetitionStatus.SCHEDULED, phase: SeasonCompetitionStatus.SCHEDULED });
+    await expect(getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { startDate: true, venue: true }, orderBy: { startDate: 'asc' } })).resolves.toEqual([
+      { startDate: new Date('2027-10-08T00:15:00Z'), venue: null },
+      { startDate: new Date('2027-10-14T00:15:00Z'), venue: 'New Stadium' },
     ]);
   });
 

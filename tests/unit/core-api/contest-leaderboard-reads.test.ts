@@ -226,13 +226,13 @@ describe('composite total scoring', () => {
 describe('the games a contest\'s scoring reads', () => {
   const eventOf = (sport: Sport) => ({ id: 'event-1', ...scoringEventRead(), sport, ...sportPlay(sport) });
   const teamGames = [legacyMatch({ id: 'match-1', sportEventId: 'event-1', roundNumber: 1, matchNumber: 1 })];
-  const readsOf = () => ({ matches: { findResultsBySportEvent: jest.fn().mockResolvedValue(teamGames) } });
+  const readsOf = () => ({ eventGames: { eventShapes: jest.fn().mockResolvedValue(teamGames) } });
 
-  it('are the event\'s, read once, for a contest scoring teams by the games they win', async () => {
+  it('are the event\'s matchups, read once and with no score, for a contest scoring teams by the games they win', async () => {
     const deps = readsOf();
 
     await expect(loadScoredMatches(deps, eventOf(Sport.BASKETBALL), { scoringDefinition: 'KNOCKOUT_ROUND_POINTS' })).resolves.toBe(teamGames);
-    expect(deps.matches.findResultsBySportEvent.mock.calls).toEqual([['event-1']]);
+    expect(deps.eventGames.eventShapes.mock.calls).toEqual([[['event-1']]]);
   });
 
   it.each([
@@ -243,7 +243,7 @@ describe('the games a contest\'s scoring reads', () => {
     const deps = readsOf();
 
     await expect(loadScoredMatches(deps, eventOf(sport), { scoringDefinition })).resolves.toEqual([]);
-    expect(deps.matches.findResultsBySportEvent).not.toHaveBeenCalled();
+    expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
   });
 });
 

@@ -3,7 +3,7 @@
  * it does not show yet starts. The boards themselves are computed on read and kept by
  * `LeaderboardCache` (#3114), keyed by the versions of what they are computed from.
  */
-import { ContestType, type Contest, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestType, type Contest } from '@poolmaster/shared/domain';
 
 /** Which leaderboard a board is: each contest has one, by how its entries pick. */
 export const LeaderboardKind = {
@@ -35,17 +35,12 @@ export function leaderboardKindOf(contest: Pick<Contest, 'contestType'>): Leader
 }
 
 /**
- * The first moment after `now` that one of the contest's events or games is due to start: when a
- * bracket, pick'em or survivor board may reveal picks it does not show yet, and must be computed
- * again. Null when nothing is still to start.
+ * The first of `starts` after `now`: when a pick'em or survivor board may reveal picks it does not
+ * show yet, and must be computed again. The board passes its events' and weeks' starts and locks,
+ * and the kickoffs of the games it read. Null when nothing is still to start.
  */
-export function nextKickoffAfter(
-  now: Date,
-  events: readonly Pick<SportEvent, 'startDate'>[],
-  games: readonly Pick<SportEventRoundMatchResults, 'scheduledDate'>[],
-): Date | null {
-  const starts = [...events.map((event) => event.startDate), ...games.flatMap((game) => (game.scheduledDate ? [game.scheduledDate] : []))];
-  return starts.reduce<Date | null>((soonest, start) => (start > now && (soonest === null || start < soonest) ? start : soonest), null);
+export function nextStartAfter(now: Date, starts: readonly (Date | null)[]): Date | null {
+  return starts.reduce<Date | null>((soonest, start) => (start !== null && start > now && (soonest === null || start < soonest) ? start : soonest), null);
 }
 
 /** The shown slot of the board a read naming no event gets (#2016): the latest event whose picks are revealed. */

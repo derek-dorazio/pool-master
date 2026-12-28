@@ -42,6 +42,7 @@ import {
   isPredictionContestType,
   type BudgetContestRules,
   type Contest,
+  type ContestWithDraw,
   type ContestEntry,
   type ContestConfiguration,
   type RosterContestType,
@@ -189,14 +190,14 @@ export interface RunDrawInput {
 }
 
 /** A contest the room serves: a roster contest, never squares or game picks (`findRosterContest`). */
-type RosterContest = Contest & { contestType: RosterContestType };
+type RosterContest = ContestWithDraw & { contestType: RosterContestType };
 
 /**
  * What a random draw deals from (`loadDraw`, #601): no names, tiers, prices or squads. The pick
  * window and whether the event still takes picks are the contest's on the entry slot's event.
  */
 interface DrawContext {
-  contest: Contest;
+  contest: ContestWithDraw;
   contestType: RosterContestType;
   pool: RosterPickPool;
   sportEvent: SportEvent;
@@ -578,7 +579,7 @@ export class SelectionService {
     return { picks, pickCounts };
   }
 
-  /** The entries' picks in the context's event (#713): a lineup is one event's picks. */
+  /** The entries' picks in the context's event (#713), from its contest's pick pool: a lineup is one event's picks. */
   private findEventPicks(
     context: Pick<SelectionContext, 'sportEvent' | 'pool'>,
     entryIds: readonly string[],
@@ -722,7 +723,7 @@ export class SelectionService {
 
   /** The contest a roster read is about: 404 when there is none, 409 for squares and game-pick contests. */
   private async findRosterContest(contestId: string): Promise<RosterContest> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
     if (isPredictionContestType(contest.contestType)) throw selectionErrors.contestTakesGamePicks(contestId);
@@ -730,7 +731,7 @@ export class SelectionService {
   }
 
   /** The one contest event `sportEventId` names, read alone (never the contest's every event); 409 when there is none. */
-  private async findContestEvent(contest: Contest, sportEventId: string | undefined): Promise<SportEvent> {
+  private async findContestEvent(contest: Pick<Contest, 'id'>, sportEventId: string | undefined): Promise<SportEvent> {
     const sportEvent = sportEventId === undefined ? undefined : (await this.deps.sportEvents.findByIds([sportEventId])).at(0);
     if (!sportEvent) throw selectionErrors.contestHasNoEvent(contest.id);
     return sportEvent;
