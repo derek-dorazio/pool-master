@@ -342,6 +342,7 @@ export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalenda
           weekNumber: null,
           startsAt: '2026-08-27T16:00:00.000Z',
           endsAt: '2026-08-30T23:00:00.000Z',
+          lastDay: null,
         }],
         unfinishedContests: [],
       },

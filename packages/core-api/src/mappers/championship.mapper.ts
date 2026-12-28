@@ -93,6 +93,7 @@ export function toChampionshipCalendarResponse(calendar: ChampionshipCalendarVie
         weekNumber: slot.weekNumber,
         startsAt: slot.startsAt?.toISOString() ?? null,
         endsAt: slot.endsAt?.toISOString() ?? null,
+        lastDay: slot.lastDay,
       })),
       unfinishedContests: year.unfinishedContests.map((contest) => ({ contestId: contest.id, name: contest.name })),
     })),

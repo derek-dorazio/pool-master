@@ -17,6 +17,7 @@ const slot = (overrides: Partial<UnfinishedYearSlot>): UnfinishedYearSlot => ({
   name: null,
   startsAt: null,
   endsAt: null,
+  lastDay: null,
   isTestData: false,
   label: null,
   ...overrides,
