@@ -1,4 +1,4 @@
-import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows } from '@poolmaster/shared/db';
+import type { LeagueMappingDefinitions, GameProviderIdRow, ParticipantProviderIdRow, ProviderDefinitionMappingRepository, SeasonProviderIdRow, SportEventProviderIdRow } from '@poolmaster/shared/db';
 import { ParticipantType, ProviderSyncFindingKind, SlotProviderMatchType, type ProviderRowRef, type ProviderSettings } from '@poolmaster/shared/domain';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
@@ -19,9 +19,6 @@ function definitions(overrides: Partial<LeagueMappingDefinitions> = {}): LeagueM
     sportLeagueId: LEAGUE_ID,
     sportLeagueName: 'The Tour',
     syncMappings: [mappingAt(KEYED)],
-    sportEventIds: ['event-a'],
-    participants: [{ id: 'player-a', participantType: ParticipantType.INDIVIDUAL, heldAtProviderIds: [LICENSED.id] }],
-    gameIds: ['game-a'],
     seasonIds: ['season-a'],
     slots: [{ id: 'slot-a', key: 'major-one' }, { id: 'slot-b', key: 'major-two' }],
     positions: [{ id: 'position-a', code: 'G' }],
@@ -32,58 +29,56 @@ function definitions(overrides: Partial<LeagueMappingDefinitions> = {}): LeagueM
   };
 }
 
-/** The mapping tables in memory: a row is missing until its value was written once. */
-function mappingsOver(league: () => LeagueMappingDefinitions | null) {
+/** Each owner's mapping rows in memory: a row is missing until its value was written once. */
+function setup({ league = () => definitions() }: { league?: () => LeagueMappingDefinitions | null } = {}) {
   const held = new Set<string>();
-  const writes: ProviderDefinitionMappingRows[] = [];
   const addOnce = (kind: string, values: readonly string[]) => {
     const missing = values.map((value) => `${kind}:${value}`).filter((key) => !held.has(key));
     for (const key of missing) held.add(key);
     return missing.length;
   };
-  const repository: ProviderDefinitionMappingRepository = {
-    findDefinitions: () => Promise.resolve(league()),
-    addMissing: (_sportLeagueId, targets, rows) => {
-      writes.push(rows);
-      const added: ProviderDefinitionMappingCounts = {
-        slots: addOnce('slot', rows.slots.map((row) => row.slotDefinitionId)),
-        positions: addOnce('position', rows.positions.map((row) => row.providerCode)),
-        conferences: addOnce('conference', rows.conferences.map((row) => row.providerCode)),
-        divisions: addOnce('division', rows.divisions.map((row) => row.providerCode)),
-        seedGroups: addOnce('seedGroup', rows.seedGroups.map((row) => row.seedGroupId)),
-        events: targets.reduce((sum, target) => sum + addOnce(`event@${target.providerRowId}`, rows.events.map((row) => row.sportEventId)), 0),
-        participants: targets.reduce((sum, target) => sum + addOnce(`participant@${target.providerRowId}`, rows.participants.filter((row) => !row.heldAtProviderIds.includes(target.providerRowId)).map((row) => row.participantId)), 0),
-        games: targets.reduce((sum, target) => sum + addOnce(`game@${target.sportLeagueProviderMappingId}`, rows.games.map((row) => row.gameId)), 0),
-        seasons: targets.reduce((sum, target) => sum + addOnce(`season@${target.sportLeagueProviderMappingId}`, rows.seasons.map((row) => row.sportLeagueSeasonId)), 0),
-      };
-      return Promise.resolve(added);
-    },
-  };
-  return { repository, writes };
-}
-
-function setup({ league = () => definitions() }: { league?: () => LeagueMappingDefinitions | null } = {}) {
-  const { repository, writes } = mappingsOver(league);
-  const addMissing = jest.spyOn(repository, 'addMissing');
+  const addMissing = jest.fn<ReturnType<ProviderDefinitionMappingRepository['addMissing']>, Parameters<ProviderDefinitionMappingRepository['addMissing']>>((_sportLeagueId, _mappingIds, rows) => Promise.resolve({
+    slots: addOnce('slot', rows.slots.map((row) => row.slotDefinitionId)),
+    positions: addOnce('position', rows.positions.map((row) => row.providerCode)),
+    conferences: addOnce('conference', rows.conferences.map((row) => row.providerCode)),
+    divisions: addOnce('division', rows.divisions.map((row) => row.providerCode)),
+    seedGroups: addOnce('seedGroup', rows.seedGroups.map((row) => row.seedGroupId)),
+  }));
+  const addEventIds = jest.fn((rows: readonly SportEventProviderIdRow[]) => Promise.resolve(addOnce('event', rows.map((row) => `${row.sportEventId}@${row.providerId}`))));
+  const addParticipantIds = jest.fn((_sportLeagueId: string, rows: readonly ParticipantProviderIdRow[]) => Promise.resolve(addOnce('participant', rows.map((row) => `${row.participantId}@${row.providerId}`))));
+  const addGameIds = jest.fn((_sportLeagueId: string, rows: readonly GameProviderIdRow[]) => Promise.resolve(addOnce('game', rows.map((row) => `${row.sportEventRoundMatchGameId}@${row.sportLeagueProviderMappingId}`))));
+  const addSeasonIds = jest.fn((_sportLeagueId: string, rows: readonly SeasonProviderIdRow[]) => Promise.resolve(addOnce('season', rows.map((row) => `${row.sportLeagueSeasonId}@${row.sportLeagueProviderMappingId}`))));
   const resolveValuesOfProviders = jest.fn((_providers: readonly ProviderRowRef[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }) => Promise.resolve(input.providerValues.length));
   const resolveCompetitionValuesOfProviders = jest.fn((_providers: readonly ProviderRowRef[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] }) => Promise.resolve(input.competitionValues.length));
   const logger = fakeLogger();
   const service = new ProviderIdentityMappingService({
-    mappings: repository,
+    mappings: { addMissing },
+    sportLeagues: { findMappingDefinitions: () => Promise.resolve(league()) },
+    seasons: { addMissingProviderIds: addSeasonIds },
+    sportEvents: { findIdsNamedByEventsProvider: () => Promise.resolve(['event-a']), addMissingProviderIds: addEventIds },
+    games: { findIdsOfSportLeague: () => Promise.resolve(['game-a']), addMissingProviderIds: addGameIds },
+    // One player the licensed provider fed, and one a document of the provider naming our keys made, which holds an id there.
+    participants: {
+      findWithoutIdAtProviders: (_sportLeagueId, providerIds) => Promise.resolve([
+        { participantId: 'player-a', participantType: ParticipantType.INDIVIDUAL, providerId: KEYED.id },
+        { participantId: 'player-b', participantType: ParticipantType.INDIVIDUAL, providerId: LICENSED.id },
+      ].filter((row) => providerIds.includes(row.providerId))),
+      addMissingProviderIds: addParticipantIds,
+    },
     findings: { resolveValuesOfProviders, resolveCompetitionValuesOfProviders },
     logger,
   });
-  return { service, writes, addMissing, resolveValuesOfProviders, resolveCompetitionValuesOfProviders, logger };
+  return { service, addMissing, addEventIds, addParticipantIds, addGameIds, addSeasonIds, resolveValuesOfProviders, resolveCompetitionValuesOfProviders, logger };
 }
 
 describe('ProviderIdentityMappingService (#3282)', () => {
   it('writes one row per definition of each of the five kinds, one per event, one per participant holding no id there yet, one per Game and one per Season, at the mapping the league syncs from, each valued with the definition\'s own key or code or the event\'s, participant\'s, Game\'s or Season\'s own id', async () => {
-    const { service, addMissing } = setup();
+    const { service, addMissing, addEventIds, addParticipantIds, addGameIds, addSeasonIds } = setup();
 
     const added = await service.apply(LEAGUE_ID);
 
     expect(added).toEqual({ slots: 2, positions: 1, conferences: 1, divisions: 1, seedGroups: 1, events: 1, participants: 1, games: 1, seasons: 1 });
-    expect(addMissing).toHaveBeenCalledWith(LEAGUE_ID, [{ sportLeagueProviderMappingId: MAPPING_ID, providerRowId: KEYED.id, providerCode: KEYED.code }], {
+    expect(addMissing).toHaveBeenCalledWith(LEAGUE_ID, [MAPPING_ID], {
       slots: [
         { slotDefinitionId: 'slot-a', place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'major-one' } },
         { slotDefinitionId: 'slot-b', place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'major-two' } },
@@ -92,21 +87,22 @@ describe('ProviderIdentityMappingService (#3282)', () => {
       conferences: [{ conferenceId: 'conference-a', providerCode: 'EAST' }],
       divisions: [{ conferenceId: 'conference-a', divisionId: 'division-a', providerCode: 'NORTH' }],
       seedGroups: [{ sportLeagueCompetitionId: 'competition-a', seedGroupId: 'group-a', providerValue: 'A' }],
-      events: [{ sportEventId: 'event-a', externalId: 'event-a' }],
-      participants: [{ participantId: 'player-a', participantType: ParticipantType.INDIVIDUAL, externalId: 'player-a', heldAtProviderIds: [LICENSED.id] }],
-      games: [{ gameId: 'game-a', externalId: 'game-a' }],
-      seasons: [{ sportLeagueSeasonId: 'season-a', providerSeasonId: 'season-a' }],
     });
+    expect(addEventIds.mock.calls).toEqual([[[{ sportEventId: 'event-a', providerId: KEYED.id, sportLeagueProviderMappingId: MAPPING_ID, externalId: 'event-a' }]]]);
+    expect(addParticipantIds.mock.calls).toEqual([[LEAGUE_ID, [{ participantId: 'player-a', participantType: ParticipantType.INDIVIDUAL, providerId: KEYED.id, externalId: 'player-a' }]]]);
+    expect(addGameIds.mock.calls).toEqual([[LEAGUE_ID, [{ sportEventRoundMatchGameId: 'game-a', sportLeagueProviderMappingId: MAPPING_ID, externalId: 'game-a' }]]]);
+    expect(addSeasonIds.mock.calls).toEqual([[LEAGUE_ID, [{ sportLeagueSeasonId: 'season-a', sportLeagueProviderMappingId: MAPPING_ID, providerSeasonId: 'season-a' }]]]);
   });
 
   it('writes the same rows at the one mapping a provider switch\'s re-map names, though no sync reads it yet, and answers zeros for a league no longer there', async () => {
     const target = { sportLeagueProviderMappingId: 'mapping-to', providerRowId: KEYED.id, providerCode: KEYED.code };
-    const { service, addMissing } = setup({ league: () => definitions({ syncMappings: [mappingAt(LICENSED)] }) });
+    const { service, addMissing, addSeasonIds } = setup({ league: () => definitions({ syncMappings: [mappingAt(LICENSED)] }) });
 
     const added = await service.applyAt(LEAGUE_ID, target);
 
     expect(added).toEqual({ slots: 2, positions: 1, conferences: 1, divisions: 1, seedGroups: 1, events: 1, participants: 1, games: 1, seasons: 1 });
-    expect(addMissing).toHaveBeenCalledWith(LEAGUE_ID, [target], expect.objectContaining({ seasons: [{ sportLeagueSeasonId: 'season-a', providerSeasonId: 'season-a' }] }));
+    expect(addMissing).toHaveBeenCalledWith(LEAGUE_ID, ['mapping-to'], expect.anything());
+    expect(addSeasonIds).toHaveBeenCalledWith(LEAGUE_ID, [{ sportLeagueSeasonId: 'season-a', sportLeagueProviderMappingId: 'mapping-to', providerSeasonId: 'season-a' }]);
     const gone = setup({ league: () => null });
     expect(await gone.service.applyAt(LEAGUE_ID, target)).toEqual({ slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 });
     expect(gone.addMissing).not.toHaveBeenCalled();
@@ -162,7 +158,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     const { service, addMissing, resolveValuesOfProviders } = setup({ league: () => definitions({ syncMappings: [mappingAt(LICENSED, 'mapping-events'), mappingAt(KEYED, 'mapping-scores')] }) });
 
     expect(await service.apply(LEAGUE_ID)).toEqual({ slots: 2, positions: 1, conferences: 1, divisions: 1, seedGroups: 1, events: 1, participants: 1, games: 1, seasons: 1 });
-    expect(addMissing.mock.calls.map(([, targets]) => targets)).toEqual([[{ sportLeagueProviderMappingId: 'mapping-scores', providerRowId: KEYED.id, providerCode: KEYED.code }]]);
+    expect(addMissing.mock.calls.map(([, mappingIds]) => mappingIds)).toEqual([['mapping-scores']]);
     expect(new Set(resolveValuesOfProviders.mock.calls.map(([providers]) => providers))).toEqual(new Set([[KEYED_ROW]]));
   });
 

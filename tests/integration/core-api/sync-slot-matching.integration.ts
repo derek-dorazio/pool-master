@@ -7,7 +7,7 @@ import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -15,7 +15,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonCompetitionStatuses, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders } from '../helpers';
+import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonCompetitionStatuses, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders, integrationOwners } from '../helpers';
 import { inParts } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -137,7 +137,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
   return new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),

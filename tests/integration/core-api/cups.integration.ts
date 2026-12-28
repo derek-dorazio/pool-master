@@ -5,7 +5,6 @@
 import { randomUUID } from 'node:crypto';
 import { ContestType, CupCoverage, CupName, ScoringDefinition, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotWindowStatus, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
 import {
   asWriteRouteCalls,
@@ -91,7 +90,7 @@ describe('PrismaCupRepository (#841)', () => {
   it('[leaves-others] keeps a finding about a cup as one row per cup (raiseIn counts only the cup raised again), read back naming the cup by its league, year and name, resolved by cup (PrismaProviderSyncFindingRepository.resolveOpenOfCup, the other cup\'s kept open), and refused for a cup of another sport league (#2036)', async () => {
     const prisma = getPrisma();
     const cups = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
-    const findings = asWriteRouteCalls(new PrismaProviderSyncFindingRepository(getAppPrisma()));
+    const findings = asWriteRouteCalls(integrationOwners().ingestion.providerSyncFindings);
     const { league, contest, cupKey } = await seedLeague();
     const { sportLeagueId } = await contest('Masters');
     const first = await asWriteRoute(async () => cups.ensure(await cupKey(sportLeagueId)));

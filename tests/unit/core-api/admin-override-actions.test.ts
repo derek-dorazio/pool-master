@@ -21,7 +21,6 @@ import {
   type AdminOverrideRecord,
   type AutomaticResettle,
   type StandingAdminOverride,
-  Sport,
   SportStat,
   SportEventParticipantStatus,
   SportEventStatus,
@@ -34,9 +33,10 @@ import {
 import type { ListedStandingAdminOverride, SlotStatusState, SubjectAdminOverride } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, AdminOverrideFeedReturn, storedFactAccesses, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
+import { AdminOverridePlaces } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-places';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound, type WeekPollRank } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
-import { factAt, namedAt, type OverrideFixture } from '../../support/standing-overrides';
+import { factAt, namedAt, NAMED_PLACE_OWNERS, STANDING_LEAGUE, type OverrideFixture } from '../../support/standing-overrides';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
@@ -182,6 +182,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       keepEachOverFeed: (keeps, keep) => { for (const each of keeps) calls.push(['keepOverFeed', each.overrideId, each.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(keeps.map(({ overrideId }) => overrideId)); },
       closeManyByAdmin: (closes) => { for (const { overrideId, close } of closes) calls.push(['closeByAdmin', overrideId, close.reason, close.closedValue]); return Promise.resolve(closes.map(({ overrideId }) => overrideId)); },
     },
+    places: new AdminOverridePlaces(NAMED_PLACE_OWNERS),
     scopeLocks: { lock: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); } },
     facts,
     offers: new AdminOverrideOffers({
@@ -263,11 +264,12 @@ describe('decideAdminEntry: a root admin\'s entry of a fact the feed also writes
 function listed(id: string, fact: AdminOverrideFact): ListedStandingAdminOverride {
   return {
     ...STANDING, id, ...factAt(fact), subjectId: `${id}-subject`,
-    named: namedAt(factAt(fact).where),
-    sportLeague: { id: 'league-1', name: 'NFL', sport: Sport.FOOTBALL, sportUrlSegment: 'football' },
     enteredBy: null, lastSyncRunId: null, openFindingId: null,
   };
 }
+
+/** The same override with its place named, as the list answers it. */
+const placed = (override: ListedStandingAdminOverride) => ({ ...override, named: namedAt(override.where), sportLeague: STANDING_LEAGUE });
 
 describe('AdminOverrideActions', () => {
   it('lists every row with a standing override in the order its first is read, the overrides of one row together, each with its fact\'s value now in stored form, reading each fact\'s values once for all its overrides (#3284 slices 7+8)', async () => {
@@ -279,9 +281,9 @@ describe('AdminOverrideActions', () => {
     const standing = await actions.listStanding();
 
     expect(standing).toEqual([
-      { subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'override-a-subject' }, overrides: [{ override: rows[0], value: stored(7) }, { override: sideFinal, value: null }] },
-      { subject: { subject: AdminOverrideSubject.GAME, subjectId: 'override-b-subject' }, overrides: [{ override: rows[1], value: KICKOFF.toStored(kickoff) }] },
-      { subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'override-c-subject' }, overrides: [{ override: rows[2], value: stored(7) }] },
+      { subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'override-a-subject' }, overrides: [{ override: placed(rows[0]), value: stored(7) }, { override: placed(sideFinal), value: null }] },
+      { subject: { subject: AdminOverrideSubject.GAME, subjectId: 'override-b-subject' }, overrides: [{ override: placed(rows[1]), value: KICKOFF.toStored(kickoff) }] },
+      { subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'override-c-subject' }, overrides: [{ override: placed(rows[2]), value: stored(7) }] },
     ]);
     expect(calls).toEqual(expect.arrayContaining([['periods.readValues', ['override-a', 'override-c']], ['kickoff.readValues', ['override-b']], ['final.readValues', ['override-d']]]));
     expect(calls).toHaveLength(3);

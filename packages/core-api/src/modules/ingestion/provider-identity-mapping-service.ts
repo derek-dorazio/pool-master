@@ -14,7 +14,18 @@
  * by running it again, from the unmapped-value finding it raised.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionMappingTarget } from '@poolmaster/shared/db';
+import type {
+  LeagueMappingDefinitions,
+  ProviderDefinitionMappingCounts,
+  ProviderDefinitionMappingRepository,
+  ProviderDefinitionMappingRows,
+  ProviderDefinitionMappingTarget,
+  SportEventRepository,
+  SportEventRoundMatchGameRepository,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueRepository,
+  SportLeagueSeasonRepository,
+} from '@poolmaster/shared/db';
 import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 
@@ -36,10 +47,19 @@ class ProviderIdentityMappingError extends Error {
   }
 }
 
-const NONE_ADDED: ProviderDefinitionMappingCounts = { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 };
+/** How many rows of each kind the action added: the definitions', and the ids of the league's events, participants, Games and Seasons. */
+export type ProviderIdentityMappingCounts = ProviderDefinitionMappingCounts & { readonly events: number; readonly participants: number; readonly games: number; readonly seasons: number };
+
+const NONE_ADDED: ProviderIdentityMappingCounts = { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 };
 
 export interface ProviderIdentityMappingServiceDeps {
   mappings: ProviderDefinitionMappingRepository;
+  /** The league's definitions, and the rows of ours a provider reads by an id, each read and written by its own owner in the caller's unit of work. */
+  sportLeagues: Pick<SportLeagueRepository, 'findMappingDefinitions'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'addMissingProviderIds'>;
+  sportEvents: Pick<SportEventRepository, 'findIdsNamedByEventsProvider' | 'addMissingProviderIds'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findIdsOfSportLeague' | 'addMissingProviderIds'>;
+  participants: Pick<SportLeagueParticipantProviderMappingRepository, 'findWithoutIdAtProviders' | 'addMissingProviderIds'>;
   findings: Pick<ProviderSyncFindingService, 'resolveValuesOfProviders' | 'resolveCompetitionValuesOfProviders'>;
   logger?: FastifyBaseLogger;
 }
@@ -58,8 +78,8 @@ export class ProviderIdentityMappingService {
    * provider; 422 PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider
    * naming our keys: their values are their own. A refusal writes nothing.
    */
-  async apply(sportLeagueId: string): Promise<ProviderDefinitionMappingCounts> {
-    const league = await this.deps.mappings.findDefinitions(sportLeagueId);
+  async apply(sportLeagueId: string): Promise<ProviderIdentityMappingCounts> {
+    const league = await this.deps.sportLeagues.findMappingDefinitions(sportLeagueId);
     if (league === null) throw new ProviderIdentityMappingError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND');
     if (league.syncMappings.length === 0) {
       throw new ProviderIdentityMappingError(`${league.sportLeagueName} syncs from no provider, so there is nothing to map its definitions to.`, 'SPORT_LEAGUE_NOT_SYNCED');
@@ -82,21 +102,42 @@ export class ProviderIdentityMappingService {
    * switch finds every id in place. The caller has judged the provider; a league no longer there
    * answers zeros.
    */
-  async applyAt(sportLeagueId: string, target: ProviderDefinitionMappingTarget): Promise<ProviderDefinitionMappingCounts> {
-    const league = await this.deps.mappings.findDefinitions(sportLeagueId);
+  async applyAt(sportLeagueId: string, target: ProviderDefinitionMappingTarget): Promise<ProviderIdentityMappingCounts> {
+    const league = await this.deps.sportLeagues.findMappingDefinitions(sportLeagueId);
     if (league === null) return NONE_ADDED;
     return this.write(league, [target]);
   }
 
-  private async write(league: LeagueMappingDefinitions, targets: readonly ProviderDefinitionMappingTarget[]): Promise<ProviderDefinitionMappingCounts> {
+  private async write(league: LeagueMappingDefinitions, targets: readonly ProviderDefinitionMappingTarget[]): Promise<ProviderIdentityMappingCounts> {
     const { sportLeagueId } = league;
-    const added = await this.deps.mappings.addMissing(sportLeagueId, targets, identityRowsOf(league));
+    const definitions = await this.deps.mappings.addMissing(sportLeagueId, targets.map((target) => target.sportLeagueProviderMappingId), definitionRowsOf(league));
+    const added = { ...definitions, ...(await this.addOwnIds(league, targets)) };
     const resolved = await this.resolveMappedValues([...new Map(targets.map((target) => [target.providerRowId, providerRowOf(target)])).values()], league);
     this.deps.logger?.info(
       { action: 'ingestion.identityMappings.applied', sportLeagueId, sportLeagueProviderMappingIds: targets.map((target) => target.sportLeagueProviderMappingId), added, findingsResolved: resolved },
       'Wrote a league\'s identity mapping rows',
     );
     return added;
+  }
+
+  /**
+   * Gives each of the league's events, participants, Games and Seasons its own id as the id the
+   * provider reads it by, where it holds none there yet, each through its own owner. An event and a
+   * participant hold one id per provider, a Game and a Season one per mapping.
+   */
+  private async addOwnIds({ sportLeagueId, seasonIds }: LeagueMappingDefinitions, targets: readonly ProviderDefinitionMappingTarget[]): Promise<Pick<ProviderIdentityMappingCounts, 'events' | 'participants' | 'games' | 'seasons'>> {
+    const eventIds = await this.deps.sportEvents.findIdsNamedByEventsProvider(sportLeagueId);
+    // A participant a provider made from its own document keeps the id it holds there.
+    const participants = await this.deps.participants.findWithoutIdAtProviders(sportLeagueId, targets.map((target) => target.providerRowId));
+    const gameIds = await this.deps.games.findIdsOfSportLeague(sportLeagueId);
+    const events = await this.deps.sportEvents.addMissingProviderIds(targets.flatMap(({ sportLeagueProviderMappingId, providerRowId }) =>
+      eventIds.map((sportEventId) => ({ sportEventId, providerId: providerRowId, sportLeagueProviderMappingId, externalId: sportEventId }))));
+    const participantsAdded = await this.deps.participants.addMissingProviderIds(sportLeagueId, participants.map((row) => ({ ...row, externalId: row.participantId })));
+    const games = await this.deps.games.addMissingProviderIds(sportLeagueId, targets.flatMap(({ sportLeagueProviderMappingId }) =>
+      gameIds.map((gameId) => ({ sportEventRoundMatchGameId: gameId, sportLeagueProviderMappingId, externalId: gameId }))));
+    const seasons = await this.deps.seasons.addMissingProviderIds(sportLeagueId, targets.flatMap(({ sportLeagueProviderMappingId }) =>
+      seasonIds.map((sportLeagueSeasonId) => ({ sportLeagueSeasonId, sportLeagueProviderMappingId, providerSeasonId: sportLeagueSeasonId }))));
+    return { events, participants: participantsAdded, games, seasons };
   }
 
   /**
@@ -126,17 +167,13 @@ export class ProviderIdentityMappingService {
   }
 }
 
-/** The rows that name each of a league's definitions, Seasons, events, participants and Games by its own key, code or id. */
-function identityRowsOf(league: LeagueMappingDefinitions): ProviderDefinitionMappingRows {
+/** The rows that name each of a league's definitions by its own key or code. */
+function definitionRowsOf(league: LeagueMappingDefinitions): ProviderDefinitionMappingRows {
   return {
     slots: league.slots.map((slot) => ({ slotDefinitionId: slot.id, place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: slot.key } })),
     positions: league.positions.map((position) => ({ positionId: position.id, providerCode: position.code })),
     conferences: league.conferences.map((conference) => ({ conferenceId: conference.id, providerCode: conference.code })),
     divisions: league.divisions.map((division) => ({ conferenceId: division.conferenceId, divisionId: division.id, providerCode: division.code })),
     seedGroups: league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, seedGroupId: group.id, providerValue: group.code })),
-    events: league.sportEventIds.map((sportEventId) => ({ sportEventId, externalId: sportEventId })),
-    participants: league.participants.map(({ id, participantType, heldAtProviderIds }) => ({ participantId: id, participantType, externalId: id, heldAtProviderIds })),
-    games: league.gameIds.map((gameId) => ({ gameId, externalId: gameId })),
-    seasons: league.seasonIds.map((sportLeagueSeasonId) => ({ sportLeagueSeasonId, providerSeasonId: sportLeagueSeasonId })),
   };
 }

@@ -8,8 +8,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
+import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { dayOnlyGamesDueForScoresInBand } from '../../../packages/core-api/src/adapters/prisma-game-in-play';
 import { expectDefined } from '../../support/expect-defined';
@@ -17,7 +16,7 @@ import { createGames, createMatches, moveMatchStatus } from '../../../packages/c
 import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { PrismaProviderSyncFindingRepository, resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
+import { resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
@@ -30,7 +29,7 @@ import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/in
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService, integrationOwners } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectSameStatementCount } from '../query-scaling';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
@@ -57,7 +56,7 @@ import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots'
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
@@ -710,7 +709,7 @@ describe("each subject's latest job", () => {
       ],
     });
 
-    const latest = await new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())).findLatestRunAt({
+    const latest = await integrationOwners().jobQueue.backgroundJobs.findLatestRunAt({
       type: BackgroundJobType.SYNC_EVENT_SCORES, by: 'sportEventId', ids: [first, second, none], dueBy: at(0),
     });
 
@@ -790,7 +789,7 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
 
 describe('one sync tick', () => {
   function tick(cadence?: NotifiedProviderCadence) {
-    const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const jobs = integrationOwners().jobQueue.backgroundJobs;
     return runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -812,7 +811,7 @@ describe('one sync tick', () => {
       const live = await linkedEventStarting(league, at(-HOUR));
       await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
       // Its last live-score sync ran six minutes ago: past the admin's five, inside the webhook pace's ten.
-      const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+      const jobs = integrationOwners().jobQueue.backgroundJobs;
       const queue = new BackgroundJobQueue({ now: () => at(-6 * MINUTE), jobs, currentStart: testCurrentJobStart });
       // A run already finished, so it holds no dedupe key.
       const ran = await asJobUnit(() => queue.enqueueRequestReturning(asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.id }, { runAt: at(-6 * MINUTE), dedupeKey: null }))));
@@ -1049,7 +1048,7 @@ describe('the Games that may be overdue (#2013)', () => {
     const findings = new ProviderSyncFindingService({
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
+      repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),
       queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
@@ -1057,7 +1056,7 @@ describe('the Games that may be overdue (#2013)', () => {
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
     });
-    const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+    const jobs = integrationOwners().jobQueue.backgroundJobs;
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -1075,7 +1074,7 @@ describe('the Games that may be overdue (#2013)', () => {
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
-      documents: new PrismaProviderDocumentRepository(getAppPrisma()),
+      documents: integrationOwners().ingestion.providerDocuments,
       failedJobs: jobs,
       findings,
       now: () => now,
@@ -1689,7 +1688,7 @@ describe('resolveEventRoundNotScoredIn', () => {
     const league = await syncedLeague();
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
     const [scored, other] = [await endedTournament(league, HOUR), await endedTournament(league, HOUR)];
-    await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([scored, other].map((event) => ({
+    await integrationOwners().ingestion.providerSyncFindings.raise([scored, other].map((event) => ({
       kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.sportLeagueId,
       sportEventId: event.id, seasonSlotId: event.seasonSlotId, providerId: provider.id, providerValue: null, providerValueName: null,
     })), at(-HOUR));

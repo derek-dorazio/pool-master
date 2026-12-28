@@ -4,7 +4,6 @@ import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { ProviderCode, ProviderSyncRunStatus, Sport, StartPrecision, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
-  PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
 import {
@@ -19,6 +18,7 @@ import {
   integrationAdapters,
   eachCallAsWriteRoute,
   asWriteRoute,
+  integrationOwners,
 } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
@@ -42,7 +42,7 @@ beforeEach(() => cleanupTestData());
 
 describe('ProviderSyncRunRepository run names', () => {
   it('names each run\'s Provider row, and reads its event id from the sport event it is linked to', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['create', 'move', 'failInterrupted']);
+    const repo = eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncRuns, ['create', 'move', 'failInterrupted']);
     const externalId = `feed-event-${randomUUID().slice(0, 8)}`;
     const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
       ...(await freshEventEdition(getPrisma())),
@@ -70,7 +70,7 @@ describe('ProviderSyncRunRepository run names', () => {
 
 describe('ProviderSyncRunRepository.failInterrupted', () => {
   it('[leaves-others] fails the named runs still submitted or in progress as interrupted, and leaves a finished one and an unnamed one as they were', async () => {
-    const repo = eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['create', 'move', 'failInterrupted']);
+    const repo = eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncRuns, ['create', 'move', 'failInterrupted']);
     const run = async (status: ProviderSyncRunStatus) => (await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, sportLeagueId: await fixtureTourId(getPrisma(), Sport.GOLF), providerCode: ProviderCode.BALLDONTLIE,
       status, startedAt: null, completedAt: null, ...syncRunOutcome(),
@@ -95,7 +95,7 @@ describe('ProviderSyncRunRepository.failInterrupted', () => {
 });
 
 describe('ProviderSyncRunRepository details (#1174)', () => {
-  const repo = () => eachCallAsWriteRoute(new PrismaProviderSyncRunRepository(getAppPrisma()), ['create', 'move', 'failInterrupted']);
+  const repo = () => eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncRuns, ['create', 'move', 'failInterrupted']);
   const submitted = () => repo().create({
     ...SCHEDULED_SCORES_RUN,
     providerCode: ProviderCode.BALLDONTLIE,
