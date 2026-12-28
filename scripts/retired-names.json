@@ -634,7 +634,9 @@
     "findGameTargets": "epic #3975: #3999: SportEventRoundMatchGameRepository.findNamedAtProviderLeague",
     "ProviderDocumentSeasonTarget": "epic #3975: #3999: SeasonNamedAtProvider",
     "ProviderDocumentEventTarget": "epic #3975: #3999: SportEventOfLeague",
-    "ProviderDocumentGameTarget": "epic #3975: #3999: GameNamedAtProvider"
+    "ProviderDocumentGameTarget": "epic #3975: #3999: GameNamedAtProvider",
+    "getEffectiveTiersAndValuations": "epic #3988: #3988: SportEventTierService.roomPickSet (a contest's pick room) or previewPickSet (a setup's preview)",
+    "getEffectiveTiersForSportEvent": "epic #3988: #3988: SportEventTierService.getEffectiveTiersForSportEvents; the tier writes answer nothing"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1268,5 +1270,7 @@
   "findGameTargets": 0,
   "ProviderDocumentSeasonTarget": 0,
   "ProviderDocumentEventTarget": 0,
-  "ProviderDocumentGameTarget": 0
+  "ProviderDocumentGameTarget": 0,
+  "getEffectiveTiersAndValuations": 0,
+  "getEffectiveTiersForSportEvent": 0
 }

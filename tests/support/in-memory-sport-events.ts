@@ -1263,6 +1263,11 @@ export class InMemorySportEvents {
       .sort((left, right) => left.tierNumber - right.tierNumber));
     return {
       findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : []])),
+      // A tier slot without how it was tiered or locks (#3988), as the adapter's narrower select answers it.
+      findPickSetSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, (this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : [])
+        .map(({ tierLayout: _tierLayout, seasonSlotStatus: _seasonSlotStatus, locksAt: _locksAt, ...slot }) => slot)])),
+      findSlotId: async (sportEventId, seasonSlotId) => (this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [])
+        .find((slot) => slot.seasonSlotId === seasonSlotId)?.id ?? null,
       findBySlot: async (slotId) => findBySlots([slotId]),
       findByKeys: async (slotId, _setKind, tierKeys) => (await findBySlots([slotId])).filter((tier) => tierKeys.includes(tier.tierKey)),
       findBySlots,
