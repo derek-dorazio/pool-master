@@ -537,7 +537,6 @@ export type SportEventRoundMatchGameSync = SportEventRoundMatchGameSyncBase & (S
  */
 export type GameIdScope = { sportEventId: string } | { providerLeagueCode: string };
 
-/** Repository port for the Games of an event's matches (#2007) and their provider ids. */
 /** A Game a provider league names by an id (#3288), with its event and league. */
 export interface GameNamedAtProvider {
   sportLeagueId: string;
@@ -553,6 +552,7 @@ export interface GameProviderIdRow {
   externalId: string;
 }
 
+/** Repository port for the Games of an event's matches (#2007) and their provider ids. */
 export interface SportEventRoundMatchGameRepository {
   /**
    * The Games the provider league names by these ids, of leagues whose sync of `kind` reads a

@@ -1015,33 +1015,31 @@ export interface FedParticipantMapping {
  */
 export type ProviderMappingScope = { sportEventId: string } | { sportLeagueId: string };
 
-/** A participant and the providers (Provider row ids) it holds an id at already (#3288). */
-export interface ParticipantHeldProviders {
-  id: string;
-  participantType: ParticipantType;
-  heldAtProviderIds: readonly string[];
-}
-
-/** A participant's id at a provider, to add where the participant has none there (#3288). */
-export interface ParticipantProviderIdRow {
+/** A participant and a provider (Provider row id) it holds no id at (#3288). */
+export interface ParticipantWithoutProviderId {
   participantId: string;
   participantType: ParticipantType;
   providerId: string;
+}
+
+/** A participant's id at a provider, to add where the participant has none there (#3288). */
+export interface ParticipantProviderIdRow extends ParticipantWithoutProviderId {
   externalId: string;
 }
 
 export interface SportLeagueParticipantProviderMappingRepository {
   /**
-   * Every participant of the league with the providers it holds an id at already, by participant
-   * id: one a provider made from its own document keeps that id there.
+   * The league's participants holding no id at one of these providers, one row for each provider
+   * missing, by participant id: one a provider made from its own document holds that id there and
+   * is not answered for it. One read however many providers.
    * Called by: `ProviderIdentityMappingService`.
-   * Don't use for: the ids themselves (`findByProviderAndSportLeague`, `findByParticipant`).
+   * Don't use for: the ids held (`findByProviderAndSportLeague`, `findByParticipant`).
    */
-  findProvidersHeldInSportLeague(sportLeagueId: string): Promise<ParticipantHeldProviders[]>;
+  findWithoutIdAtProviders(sportLeagueId: string, providerIds: readonly string[]): Promise<ParticipantWithoutProviderId[]>;
   /**
    * Adds each of these ids in the league where the provider's id is not mapped yet, in one write,
-   * and answers how many it added. The caller leaves out a participant already holding an id at the
-   * provider (`findProvidersHeldInSportLeague`).
+   * and answers how many it added. The caller names only participants holding no id at the
+   * provider (`findWithoutIdAtProviders`).
    * Called by: `ProviderIdentityMappingService`.
    * Don't use for: a root admin's or a sync's mapping of one participant (`bind`).
    */

@@ -95,7 +95,7 @@ export type {
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
   SportLeagueParticipantProviderMappingRepository,
-  ParticipantHeldProviders,
+  ParticipantWithoutProviderId,
   ParticipantProviderIdRow,
   ProviderMappingScope,
   ParticipantFeedId,
@@ -345,6 +345,8 @@ export type {
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
   EventFieldKey,
+  LeagueMappingDefinitions,
+  LeagueSyncMapping,
 } from './sport-catalog-ports';
 export type {
   CustomerLeagueCommissioner,
@@ -440,10 +442,8 @@ export type {
   StoredProviderDocument,
 } from './provider-document-ports';
 export type {
-  LeagueMappingDefinitions,
   ProviderDefinitionMappingCounts,
   ProviderDefinitionMappingRepository,
   ProviderDefinitionMappingRows,
   ProviderDefinitionMappingTarget,
-  LeagueSyncMapping,
 } from './provider-definition-mapping-ports';

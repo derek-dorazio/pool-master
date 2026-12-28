@@ -575,7 +575,7 @@ export function fakeParticipantProviderMappingRepo(
     findProvider: jest.fn().mockResolvedValue({ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }),
     bind: echoCreate('participant-provider-mapping'),
     findFedMappings: many(),
-    findProvidersHeldInSportLeague: many(),
+    findWithoutIdAtProviders: many(),
     addMissingProviderIds: jest.fn().mockResolvedValue(0),
     ...overrides,
   };

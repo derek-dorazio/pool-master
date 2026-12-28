@@ -6,10 +6,10 @@ export interface ProviderLeagueSettingsWithProvider {
   league: ProviderLeagueSettings;
 }
 
-/** The Provider and ProviderLeague tables (#1997). */
 /** A league to add to a provider, with the row id of the sport it plays, which the sport catalog answers. */
 export type ProviderLeagueRowCreate = Omit<ProviderLeagueSettingsCreate, 'sport'> & { sportId: string };
 
+/** The Provider and ProviderLeague tables (#1997). */
 export interface ProviderSettingsRepository {
   /**
    * Every provider with its leagues, by code, in one query.

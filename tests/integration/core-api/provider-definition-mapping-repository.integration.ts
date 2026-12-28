@@ -102,11 +102,10 @@ async function addOwnIds(made: Definitions) {
   const { sportLeagueProviderMappingId, providerRowId, league } = made;
   const eventIds = await sportEvents.findIdsNamedByEventsProvider(league.id);
   const gameIds = await sportEventRoundMatchGames.findIdsOfSportLeague(league.id);
-  const participants = await participantProviderMappings.findProvidersHeldInSportLeague(league.id);
+  const participants = await participantProviderMappings.findWithoutIdAtProviders(league.id, [providerRowId]);
   return asWriteRoute(async () => ({
     events: await sportEvents.addMissingProviderIds(eventIds.map((sportEventId) => ({ sportEventId, providerId: providerRowId, sportLeagueProviderMappingId, externalId: sportEventId }))),
-    participants: await participantProviderMappings.addMissingProviderIds(league.id, participants.filter((row) => !row.heldAtProviderIds.includes(providerRowId))
-      .map(({ id, participantType }) => ({ participantId: id, participantType, providerId: providerRowId, externalId: id }))),
+    participants: await participantProviderMappings.addMissingProviderIds(league.id, participants.map((row) => ({ ...row, externalId: row.participantId }))),
     games: await sportEventRoundMatchGames.addMissingProviderIds(league.id, gameIds.map((gameId) => ({ sportEventRoundMatchGameId: gameId, sportLeagueProviderMappingId, externalId: gameId }))),
     seasons: await sportLeagueSeasons.addMissingProviderIds(league.id, [{ sportLeagueSeasonId: made.sportLeagueSeasonId, sportLeagueProviderMappingId, providerSeasonId: made.sportLeagueSeasonId }]),
   }));
@@ -177,15 +176,24 @@ describe('the ids of a league\'s events, participants, Games and Seasons at a pr
     expect(await sportEvents.findIdsOfSportLeague(randomUUID())).toEqual([]);
   });
 
-  it('PrismaSportLeagueParticipantProviderMappingRepository.findProvidersHeldInSportLeague answers each participant of the league with the providers it holds an id at, and none for one that holds none', async () => {
+  it('PrismaSportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders answers a row for each provider asked about that a participant of the league holds no id at, leaving out one holding an id at them all, and another league\'s', async () => {
     const [made] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
     const unmapped = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: made.league.id, name: 'Unmapped Player', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
 
-    expect(await integrationAdapters().participantProviderMappings.findProvidersHeldInSportLeague(made.league.id)).toEqual([
-      { id: made.fedPlayer.id, participantType: ParticipantType.INDIVIDUAL, heldAtProviderIds: [made.balldontlieRowId] },
-      { id: made.documentPlayer.id, participantType: ParticipantType.INDIVIDUAL, heldAtProviderIds: [made.providerRowId] },
-      { id: unmapped.id, participantType: ParticipantType.INDIVIDUAL, heldAtProviderIds: [] },
-    ].sort((left, right) => left.id.localeCompare(right.id)));
+    const { participantProviderMappings } = integrationAdapters();
+    const missing = (participantId: string, providerId: string) => ({ participantId, participantType: ParticipantType.INDIVIDUAL, providerId });
+    const inOrder = (rows: ReturnType<typeof missing>[]) => [...rows].sort((left, right) => left.participantId.localeCompare(right.participantId));
+
+    expect(await participantProviderMappings.findWithoutIdAtProviders(made.league.id, [made.providerRowId]))
+      .toEqual(inOrder([missing(made.fedPlayer.id, made.providerRowId), missing(unmapped.id, made.providerRowId)]));
+    // Two providers, one of them named twice: each participant's own missing ones, once each.
+    expect(await participantProviderMappings.findWithoutIdAtProviders(made.league.id, [made.providerRowId, made.balldontlieRowId, made.providerRowId])).toEqual(inOrder([
+      missing(made.fedPlayer.id, made.providerRowId),
+      missing(made.documentPlayer.id, made.balldontlieRowId),
+      missing(unmapped.id, made.providerRowId),
+      missing(unmapped.id, made.balldontlieRowId),
+    ]));
+    expect(await participantProviderMappings.findWithoutIdAtProviders(made.league.id, [])).toEqual([]);
   });
 
   it('PrismaSportLeagueRepository.findMappingIdsSyncing answers the mappings to the provider league that a league\'s sync of the kind reads, and none for one only mapped to it or a provider league no league syncs from', async () => {

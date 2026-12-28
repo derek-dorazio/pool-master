@@ -2,7 +2,7 @@ import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  LeaguePhase, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
+  LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -10,6 +10,7 @@ import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { expectDefined } from '../../support/expect-defined';
+import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements } from '../statement-log';
 import { syncLeagueTo } from '../../support/league-sync';
 import { eventsDocumentWire, fieldDocumentWire, scoresDocumentWire } from '../../support/provider-documents';
@@ -45,6 +46,8 @@ afterEach(async () => {
   await prisma.sportEventRoundMatch.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEventRound.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+  await prisma.sportLeagueParticipant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await deleteTestSportLeagues(prisma, leagueIds);
   const madeProviderLeagueIds = providerLeagueIds.splice(0);
   await prisma.providerDocument.deleteMany({ where: { providerLeagueId: { in: madeProviderLeagueIds } } });
@@ -103,6 +106,21 @@ async function event(league: { sportLeagueId: string; sportLeagueSeasonId: strin
     status: SportEventStatus.DRAFT,
     autoLifecycleEnabled: true,
   });
+}
+
+/** `count` events under way in the league's Season, each with one Game, which holds its own id at the provider league: named there by an id of their own, or read by their Season's. */
+async function eventsWithGames(league: { sportLeagueId: string; sportLeagueSeasonId: string }, count: number, named: 'BY_OWN_ID' | 'BY_SEASON'): Promise<string[]> {
+  const prisma = getPrisma();
+  const gameIds: string[] = [];
+  for (let index = 1; index <= count; index += 1) {
+    const made = await event(league, `Week ${String(index)}`, named === 'BY_OWN_ID' ? `week-${String(index)}-${randomUUID().slice(0, 8)}` : undefined);
+    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), made, [{ roundNumber: 1, scheduledDate: made.startDate }]));
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: made.id }, select: { id: true, sportEventSlotId: true } });
+    const match = await createMatchRow(prisma, { sportEventId: made.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
+    gameIds.push((await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } })).id);
+    await prisma.sportEvent.update({ where: { id: made.id }, data: { status: SportEventStatus.IN_PROGRESS } });
+  }
+  return gameIds;
 }
 
 function documentsOf(providerLeagueId: string) {
@@ -306,6 +324,25 @@ describe('loadProviderDocument (#3282)', () => {
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
+  it('queues the syncs of a Season\'s game scores in the same statements for 2 events and Games as for 20', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const providerLeague = await addedProviderLeague(admin.headers);
+        const gameIds = await eventsWithGames(await mappedLeague(providerLeague), rows, 'BY_SEASON');
+        const games = gameIds.map((providerGameId) => ({ providerGameId, homeTeamExternalId: 'home', awayTeamExternalId: 'away', state: 'FINAL' as const, homeScore: 21, awayScore: 17 }));
+        return scoresDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: SEASON_ID, scores: { category: 'GAME', games } });
+      },
+      call: async (document) => {
+        const res = await load(document, admin.headers);
+        expect(res.statusCode).toBe(202);
+        return res.json<ProviderDocumentLoadResponse>();
+      },
+      rowsShown: (loaded) => loaded.syncsQueued,
+    });
+  });
+
   it('refuses a body over 5 MB with 413 before reading it, storing nothing', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
@@ -411,6 +448,28 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
       [second.id, ProviderSyncFindingStatus.RESOLVED],
       [groupless.id, ProviderSyncFindingStatus.OPEN],
     ]));
+  });
+
+  it('writes the ids of 20 events, Games and participants in the same statements as of 2', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const league = await mappedLeague(await addedProviderLeague(admin.headers));
+        await eventsWithGames(league, rows, 'BY_OWN_ID');
+        // A Game made at this league holds its id from the start: without it, as one made before the league read this provider.
+        await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportLeagueId: league.sportLeagueId } });
+        await prisma.sportLeagueParticipant.createMany({ data: Array.from({ length: rows }, (_, index) => ({ sportLeagueId: league.sportLeagueId, name: `Player ${String(index)}`, participantType: ParticipantType.INDIVIDUAL })) });
+        return { league, rows };
+      },
+      call: async ({ league, rows }) => {
+        const { added } = (await write(league.sportLeagueId, admin.accessToken)).json<ProviderIdentityMappingsResponse>();
+        expect(added).toMatchObject({ participants: rows, games: rows });
+        return added;
+      },
+      rowsShown: (added) => added.participants,
+    });
   });
 
   it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (422), an unknown league (404) and a member (403), writing no row', async () => {

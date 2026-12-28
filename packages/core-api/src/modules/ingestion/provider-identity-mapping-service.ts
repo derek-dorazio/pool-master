@@ -59,7 +59,7 @@ export interface ProviderIdentityMappingServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'addMissingProviderIds'>;
   sportEvents: Pick<SportEventRepository, 'findIdsNamedByEventsProvider' | 'addMissingProviderIds'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findIdsOfSportLeague' | 'addMissingProviderIds'>;
-  participants: Pick<SportLeagueParticipantProviderMappingRepository, 'findProvidersHeldInSportLeague' | 'addMissingProviderIds'>;
+  participants: Pick<SportLeagueParticipantProviderMappingRepository, 'findWithoutIdAtProviders' | 'addMissingProviderIds'>;
   findings: Pick<ProviderSyncFindingService, 'resolveValuesOfProviders' | 'resolveCompetitionValuesOfProviders'>;
   logger?: FastifyBaseLogger;
 }
@@ -127,14 +127,12 @@ export class ProviderIdentityMappingService {
    */
   private async addOwnIds({ sportLeagueId, seasonIds }: LeagueMappingDefinitions, targets: readonly ProviderDefinitionMappingTarget[]): Promise<Pick<ProviderIdentityMappingCounts, 'events' | 'participants' | 'games' | 'seasons'>> {
     const eventIds = await this.deps.sportEvents.findIdsNamedByEventsProvider(sportLeagueId);
-    const participants = await this.deps.participants.findProvidersHeldInSportLeague(sportLeagueId);
+    // A participant a provider made from its own document keeps the id it holds there.
+    const participants = await this.deps.participants.findWithoutIdAtProviders(sportLeagueId, targets.map((target) => target.providerRowId));
     const gameIds = await this.deps.games.findIdsOfSportLeague(sportLeagueId);
     const events = await this.deps.sportEvents.addMissingProviderIds(targets.flatMap(({ sportLeagueProviderMappingId, providerRowId }) =>
       eventIds.map((sportEventId) => ({ sportEventId, providerId: providerRowId, sportLeagueProviderMappingId, externalId: sportEventId }))));
-    // A participant a provider made from its own document keeps the id it holds there.
-    const participantsAdded = await this.deps.participants.addMissingProviderIds(sportLeagueId, targets.flatMap(({ providerRowId }) => participants
-      .filter((participant) => !participant.heldAtProviderIds.includes(providerRowId))
-      .map(({ id, participantType }) => ({ participantId: id, participantType, providerId: providerRowId, externalId: id }))));
+    const participantsAdded = await this.deps.participants.addMissingProviderIds(sportLeagueId, participants.map((row) => ({ ...row, externalId: row.participantId })));
     const games = await this.deps.games.addMissingProviderIds(sportLeagueId, targets.flatMap(({ sportLeagueProviderMappingId }) =>
       gameIds.map((gameId) => ({ sportEventRoundMatchGameId: gameId, sportLeagueProviderMappingId, externalId: gameId }))));
     const seasons = await this.deps.seasons.addMissingProviderIds(sportLeagueId, targets.flatMap(({ sportLeagueProviderMappingId }) =>

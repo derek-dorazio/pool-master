@@ -70,8 +70,9 @@ export interface EventsOwnerDeps {
  * type shaped for it (the week polls); a reader class is written only where an answer is computed
  * from rows or joins reads. No logic belongs here: one construction per line.
  *
- * So far it holds the week's stored poll and the names of events other owners' rows are about. Every other events table moves here by its own ticket
- * (#3975), each move taking its keys off the flat `Adapters` type.
+ * So far it holds the week's stored poll and the names of events other owners' rows are about.
+ * Every other events table moves here by its own ticket (#3975), each move taking its keys off the
+ * flat `Adapters` type.
  */
 function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const weekPolls: WeekPollReader = new PrismaWeekPollReader(client);

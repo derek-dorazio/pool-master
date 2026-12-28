@@ -59,10 +59,10 @@ function setup({ league = () => definitions() }: { league?: () => LeagueMappingD
     games: { findIdsOfSportLeague: () => Promise.resolve(['game-a']), addMissingProviderIds: addGameIds },
     // One player the licensed provider fed, and one a document of the provider naming our keys made, which holds an id there.
     participants: {
-      findProvidersHeldInSportLeague: () => Promise.resolve([
-        { id: 'player-a', participantType: ParticipantType.INDIVIDUAL, heldAtProviderIds: [LICENSED.id] },
-        { id: 'player-b', participantType: ParticipantType.INDIVIDUAL, heldAtProviderIds: [KEYED.id] },
-      ]),
+      findWithoutIdAtProviders: (_sportLeagueId, providerIds) => Promise.resolve([
+        { participantId: 'player-a', participantType: ParticipantType.INDIVIDUAL, providerId: KEYED.id },
+        { participantId: 'player-b', participantType: ParticipantType.INDIVIDUAL, providerId: LICENSED.id },
+      ].filter((row) => providerIds.includes(row.providerId))),
       addMissingProviderIds: addParticipantIds,
     },
     findings: { resolveValuesOfProviders, resolveCompetitionValuesOfProviders },
