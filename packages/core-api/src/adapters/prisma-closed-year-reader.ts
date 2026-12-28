@@ -142,6 +142,10 @@ export class PrismaClosedYearReader implements ClosedYearReader {
     return this.squadContestsOfYear(key, squadId, { finishes: { some: { squadId } } });
   }
 
+  async findSquadLatestContests(key: LeagueChampionshipYearKey, squadId: string, limit: number): Promise<ClosedYearSquadContest[] | null> {
+    return this.squadContestsOfYear(key, squadId, { finishes: { some: { squadId } } }, { orderBy: [{ settledAt: 'desc' }, { contestName: 'asc' }, { id: 'asc' }], take: limit });
+  }
+
   async findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]> {
     if (championshipYears.length === 0) return [];
     const rows = await this.prisma.leagueChampionshipYearContest.findMany({
@@ -173,15 +177,16 @@ export class PrismaClosedYearReader implements ClosedYearReader {
     return rows.map(toHistoryContest);
   }
 
-  /** The contests of the closed year a fixed where picks for a squad; null when the league has not closed it. */
+  /** The contests of the closed year a fixed where picks for a squad, null when the league has not closed it; `newest` orders them and stops at the first few. */
   private async squadContestsOfYear(
     { leagueId, championshipYear }: LeagueChampionshipYearKey,
     squadId: string,
     where: Prisma.LeagueChampionshipYearContestWhereInput,
+    newest: Pick<Prisma.LeagueChampionshipYear$contestsArgs, 'orderBy' | 'take'> = {},
   ): Promise<ClosedYearSquadContest[] | null> {
     const year = await this.prisma.leagueChampionshipYear.findUnique({
       where: { leagueId_championshipYear: { leagueId, championshipYear } },
-      select: { contests: { where, select: { ...CONTEST_SELECT, finishes: wonOrOwnFinishes(squadId) } } },
+      select: { contests: { ...newest, where, select: { ...CONTEST_SELECT, finishes: wonOrOwnFinishes(squadId) } } },
     });
     return year === null ? null : year.contests.map((row) => toClosedYearSquadContest(row, squadId));
   }

@@ -4016,6 +4016,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findOfContests",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ADMIN_OVERRIDE_YEAR_CLOSED",
       "now": 0,
       "reason": "retired by #4017"

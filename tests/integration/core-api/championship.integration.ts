@@ -107,7 +107,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await repo.replaceContestFinishes(open.id, [finish(open.id, squads.eagles.id, 1)]);
 
     await expect(repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.birdies.id, 1), finish(masters.id, squads.eagles.id, 2)])).resolves.toBe(2);
-    const places = async () => (await repo.findOfContests([masters.id, open.id])).map((row) => [row.contestId, row.squadId, row.place]);
+    const places = async () => (await repo.findByLeagueYear(league.id, 2026)).map((row) => [row.contestId, row.squadId, row.place]);
     // In the order their contests settled: the Masters first.
     await expect(places()).resolves.toEqual(expect.arrayContaining([
       [masters.id, squads.birdies.id, 1],
@@ -130,7 +130,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.replaceContestFinishes(unsettled.id, [{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
     await expect(repo.replaceContestFinishes(unsettled.id, [{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
     await repo.replaceContestFinishes(unsettled.id, [row]);
-    await expect(repo.findOfContests([unsettled.id])).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
+    await expect(repo.findByLeagueYear(league.id, 2026)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
   it('reads the places of every finish a squad has in its league, and none of another squad\'s', async () => {

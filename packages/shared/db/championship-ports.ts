@@ -44,16 +44,20 @@ export interface ChampionshipRepository {
    * The league's finishes of one open championship year, in the order their contests settled: the
    * year's standings, ranked on read.
    * Don't use for: a closed year (`ClosedYearReader.findChampionship`), a list of years
-   * (`findOfOpenYears`), or the finishes of the contests on a list (`findOfContests`).
+   * (`findOfOpenYears`), or who won the contests on a list (`findWinnersAndSquadFinishes`).
    */
   findByLeagueYear(leagueId: string, championshipYear: number): Promise<SettledContestSquadFinish[]>;
   /**
-   * Every squad's finish in each contest named, in the order the contests settled: who won each
-   * contest of an open year's list, its field, and a squad's place in it.
+   * The 1st places in each contest named, several on a tie, and the squad's own finish when one is
+   * named, in no order: who won each contest of an open year's list, and the squad's place in it. A
+   * contest anybody placed in has a 1st place, so one with none here has no result.
+   * Cases:
+   * - winners-alone: no squad named, the 1st places and no other finish
+   * - with-a-squad: the squad's own finish too, once when it won
    * Don't use for: a year's standings (`findByLeagueYear`), or a closed year's contests
    * (`ClosedYearReader.findContests`), whose winners their close saved.
    */
-  findOfContests(contestIds: readonly string[]): Promise<SettledContestSquadFinish[]>;
+  findWinnersAndSquadFinishes(contestIds: readonly string[], squadId: string | null): Promise<SettledContestSquadFinish[]>;
   /**
    * The places the squad finished in over every championship year but the closed ones named, counted
    * or not (#2022): the open part of its all-time medals.
@@ -92,10 +96,18 @@ export interface ChampionshipRepository {
   /**
    * The completed contests of one open championship year the squad has an entry in, placed or not
    * (#2022): a team's Past contests.
-   * Don't use for: a closed year (`ClosedYearReader.findSquadEnteredContests`), or the ones it
-   * placed in (`findFinalContestsPlacedIn`).
+   * Don't use for: a closed year (`ClosedYearReader.findSquadEnteredContests`), only the newest few
+   * (`findLatestFinalContestsEntered`), or the ones it placed in (`findFinalContestsPlacedIn`).
    */
   findFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string): Promise<FinalContest[]>;
+  /**
+   * The newest `limit` of the completed contests of one open championship year the squad has an
+   * entry in, placed or not, the one settled last first and level ones by name: the few of a team's
+   * past contests My team shows before All.
+   * Don't use for: a closed year (`ClosedYearReader.findSquadLatestContests`), or the year's whole
+   * list (`findFinalContestsEntered`).
+   */
+  findLatestFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string, limit: number): Promise<FinalContest[]>;
   /**
    * The league's completed contests that went final at or after the moment, of every championship
    * year but the closed ones named (#3135): League Home's recent finals, whose closed part is

@@ -21,6 +21,8 @@ interface ContestSeed {
   settledAt?: Date;
   /** A squares contest, which history works nothing out from; tiered when left out. */
   squares?: boolean;
+  /** Its name, for a case that orders by it; one of its own when left out. */
+  name?: string;
   inOtherLeague?: boolean;
 }
 
@@ -61,7 +63,7 @@ async function postgresWorld(): Promise<ChampionshipWorld> {
         data: {
           leagueId: seed.inOtherLeague ? otherLeagueId : leagueId,
           ...(await anySeason(prisma, seed.championshipYear)),
-          name: `Championship Contract ${randomUUID().slice(0, 8)}`,
+          name: seed.name ?? `Championship Contract ${randomUUID().slice(0, 8)}`,
           status: seed.status ?? ContestStatus.COMPLETED,
           contestType: seed.squares ? ContestType.SQUARES : ContestType.TIERED,
           endsAt: seed.endsAt === undefined ? at(`${String(seed.championshipYear)}-06-01`) : seed.endsAt,
@@ -94,7 +96,7 @@ function inMemoryWorld(): ChampionshipWorld {
       championship.finalContests.push({
         leagueId: league,
         status: seed.status ?? ContestStatus.COMPLETED,
-        contest: { id, name: id, contestType: seed.squares ? ContestType.SQUARES : ContestType.TIERED, sportLeagueName: 'Fixture Tour', completedAt, championshipYear: seed.championshipYear },
+        contest: { id, name: seed.name ?? id, contestType: seed.squares ? ContestType.SQUARES : ContestType.TIERED, sportLeagueName: 'Fixture Tour', completedAt, championshipYear: seed.championshipYear },
       });
       if (!seed.squares) {
         championship.historyContests.push({
@@ -126,7 +128,7 @@ describeRepositoryContract<ChampionshipWorld>(
         await w.championship.replaceContestFinishes(open, [finish(w, open, eagles, 1)]);
         await w.championship.replaceContestFinishes(masters, [finish(w, masters, eagles, 1), finish(w, masters, birdies, 2)]);
         expect(await w.championship.replaceContestFinishes(masters, [finish(w, masters, birdies, 1)])).toBe(1);
-        expect((await w.championship.findOfContests([masters, open])).map((row) => [row.contestId, row.squadId, row.place])).toEqual([
+        expect((await w.championship.findByLeagueYear(w.leagueId, 2026)).map((row) => [row.contestId, row.squadId, row.place])).toEqual([
           [masters, birdies, 1],
           [open, eagles, 1],
         ]);
@@ -148,18 +150,37 @@ describeRepositoryContract<ChampionshipWorld>(
       });
     });
 
-    describe('ChampionshipRepository.findOfContests', () => {
-      it('answers every squad\'s finish in the contests named, of any year, in the order they settled, and none of one not named', async () => {
+    describe('ChampionshipRepository.findWinnersAndSquadFinishes', () => {
+      /** Two contests of different years with a shared 1st in one, and a third a caller does not name. */
+      async function threeContests(w: ChampionshipWorld) {
+        const [shared, single, unnamed] = [
+          await w.contest({ championshipYear: 2026, settledAt: at('2026-08-01') }), await w.contest({ championshipYear: 2025, settledAt: at('2025-04-01') }),
+          await w.contest({ championshipYear: 2026, settledAt: at('2026-05-01') }),
+        ];
+        const [eagles, birdies, bogeys] = [await w.squad(), await w.squad(), await w.squad()];
+        await w.championship.replaceContestFinishes(shared, [finish(w, shared, eagles, 1), finish(w, shared, birdies, 1), finish(w, shared, bogeys, 3)]);
+        await w.championship.replaceContestFinishes(single, [finish(w, single, birdies, 1, 2025), finish(w, single, eagles, 2, 2025), finish(w, single, bogeys, 3, 2025)]);
+        await w.championship.replaceContestFinishes(unnamed, [finish(w, unnamed, bogeys, 1)]);
+        return { shared, single, eagles, birdies, bogeys };
+      }
+      const rowsOf = (rows: ReadonlyArray<{ contestId: string; squadId: string; place: number }>) => rows.map((row) => `${row.contestId} ${row.squadId} ${String(row.place)}`).sort(byId);
+
+      it('[winners-alone] answers every 1st place in the contests named, of any year, each with its field and settled time, no other place and none of a contest not named', async () => {
         const w = world();
-        const late = await w.contest({ championshipYear: 2026, settledAt: at('2026-08-01') });
-        const early = await w.contest({ championshipYear: 2025, settledAt: at('2025-04-01') });
-        const unnamed = await w.contest({ championshipYear: 2026, settledAt: at('2026-05-01') });
-        const squad = await w.squad();
-        await w.championship.replaceContestFinishes(late, [finish(w, late, squad, 2)]);
-        await w.championship.replaceContestFinishes(early, [finish(w, early, squad, 1, 2025)]);
-        await w.championship.replaceContestFinishes(unnamed, [finish(w, unnamed, squad, 1)]);
-        expect((await w.championship.findOfContests([late, early])).map((row) => [row.contestId, row.place, row.settledAt])).toEqual([[early, 1, at('2025-04-01')], [late, 2, at('2026-08-01')]]);
-        expect(await w.championship.findOfContests([])).toEqual([]);
+        const { shared, single, eagles, birdies } = await threeContests(w);
+        const rows = await w.championship.findWinnersAndSquadFinishes([shared, single], null);
+        expect(rowsOf(rows)).toEqual(rowsOf([{ contestId: shared, squadId: eagles, place: 1 }, { contestId: shared, squadId: birdies, place: 1 }, { contestId: single, squadId: birdies, place: 1 }]));
+        expect(rows.find((row) => row.contestId === single)).toMatchObject({ rankedEntryCount: 3, settledAt: at('2025-04-01') });
+        expect(await w.championship.findWinnersAndSquadFinishes([], null)).toEqual([]);
+      });
+
+      it('[with-a-squad] answers the squad\'s own finish beside the 1st places, once where it won, and no other squad\'s', async () => {
+        const w = world();
+        const { shared, single, eagles, birdies } = await threeContests(w);
+        expect(rowsOf(await w.championship.findWinnersAndSquadFinishes([shared, single], eagles))).toEqual(rowsOf([
+          { contestId: shared, squadId: eagles, place: 1 }, { contestId: shared, squadId: birdies, place: 1 },
+          { contestId: single, squadId: birdies, place: 1 }, { contestId: single, squadId: eagles, place: 2 },
+        ]));
       });
     });
 
@@ -244,6 +265,30 @@ describeRepositoryContract<ChampionshipWorld>(
         await w.entry(others, birdies);
         expect((await w.championship.findFinalContestsEntered(w.leagueId, 2026, eagles)).map((contest) => contest.id)).toEqual([twice]);
         expect(await w.championship.findFinalContestsEntered(w.otherLeagueId, 2026, eagles)).toEqual([]);
+      });
+    });
+
+    describe('ChampionshipRepository.findLatestFinalContestsEntered', () => {
+      it('answers the newest contests of the year the squad entered up to the limit, the last settled first and level ones by name, one with no settled time last, none of another squad, a live one, another year or another league', async () => {
+        const w = world();
+        const [eagles, birdies] = [await w.squad(), await w.squad()];
+        const contest = async (name: string, settledAt: string | undefined, overrides: Partial<ContestSeed> = {}, squadId = eagles) => {
+          const id = await w.contest({ championshipYear: 2026, name, ...(settledAt !== undefined && { settledAt: at(settledAt) }), ...overrides });
+          await w.entry(id, squadId);
+          return id;
+        };
+        const oldest = await contest('Alpha', '2026-02-01');
+        const levelB = await contest('Bravo', '2026-04-01');
+        const newest = await contest('Zulu', '2026-06-01');
+        const levelA = await contest('Able', '2026-04-01');
+        const undated = await contest('Aardvark', undefined);
+        await contest('Theirs', '2026-07-01', {}, birdies);
+        await contest('Live', undefined, { status: ContestStatus.ACTIVE, endsAt: null });
+        await contest('Last year', '2026-07-02', { championshipYear: 2025 });
+        const latest = async (limit: number, leagueId = w.leagueId) => (await w.championship.findLatestFinalContestsEntered(leagueId, 2026, eagles, limit)).map((row) => row.id);
+        expect(await latest(3)).toEqual([newest, levelA, levelB]);
+        expect(await latest(10)).toEqual([newest, levelA, levelB, oldest, undated]);
+        expect(await latest(10, w.otherLeagueId)).toEqual([]);
       });
     });
 

@@ -181,6 +181,47 @@ describe('HistoryService (#837)', () => {
     ]);
   });
 
+  it('keeps every record and recurring contest as it was when a year closes, with two contests on one event settled at the same moment', async () => {
+    const { close, finish, past, service } = build();
+    const setup = buildHistoryContest('masters', 2025).trophy;
+    past('masters-2024', 2024, [['eagles', 1]], { trophy: setup });
+    // The two Masters contests sort one way by their ids and the other by their saved rows'.
+    const played = [
+      { id: 'opener', place: 2, settledAt: '2025-01-10T00:00:00.000Z', trophy: null },
+      { id: 'second', place: 3, settledAt: '2025-02-10T00:00:00.000Z', trophy: null },
+      { id: 'm1z', name: 'Masters Budget', place: 4, settledAt: '2025-04-14T00:00:00.000Z', trophy: setup },
+      { id: 'm2a', name: 'Masters Tiered', place: 1, settledAt: '2025-04-14T00:00:00.000Z', trophy: setup },
+      { id: 'after', place: 2, settledAt: '2025-06-10T00:00:00.000Z', trophy: null },
+    ].map(({ settledAt, name, ...contest }) => ({ ...contest, name: name ?? contest.id, settledAt: new Date(settledAt) }));
+    for (const { id, name, place, settledAt, trophy } of played) {
+      past(id, 2025, [['eagles', place]], { name, settledAt, completedAt: settledAt, trophy, previousSeasonId: 'season-2024' });
+      finish(id, 2025, [['eagles', place, 1]], settledAt);
+    }
+    const book = async () => ({
+      records: (await service.getRecords(LEAGUE)).map((row) => [row.type, row.best.value, row.best.holders.map((holder) => [holder.squad.name, holder.year, holder.contest?.name])]),
+      recurring: (await service.getSquadRecurringContests(LEAGUE, 'eagles')).flatMap((league) => league.recurringContests.map((contest) => contest.seasons.map((season) => season.finishes.map((row) => row.contestId)))),
+    });
+
+    const open = await book();
+    close(2025, Object.fromEntries(played.map(({ id, name, trophy }) => [id, {
+      name,
+      previousSeasonId: 'season-2024',
+      ...(trophy !== null && {
+        template: { id: 'masters-tiered', name: 'Tiered', coverageMode: TemplateCoverageMode.ONE_SLOT },
+        slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
+      }),
+    }])));
+
+    expect(await book()).toEqual(open);
+    expect(open.records).toEqual(expect.arrayContaining([
+      // 1st in 2024, 2nd, 3rd, then 4th on the Budget contest before 1st on the Tiered one: a run of three, never of four.
+      [RecordType.LONGEST_PODIUM_RUN, 3, [['Eagles', 2025, undefined]]],
+      [RecordType.LONGEST_DROUGHT, 3, [['Eagles', 2025, undefined]]],
+      [RecordType.REPEAT_WINNER, 2, [['Eagles', 2025, 'Masters Tiered']]],
+    ]));
+    expect(open.recurring).toEqual([[['m2a', 'm1z'], ['masters-2024']]]);
+  });
+
   it('puts on a squad\'s history every perpetual trophy plate its name is on, newest Season first, and none it did not win', async () => {
     const { past, service } = build();
     past('masters-2023', 2023, [['eagles', 1]]);
@@ -364,10 +405,12 @@ describe('HistoryService (#837)', () => {
       context.contest(id, completedAt, { championshipYear });
       context.finish(id, championshipYear, [[squadId, 1, 1]]);
       context.finishes.entrySquads.push({ contestId: id, squadId });
+      context.finishes.contestSettledAt.set(id, new Date(completedAt));
     }
 
     it('lists the newest three contests the team entered in the newest year, newest first, and says All shows more', async () => {
       const context = build();
+      entered(context, 'a-new-year', '2026-01-01T00:00:00.000Z', 2026);
       entered(context, 'jan', '2026-01-10T00:00:00.000Z', 2026);
       entered(context, 'feb', '2026-02-10T00:00:00.000Z', 2026);
       entered(context, 'mar', '2026-03-10T00:00:00.000Z', 2026);
@@ -419,7 +462,7 @@ describe('HistoryService (#837)', () => {
 
     it('lists nothing and reads no year when the league has no final contest', async () => {
       const context = build();
-      const read = jest.spyOn(context.finishes, 'findFinalContestsEntered');
+      const read = jest.spyOn(context.finishes, 'findLatestFinalContestsEntered');
 
       await expect(context.service.listSquadLatestContests(LEAGUE, 'eagles')).resolves.toEqual({ contests: [], hasMore: false });
       expect(read).not.toHaveBeenCalled();

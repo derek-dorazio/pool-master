@@ -8,6 +8,7 @@
 import type { HistoryContest } from '@poolmaster/shared/db';
 import { RecordType, isHallOfLameRecord } from '@poolmaster/shared/domain';
 import type { PerpetualPlate, PerpetualTrophy } from './perpetual-trophies';
+import { inSettledOrder } from './settled-order';
 
 /** A squad's finish in a contest, with the contest. */
 interface ContestFinish {
@@ -55,9 +56,8 @@ export function rankRecords(
   trophies: readonly PerpetualTrophy[],
   { hallOfLame }: { hallOfLame: boolean },
 ): RankedRecord[] {
-  const counted = [...contests]
-    .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || left.id.localeCompare(right.id))
-    .flatMap((contest) => contest.finishes.map(({ squadId, place }): ContestFinish => ({ squadId, place, contest })));
+  const settled = [...contests].sort(inSettledOrder);
+  const counted = settled.flatMap((contest) => contest.finishes.map(({ squadId, place }): ContestFinish => ({ squadId, place, contest })));
   const wins = counted.filter((finish) => finish.place === 1);
   const candidates: Record<RecordType, RecordCandidate[]> = {
     [RecordType.MOST_CHAMPIONSHIPS]: countBySquad(championships.flatMap((year) => year.championSquadIds)),
@@ -69,7 +69,7 @@ export function rankRecords(
     [RecordType.REPEAT_WINNER]: trophies.flatMap(repeatWins).filter((candidate) => candidate.value >= 2),
     [RecordType.MOST_RUNNER_UPS]: countBySquad(counted.filter((finish) => finish.place === 2).map((finish) => finish.squadId)),
     [RecordType.MOST_FOURTHS]: countBySquad(counted.filter((finish) => finish.place === 4).map((finish) => finish.squadId)),
-    [RecordType.MOST_LAST_PLACES]: countBySquad(contests.flatMap(lastPlaces).map((finish) => finish.squadId)),
+    [RecordType.MOST_LAST_PLACES]: countBySquad(settled.flatMap(lastPlaces).map((finish) => finish.squadId)),
     [RecordType.LONGEST_DROUGHT]: droughts(counted),
   };
   return Object.values(RecordType).filter((type) => hallOfLame || !isHallOfLameRecord(type)).flatMap((type) => {

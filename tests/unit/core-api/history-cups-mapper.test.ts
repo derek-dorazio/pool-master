@@ -306,7 +306,7 @@ describe('history mappers', () => {
       count: ContestResultCount.COUNTED,
       winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
       squadFinish: { place: 2, tied: false, displayPlace: '2', points: 80 },
-      });
+    });
     expect(toContestResultSummaryDto({ ...result, squadFinish: { place: 2, tied: true, points: 60 } }).squadFinish?.displayPlace).toBe('T2');
   });
 

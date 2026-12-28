@@ -11,6 +11,7 @@
 import type { HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
 import type { ContestType, TrophyKey } from '@poolmaster/shared/domain';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { inSettledOrder } from './settled-order';
 
 export interface PerpetualPlate {
   seasonId: string;
@@ -70,7 +71,8 @@ export function buildPerpetualTrophies(contests: readonly HistoryContest[]): Per
   return [...byTrophy.values()]
     .map(({ key, runs }): PerpetualTrophy => {
       const newestFirst = [...runs].sort((left, right) => right.contest.season.championshipYear - left.contest.season.championshipYear
-        || (right.contest.completedAt?.getTime() ?? 0) - (left.contest.completedAt?.getTime() ?? 0));
+        || (right.contest.completedAt?.getTime() ?? 0) - (left.contest.completedAt?.getTime() ?? 0)
+        || inSettledOrder(right.contest, left.contest));
       const [newest] = newestFirst as [TrophyRun, ...TrophyRun[]];
       const plates = new Map<string, PerpetualPlate>();
       for (const { contest } of newestFirst) {

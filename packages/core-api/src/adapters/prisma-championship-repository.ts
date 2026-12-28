@@ -98,9 +98,12 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map(settledFinishOf);
   }
 
-  async findOfContests(contestIds: readonly string[]): Promise<SettledContestSquadFinish[]> {
+  async findWinnersAndSquadFinishes(contestIds: readonly string[], squadId: string | null): Promise<SettledContestSquadFinish[]> {
     if (contestIds.length === 0) return [];
-    const rows = await this.prisma.contestSquadFinish.findMany({ where: { contestId: { in: [...contestIds] } }, orderBy: [...SETTLED_ORDER], select: FINISH_SELECT });
+    const rows = await this.prisma.contestSquadFinish.findMany({
+      where: { contestId: { in: [...contestIds] }, OR: [{ place: 1 }, ...(squadId === null ? [] : [{ squadId }])] },
+      select: FINISH_SELECT,
+    });
     return rows.map(settledFinishOf);
   }
 
@@ -134,6 +137,14 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return this.findCompletedContests({ leagueId, championshipYear, entries: { some: { squadId } } });
   }
 
+  async findLatestFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string, limit: number): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, championshipYear, entries: { some: { squadId } } }, {
+      // A contest completed before its settled time was kept comes last.
+      orderBy: [{ settledAt: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+  }
+
   async findFinalContestsSince(leagueId: string, since: Date, closedYears: readonly number[]): Promise<FinalContest[]> {
     return this.findCompletedContests({ leagueId, championshipYear: { notIn: [...closedYears] }, ...wentFinalSince(since) });
   }
@@ -148,9 +159,10 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map((row) => row.championshipYear);
   }
 
-  /** The completed contests a fixed where picks, each with its sports league's name. */
-  private async findCompletedContests(where: Prisma.ContestWhereInput): Promise<FinalContest[]> {
+  /** The completed contests a fixed where picks, each with its sports league's name; `newest` orders them and stops at the first few. */
+  private async findCompletedContests(where: Prisma.ContestWhereInput, newest: Pick<Prisma.ContestFindManyArgs, 'orderBy' | 'take'> = {}): Promise<FinalContest[]> {
     const rows = await this.prisma.contest.findMany({
+      ...newest,
       where: { ...where, status: ContestStatus.COMPLETED },
       select: {
         id: true,

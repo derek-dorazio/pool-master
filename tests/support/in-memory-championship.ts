@@ -38,8 +38,8 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && finish.championshipYear === championshipYear));
   }
 
-  async findOfContests(contestIds: readonly string[]): Promise<SettledContestSquadFinish[]> {
-    return inSettledOrder(this.finishes.filter((finish) => contestIds.includes(finish.contestId)));
+  async findWinnersAndSquadFinishes(contestIds: readonly string[], squadId: string | null): Promise<SettledContestSquadFinish[]> {
+    return this.finishes.filter((finish) => contestIds.includes(finish.contestId) && (finish.place === 1 || finish.squadId === squadId));
   }
 
   private settledAtOf(contestId: string): Date {
@@ -81,6 +81,14 @@ export class InMemoryChampionship implements ChampionshipRepository {
   async findFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string): Promise<FinalContest[]> {
     return this.completedOf(leagueId).filter((contest) => contest.championshipYear === championshipYear
       && this.entrySquads.some((entry) => entry.contestId === contest.id && entry.squadId === squadId));
+  }
+
+  async findLatestFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string, limit: number): Promise<FinalContest[]> {
+    // As the adapter: by when each settled, one with no settled time last.
+    const settledAt = (contest: FinalContest) => this.contestSettledAt.get(contest.id)?.getTime() ?? -Infinity;
+    return (await this.findFinalContestsEntered(leagueId, championshipYear, squadId))
+      .sort((left, right) => (settledAt(left) === settledAt(right) ? 0 : settledAt(right) - settledAt(left)) || left.name.localeCompare(right.name))
+      .slice(0, limit);
   }
 
   async findFinalContestsSince(leagueId: string, since: Date, closedYears: readonly number[]): Promise<FinalContest[]> {

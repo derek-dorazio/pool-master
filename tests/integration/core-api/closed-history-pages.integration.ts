@@ -13,6 +13,7 @@ import {
   PerpetualTrophyListResponseSchema,
   RecordListResponseSchema,
   SquadHistoryResponseSchema,
+  SquadLatestContestsResponseSchema,
   SquadRecurringContestsResponseSchema,
   SquadYearResponseSchema,
 } from '@poolmaster/shared/dto';
@@ -93,7 +94,7 @@ function finishesOf(leagueId: string, contestId: string, placed: readonly string
   return placed.map((squadId, index) => ({ leagueId, championshipYear: YEAR, squadId, contestId, place: index + 1, tiedCount: 1, rankedEntryCount: placed.length }));
 }
 
-/** Every page that shows the year: the championship and its contest lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, history and recurring contests. */
+/** Every page that shows the year: the championship and its contest lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, latest contests, history and recurring contests. */
 async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnType<typeof playedYear>>) {
   const read = (path: string) => get(`/api/v1/leagues/${league.id}/${path}`, commissioner);
   return {
@@ -103,6 +104,7 @@ async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnTy
     yearContests: okBody(await read(`history/contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
     countedContests: okBody(await read(`history/squads/${squadIds.bo}/counted-contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
     enteredContests: okBody(await read(`history/squads/${squadIds.cy}/entered-contests?year=${String(YEAR)}`), ContestResultListResponseSchema).contests,
+    latestContests: okBody(await read(`history/squads/${squadIds.ann}/latest-contests`), SquadLatestContestsResponseSchema),
     records: okBody(await read('history/records'), RecordListResponseSchema).records,
     trophies: okBody(await read('history/trophies'), PerpetualTrophyListResponseSchema).trophies,
     recurring: okBody(await read(`history/squads/${squadIds.bo}/recurring-contests`), SquadRecurringContestsResponseSchema).sportLeagues,
@@ -134,7 +136,7 @@ describe('the pages of a year that is over (#3971)', () => {
       cupContests: pages.cups.flatMap((cup) => cup.contests.map((row) => [row.contestId, row.name, row.count, row.winners.map((winner) => winner.squadName)])),
       cupPoints: pages.cupPoints.contests.map((row) => [row.contestId, row.name, row.displayPlace, row.points]),
       medals: pages.squadHistory.medals,
-      lists: [pages.yearContests, pages.countedContests, pages.enteredContests].map((rows) => rows.map(({ id: _id, ...row }) => row)),
+      lists: [pages.yearContests, pages.countedContests, pages.enteredContests, pages.latestContests.contests].map((rows) => rows.map(({ id: _id, ...row }) => row)),
       // Championships are counted once a year is over, so that record is new with the close.
       records: pages.records.filter((record) => record.type !== RecordType.MOST_CHAMPIONSHIPS),
       trophies: pages.trophies,
@@ -147,8 +149,8 @@ describe('the pages of a year that is over (#3971)', () => {
     expect(placesOf(after)).toEqual(placesOf(before));
     // Two contests: a 1st and a 2nd for each of the first two teams, a 3rd for the last.
     expect(after.championship.standings.map((row) => [row.displayPosition, row.points])).toEqual([['T1', 1800], ['T1', 1800], ['3', 650]]);
-    // Both contests on the year's list, both the second team counted in, and the one the last team entered.
-    expect([after.yearContests, after.countedContests, after.enteredContests].map((rows) => rows.map((row) => row.name))).toEqual([['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Masters pool']]);
+    // Both contests on the year's list, both the second team counted in, the one the last team entered, and the first team's newest.
+    expect([after.yearContests, after.countedContests, after.enteredContests, after.latestContests.contests].map((rows) => rows.map((row) => row.name))).toEqual([['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Masters pool'], ['Open pool', 'Masters pool']]);
     expect(after.trophies.map((trophy) => trophy.plates.map((plate) => plate.winners.length))).toEqual([[1], [1]]);
     expect(after.recurring.flatMap((sportLeague) => sportLeague.recurringContests)).toHaveLength(2);
     expect(after.records.length).toBeGreaterThan(0);

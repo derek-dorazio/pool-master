@@ -21,8 +21,9 @@ export interface HistoryContestTrophy {
 /** A final contest with its squads' finishes. A squares contest, which has none, is never one. */
 export interface HistoryContest {
   /**
-   * Its row's id, which orders contests settled at the same moment: the contest's in an open year,
-   * the closed year's saved row's in a closed one. Never a link: `contestId` is.
+   * Its row's id: the contest's in an open year, the closed year's saved row's in a closed one, so
+   * a contest's changes when its year closes. Never a link (`contestId` is) or what orders contests
+   * settled at the same moment (their names do).
    */
   id: string;
   /** The contest itself, for the link to its page; null once a closed year's contest is gone. */

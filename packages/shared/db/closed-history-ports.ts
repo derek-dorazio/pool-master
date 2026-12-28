@@ -141,10 +141,18 @@ export interface ClosedYearReader {
   /**
    * The contests of one closed year the squad entered, placed or not, counted or not, in no order,
    * each with its finish; null when the league has not closed that year: a team's Past contests.
-   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsEntered`), or the finish
-   * matrix (`findSquadCountedContests`).
+   * Don't use for: an open year (`ChampionshipRepository.findFinalContestsEntered`), only the newest
+   * few (`findSquadLatestContests`), or the finish matrix (`findSquadCountedContests`).
    */
   findSquadEnteredContests(key: LeagueChampionshipYearKey, squadId: string): Promise<ClosedYearSquadContest[] | null>;
+  /**
+   * The newest `limit` of the contests of one closed year the squad entered, placed or not, each
+   * with its finish, the one settled last first and level ones by name; null when the league has
+   * not closed that year: the few of a team's past contests My team shows before All.
+   * Don't use for: an open year (`ChampionshipRepository.findLatestFinalContestsEntered`), or the
+   * year's whole list (`findSquadEnteredContests`).
+   */
+  findSquadLatestContests(key: LeagueChampionshipYearKey, squadId: string, limit: number): Promise<ClosedYearSquadContest[] | null>;
   /**
    * The contests of the named closed years that went final at or after the moment, in no order,
    * each with the squad's finish, or none without a squad: League Home's recent finals just after

@@ -664,6 +664,17 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a league's record book of closed years: the same statements for 2 years' wins as for 20 (#3971)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/records',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/records`, commissioner),
+      rowsShown: (response) => expectDefined(
+        okBody(response, RecordListResponseSchema).records.find((record) => record.type === RecordType.MOST_WINS_ALL_TIME),
+      ).best.value,
+    });
+  });
+
   it("GET a team's year: the same statements for 2 cups as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}',

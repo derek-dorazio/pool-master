@@ -205,13 +205,13 @@ export interface RecurringSportLeagueView {
 
 export interface HistoryServiceDeps {
   /** The open years' contests and finishes. */
-  finishes: Pick<ChampionshipRepository, 'findOfContests' | 'findFinalContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests' | 'findSquadPlaces'>;
+  finishes: Pick<ChampionshipRepository, 'findWinnersAndSquadFinishes' | 'findFinalContestsOfYear' | 'findFinalContestsPlacedIn' | 'findFinalContestsEntered' | 'findLatestFinalContestsEntered' | 'findFinalContestsSince' | 'findOpenFinalYears' | 'countContestEntries' | 'findOpenHistoryContests' | 'findSquadPlaces'>;
   squads: Pick<SquadRepository, 'findActiveOfLeague' | 'findAllOfLeague' | 'findById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   championship: Pick<ChampionshipService, 'getSquadYear' | 'getSquadYears' | 'getYear' | 'listYears' | 'scoringOf'>;
   cups: Pick<CupService, 'listCrownedStandings' | 'listCupChampions' | 'listSquadCups' | 'listSquadCupsOfYear'>;
   /** Which of the league's years are closed (#2021), and what their closes saved of their contests (#3971). */
-  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests'>;
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests'>;
   /** Only decides where League Home's recently final window opens (#3135). */
   now: Clock;
   logger?: HistoryLogger;
@@ -272,7 +272,7 @@ export class HistoryService {
   }
 
   /**
-   * The record book (#873): every record somebody holds, worked out from the league's counted
+   * The record book (#873): every record somebody holds, worked out from the league's
    * contest finishes and its championships of years over, with the Hall of Lame's records unless
    * the league hides them. A squad that has since gone inactive still holds its records.
    */
@@ -496,14 +496,26 @@ export class HistoryService {
     const newest = years.at(0);
     const previous = years.at(1);
     if (newest === undefined) return { contests: [], hasMore: false };
-    const latest = await this.readSquadEnteredContests(leagueId, squadId, newest);
+    const squadById = await this.readSquadsById(leagueId);
+    const latest = await this.readSquadLatestContests(leagueId, squadId, newest, squadById);
     const withPrevious = latest.length < LATEST_PAST_CONTESTS && previous !== undefined
-      ? [...latest, ...await this.readSquadEnteredContests(leagueId, squadId, previous)]
+      ? [...latest, ...await this.readSquadLatestContests(leagueId, squadId, previous, squadById)]
       : latest;
     return {
       contests: withPrevious.slice(0, LATEST_PAST_CONTESTS),
       hasMore: withPrevious.length > LATEST_PAST_CONTESTS || years.length > 1,
     };
+  }
+
+  /** The squad's newest past contests of one year, from the closed year's saved rows or the open one's: the few on show, and one more to say whether the year holds more. */
+  private async readSquadLatestContests(leagueId: string, squadId: string, year: number, squadById: ReadonlyMap<string, Squad>): Promise<ContestResultView[]> {
+    const limit = LATEST_PAST_CONTESTS + 1;
+    const closed = await this.deps.closedYears.findSquadLatestContests({ leagueId, championshipYear: year }, squadId, limit);
+    const views = closed === null
+      ? await this.openResultViews(leagueId, await this.deps.finishes.findLatestFinalContestsEntered(leagueId, year, squadId, limit), squadId, squadById)
+      : closed.map((contest) => closedResultView(contest, contest.squadFinish, squadById));
+    this.deps.logger?.debug({ action: 'history.latestContests', data: { leagueId, squadId, year, isClosed: closed !== null, contestCount: views.length } }, 'Read a squad\'s latest past contests');
+    return views.sort(newestFinalFirst);
   }
 
   /** Every contest that went final in a championship year, counted or not, newest first: the Championship page's list. */
@@ -541,10 +553,6 @@ export class HistoryService {
   /** The contests of a championship year the squad entered, placed or not, newest first, each with its finish: a team's Past contests, a year at a time. */
   async listSquadEnteredContests(leagueId: string, squadId: string, year: number): Promise<ContestResultView[]> {
     await this.requireLeagueSquad(leagueId, squadId, 'history.enteredContests.squadNotFound');
-    return this.readSquadEnteredContests(leagueId, squadId, year);
-  }
-
-  private async readSquadEnteredContests(leagueId: string, squadId: string, year: number): Promise<ContestResultView[]> {
     const [closed, squadById] = await Promise.all([
       this.deps.closedYears.findSquadEnteredContests({ leagueId, championshipYear: year }, squadId),
       this.readSquadsById(leagueId),
@@ -568,7 +576,7 @@ export class HistoryService {
     // A squares contest writes no finishes, so it lists with its entry count; its own page shows the winning boxes.
     const squaresIds = contests.filter((contest) => contest.contestType === ContestType.SQUARES).map((contest) => contest.id);
     const [finishes, league, entryCounts] = await Promise.all([
-      this.deps.finishes.findOfContests(contestIds),
+      this.deps.finishes.findWinnersAndSquadFinishes(contestIds, squadId),
       this.deps.leagues.findById(leagueId),
       squaresIds.length === 0 ? new Map<string, number>() : this.deps.finishes.countContestEntries(squaresIds),
     ]);
@@ -592,6 +600,7 @@ export class HistoryService {
         rankedEntryCount: entryCounts.get(contest.id) ?? rows.at(0)?.rankedEntryCount ?? 0,
         count: contestResultCountOf({
           contestType: contest.contestType,
+          // The winners' rows answer whether anybody placed.
           finishCount: rows.length,
           counted: countsInChampionship(profiles.championship, contest.id, cupContestIds),
         }),

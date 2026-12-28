@@ -74,6 +74,14 @@ export class InMemoryClosedYears implements ClosedYearReader {
       .map((contest) => squadContestOf(contest, squadId)) ?? null;
   }
 
+  async findSquadLatestContests(key: LeagueChampionshipYearKey, squadId: string, limit: number): Promise<ClosedYearSquadContest[] | null> {
+    return this.yearOf(key)?.record.contests
+      .filter((contest) => contest.finishes.some((finish) => finish.squadId === squadId))
+      .sort((left, right) => right.settledAt.getTime() - left.settledAt.getTime() || left.contestName.localeCompare(right.contestName))
+      .slice(0, limit)
+      .map((contest) => squadContestOf(contest, squadId)) ?? null;
+  }
+
   async findContestsFinalSince(leagueId: string, championshipYears: readonly number[], since: Date, squadId: string | null): Promise<ClosedYearSquadContest[]> {
     return this.ofLeague(leagueId)
       .filter((year) => championshipYears.includes(year.championshipYear))
@@ -107,8 +115,11 @@ function countedContestsOf(year: InMemoryClosedYear): number {
   return year.record.contests.filter((contest) => contest.championshipCount === ContestResultCount.COUNTED).length;
 }
 
-/** The saved row's id: a contest is in one closed year at most, so its own id tells its row apart. */
-const rowIdOf = (contest: ClosedYearContestRecord): string => `year-contest-${contest.contestId}`;
+/**
+ * The saved row's id: a contest is in one closed year at most, so its own id tells its row apart.
+ * Written backwards, so rows do not sort as their contests do: the database gives each a random id.
+ */
+const rowIdOf = (contest: ClosedYearContestRecord): string => Array.from(contest.contestId).reverse().join('');
 
 /** The squads that placed, by id, as the adapter orders them. */
 function placedIn(contest: ClosedYearContestRecord) {
