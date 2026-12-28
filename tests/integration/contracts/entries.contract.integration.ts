@@ -616,6 +616,20 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntrySlotStandingRepository.isGameSlotSettled', () => {
+      it('says yes for a slot that settled with a count of games, and no for one still open, one settled with no game count and an id no slot has', async () => {
+        const w = world();
+        const league = await w.league();
+        const [{ contest }, { contest: roster }] = [await w.contest(league), await w.contest(league)];
+        const [settled, open] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        const rosterSlot = expectDefined(entrySlotIdsOf(roster)[0]);
+        await w.slotStandings.saveSettledSlots(contest.id, [{ contestSeasonSlotId: settled, tiebreakerActual: null, countedGameCount: 0 }]);
+        await w.slotStandings.saveSettledSlots(roster.id, [{ contestSeasonSlotId: rosterSlot, tiebreakerActual: 280, countedGameCount: null }]);
+
+        expect([await w.slotStandings.isGameSlotSettled(settled), await w.slotStandings.isGameSlotSettled(open), await w.slotStandings.isGameSlotSettled(rosterSlot), await w.slotStandings.isGameSlotSettled(randomUUID())]).toEqual([true, false, false, false]);
+      });
+    });
+
     describe('ContestEntrySlotStandingRepository.findSettledSurvivorWeeks', () => {
       it('answers each named entry\'s saved survivor weeks, by entry then slot, and none for a week the entry has no saved row in, or for another entry', async () => {
         const w = world();

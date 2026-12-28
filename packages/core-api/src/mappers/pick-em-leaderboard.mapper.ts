@@ -4,7 +4,7 @@
  */
 
 import type { MatchStatus, PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
-import type { WeekGameSide } from '../modules/selections/week-games';
+import type { ScoredWeekGameSide } from '../modules/selections/week-games';
 import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
 
@@ -80,7 +80,7 @@ export interface PickEmBoardGameRow {
   kickoff: Date;
   kickoffScheduled: boolean;
   status: MatchStatus;
-  sides: WeekGameSide[];
+  sides: ScoredWeekGameSide[];
 }
 
 /** A leaderboard read (#3114) as the API answers it: the board it holds, mapped by `toPickEmLeaderboardResponse` when it was computed. */

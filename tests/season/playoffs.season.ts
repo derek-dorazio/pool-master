@@ -109,7 +109,7 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   if (squaresGameId === null) throw new Error('The playoffs offer no squares game');
   expect(squaresGames.games.length).toBeGreaterThan(0);
   const [superBowlChoice] = squaresGames.games;
-  expect([superBowlChoice.sportEventRoundMatchGameId, superBowlChoice.scheduledDate, superBowlChoice.match.roundNumber, superBowlChoice.match.sides.map((side) => side.sportEventParticipantId)])
+  expect([superBowlChoice.sportEventRoundMatchGameId, superBowlChoice.scheduledDate, superBowlChoice.roundNumber, superBowlChoice.sides.map((side) => side.sportEventParticipantId)])
     .toEqual([squaresGameId, superBowlKickoff.toISOString(), postseason.length, [null, null]]);
 
   // Clutch Cards: the whole playoffs picked now, the conference finals and the Super Bowl each

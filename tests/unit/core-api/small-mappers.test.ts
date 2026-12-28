@@ -467,8 +467,8 @@ describe('toGamePicksResponse', () => {
     kickoffScheduled: true,
     locksAt: null,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, score: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
     ],
     locked: false,
     inSlate: true,

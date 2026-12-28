@@ -11,6 +11,7 @@ import {
   EventGrouping,
   GameSideStatus,
   HomeAway,
+  LockSource,
   MatchEnding,
   MatchSideOutcome,
   MatchStatus,
@@ -300,6 +301,107 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.countPlayedInSeasonSlots', () => {
+      it('counts each asked event\'s matches in the named Season slots and those with a result, by event then slot, and nothing for a slot the event does not play, for no events or for no slots', async () => {
+        const { w, mine, theirs, mySlot, theirSlot } = await playedWorld();
+        const [ours, other] = [{ sportEventId: mine.event, seasonSlotId: mySlot, games: 3, played: 1 }, { sportEventId: theirs.event, seasonSlotId: theirSlot, games: 1, played: 0 }];
+
+        expect(await w.matches.countPlayedInSeasonSlots([theirs.event, mine.event, mine.event], [theirSlot, mySlot])).toEqual([ours, other].sort((left, right) => byText(left.sportEventId, right.sportEventId)));
+        expect(await w.matches.countPlayedInSeasonSlots([mine.event], [mySlot, theirSlot])).toEqual([ours]);
+        expect(await w.matches.countPlayedInSeasonSlots([mine.event], [theirSlot])).toEqual([]);
+        expect(await w.matches.countPlayedInSeasonSlots([], [mySlot])).toEqual([]);
+        expect(await w.matches.countPlayedInSeasonSlots([mine.event], [])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findPostponedOrMoved', () => {
+      it('answers the event\'s match with a Game now played elsewhere, with its slot and where each of its Games moved, and no match still played in its slot nor another event\'s', async () => {
+        const { w, mine, theirs, semiTwo, final, mySlot } = await playedWorld();
+        const [moved, to] = [(await matchOf(w, mine.event, semiTwo)).games[0].id, (await matchOf(w, mine.event, final)).games[0].id];
+        await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [{ id: moved, movedToGameId: to }], rescheduled: [], scores: [], periods: [] });
+
+        expect(await w.matches.findPostponedOrMoved(mine.event)).toEqual([{ id: semiTwo, seasonSlotId: mySlot, status: MatchStatus.SCHEDULED, games: [{ movedToGameId: to }] }]);
+        expect(await w.matches.findPostponedOrMoved(theirs.event)).toEqual([]);
+      });
+    });
+
+    /** An event with its first semifinal played, its second and its final still to lock, at their kickoffs, and one of another event's. */
+    async function squaresWorld() {
+      const w = world();
+      const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+      const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D', 'E', 'F']);
+      const theirs = await h2hEvent(w, league, ['G', 'H'], { startsInDays: 30 });
+      const lock = (day: number) => ({ scheduledDate: at(day), gameOneLock: { locksAt: at(day), lockSource: LockSource.START_TIME } });
+      const [played, scored, open, final] = [
+        matchWrite(1, 1, [mine.rowOf('A'), mine.rowOf('B')], lock(7)),
+        matchWrite(1, 2, [mine.rowOf('C'), mine.rowOf('D')], lock(8)),
+        matchWrite(1, 3, [mine.rowOf('E'), mine.rowOf('F')], lock(9)),
+        matchWrite(2, 1, [null, null], lock(14)),
+      ];
+      await w.matches.replaceBracket(mine.event, feedWrite([played, scored, open, final]));
+      await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('G'), theirs.rowOf('H')], lock(30))]));
+      const gameOf = async (id: string) => (await matchOf(w, mine.event, id)).games[0].id;
+      await w.matches.applyResults({
+        results: [{
+          id: played.id, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2),
+          outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
+          gameOne: { gameId: await gameOf(played.id), scores: [{ sideNumber: 1, score: 24, shootoutScore: null }, { sideNumber: 2, score: 17, shootoutScore: null }], enterableFacts: FED_FACTS },
+        }],
+        sideFills: [], standings: [],
+      });
+      // A quarter already scored in a Game not yet marked under way.
+      await w.games.applySync({
+        enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [], rescheduled: [], scores: [],
+        periods: [{ sportEventRoundMatchId: scored.id, gameId: await gameOf(scored.id), sides: [{ sideNumber: 1, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] }, { sideNumber: 2, periodScores: [] }] }],
+      });
+      return { w, mine, theirs, open: open.id, final: final.id };
+    }
+
+    describe('SportEventRoundMatchRepository.findSquaresGames', () => {
+      it('answers the event\'s Games still to be played with their match\'s shape and no result, in id order, leaving out one played, one with a quarter scored, one whose lock has passed and another event\'s', async () => {
+        const { w, mine, open, final } = await squaresWorld();
+        const choiceOf = async (id: string) => {
+          const { games, ...match } = scheduleOf(await matchOf(w, mine.event, id));
+          return { game: expectDefined(games[0]), match };
+        };
+        const [openChoice, finalChoice] = [await choiceOf(open), await choiceOf(final)];
+
+        expect(await w.matches.findSquaresGames(mine.event, at(8.5))).toEqual([openChoice, finalChoice].sort((left, right) => byText(left.game.id, right.game.id)));
+        expect(await w.matches.findSquaresGames(mine.event, at(9))).toEqual([finalChoice]);
+        expect(await w.matches.findSquaresGames(randomUUID(), at(1))).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findNextSquaresLocks', () => {
+      it('answers each event\'s soonest lock among the Games a squares contest can still be played on, by event id, and nothing for an event with none left or for no events', async () => {
+        const { w, mine, theirs } = await squaresWorld();
+
+        expect(await w.matches.findNextSquaresLocks([theirs.event, mine.event, randomUUID()], at(1))).toEqual(
+          [{ sportEventId: mine.event, locksAt: at(9) }, { sportEventId: theirs.event, locksAt: at(30) }].sort((left, right) => byText(left.sportEventId, right.sportEventId)),
+        );
+        expect(await w.matches.findNextSquaresLocks([mine.event, theirs.event], at(20))).toEqual([{ sportEventId: theirs.event, locksAt: at(30) }]);
+        expect(await w.matches.findNextSquaresLocks([], at(1))).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findRoundCompletedAt', () => {
+      it('answers when the round\'s last result went in, and null for a round with no result, a round the event lacks and another event\'s', async () => {
+        const { w, mine, theirs, semiTwo } = await playedWorld();
+        expect(await w.matches.findRoundCompletedAt(mine.event, 1)).toEqual(at(7.2));
+        await w.matches.applyResults({
+          results: [{
+            id: semiTwo, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.6),
+            outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
+            gameOne: { gameId: (await matchOf(w, mine.event, semiTwo)).games[0].id, scores: [{ sideNumber: 1, score: 3, shootoutScore: null }, { sideNumber: 2, score: 0, shootoutScore: null }], enterableFacts: FED_FACTS },
+          }],
+          sideFills: [], standings: [],
+        });
+
+        expect(await w.matches.findRoundCompletedAt(mine.event, 1)).toEqual(at(7.6));
+        expect([await w.matches.findRoundCompletedAt(mine.event, 2), await w.matches.findRoundCompletedAt(mine.event, 9), await w.matches.findRoundCompletedAt(theirs.event, 1)]).toEqual([null, null, null]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findSeatedFieldRowIds', () => {
       it('answers which of the field rows asked about are on a side of the event\'s matches, each once in id order, and leaves out an unseated row, another event\'s and a row not asked about', async () => {
         const w = world();
@@ -459,7 +561,7 @@ describeRepositoryContract<PlayWorld>(
 
         const locks = await w.matches.findGameLocks([games[1].id, games[0].id, games[0].id, randomUUID()]);
 
-        expect(locks).toEqual(games.slice(0, 2).map((game) => ({ id: game.id, locksAt: game.locksAt })));
+        expect(locks).toEqual(games.slice(0, 2).map((game) => ({ id: game.id, sportEventId: mine.event, locksAt: game.locksAt })));
         expect(await w.matches.findGameLocks([])).toEqual([]);
       });
     });

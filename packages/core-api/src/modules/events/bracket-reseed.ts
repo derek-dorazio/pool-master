@@ -184,7 +184,7 @@ export interface ReseededPlaceGap {
  * (fewer). It counts the round before's matches, not its named teams, since in a round after a
  * reseeded round those are placed later too.
  */
-export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatchResults[], byes: readonly ReseedBye[] = []): ReseededPlaceGap[] {
+export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatchStructure[], byes: readonly ReseedBye[] = []): ReseededPlaceGap[] {
   const fedSides = linkedSides(bracket);
   const owners = teamGroupsOf(bracket, byes);
   const gaps: ReseededPlaceGap[] = [];
@@ -222,7 +222,7 @@ export interface UnevenReseedGroup {
  * its own group. Counted where the teams' group is known before play: a grouped match's winners
  * and a bye's seat; the winners of a groupless match take their group from the teams placed there.
  */
-export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatchResults[], byes: readonly ReseedBye[]): UnevenReseedGroup[] {
+export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatchStructure[], byes: readonly ReseedBye[]): UnevenReseedGroup[] {
   const owners = teamGroupsOf(bracket, byes);
   const uneven: UnevenReseedGroup[] = [];
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {

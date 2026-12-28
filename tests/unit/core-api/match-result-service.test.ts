@@ -203,7 +203,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
-    matches: store.matchRepo(),
+    matches: store.matchRepo(),    eventGames: store.eventGames(),
     contests: { recheckReminders: async () => undefined },
     ...NO_PICKS_ON_EVENT,
     newId: () => {
@@ -242,7 +242,7 @@ async function week() {
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
-    matches: store.matchRepo(),
+    matches: store.matchRepo(),    eventGames: store.eventGames(),
     contests: { recheckReminders: async () => undefined },
     ...NO_PICKS_ON_EVENT,
     newId: () => {

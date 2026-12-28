@@ -177,6 +177,11 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return rows.flatMap(({ id, contestId, tiebreakerActual, countedGameCount }) => (countedGameCount === null ? [] : [{ contestId, contestSeasonSlotId: id, tiebreakerActual, countedGameCount }]));
   }
 
+  async isGameSlotSettled(contestSeasonSlotId: string): Promise<boolean> {
+    const slot = await this.prisma.contestSeasonSlot.findUnique({ where: { id: contestSeasonSlotId }, select: { countedGameCount: true } });
+    return slot !== null && slot.countedGameCount !== null;
+  }
+
   async findSettledSurvivorWeeks(contestEntryIds: readonly string[]): Promise<EntrySettledSurvivorWeek[]> {
     if (contestEntryIds.length === 0) return [];
     const rows = await this.prisma.contestEntrySlotSurvivorStanding.findMany({

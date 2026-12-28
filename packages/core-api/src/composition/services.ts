@@ -52,7 +52,7 @@ import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
 import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
-import { createEventGamesReader } from '../modules/events/wiring';
+import { createEventGamesReader, createGameResultsReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
 export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
@@ -75,7 +75,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -88,6 +88,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
     eventGames: createEventGamesReader(adapters),
+    gameResults: createGameResultsReader(adapters),
     slotStandings: adapters.contestEntrySlotStandings,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,

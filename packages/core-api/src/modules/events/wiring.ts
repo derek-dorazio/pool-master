@@ -255,7 +255,7 @@ export function createRaceResultService(
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
 export function createSportEventBracketService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   derivations: SportEventBracketServiceDeps['derivations'],
   logger?: FastifyBaseLogger,
@@ -267,6 +267,7 @@ export function createSportEventBracketService(
     rounds: ports.sportEventRounds,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     scopeLocks: ports.scopeLocks,
     seats: ports.bracketSeats,
     predictions: ports.contestEntryRoundMatchPredictions,
@@ -490,7 +491,7 @@ export function createSportEventServices(
     now: systemClock,
     seats: ports.bracketSeats,
     field: ports.sportEventParticipants,
-    matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     fieldWriter: createSportEventParticipantService(ports, derivations, playerFieldRows, fieldCache, findings, domainEvents, logger),
     findings,
     providerSeeds,

@@ -15,6 +15,7 @@ import {
   HomeAway,
   MatchStatus,
   PickEmMode,
+  PickOutcome,
   PredictionVoidReason,
   SlotKind,
   ContestType,
@@ -924,7 +925,52 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     ]);
   });
 
-  it('gives each side of a played game its score and outcome, a tie as TIED on both, and a game to come none (#3140)', async () => {
+  describe('once the week has settled (#4064)', () => {
+    /** Alice's full week, played with Thursday won and Monday tied, then settled: Thursday's and Monday's picks saved, Sunday's not, its game completed by hand with no result. */
+    async function settledWeek({ submitted }: { submitted: boolean }) {
+      const context = setup();
+      const { service, input, pick, games, week, world, contest, entrySlotId } = context;
+      if (submitted) await submitFullWeek(context);
+      else await service.saveGamePicks({ ...input, picks: [pick(games.thursday, 3), pick(games.monday, 1)] });
+      week.putMatches([
+        withHomeAway(games.thursday, { status: MatchStatus.COMPLETED, winnerSide: 'HOME', homeScore: 24, awayScore: 17 }),
+        withHomeAway(games.monday, { status: MatchStatus.COMPLETED, winnerSide: null, homeScore: 20, awayScore: 20 }),
+      ]);
+      const picks = submitted ? [...week.predictions.values()] : [];
+      const saved = new Map([[games.thursday.id, { result: PickOutcome.CORRECT, points: 3 }], [games.monday.id, { result: PickOutcome.BUSTED, points: 0 }]]);
+      await week.predictionRepo().saveSettled({
+        contestId: contest.id, sportEventRoundMatchIds: [games.thursday.id, games.sunday.id, games.monday.id],
+        picks: picks.flatMap((row) => { const settled = saved.get(row.sportEventRoundMatchId); return settled ? [{ predictionId: row.id, settled }] : []; }),
+      });
+      world.settledSlots.set(entrySlotId, { tiebreakerActual: null, countedGameCount: 3 });
+      return context;
+    }
+
+    it('shows each pick as its settlement saved it after a game is corrected, one with nothing saved as still undecided, and the points saved as all the week can reach', async () => {
+      const { service, input, week, games } = await settledWeek({ submitted: true });
+      week.putMatches([withHomeAway(games.thursday, { status: MatchStatus.COMPLETED, winnerSide: 'AWAY', homeScore: 17, awayScore: 24 })]);
+
+      const view = await service.getGamePicks(input);
+
+      expect([view.points, view.maxPossiblePoints]).toEqual([3, 3]);
+      expect(new Map(view.games.map((game) => [game.match.id, game.pickScore]))).toEqual(new Map([
+        [games.thursday.id, { outcome: 'CORRECT', points: 3 }],
+        [games.monday.id, { outcome: 'BUSTED', points: 0 }],
+        [games.sunday.id, { outcome: 'PENDING', points: null }],
+      ]));
+    });
+
+    it('scores none of the picks of a week that was never submitted, which counted for nothing', async () => {
+      const { service, input } = await settledWeek({ submitted: false });
+
+      const view = await service.getGamePicks(input);
+
+      expect([view.points, view.maxPossiblePoints, view.pickedCount]).toEqual([null, null, 2]);
+      expect(view.games.map((game) => game.pickScore)).toEqual([null, null, null]);
+    });
+  });
+
+  it('gives each side of a played game its outcome, a tie as TIED on both, and sends no score, which the screen never shows (#4064)', async () => {
     const context = setup();
     const { thursday, sunday, monday } = context.games;
     context.week.putMatches([
@@ -933,10 +979,11 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     ]);
 
     const view = await context.service.getGamePicks(context.input);
-    const result = (matchId: string) => expectDefined(view.games.find((game) => game.match.id === matchId)).sides.map((side) => [side.homeAway, side.score, side.outcome]);
-    expect(result(thursday.id)).toEqual(expect.arrayContaining([['HOME', 24, 'WON'], ['AWAY', 17, 'LOST']]));
-    expect(result(monday.id)).toEqual(expect.arrayContaining([['HOME', 20, 'TIED'], ['AWAY', 20, 'TIED']]));
-    expect(result(sunday.id).map(([, score, outcome]) => [score, outcome])).toEqual([[null, 'PENDING'], [null, 'PENDING']]);
+    const result = (matchId: string) => expectDefined(view.games.find((game) => game.match.id === matchId)).sides.map((side) => [side.homeAway, side.outcome]);
+    expect(result(thursday.id)).toEqual(expect.arrayContaining([['HOME', 'WON'], ['AWAY', 'LOST']]));
+    expect(result(monday.id)).toEqual(expect.arrayContaining([['HOME', 'TIED'], ['AWAY', 'TIED']]));
+    expect(result(sunday.id).map(([, outcome]) => outcome)).toEqual(['PENDING', 'PENDING']);
+    expect(view.games.flatMap((game) => game.sides).some((side) => 'score' in side)).toBe(false);
   });
 
   it('hides another team\'s tiebreaker until its game kicks off, then shows it', async () => {

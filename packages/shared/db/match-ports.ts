@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundSlot, SquaresGameChoice, StartPrecision } from '../domain';
 import type { SeasonSlotTeam } from './sport-catalog-ports';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
@@ -268,10 +268,36 @@ export interface SlotResultsBatchRepository {
   findResultsOfSlots(slots: readonly EventSeasonSlot[]): Promise<SportEventRoundMatchResults[]>;
 }
 
-/** When one Game locks (#3964): what a contest that closes at that Game goes live on. */
+/** When one Game locks (#3964), and whose Game it is: what a contest that closes at that Game goes live on. */
 export interface GameLock {
   id: string;
+  sportEventId: string;
   locksAt: Date | null;
+}
+
+/** How far one event's play of one Season slot has got (#4064). */
+export interface SlotGamesPlayed extends EventSeasonSlot {
+  /** Its head-to-head matches, cancelled ones left out. */
+  games: number;
+  /** Those of them with a result. */
+  played: number;
+}
+
+/**
+ * A match postponed, or with a Game now played elsewhere (#4064), and what says whether its picks
+ * are void (`gamePickVoidReasonOf`): its status and where each of its Games moved.
+ */
+export interface PostponedOrMovedMatch {
+  id: string;
+  seasonSlotId: string;
+  status: MatchStatus;
+  games: readonly Pick<SportEventRoundMatchScheduledGame, 'movedToGameId'>[];
+}
+
+/** The soonest lock of an event's Games a squares contest can still be played on (#4064). */
+export interface NextSquaresLock {
+  sportEventId: string;
+  locksAt: Date;
 }
 
 export interface SportEventRoundMatchRepository {
@@ -281,9 +307,58 @@ export interface SportEventRoundMatchRepository {
    * games reader's `gameCounts` (what an email says of an event). One statement however many events.
    *
    * Don't use for: the matches themselves (use `findShapesInSeasonSlots` for named slots);
-   * games played or left to play (a count by status is its own question, to be added here).
+   * games played of a slot's (use `countPlayedInSeasonSlots`).
    */
   countBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchCount[]>;
+  /**
+   * How many head-to-head matches each of these events has in the named Season slots, cancelled
+   * ones left out, and how many have a result (#4064), counted by the database: one row per event
+   * and slot that has any, by event then slot. For the event games reader's `slotGamesPlayed` (a live contest's
+   * progress). Two statements however many events and slots.
+   *
+   * Don't use for: the matches themselves (use `findShapesInSeasonSlots`); a whole event's count
+   * (use `countBySportEvents`); what a week offers a new contest (use `countWeekGamesBySportEvents`).
+   */
+  countPlayedInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotGamesPlayed[]>;
+  /**
+   * The event's head-to-head matches that are postponed or have a Game now played elsewhere
+   * (#4064), in round and match-number order, each with its Season slot: usually none. For the event
+   * games reader's `gamesOutOfSlot`, which says why each one's picks are void. One statement.
+   *
+   * Don't use for: which slot a game moved to (use `findMovedToSlots`); a slot's games (use
+   * `findSchedulesInSeasonSlots`).
+   */
+  findPostponedOrMoved(sportEventId: string): Promise<PostponedOrMovedMatch[]>;
+  /**
+   * The event's Games a squares contest can be played on now (#711, #2050, #4064), with the match
+   * each is a Game of as its shape, in id order: a Game of a head-to-head match in a slot that takes squares
+   * (`squaresEligible`: a two-legged tie or a short series says no), still to be played, its lock
+   * after `now` (#3078; one with no lock yet is left out), and no period of play scored, which the
+   * database checks, so no score is read. For the event games reader's `squaresGameChoices`. One statement.
+   *
+   * Don't use for: only when the next one locks (use `findNextSquaresLocks`); the Game a squares
+   * contest is on (use `findGameLocks` or `findResultsByGameIds`).
+   */
+  findSquaresGames(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
+  /**
+   * The soonest lock among each event's `findSquaresGames` Games (#4064), worked out by the
+   * database, by event id; an event with no such Game leaves nothing. For the event games reader's
+   * `nextSquaresLocks` (when a squares contest made now would close). One statement however many events.
+   *
+   * Don't use for: the Games to choose from (use `findSquaresGames`); a contest's own Game's lock
+   * (use `findGameLocks`).
+   */
+  findNextSquaresLocks(sportEventIds: readonly string[], now: Date): Promise<NextSquaresLock[]>;
+  /**
+   * When the last result of one round of the event went in (#4064): the latest completion time
+   * among the Games of its completed head-to-head matches, worked out by the database, or null when
+   * it has none (every match cancelled, or none played). For the event games reader's
+   * `roundCompletedAt` (a finished round's standings email). One statement.
+   *
+   * Don't use for: whether the round is finished (a rule over its matches' statuses,
+   * `lastFinishedMatchRound`); one match's completion (`matchCompletedAt` over its schedule).
+   */
+  findRoundCompletedAt(sportEventId: string, roundNumber: number): Promise<Date | null>;
   /**
    * Which of these field rows are seated in one of the event's head-to-head matches (#3964): the
    * ids, of those asked about, that are a side of a match, each once. For the event games
@@ -335,8 +410,8 @@ export interface SportEventRoundMatchRepository {
   /**
    * These events' head-to-head matches played in the named Season slots as their schedule (#4052),
    * each event's in round and match-number order: the shape, and each Game's kickoff, lock, status
-   * and where each side plays. No score. For a board listing one week's games after it settled,
-   * asked through the event games reader's `slotSchedules`. One statement however many events and slots.
+   * and where each side plays. No score. For a board listing one week's games after it settled, a
+   * weekly pick sheet and a draft's reminder, asked through the event games reader's `slotSchedules`. One statement however many events and slots.
    *
    * Don't use for: a rule that reads no Game (use `findShapesInSeasonSlots`); whole events (use
    * `findSchedulesBySportEvents`); matches a pick names (use `findSchedulesByMatchIds`); a score

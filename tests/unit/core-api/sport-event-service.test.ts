@@ -123,7 +123,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
-      matches: store.matchRepo(),
+      matches: store.matchRepo(),      eventGames: store.eventGames(),
       ...NO_PICKS_ON_EVENT,
       contests: { recheckReminders: async () => undefined },
     }),

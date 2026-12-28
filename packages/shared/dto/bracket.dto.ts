@@ -102,7 +102,12 @@ const SquaresGameChoiceDtoSchema = z.object({
   sportEventRoundMatchGameId: z.uuid().describe('The Game: what CreateContestRequest.sportEventRoundMatchGameId takes.'),
   gameNumber: z.number().int().min(1).describe('Its number in its match: 1 for a single game, a series\' games in the order they are played.'),
   scheduledDate: z.iso.datetime().nullable().describe('The Game\'s kickoff, which closes a squares contest on it; null while it is to be announced.'),
-  match: SportEventRoundMatchDtoSchema.describe('The match it is a Game of: its round, its slot and its two sides.'),
+  roundNumber: z.number().int().describe('The round of the match it is a Game of, for the round\'s name.'),
+  sides: z.array(z.object({
+    sideNumber: sideNumber.describe('The side\'s fixed place in the match: 1 or 2.'),
+    sportEventParticipantId: z.uuid().nullable().describe('The field row playing the side; null until it is decided.'),
+    homeAway: HomeAwayDtoSchema,
+  })).describe('The Game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
 }).describe('A Game a squares contest can be played on.');
 
 export const SquaresGameChoicesResponseSchema = z.object({

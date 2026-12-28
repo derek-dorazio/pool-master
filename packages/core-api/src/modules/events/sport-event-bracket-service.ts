@@ -66,7 +66,6 @@ import {
   SportEventStatus,
   sportVocabulary,
   isInField,
-  squaresGameChoices,
   type SquaresGameChoice,
   StartPrecision,
   MATCH_INITIAL_STATUS,
@@ -79,6 +78,7 @@ import {
   ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
+import type { EventGamesReads } from './event-games-reader';
 import { SportEventError } from './errors';
 import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
@@ -258,6 +258,8 @@ export interface SportEventBracketServiceDeps {
   field: SportEventParticipantRepository;
   /** Every write of the bracket, and the reads being retired (#3964). */
   matches: SportEventRoundMatchRepository;
+  /** What a release still waits on, and the Games a squares contest can be on: neither needs a score (#4064). */
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'squaresGameChoices'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
@@ -296,13 +298,13 @@ export class SportEventBracketService {
   }
 
   /**
-   * The Games a squares contest can be played on now (`squaresGameChoices`, #2050), the default
+   * The Games a squares contest can be played on now (#2050), the default
    * first: what Create contest lists, and the one rule create checks a chosen Game against.
    * 422 SPORT_EVENT_NOT_BRACKET for an event that plays no matches.
    */
   async listSquaresGameChoices(sportEventId: string): Promise<SquaresGameChoice[]> {
     await this.requireBracketEvent(sportEventId);
-    return squaresGameChoices(await this.deps.matches.findBySportEvent(sportEventId), this.deps.now());
+    return this.deps.eventGames.squaresGameChoices(sportEventId, this.deps.now());
   }
 
   /**
@@ -588,7 +590,7 @@ export class SportEventBracketService {
       return [];
     }
     const [bracket, field] = await Promise.all([
-      this.deps.matches.findBySportEvent(event.id),
+      this.deps.eventGames.eventShapes([event.id]),
       this.deps.field.findBySportEvent(event.id),
     ]);
     if (bracket.length === 0) {

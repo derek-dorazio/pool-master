@@ -173,9 +173,10 @@ export async function loadPickEmWeekStandings(
     else picksByEntry.set(prediction.contestEntryId, [prediction]);
   }
 
+  const results = new Map(matches.map((match) => [match.id, match]));
   const scored = entries.map((entry) => ({
     entry,
-    score: scoreGamePicks(games, picksByEntry.get(entry.id) ?? [], scoring),
+    score: scoreGamePicks(games, picksByEntry.get(entry.id) ?? [], scoring, results),
     tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
   }));
   // A pick'em week reads Games, not a field, so a winning score against par is not among its facts.

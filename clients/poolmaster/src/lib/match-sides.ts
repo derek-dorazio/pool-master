@@ -76,7 +76,7 @@ export function billedSides(match: Pick<SportEventRoundMatchDto, 'sides' | 'game
   return billInOrder(match.sides, (side) => sideResultIn(game, side.sideNumber)?.homeAway ?? HomeAway.NONE);
 }
 
-/** A pick screen game's two sides (#2016) as a schedule bills them, from where the API says each plays. */
+/** The two sides of a game whose read says where each plays (a pick screen's, #2016, a pick'em board's, a squares game choice's), as a schedule bills them. */
 export function billedPickSides<Side extends Pick<GamePickSideDto, 'sideNumber' | 'homeAway'>>(game: { sides: readonly Side[] }): BilledSides<Side> {
   return billInOrder(game.sides, (side) => side.homeAway);
 }

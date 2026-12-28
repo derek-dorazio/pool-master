@@ -80,14 +80,15 @@ export function mapRoundSlotToDto({ seasonSlotId, name, slotKind, weekNumber, pe
   return { seasonSlotId, name, slotKind, weekNumber, periods: periods === null ? null : { unit: periods.unit, count: periods.count } };
 }
 
-/** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`) and match; the first is the default. */
+/** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`), its round and who plays where; the first is the default. */
 export function toSquaresGameChoicesResponse(choices: readonly SquaresGameChoice[]): SquaresGameChoicesResponse {
   return {
     games: choices.map(({ game, match }) => ({
       sportEventRoundMatchGameId: game.id,
       gameNumber: game.gameNumber,
       scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-      match: mapSportEventRoundMatchToDto(match),
+      roundNumber: match.roundNumber,
+      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
     })),
     defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,
   };

@@ -8,6 +8,7 @@ import {
   HomeAway,
   matchScoreOf,
   MatchStatus,
+  PredictionVoidReason,
   ProviderCode,
   SlotKind,
   type SportEventRoundMatchResults,
@@ -16,6 +17,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { expectDefined } from '../../support/expect-defined';
+import { inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 
@@ -49,7 +51,8 @@ const OTHER_EVENT = legacyMatch({
 const STORED = [WON, UNDER_WAY, WAITING, OTHER_EVENT];
 
 /** The reader over a match repository holding `STORED`, recording which read each question made and what it asked for. */
-function reader() {
+function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
+  const stored = inMemoryMatchReads(async () => matches);
   const reads: string[] = [];
   const games = new EventGamesReader({
     matches: {
@@ -73,7 +76,7 @@ function reader() {
       },
       findGameLocks: async (gameIds) => {
         reads.push(`locks:${gameIds.join(',')}`);
-        return STORED.flatMap((match) => match.games).filter((game) => gameIds.includes(game.id)).map((game) => ({ id: game.id, locksAt: game.locksAt }));
+        return STORED.flatMap((match) => match.games).filter((game) => gameIds.includes(game.id)).map((game) => ({ id: game.id, sportEventId: game.sportEventId, locksAt: game.locksAt }));
       },
       findSchedulesBySportEvents: async (sportEventIds) => {
         reads.push(`schedules:${sportEventIds.join(',')}`);
@@ -82,6 +85,26 @@ function reader() {
       findSchedulesInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
         reads.push(`slotSchedules:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId)).map(scheduleOf);
+      },
+      countPlayedInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
+        reads.push(`played:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
+        return stored.countPlayedInSeasonSlots(sportEventIds, seasonSlotIds);
+      },
+      findPostponedOrMoved: async (sportEventId) => {
+        reads.push(`outOfSlot:${sportEventId}`);
+        return stored.findPostponedOrMoved(sportEventId);
+      },
+      findSquaresGames: async (sportEventId, now) => {
+        reads.push(`squares:${sportEventId}`);
+        return stored.findSquaresGames(sportEventId, now);
+      },
+      findNextSquaresLocks: async (sportEventIds, now) => {
+        reads.push(`squaresLocks:${sportEventIds.join(',')}`);
+        return stored.findNextSquaresLocks(sportEventIds, now);
+      },
+      findRoundCompletedAt: async (sportEventId, roundNumber) => {
+        reads.push(`roundCompleted:${sportEventId}:${String(roundNumber)}`);
+        return stored.findRoundCompletedAt(sportEventId, roundNumber);
       },
       findSchedulesByMatchIds: async (matchIds) => {
         reads.push(`matchSchedules:${matchIds.join(',')}`);
@@ -159,8 +182,62 @@ describe('EventGamesReader', () => {
 
     const locks = await games.gameLocks([game.id, 'no-such-game']);
 
-    expect(locks).toEqual([{ id: game.id, locksAt: game.locksAt }]);
+    expect(locks).toEqual([{ id: game.id, sportEventId: 'event-1', locksAt: game.locksAt }]);
     expect(reads).toEqual([`locks:${game.id},no-such-game`]);
+  });
+
+  it('counts the games of the named slots and how many are played, a cancelled one in neither, from one count', async () => {
+    const cancelled = legacyMatch({ id: 'wild-card-3', sportEventId: 'event-1', roundNumber: 1, matchNumber: 3, status: MatchStatus.CANCELLED, slot: WILD_CARD });
+    const { games, reads } = reader([...STORED, cancelled]);
+
+    expect(await games.slotGamesPlayed(['event-1', 'event-2'], [WILD_CARD.seasonSlotId])).toEqual([
+      { sportEventId: 'event-1', seasonSlotId: WILD_CARD.seasonSlotId, games: 2, played: 1 },
+      { sportEventId: 'event-2', seasonSlotId: WILD_CARD.seasonSlotId, games: 1, played: 0 },
+    ]);
+    expect(reads).toEqual(['played:event-1,event-2:season-wild-card']);
+  });
+
+  it('names a postponed game and one moved to another slot, each with its slot and why its picks are void, and not a match with a Game still to play in its slot', async () => {
+    const movedOf = (id: string, matchNumber: number, moved: readonly (string | null)[]) => {
+      const match = legacyMatch({ id, sportEventId: 'event-1', matchNumber, slot: WILD_CARD });
+      const game = expectDefined(match.games.at(0));
+      return { ...match, games: moved.map((movedToGameId, index) => ({ ...game, id: `${id}-g${String(index + 1)}`, gameNumber: index + 1, movedToGameId })) };
+    };
+    const postponed = legacyMatch({ id: 'postponed', sportEventId: 'event-1', matchNumber: 4, status: MatchStatus.POSTPONED, slot: DIVISIONAL });
+    const { games, reads } = reader([WON, movedOf('moved', 5, ['week-9-g1']), movedOf('one-leg-moved', 6, ['week-9-g2', null]), postponed]);
+
+    expect((await games.gamesOutOfSlot('event-1')).sort((left, right) => (left.sportEventRoundMatchId < right.sportEventRoundMatchId ? -1 : 1))).toEqual([
+      { sportEventRoundMatchId: 'moved', seasonSlotId: WILD_CARD.seasonSlotId, reason: PredictionVoidReason.GAME_MOVED },
+      { sportEventRoundMatchId: 'postponed', seasonSlotId: DIVISIONAL.seasonSlotId, reason: PredictionVoidReason.GAME_POSTPONED },
+    ]);
+    expect(reads).toEqual(['outOfSlot:event-1']);
+  });
+
+  it('offers a squares contest the event\'s Games still to be played, the soonest to lock first and with no score, and says when each event\'s next one locks', async () => {
+    const soon = new Date('2099-01-10T18:00:00.000Z');
+    const later = new Date('2099-01-11T18:00:00.000Z');
+    const open = (id: string, sportEventId: string, matchNumber: number, scheduledDate: Date | null) => legacyMatch({ id, sportEventId, matchNumber, slot: WILD_CARD, scheduledDate });
+    const { games, reads } = reader([WON, open('later', 'event-1', 1, later), open('soon', 'event-1', 2, soon), open('no-lock', 'event-1', 3, null), open('elsewhere', 'event-2', 1, later)]);
+    const now = new Date('2099-01-01T00:00:00.000Z');
+
+    const choices = await games.squaresGameChoices('event-1', now);
+
+    expect(choices.map(({ game }) => game.id)).toEqual(['soon-g1', 'later-g1']);
+    expect(choices.some(({ game }) => 'sideResults' in game)).toBe(false);
+    expect(await games.nextSquaresLocks(['event-1', 'event-2', 'event-9'], now)).toEqual(new Map([['event-1', soon], ['event-2', later]]));
+    expect(reads).toEqual(['squares:event-1', 'squaresLocks:event-1,event-2,event-9']);
+  });
+
+  it('says when a round\'s last result went in, and nothing for a round with none', async () => {
+    const at = new Date('2026-01-11T04:00:00.000Z');
+    const { games, reads } = reader([
+      legacyMatch({ id: 'first', sportEventId: 'event-1', status: MatchStatus.COMPLETED, slot: WILD_CARD, completedAt: new Date('2026-01-10T22:00:00.000Z') }),
+      legacyMatch({ id: 'last', sportEventId: 'event-1', matchNumber: 2, status: MatchStatus.COMPLETED, slot: WILD_CARD, completedAt: at }),
+      WAITING,
+    ]);
+
+    expect([await games.roundCompletedAt('event-1', 1), await games.roundCompletedAt('event-1', 2)]).toEqual([at, null]);
+    expect(reads).toEqual(['roundCompleted:event-1:1', 'roundCompleted:event-1:2']);
   });
 
   it('hands out an event\'s matches with each Game\'s kickoff and home and away, from one read, with no result on a Game', async () => {

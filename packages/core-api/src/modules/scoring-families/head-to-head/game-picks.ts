@@ -119,6 +119,13 @@ function coverOf(game: SportEventRoundMatchResults): string | null | undefined {
   return margin > 0 ? spreadSide.sportEventParticipantId : otherSide.sportEventParticipantId;
 }
 
+/** The completed game with its result, which a pool against the spread is scored by. */
+function resultOf(game: SportEventRoundMatchStructure, results: ReadonlyMap<string, SportEventRoundMatchResults>): SportEventRoundMatchResults {
+  const result = results.get(game.id);
+  if (result === undefined) throw new Error(`Completed game ${game.id} was scored against the spread without its result`);
+  return result;
+}
+
 /**
  * What a pick is worth when it is correct: the scoring's points per win, times its confidence
  * value in a confidence pool.
@@ -129,13 +136,16 @@ function pickValue(pick: GamePick, { mode, pointsPerWin }: GamePickScoring): num
 
 /**
  * Scores an entry's picks for a week against its games. `games` are the week's games, cancelled
- * ones left out, each completed game with its result; a pick on a game not among them scores
- * nothing and is not counted.
+ * ones left out; a pick on a game not among them scores nothing and is not counted. Who won is all
+ * a straight-up pick needs, so only a pool against the spread reads a score: `results` holds each
+ * of its completed games with its result, by match id, and is empty for any other pool. A completed
+ * game missing from it is a broken caller, thrown, never scored as a push.
  */
 export function scoreGamePicks(
-  games: readonly SportEventRoundMatchResults[],
+  games: readonly SportEventRoundMatchStructure[],
   picks: readonly GamePick[],
   scoring: GamePickScoring,
+  results: ReadonlyMap<string, SportEventRoundMatchResults>,
 ): BracketScore {
   const againstTheSpread = scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD;
   const gamesById = new Map(games.map((game) => [game.id, game]));
@@ -149,7 +159,7 @@ export function scoreGamePicks(
     const value = pickValue(pick, scoring);
     // A sport with tie picks has no spread pools (contest setup refuses them), so a pick against
     // the spread always names a team.
-    const cover = againstTheSpread ? coverOf(game) : undefined;
+    const cover = againstTheSpread && game.status === MatchStatus.COMPLETED ? coverOf(resultOf(game, results)) : undefined;
     if (game.status !== MatchStatus.COMPLETED) {
       scored.set(game.id, { outcome: PickOutcome.PENDING, points: null });
       pendingPoints += value;

@@ -542,6 +542,14 @@ export interface ContestEntrySlotStandingRepository {
    */
   findSettledGameSlots(contestIds: readonly string[]): Promise<SettledGameSlot[]>;
   /**
+   * Whether this one covered slot of a contest that counts games has settled (#4064): a pick'em or
+   * survivor week, or a bracket. Its picks then show what the settle saved on them
+   * (`ContestEntryRoundMatchPrediction.settled`). Asked by the pick sheet.
+   * Don't use for: what the settle saved on the slot, or a contest's other slots
+   * (`findSettledGameSlots`); a roster contest, which counts no games.
+   */
+  isGameSlotSettled(contestSeasonSlotId: string): Promise<boolean>;
+  /**
    * The entries' settled survivor weeks (#3969, #4052), by entry: how each week went and why. The
    * lives lost follow from them. A week not settled has none, nor one the entry was out for, or had
    * not yet entered a pick by, when it settled. One statement however many entries. For every reading of a survivor season: its board, its settlement, the

@@ -229,7 +229,7 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
     expect(expectDefined((await getEventBracket({ client: a, path: { eventId: emptyWeekId } })).data).matches.map((game) => game.status)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED', 'CANCELLED']);
     events = { title: titleId, emptyWeek: emptyWeekId, knockout: knockoutId };
     const [titleGame] = expectDefined((await getEventBracket({ client: a, path: { eventId: titleId } })).data).matches;
-    titleGameId = await squaresGameIdOf(a, titleId, expectDefined(titleGame).id);
+    titleGameId = await squaresGameIdOf(a, titleId, expectDefined(titleGame));
     // The league's contest types, as a migration gives a new league (copies of a seeded league's).
     templates = {
       squares: await contestTemplateFor([events.title], ContestType.SQUARES),

@@ -1152,6 +1152,7 @@ export class InMemoryContestWorld {
           return settled === undefined || settled.countedGameCount === null ? [] : [{ contestId: contest.id, contestSeasonSlotId, tiebreakerActual: settled.tiebreakerActual, countedGameCount: settled.countedGameCount }];
         }))
         .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId)),
+      isGameSlotSettled: async (contestSeasonSlotId) => (this.settledSlots.get(contestSeasonSlotId)?.countedGameCount ?? null) !== null,
       findSettledSurvivorWeeks: async (contestEntryIds) => [...this.slotStandings.entries()].filter(([, row]) => contestEntryIds.includes(row.contestEntryId))
         .sort(([, left], [, right]) => compareIds(left.contestEntryId, right.contestEntryId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId))
         .flatMap(([key, { contestEntryId, contestSeasonSlotId }]) => {

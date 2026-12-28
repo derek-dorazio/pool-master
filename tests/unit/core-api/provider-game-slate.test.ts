@@ -82,7 +82,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
-    matches: store.matchRepo(),
+    matches: store.matchRepo(),    eventGames: store.eventGames(),
     contests: { recheckReminders: jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined) },
     ...NO_PICKS_ON_EVENT,
     newId: () => {
@@ -603,7 +603,7 @@ describe('ProviderGameSlateService', () => {
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
-        matches: store.matchRepo(),
+        matches: store.matchRepo(),        eventGames: store.eventGames(),
         contests: { recheckReminders: jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined) },
         ...NO_PICKS_ON_EVENT,
         newId: () => {
@@ -973,7 +973,7 @@ describe('ProviderGameSlateService', () => {
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
-        matches: store.matchRepo(),
+        matches: store.matchRepo(),        eventGames: store.eventGames(),
         contests: { recheckReminders: jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined) },
         ...NO_PICKS_ON_EVENT,
         newId: () => {

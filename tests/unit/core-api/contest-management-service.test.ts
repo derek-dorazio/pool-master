@@ -1,3 +1,4 @@
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
@@ -25,7 +26,6 @@ import { LeagueStatus,
   MatchFormat,
   type ContestTemplateSlot,
   SeasonSlotStatus,
-  squaresGameChoices,
   contestFormatForContestType,
   TiebreakerKind,
   TierSetKind,
@@ -3724,7 +3724,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     });
     const withGame = { ...match, games: match.games.map((game) => ({ ...game, id: gameStatus === null ? 'another-game' : GAME_ID })) };
     reader.findSquaresGameChoices.mockImplementation(async (sportEventId: string, now: Date) =>
-      (sportEventId === EVENT_ID ? squaresGameChoices([withGame], now) : []));
+      gameReadersOver(inMemoryMatchReads(async () => [{ ...withGame, sportEventId: EVENT_ID }])).eventGames.squaresGameChoices(sportEventId, now));
     const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
@@ -4109,7 +4109,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { ...store.matchRepo(), findBySportEvent: async () => ports.games ?? [], findBySportEvents: async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT })), ids) },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))).matches }, games: store.gameRepo() }),
+      eventGames: gameReadersOver(inMemoryMatchReads(async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT, games: game.games.map((played) => ({ ...played, sportEventId: EVENT })) })))).eventGames,
       rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
     });
