@@ -4,6 +4,7 @@ import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeNam
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
+  FinishedContestDto,
   ContestConfigTemplateDto,
   ContestDto,
   ContestEntryDto,
@@ -441,5 +442,19 @@ export function myContestEntriesData(
       const bestPlace = ranked.reduce<ContestEntryPlaceDto | null>((best, place) => (best === null || place.position < best.position ? place : best), null);
       return { contestId, entries: mine, bestPlace };
     }),
+  };
+}
+
+/** A finished contest on Manage contests' History, as `listYearFinishedContests` answers it. */
+export function buildFinishedContest(overrides: Partial<FinishedContestDto> = {}): FinishedContestDto {
+  return {
+    id: overrides.contestId ?? 'contest-1',
+    contestId: 'contest-1',
+    name: 'Masters Tiers',
+    sportLeagueName: 'PGA Tour',
+    contestType: 'TIERED',
+    completedAt: '2026-04-13T22:00:00.000Z',
+    rankedEntryCount: 12,
+    ...overrides,
   };
 }

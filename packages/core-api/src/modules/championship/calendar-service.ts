@@ -6,12 +6,12 @@
 
 import type { ChampionshipYearRepository, CrownedCupReader, CupRepository, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, PlanFeature } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, currentChampionshipYear, PlanFeature } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 
 export interface ChampionshipCalendarServiceDeps {
-  years: Pick<LeagueChampionshipYearRepository, 'readCalendarInput'>;
+  years: Pick<LeagueChampionshipYearRepository, 'readCalendarInput' | 'readCurrentYearInput'>;
   /** Each open year's Seasons and slots, for its settle date (`championshipYearSettlesAt`). */
   settleSeasons: Pick<ChampionshipYearRepository, 'readSettleSeasons'>;
   /** The seasons the league has an open cup in, which the year picker offers beside the calendar's years (#3135). */
@@ -58,8 +58,20 @@ export class ChampionshipCalendarService {
   }
 
   /**
+   * The championship year the league is in now, the same one its calendar names; null when there is
+   * none: League home and the championship's settings.
+   * Don't use for: the league's other years, or whether a year is closed (`getCalendar`).
+   */
+  async getCurrentYear(leagueId: string): Promise<number | null> {
+    const currentYear = currentChampionshipYear(await this.deps.years.readCurrentYearInput(leagueId, this.now()));
+    this.deps.logger?.debug({ action: 'championship.currentYear', data: { leagueId, currentYear } }, 'Read a league\'s current championship year');
+    return currentYear;
+  }
+
+  /**
    * Which championship years a league has, which is current, what holds each open one open and when
    * it settles, and the years its year picker offers under its plan: for the championship screens.
+   * Don't use for: a page that only names the current year (`getCurrentYear`).
    */
   async getCalendar(leagueId: string): Promise<ChampionshipCalendarView> {
     const [input, entitlements] = await Promise.all([

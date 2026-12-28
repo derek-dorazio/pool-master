@@ -124,6 +124,11 @@ const ChampionshipCalendarResponseSchema = z.object({
   years: z.array(ChampionshipCalendarYearDtoSchema).describe('Every year the league has a counted contest in, every closed year and the current year, newest first.'),
   offeredYears: z.array(z.number().int()).describe('The years Championships and a team\'s history offer in their year picker (#3135), newest first, for the league\'s plan: with PAST_YEARS every year in `years` and, with CUP_STANDINGS, every season the league has a cup in; without PAST_YEARS only the open years. The pages read this one list and merge nothing.'),
 }).describe('The league\'s championship years, open and closed, and the one it is in now (#2021).');
+
+export const CurrentChampionshipYearResponseSchema = z.object({
+  currentYear: ChampionshipCalendarResponseSchema.shape.currentYear,
+}).describe('The championship year the league is in now, the one its calendar names (#3979).');
+
 export type ChampionshipCalendarResponse = z.infer<typeof ChampionshipCalendarResponseSchema>;
 
 export const PointsProfilePlaceDtoSchema = z.object({
@@ -174,4 +179,5 @@ registerSchema('ChampionshipYearAdminDto', ChampionshipYearAdminDtoSchema);
 registerSchema('ChampionshipYearAdminListResponse', ChampionshipYearAdminListResponseSchema);
 registerSchema('ChampionshipCalendarContestDto', ChampionshipCalendarContestDtoSchema);
 registerSchema('ChampionshipCalendarYearDto', ChampionshipCalendarYearDtoSchema);
+registerSchema('CurrentChampionshipYearResponse', CurrentChampionshipYearResponseSchema);
 registerSchema('ChampionshipCalendarResponse', ChampionshipCalendarResponseSchema);

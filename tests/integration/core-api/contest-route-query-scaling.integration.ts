@@ -903,9 +903,9 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
   it("GET a league's finished-contest years: the same statements for 2 years as for 20", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contests/finished-years',
+      route: 'GET /api/v1/leagues/{id}/history/contest-years',
       seed: seedFinishedYears,
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contests/finished-years`, commissioner),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/contest-years`, commissioner),
       rowsShown: (response) => okBody(response, ContestFinishedYearsResponseSchema).years.length,
     });
   });

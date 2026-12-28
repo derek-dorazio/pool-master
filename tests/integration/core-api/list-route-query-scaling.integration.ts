@@ -14,7 +14,9 @@ import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ContestListResponseSchema,
+  ContestFinishedYearsResponseSchema,
   ContestResultListResponseSchema,
+  FinishedContestListResponseSchema,
   SquadLatestContestsResponseSchema,
   CupListResponseSchema,
   CupSquadPointsResponseSchema,
@@ -435,6 +437,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it.each([['an open', false], ['a closed', true]] as const)("GET %s year's finished contests without their winners: the same statements for 2 contests as for 20 (#4066)", async (_name, closed) => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/finished-contests',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear, closed }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/finished-contests?year=${String(LAST_SEEDED_YEAR)}`, commissioner),
+      rowsShown: (response) => okBody(response, FinishedContestListResponseSchema).contests.filter((contest) => contest.rankedEntryCount > 0).length,
+    });
+  });
+
   it("GET a team's counted contests of a year: the same statements for 2 contests as for 20 (#1570)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/counted-contests',
@@ -503,6 +514,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
         commissioner,
       ),
       rowsShown: (response) => okBody(response, ContestResultListResponseSchema).contests.filter((contest) => contest.winners.length > 0).length,
+    });
+  });
+
+  it('GET the years a league has finished contests in, each closed: the same statements for 2 years as for 20 (#4066)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/contest-years',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, closed: true }),
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/contest-years`, commissioner),
+      rowsShown: (response) => okBody(response, ContestFinishedYearsResponseSchema).years.length,
     });
   });
 

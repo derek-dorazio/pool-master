@@ -123,7 +123,7 @@ are covered by the `sports/` row, not one row each.
 | What makes two contests the same recurring contest, and so one perpetual trophy | `perpetual-trophy-key.ts` | `trophyKeyOf`: the setup, and for a one-slot contest its covered slot definitions. Called for an open year and once by the year close, which stores the ids; a closed year reads the stored ids and never calls it (#3971) |
 | How a final contest counted in its championship year | `championship.ts` | `contestResultCountOf` (#3971) |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
-| A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
+| A league's championship years | `championship-calendar.ts` | `championshipCalendar`, and `currentChampionshipYear` for the one it is in now; never the clock |
 | When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored |
 | League plan limits, each plan feature's group, and the features a league switch takes away | `league-plans.ts` | `findFallingPlanLimit`, `PLAN_FEATURE_GROUP`, `CHAMPIONSHIP_SWITCH_FEATURES`, `CUPS_SWITCH_FEATURES` |
 | Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf`, `eventTakesScores` (the one rule for whether a feed's scores are written: publisher, `recordResults`, Sync now) |

@@ -7,7 +7,6 @@ import type {
   ContestCoveredSlotDto,
   ContestSportEventDto,
   ContestResponse,
-  ContestFinishedYearsResponse,
   ContestListResponse,
   ContestEntryDto,
   ContestEntryParticipantDetailDto,
@@ -346,11 +345,6 @@ export function toContestListResponse(
       times: counts.times.get(c.id) ?? null,
     })),
   };
-}
-
-/** The years a league has finished contests in, newest first. */
-export function toContestFinishedYearsResponse(years: readonly number[]): ContestFinishedYearsResponse {
-  return { years: [...years] };
 }
 
 /** An entry, with its lineup (its picked participants and spends) when the viewer may see it (`null` hides it). */

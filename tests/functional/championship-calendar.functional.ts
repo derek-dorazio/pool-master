@@ -1,4 +1,5 @@
-import { getChampionshipCalendar } from '@poolmaster/contract/sdk';
+import { getChampionshipCalendar, getCurrentChampionshipYear } from '@poolmaster/contract/sdk';
+import { CurrentChampionshipYearResponseSchema } from '@poolmaster/shared/dto';
 import { ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -20,7 +21,13 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     const prisma = getFunctionalPrisma();
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Calendar Keeper', leagueName: `Calendar League ${Date.now()}` });
     const outsider = await buildRegisteredUser({ displayName: 'Calendar Outsider' });
-    const calendar = async () => expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data);
+    /** The calendar, once the current year's own route has named the same year (#3979). */
+    const calendar = async () => {
+      const answer = expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data);
+      const current = (await getCurrentChampionshipYear({ client: commissioner.client, path: { id: league.id } })).data;
+      expect(CurrentChampionshipYearResponseSchema.parse(current)).toEqual({ currentYear: answer.currentYear });
+      return answer;
+    };
 
     const currentSeasons = await prisma.sportLeague.findMany({ where: { isActive: true, currentSeasonId: { not: null } }, select: { currentSeason: { select: { championshipYear: true } } } });
     const earliestCurrentSeason = Math.min(...currentSeasons.map((row) => expectDefined(row.currentSeason).championshipYear));
@@ -48,5 +55,6 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     expect(closed.years.find((year) => year.championshipYear === 2027)?.settlesAt).toBeNull();
 
     expect((await getChampionshipCalendar({ throwOnError: false, client: outsider.client, path: { id: league.id } })).response?.status).toBe(403);
+    expect((await getCurrentChampionshipYear({ throwOnError: false, client: outsider.client, path: { id: league.id } })).response?.status).toBe(403);
   });
 });

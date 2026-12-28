@@ -664,29 +664,6 @@ describe('ContestRepository', () => {
     expect(await repos().contests.findByLeagues([], [ContestStatus.OPEN])).toEqual([]);
   });
 
-  it("lists a league's completed contests of a championship year however late they went final, latest finish first, and the championship years it has them in (#1161, #2021)", async () => {
-    const { league, event } = await createLeagueAndEvent();
-    const other = await createLeagueAndEvent();
-    const finishAt = async (name: string, endsAt: Date, status: ContestStatus = ContestStatus.COMPLETED) => {
-      const contest = await createContest(league.id, event.id, name, status);
-      await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt } });
-      return contest;
-    };
-    const spring = await finishAt('Spring', new Date('2025-04-14T00:00:00.000Z'));
-    const year = (await getPrisma().contest.findUniqueOrThrow({ where: { id: spring.id }, select: { championshipYear: true } })).championshipYear;
-    // Went final well into the next calendar year, as a Super Bowl pool does: still its Season's year.
-    const nextFebruary = await finishAt('Next February', new Date(`${String(year + 1)}-02-09T04:00:00.000Z`));
-    await finishAt('Live, ends later', new Date('2025-06-01T00:00:00.000Z'), ContestStatus.ACTIVE);
-    const elsewhere = await createContest(other.league.id, other.event.id, 'Elsewhere', ContestStatus.COMPLETED);
-    await getPrisma().contest.update({ where: { id: elsewhere.id }, data: { endsAt: new Date('2024-05-01T00:00:00.000Z') } });
-
-    const finished = await repos().contests.findFinishedByLeague(league.id, year);
-
-    expect(finished.map((contest) => contest.id)).toEqual([nextFebruary.id, spring.id]);
-    await expect(repos().contests.findFinishedByLeague(league.id, year + 1)).resolves.toEqual([]);
-    await expect(repos().contests.findFinishedYearsByLeague(league.id)).resolves.toEqual([year]);
-  });
-
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'To Start', ContestStatus.OPEN);
