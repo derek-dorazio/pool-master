@@ -9,7 +9,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import type { CupRepository } from '@poolmaster/shared/db';
+import type { CrownedCupReader } from '@poolmaster/shared/db';
 import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
@@ -21,20 +21,21 @@ const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 40
 
 export interface CupsModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
   cupService: CupService;
-  /** The cup a route's path names, for the year its plan gate reads. */
-  cups: Pick<CupRepository, 'findById'>;
+  /** The year of the crowned cup a route's path names, which its plan gate reads. */
+  crownedCups: Pick<CrownedCupReader, 'findYearOf'>;
 }
 
 export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
   const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
-  const { cups } = opts;
-  // A cup read by id is a read of its Season's year: a closed one needs PAST_YEARS (#961). A cup
-  // that is not there reads no year, and the handler answers 404.
+  const { crownedCups } = opts;
+  // A cup read by id is a read of its Season's year: a closed one needs PAST_YEARS (#961). An open
+  // cup's year is never closed (a year closes only once its cups are crowned), so it names none, and
+  // neither does a cup that is not there, which the handler answers 404.
   const withStandings = requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
     year: {
-      yearOf: async (request: FastifyRequest) => (await cups.findById((request.params as { cupId: string }).cupId))?.championshipYear,
+      yearOf: async (request: FastifyRequest) => await crownedCups.findYearOf((request.params as { cupId: string }).cupId) ?? undefined,
       closedYears: opts.closedYears,
     },
   });
@@ -45,7 +46,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
       tags: ['Cups'],
       summary: 'List a season\'s cups',
       description:
-        `The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. Standings are worked out from the contests' frozen places: a squad scores from its best entry on the league's points profile. A cup shows once \`isShown\`. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
+        `The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. An open cup's standings are worked out from its contests' frozen places: a squad scores from its best entry on the league's points profile. A crowned cup answers the standings and contests its crowning saved, with \`contestId\` null for a contest that is gone. A cup shows once \`isShown\`. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
       operationId: 'listCups',
       querystring: schemaRef('ListCupsQuery'),
       response: {
@@ -85,7 +86,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
     schema: {
       tags: ['Cups'],
       summary: 'Get a squad\'s cup points',
-      description: `One squad's points in one of the league's cups, counted contest by counted contest, in the order they went final, with the cup's id and name. 404 CUP_NOT_FOUND for a cup that is not the league's, SQUAD_NOT_FOUND for a squad that is not the league's. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
+      description: `One squad's points in one of the league's cups, counted contest by counted contest, in the order they went final, with the cup's id and name. An open cup's are scored now; a crowned cup's are the points its crowning saved. 404 CUP_NOT_FOUND for a cup that is not the league's, SQUAD_NOT_FOUND for a squad that is not the league's. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
       operationId: 'getCupSquadPoints',
       response: {
         200: schemaRef('CupSquadPointsResponse'),

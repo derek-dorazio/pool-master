@@ -228,7 +228,7 @@ describe('EntryReceipts', () => {
   async function drawn(board: DrawnSquaresBoard, sent: EntryReceipts = receipts()): Promise<void> {
     const [entries, sportEvent] = await Promise.all([
       world.entryRepo().findByContestWithSquad(board.contest.id),
-      world.sportEventRepo().findById(board.contest.sportEventIds[0] ?? ''),
+      world.sportEventRepo().findById(world.contests.get(board.contest.id)?.sportEventIds[0] ?? ''),
     ]);
     if (!sportEvent) throw new Error('event missing');
     return sent.squaresDrawn({ board, entries, sportEvent });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ProviderDocumentGameTarget, ProviderDocumentWrite } from '@poolmaster/shared/db';
+import type { GameNamedAtProvider, ProviderDocumentWrite, SportEventReadBy } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   JobTrigger,
@@ -72,7 +72,7 @@ function syncedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
 }
 
 /** A Game of the event, named `providerGameId` by the provider league. */
-function gameOf(event: SportEvent, providerGameId: string): ProviderDocumentGameTarget {
+function gameOf(event: SportEvent, providerGameId: string): GameNamedAtProvider {
   return { sportLeagueId: event.sportLeagueId, sportEventId: event.id, sportEventRoundMatchGameId: randomUUID(), providerGameId };
 }
 
@@ -82,11 +82,11 @@ function scoredGame(providerGameId: string) {
 }
 
 function setup({
-  providers = [POOLMASTER] as ProviderSettings[], events = [] as SportEvent[], seasons = [] as { sportLeagueId: string; sportLeagueSeasonId: string }[], games = [] as ProviderDocumentGameTarget[],
-  allowsTestData = true,
+  providers = [POOLMASTER] as ProviderSettings[], events = [] as SportEvent[], seasons = [] as { sportLeagueId: string; sportLeagueSeasonId: string }[], games = [] as GameNamedAtProvider[],
+  mappingIds = ['mapping-1'], allowsTestData = true,
 } = {}) {
   // The rows as the load's own reads find them (#3383): a league by its provider's and its own code, a provider by its code.
-  const findByCode = jest.fn((code: ProviderCode) => Promise.resolve(providers.find((provider) => provider.code === code) ?? null));
+  const findRowByCode = jest.fn((code: ProviderCode) => Promise.resolve(providers.find((provider) => provider.code === code) ?? null));
   const findLeagueByCode = jest.fn((code: ProviderCode, leagueCode: string) => {
     const provider = providers.find((each) => each.code === code);
     const league = provider?.leagues.find((each) => each.code === leagueCode);
@@ -102,36 +102,39 @@ function setup({
   queue.wakes({ wake });
   const documents = {
     store: jest.fn((write: ProviderDocumentWrite, jobs: readonly BackgroundJobRequest[]) => { stored.push({ write, jobs }); return Promise.resolve({ id: 'doc-1' }); }),
-    findSeasonTargets: jest.fn().mockResolvedValue(seasons),
-    findEventTargets: jest.fn().mockResolvedValue(events.map((event) => ({ sportLeagueId: event.sportLeagueId, sportEventId: event.id }))),
-    // The Games named by the ids asked, as the read answers them.
-    findGameTargets: jest.fn((_providerLeagueId: string, _kind: ProviderSyncKind, ids: readonly string[]) => Promise.resolve(games.filter((game) => ids.includes(game.providerGameId)))),
-    findNewest: jest.fn(),
   };
+  const findMappingIdsSyncing = jest.fn((_providerLeagueId: string, _kind: ProviderSyncKind) => Promise.resolve(mappingIds));
+  const findSeasons = jest.fn((_providerLeagueId: string, _kind: ProviderSyncKind, _providerSeasonId: string) => Promise.resolve(seasons));
+  const findReadBy = jest.fn((_read: SportEventReadBy) => Promise.resolve(events.map((event) => ({ id: event.id, sportLeagueId: event.sportLeagueId }))));
+  // The Games named by the ids asked, as the read answers them.
+  const findGames = jest.fn((_providerLeagueId: string, _kind: ProviderSyncKind, ids: readonly string[]) => Promise.resolve(games.filter((game) => ids.includes(game.providerGameId))));
   const resolveLoadOverdueOfLoad = jest.fn((_provider: ProviderRowRef, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
   const service = calledVia(new ProviderDocumentService({
-    providers: { findByCode, findLeagueByCode },
+    providers: { findRowByCode, findLeagueByCode },
     documents,
-    sportEvents: { findByIds: jest.fn().mockResolvedValue(events) },
+    sportLeagues: { findMappingIdsSyncing },
+    seasons: { findNamedAtProviderLeague: findSeasons },
+    sportEvents: { findByIds: jest.fn().mockResolvedValue(events), findReadBy },
+    games: { findNamedAtProviderLeague: findGames },
     jobs: queue,
     findings: { resolveLoadOverdueOfLoad },
     allowsTestData,
     now: () => NOW,
   }), viaAdmin(ADMIN));
   const load = (wire: ProviderDocumentWire) => service.load(ProviderDocumentSchema.decode(wire), ADMIN);
-  return { load, stored, documents, wake, findByCode, findLeagueByCode, resolveLoadOverdueOfLoad };
+  return { load, stored, findSeasons, findReadBy, findGames, wake, findRowByCode, findLeagueByCode, resolveLoadOverdueOfLoad };
 }
 
 describe('ProviderDocumentService.load', () => {
   it('stores an EVENTS document as it was sent, under its Season, with one events sync for each Season it is for, in one write', async () => {
     const seasons = [{ sportLeagueId: randomUUID(), sportLeagueSeasonId: randomUUID() }, { sportLeagueId: randomUUID(), sportLeagueSeasonId: randomUUID() }];
-    const { load, stored, documents, wake } = setup({ seasons });
+    const { load, stored, findSeasons, wake } = setup({ seasons });
     const wire = eventsDocumentWire();
 
     const loaded = await load(wire);
 
     expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 2, gamesNotHeld: [] });
-    expect(documents.findSeasonTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.EVENTS, DOCUMENT_SEASON_ID);
+    expect(findSeasons).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.EVENTS, DOCUMENT_SEASON_ID);
     expect(stored).toHaveLength(1);
     expect(stored[0].write).toEqual({ providerLeagueId: LEAGUE.id, scope: { syncKind: 'EVENTS', providerSeasonId: DOCUMENT_SEASON_ID }, shapeVersion: 4, document: wire, loadedByUserId: ADMIN, loadedAt: NOW });
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual(seasons.map((season) => [BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: 'SEASON', ...season }]));
@@ -148,11 +151,11 @@ describe('ProviderDocumentService.load', () => {
   });
 
   it('refuses a document for a provider league that is switched off (422 PROVIDER_LEAGUE_DISABLED), storing nothing and reading no target', async () => {
-    const { load, stored, documents } = setup({ providers: [{ ...POOLMASTER, leagues: [{ ...LEAGUE, isEnabled: false }] }] });
+    const { load, stored, findSeasons } = setup({ providers: [{ ...POOLMASTER, leagues: [{ ...LEAGUE, isEnabled: false }] }] });
 
     await expect(load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(LEAGUE.name) as unknown });
     expect(stored).toEqual([]);
-    expect(documents.findSeasonTargets).not.toHaveBeenCalled();
+    expect(findSeasons).not.toHaveBeenCalled();
   });
 
   it('starts every sync as the admin who loaded the document, keyed to the document\'s provider', async () => {
@@ -175,14 +178,25 @@ describe('ProviderDocumentService.load', () => {
   it('queues a FIELD sync for each event of a Season read by the document\'s id, and none for one whose status takes no field sync', async () => {
     const [first, second] = [syncedEvent(), syncedEvent({ status: SportEventStatus.SCHEDULED })];
     const cancelled = syncedEvent({ status: SportEventStatus.CANCELLED });
-    const { load, stored, documents } = setup({ events: [first, second, cancelled] });
+    const season = { sportLeagueId: first.sportLeagueId, sportLeagueSeasonId: randomUUID() };
+    const { load, stored, findReadBy } = setup({ events: [first, second, cancelled], seasons: [season] });
 
     const loaded = await load(fieldDocumentWire({ eventReadId: DOCUMENT_SEASON_ID }));
 
     expect(loaded.syncsQueued).toBe(2);
-    expect(documents.findEventTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.FIELD, DOCUMENT_SEASON_ID);
+    expect(findReadBy).toHaveBeenCalledWith({ sportLeagueProviderMappingIds: ['mapping-1'], kind: ProviderSyncKind.FIELD, eventReadId: DOCUMENT_SEASON_ID, sportLeagueSeasonIds: [season.sportLeagueSeasonId] });
     expect(stored[0].write.scope).toEqual({ syncKind: 'FIELD', eventReadId: DOCUMENT_SEASON_ID });
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual([first, second].map((event) => [BackgroundJobType.SYNC_EVENT_FIELD, { of: 'OWN_RUN', sportEventId: event.id }]));
+  });
+
+  it('asks for no event and no Season when no league syncs the kind from the provider league, and refuses the document', async () => {
+    const { load, stored, findSeasons, findReadBy } = setup({ events: [syncedEvent()], mappingIds: [] });
+
+    await expect(load(fieldDocumentWire())).rejects.toMatchObject({ statusCode: 422 });
+
+    expect(findSeasons).not.toHaveBeenCalled();
+    expect(findReadBy).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
   });
 
   it('queues a SCORES sync only for the events that take scores now', async () => {
@@ -203,11 +217,11 @@ describe('ProviderDocumentService.load', () => {
       { sportLeagueId, sportEventId: eventB, sportEventRoundMatchGameId: randomUUID(), providerGameId: 'game-2' },
     ];
     const line = (providerGameId: string) => ({ providerGameId, playerExternalId: 'p-1', playerName: null, teamExternalId: null, stats: [] });
-    const { load, stored, documents } = setup({ games });
+    const { load, stored, findGames } = setup({ games });
 
     await load(boxScoresDocumentWire({ lines: [line('game-1'), line('game-1'), line('game-2')] }));
 
-    expect(documents.findGameTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.BOX_SCORES, ['game-1', 'game-2']);
+    expect(findGames).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.BOX_SCORES, ['game-1', 'game-2']);
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.SYNC_EVENT_BOX_SCORES, { sportLeagueId, sportEventId: eventA, sportEventRoundMatchGameIds: [games[0].sportEventRoundMatchGameId, games[1].sportEventRoundMatchGameId].sort() }],
       [BackgroundJobType.SYNC_EVENT_BOX_SCORES, { sportLeagueId, sportEventId: eventB, sportEventRoundMatchGameIds: [games[2].sportEventRoundMatchGameId] }],
@@ -223,8 +237,8 @@ describe('ProviderDocumentService.load', () => {
     await expect(unknown.load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_LEAGUE_NOT_FOUND' });
 
     expect(found.findLeagueByCode).toHaveBeenCalledTimes(1);
-    expect(found.findByCode).not.toHaveBeenCalled();
-    expect(unknown.findByCode).toHaveBeenCalledTimes(1);
+    expect(found.findRowByCode).not.toHaveBeenCalled();
+    expect(unknown.findRowByCode).toHaveBeenCalledTimes(1);
   });
 
   it('syncs game scores only for the events whose own Games the document names, with no FIELD document loaded, and lists each game no Game holds; scores not by game need no Game (#3288)', async () => {
@@ -235,11 +249,10 @@ describe('ProviderDocumentService.load', () => {
     const loaded = await games.load(scoresDocumentWire({ scores: { category: 'GAME', games: [scoredGame('game-1'), scoredGame('game-9'), scoredGame('game-1')] } }));
     const golf = await strokePlay.load(scoresDocumentWire({ scores: { category: 'GOLF', externalEventId: '2026', rounds: [] } }));
 
-    expect(games.documents.findGameTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.SCORES, ['game-1', 'game-9']);
+    expect(games.findGames).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.SCORES, ['game-1', 'game-9']);
     expect(games.stored[0].jobs.map((job) => job.payload)).toEqual([{ of: 'OWN_RUN', sportEventId: named.id }]);
     expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: ['game-9'] });
-    expect(games.documents.findNewest).not.toHaveBeenCalled();
-    expect(strokePlay.documents.findGameTargets).not.toHaveBeenCalled();
+    expect(strokePlay.findGames).not.toHaveBeenCalled();
     expect(golf).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: [] });
   });
 
@@ -275,12 +288,12 @@ describe('ProviderDocumentService.load', () => {
     });
 
     it('is refused with 403 TEST_DATA_NOT_ALLOWED where it does not, storing nothing, queueing nothing and resolving nothing', async () => {
-      const { load, stored, wake, documents, resolveLoadOverdueOfLoad } = setup({ providers: [TEST_DATA], seasons, allowsTestData: false });
+      const { load, stored, wake, findSeasons, resolveLoadOverdueOfLoad } = setup({ providers: [TEST_DATA], seasons, allowsTestData: false });
 
       await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).rejects.toMatchObject({ name: 'ProviderDocumentError', statusCode: 403, code: 'TEST_DATA_NOT_ALLOWED' });
       expect(stored).toEqual([]);
       expect(wake).not.toHaveBeenCalled();
-      expect(documents.findSeasonTargets).not.toHaveBeenCalled();
+      expect(findSeasons).not.toHaveBeenCalled();
       expect(resolveLoadOverdueOfLoad).not.toHaveBeenCalled();
     });
 
@@ -323,12 +336,12 @@ describe('ProviderDocumentService.load of a sample (#3283)', () => {
   }
 
   it.each(Object.values(ProviderSyncKind))('refuses a %s sample sent back with its body unchanged (422 PROVIDER_DOCUMENT_IS_THE_SAMPLE), storing nothing and reading nothing', async (kind) => {
-    const { load, documents, findLeagueByCode } = setup();
+    const { load, stored, findLeagueByCode } = setup();
 
     await expect(load(sampleOf(kind))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' });
 
     expect(findLeagueByCode).not.toHaveBeenCalled();
-    expect(documents.store).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
   });
 
   it('refuses an unchanged sample whatever its header names, and however its dates are spelled', async () => {

@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
-import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestConfiguration, type ContestConfigurationWrite, type ContestEntryStatus, type ContestTiebreaker, type ContestType } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestConfiguration, type ContestConfigurationWrite, type ContestEntryStatus, type ContestTiebreaker, type ContestType, type ContestWithSport } from '@poolmaster/shared/domain';
 import { rulesConfigurationCreate } from '../../packages/core-api/src/adapters/contest-rules-rows';
 import { scoringConfigurationCreate } from '../../packages/core-api/src/adapters/contest-scoring-rows';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/prisma-contest-repository';
@@ -73,7 +73,7 @@ export type ContestOnEvents = Omit<ContestCreate, 'sportLeagueSeasonId' | 'seaso
  * writes a contest only with its configuration (`ContestRepository.create`). Read back through
  * the repository, as the services read it.
  */
-export async function createContestRow(prisma: Db, contests: Pick<ContestRepository, 'findById'>, contest: ContestOnEvents): Promise<Contest> {
+export async function createContestRow(prisma: Db, contests: Pick<ContestRepository, 'findWithSportById'>, contest: ContestOnEvents): Promise<ContestWithSport> {
   const { sportEventIds, squaresGameId, ...rest } = contest;
   const row = await prisma.contest.create({
     data: {
@@ -83,7 +83,7 @@ export async function createContestRow(prisma: Db, contests: Pick<ContestReposit
     },
     select: { id: true },
   });
-  const created = await contests.findById(row.id);
+  const created = await contests.findWithSportById(row.id);
   if (created === null) throw new Error(`seed: contest ${row.id} not read back`);
   return created;
 }
@@ -189,7 +189,7 @@ export function entrySlotOfEventInFixture(contest: Pick<Contest, 'contestType' |
 
 /** The same for a stored fixture contest (`entrySlotOfEventInFixture`). */
 export async function entrySlotOfEventRow(prisma: PrismaClient, contestId: string, sportEventId: string): Promise<string> {
-  const contest = await adaptersOver(prisma).contests.findById(contestId);
+  const contest = await adaptersOver(prisma).contests.findWithDrawById(contestId);
   const contestSeasonSlotId = contest === null ? null : entrySlotOfEventInFixture(contest, sportEventId);
   if (contestSeasonSlotId === null) throw new Error(`fixture: contest ${contestId} has no entry slot for event ${sportEventId}`);
   return contestSeasonSlotId;
@@ -200,7 +200,7 @@ export async function entrySlotOfEventRow(prisma: PrismaClient, contestId: strin
  * slot. A one-event contest's settled standings sit there too, its one entry slot (18.A).
  */
 export async function standingSlotOfEventRow(prisma: PrismaClient, contestId: string, sportEventId: string): Promise<string> {
-  const contest = await adaptersOver(prisma).contests.findById(contestId);
+  const contest = await adaptersOver(prisma).contests.findWithDrawById(contestId);
   const contestSeasonSlotId = contest === null ? null : firstCoveredSlotOfEvent(contest, sportEventId);
   if (contestSeasonSlotId === null) throw new Error(`fixture: contest ${contestId} covers no slot of event ${sportEventId}`);
   return contestSeasonSlotId;

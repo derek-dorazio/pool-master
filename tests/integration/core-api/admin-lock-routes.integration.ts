@@ -217,7 +217,7 @@ describe('root admin lock routes (#3080)', () => {
     ]);
     // Pinned: the actor's row, the event's row lock and the same locks read, then who the
     // lock-moved email tells, by the notice's one rule run twice (once for the answer, once for the
-    // job the write queues: the event and its contests, their rules, draws and Seasons each), one
+    // job the write queues: the event and its contests, their rules and draws each), one
     // update of the slot, one of the event's schedule version (#3114) and its job. A clear moves the lock back in the very same steps.
     const moveCounts = [
       ['INSERT background_jobs', 1],
@@ -238,9 +238,7 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_league_competitions', 2],
       ['SELECT sport_league_phases', 2],
       ['SELECT sport_league_season_competition_slots', 3],
-      ['SELECT sport_league_seasons', 2],
-      ['SELECT sport_leagues', 3],
-      ['SELECT sports', 2],
+      ['SELECT sport_leagues', 1],
       ['SELECT users', 1],
       ['UPDATE sport_events', 1],
       ['UPDATE sport_league_season_competition_slots', 1],

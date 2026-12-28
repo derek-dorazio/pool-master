@@ -352,11 +352,12 @@ export function offeringFixture(
  * its contest type now or later. Read through the mocks' own implementations, so deriving them
  * records no call of either. Each offering covers its event as one slot named for the event, and
  * suggests the event's name and the contest type. The event is the offerings read's own
- * (`asked`, `{ query: { sportEventId } }`), looked for in each of the sports' event lists.
+ * (`asked`, `{ query: { sportEventId } }`), looked for in each of the sports' event lists, which
+ * `eventSource` answers by sport: a test's own events, not an API read.
  */
 export async function offeringsServedFrom(
-  { listEvents, listTemplates, sports, asked }: {
-    listEvents: MockRead;
+  { eventSource, listTemplates, sports, asked }: {
+    eventSource: MockRead;
     listTemplates: MockRead;
     sports: readonly SportEventDto['sport'][];
     /** The offerings read's options, `{ query: { sportEventId } }`: the one event served. */
@@ -364,7 +365,7 @@ export async function offeringsServedFrom(
   },
 ): Promise<{ data: { offerings: ContestOfferingDto[]; event: ContestOfferingEventDto } }> {
   const sportEventId = (asked as { query: { sportEventId: string } }).query.sportEventId;
-  const event = await servedEvent({ listEvents, sports, sportEventId });
+  const event = await servedEvent({ eventSource, sports, sportEventId });
   const offerings: ContestOfferingDto[] = [];
   if (event !== undefined) {
     const read = await listTemplates?.({ query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds } }) as { data?: { templates?: ServedTemplate[] } } | undefined;
@@ -403,20 +404,20 @@ export function offeringEventFixture(sportEventId: string, event: ServedEvent | 
  * Not found when none does.
  */
 export async function eventServedFrom(
-  { listEvents, sports, asked }: { listEvents: MockRead; sports: readonly SportEventDto['sport'][]; asked: unknown },
+  { eventSource, sports, asked }: { eventSource: MockRead; sports: readonly SportEventDto['sport'][]; asked: unknown },
 ): Promise<{ data: { event: ServedEvent } } | { error: { error: { code: string; message: string } }; status: number }> {
   const sportEventId = (asked as { path: { eventId: string } }).path.eventId;
-  const event = await servedEvent({ listEvents, sports, sportEventId });
+  const event = await servedEvent({ eventSource, sports, sportEventId });
   return event === undefined
     ? { error: { error: { code: 'SPORT_EVENT_NOT_FOUND', message: 'Event not found.' } }, status: 404 }
     : { data: { event } };
 }
 
 async function servedEvent(
-  { listEvents, sports, sportEventId }: { listEvents: MockRead; sports: readonly SportEventDto['sport'][]; sportEventId: string },
+  { eventSource, sports, sportEventId }: { eventSource: MockRead; sports: readonly SportEventDto['sport'][]; sportEventId: string },
 ): Promise<ServedEvent | undefined> {
   for (const sport of sports) {
-    const served = withEventOpenings(await listEvents?.({ query: { sport } })) as { data?: { events?: ServedEvent[] } } | undefined;
+    const served = withEventOpenings(await eventSource?.({ query: { sport } })) as { data?: { events?: ServedEvent[] } } | undefined;
     // A read that answers every sport alike serves each event under its own sport only.
     const event = (served?.data?.events ?? []).find((each) => each.sport === sport && each.id === sportEventId);
     if (event !== undefined) return event;

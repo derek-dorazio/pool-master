@@ -8,7 +8,7 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listContestResults, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
+import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listSquadCountedContests, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
@@ -173,7 +173,7 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
     // The survivor goes to whoever backed the home side every week; the rest place by the week they went out, level where they went out together.
     const lasting = keysLeaning(castLeague, 'BEST').filter((key) => key !== skipper?.key);
     expect([survivor.name, winners(survivor.id)]).toEqual([survivor.name, lasting]);
-    const finishOf = async (member: Member) => (await must(listContestResults({ client: member.client, path: { id: castLeague.leagueId }, query: { year, squadId: member.squadId } }), 'List the team\'s results'))
+    const finishOf = async (member: Member) => (await must(listSquadCountedContests({ client: member.client, path: { id: castLeague.leagueId, squadId: member.squadId }, query: { year } }), 'List the team\'s results'))
       .contests.find((each) => each.contestId === survivor.id)?.squadFinish?.place;
     // How many weeks short of the end each member went out: the away side in the first week, the skipper in the middle one.
     const shortOf = (member: Member, lean: Lean) => (lean === 'WORST' ? 3 : member === skipper ? 2 : 0);

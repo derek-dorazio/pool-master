@@ -19,8 +19,7 @@ import {
   SportLeagueSetupCheckState,
 } from '@poolmaster/shared/domain';
 import { zErrorEnvelope, zSportLeagueSetupCheckListResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -171,7 +170,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks', () => {
 });
 
 describe('PrismaProviderSyncFindingRepository.findOpenOfLeagueKinds', () => {
-  const repository = () => new PrismaProviderSyncFindingRepository(getAppPrisma());
+  const repository = () => integrationOwners().ingestion.providerSyncFindings;
 
   it('[leaves-others] answers per asked kind the open count and the earliest seen with its slot, leaving other leagues, other kinds, other severities and closed findings', async () => {
     const league = await golfLeague();

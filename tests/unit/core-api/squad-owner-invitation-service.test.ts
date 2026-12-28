@@ -537,7 +537,7 @@ describe('SquadOwnerInvitationService', () => {
     ]);
     expect(squads.findByIds).toHaveBeenCalledTimes(1);
     expect(squads.findByIds).toHaveBeenCalledWith(['squad-1', 'squad-2', 'squad-1']);
-    expect(squads.findByLeague).not.toHaveBeenCalled();
+    expect(squads.findAllOfLeague).not.toHaveBeenCalled();
     expect(squads.findById).not.toHaveBeenCalled();
   });
 

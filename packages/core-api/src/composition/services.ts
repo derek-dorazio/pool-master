@@ -18,6 +18,7 @@ import type { EmailService } from '../modules/email';
 import { ContestEntryPickService } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
 import { ParticipantFactEntries } from '../modules/participants/participant-fact-entries';
+import { AdminOverridePlaces } from '../modules/admin-overrides/admin-override-places';
 import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import type { DomainEvents } from '../modules/domain-events';
 import { EventResults } from '../modules/events/event-derivations';
@@ -74,7 +75,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -86,6 +87,8 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
     squadMemberships: adapters.squadMemberships,
     sportEvents: adapters.sportEvents,
     matches: adapters.sportEventRoundMatches,
+    eventGames: createEventGamesReader(adapters),
+    slotStandings: adapters.contestEntrySlotStandings,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     predictions: adapters.contestEntryRoundMatchPredictions,
@@ -147,13 +150,13 @@ export function buildChampionshipService(adapters: ModulePorts, deps: Omit<Champ
     finishes: adapters.championships,
     leagues: adapters.leagues,
     squads: adapters.squads,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: adapters.closedYears,
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
   });
 }
 
-export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
+export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
@@ -190,7 +193,7 @@ export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Om
   });
 }
 
-export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
@@ -247,12 +250,12 @@ export function buildAccountServices(adapters: Adapters, deps: {
   return { authService, passwordResetService, emailChangeUndoService, userService };
 }
 
-export function buildParticipantService(adapters: Adapters, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
+export function buildParticipantService(adapters: ModulePorts, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
   return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.domainEvents, deps.now), deps.logger);
 }
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
-export function buildParticipantFactEntries(adapters: Adapters, domainEvents: Pick<DomainEvents, 'collect'>, now: Clock): ParticipantFactEntries {
+export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents: Pick<DomainEvents, 'collect'>, now: Clock): ParticipantFactEntries {
   return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }), domainEvents, now });
 }
 
@@ -264,12 +267,12 @@ export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDep
   return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
-export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads' | 'sportEvents'>): SportLeaguePageService {
+export function buildSportLeaguePageService(adapters: ModulePorts, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads' | 'sportEvents'>): SportLeaguePageService {
   return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages, documentDownloads: buildProviderDocumentScopes(adapters), sportEvents: adapters.sportEvents });
 }
 
 /** Which provider document a sync asks for (#3283): the scope every download and the Syncs rows' offer of them resolve. */
-export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumentScopes {
+export function buildProviderDocumentScopes(adapters: ModulePorts): ProviderDocumentScopes {
   return new ProviderDocumentScopes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments });
 }
 
@@ -279,10 +282,10 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
  * Findings rows share, built from the repositories alone, so the findings service can take it.
  * Build it once in the composition root and hand the same one to both.
  */
-export function buildAdminOverrideOffers(adapters: Adapters, owners: Owners, now: Clock): AdminOverrideOffers {
+export function buildAdminOverrideOffers(adapters: ModulePorts, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: owners.events.weekPolls, rankedContests: adapters.contests, now })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
     years: adapters.championshipYears,
     startGames: adapters.upcomingStarts,
     slots: adapters.sportLeagueSeasons,
@@ -290,7 +293,7 @@ export function buildAdminOverrideOffers(adapters: Adapters, owners: Owners, now
   });
 }
 
-export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'years' | 'seasons' | 'findings'>): SeasonSlotGamesService {
+export function buildSeasonSlotGamesService(adapters: ModulePorts, deps: Omit<SeasonSlotGamesServiceDeps, 'years' | 'seasons' | 'findings'>): SeasonSlotGamesService {
   return new SeasonSlotGamesService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, findings: adapters.providerSyncFindings });
 }
 
@@ -310,25 +313,25 @@ export function buildSeasonSlotWindowService(adapters: Adapters, deps: Omit<Seas
 }
 
 /** The ledger of provider sync runs; `findings` are the checks each run's outcome makes. */
-export function buildProviderSyncRunLedger(adapters: Adapters, deps: { now: Clock; logger?: FastifyBaseLogger; findings?: ConstructorParameters<typeof ProviderSyncRunLedger>[3] }): ProviderSyncRunLedger {
+export function buildProviderSyncRunLedger(adapters: ModulePorts, deps: { now: Clock; logger?: FastifyBaseLogger; findings?: ConstructorParameters<typeof ProviderSyncRunLedger>[3] }): ProviderSyncRunLedger {
   return new ProviderSyncRunLedger(adapters.providerSyncRuns, deps.now, deps.logger, deps.findings);
 }
 
-export function buildEventSyncJobs(adapters: Adapters, deps: Omit<EventSyncJobsDependencies, 'sportEvents' | 'syncRuns'>): EventSyncJobs {
+export function buildEventSyncJobs(adapters: ModulePorts, deps: Omit<EventSyncJobsDependencies, 'sportEvents' | 'syncRuns'>): EventSyncJobs {
   return new EventSyncJobs({ ...deps, sportEvents: adapters.sportEvents, syncRuns: adapters.providerSyncRuns });
 }
 
-export function buildProviderSettingsService(adapters: Adapters, deps: Omit<ProviderSettingsServiceDeps, 'repository' | 'clutchCards'>): ProviderSettingsService {
-  return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings, clutchCards: adapters.clutchCardOfferings });
+export function buildProviderSettingsService(adapters: ModulePorts, deps: Omit<ProviderSettingsServiceDeps, 'repository' | 'sports' | 'clutchCards'>): ProviderSettingsService {
+  return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings, sports: adapters.sports, clutchCards: adapters.clutchCardOfferings });
 }
 
 /** Loading a provider document (#3282). */
-export function buildProviderDocumentService(adapters: Adapters, deps: Omit<ConstructorParameters<typeof ProviderDocumentService>[0], 'providers' | 'documents' | 'sportEvents'>): ProviderDocumentService {
-  return new ProviderDocumentService({ ...deps, providers: adapters.providerSettings, documents: adapters.providerDocuments, sportEvents: adapters.sportEvents });
+export function buildProviderDocumentService(adapters: ModulePorts, deps: Omit<ConstructorParameters<typeof ProviderDocumentService>[0], 'providers' | 'documents' | 'sportLeagues' | 'seasons' | 'sportEvents' | 'games'>): ProviderDocumentService {
+  return new ProviderDocumentService({ ...deps, providers: adapters.providerSettings, documents: adapters.providerDocuments, sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, games: adapters.sportEventRoundMatchGames });
 }
 
 /** The one way to queue a background job, over the job table. */
-export function buildBackgroundJobQueue(adapters: Adapters, deps: Omit<ConstructorParameters<typeof BackgroundJobQueue>[0], 'jobs'>): BackgroundJobQueue {
+export function buildBackgroundJobQueue(adapters: ModulePorts, deps: Omit<ConstructorParameters<typeof BackgroundJobQueue>[0], 'jobs'>): BackgroundJobQueue {
   return new BackgroundJobQueue({ ...deps, jobs: adapters.backgroundJobs });
 }
 
@@ -342,8 +345,13 @@ export function buildContestEntryPickService(adapters: Adapters, logger?: Fastif
  * catalog's answer (which provider league a league's events sync reads) and the providers'
  * (that league's poll size). Build it once in the composition root and hand the same one out.
  */
-function buildLeaguePollSizes(adapters: Adapters): LeaguePollSizes {
-  return new LeaguePollSizes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, providers: adapters.providerSettings });
+function buildLeaguePollSizes(adapters: Adapters, owners: Owners): LeaguePollSizes {
+  return new LeaguePollSizes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, providers: owners.ingestion.providerSettings });
+}
+
+/** What a list of standing overrides names each one's place by (#3975): joined from the events', the sport catalog's and the participants' owners. */
+function buildAdminOverridePlaces(adapters: Adapters, owners: Owners): AdminOverridePlaces {
+  return new AdminOverridePlaces({ events: owners.events.eventNames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, sportLeagues: adapters.sportLeagues });
 }
 
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
@@ -361,10 +369,17 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
   return {
     ...adapters,
     ...owners.events,
+    ...owners.championship,
+    ...owners.cups,
     ...owners.profiles,
     ...owners.email,
     ...owners.platform,
-    leaguePollSizes: buildLeaguePollSizes(adapters),
+    ...owners.jobQueue,
+    ...owners.ingestion,
+    // The owner's write of a sync's effects is not here: only a fact's own writer is handed it.
+    adminOverrides: owners.adminOverrides.adminOverrides,
+    adminOverridePlaces: buildAdminOverridePlaces(adapters, owners),
+    leaguePollSizes: buildLeaguePollSizes(adapters, owners),
     eventPageReader: buildEventPageReader(adapters, owners),
   };
 }

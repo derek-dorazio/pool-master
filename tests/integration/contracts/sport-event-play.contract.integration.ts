@@ -6,7 +6,7 @@
  * (`recordEventNotification`) is held to `gameInPlayWhere` here.
  */
 import { randomUUID } from 'node:crypto';
-import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
+import type { SlotResultsBatchRepository, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import {
   EventGrouping,
   GameSideStatus,
@@ -24,9 +24,11 @@ import {
   vendorPlace,
   type EnterableFactsWrite,
 } from '@poolmaster/shared/domain';
+import { expectDefined } from '../../support/expect-defined';
 import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
+import { inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
-import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { getAppPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { afterSportEventsWorlds, at, byText, DAY, ids, inMemorySportEvents, NOW, postgresSportEvents, type SeededLeague, type SportEventsWorld } from './sport-events-world';
@@ -39,6 +41,20 @@ afterAll(async () => {
 });
 
 const HOUR = 60 * 60 * 1000;
+
+/** The sport events' world, with the leaderboard batcher's read of several slots' results. */
+interface PlayWorld extends SportEventsWorld {
+  slotResults: SlotResultsBatchRepository;
+}
+
+async function postgresPlay(): Promise<PlayWorld> {
+  return { ...(await postgresSportEvents()), slotResults: integrationAdapters(getAppPrisma()).slotResultsBatch };
+}
+
+function inMemoryPlay(): PlayWorld {
+  const store = new InMemorySportEvents();
+  return { ...inMemorySportEvents(store), slotResults: inMemoryMatchReads(() => store.wholeMatches()) };
+}
 
 /** A side of a match being loaded: its team's field row or none, home on side 1. */
 const side = (sideNumber: number, sportEventParticipantId: string | null) => ({ sideNumber, sportEventParticipantId, homeAway: sideNumber === 1 ? HomeAway.HOME : HomeAway.AWAY });
@@ -99,9 +115,9 @@ const standing = (sportEventParticipantId: string, position: number) => ({
   sportEventParticipantId, position, displayPosition: String(position), status: ParticipantStandingStatus.ACTIVE, asOf: NOW, total: 70 + position, scoreToPar: position - 2,
 });
 
-describeRepositoryContract<SportEventsWorld>(
+describeRepositoryContract<PlayWorld>(
   'Sport event play',
-  { postgres: postgresSportEvents, inMemory: () => inMemorySportEvents(new InMemorySportEvents()) },
+  { postgres: postgresPlay, inMemory: inMemoryPlay },
   (world) => {
     describe('SportEventRoundRepository.findBySportEvent', () => {
       it('answers the event\'s rounds by number with their dates, not another event\'s', async () => {
@@ -331,6 +347,29 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    /** Two football events, a four-team bracket with its first semifinal played 24-17 and a one-game one, with their whole matches. */
+    async function playedWorld() {
+      const w = world();
+      const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+      const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+      const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+      const { semiOne, semiTwo, final } = await fourTeamBracket(w, mine.event, mine.rowOf);
+      await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
+      await w.matches.applyResults({
+        results: [{
+          id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2),
+          outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
+          gameOne: { gameId: (await matchOf(w, mine.event, semiOne)).games[0].id, scores: [{ sideNumber: 1, score: 24, shootoutScore: null }, { sideNumber: 2, score: 17, shootoutScore: null }], enterableFacts: FED_FACTS },
+        }],
+        sideFills: [], standings: [],
+      });
+      const whole = await w.matches.findBySportEvent(mine.event);
+      const theirWhole = await w.matches.findBySportEvent(theirs.event);
+      return { w, mine, theirs, semiOne, semiTwo, final, whole, theirWhole, mySlot: whole[0].slot.seasonSlotId, theirSlot: theirWhole[0].slot.seasonSlotId };
+    }
+    type WholeMatch = Awaited<ReturnType<typeof playedWorld>>['whole'][number];
+    const scheduleOf = (match: WholeMatch) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) });
+
     describe('SportEventRoundMatchRepository.findShapesBySportEvents', () => {
       it('answers every asked event\'s matches as the full read has them less their Games, each event\'s in round then match number order, and nothing for another event, a golf event\'s FIELD match or no events', async () => {
         const w = world();
@@ -354,6 +393,59 @@ describeRepositoryContract<SportEventsWorld>(
         expect(shapes).toHaveLength(4);
         expect(shapes.some((match) => 'games' in match)).toBe(false);
         expect(await w.matches.findShapesBySportEvents([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findSchedulesInSeasonSlots', () => {
+      it('answers the asked events\' matches played in the named Season slots with each Game\'s schedule and no result, and nothing for another event\'s slot, for no events or for no slots', async () => {
+        const { w, mine, theirs, whole, theirWhole, mySlot, theirSlot } = await playedWorld();
+
+        const named = await w.matches.findSchedulesInSeasonSlots([mine.event], [theirSlot, mySlot, mySlot]);
+        const both = await w.matches.findSchedulesInSeasonSlots([mine.event, theirs.event], [mySlot, theirSlot]);
+
+        expect(named).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot).map(scheduleOf));
+        expect(named.length).toBeGreaterThan(0);
+        expect(both).toHaveLength(named.length + theirWhole.length);
+        expect(both.flatMap((match) => match.games).some((game) => 'sideResults' in game)).toBe(false);
+        expect(await w.matches.findSchedulesInSeasonSlots([mine.event], [theirSlot])).toEqual([]);
+        expect(await w.matches.findSchedulesInSeasonSlots([], [mySlot])).toEqual([]);
+        expect(await w.matches.findSchedulesInSeasonSlots([mine.event], [])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findSchedulesByMatchIds', () => {
+      it('answers each named match once, in id order, with its Games\' schedule and no result, and leaves out an id with no match', async () => {
+        const { w, whole, semiOne, final } = await playedWorld();
+
+        const named = await w.matches.findSchedulesByMatchIds([final, semiOne, semiOne, randomUUID()]);
+
+        expect(named).toEqual([final, semiOne].sort().map((id) => scheduleOf(expectDefined(whole.find((match) => match.id === id)))));
+        expect(await w.matches.findSchedulesByMatchIds([])).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findResultsInSeasonSlot', () => {
+      it('answers the event\'s matches in the one Season slot with their scores, in round and match-number order, and nothing for a slot the event does not play', async () => {
+        const { w, mine, whole, mySlot, theirSlot, semiOne } = await playedWorld();
+
+        const results = await w.matches.findResultsInSeasonSlot(mine.event, mySlot);
+
+        expect(results).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot));
+        expect(results.find((match) => match.id === semiOne)?.games[0].sideResults.map((side) => side.score)).toEqual([24, 17]);
+        expect(await w.matches.findResultsInSeasonSlot(mine.event, theirSlot)).toEqual([]);
+      });
+    });
+
+    describe('SlotResultsBatchRepository.findResultsOfSlots', () => {
+      it('answers each named slot of each named event with its scores, never one event\'s matches for another event\'s slot, and nothing for no slots', async () => {
+        const { w, mine, theirs, whole, theirWhole, mySlot, theirSlot } = await playedWorld();
+
+        const both = await w.slotResults.findResultsOfSlots([{ sportEventId: theirs.event, seasonSlotId: theirSlot }, { sportEventId: mine.event, seasonSlotId: mySlot }]);
+
+        expect(both.filter((match) => match.sportEventId === mine.event)).toEqual(whole.filter((match) => match.slot.seasonSlotId === mySlot));
+        expect(both.filter((match) => match.sportEventId === theirs.event)).toEqual(theirWhole);
+        expect(await w.slotResults.findResultsOfSlots([{ sportEventId: mine.event, seasonSlotId: theirSlot }, { sportEventId: theirs.event, seasonSlotId: mySlot }])).toEqual([]);
+        expect(await w.slotResults.findResultsOfSlots([])).toEqual([]);
       });
     });
 

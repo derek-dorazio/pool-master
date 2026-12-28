@@ -2,10 +2,11 @@ import { TrophyKind, isHallOfLameRecord, scoreRankOf } from '@poolmaster/shared/
 import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
 import type { ContestResultView, HistorySummaryView, PerpetualPlateView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
-import { cupName, toCupStandingRowDto } from './cups.mapper';
+import { cupName, toCupPlaceDto } from './cups.mapper';
 
 export function toContestResultSummaryDto(view: ContestResultView): ContestResultSummaryDto {
   return {
+    id: view.id,
     contestId: view.contestId,
     name: view.name,
     sportLeagueName: view.sportLeagueName,
@@ -20,7 +21,6 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
       displayPlace: scoreRankOf(view.squadFinish.place, view.squadFinish.tied).displayPosition,
       points: view.squadFinish.points,
     },
-    squadEntered: view.squadEntered,
   };
 }
 
@@ -32,10 +32,10 @@ export function toHistorySummaryDto(view: HistorySummaryView): HistorySummaryDto
       isOver: year.isOver,
       champions: year.champions.map(toChampionshipSquadDto),
       cups: year.cups.map((cup) => ({
-        cupId: cup.view.cup.id,
-        sportLeagueId: cup.view.cup.sportLeagueId,
-        name: cupName(cup.view),
-        status: cup.view.cup.status,
+        cupId: cup.cup.id,
+        sportLeagueId: cup.cup.sportLeagueId,
+        name: cupName(cup.cup),
+        status: cup.cup.status,
         contestsCounted: cup.contestsCounted,
         winners: cup.winners.map(toChampionshipSquadDto),
       })),
@@ -59,13 +59,13 @@ export function toSquadYearDto(view: SquadYearView): SquadYearDto {
       standing: toChampionshipStandingRowDto(championship.standing),
     },
     cups: view.cups.map((cup) => ({
-      cupId: cup.view.cup.id,
-      sportLeagueId: cup.view.cup.sportLeagueId,
-      name: cupName(cup.view),
-      status: cup.view.cup.status,
+      cupId: cup.cup.id,
+      sportLeagueId: cup.cup.sportLeagueId,
+      name: cupName(cup.cup),
+      status: cup.cup.status,
       contestsCounted: cup.contestsCounted,
-      squadCount: cup.view.standings.length,
-      standing: toCupStandingRowDto(cup.standing),
+      squadCount: cup.squadCount,
+      standing: toCupPlaceDto(cup.standing),
     })),
   };
 }
@@ -81,8 +81,8 @@ export function toSquadHistoryDto(view: SquadHistoryView): SquadHistoryDto {
           year: trophy.year,
           trophy: trophy.trophy,
           name: cupName(trophy.cup),
-          cupId: trophy.cup.cup.id,
-          sportLeagueId: trophy.cup.cup.sportLeagueId,
+          cupId: trophy.cup.id,
+          sportLeagueId: trophy.cup.sportLeagueId,
         })),
     years: view.years.map(toSquadYearDto),
     plates: view.plates.map(({ trophy, plate }) => ({ trophy: toPerpetualTrophySummaryDto(trophy), plate: toPerpetualPlateDto(plate) })),
@@ -99,7 +99,7 @@ function toRecordStandDto(view: RecordStandView): RecordStandDto {
     holders: view.holders.map((holder) => ({
       squad: toChampionshipSquadDto(holder.squad),
       year: holder.year,
-      contestId: holder.contest?.id ?? null,
+      contestId: holder.contest?.contestId ?? null,
       contestName: holder.contest?.name ?? null,
     })),
   };
@@ -141,7 +141,7 @@ export function toRecurringSportLeagueDto(view: RecurringSportLeagueView): Recur
         seasonId: season.seasonId,
         seasonName: season.seasonName,
         year: season.year,
-        finishes: season.finishes.map(({ contestId, place, tied, rankedEntryCount }) => ({ contestId, place, tied, rankedEntryCount })),
+        finishes: season.finishes.map(({ id, contestId, place, tied, rankedEntryCount }) => ({ id, contestId, place, tied, rankedEntryCount })),
       })),
     })),
   };

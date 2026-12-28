@@ -19,14 +19,12 @@ import {
   type BackgroundJobRequest,
 } from '@poolmaster/shared/domain';
 import { zActivityJobResponse, zErrorEnvelope, zFindingsListResponse, zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { resettleContestJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
-import { dueRowClaimsOver } from '../../support/lock-code';
 import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 
@@ -47,7 +45,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 const requests = () => systemJobRequests(getAppPrisma());
 
 function repository() {
-  return new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
+  return integrationOwners().jobQueue.backgroundJobs;
 }
 
 async function golfLeague(): Promise<string> {

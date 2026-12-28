@@ -1,6 +1,5 @@
 import { ScoringFamily } from '@poolmaster/shared/domain';
 import {
-  applySettledContestStandings,
   buildContestEntryStanding,
   rankContestEntryStandings,
   type ContestLeaderboardEntryInput,
@@ -223,48 +222,5 @@ describe('contest entry ranking — ties', () => {
       ['a', null, null],
       ['b', null, null],
     ]);
-  });
-});
-
-describe('settled contest standings — unranked standings', () => {
-  const row = (entryId: string, entryNumber: number) => ({
-    entryId,
-    entryName: entryId,
-    entryNumber,
-    squadId: 'squad',
-    squadName: 'Squad',
-    score: null,
-    position: null,
-    displayPosition: null,
-    countingPickLimit: 2,
-    scoredPickCount: 0,
-    tiebreakerValue: null,
-    picks: [],
-  });
-  const standing = (contestEntryId: string, position: number | null) => ({
-    contestEntryId,
-    position,
-    displayPosition: position === null ? null : String(position),
-    countingPickLimit: 2,
-    scoredPickCount: 0,
-    score: position === null ? null : position,
-  });
-
-  it('orders a settled-but-unranked entry after the ranked ones and before an entry with no standing', () => {
-    const settled = applySettledContestStandings(
-      [row('no-standing', 1), row('unranked', 2), row('second', 3), row('first', 4)],
-      [standing('unranked', null), standing('second', 2), standing('first', 1)],
-    );
-
-    expect(settled.map((entry) => entry.entryId)).toEqual(['first', 'second', 'unranked', 'no-standing']);
-  });
-
-  it('orders entries that share a frozen position by entry number', () => {
-    const settled = applySettledContestStandings(
-      [row('later', 7), row('earlier', 3)],
-      [standing('later', 1), standing('earlier', 1)],
-    );
-
-    expect(settled.map((entry) => entry.entryId)).toEqual(['earlier', 'later']);
   });
 });

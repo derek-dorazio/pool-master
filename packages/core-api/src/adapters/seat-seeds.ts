@@ -13,8 +13,9 @@ import type { RepositoryClient } from '../core/repository-client';
  * not in the map and keeps its field rows' own seeds (a feed that seeds an unseated bracket). A
  * team on a play-in seat with no seed line (the NCAA's First Four, 10h.2f.2) takes the seed of the
  * seat its match's winner is linked to (`playInSeedOf`), read with one more read of the links.
- * One read of the seats; a seated field reads its seats' teams with a second, and a read of more
- * than one event reads which event plays each slot with a third. Remembered per event for the
+ * One joined read of the seats with their teams (at most one team a seat), so a seated field costs
+ * no read more than an unseated one; a read of more than one event reads which event plays each
+ * slot with a second. Remembered per event for the
  * request, so a route that reads a field more than once reads its seats once; a seat write forgets it.
  */
 export async function readSeatSeeds(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
@@ -53,31 +54,27 @@ export async function readEventSeats(db: RepositoryClient, sportEventIds: readon
 async function loadSeatSeeds(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
   const byEvent = new Map<string, EventSeatTeams>();
   const seats = await db.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
+    relationLoadStrategy: 'join',
     where: { seasonSlot: { eventSlot: { sportEventId: { in: [...sportEventIds] } } } },
-    select: { id: true, seed: true, matchNumber: true, seasonTeamId: true, sportLeagueSeasonCompetitionSlotId: true },
+    select: { id: true, seed: true, matchNumber: true, seasonTeam: { select: { participantId: true } }, sportLeagueSeasonCompetitionSlotId: true },
   });
   if (seats.length === 0) return byEvent;
-  const unlined = seats.filter((seat) => seat.seed === null && seat.seasonTeamId !== null);
+  const unlined = seats.filter((seat) => seat.seed === null && seat.seasonTeam !== null);
   const links = unlined.length === 0 ? [] : (await db.sportLeagueSeasonCompetitionPlayInLink.findMany({
     where: { seasonSlotId: { in: [...new Set(unlined.map((seat) => seat.sportLeagueSeasonCompetitionSlotId))] } },
     select: PLAY_IN_LINK_SELECT,
   })).map(toPlayInLink);
   const lineSeats = seats.map((seat) => ({ seatId: seat.id, seed: seat.seed }));
-  const teamIds = [...new Set(seats.flatMap((seat) => (seat.seasonTeamId === null ? [] : [seat.seasonTeamId])))];
-  const [teams, eventSlots] = await Promise.all([
-    teamIds.length === 0 ? Promise.resolve([]) : db.sportLeagueSeasonTeam.findMany({ where: { id: { in: teamIds } }, select: { id: true, participantId: true } }),
-    sportEventIds.length === 1
-      ? Promise.resolve([])
-      : db.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: { sportEventId: true, sportLeagueSeasonCompetitionSlotId: true } }),
-  ]);
-  const participantOf = new Map(teams.map((team) => [team.id, team.participantId]));
+  const eventSlots = sportEventIds.length === 1
+    ? []
+    : await db.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: { sportEventId: true, sportLeagueSeasonCompetitionSlotId: true } });
   const eventOf = new Map(eventSlots.map((slot) => [slot.sportLeagueSeasonCompetitionSlotId, slot.sportEventId]));
   for (const seat of seats) {
     const sportEventId = sportEventIds.length === 1 ? sportEventIds[0] : eventOf.get(seat.sportLeagueSeasonCompetitionSlotId);
     if (sportEventId === undefined) continue;
     const teams = byEvent.get(sportEventId) ?? { seeds: new Map<string, number>(), seated: new Set<string>() };
     byEvent.set(sportEventId, teams);
-    const participantId = seat.seasonTeamId === null ? undefined : participantOf.get(seat.seasonTeamId);
+    const participantId = seat.seasonTeam?.participantId;
     if (participantId === undefined) continue;
     teams.seated.add(participantId);
     const seed = playInSeedOf({ slotId: seat.sportLeagueSeasonCompetitionSlotId, seed: seat.seed, matchNumber: seat.matchNumber }, lineSeats, links);

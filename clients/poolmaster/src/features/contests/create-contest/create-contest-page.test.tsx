@@ -111,11 +111,11 @@ bindApiMocks({
 
 beforeEach(() => {
   // The event the page is on (#3960), as the event read answers it for the events served.
-  getEventMock.mockImplementation((asked: unknown) => eventServedFrom({ asked, listEvents: listEventsMock.getMockImplementation(), sports: EVERY_SPORT }));
+  getEventMock.mockImplementation((asked: unknown) => eventServedFrom({ asked, eventSource: listEventsMock.getMockImplementation(), sports: EVERY_SPORT }));
   // The league's offerings on it (#2020), as the API answers them for the events and templates served.
   listContestOfferingsMock.mockImplementation((asked: unknown) => offeringsServedFrom({
     asked,
-    listEvents: listEventsMock.getMockImplementation(),
+    eventSource: listEventsMock.getMockImplementation(),
     listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
     sports: EVERY_SPORT,
   }));
@@ -1361,7 +1361,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     // The offerings are worked out from the templates up front, as the API answers them at once.
     listContestOfferingsMock.mockResolvedValue(await offeringsServedFrom({
       asked: { query: { sportEventId: 'event-1' } },
-      listEvents: listEventsMock.getMockImplementation(),
+      eventSource: listEventsMock.getMockImplementation(),
       listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
       sports: EVERY_SPORT,
     }));

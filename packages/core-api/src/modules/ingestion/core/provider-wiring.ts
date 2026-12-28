@@ -8,7 +8,7 @@
  */
 import { systemClock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { isConnectedProvider, ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
+import { isConnectedProvider, ProviderCode, type ProviderRow, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
@@ -100,7 +100,7 @@ export function registerProviderAdapters(
  * refused (403 `TEST_DATA_NOT_ALLOWED`). It reads the provider row alone: test slots, events and
  * participants are not looked at.
  */
-export function requireNoTestDataProvider(testDataProvider: ProviderSettings | null, env: NodeJS.ProcessEnv = process.env, logger?: FastifyBaseLogger): void {
+export function requireNoTestDataProvider(testDataProvider: ProviderRow | null, env: NodeJS.ProcessEnv = process.env, logger?: FastifyBaseLogger): void {
   if (testDataProvider === null) return;
   const environment = readAppEnv(env);
   if (allowsTestData(environment)) return;

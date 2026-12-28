@@ -72,6 +72,7 @@ import { toProviderSwitchNotReadyDetails, toStrandedClutchCards } from '../../ma
 import { requireSport } from './sport-row';
 import { isRemapTarget } from '../ingestion/remap/remap-target';
 import { adminOverrideFactsWrittenBy, syncSwitchOutcomeOf } from '../admin-overrides/fact-policies';
+import type { AdminOverridePlaces } from '../admin-overrides/admin-override-places';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** A sport league with its sport and the two counts its list is read for. */
@@ -163,6 +164,8 @@ export interface SportLeagueServiceDeps {
   providerPollSizes: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
+  /** What a switch's preview names each of those overrides by. */
+  overridePlaces: Pick<AdminOverridePlaces, 'named'>;
   /** A league's unfinished player-pick contests, which keep the profiles its Clutch Card offer reads (#3520). */
   clutchCards: Pick<ClutchCardOfferingReader, 'holdUnfinishedPlayerPickContests' | 'findUnfinishedPlayerPickContests' | 'holdStatsProviderOf'>;
   now: Clock;
@@ -546,7 +549,7 @@ export class SportLeagueService {
       return current !== null && current.providerLeagueId !== providerLeagueId;
     });
     const openErrorFindings = switching.length === 0 ? 0 : await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
-    const standing = switching.length === 0 ? [] : await this.deps.overrides.standingOverridesOfLeague(sportLeague.id, adminOverrideFactsWrittenBy(switching));
+    const standing = switching.length === 0 ? [] : await this.deps.overridePlaces.named(await this.deps.overrides.standingOverridesOfLeague(sportLeague.id, adminOverrideFactsWrittenBy(switching)));
     const remap = providerLeagueId === null || switching.length === 0 ? null : await this.deps.remapRuns.findLatestRemap(sportLeague.id, providerLeagueId);
     // The re-map reads the new feed's kickoffs only (#3288): what it found of each override it compared.
     const agreement = new Map((remap?.kickoffOverrides ?? []).map((kickoff) => [kickoff.adminOverrideId, kickoff.agrees]));

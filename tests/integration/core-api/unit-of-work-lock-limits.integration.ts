@@ -12,7 +12,7 @@ import { PrismaClient } from '@prisma/client';
 import { BackgroundJobStatus, EmailSuppressionReason } from '@poolmaster/shared/domain';
 import { buildTestFastify } from '../../support/test-fastify';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import {
   JOB_UNIT_OF_WORK,
   logUnitOfWorkFailuresTo,
@@ -25,12 +25,11 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { asTestLaidJob, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
 const noSignedInActor = { holdActor: (): Promise<boolean> => Promise.reject(new Error('A request in this test had a signed-in actor')) };
@@ -217,7 +216,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const user = await createTestUser({ displayName: 'Locked Job Member' });
     const sportEventId = randomUUID();
     const locks = rowLocksOver(refusing);
-    const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
+    const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, { ...JOB_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS }),
@@ -309,7 +308,7 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
 
   it('warns of a job\'s slow part by the job\'s type, the part and the job\'s event, and not of its quick part or closing write', async () => {
     const sportEventId = randomUUID();
-    const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
+    const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),

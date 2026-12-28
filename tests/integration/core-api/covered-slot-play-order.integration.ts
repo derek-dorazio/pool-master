@@ -69,7 +69,7 @@ describe('ContestRepository covered slots in play order', () => {
     const definitionIds = await Promise.all(inPlay.map(async (id) => (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId));
     const contest = await survivorCovering(event, [...inPlay].reverse());
 
-    const read = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(contest.id);
+    const read = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id);
 
     expect(read?.coveredSeasonSlotIds).toEqual(inPlay);
     expect(read?.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(inPlay);

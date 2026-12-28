@@ -23,6 +23,13 @@ describe('pickEmBoardGames', () => {
     expect(games.map((game) => [game.id, game.progress])).toEqual([['week2-game-3', 'Playing now'], ['week2-game-2', 'Tie 17–⁠17'], ['week2-game-1', 'KC 27–⁠20']]);
   });
 
+  it('names a settled week\'s winner, or its tie, with no score, since the API sends none for a settled week', () => {
+    const [first, second] = week2BoardGamesFixture();
+    const unscored = (game: typeof first, outcome?: 'TIED') => ({ ...game, sides: game.sides.map((side) => ({ ...side, score: null, ...(outcome && { outcome }) })) });
+
+    expect(pickEmBoardGames([unscored(first), unscored(second, 'TIED')], kickoff).map((game) => game.progress)).toEqual(['KC won', 'Tie']);
+  });
+
   it('keeps a postponed game\'s status for the Postponed chip', () => {
     const games = pickEmBoardGames(week2BoardGamesFixture({ 3: { status: 'POSTPONED' } }), kickoff);
 

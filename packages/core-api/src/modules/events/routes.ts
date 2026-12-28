@@ -100,7 +100,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description:
         'The sport league\'s events a provider names by one of its ids, each its id and status only, by start (#3974): how a loader of that provider\'s documents (the test data sender) finds the event a document is for, and whether it is still a draft to release. '
         + 'One id can name several events, one per competition its games reach; empty where none. Root admin only. '
-        + 'Don\'t use for: an event\'s own read (getEvent); a sport league\'s whole list of events (listSportLeagueEventOverviews); the events a contest can be set up on (listEvents).',
+        + 'Don\'t use for: an event\'s own read (getEvent); a sport league\'s whole list of events (listSportLeagueEventOverviews); a sport league\'s events a contest can be set up on (listContestEvents).',
       operationId: 'findSportLeagueEventsAtProviderId',
       querystring: schemaRef('SportEventsAtProviderIdQuery'),
       response: { 200: schemaRef('SportEventsAtProviderIdResponse'), ...errors(400, 401, 403) },
@@ -153,11 +153,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/:eventId/release', {
     ...write,
-    queryCeiling: {
-      statements: 27,
-      why: 'A release judges every ready check of the event (its field, tiers, prices, rounds, bracket, seats and play-ins) from what is stored, asks whether its championship year still takes a change (#4017), '
-        + 'then moves the status and follows the event\'s slots in the same unit of work: a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a bracket event with a play-in.',
-    },
     schema: {
       tags: TAGS,
       summary: 'Release a draft sport event for contests',

@@ -3,7 +3,7 @@
  * registry is: a prediction type exists only with its engine.
  */
 
-import { ContestType, gamePickVoidReasonOf, type ContestRoundCoverage, type PredictionContestType, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestType, gamePickVoidReasonOf, type ContestRoundCoverage, type PredictionContestType, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { contestCoveredGames } from '../../scoring-families/head-to-head/bracket-picks';
 import { bracketPredictionEngine } from './bracket';
 import { pickEmPredictionEngine } from './pick-em';
@@ -30,7 +30,7 @@ export const VOIDING_CONTEST_TYPES: readonly PredictionContestType[] = (Object.k
  * one, and in a pool that voids them, never a game postponed or moved to another slot. The pick
  * screen, the submit and the reminders read the week from here.
  */
-export function contestPickedGames<Match extends SportEventRoundMatchResults>(
+export function contestPickedGames<Match extends SportEventRoundMatchSchedule>(
   contestType: PredictionContestType,
   matches: readonly Match[],
   coverage: ContestRoundCoverage,
@@ -48,6 +48,6 @@ export function contestPickedGames<Match extends SportEventRoundMatchResults>(
  * leaves the values an entry already gave out of range. An entry's week also counts a game
  * cancelled after the entry gave it a value, which the prediction service adds as the entry's own.
  */
-export function contestConfidenceGames<Match extends SportEventRoundMatchResults>(matches: readonly Match[], coverage: ContestRoundCoverage): Match[] {
+export function contestConfidenceGames<Match extends SportEventRoundMatchStructure>(matches: readonly Match[], coverage: ContestRoundCoverage): Match[] {
   return contestCoveredGames(matches, coverage);
 }

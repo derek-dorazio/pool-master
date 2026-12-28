@@ -17,6 +17,7 @@
 
 import type { GameLock, GameProviderId, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { knockedOutBefore, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { BatchedRead, batchedByIds } from '../../core/batched-read';
 
 /** How many games an event has. */
 export interface EventGameCount {
@@ -110,17 +111,51 @@ export interface EventGamesReads {
    * round and match-number order: no Game, no score and no slot team. For a rule over an event's
    * whole bracket, which is itself a rule over the rows (the bracket and knockout checks Create
    * contest and the commissioner notices make, adding rounds). One statement however many events.
-   * Called by the contest management module's event checks.
+   * Called by the contest management module's event checks, and by the contests module where who won
+   * is all a score needs (#4052): a team's points on a roster board or at settlement, and a
+   * bracket's picks.
    *
    * Don't use for: named slots' matchups (use `slotShapes`); a count (use `gameCounts`); a Game's
    * lock (use `gameLocks`); the slots' teams (Create contest's match structures read); a score (the
    * game results reads).
    */
   eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
+  /**
+   * These events' matches in the named Season slots with their Games as they are scheduled (kickoff,
+   * status, and where each side plays), each event's in round and match-number order: no score. One
+   * statement however many events and slots. Called by the pick'em board, for the games of its
+   * current week once that week has settled (#4052).
+   *
+   * Don't use for: a rule that reads no Game (use `slotShapes`); whole events (use `gameSchedules`);
+   * the games of named picks (use `matchSchedules`); a week being played, whose scores show
+   * (`GameResultsReads.slotResults`).
+   */
+  slotSchedules(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
+  /**
+   * The named matches with their Games as they are scheduled, in id order: no score. The ids come
+   * from the caller's own pick rows. One statement however many matches. Called by the survivor
+   * board, for the opponent and home or away of each pick it shows of a settled week (#4052).
+   *
+   * Don't use for: every game of a week (use `slotSchedules`); ids gathered by walking an event; a
+   * score (the game results reads).
+   */
+  matchSchedules(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
+  /**
+   * The reads a contest's leaderboard makes, for one fan-out over many contests' leaderboards
+   * (#1315): the same questions asked together are read together, in one statement each however many
+   * contests, and each asker gets its own events' or slots' matches. Build one for a fan-out and
+   * let it go with it.
+   *
+   * Don't use for: one contest's leaderboard, or settling one (use the reads themselves).
+   */
+  batchedForLeaderboards(): LeaderboardGamesReads;
 }
 
+/** What a contest's leaderboard asks of its events' games: shapes and schedules, never a score. */
+export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
+
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findGameLocks'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -163,4 +198,38 @@ export class EventGamesReader implements EventGamesReads {
   async eventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
     return this.deps.matches.findShapesBySportEvents(sportEventIds);
   }
+
+  async slotSchedules(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
+    return this.deps.matches.findSchedulesInSeasonSlots(sportEventIds, seasonSlotIds);
+  }
+
+  async matchSchedules(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
+    return this.deps.matches.findSchedulesByMatchIds(sportEventRoundMatchIds);
+  }
+
+  batchedForLeaderboards(): LeaderboardGamesReads {
+    const events = new BatchedRead(async (asks: readonly (readonly string[])[]) => {
+      const matches = await this.eventShapes([...new Set(asks.flat())]);
+      return asks.map((sportEventIds) => matches.filter((match) => sportEventIds.includes(match.sportEventId)));
+    });
+    const shapes = batchedBySlot((sportEventIds, seasonSlotIds) => this.slotShapes(sportEventIds, seasonSlotIds));
+    const schedules = batchedBySlot((sportEventIds, seasonSlotIds) => this.slotSchedules(sportEventIds, seasonSlotIds));
+    const named = batchedByIds((ids) => this.matchSchedules(ids), (match) => match.id);
+    return {
+      eventShapes: (sportEventIds) => events.load(sportEventIds),
+      slotShapes: (sportEventIds, seasonSlotIds) => shapes.load({ sportEventIds, seasonSlotIds }),
+      slotSchedules: (sportEventIds, seasonSlotIds) => schedules.load({ sportEventIds, seasonSlotIds }),
+      matchSchedules: (sportEventRoundMatchIds) => named.load(sportEventRoundMatchIds),
+    };
+  }
+}
+
+/** One read of the matches of every event and slot asked for together, each asker given those of its own events in its own slots, in the read's order. */
+function batchedBySlot<Match extends Pick<SportEventRoundMatchStructure, 'sportEventId' | 'slot'>>(
+  readMany: (sportEventIds: readonly string[], seasonSlotIds: readonly string[]) => Promise<Match[]>,
+): BatchedRead<{ sportEventIds: readonly string[]; seasonSlotIds: readonly string[] }, Match[]> {
+  return new BatchedRead(async (asks) => {
+    const matches = await readMany([...new Set(asks.flatMap((ask) => ask.sportEventIds))], [...new Set(asks.flatMap((ask) => ask.seasonSlotIds))]);
+    return asks.map((ask) => matches.filter((match) => ask.sportEventIds.includes(match.sportEventId) && ask.seasonSlotIds.includes(match.slot.seasonSlotId)));
+  });
 }

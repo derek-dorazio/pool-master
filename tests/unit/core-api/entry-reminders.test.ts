@@ -3,6 +3,7 @@
  * sweep never sends one twice. The contest world is in memory; the email service is the real one
  * over an in-memory outbox, so the tests assert on the emails recorded.
  */
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import { LeagueStatus,
@@ -133,6 +134,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           return matches.filter((match) => sportEventIds.includes(match.sportEventId));
         },
       },
+      eventGames: gameReadersOver(inMemoryMatchReads(async () => matches)).eventGames,
+      slotStandings: world.slotStandingRepo(),
       entries: world.entryRepo(),
       picks: world.pickRepo(),
       predictions: {
@@ -469,6 +472,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       id: `prediction-${String(predictions.length + 1)}`,
       contestEntryId: entryId,
       sportEventId,
+      seasonSlotId: expectDefined(matches.find((match) => match.id === sportEventRoundMatchId)).slot.seasonSlotId,
       sportEventRoundMatchId,
       sportEventParticipantId: `field-${participantId}`,
       fedSeasonSeatId: null,

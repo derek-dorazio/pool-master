@@ -3,6 +3,7 @@
  * once its last covered slot is COMPLETED or CANCELLED, freezing its standings on its one entry
  * slot, ranking its totals and completing it. A cancelled slot counts for nothing (#743).
  */
+import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import type { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { sportEventSlots, sportPlay } from '../../support/sport-play';
@@ -49,6 +50,7 @@ import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
   fakeContestEntryRepo,
+  fakeContestEntrySlotStandingRepo,
   fakeContestEntryStandingRepo,
   fakeContestRepo,
   fakeSportEventRepo,
@@ -232,7 +234,7 @@ function world({
       findByIds: mockFn<SportEventRepository['findByIds']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
     }),
     contests: fakeContestRepo({
-      findById: mockFn<ContestRepository['findById']>(async (id) => contests.get(id) ?? null),
+      findWithSportById: mockFn<ContestRepository['findWithSportById']>(async (id) => contests.get(id) ?? null),
       findIdsCoveringSeasonSlot: coveringReads,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),
@@ -275,15 +277,15 @@ function world({
     // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.
     fieldGames: { findFieldRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
-    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
-    matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findResultsBySportEvent: jest.fn().mockResolvedValue(matches), findBySportEvents: jest.fn().mockResolvedValue([]), findResultsByGameIds: jest.fn().mockResolvedValue([]) },
-    slotStandings: {
+    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
+    ...gameReadersOver(inMemoryMatchReads(async () => matches)),
+    slotStandings: fakeContestEntrySlotStandingRepo({
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),
       findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
       findSlotsSettled: settledReads,
       upsertMany: eventStandingWrites,
       saveSettledSlots: tiebreakerWrites,
-    },
+    }),
     standings: fakeContestEntryStandingRepo({
       findByContest: async (contestId) => standings.filter((row) => row.contestId === contestId),
       upsertMany: standingWrites,

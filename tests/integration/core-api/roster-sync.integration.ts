@@ -16,8 +16,6 @@ import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/ada
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { expectSameStatementCount } from '../query-scaling';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
@@ -25,7 +23,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
 import { fetchThenWrite } from '../../support/fetch-then-write';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit, integrationIdentityMappings } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -544,7 +542,7 @@ describe('the roster sync', () => {
     expect(await openUnmapped()).toEqual(['CB', 'QB']);
 
     const stored = integrationSyncFindings(getAppPrisma());
-    await asJobUnit(() => new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: stored })
+    await asJobUnit(() => integrationIdentityMappings(stored)
       .applyAt(league.id, { sportLeagueProviderMappingId: mappingId, providerRowId: provider.id, providerCode: provider.code }));
 
     expect(await openUnmapped()).toEqual([]);

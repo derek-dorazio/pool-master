@@ -16,8 +16,8 @@
  *    slots step 2 read (`SlotRefreshResult.followEvents`), as the admin's move for an event one of
  *    whose slots the admin set;
  * 4. the Season competitions the moved slots are in, and, after a result, those whose FINAL an
- *    event plays (the champion follows a corrected final), each once, with its phase
- *    (`SeasonCompetitionStatusService`);
+ *    event plays (the champion follows a corrected final), asked for here and refreshed once, each
+ *    with its phase, as the unit of work closes (`SeasonCompetitionStatusService`, #4068);
  * 5. the schedule versions of the events whose start moved (#3114, `SportEvent.scheduleVersion`),
  *    which a board's key reads as structural (a moved lock gets one from the lock step); then
  * 6. the results step (#3113): a new version of the results of every event a result write
@@ -202,7 +202,7 @@ export interface EventDerivationsDeps {
   unitOfWork: UnitOfWork;
 }
 
-/** What one derivation moved: how many rows of each fact, and of all of them. */
+/** What one derivation moved: how many rows of each fact, and of all of them. The Season competitions it asked for move as the unit closes, so they are not in it. */
 export interface EventDerivation {
   changedCount: number;
   dates: number;
@@ -210,7 +210,6 @@ export interface EventDerivation {
   tiebreakers: number;
   slotStatuses: number;
   eventStatus: number;
-  competitions: number;
   /** Events given a new results version. */
   results: number;
 }
@@ -287,9 +286,8 @@ export class EventDerivations {
 
   /**
    * Derives several events' writes of different kinds as one derivation: a writer whose events
-   * changed in different ways derives them all at once, never one kind after another, since the
-   * status refresh takes the unit's last locks and a second derivation's event locks would come
-   * after them (`architecture-rules.md` §5).
+   * changed in different ways derives them all at once, never one kind after another, so each step
+   * reads and locks once for all of them.
    */
   async afterEachWrite(changes: readonly { sportEventId: string; wrote: readonly EventWrite[] }[]): Promise<EventDerivation> {
     return this.derive(changes);
@@ -377,12 +375,12 @@ export class EventDerivations {
     const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds, held, setByAdmin);
     const events = await slots.followEvents();
     const championEvents = slots.events.filter((event) => movesChampion(wroteBy.get(event.id) ?? []));
-    const competitions = await this.deps.competitions.refreshOfEvents(championEvents, slots.movedCompetitionIds);
+    // Refreshed as the unit closes, never here: its locks are the unit's last, and another step or derivation may follow (#4068).
+    await this.deps.competitions.refreshOfEvents(championEvents, slots.movedCompetitionIds);
     const moved = {
       ...ran,
       slotStatuses: slots.changedCount,
       eventStatus: events.changedCount,
-      competitions: competitions.changedCount,
     };
     return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved, results: 0, tiebreakerEventIds };
   }
@@ -397,4 +395,4 @@ export class EventDerivations {
   }
 }
 
-const NOTHING_DERIVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 };
+const NOTHING_DERIVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, results: 0 };

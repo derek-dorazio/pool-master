@@ -64,7 +64,7 @@ function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?
       return stored.map((poll) => poll.seasonSlotId);
     }) },
     findings: { raiseOfProvider: jest.fn(async () => undefined), resolveSlotsOfProvider: jest.fn(async () => 0), raiseOverrideFlags: jest.fn(async () => undefined), resolveOfClosedOverrides: jest.fn(async () => 0) },
-    derivations: { afterEachWrite: jest.fn(async () => ({ changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, competitions: 0, results: 0 })) },
+    derivations: { afterEachWrite: jest.fn(async () => ({ changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, results: 0 })) },
     now: () => input.now ?? EARLY,
   };
   const sync = new WeekPollSync(options);

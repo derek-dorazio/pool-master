@@ -35,23 +35,23 @@ const later = event('open-championship', 24 * 30);
 
 describe('areContestEntriesOpen — joining, renaming and leaving a contest', () => {
   it('opens entries on an OPEN, undrawn contest none of whose events has started', () => {
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [upcoming, later], NOW)).toBe(true);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [upcoming, later], NOW)).toBe(true);
   });
 
   it('closes entries once any of the contest\'s events has started, though later ones are still to come', () => {
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [teedOffLate, later], NOW)).toBe(false);
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [inProgressEarly, later], NOW)).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [teedOffLate, later], NOW)).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [inProgressEarly, later], NOW)).toBe(false);
   });
 
   it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])(
     'closes entries on a %s contest even before any event starts',
     (status) => {
-      expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status }, [upcoming], NOW)).toBe(false);
+      expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status, drawnAt: undefined }, [upcoming], NOW)).toBe(false);
     },
   );
 
   it('closes entries in an inactive league, which is read-only, though the contest is open and its events are to come', () => {
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.INACTIVE, status: ContestStatus.OPEN }, [upcoming, later], NOW)).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.INACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [upcoming, later], NOW)).toBe(false);
   });
 
   it('closes entries once a random draw has dealt, before the event starts', () => {
@@ -61,25 +61,25 @@ describe('areContestEntriesOpen — joining, renaming and leaving a contest', ()
 
 describe('areEventPicksOpen — changing and submitting one event\'s picks', () => {
   it('takes picks for an event still to start while the contest is OPEN', () => {
-    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, upcoming, NOW)).toBe(true);
+    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, upcoming, NOW)).toBe(true);
   });
 
   it('still takes picks for a later event on an ACTIVE contest whose first event is being played', () => {
-    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE }, later, NOW)).toBe(true);
+    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined }, later, NOW)).toBe(true);
   });
 
   it('closes an event\'s picks at its scheduled start, before its status is moved on', () => {
-    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE }, teedOffLate, NOW)).toBe(false);
+    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined }, teedOffLate, NOW)).toBe(false);
   });
 
   it('closes an event\'s picks once it is marked in progress, before its scheduled start', () => {
-    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE }, inProgressEarly, NOW)).toBe(false);
+    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined }, inProgressEarly, NOW)).toBe(false);
   });
 
   it.each([ContestStatus.DRAFT, ContestStatus.COMPLETED])(
     'takes no picks on a %s contest, even for an event still to start',
     (status) => {
-      expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status }, upcoming, NOW)).toBe(false);
+      expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status, drawnAt: undefined }, upcoming, NOW)).toBe(false);
     },
   );
 
@@ -92,12 +92,12 @@ describe('areEventPicksRevealed — who may see one event\'s picks', () => {
   it.each([ContestStatus.DRAFT, ContestStatus.OPEN])(
     'keeps every event\'s picks hidden on a %s contest, even one whose start has passed',
     (status) => {
-      expect(areEventPicksRevealed({ status }, teedOffLate, NOW)).toBe(false);
+      expect(areEventPicksRevealed({ status, drawnAt: undefined }, teedOffLate, NOW)).toBe(false);
     },
   );
 
   it('reveals a window\'s picks on an ACTIVE contest once its lock passes, and keeps a later window\'s and one the feed calls under way before its lock hidden (#3706)', () => {
-    const contest = { status: ContestStatus.ACTIVE };
+    const contest = { status: ContestStatus.ACTIVE, drawnAt: undefined };
 
     expect(areEventPicksRevealed(contest, played, NOW)).toBe(true);
     expect(areEventPicksRevealed(contest, teedOffLate, NOW)).toBe(true);
@@ -106,16 +106,16 @@ describe('areEventPicksRevealed — who may see one event\'s picks', () => {
   });
 
   it('says when a hidden window is revealed: at its lock, and at no time once revealed or while it has no lock (#3706)', () => {
-    const contest = { status: ContestStatus.ACTIVE };
+    const contest = { status: ContestStatus.ACTIVE, drawnAt: undefined };
 
     expect(picksRevealOf(contest, later, NOW)).toEqual({ revealed: false, revealsAt: later.startDate });
-    expect(picksRevealOf({ status: ContestStatus.OPEN }, upcoming, NOW)).toEqual({ revealed: false, revealsAt: upcoming.startDate });
+    expect(picksRevealOf({ status: ContestStatus.OPEN, drawnAt: undefined }, upcoming, NOW)).toEqual({ revealed: false, revealsAt: upcoming.startDate });
     expect(picksRevealOf(contest, teedOffLate, NOW)).toEqual({ revealed: true, revealsAt: null });
     expect(picksRevealOf(contest, { status: SportEventStatus.SCHEDULED, startDate: null }, NOW)).toEqual({ revealed: false, revealsAt: null });
   });
 
   it('reveals every event\'s picks once the contest is COMPLETED, an unplayed one too', () => {
-    expect(areEventPicksRevealed({ status: ContestStatus.COMPLETED }, later, NOW)).toBe(true);
+    expect(areEventPicksRevealed({ status: ContestStatus.COMPLETED, drawnAt: undefined }, later, NOW)).toBe(true);
   });
 
   it('reveals a dealt draw\'s picks while the contest is still OPEN', () => {
@@ -136,7 +136,7 @@ const thursdayGame = game(-2);
 const sundayGame = game(70);
 
 describe('a game picked game by game locks at its Game 1\'s lock (#3078)', () => {
-  const active = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE };
+  const active = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined };
   const opens = (match: Parameters<typeof areMatchPicksOpen>[3]) => areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, active, weekUnderway, match, NOW);
 
   it('locks at the stored lock, and not before', () => {
@@ -153,7 +153,7 @@ describe('a game picked game by game locks at its Game 1\'s lock (#3078)', () =>
 
 describe('picks in an inactive league', () => {
   it('takes no change to an event\'s picks or a game\'s pick in an inactive league, which is read-only', () => {
-    const shut = { leagueStatus: LeagueStatus.INACTIVE, status: ContestStatus.ACTIVE };
+    const shut = { leagueStatus: LeagueStatus.INACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined };
 
     expect(areEventPicksOpen(shut, later, NOW)).toBe(false);
     expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, shut, weekUnderway, sundayGame, NOW)).toBe(false);
@@ -161,8 +161,8 @@ describe('picks in an inactive league', () => {
 });
 
 describe('areMatchPicksOpen — changing one game\'s pick', () => {
-  const open = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN };
-  const active = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE };
+  const open = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined };
+  const active = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined };
 
   it('locks a game\'s pick at its own lock while a later game of the same week stays open', () => {
     expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, active, weekUnderway, thursdayGame, NOW)).toBe(false);
@@ -188,7 +188,7 @@ describe('areMatchPicksOpen — changing one game\'s pick', () => {
   it.each([ContestStatus.DRAFT, ContestStatus.COMPLETED])(
     'takes no game pick on a %s contest',
     (status) => {
-      expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, { leagueStatus: LeagueStatus.ACTIVE, status }, weekAhead, sundayGame, NOW)).toBe(false);
+      expect(areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, { leagueStatus: LeagueStatus.ACTIVE, status, drawnAt: undefined }, weekAhead, sundayGame, NOW)).toBe(false);
     },
   );
 
@@ -205,7 +205,7 @@ describe('areMatchPicksOpen — changing one game\'s pick', () => {
 });
 
 describe('areMatchPicksRevealed — who may see one game\'s pick', () => {
-  const active = { status: ContestStatus.ACTIVE };
+  const active = { status: ContestStatus.ACTIVE, drawnAt: undefined };
 
   it('reveals a game\'s pick at its own lock, while a later game\'s pick stays hidden', () => {
     expect(areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, active, weekUnderway, thursdayGame, NOW)).toBe(true);
@@ -215,12 +215,12 @@ describe('areMatchPicksRevealed — who may see one game\'s pick', () => {
   it.each([ContestStatus.DRAFT, ContestStatus.OPEN])(
     'reveals no pick on a %s contest, even of a game that has locked',
     (status) => {
-      expect(areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, { status }, weekUnderway, thursdayGame, NOW)).toBe(false);
+      expect(areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, { status, drawnAt: undefined }, weekUnderway, thursdayGame, NOW)).toBe(false);
     },
   );
 
   it('reveals every pick of a COMPLETED contest', () => {
-    expect(areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, { status: ContestStatus.COMPLETED }, weekAhead, sundayGame, NOW)).toBe(true);
+    expect(areMatchPicksRevealed(PickWindow.UNTIL_MATCH_START, { status: ContestStatus.COMPLETED, drawnAt: undefined }, weekAhead, sundayGame, NOW)).toBe(true);
   });
 
   it.each([SportEventStatus.COMPLETED, SportEventStatus.CANCELLED])(
@@ -241,10 +241,11 @@ describe('areMatchPicksRevealed — who may see one game\'s pick', () => {
 describe('contestCutoff — where a contest\'s window closes', () => {
   it('closes every contest but squares at the first lock of the slots it covers, a bracket included', () => {
     const coveredSlots = [{ seasonSlotId: 'playoffs-slot', sportEventId: 'playoffs', status: SeasonSlotStatus.SCHEDULED, locksAt: NOW }];
-    expect(contestCutoff(undefined)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
-    expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { coveredSlots })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots });
-    expect(contestCutoff({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
-    expect(contestCutoff({ contestType: ContestType.BRACKET })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    const notMade = { squaresGame: undefined, coveredSlots: [] };
+    expect(contestCutoff(undefined, notMade)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { squaresGame: undefined, coveredSlots })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots });
+    expect(contestCutoff({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }, notMade)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    expect(contestCutoff({ contestType: ContestType.BRACKET }, notMade)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
   });
 });
 
@@ -259,8 +260,8 @@ describe('cutoffTiming — a contest\'s window closes at its covered slots\' sto
     const timing = cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, 30)), playoffs, []);
 
     expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 30 * HOUR) });
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [timing], NOW)).toBe(true);
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [timing], new Date(NOW.getTime() + 30 * HOUR))).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], NOW)).toBe(true);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], new Date(NOW.getTime() + 30 * HOUR))).toBe(false);
   });
 
   it('closes at the earliest lock of the slots it covers on the event, and not before, whatever the feed calls the slot', () => {
@@ -279,8 +280,8 @@ describe('cutoffTiming — a contest\'s window closes at its covered slots\' sto
     const conferenceFinals = cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, null)), playoffs, []);
 
     expect(conferenceFinals).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [conferenceFinals], NOW)).toBe(false);
-    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE }, conferenceFinals, NOW)).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [conferenceFinals], NOW)).toBe(false);
+    expect(areEventPicksOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined }, conferenceFinals, NOW)).toBe(false);
     expect(hasSportEventStarted(conferenceFinals, NOW)).toBe(false);
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.IN_PROGRESS, null)), playoffs, [])).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
   });
@@ -307,23 +308,23 @@ describe('cutoffTiming — a squares contest closes at its one Game\'s stored lo
   const SUPER_BOWL = { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'super-bowl-g1' } as const;
 
   it('closes a squares contest at its Game\'s lock, and every other contest at its covered slots\'', () => {
-    expect(contestCutoff({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, { squaresGame: squaresGameOf('super-bowl') })).toEqual(SUPER_BOWL);
-    expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { squaresGame: squaresGameOf('super-bowl') })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    expect(contestCutoff({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, { squaresGame: squaresGameOf('super-bowl'), coveredSlots: [] })).toEqual(SUPER_BOWL);
+    expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { squaresGame: squaresGameOf('super-bowl'), coveredSlots: [] })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
   });
 
   it('is not yet started while the playoffs are under way and the Game\'s lock is ahead, and closes at it', () => {
     const timing = cutoffTiming(SUPER_BOWL, playoffs, [match('conference', { gameNumber: 1, lockOffsetHours: -24 }), match('super-bowl', { gameNumber: 1, lockOffsetHours: 6 })]);
 
     expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 6 * HOUR) });
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [timing], NOW)).toBe(true);
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [timing], new Date(NOW.getTime() + 6 * HOUR))).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], NOW)).toBe(true);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], new Date(NOW.getTime() + 6 * HOUR))).toBe(false);
   });
 
   it('takes no claims on a Game with no lock yet', () => {
     const timing = cutoffTiming(SUPER_BOWL, playoffs, [match('super-bowl', { gameNumber: 1, lockOffsetHours: null })]);
 
     expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
-    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, [timing], NOW)).toBe(false);
+    expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], NOW)).toBe(false);
   });
 
   it('closes a squares contest on a series\' Game 2 at Game 2\'s own lock, though Game 1 has locked', () => {
@@ -353,7 +354,7 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
   const week6 = week('6', -2);
   const week7 = week('7', 5 * 24);
   const cutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [week6, week7] } as const;
-  const live = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE };
+  const live = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined };
 
   it('closes week 6 at its first game and reveals it, while week 7 stays open with its picks hidden until its own first game', () => {
     expect(slotPickWindow(live, cutoff, week6, eventOf(week6), [game(week6, ['a', 'b'])], [], NOW, PickWindowScope.SLOT))
@@ -373,7 +374,7 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
   });
 
   it('takes no picks in a contest in Set up or after a draw, and reveals a drawn slot at once', () => {
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.DRAFT }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], [], NOW, PickWindowScope.SLOT))
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.DRAFT, drawnAt: undefined }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], [], NOW, PickWindowScope.SLOT))
       .toMatchObject({ isOpen: false, isRevealed: false });
     expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: NOW }, cutoff, week7, eventOf(week7), [game(week7, ['c', 'd'])], [], NOW, PickWindowScope.SLOT))
       .toMatchObject({ isOpen: false, isRevealed: true });
@@ -385,9 +386,9 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
     const final = { ...week7, sportEventId: 'playoffs' };
     const bracketCutoff = { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [firstRound, final] } as const;
 
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, bracketCutoff, firstRound, playoffs, [game(firstRound, ['a', 'b'])], [], NOW, PickWindowScope.CONTEST))
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, bracketCutoff, firstRound, playoffs, [game(firstRound, ['a', 'b'])], [], NOW, PickWindowScope.CONTEST))
       .toEqual({ closesAt: firstRound.locksAt, isOpen: true, isRevealed: false, hasClosed: false });
-    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN }, bracketCutoff, final, playoffs, [], [], NOW, PickWindowScope.SLOT).closesAt).toEqual(final.locksAt);
+    expect(slotPickWindow({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, bracketCutoff, final, playoffs, [], [], NOW, PickWindowScope.SLOT).closesAt).toEqual(final.locksAt);
   });
 
   it('gives a slot no event plays yet no close time, closed to picks and not revealed', () => {
@@ -400,13 +401,13 @@ describe('isContestPickingOver — whether a contest takes picks on any slot sti
   const toCome = { hasClosed: false };
 
   it('is over once every covered slot has closed, and not while one is still to come', () => {
-    expect(isContestPickingOver({ status: ContestStatus.ACTIVE }, [closed, closed])).toBe(true);
-    expect(isContestPickingOver({ status: ContestStatus.ACTIVE }, [closed, toCome])).toBe(false);
+    expect(isContestPickingOver({ status: ContestStatus.ACTIVE, drawnAt: undefined }, [closed, closed])).toBe(true);
+    expect(isContestPickingOver({ status: ContestStatus.ACTIVE, drawnAt: undefined }, [closed, toCome])).toBe(false);
   });
 
   it('is over for a final contest and once a draw has dealt the picks, and has not begun for a contest in Set up', () => {
-    expect(isContestPickingOver({ status: ContestStatus.COMPLETED }, [toCome])).toBe(true);
+    expect(isContestPickingOver({ status: ContestStatus.COMPLETED, drawnAt: undefined }, [toCome])).toBe(true);
     expect(isContestPickingOver({ status: ContestStatus.OPEN, drawnAt: NOW }, [toCome])).toBe(true);
-    expect(isContestPickingOver({ status: ContestStatus.DRAFT }, [closed])).toBe(false);
+    expect(isContestPickingOver({ status: ContestStatus.DRAFT, drawnAt: undefined }, [closed])).toBe(false);
   });
 });

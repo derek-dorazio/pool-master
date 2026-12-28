@@ -29,16 +29,12 @@ import {
 } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
-import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { ProviderRemapService, type ProviderRemapResult } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 import { inParts } from '../../support/fetch-then-write';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -56,7 +52,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { whileTableRefuses } from '../refused-writes';
-import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationAdapters, integrationBackgroundJobs, integrationOverrideOffers, integrationParticipantService, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationAdapters, integrationBackgroundJobs, integrationOverrideOffers, integrationParticipantService, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, integrationOwners, integrationIdentityMappings } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -122,7 +118,7 @@ function findingsService() {
   return new ProviderSyncFindingService({
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
-    repository: new PrismaProviderSyncFindingRepository(prisma),
+    repository: integrationOwners(prisma).ingestion.providerSyncFindings,
     offers: integrationOverrideOffers(prisma),
     queuedJobs: integrationAdapters(prisma).backgroundJobs,
     providers: providerRowsReading([{ ...provider, leagues: [] }]),
@@ -134,7 +130,7 @@ function findingsService() {
 
 /** The identity action's own service, which a re-map onto a provider naming our keys writes through (#3288). */
 function identityMappings() {
-  return new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getAppPrisma()), findings: findingsService() });
+  return integrationIdentityMappings(findingsService());
 }
 
 /** The re-map job as the runner runs it: its plan with no unit of work open, then each part's fetch, and its write in a unit of its own, then its close. */
@@ -193,7 +189,7 @@ async function runRemapJob(
  * row when the Save asks (#3383), and a reader for every league, since no adapter is built here.
  */
 function providerLookup(): SportDataProviderLookup {
-  return { ...providerLookupOf(new PrismaProviderSettingsRepository(getAppPrisma()), new ProviderRegistry()), hasReaderFor: () => true };
+  return { ...providerLookupOf(integrationOwners().ingestion.providerSettings, new ProviderRegistry()), hasReaderFor: () => true };
 }
 
 function openFindings(sportLeagueId: string) {
@@ -234,7 +230,7 @@ describe('Provider switch (#2032)', () => {
   it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, keeping the old provider\'s open warnings and notices while a sync the new league does not offer still reads the old one, and closing them, waived ones left, once none does', async () => {
     const league = await footballLeague();
     const provider = await balldontlie();
-    const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const findings = integrationOwners().ingestion.providerSyncFindings;
     const raise = (providerValue: string, severity: ProviderSyncFindingSeverity) => ({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, severity, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue, providerValueName: null });
     await findings.raise([raise('w-1', ProviderSyncFindingSeverity.WARNING), raise('i-1', ProviderSyncFindingSeverity.INFO), raise('e-1', ProviderSyncFindingSeverity.ERROR)], NOW);
     const waived = await getPrisma().providerSyncFinding.findFirstOrThrow({ where: { sportLeagueId: league.id, providerValue: 'e-1' }, select: { id: true } });
@@ -266,7 +262,7 @@ describe('Provider switch (#2032)', () => {
   it('keeps the league on its provider when the old provider\'s warnings cannot be closed, the switch\'s second write, so a switch and its closed warnings land together or not at all (#3005)', async () => {
     const league = await footballLeague();
     const provider = await balldontlie();
-    await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([
+    await integrationOwners().ingestion.providerSyncFindings.raise([
       { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue: 'w-1', providerValueName: null },
     ], NOW);
     const admin = await createTestUser({ isRootAdmin: true });

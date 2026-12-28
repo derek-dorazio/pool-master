@@ -3,7 +3,7 @@
  * settled total every scoring family stores on the one row (#695).
  */
 
-import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick } from '@poolmaster/shared/domain';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
@@ -12,7 +12,11 @@ import type {
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
   ContestWinner,
+  EntrySettledSurvivorWeek,
+  SettledChampion,
+  SettledGameSlot,
   SettledSlot,
+  SettledSlotPick,
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -54,6 +58,19 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       orderBy: [{ contestId: 'asc' }, { contestEntry: { entryNumber: 'asc' } }, { contestEntry: { name: 'asc' } }],
     });
     return rows.map((row) => ({ contestId: row.contestId, entryName: row.contestEntry.name }));
+  }
+
+  async findSettledChampions(contestId: string): Promise<SettledChampion[]> {
+    const rows = await this.prisma.contestEntryBracketStanding.findMany({
+      // By the standing's contest, which is indexed, not the row's own copy of it.
+      where: { standing: { contestId }, championPick: { settledResult: { not: null } } },
+      select: { championPick: { select: { contestEntryId: true, settledResult: true, settledSportEventParticipantId: true } } },
+      orderBy: { championPick: { contestEntryId: 'asc' } },
+    });
+    // The database keeps a pick's result and its team set together.
+    return rows.flatMap(({ championPick: { contestEntryId, settledResult, settledSportEventParticipantId } }) => (
+      settledResult === null || settledSportEventParticipantId === null ? [] : [{ contestEntryId, sportEventParticipantId: settledSportEventParticipantId, result: settledResult }]
+    ));
   }
 
   async upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void> {
@@ -150,6 +167,47 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return new Set(rows.map((row) => row.contestSeasonSlotId));
   }
 
+  async findSettledGameSlots(contestIds: readonly string[]): Promise<SettledGameSlot[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      where: { contestId: { in: [...new Set(contestIds)] }, countedGameCount: { not: null } },
+      select: { id: true, contestId: true, tiebreakerActual: true, countedGameCount: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.flatMap(({ id, contestId, tiebreakerActual, countedGameCount }) => (countedGameCount === null ? [] : [{ contestId, contestSeasonSlotId: id, tiebreakerActual, countedGameCount }]));
+  }
+
+  async findSettledSurvivorWeeks(contestEntryIds: readonly string[]): Promise<EntrySettledSurvivorWeek[]> {
+    if (contestEntryIds.length === 0) return [];
+    const rows = await this.prisma.contestEntrySlotSurvivorStanding.findMany({
+      where: { slotStanding: { contestEntryId: { in: [...new Set(contestEntryIds)] } } },
+      select: { outcome: true, cause: true, slotStanding: { select: { contestEntryId: true, contestSeasonSlotId: true } } },
+      orderBy: [{ slotStanding: { contestEntryId: 'asc' } }, { slotStanding: { contestSeasonSlotId: 'asc' } }],
+    });
+    return rows.map(({ slotStanding, ...week }) => ({ ...slotStanding, ...week }));
+  }
+
+  async findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {
+    if (contestSeasonSlotIds.length === 0) return [];
+    // Through the covered slot, so its (contest, slot) pair reaches the standings' index.
+    const rows = await this.prisma.contestEntryPickResult.findMany({
+      where: { slotStanding: { contestSeasonSlot: { id: { in: [...new Set(contestSeasonSlotIds)] } } } },
+      select: { contestEntryPickId: true, result: true, scoredValue: true, slotStanding: { select: { contestSeasonSlotId: true } } },
+      orderBy: { contestEntryPickId: 'asc' },
+    });
+    return rows.map(({ contestEntryPickId, slotStanding, ...settled }) => ({ pickId: contestEntryPickId, contestSeasonSlotId: slotStanding.contestSeasonSlotId, ...toSettledRosterPick(settled) }));
+  }
+
+  async findSettledSeasonTeamPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {
+    if (contestSeasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.contestEntrySeasonTeamPickResult.findMany({
+      where: { slotStanding: { contestSeasonSlot: { id: { in: [...new Set(contestSeasonSlotIds)] } } } },
+      select: { contestEntrySeasonTeamPickId: true, result: true, scoredValue: true, slotStanding: { select: { contestSeasonSlotId: true } } },
+      orderBy: [{ contestEntrySeasonTeamPickId: 'asc' }, { contestEntrySlotStandingId: 'asc' }],
+    });
+    return rows.map(({ contestEntrySeasonTeamPickId, slotStanding, ...settled }) => ({ pickId: contestEntrySeasonTeamPickId, contestSeasonSlotId: slotStanding.contestSeasonSlotId, ...toSettledRosterPick(settled) }));
+  }
+
   async upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     assertOfContest(contestId, writes);
     const slotIds = [...new Set(contestSeasonSlotIds)];
@@ -227,6 +285,13 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     }
     await this.prisma.$transaction([...groups.values()].map(({ values, slotIds }) => settledSlotsUpdate(this.prisma, contestId, slotIds, values)));
   }
+}
+
+/** A saved pick result as the domain types it: NOT_SCORED holds no value and every other result one, which the database keeps. */
+function toSettledRosterPick({ result, scoredValue }: { result: RosterPickResult; scoredValue: number | null }): SettledRosterPick {
+  if (result === RosterPickResult.NOT_SCORED) return { result, scoredValue: null };
+  if (scoredValue === null) throw new Error(`A ${result} pick was saved with no score`);
+  return { result, scoredValue };
 }
 
 /** The one statement that saves the same settled values on several of a contest's covered slots (#3969). */

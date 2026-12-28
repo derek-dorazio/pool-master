@@ -14,7 +14,6 @@ import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db'
 import {
   leagueFromPath,
   leagueOfContest,
-  leagueOfContestRow,
   leagueScope,
   requireWritableLeague,
   type LeagueScopedModuleOptions,
@@ -168,14 +167,11 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
   const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
   const handlers = createContestHandlers(contestService);
   // The league that owns the contest in the path (Sage Pass 3, #193): its members read, its
-  // commissioner changes contest state; every route declares which (#3161).
+  // commissioner changes contest state; every route declares which (#3161). It comes from the
+  // contest's own row, all a leaderboard poll answered from its kept board reads of it (#2089).
   const contestLeague = leagueScope(membershipRepo, leagueOfContest(contestRepo));
   // Every write here is refused in an inactive league (#2692).
   const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
-  // #2089 — the same league for a leaderboard, which is answered from its kept board: the
-  // league comes from the contest's own row, the one read the service needs while the board is
-  // current, so a poll reads nothing more of the contest.
-  const leaderboardLeague = leagueScope(membershipRepo, leagueOfContestRow(contestRepo));
 
   // --- Contest CRUD ---
   fastify.get('/:contestId', {
@@ -253,7 +249,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getLeaderboard,
   });
 
@@ -276,7 +272,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getBracketLeaderboard,
   });
 
@@ -299,7 +295,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getPickEmLeaderboard,
   });
 
@@ -322,7 +318,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leaderboardLeague },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getSurvivorLeaderboard,
   });
 

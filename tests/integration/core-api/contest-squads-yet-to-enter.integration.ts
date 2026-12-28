@@ -3,7 +3,7 @@
  * waiting on, which the commissioner's contest page names under "Yet to enter".
  */
 import { randomUUID } from 'node:crypto';
-import { ContestEntryStatus, ContestStatus, ContestType, entrySlotIdsOf, type Contest } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, entrySlotIdsOf, type ContestWithDraw } from '@poolmaster/shared/domain';
 import { asWriteRoute, cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -24,13 +24,13 @@ async function squad(leagueId: string, name: string, options: { isActive?: boole
   return id;
 }
 
-async function openContest(leagueId: string): Promise<Contest> {
+async function openContest(leagueId: string): Promise<ContestWithDraw> {
   const eventId = await seedEvent();
   const contestId = await seedContest(leagueId, [eventId], { contestType: ContestType.PICK_EM, status: ContestStatus.OPEN });
-  return expectDefined(await integrationAdapters().contests.findById(contestId) ?? undefined);
+  return expectDefined(await integrationAdapters().contests.findWithDrawById(contestId) ?? undefined);
 }
 
-async function enter(contest: Contest, squadId: string, options: { submitted: boolean }): Promise<void> {
+async function enter(contest: ContestWithDraw, squadId: string, options: { submitted: boolean }): Promise<void> {
   const result = await integrationAdapters().contestEntries.create({ contestId: contest.id, squadId, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS);
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   if (options.submitted) {

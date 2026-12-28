@@ -15,6 +15,7 @@ import {
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationOwners,
 } from '../helpers';
 import {
   afterCommit,
@@ -35,12 +36,10 @@ import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { expectingRefusedWrite } from '../refused-write-collector';
-import { dueRowClaimsOver } from '../../support/lock-code';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
 const noSignedInActor = { holdActor: (): Promise<boolean> => Promise.reject(new Error('A request in this test had a signed-in actor')) };
@@ -778,7 +777,7 @@ describe('unit of work for a job that lost its claim', () => {
     const email = addressOf('claim-lost');
     const sportEventId = randomUUID();
     const logger = fakeLogger();
-    const jobs = new PrismaBackgroundJobRepository(refusing, dueRowClaimsOver(refusing));
+    const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),

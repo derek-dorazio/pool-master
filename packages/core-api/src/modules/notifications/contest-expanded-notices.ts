@@ -9,13 +9,13 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, UserRepository } from '@poolmaster/shared/db';
-import { isActiveAccount, isActiveLeague, EmailSubjectKind, LeagueMembershipStatus, type Contest, type User, formatPersonName } from '@poolmaster/shared/domain';
+import { isActiveMembership, isActiveAccount, isActiveLeague, EmailSubjectKind, type ContestRow, type User, formatPersonName } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
 import { errorMessage } from '../../core/error-message';
 
 /** One expansion, as the email tells it. */
 export interface ContestExpansionNotice {
-  contest: Contest;
+  contest: ContestRow;
   /** The contest's entry cap now. */
   entriesPerContest: number;
   /** Who expanded it; they are not told of their own expansion. */
@@ -77,6 +77,6 @@ export class ContestExpandedNotices {
       this.deps.memberships.findByLeagueAndUser(leagueId, userId),
       this.deps.users.findById(userId),
     ]);
-    return membership?.status === LeagueMembershipStatus.ACTIVE && user && isActiveAccount(user) ? user : null;
+    return isActiveMembership(membership) && user && isActiveAccount(user) ? user : null;
   }
 }

@@ -281,7 +281,7 @@ describe('Pick\'em contest leaderboard', () => {
       ...before,
       currentWeekId: 'slot-week-1',
       currentWeekLive: false,
-      weeks: before.weeks.map((week) => ({ ...week, status: 'SCHEDULED', started: false, settled: false, winnerEntryIds: [], tiebreakerTotalPoints: null })),
+      weeks: before.weeks.map((week) => ({ ...week, status: 'SCHEDULED', started: false, settled: false, winnerEntryIds: [] })),
       entries: before.entries.map((entry) => ({
         ...entry,
         position: null,

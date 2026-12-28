@@ -6,8 +6,8 @@
 import {
   type AppDatabase,
   afterCommit, afterUnitOfWork, inUnitOfWork, JOB_UNIT_OF_WORK, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint,
-  namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, rememberStatusLocks, statusLocksTaken, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
-  type UnitOfWorkFailureLog,
+  namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, refreshStatusesAtClose, rememberStatusLocks, statusLocksTaken, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
+  type StatusMoves, type UnitOfWorkFailureLog,
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { asAppClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
@@ -247,6 +247,84 @@ describe('a write that may fail on a constraint', () => {
 
 /** The threshold the unit of work warns at, as the rule states it: 3 seconds, below a write route's 5 second lock wait. */
 const SLOW_AFTER_MS = 3_000;
+
+describe('the status refresh that closes a unit of work (#4068)', () => {
+  const moved = (...movedCompetitionIds: string[]): StatusMoves => ({ movedCompetitionIds, finalEventIds: [] });
+  const refreshInto = (calls: string[]) => async (moves: readonly StatusMoves[]) => { calls.push(`refresh ${moves.flatMap((each) => each.movedCompetitionIds).join(',')}`); };
+
+  it('runs once, over every report made in the unit and in one joined to it, after the work and before the commit, with no other lock allowed from its start', async () => {
+    const { client, calls } = standInClient();
+    const refresh = refreshInto(calls);
+
+    await expect(run(client, async () => {
+      refreshStatusesAtClose(moved('a'), refresh);
+      await run(client, async () => { refreshStatusesAtClose(moved('b'), refresh); });
+      calls.push(`work ends, locks closed: ${String(statusLocksTaken())}`);
+      refreshStatusesAtClose(moved('a'), refresh);
+      return 'answer';
+    })).resolves.toBe('answer');
+    await run(client, async () => {
+      refreshStatusesAtClose(moved('c'), async () => { calls.push(`closing, locks closed: ${String(statusLocksTaken())}`); });
+    });
+
+    const setLimit = 'tx SELECT set_config(\'lock_timeout\',';
+    expect(calls).toEqual(['begin', setLimit, 'work ends, locks closed: false', 'refresh a,b,a', 'commit', 'begin', setLimit, 'closing, locks closed: true', 'commit']);
+  });
+
+  it('rolls the whole unit back when it fails, throwing its error and running no afterCommit hook, and never runs for work that failed', async () => {
+    const { client, calls } = standInClient();
+
+    await expect(run(client, async () => {
+      afterCommit(() => calls.push('after commit'));
+      refreshStatusesAtClose(moved('a'), async () => { throw new Error('the refresh fails'); });
+    })).rejects.toThrow('the refresh fails');
+    await expect(run(client, async () => {
+      refreshStatusesAtClose(moved('a'), refreshInto(calls));
+      throw new Error('the work fails');
+    })).rejects.toThrow('the work fails');
+
+    expect(calls.filter((call) => !call.startsWith('tx'))).toEqual(['begin', 'rollback', 'begin', 'rollback']);
+  });
+
+  it('forgets what a step that rolls back reported, whose slots did not move, keeping what was reported before it, and runs nothing when only that step reported', async () => {
+    const { client, calls } = standInClient();
+    const refresh = refreshInto(calls);
+    const undone = () => mayFailOnConstraint(async () => {
+      refreshStatusesAtClose(moved('undone'), refresh);
+      throw new Error('refused');
+    });
+
+    await run(client, async () => {
+      refreshStatusesAtClose(moved('before'), refresh);
+      await expect(undone()).rejects.toThrow('refused');
+      await mayFailOnConstraint(async () => { refreshStatusesAtClose(moved('kept'), refresh); });
+    });
+    await run(client, async () => { await expect(undone()).rejects.toThrow('refused'); });
+
+    expect(calls.filter((call) => call.startsWith('refresh'))).toEqual(['refresh before,kept']);
+  });
+
+  it('refuses a report with no unit open, which nothing would refresh, and one made while the refresh runs', async () => {
+    const { client, calls } = standInClient();
+
+    expect(() => { refreshStatusesAtClose(moved('a'), refreshInto(calls)); }).toThrow('needs an open unit of work');
+    await expect(run(client, async () => {
+      refreshStatusesAtClose(moved('a'), async () => { refreshStatusesAtClose(moved('b'), refreshInto(calls)); });
+    })).rejects.toThrow('after the unit of work began its closing refresh');
+  });
+
+  it('refuses a second, different refresh in one unit, which would never run, and rolls the unit back', async () => {
+    const { client, calls } = standInClient();
+
+    await expect(run(client, async () => {
+      refreshStatusesAtClose(moved('a'), refreshInto(calls));
+      refreshStatusesAtClose(moved('b'), refreshInto(calls));
+    })).rejects.toThrow('closes with one status refresh');
+
+    expect(calls.slice(-1)).toEqual(['rollback']);
+    expect(calls.filter((call) => call.startsWith('refresh'))).toEqual([]);
+  });
+});
 
 describe('a unit of work that holds its transaction a long time (#3739)', () => {
   afterEach(() => { jest.restoreAllMocks(); });

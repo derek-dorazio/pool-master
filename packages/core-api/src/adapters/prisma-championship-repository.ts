@@ -3,9 +3,9 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
-import { contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
-import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf } from './trophy-contest-parts';
+import type { ChampionshipRepository, FinalContest, HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
+import { contestCountsInCup, ContestStatus, ContestType, soleItem, trophyKeyOf, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf, type TrophyContestParts } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
 
 const FINISH_SELECT = {
@@ -41,11 +41,12 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     });
   }
 
-  async findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>> {
+  async findCupContestIds(leagueId: string, championshipYears: readonly number[]): Promise<Set<string>> {
+    if (championshipYears.length === 0) return new Set();
     // A contest is a cup contest when one of the league's cups on its Season counts it (#2036):
     // `contestCountsInCup` over the cup's definition, the one counting rule.
     const rows = await this.prisma.contest.findMany({
-      where: { leagueId, ...(championshipYear === null ? {} : { championshipYear }), sportLeagueSeason: { cups: { some: { leagueId } } } },
+      where: { leagueId, championshipYear: { in: [...championshipYears] }, sportLeagueSeason: { cups: { some: { leagueId } } } },
       select: {
         id: true,
         contestType: true,
@@ -83,22 +84,31 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     }).map((row) => row.id));
   }
 
-  async findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]> {
-    const rows = await this.prisma.contestSquadFinish.findMany({ where: { leagueId }, orderBy: [...SETTLED_ORDER], select: FINISH_SELECT });
-    return rows.map(settledFinishOf);
-  }
-
-  async findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]> {
+  async findOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<SettledContestSquadFinish[]> {
     const rows = await this.prisma.contestSquadFinish.findMany({
-      where: { leagueId, championshipYear, ...(settledSince === undefined ? {} : { contest: { settledAt: { gte: settledSince } } }) },
+      where: { leagueId, championshipYear: { notIn: [...closedYears] } },
       orderBy: [...SETTLED_ORDER],
       select: FINISH_SELECT,
     });
     return rows.map(settledFinishOf);
   }
 
-  async findSquadPlaces(leagueId: string, squadId: string): Promise<number[]> {
-    const rows = await this.prisma.contestSquadFinish.findMany({ where: { squadId, leagueId }, select: { place: true } });
+  async findByLeagueYear(leagueId: string, championshipYear: number): Promise<SettledContestSquadFinish[]> {
+    const rows = await this.prisma.contestSquadFinish.findMany({ where: { leagueId, championshipYear }, orderBy: [...SETTLED_ORDER], select: FINISH_SELECT });
+    return rows.map(settledFinishOf);
+  }
+
+  async findWinnersAndSquadFinishes(contestIds: readonly string[], squadId: string | null): Promise<SettledContestSquadFinish[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestSquadFinish.findMany({
+      where: { contestId: { in: [...contestIds] }, OR: [{ place: 1 }, ...(squadId === null ? [] : [{ squadId }])] },
+      select: FINISH_SELECT,
+    });
+    return rows.map(settledFinishOf);
+  }
+
+  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
+    const rows = await this.prisma.contestSquadFinish.findMany({ where: { squadId, leagueId, championshipYear: { notIn: [...closedYears] } }, select: { place: true } });
     return rows.map((row) => row.place);
   }
 
@@ -115,25 +125,44 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return new Map(rows.map((row) => [row.championshipYear, row._count._all]));
   }
 
-  async findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]> {
-    return this.findCompletedContests({
-      leagueId,
-      ...('contestIds' in filter
-        ? { id: { in: [...filter.contestIds] } }
-        : {
-          championshipYear: filter.championshipYear,
-          ...(filter.finishedSince !== undefined && wentFinalSince(filter.finishedSince)),
-        }),
+  async findFinalContestsOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, championshipYear });
+  }
+
+  async findFinalContestsPlacedIn(leagueId: string, championshipYear: number, squadId: string, place: number | null): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, championshipYear, squadFinishes: { some: { squadId, ...(place !== null && { place }) } } });
+  }
+
+  async findFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, championshipYear, entries: { some: { squadId } } });
+  }
+
+  async findLatestFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string, limit: number): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, championshipYear, entries: { some: { squadId } } }, {
+      // A contest completed before its settled time was kept comes last.
+      orderBy: [{ settledAt: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }, { id: 'asc' }],
+      take: limit,
     });
   }
 
-  async findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]> {
-    return this.findCompletedContests({ leagueId, ...wentFinalSince(since) });
+  async findFinalContestsSince(leagueId: string, since: Date, closedYears: readonly number[]): Promise<FinalContest[]> {
+    return this.findCompletedContests({ leagueId, championshipYear: { notIn: [...closedYears] }, ...wentFinalSince(since) });
   }
 
-  /** The completed contests a fixed where picks, each with its sports league's name. */
-  private async findCompletedContests(where: Prisma.ContestWhereInput): Promise<FinalContest[]> {
+  async findOpenFinalYears(leagueId: string, closedYears: readonly number[]): Promise<number[]> {
     const rows = await this.prisma.contest.findMany({
+      where: { leagueId, status: ContestStatus.COMPLETED, championshipYear: { notIn: [...closedYears] } },
+      select: { championshipYear: true },
+      distinct: ['championshipYear'],
+      orderBy: { championshipYear: 'desc' },
+    });
+    return rows.map((row) => row.championshipYear);
+  }
+
+  /** The completed contests a fixed where picks, each with its sports league's name; `newest` orders them and stops at the first few. */
+  private async findCompletedContests(where: Prisma.ContestWhereInput, newest: Pick<Prisma.ContestFindManyArgs, 'orderBy' | 'take'> = {}): Promise<FinalContest[]> {
+    const rows = await this.prisma.contest.findMany({
+      ...newest,
       where: { ...where, status: ContestStatus.COMPLETED },
       select: {
         id: true,
@@ -164,37 +193,47 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return new Map(rows.map((row) => [row.contestId, row._count._all]));
   }
 
-  async findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]> {
-    const rows = await this.prisma.contestEntry.findMany({
-      where: { squadId, contestId: { in: [...contestIds] } },
-      distinct: ['contestId'],
-      select: { contestId: true },
-    });
-    return rows.map((row) => row.contestId);
-  }
-
-  async findTrophyContests(leagueId: string): Promise<TrophyContest[]> {
+  async findOpenHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     const rows = await this.prisma.contest.findMany({
-      // A contest with no template gives no trophy.
-      where: { leagueId, status: ContestStatus.COMPLETED, configuration: { isNot: null } },
-      select: { ...TROPHY_CONTEST_PARTS_SELECT, endsAt: true },
+      where: { leagueId, status: ContestStatus.COMPLETED, contestType: { not: ContestType.SQUARES }, championshipYear: { notIn: [...closedYears] } },
+      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      select: {
+        ...TROPHY_CONTEST_PARTS_SELECT,
+        name: true,
+        endsAt: true,
+        settledAt: true,
+        squadFinishes: { orderBy: [{ place: 'asc' }, { squadId: 'asc' }], select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true } },
+      },
     });
     const parts = await trophyContestPartsOf(this.prisma, rows);
-    return rows.flatMap((row): TrophyContest[] => {
+    return rows.flatMap((row): HistoryContest[] => {
       const part = parts.get(row.id);
-      if (part === undefined || part.template === null) return [];
-      const { template, ...rest } = part;
+      if (part === undefined) return [];
+      if (row.settledAt === null) throw new Error(`Contest ${row.id} is completed but has no settled time.`);
       return [{
         id: row.id,
-        templateId: template.id,
-        templateName: template.name,
-        coverageMode: template.coverageMode,
+        contestId: row.id,
+        name: row.name,
         contestType: row.contestType,
-        ...rest,
+        sportLeagueId: part.sportLeagueId,
+        sportLeagueName: part.sportLeagueName,
+        season: part.season,
+        previousSeasonId: part.previousSeasonId,
         completedAt: row.endsAt,
+        settledAt: row.settledAt,
+        rankedEntryCount: row.squadFinishes.at(0)?.rankedEntryCount ?? 0,
+        trophy: trophyOf(row.contestType, part),
+        finishes: row.squadFinishes.map(({ squadId, place, tiedCount }) => ({ squadId, place, tiedCount })),
       }];
     });
   }
+}
+
+/** The perpetual trophy a contest is a run of, by `trophyKeyOf`; null for none, as for a contest made from no setup. */
+function trophyOf(contestType: ContestType, { template, slotDefinitions, event }: TrophyContestParts): HistoryContestTrophy | null {
+  if (template === null) return null;
+  const key = trophyKeyOf({ templateId: template.id, coverageMode: template.coverageMode, contestType, slotDefinitions });
+  return key === null ? null : { key, setupName: template.name, soleSlotName: soleItem(slotDefinitions)?.name ?? null, event };
 }
 
 /**

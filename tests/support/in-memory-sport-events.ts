@@ -11,6 +11,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
  * before applying any, and orderings follow each port's documented contract.
  */
 
+import { inMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
 import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -832,6 +833,8 @@ export class InMemorySportEvents {
       countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
       countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
+      findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
+      findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
       findExistingIds: unexercised('SportLeagueRepository.findExistingIds'),
     };
   }
@@ -866,6 +869,8 @@ export class InMemorySportEvents {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
+      findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
+      addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
       findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
         && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
@@ -894,6 +899,10 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findPickTiming: unexercised('SportEventRepository.findPickTiming'),
       findLinks: unexercised('SportEventRepository.findLinks'),
+      findIdsOfSportLeague: unexercised('SportEventRepository.findIdsOfSportLeague'),
+      findIdsNamedByEventsProvider: unexercised('SportEventRepository.findIdsNamedByEventsProvider'),
+      findReadBy: unexercised('SportEventRepository.findReadBy'),
+      addMissingProviderIds: unexercised('SportEventRepository.addMissingProviderIds'),
       findSlotsNotOver: unexercised('SportEventRepository.findSlotsNotOver'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
       findSyncState: unexercised('SportEventRepository.findSyncState'),
@@ -1486,6 +1495,9 @@ export class InMemorySportEvents {
       // In memory a Provider is named by its code alone, which stands for its id.
       // In memory a side result has no id of its own: nothing here hangs an override on one.
       findSideResultId: unexercised('SportEventRoundMatchGameRepository.findSideResultId'),
+      findNamedAtProviderLeague: unexercised('SportEventRoundMatchGameRepository.findNamedAtProviderLeague'),
+      findIdsOfSportLeague: unexercised('SportEventRoundMatchGameRepository.findIdsOfSportLeague'),
+      addMissingProviderIds: unexercised('SportEventRoundMatchGameRepository.addMissingProviderIds'),
       // As the Prisma adapter answers them (#4035): the event's Games' ids at the provider, and the asked ids a Game of another event of its league holds.
       findProviderIdsBySportEvent: async (sportEventId, providerCode) => {
         const games = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
@@ -1579,6 +1591,11 @@ export class InMemorySportEvents {
     return new EventGamesReader({ matches: this.matchRepo(), games: this.gameRepo() });
   }
 
+  /** Every stored match, whole: what the reads by shape, schedule and result are cut from. */
+  wholeMatches(): Promise<SportEventRoundMatchResults[]> {
+    return this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]);
+  }
+
   matchRepo(): SportEventRoundMatchRepository {
     const findBySportEvents = async (sportEventIds: readonly string[]) => this.matchRows
       .filter((row) => sportEventIds.includes(row.sportEventId))
@@ -1637,35 +1654,7 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
-      // As the Prisma adapter answers them (#3964): one event's matches with their results; and the Games a row names, each with its match's shape.
-      findResultsBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
-      findResultsByGameIds: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => {
-        const row = this.matchRows.find((each) => each.games.some((game) => game.id === gameId));
-        if (row === undefined) return [];
-        const { games, ...match } = copyMatch(row);
-        return games.filter((game) => game.id === gameId).map((game) => ({ match, game }));
-      }),
-      // As the Prisma adapter answers them (#3964): a count per event that has a head-to-head match; the asked field rows on a side of one; the named slots' matches less their Games; and the named Games' locks in id order.
-      countBySportEvents: async (sportEventIds) => {
-        const matches = await findBySportEvents([...new Set(sportEventIds)]);
-        return [...new Set(matches.map((match) => match.sportEventId))].sort()
-          .map((sportEventId) => ({ sportEventId, matches: matches.filter((match) => match.sportEventId === sportEventId).length }));
-      },
-      findSeatedFieldRowIds: async (sportEventId, sportEventParticipantIds) => {
-        const seated = new Set((await findBySportEvents([sportEventId])).flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [side.sportEventParticipantId]))));
-        return [...new Set(sportEventParticipantIds)].filter((id) => seated.has(id)).sort();
-      },
-      findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await findBySportEvents([...new Set(sportEventIds)]))
-        .filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))
-        .map(({ games: _games, ...match }) => match),
-      findShapesBySportEvents: async (sportEventIds) => (await findBySportEvents([...new Set(sportEventIds)]))
-        .map(({ games: _games, ...match }) => match),
-      // As the Prisma adapter answers them (#3964): the events' matches less their Games, and with their Games less every score.
-      findSchedulesBySportEvents: async (sportEventIds) => (await findBySportEvents(sportEventIds))
-        .map((match) => ({ ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) })),
-      findGameLocks: async (gameIds) => [...new Set(gameIds)].sort().flatMap((gameId) => this.matchRows.flatMap((row) => row.games)
-        .filter((game) => game.id === gameId)
-        .map((game) => ({ id: game.id, locksAt: game.locksAt }))),
+      ...inMemoryMatchReads(() => this.wholeMatches()),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
       countWeekGamesBySportEvents: async (sportEventIds) => countWeekGames(await findBySportEvents(sportEventIds), sportEventIds),
       findStructuresBySportEvents: async (sportEventIds) => {

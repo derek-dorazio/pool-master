@@ -1,18 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
 import { ContestType } from '@poolmaster/shared/domain';
-import { leaderboardKindOf, LeaderboardKind, nextKickoffAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
+import { leaderboardKindOf, LeaderboardKind, nextStartAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 
-describe('nextKickoffAfter', () => {
+describe('nextStartAfter', () => {
   const now = new Date('2026-11-08T18:00:00.000Z');
   const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
 
-  it('is the soonest event or game start still to come, skipping those already started and games with no date', () => {
-    expect(nextKickoffAfter(now, [{ startDate: at(-48) }, { startDate: at(72) }], [{ scheduledDate: at(-1) }, { scheduledDate: null }, { scheduledDate: at(5) }]))
+  it('is the soonest start still to come, skipping those already past and those with no date', () => {
+    expect(nextStartAfter(now, [at(-48), at(72), at(-1), null, at(5)]))
       .toEqual(at(5));
   });
 
   it('is null once everything has started, so only a write changes the board', () => {
-    expect(nextKickoffAfter(now, [{ startDate: at(-48) }], [{ scheduledDate: now }])).toBeNull();
+    expect(nextStartAfter(now, [at(-48), now])).toBeNull();
   });
 });
 

@@ -264,8 +264,9 @@ participants page is now the Findings list (#1999).
 so a bad payload fails in the request that made it.
 
 - A job with a cause written elsewhere: `request(type, payload)` builds it, the adapter writing
-  the cause writes it in its transaction (`insertBackgroundJobs(tx, …)`), and the caller calls
-  `queued()` after the commit. `ProviderSyncRunRepository.createWithJob` is the model; a
+  the cause hands it to the job queue's `enqueueAll` in the same transaction, and the caller calls
+  `queued()` after the commit. `ProviderSyncRunRepository.createWithJob` is the model. An adapter
+  whose tables have not moved to their owner yet still inserts it itself (`insertBackgroundJobs(tx, …)`). A
   contest's status move takes its jobs as `ContestStatusTransition.jobs`, given the contests
   that moved.
 - A job on its own: `enqueue(type, payload)`; many with no other write, such as one per contest

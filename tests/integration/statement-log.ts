@@ -134,6 +134,14 @@ export function statementsOn(statements: readonly RecordedStatement[], verb: Sta
   return statements.filter((statement) => statementTarget(statement) === `${verb} ${table}`);
 }
 
+/**
+ * The statements that read a game's score or a period's, of either side. Where a side plays is on
+ * the same row as its score, so a statement on the side results that names no score is not one.
+ */
+export function statementsNamingScores(statements: readonly RecordedStatement[]): RecordedStatement[] {
+  return statements.filter(({ sql }) => sql.includes('"sport_event_round_match_game_side_result_period_scores"') || /"sport_event_round_match_game_side_results"(?=[\s\S]*"(?:shootout_)?score")/.test(sql));
+}
+
 /** How many statements did each verb to each table, as `[target, count]` sorted by target; transaction control is left out. */
 export function statementCounts(statements: readonly RecordedStatement[]): Array<[string, number]> {
   const counts = new Map<string, number>();

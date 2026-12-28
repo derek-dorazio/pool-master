@@ -33,7 +33,7 @@ import {
   buildRunningCupProjection,
 } from './test/fixtures';
 
-const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listContestResultsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock } = vi.hoisted(() => ({
+const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listYearContestsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, listSquadCountedContestsMock, refreshTokenMock } = vi.hoisted(() => ({
   getChampionshipCalendarMock: vi.fn(),
   getChampionshipMock: vi.fn(),
   getHistorySummaryMock: vi.fn(),
@@ -42,10 +42,11 @@ const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock,
   getCurrentUserMock: vi.fn(),
   getLeagueByCodeMock: vi.fn(),
   listChampionshipProfilesMock: vi.fn(),
-  listContestResultsMock: vi.fn(),
+  listYearContestsMock: vi.fn(),
   listCupsMock: vi.fn(),
   listPerpetualTrophiesMock: vi.fn(),
   listRecordsMock: vi.fn(),
+  listSquadCountedContestsMock: vi.fn(),
   refreshTokenMock: vi.fn(),
 }));
 
@@ -58,10 +59,11 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getUser: getCurrentUserMock,
   listChampionshipProfiles: listChampionshipProfilesMock,
-  listContestResults: listContestResultsMock,
+  listYearContests: listYearContestsMock,
   listCups: listCupsMock,
   listPerpetualTrophies: listPerpetualTrophiesMock,
   listRecords: listRecordsMock,
+  listSquadCountedContests: listSquadCountedContestsMock,
   refreshToken: refreshTokenMock,
 });
 
@@ -116,7 +118,7 @@ function primeViewer(
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(buildChampionshipProfiles()));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
-  listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
+  listYearContestsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
   listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [] }));
 }
@@ -140,7 +142,7 @@ const NFL_CUP = buildCup({
   ],
 });
 
-/** The NFL cup once crowned: the viewer's Casey Crushers champions, Birdie Bandits runners-up. */
+/** The NFL cup once crowned: the viewer's Casey Crushers champions, Birdie Bandits runners-up. One contest it counted has since been deleted. */
 const CROWNED_NFL_CUP = buildCup({
   ...NFL_CUP,
   status: 'CROWNED',
@@ -149,7 +151,7 @@ const CROWNED_NFL_CUP = buildCup({
     buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000], trophy: 'CHAMPION' }),
     buildCupStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 2, displayPosition: '2', points: 1600, pointsAfter: [800, 1600], trophy: 'RUNNER_UP' }),
   ],
-  contests: [...NFL_CUP.contests, buildCupContest({ contestId: 'nfl-3', name: 'Pro Bowl Picks', count: 'AFTER_CROWNING' })],
+  contests: [...NFL_CUP.contests, buildCupContest({ id: 'saved-pro-bowl', contestId: null, name: 'Pro Bowl Picks', winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] })],
 });
 
 /** Last season's PGA Tour cup: every contest final, not yet crowned. */
@@ -386,7 +388,7 @@ describe('Championships › Championship', () => {
     expect(screen.getByTestId('championship-contest-contest-2')).toHaveTextContent('Won by Birdie Bandits · 1 entry');
     expect(screen.getByTestId('championship-contest-contest-3')).toHaveTextContent('No result');
     expect(screen.getByTestId('championship-contest-contest-3')).toHaveTextContent('Every event was cancelled, so nobody placed');
-    expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, query: { year: 2026 } }));
+    expect(listYearContestsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, query: { year: 2026 } }));
   });
 
   it('opens a final contest\'s page, which is its leaderboard, from its row', async () => {
@@ -400,11 +402,22 @@ describe('Championships › Championship', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1');
   });
 
+  it('names a closed year\'s contest that no longer exists without a link to it', async () => {
+    primeViewer();
+    listYearContestsMock.mockResolvedValue(apiSuccess({ contests: [{ ...buildContestResult({ name: 'Gone Tiers' }), id: 'saved-1', contestId: null }] }));
+
+    renderChampionships('/league/BIGDAWGS/championships/2026');
+
+    const row = await screen.findByTestId('championship-contest-saved-1');
+    expect(row).toHaveTextContent('Gone Tiers');
+    expect(row).not.toHaveAttribute('href');
+  });
+
   it('narrows the contests to a matrix cell\'s when its count is tapped, with the squad\'s place and points, and back to all of them', async () => {
     primeViewer();
     renderChampionships('/league/BIGDAWGS/championships/2026');
     const cell = await screen.findByTestId('championship-cell-team-1-2');
-    listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [
+    listSquadCountedContestsMock.mockResolvedValue(apiSuccess({ contests: [
       buildContestResult({ contestId: 'contest-5', name: 'US Open Tiers', squadFinish: { place: 2, tied: true, displayPlace: 'T2', points: 725 } }),
     ] }));
 
@@ -413,9 +426,8 @@ describe('Championships › Championship', () => {
     expect(await screen.findByTestId('championship-contest-contest-5')).toHaveTextContent('T2 · 72.5 pts');
     expect(screen.getByTestId('championship-contests-heading')).toHaveTextContent('Contests Casey Crushers finished 2nd in 2026');
     expect(screen.getByTestId('championship-cell-team-1-2')).toHaveAttribute('aria-pressed', 'true');
-    expect(listContestResultsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { year: 2026, squadId: 'team-1', place: 2 } }));
+    expect(listSquadCountedContestsMock).toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-1' }, query: { year: 2026, place: 2 } }));
 
-    listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
     fireEvent.click(screen.getByTestId('championship-contests-clear'));
 
     expect(await screen.findByTestId('championship-contest-contest-3')).toBeInTheDocument();
@@ -429,7 +441,7 @@ describe('Championships › Championship', () => {
     fireEvent.click(await screen.findByTestId('championship-played-team-3'));
 
     await waitFor(() => expect(screen.getByTestId('championship-contests-heading')).toHaveTextContent('Contests Fore Play played in 2026'));
-    expect(listContestResultsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { year: 2026, squadId: 'team-3' } }));
+    expect(listSquadCountedContestsMock).toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-3' }, query: { year: 2026 } }));
   });
 
   it('keeps a cell\'s filter from a shared link, and ignores one naming a squad not in the standings', async () => {
@@ -437,18 +449,18 @@ describe('Championships › Championship', () => {
     const { unmount } = renderChampionships('/league/BIGDAWGS/championships/2026?squad=team-2&place=1');
 
     expect(await screen.findByTestId('championship-contests-heading')).toHaveTextContent('Contests Birdie Bandits finished 1st in 2026');
-    expect(listContestResultsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { year: 2026, squadId: 'team-2', place: 1 } }));
+    expect(listSquadCountedContestsMock).toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-2' }, query: { year: 2026, place: 1 } }));
     unmount();
 
     renderChampionships('/league/BIGDAWGS/championships/2026?squad=team-9&place=1');
 
     expect(await screen.findByTestId('championship-contests-heading')).toHaveTextContent('Contests in 2026');
-    expect(listContestResultsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { year: 2026 } }));
+    expect(listYearContestsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: { year: 2026 } }));
   });
 
   it('says so when the year\'s contests cannot be loaded, keeping the standings', async () => {
     primeViewer();
-    listContestResultsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listYearContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
@@ -818,7 +830,18 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('points-race-summary')).toHaveTextContent(/^NFL · Crowned /);
     expect(screen.getByText('Champion')).toBeInTheDocument();
     expect(screen.queryByText('Next to count')).not.toBeInTheDocument();
-    expect(screen.getByTestId('cup-contest-nfl-3')).toHaveTextContent('After crowning');
+  });
+
+  it('keeps a crowned cup\'s contest that has since been deleted by its saved name and winner, opening nothing', async () => {
+    primeViewer([CROWNED_NFL_CUP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
+
+    const deleted = await screen.findByTestId('cup-contest-saved-pro-bowl');
+    expect(deleted).toHaveTextContent('Pro Bowl Picks');
+    expect(deleted).toHaveTextContent('Won by Casey Crushers');
+    expect(deleted).not.toHaveAttribute('href');
+    expect(screen.getByTestId('cup-contest-nfl-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/nfl-1');
   });
 
   it('says a cup whose season is over is crowning now, with its finishing leader, no movement, no next contest and no podium yet', async () => {
@@ -862,9 +885,9 @@ describe('Championships › a squad\'s cup points', () => {
         squadName: 'Casey Crushers',
         points: 1650,
         contests: [
-          { contestId: 'contest-1', name: 'Masters Tiers', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
-          { contestId: 'contest-2', name: 'PGA Championship Budget', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
-          { contestId: 'contest-5', name: 'Skipped Open', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
+          { id: 'contest-1', contestId: 'contest-1', name: 'Masters Tiers', completedAt: '2026-04-13T22:00:00.000Z', place: 1, displayPlace: '1', rankedEntryCount: 12, points: 1000 },
+          { id: 'contest-2', contestId: 'contest-2', name: 'PGA Championship Budget', completedAt: '2026-05-17T22:00:00.000Z', place: 4, displayPlace: 'T4', rankedEntryCount: 12, points: 650 },
+          { id: 'saved-5', contestId: null, name: 'Skipped Open', completedAt: '2026-06-01T22:00:00.000Z', place: null, displayPlace: null, rankedEntryCount: 9, points: 0 },
         ],
       },
     }));
@@ -879,7 +902,9 @@ describe('Championships › a squad\'s cup points', () => {
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveTextContent('T4 of 12');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).not.toHaveTextContent('x1.5');
     expect(screen.getByTestId('cup-squad-contest-contest-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
-    expect(screen.getByTestId('cup-squad-contest-contest-5')).toHaveTextContent('No entry');
+    expect(screen.getByTestId('cup-squad-contest-saved-5')).toHaveTextContent('No entry');
+    // The contest is gone, so its row opens nothing.
+    expect(screen.getByTestId('cup-squad-contest-saved-5')).not.toHaveAttribute('href');
     // Each is the shared contest row: when it finished, and the squad's points on the right.
     expect(screen.getByTestId('cup-squad-contest-contest-2-date')).toHaveTextContent('Finished');
     expect(screen.getByTestId('cup-squad-contest-contest-2-trailing')).toHaveTextContent('65 pts');

@@ -17,7 +17,7 @@
 import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
-import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchResults, ProviderCode } from '@poolmaster/shared/domain';
+import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchStructure, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
@@ -58,13 +58,13 @@ export type FieldScoringRound = Pick<FieldRound, 'roundNumber' | 'calledOff'>;
 export type FieldScoringEvent = FieldScoringEventRead & {
   /** The event's Round rows, by round number; none for an event that plays no FIELD round. */
   rounds: readonly FieldScoringRound[];
-  /** The event's head-to-head matches with their results, every one of them; none for a family that does not score from them. */
-  matches: readonly SportEventRoundMatchResults[];
+  /** The event's head-to-head matches, every one of them, with who won each and no score (#4052); none for a family that does not score from them. */
+  matches: readonly SportEventRoundMatchStructure[];
 };
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
-  readonly adminOverrides: AdminOverrideRepository;
+  readonly adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   readonly contests: ContestRepository;
   readonly fieldGames: FieldGameRepository;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;

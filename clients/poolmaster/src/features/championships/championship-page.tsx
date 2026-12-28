@@ -18,7 +18,7 @@ import {
   type ContestResultFilter,
 } from './championship-view';
 import { Podium } from './podium';
-import { useChampionshipContestsQuery, useChampionshipQuery, useLeagueProfileNames } from './use-championship-query';
+import { useChampionshipQuery, useLeagueProfileNames, useSquadCountedContestsQuery, useYearContestsQuery } from './use-championship-query';
 import { useChampionshipsRoute } from './use-championships-route';
 
 /**
@@ -38,7 +38,10 @@ export function ChampionshipPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = parseContestResultFilter(searchParams, championshipQuery.data?.standings ?? [], championshipQuery.data?.matrixPlaces ?? 0);
   // The list waits for the standings, so a filter in the link is checked before it is asked for.
-  const contestsQuery = useChampionshipContestsQuery(championshipQuery.data ? leagueId : '', year, filter);
+  const listLeagueId = championshipQuery.data ? leagueId : '';
+  const yearContestsQuery = useYearContestsQuery(listLeagueId, year, filter === null);
+  const squadContestsQuery = useSquadCountedContestsQuery(listLeagueId, year, filter?.squadId ?? null, filter?.place ?? null);
+  const contestsQuery = filter === null ? yearContestsQuery : squadContestsQuery;
   const chooseFilter = useCallback((next: ContestResultFilter | null) => {
     setSearchParams(next === null ? {} : { squad: next.squadId, ...(next.place === null ? {} : { place: String(next.place) }) }, { replace: true });
   }, [setSearchParams]);

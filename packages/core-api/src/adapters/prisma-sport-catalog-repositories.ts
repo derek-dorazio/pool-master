@@ -48,6 +48,10 @@ import type {
   FieldReadEvent,
   FieldGameResultView,
   SportEventAtProviderId,
+  SportEventOfLeague,
+  SportEventProviderIdRow,
+  SportEventReadBy,
+  LeagueMappingDefinitions,
   SportEventLink,
   CoveredProviderEvent,
   SportEventProviderSummary,
@@ -120,10 +124,10 @@ import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repositor
 import { GAME_SIDE_RESULTS_INCLUDE, toGameSideResult } from './prisma-match-repositories';
 import { mapToSportLeagueParticipant } from './prisma-sport-league-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
-import { eventKindSyncProvidersOf, FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderCodeOf, syncProviderNameOf, eventSyncRowsOf, NAMED_AT_OUR_KEYS_COUNT, nameableAtOurKeys, type SyncProviderRow, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
+import { eventKindSyncProvidersOf, inSyncKindOrder, syncingFrom, FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderCodeOf, syncProviderNameOf, eventSyncRowsOf, NAMED_AT_OUR_KEYS_COUNT, nameableAtOurKeys, type SyncProviderRow, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
-import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
+import { eventSyncedByProvider, eventSyncedByProviders, REAL_EVENT, syncMayWrite, SYNCED_LEAGUE } from './prisma-synced-event';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -373,6 +377,46 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       select: { id: true, name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } },
     });
     return new Map(rows.map(({ id, name, urlSegment, sport }) => [id, { name, sport: sport.sport, sportUrlSegment: sport.urlSegment, sportLeagueUrlSegment: urlSegment }]));
+  }
+
+  async findMappingIdsSyncing(providerLeagueId: string, kind: ProviderSyncKind): Promise<string[]> {
+    const mappings = await this.prisma.sportLeagueProviderMapping.findMany({ where: syncingFrom(providerLeagueId, kind), select: { id: true }, orderBy: { id: 'asc' } });
+    return mappings.map((mapping) => mapping.id);
+  }
+
+  async findMappingDefinitions(sportLeagueId: string): Promise<LeagueMappingDefinitions | null> {
+    const league = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      select: {
+        id: true,
+        name: true,
+        syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } } } } },
+        competitionSlots: { select: { id: true, key: true }, orderBy: { key: 'asc' } },
+        positions: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
+        conferences: {
+          select: { id: true, code: true, divisions: { select: { id: true, conferenceId: true, code: true }, orderBy: { code: 'asc' } } },
+          orderBy: { code: 'asc' },
+        },
+        competitions: {
+          select: { seedGroups: { select: { id: true, sportLeagueCompetitionId: true, code: true }, orderBy: { code: 'asc' } } },
+          orderBy: { code: 'asc' },
+        },
+        seasons: { select: { id: true }, orderBy: { id: 'asc' } },
+      },
+    });
+    if (league === null) return null;
+    const syncMappings = new Map(inSyncKindOrder(league.syncProviders).map(({ sportLeagueProviderMapping: mapping }) => [mapping.id, { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider }]));
+    return {
+      sportLeagueId: league.id,
+      sportLeagueName: league.name,
+      syncMappings: [...syncMappings.values()],
+      seasonIds: league.seasons.map((season) => season.id),
+      slots: league.competitionSlots,
+      positions: league.positions,
+      conferences: league.conferences.map(({ id, code }) => ({ id, code })),
+      divisions: league.conferences.flatMap((conference) => conference.divisions),
+      seedGroups: league.competitions.flatMap((competition) => competition.seedGroups),
+    };
   }
 
   async deleteUnlessUsed(id: string): Promise<SportLeagueUses | null> {
@@ -641,6 +685,42 @@ export class PrismaSportEventRepository implements SportEventRepository {
       select: { id: true, status: true },
       orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
     });
+  }
+
+  async findIdsOfSportLeague(sportLeagueId: string): Promise<string[]> {
+    const rows = await this.prisma.sportEvent.findMany({ where: { sportLeagueId }, select: { id: true }, orderBy: { id: 'asc' } });
+    return rows.map((row) => row.id);
+  }
+
+  async findIdsNamedByEventsProvider(sportLeagueId: string): Promise<string[]> {
+    const rows = await this.prisma.sportEvent.findMany({
+      where: { sportLeagueId, providerMappings: { some: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.EVENTS } } } } }, ...REAL_EVENT },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  async findReadBy({ sportLeagueProviderMappingIds, kind, eventReadId, sportLeagueSeasonIds }: SportEventReadBy): Promise<SportEventOfLeague[]> {
+    if (sportLeagueProviderMappingIds.length === 0) return [];
+    // By the mappings' ids, so each read starts from an indexed key rather than walking events.
+    const atMappings = { sportLeagueProviderMappingId: { in: [...sportLeagueProviderMappingIds] } };
+    const named = await this.prisma.sportEventProviderMapping.findMany({
+      where: { externalId: eventReadId, ...atMappings, sportEvent: syncMayWrite(kind) },
+      select: { sportEvent: { select: { id: true, sportLeagueId: true } } },
+    });
+    // The events of the Seasons it names by the id that have no id of their own there.
+    const ofSeasons = sportLeagueSeasonIds.length === 0 ? [] : await this.prisma.sportEvent.findMany({
+      where: { ...syncMayWrite(kind), sportLeagueSeasonId: { in: [...sportLeagueSeasonIds] }, providerMappings: { none: atMappings } },
+      select: { id: true, sportLeagueId: true },
+    });
+    return [...named.map((row) => row.sportEvent), ...ofSeasons].sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  async addMissingProviderIds(rows: readonly SportEventProviderIdRow[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const { count } = await this.prisma.sportEventProviderMapping.createMany({ data: [...rows], skipDuplicates: true });
+    return count;
   }
 
   async deleteProviderRefs(providerCode: ProviderCode, sportEventIds: readonly string[]): Promise<void> {
@@ -1116,12 +1196,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async countParticipants(sportEventIds: readonly string[]): Promise<Map<string, number>> {
-    const groups = await this.prisma.sportEventParticipant.groupBy({
-      by: ['sportEventId'],
-      where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
-      _count: { _all: true },
+    // Remembered for the request: a contest change checks the field's size and its answer shows it.
+    return memoizedReadGroups(this.prisma, ReadMemoKey.sportEventFieldCount, [...new Set(sportEventIds)], async (ids) => {
+      const groups = await this.prisma.sportEventParticipant.groupBy({
+        by: ['sportEventId'],
+        where: { sportEventId: { in: [...ids] }, ...FIELD_ROWS },
+        _count: { _all: true },
+      });
+      return countMap(ids, groups.map((group) => [group.sportEventId, group._count._all]));
     });
-    return countMap(sportEventIds, groups.map((group) => [group.sportEventId, group._count._all]));
   }
 
   async countUntieredActiveParticipants(slot: ValuedSlot): Promise<number> {

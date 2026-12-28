@@ -1,8 +1,8 @@
 import { SquadStatus } from '@poolmaster/contract';
-import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupPlaceDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
 
-/** A cup standings row; points in tenths. */
-export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
+/** A squad's place in a cup; points in tenths. */
+function buildCupPlace(overrides: Partial<CupPlaceDto> = {}): CupPlaceDto {
   return {
     squadId: 'team-1',
     squadName: 'Casey Crushers',
@@ -16,14 +16,20 @@ export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): Cu
     podiums: 0,
     contestsCounted: 0,
     movement: null,
-    pointsAfter: [],
     trophy: null,
     ...overrides,
   };
 }
 
+/** A cup standings row: the squad's place with its race chart line. */
+export function buildCupStanding({ pointsAfter = [], ...place }: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
+  return { ...buildCupPlace(place), pointsAfter };
+}
+
+/** A cup's contest row; its own id is the contest's, as an open cup's is, unless told. */
 export function buildCupContest(overrides: Partial<CupContestRowDto> = {}): CupContestRowDto {
   return {
+    id: overrides.contestId ?? 'contest-1',
     contestId: 'contest-1',
     name: 'Masters Tiers',
     status: 'COMPLETED',
@@ -174,6 +180,7 @@ export function buildRunningChampionship(overrides: Partial<ChampionshipDto> = {
 /** A contest that went final in 2026: the Masters, won by Birdie Bandits from 12 entries. */
 export function buildContestResult(overrides: Partial<ContestResultSummaryDto> = {}): ContestResultSummaryDto {
   return {
+    id: overrides.contestId ?? 'contest-1',
     contestId: 'contest-1',
     name: 'Masters Tiers',
     sportLeagueName: 'PGA Tour',
@@ -183,8 +190,6 @@ export function buildContestResult(overrides: Partial<ContestResultSummaryDto> =
     count: 'COUNTED',
     winners: [{ squadId: 'team-2', squadName: 'Birdie Bandits', squadIconKey: 'CAPTAIN_SMILE_SUNSET' }],
     squadFinish: null,
-    // A team with a finish in a contest entered it.
-    squadEntered: overrides.squadFinish !== undefined && overrides.squadFinish !== null,
     ...overrides,
   };
 }
@@ -219,7 +224,7 @@ export function buildSquadChampionship(
 /** Casey Crushers' place in an open PGA Tour cup with three contests counted: 1st of 3. */
 export function buildSquadCup(
   overrides: Partial<Omit<SquadCupDto, 'standing'>> = {},
-  standing: Partial<CupStandingRowDto> = {},
+  standing: Partial<CupPlaceDto> = {},
 ): SquadCupDto {
   return {
     cupId: 'cup-1',
@@ -228,7 +233,7 @@ export function buildSquadCup(
     status: 'OPEN',
     contestsCounted: 3,
     squadCount: 3,
-    standing: buildCupStanding({ points: 1600, contestsCounted: 2, ...standing }),
+    standing: buildCupPlace({ points: 1600, contestsCounted: 2, ...standing }),
     ...overrides,
   };
 }
@@ -283,8 +288,8 @@ export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
           name: 'Masters Tiered: 1 golfer per tier',
           contestType: 'TIERED',
           seasons: [
-            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-masters-26', place: 1, tied: true, rankedEntryCount: 12 }] },
-            { seasonId: '00000000-0000-4000-8000-000000000402', seasonName: '2025', year: 2025, finishes: [{ contestId: 'contest-masters-25', place: 3, tied: false, rankedEntryCount: 1 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-masters-26', contestId: 'contest-masters-26', place: 1, tied: true, rankedEntryCount: 12 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000402', seasonName: '2025', year: 2025, finishes: [{ id: 'contest-masters-25', contestId: 'contest-masters-25', place: 3, tied: false, rankedEntryCount: 1 }] },
             { seasonId: '00000000-0000-4000-8000-000000000403', seasonName: '2024', year: 2024, finishes: [] },
           ],
         },
@@ -294,7 +299,7 @@ export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
           name: 'US Open Tiered: 1 golfer per tier',
           contestType: 'TIERED',
           seasons: [
-            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-us-open-26', place: 7, tied: false, rankedEntryCount: 12 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ id: 'contest-us-open-26', contestId: 'contest-us-open-26', place: 7, tied: false, rankedEntryCount: 12 }] },
           ],
         },
       ],
@@ -309,7 +314,7 @@ export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
           name: 'NFL Playoffs Bracket',
           contestType: 'BRACKET',
           seasons: [
-            { seasonId: '00000000-0000-4000-8000-000000000404', seasonName: '2025-26', year: 2026, finishes: [{ contestId: 'contest-bracket-26', place: 2, tied: false, rankedEntryCount: 9 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000404', seasonName: '2025-26', year: 2026, finishes: [{ id: 'contest-bracket-26', contestId: 'contest-bracket-26', place: 2, tied: false, rankedEntryCount: 9 }] },
           ],
         },
       ],

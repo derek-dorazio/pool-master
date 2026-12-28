@@ -509,8 +509,7 @@ export class LeagueEventsSync {
     if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
       return unwrittenOfClosedYear(season, [...seasonTeams.rows, ...slate.map((event) => yearClosedEventRow(providerCode, event.externalId, event.name))]);
     }
-    const weekPlays = await this.ratingWeekPlays(ratingWeek, weekGames);
-    const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
+    const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, regularSeasonPlays(weekGames ?? []));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
       timedStarts,
@@ -587,6 +586,7 @@ export class LeagueEventsSync {
     const startFillRows = await this.closeSlotStartFills(sportLeagueId, providerCode, imported.slotStartFills);
     // Each waiting week's poll the provider published, once and whole (#2165), under the Season's lock.
     const polls = await this.options.weekPolls.write(sportLeagueId, providerRow, weekPolls);
+    await this.cancelWeekWithoutGames(ratingWeek, weekGames);
     const rows = [
       ...seasonTeams.rows,
       ...scheduleRows,
@@ -758,17 +758,15 @@ export class LeagueEventsSync {
   }
 
   /**
-   * The regular-season games of a rating window's week, as plays of the Season's slate; none with no
-   * week. The window names only weeks that have ended, so a week the feed lists no game in was not
-   * played (a week after the regular season ends, a break): its slot is cancelled as unplayed, and
-   * the next run names the next week rather than this one again. The games were read before the
-   * unit of work opened (#3005).
+   * Cancels a rating window's week the feed lists no game in, read before the unit of work opened
+   * (#3005). The window names only weeks that have ended, so such a week was not played (a week
+   * after the regular season ends, a break): the next run names the next week rather than this one
+   * again. After the import, which may still put an event on the slot from the slate: a slot an
+   * event plays is not cancelled.
    */
-  private async ratingWeekPlays(ratingWeek: RatingWeekSlot | undefined, games: readonly ProviderRegularSeasonGame[] | null) {
-    if (ratingWeek === undefined || games === null) return [];
-    const plays = regularSeasonPlays(games);
-    if (plays.length === 0) await this.options.slotStatuses.cancelUnplayedWeek(ratingWeek.seasonSlotId);
-    return plays;
+  private async cancelWeekWithoutGames(ratingWeek: RatingWeekSlot | undefined, games: readonly ProviderRegularSeasonGame[] | null): Promise<void> {
+    if (ratingWeek === undefined || games === null || games.length > 0) return;
+    await this.options.slotStatuses.cancelUnplayedWeek(ratingWeek.seasonSlotId);
   }
 
   /**
@@ -788,10 +786,11 @@ export class LeagueEventsSync {
     if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
       return unwrittenOfClosedYear(season, games.map((game) => yearClosedEventRow(provider.providerCode, game.providerGameId, null)));
     }
-    const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, await this.ratingWeekPlays(ratingWeek, games));
+    const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, regularSeasonPlays(games));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
+    await this.cancelWeekWithoutGames(ratingWeek, games);
     return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: createdEventRows(provider.providerCode, imported.created), settledStartEventIds: [] };
   }
 

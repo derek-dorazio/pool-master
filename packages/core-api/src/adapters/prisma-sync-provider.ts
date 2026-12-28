@@ -20,6 +20,11 @@ export const SELECTED_MAPPING_SELECT = {
 
 export type SelectedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof SELECTED_MAPPING_SELECT }>;
 
+/** A mapping to the provider league that its league's sync of `kind` reads (#3288). */
+export function syncingFrom(providerLeagueId: string, kind: ProviderSyncKind): Prisma.SportLeagueProviderMappingWhereInput {
+  return { providerLeagueId, syncKinds: { some: { syncKind: kind } } };
+}
+
 /** A sport league's provider mapping as the domain reads it. */
 export function toSelectedProviderMapping(mapping: SelectedMappingRow): SportLeagueProviderMapping {
   const { providerLeague: league } = mapping;

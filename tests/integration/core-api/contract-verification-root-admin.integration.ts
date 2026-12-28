@@ -76,8 +76,6 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import {
-  PrismaBackgroundJobRepository,
-  PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -87,8 +85,6 @@ import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
-import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
-import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { activityModule } from '../../../packages/core-api/src/modules/activity/routes';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
@@ -109,6 +105,7 @@ import {
   integrationEventFieldCache,
   integrationAdapters, integrationJobUnitOfWork,
   integrationEventResults,
+  integrationOwners, integrationIdentityMappings,
 } from '../helpers';
 import type {
   ProviderPayloadCaptureSession,
@@ -124,7 +121,6 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
@@ -138,7 +134,7 @@ import { buildTestFastify } from '../../support/test-fastify';
 import { createEventOnSlots, createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
@@ -319,15 +315,15 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     now: () => new Date(),
     registry,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     providerSettings: providerRows.rows,
     webhooks: providerRows.webhooks,
-    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
+    jobHistory: integrationOwners().jobQueue.backgroundJobs,
     jobs: backgroundJobs.queue,
   });
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
+  const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
@@ -360,8 +356,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(authGuard);
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
-    jobs: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
-    syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    jobs: integrationOwners().jobQueue.backgroundJobs,
+    syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   });
@@ -369,14 +365,14 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    documents: new PrismaProviderDocumentRepository(getAppPrisma()),
+    documents: integrationOwners().ingestion.providerDocuments,
   });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService,
     providerRegistry: registry,
     providerDocuments: providerRows.documentService,
-    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: new PrismaProviderDocumentRepository(getAppPrisma()) }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: integrationOwners().ingestion.providerDocuments }),
     sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
     leagueEventsSync,
     jobs: backgroundJobs.queue,
@@ -386,7 +382,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       schedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
       findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
-      identity: new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getAppPrisma()), findings: integrationSyncFindings(getAppPrisma(), providerRows.rows) }),
+      identity: integrationIdentityMappings(integrationSyncFindings(getAppPrisma(), providerRows.rows)),
       // A re-map targets a provider league whose reader runs, as the switch does (#3288): no adapter is built here, so every one reads.
       providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
       scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,

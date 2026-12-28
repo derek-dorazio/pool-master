@@ -8,8 +8,8 @@ const byHomeStatus = compareByEnumOrder(ContestStatusOrderForHomeCurrent);
  * and a contest with no lock yet last in its group. `times` is `findContestTimes`' answer.
  * The list is the one order: a client filters it, never re-sorts it.
  */
-export function inCurrentContestOrder(contests: readonly Contest[], times: ReadonlyMap<string, { locksAt: Date | null }>): Contest[] {
-  const bySoonestLock = (left: Contest, right: Contest): number => {
+export function inCurrentContestOrder<C extends Pick<Contest, 'id' | 'status'>>(contests: readonly C[], times: ReadonlyMap<string, { locksAt: Date | null }>): C[] {
+  const bySoonestLock = (left: C, right: C): number => {
     const leftStart = times.get(left.id)?.locksAt ?? null;
     const rightStart = times.get(right.id)?.locksAt ?? null;
     if (leftStart === null || rightStart === null) {

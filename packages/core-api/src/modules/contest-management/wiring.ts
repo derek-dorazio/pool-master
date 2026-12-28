@@ -17,11 +17,12 @@ import { createEventGamesReader } from '../events/wiring';
 import { ContestManagementService, type ContestManagementServiceDeps } from './service';
 import type {
   BracketSeatRepository,
+  ClosedYearReader,
   ClutchCardOfferingReader,
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  LeagueChampionshipYearRepository,
+  LeagueRepository,
   PlayerTierSetRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -40,7 +41,9 @@ export interface ContestManagementPorts {
   readonly contestConfigTemplates: ContestConfigTemplateRepository;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contests: ContestRepository;
-  readonly leagueChampionshipYears: LeagueChampionshipYearRepository;
+  readonly leagues: LeagueRepository;
+  /** Which championship years a league has closed (#3971): the Plan page counts the others. */
+  readonly closedYears: ClosedYearReader;
   readonly playerTierSets: PlayerTierSetRepository;
   /** How many teams a league's weekly poll ranks (#3975): a ranked pick'em's top N bound. */
   readonly leaguePollSizes: LeaguePollSizes;
@@ -55,7 +58,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'leagueChampionshipYears' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -74,6 +77,7 @@ export function createContestManagementService(
   return new ContestManagementService({
     now: systemClock,
     contests: ports.contests,
+    leagues: ports.leagues,
     configTemplates: ports.contestConfigTemplates,
     configurations: ports.contestConfigurations,
     tiers: options.tiers,
@@ -93,7 +97,7 @@ export function createContestManagementService(
     }),
     cups: options.cups,
     planEntitlements,
-    championshipYears: ports.leagueChampionshipYears,
+    closedYears: ports.closedYears,
     clutchCardOffering: ports.clutchCardOfferings,
     pollSizes: ports.leaguePollSizes,
     contestOpened: options.contestOpened,

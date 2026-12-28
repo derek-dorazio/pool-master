@@ -241,7 +241,7 @@ const removalNeverEnds = (): Promise<ReadonlySet<string>> => Promise.resolve(new
 async function cancellationsEndedOf(deps: AdminOverrideFactReadDeps, overrides: readonly GameWhere[], settled: ReadonlyMap<string, EventSlotState | null>): Promise<ReadonlySet<string>> {
   if (overrides.length === 0) return new Set();
   const endedContests = await deps.contests.findSquaresOnGames([...new Set(overrides.map(({ where }) => where.gameId))], [ContestStatus.COMPLETED]);
-  const endedGames = new Set(endedContests.flatMap(({ squaresGame }) => (squaresGame === undefined ? [] : [squaresGame.sportEventRoundMatchGameId])));
+  const endedGames = new Set(endedContests.map((contest) => contest.sportEventRoundMatchGameId));
   return new Set(overrides.filter(({ id, where }) => (settled.get(id) ?? null) !== null || endedGames.has(where.gameId)).map(({ id }) => id));
 }
 

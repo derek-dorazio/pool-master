@@ -8,6 +8,7 @@ import type {
   GamePickVoid,
   LockedPredictionSeason,
   LockedPredictionWeek,
+  MissedPick,
   SettledPicksWrite,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
@@ -17,6 +18,7 @@ import {
   type ContestType,
   type ContestEntryRoundMatchPrediction,
   type MatchPlace,
+  PickOutcome,
   type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
@@ -64,6 +66,35 @@ function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
       : { result: row.settledResult, points: row.settledPoints, sportEventParticipantId: row.settledSportEventParticipantId },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+/** The Season slot a match's round is played in: the week a pick on the match is of. */
+const SEASON_SLOT_OF_ROUND = { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } as const;
+const SEASON_SLOT_OF_MATCH = { sportEventRound: { select: SEASON_SLOT_OF_ROUND } } as const;
+/** A pick with its game's event and week and its team's participant. */
+const WITH_SEASON_WEEK = {
+  sportEventRoundMatch: { select: { sportEventId: true, ...SEASON_SLOT_OF_MATCH } },
+  sportEventParticipant: { select: { participantId: true } },
+} as const;
+
+type MatchInSeasonSlot = { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: string } } };
+
+function seasonSlotOf(match: MatchInSeasonSlot): string {
+  return match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId;
+}
+
+/** The matches played in the given Season slots. */
+function inSeasonSlots(sportLeagueSeasonCompetitionSlotId: { in: string[] }): Prisma.SportEventRoundMatchWhereInput {
+  return { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId } } };
+}
+
+function toSeasonPrediction(row: PredictionRow & { sportEventRoundMatch: MatchInSeasonSlot & { sportEventId: string }; sportEventParticipant: { participantId: string } | null }): ContestEntrySeasonPrediction {
+  return {
+    ...toPrediction(row),
+    sportEventId: row.sportEventRoundMatch.sportEventId,
+    seasonSlotId: seasonSlotOf(row.sportEventRoundMatch),
+    participantId: row.sportEventParticipant?.participantId ?? null,
   };
 }
 
@@ -124,14 +155,41 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     }
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: { sportEventId: { in: [...sportEventIds] } } },
-      include: { sportEventRoundMatch: { select: { sportEventId: true } }, sportEventParticipant: { select: { participantId: true } } },
+      include: WITH_SEASON_WEEK,
       orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
-    return rows.map((row): ContestEntrySeasonPrediction => {
-      const prediction = toPrediction(row);
-      const sportEventId = row.sportEventRoundMatch.sportEventId;
-      return { ...prediction, sportEventId, participantId: row.sportEventParticipant?.participantId ?? null };
+    return rows.map(toSeasonPrediction);
+  }
+
+  async findInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]> {
+    if (contestEntryIds.length === 0 || seasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
+      where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: inSeasonSlots({ in: [...new Set(seasonSlotIds)] }) },
+      include: WITH_SEASON_WEEK,
+      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
+    return rows.map(toSeasonPrediction);
+  }
+
+  async findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
+      where: { settledResult: PickOutcome.BUSTED, contestEntry: { contestId: { in: [...new Set(contestIds)] } } },
+      select: {
+        contestEntryId: true,
+        contestEntry: { select: { contestId: true } },
+        sportEventParticipant: { select: { participantId: true } },
+        sportEventRoundMatch: { select: SEASON_SLOT_OF_MATCH },
+      },
+      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
+    });
+    // A pick of a play-in-fed seat names no team; only a bracket holds one, and no weekly board reads it.
+    return rows.flatMap(({ contestEntryId, contestEntry, sportEventParticipant, sportEventRoundMatch }) => (sportEventParticipant === null ? [] : [{
+      contestId: contestEntry.contestId,
+      contestEntryId,
+      seasonSlotId: seasonSlotOf(sportEventRoundMatch),
+      participantId: sportEventParticipant.participantId,
+    }]));
   }
 
   async hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean> {
@@ -234,7 +292,10 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
           slots: { ...(seasonEventIds === null && { where: { contestSeasonSlotId } }), select: WEEK_SLOT },
           predictions: {
             where: { sportEventRoundMatch: { sportEventId: seasonEventIds === null ? sportEventId : { in: seasonEventIds } } },
-            include: { sportEventRoundMatch: { select: { matchNumber: true, sportEventId: true, sportEventRound: { select: { roundNumber: true } } } }, sportEventParticipant: { select: { participantId: true } } },
+            include: {
+              sportEventRoundMatch: { select: { matchNumber: true, sportEventId: true, sportEventRound: { select: { roundNumber: true, ...SEASON_SLOT_OF_ROUND } } } },
+              sportEventParticipant: WITH_SEASON_WEEK.sportEventParticipant,
+            },
           },
         },
       });
@@ -245,7 +306,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
         slots: locked.slots.map(toEntrySlotStatus),
         predictions: [...locked.predictions]
           .sort((left, right) => compareMatchPlaces(placeOf(left), placeOf(right)))
-          .map((row): ContestEntrySeasonPrediction => ({ ...toPrediction(row), sportEventId: row.sportEventRoundMatch.sportEventId, participantId: row.sportEventParticipant?.participantId ?? null })),
+          .map(toSeasonPrediction),
       };
       const before: LockedPredictionWeek = {
         predictions: inGameOrder(weekRows),

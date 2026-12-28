@@ -273,12 +273,17 @@ export interface SportLeagueParticipantProviderMapping extends DomainEntity {
 
 // --- Contest ---
 
-/** Core contest record representing a pool or competition within a league. */
 /** The Game a squares contest is played on (#2050): every squares read starts from its id (#2019). */
 export interface ContestSquaresGame {
   sportEventRoundMatchGameId: string;
 }
 
+/**
+ * Core contest record representing a pool or competition within a league: the one home of each of
+ * its properties, for a function to name the ones it reads (`Pick<Contest, ...>`). A read answers
+ * one of the depths below it (`ContestRow`, `ContestWithCoverage`, `ContestWithDraw`,
+ * `ContestWithSport`).
+ */
 export interface Contest extends DomainEntity {
   leagueId: string;
   /**
@@ -289,9 +294,9 @@ export interface Contest extends DomainEntity {
   name: string;
   status: ContestStatus;
   contestType: ContestType;
-  sport?: Sport;
-  /** The URL segment of that sport, read with it (#2042). */
-  sportUrlSegment?: string;
+  /** The sport of its Season's league, and that sport's URL segment (#2042). */
+  sport: Sport;
+  sportUrlSegment: string;
 
   // Timing
   /**
@@ -302,15 +307,17 @@ export interface Contest extends DomainEntity {
   endsAt?: Date;
   /**
    * When a random-draw contest's draw dealt its picks (#601). Set only by the draw; from then
-   * on the contest takes no entry changes and its picks are public.
+   * on the contest takes no entry changes and its picks are public. Undefined, never left out,
+   * while it is not drawn: a contest read without its draw must not pass for one not drawn.
    */
-  drawnAt?: Date;
+  drawnAt: Date | undefined;
   /**
    * A squares contest's one Game (#711, #2050), in a covered slot, and the match it is a Game
-   * of: its kickoff closes the contest. Absent for every other contest. The squares digits' draw
-   * sets `drawnAt` too.
+   * of: its kickoff closes the contest. Undefined, never left out, for every other contest: a
+   * contest read without its Game must not pass for one with none. The squares digits' draw sets
+   * `drawnAt` too.
    */
-  squaresGame?: ContestSquaresGame;
+  squaresGame: ContestSquaresGame | undefined;
   /**
    * The definitions of the slots the contest covers (#2014), one per covered Season slot, in play
    * order: what knockout round values, bracket games and coverage checks read.
@@ -336,15 +343,37 @@ export interface Contest extends DomainEntity {
 }
 
 /**
- * A contest's own row and the Season slots it covers, in play order (#3986): what a check of the
- * contest's coverage reads (`ContestRepository.findWithCoverageById`). It holds no league status,
- * sport, draw or squares game, and nothing of a covered slot but its id, its definition and its
- * event. Don't use for a screen of the contest or an entry's pick loader, which read the whole
- * contest.
+ * A contest's own columns (#3986): which contest it is, its league, name, type, status and year.
+ * The first of four depths a contest is read at, each holding the one before
+ * (`ContestWithCoverage`, `ContestWithDraw`, `ContestWithSport`): a function takes the narrowest it
+ * reads, so a deeper read can always be handed to it and a shallower one does not compile.
+ * Don't use for: its slots or events (`ContestWithCoverage`).
  */
-export type ContestWithCoverage = Pick<Contest,
-  'id' | 'leagueId' | 'name' | 'status' | 'contestType' | 'sportLeagueSeasonId' | 'championshipYear' | 'createdAt' | 'updatedAt'
-  | 'sportEventIds' | 'coveredSlotDefinitionIds' | 'coveredSeasonSlotIds'>;
+export type ContestRow = Pick<Contest,
+  'id' | 'leagueId' | 'name' | 'status' | 'contestType' | 'openedAt' | 'endsAt' | 'sportLeagueSeasonId' | 'championshipYear' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * A contest's own row and the Season slots it covers, in play order (#3986), with the events those
+ * slots are played in: what settling it, moving its coverage or naming one of its slots reads.
+ * Don't use for: whether it takes or shows picks, or when a squares contest closes, which also
+ * need the league's status, the draw and the Game (`ContestWithDraw`).
+ */
+export type ContestWithCoverage = ContestRow & Pick<Contest, 'sportEventIds' | 'coveredSlotDefinitionIds' | 'coveredSeasonSlotIds' | 'coveredSlots'>;
+
+/**
+ * A contest with its coverage, its league's status, its draw and its squares Game (#3986): what
+ * decides whether it takes entries and picks, whether it shows them, and when it closes. The pick
+ * rooms, the boards, opening it and its reminders read it.
+ * Don't use for: a check of its row (`ContestRow`) or of its slots alone (`ContestWithCoverage`).
+ */
+export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus' | 'drawnAt' | 'squaresGame'>;
+
+/**
+ * A contest as the contest pages show it (#3986): with its draw, and its Season's sport and that
+ * sport's URL segment, which a page names it by.
+ * Don't use for: a rule or a job, which reads its events' sport (`ContestWithDraw`).
+ */
+export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
 
 /**
  * One Season slot a contest covers (#2014), with what a screen names and orders it by. Its status
@@ -402,7 +431,8 @@ export interface CupDefinition {
 /**
  * One of a sport league Season's cups in a league (#841, #2036): the 2026 PGA TOUR Season Cup.
  * Made with the league's first contest its definition counts, never deleted; while OPEN its
- * standings are worked out from its contests' frozen places.
+ * standings are worked out from its contests' frozen places. What a crowned one shows is its saved
+ * record (`CrownedCupReader`), not this row.
  */
 export interface Cup {
   id: string;
@@ -414,8 +444,6 @@ export interface Cup {
   status: CupStatus;
   /** When it crowned, on its own once its season was over (#2036); null while OPEN. */
   crownedAt: Date | null;
-  /** The league's points profile at crowning, which a crowned cup keeps scoring on (#2035); null while OPEN. */
-  crownedPointsProfileId: string | null;
   createdAt: Date;
 }
 

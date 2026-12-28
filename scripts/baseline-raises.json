@@ -3884,6 +3884,144 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findClosedYears",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ClosedChampionshipYear",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LeagueChampionshipYearStandingRow",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getAllYears",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listLeagueSeasons",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueContests",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findChampionshipYears",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupContestCount.AFTER_CROWNING",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupAfterCrowning",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cupCrownedBefore",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listContestResults",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ListContestResultsQuery",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinalContests",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FinalContestFilter",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findTrophyContests",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TrophyContest",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEnteredContestIds",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFrozenProfiles",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "scoringOn",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "HistorySquadRequiredError",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "squadEntered",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "enteredOnly",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOfContests",
+      "now": 0,
+      "reason": "retired by #4015"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ADMIN_OVERRIDE_YEAR_CLOSED",
       "now": 0,
       "reason": "retired by #4017"

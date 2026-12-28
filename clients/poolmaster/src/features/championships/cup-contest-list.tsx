@@ -21,13 +21,13 @@ export function CupContestList({ contests, leagueCode }: { contests: CupContestR
         return (
           <ContestRow
             completedAt={contest.completedAt}
-            key={contest.contestId}
+            key={contest.id}
             name={contest.name}
             note={state.note}
             startsAt={contest.firstEventStartsAt}
             status={<StatusBadge tone={state.tone}>{state.label}</StatusBadge>}
-            testId={`cup-contest-${contest.contestId}`}
-            to={buildLeagueContestPath(leagueCode, contest.contestId)}
+            testId={`cup-contest-${contest.id}`}
+            to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
           />
         );
       })}

@@ -36,7 +36,8 @@ const getSquadYearMock = vi.fn();
 const getChampionshipCalendarMock = vi.fn();
 const getSquadHistoryMock = vi.fn();
 const getSquadRecurringContestsMock = vi.fn();
-const listContestResultsMock = vi.fn();
+const listSquadEnteredContestsMock = vi.fn();
+const listSquadCountedContestsMock = vi.fn();
 const getSquadLatestContestsMock = vi.fn();
 const listRecordsMock = vi.fn();
 const listPerpetualTrophiesMock = vi.fn();
@@ -61,7 +62,8 @@ bindApiMocks({
   getSquadRecurringContests: getSquadRecurringContestsMock,
   getSquadYear: getSquadYearMock,
   getChampionshipCalendar: getChampionshipCalendarMock,
-  listContestResults: listContestResultsMock,
+  listSquadEnteredContests: listSquadEnteredContestsMock,
+  listSquadCountedContests: listSquadCountedContestsMock,
   getSquadLatestContests: getSquadLatestContestsMock,
   listMyContestEntries: listMyContestEntriesMock,
   listContests: listContestsMock,
@@ -165,7 +167,8 @@ function primeTeam({
   listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [] }));
   getSquadYearMock.mockResolvedValue(apiSuccess({ squadYear: buildSquadYear({ championship: null, cups: [] }) }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
-  listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [] }));
+  listSquadEnteredContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
+  listSquadCountedContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
   getSquadLatestContestsMock.mockResolvedValue(apiSuccess({ contests: [], hasMore: false }));
   getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [] }) }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
@@ -181,7 +184,7 @@ afterEach(() => {
     createLeagueSquadMock, createSquadOwnerInvitationMock, getCurrentUserMock, getLeagueByCodeMock,
     listLeagueMembersMock, getLeagueSquadMock, listSquadOwnerInvitationsMock, refreshTokenMock,
     replaceSquadOwnerMock, revokeSquadOwnerInvitationMock, updateLeagueSquadMock,
-    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, getSquadRecurringContestsMock, listContestResultsMock, getSquadLatestContestsMock, listRecordsMock, listPerpetualTrophiesMock,
+    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, getSquadRecurringContestsMock, listSquadEnteredContestsMock, listSquadCountedContestsMock, getSquadLatestContestsMock, listRecordsMock, listPerpetualTrophiesMock,
   ]) {
     mock.mockReset();
   }
@@ -397,7 +400,7 @@ describe('My team › Past contests', () => {
     getSquadLatestContestsMock.mockResolvedValue(apiSuccess({
       contests: [
         finished(1),
-        buildContestResult({ contestId: 'squares', name: 'Big Game Squares', contestType: 'SQUARES', count: 'NOT_IN_CHAMPIONSHIP', winners: [], squadEntered: true }),
+        buildContestResult({ contestId: 'squares', name: 'Big Game Squares', contestType: 'SQUARES', count: 'NOT_IN_CHAMPIONSHIP', winners: [] }),
         finished(2),
       ],
       hasMore: true,
@@ -428,15 +431,13 @@ describe('My team › Past contests', () => {
       expect.stringContaining('Week 7 Pick'),
       expect.stringContaining('Week 8 Pick'),
     ]);
-    expect(listContestResultsMock).not.toHaveBeenCalledWith(expect.objectContaining({
-      query: expect.objectContaining({ finishOf: 'team-1' }) as unknown,
-    }));
+    expect(listSquadEnteredContestsMock).not.toHaveBeenCalled();
   });
 
   it('opens the full list at the year and contest a final contest\'s breadcrumb named, with a season picker and no All link', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026, 2025] }));
-    listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [finished(1), finished(2), finished(3), finished(4)] }));
+    listSquadEnteredContestsMock.mockResolvedValue(apiSuccess({ contests: [finished(1), finished(2), finished(3), finished(4)] }));
 
     renderTeamRoutes('/league/BIGDAWGS/team?past=all&pastYear=2025&focus=past-4');
 
@@ -444,9 +445,9 @@ describe('My team › Past contests', () => {
     expect(await section.findByTestId('my-team-past-contest-past-4')).toHaveAttribute('data-highlighted', 'true');
     expect(section.queryByTestId('my-team-past-contests-all')).not.toBeInTheDocument();
     expect(section.getByTestId('my-team-past-contests-year')).toBeInTheDocument();
-    expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({
-      // A query string carries the flag as text.
-      query: { year: 2025, finishOf: 'team-1', enteredOnly: 'true' },
+    expect(listSquadEnteredContestsMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { id: 'league-1', squadId: 'team-1' },
+      query: { year: 2025 },
     }));
     expect(getSquadLatestContestsMock).not.toHaveBeenCalled();
   });
@@ -454,7 +455,7 @@ describe('My team › Past contests', () => {
   it('reads another year when one is picked in the full list, dropping the contest it was focused on', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026, 2025] }));
-    listContestResultsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({
+    listSquadEnteredContestsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({
       contests: query.year === 2026 ? [finished(1)] : [finished(4)],
     }));
 
@@ -500,8 +501,8 @@ describe('My team › Past contests', () => {
   it('names the year whose contests could not load in the full list, with a retry', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
-    listContestResultsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
-    listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)] }));
+    listSquadEnteredContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listSquadEnteredContestsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)] }));
 
     renderTeamRoutes('/league/BIGDAWGS/team?past=all');
 
@@ -546,7 +547,7 @@ describe('My team › This year', () => {
         ],
       }),
     }));
-    listContestResultsMock.mockResolvedValue(apiSuccess({
+    listSquadCountedContestsMock.mockResolvedValue(apiSuccess({
       contests: [buildContestResult({ squadFinish: { place: 2, tied: false, displayPlace: '2', points: 800 } })],
     }));
 
@@ -567,7 +568,7 @@ describe('My team › This year', () => {
     expect(screen.getByTestId('squad-year-cup-cup-2')).toHaveTextContent('Champion');
     expect(await screen.findByTestId('squad-year-contest-contest-1')).toHaveTextContent('2 · 80 pts');
     expect(screen.getByTestId('squad-year-contests-heading')).toHaveTextContent(`Contests Casey Crushers played in ${YEAR}`);
-    expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: YEAR, squadId: 'team-1' } }));
+    expect(listSquadCountedContestsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-1' }, query: { year: YEAR } }));
   });
 
   it('narrows its contests to one place when a count in its matrix row is tapped, and shows them all again', async () => {
@@ -581,7 +582,7 @@ describe('My team › This year', () => {
     fireEvent.click(await screen.findByTestId('championship-cell-team-1-2'));
 
     await waitFor(() => expect(screen.getByTestId('squad-year-contests-heading')).toHaveTextContent(`Contests Casey Crushers finished 2nd in ${YEAR}`));
-    await waitFor(() => expect(listContestResultsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { year: YEAR, squadId: 'team-1', place: 2 } })));
+    await waitFor(() => expect(listSquadCountedContestsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-1' }, query: { year: YEAR, place: 2 } })));
     fireEvent.click(screen.getByTestId('squad-year-contests-clear'));
     await waitFor(() => expect(screen.getByTestId('squad-year-contests-heading')).toHaveTextContent(`Contests Casey Crushers played in ${YEAR}`));
   });

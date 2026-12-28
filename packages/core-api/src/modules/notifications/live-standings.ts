@@ -66,6 +66,9 @@ import {
   finalRoundsOfMatches,
   SportEventStatus,
   type Contest,
+  type ContestRow,
+  type ContestWithCoverage,
+  type ContestWithDraw,
   type League,
   type SportEvent,
   type User,
@@ -115,7 +118,7 @@ const STANDINGS_LEADERS = 10;
 export interface LiveStandingsDeps {
   /** The league's commissioners and entrants, whom the email goes to. */
   users: Pick<UserRepository, 'findActiveCommissionersAnd'>;
-  contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
+  contests: Pick<ContestRepository, 'findWithDrawById' | 'findLiveIdsOnEvent'>;
   /** Where a results write's event job queues each live contest's check (#2849). */
   jobs: JobRequests;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
@@ -141,7 +144,7 @@ export interface LiveStandingsDeps {
 
 /** One standings email due for a contest: what it reports on, and how to read its board. */
 interface DueStandings {
-  contest: Contest;
+  contest: ContestRow;
   sportEvent: SportEvent;
   /** What the email is about (#2418): the contest and the round or event it reports on. */
   about: EmailSubjectByTemplate['CONTEST_STANDINGS'];
@@ -181,12 +184,15 @@ interface StandingsWindow {
   isOpen: (at: Date) => boolean;
 }
 
-/** Whether a contest of this type is told its live standings: roster, pick'em, survivor and bracket contests. */
+/** The contest types told their live standings: roster, pick'em, survivor and bracket contests. */
+const LIVE_STANDINGS_CONTEST_TYPES: readonly ContestType[] = Object.values(ContestType).filter((contestType) => isRosterContestType(contestType)
+  || contestType === ContestType.PICK_EM
+  || contestType === ContestType.SURVIVOR
+  || contestType === ContestType.BRACKET);
+
+/** Whether a contest is told its live standings, by its type. */
 function isLiveStandingsContest(contest: Pick<Contest, 'contestType'>): boolean {
-  return isRosterContestType(contest.contestType)
-    || contest.contestType === ContestType.PICK_EM
-    || contest.contestType === ContestType.SURVIVOR
-    || contest.contestType === ContestType.BRACKET;
+  return LIVE_STANDINGS_CONTEST_TYPES.includes(contest.contestType);
 }
 
 export class LiveStandings {
@@ -195,12 +201,10 @@ export class LiveStandings {
   /**
    * The SPORT_EVENT_LIVE_STANDINGS job (#2849): one CONTEST_LIVE_STANDINGS job per live contest on
    * the event whose results were written, in one insert, each due a buffer after `now`, when a
-   * moment the write made is due. It reads the event's contests once and tells none itself.
+   * moment the write made is due. It reads those contests' ids once and tells none itself.
    */
   async queueEventContests(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
-    const contestIds = (await this.deps.contests.findBySportEvent(sportEventId, [ContestStatus.ACTIVE]))
-      .filter(isLiveStandingsContest)
-      .map((contest) => contest.id);
+    const contestIds = await this.deps.contests.findLiveIdsOnEvent(sportEventId, LIVE_STANDINGS_CONTEST_TYPES);
     if (contestIds.length === 0) return DISCARD_BACKGROUND_JOB;
     const runAt = new Date(now.getTime() + this.deps.readConfig().standingsBufferMinutes * 60_000);
     // One check per live contest on the event whose results were written (#2849).
@@ -217,7 +221,7 @@ export class LiveStandings {
    * contest no longer live, or with none due, leaves no row.
    */
   async tellContest(contestId: string, now: Date): Promise<BackgroundJobAnswer> {
-    const contest = await this.deps.contests.findById(contestId);
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (contest?.status !== ContestStatus.ACTIVE || !isLiveStandingsContest(contest)) return DISCARD_BACKGROUND_JOB;
     try {
       const due = await this.dueOf(contest, now);
@@ -235,7 +239,7 @@ export class LiveStandings {
     }
   }
 
-  private failed(contest: Contest, error: unknown, about?: ContestStandingsAbout): void {
+  private failed(contest: ContestRow, error: unknown, about?: ContestStandingsAbout): void {
     this.deps.logger?.error({
       action: 'email.liveStandings.failed',
       data: { contestId: contest.id, leagueId: contest.leagueId, ...(about && { about: about.kind }), error: errorMessage(error) },
@@ -249,7 +253,7 @@ export class LiveStandings {
    * fails fails this job alone, and the runner tries it again: the moment stays due for its hour.
    */
   async tellMoment(about: ContestStandingsAbout, now: Date): Promise<BackgroundJobAnswer> {
-    const contest = await this.deps.contests.findById(about.contestId);
+    const contest = await this.deps.contests.findWithDrawById(about.contestId);
     if (contest?.status !== ContestStatus.ACTIVE || !isLiveStandingsContest(contest)) return DISCARD_BACKGROUND_JOB;
     try {
       const standings = (await this.dueOf(contest, now)).find((due) => sameStandingsAbout(due.about, about));
@@ -262,7 +266,7 @@ export class LiveStandings {
   }
 
   /** The standings emails of a live contest due at `now`, told or not. */
-  private async dueOf(contest: Contest, now: Date): Promise<DueStandings[]> {
+  private async dueOf(contest: ContestWithDraw, now: Date): Promise<DueStandings[]> {
     const contestEvents = await this.deps.sportEvents.findByIds(contest.sportEventIds);
     const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
     const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
@@ -282,7 +286,7 @@ export class LiveStandings {
 
   /** E2: the last finished round of each stroke-play event under way, unless it is the event's last. */
   private async dueRoundStandings(
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     isDue: (at: Date) => boolean,
   ): Promise<DueStandings[]> {
@@ -315,7 +319,7 @@ export class LiveStandings {
    * other events remain to play. It goes once the latest of them is due, and is about that one.
    */
   private async dueEventResults(
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     window: StandingsWindow,
   ): Promise<DueStandings[]> {
@@ -334,7 +338,7 @@ export class LiveStandings {
    * `latest`, the board stands; `next` is the event still to play.
    */
   private eventResults(
-    contest: Contest,
+    contest: ContestWithDraw,
     covered: readonly SportEvent[],
     latest: SportEvent,
     next: SportEvent,
@@ -366,7 +370,7 @@ export class LiveStandings {
    * them is due, and is about that one. A week is a covered slot, settled when its standings froze.
    */
   private async dueWeekResults(
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     window: StandingsWindow,
   ): Promise<DueStandings[]> {
@@ -416,7 +420,7 @@ export class LiveStandings {
 
   /** E4: the last finished round of a bracket under way, unless it is the final. */
   private async dueBracketRound(
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     isDue: (at: Date) => boolean,
   ): Promise<DueStandings[]> {
@@ -459,7 +463,7 @@ export class LiveStandings {
   }
 
   /** When each of the contest's covered slots settled: when the first of its standings froze. */
-  private async slotsSettledAt(contest: Contest): Promise<Map<string, Date>> {
+  private async slotsSettledAt(contest: ContestRow): Promise<Map<string, Date>> {
     const settledAt = new Map<string, Date>();
     for (const standing of await this.deps.slotStandings.findByContest(contest.id)) {
       const earlier = settledAt.get(standing.contestSeasonSlotId);
@@ -474,7 +478,7 @@ export class LiveStandings {
    * remains to play: the final results cover the last ones.
    */
   private settledEvents(
-    contest: Contest,
+    contest: ContestWithCoverage,
     contestEvents: SportEvent[],
     slotSettledAt: ReadonlyMap<string, Date>,
   ): SettledEvents | null {
@@ -503,7 +507,7 @@ export class LiveStandings {
 
   /** A roster contest's board: its leaderboard as of the event, with cut news for a round. */
   private async rosterBoard(
-    contest: Contest,
+    contest: ContestWithDraw,
     sportEvent: SportEvent,
     moment: StandingsMoment,
     lastPositions: ReadonlyMap<string, number>,
@@ -532,7 +536,7 @@ export class LiveStandings {
 
   /** A pick'em contest's board: the season's points, with each shown week's winners and leaders. */
   private async pickEmBoard(
-    contest: Contest,
+    contest: ContestWithDraw,
     shownWeeks: readonly ContestWeek[],
     nextWeek: StandingsNextWeek,
     picksUrl: string,
@@ -594,7 +598,7 @@ export class LiveStandings {
 
   /** A bracket contest's board: points, with each reader's champion picks and what their entries can still reach. */
   private async bracketBoard(
-    contest: Contest,
+    contest: ContestWithDraw,
     moment: StandingsMoment,
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
@@ -636,7 +640,7 @@ export class LiveStandings {
    * out in a shown week. The count still in is after the last shown week.
    */
   private async survivorBoard(
-    contest: Contest,
+    contest: ContestWithDraw,
     shownWeeks: readonly ContestWeek[],
     nextWeek: StandingsNextWeek,
     picksUrl: string,

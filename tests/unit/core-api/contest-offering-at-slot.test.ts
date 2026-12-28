@@ -25,7 +25,7 @@ import {
   COMING_SOON_WITHIN_DAYS,
   TemplateCoverageMode,
   type Contest,
-  type ContestWithPreset,
+  type RunningContestShape,
   type ContestConfigTemplate,
   type ContestConfiguration,
   type ContestTemplateSlot,
@@ -42,7 +42,7 @@ import { ContestManagementService, type ContestCreateSportEventState, type Conte
 import { buildContest } from '../../factories';
 import { testRules } from '../../support/rules-configuration';
 import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
-import { fakeContestConfigTemplateRepo, fakeContestConfigurationRepo, fakeContestRepo, runningShapeOf } from '../../support/repo-fakes';
+import { fakeContestConfigTemplateRepo, fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { platinumEntitlements } from '../../support/plan-entitlements';
 import { testDomainEvents } from '../../support/domain-events';
@@ -148,12 +148,12 @@ function offerings(templates: ContestConfigTemplate[]) {
   return withTeams(eventLevelOfferingsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), NOW), new Map());
 }
 
-function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): ContestWithPreset {
+function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): RunningContestShape {
   return { ...buildContest({ id, leagueId: 'league-1', contestType, coveredSeasonSlotIds, sportEventIds: [PLAYOFFS], status: ContestStatus.OPEN }), templateId };
 }
 
 /** The ids of what the rule finds: the same preset's contest, and the other presets'. */
-function found(contests: ContestWithPreset[], target: Parameters<typeof contestsRunningOnSlots>[1]) {
+function found(contests: RunningContestShape[], target: Parameters<typeof contestsRunningOnSlots>[1]) {
   const running = contestsRunningOnSlots(contests, target);
   return { samePreset: running.samePreset?.id ?? null, otherPresets: running.otherPresets.map((each) => each.id) };
 }
@@ -234,7 +234,7 @@ describe('unconfirmedOtherPresets', () => {
 });
 
 /** The offerings service over the playoffs: the league's contests, its templates, and one contest it can find with its configuration. */
-function service(leagueContests: ContestWithPreset[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string; slots?: OfferableSeasonSlot[]; sportLeaguesUsed?: string[] } = {}) {
+function service(leagueContests: RunningContestShape[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD], options: { eventStatus?: SportEventStatus; found?: Contest | null; configured?: Pick<ContestConfiguration, 'templateId' | 'rules'>; salaryCaps?: Readonly<Record<string, number>>; prices?: number[]; superBowlEventId?: string; slots?: OfferableSeasonSlot[]; sportLeaguesUsed?: string[] } = {}) {
   // The Super Bowl on an event of its own, where a case needs a second event.
   const slots = (options.slots ?? SLOTS).map((row) => (options.superBowlEventId !== undefined && row.slot.id === 'slot-super-bowl' ? { ...row, sportEventId: options.superBowlEventId } : row));
   // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
@@ -256,8 +256,8 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
   });
   const deps = {
     contests: fakeContestRepo({
-      findRunningShapesByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests.map(runningShapeOf)),
-      findById: jest.fn(async (_id: string) => options.found ?? null),
+      findRunningShapesByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests),
+      findWithSportById: jest.fn(async (_id: string) => options.found ?? null),
       findSportLeagueIdsByYear: jest.fn(async (_leagueId: string, _championshipYear: number) => options.sportLeaguesUsed ?? []),
     }),
     configTemplates: fakeContestConfigTemplateRepo({
@@ -286,11 +286,12 @@ function service(leagueContests: ContestWithPreset[], templates: ContestConfigTe
       findSlots: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, slots.filter((row) => row.sportEventId === id).map((row) => row.slot)]))),
       findActiveFieldPrices: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, options.prices ?? []]))),
     },
+    leagues: { findById: async () => null },
     cups: { ensureCups: async () => undefined },
     planEntitlements: platinumEntitlements(),
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
     pollSizes: NO_POLL_SIZES,
-    championshipYears: { findClosedYears: async () => [] },
+    closedYears: { findYearNumbers: async () => [] },
     eventLists: new ReadCache<ContestEventList>(30_000),
     domainEvents: testDomainEvents(),
     now: () => NOW,
@@ -467,7 +468,7 @@ describe('ContestManagementService.listContestEvents', () => {
   it('works the list out once for two leagues reading the same sport league, and marks only the asking league\'s own running contest', async () => {
     const running = contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id);
     const { deps, service: management } = service([]);
-    jest.mocked(deps.contests.findRunningShapesByLeague).mockImplementation(async (leagueId: string) => (leagueId === 'league-1' ? [runningShapeOf(running)] : []));
+    jest.mocked(deps.contests.findRunningShapesByLeague).mockImplementation(async (leagueId: string) => (leagueId === 'league-1' ? [running] : []));
 
     const first = await management.listContestEvents('league-1', NFL);
     const second = await management.listContestEvents('league-2', NFL);

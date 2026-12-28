@@ -5,8 +5,8 @@
  *
  * - `leagueScope(membershipRepo, leagueOf)` — a league role. The resolver says where the league
  *   comes from: `leagueFromPath` (`:id`), `existingLeagueFromPath(leagueRepo)` (`:id`, 404 for a
- *   missing league), `leagueFromCodeInPath(findByCode)` (`:leagueCode`), `leagueOfContest(contestRepo)`
- *   or `leagueOfContestRow(contestRepo)` (`:contestId`). `LEAGUE_MEMBER` admits an active member of
+ *   missing league), `leagueFromCodeInPath(findByCode)` (`:leagueCode`) or
+ *   `leagueOfContest(contestRepo)` (`:contestId`). `LEAGUE_MEMBER` admits an active member of
  *   any role; `COMMISSIONER` an active commissioner.
  * - `squadInPath`, `callersSquadInLeague` and `invitationSquadInPath` — the `SQUAD_ACTOR` role:
  *   anything done on a team's behalf (#292). They decide access rule A7 for every team route and
@@ -38,10 +38,11 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
+  isActiveSquadMembership,
+  isActiveMembership,
   JobTrigger,
-  LeagueMembershipStatus,
+  type LeagueMembershipStatus,
   LeagueRole,
-  SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
@@ -175,21 +176,11 @@ export function leagueFromCodeInPath(findByCode: (leagueCode: string) => Promise
   };
 }
 
-/** The league that owns the contest named by the route's `:contestId`. */
-export function leagueOfContest(contestRepo: ContestRepository): LeagueResolver {
-  return leagueOfContestRead((contestId) => contestRepo.findById(contestId));
-}
-
 /**
- * The same league, read from the contest's own row alone (#2089): for a route whose handler needs
- * no more of the contest, such as a leaderboard poll answered from its kept board, so the
- * contest's Season, sport and covered slots are not read for the check.
+ * The league that owns the contest named by the route's `:contestId`, from the contest's own row
+ * alone (#2089, #3986), read once however many of the route's checks and its handler ask for it.
  */
-export function leagueOfContestRow(contestRepo: ContestRepository): LeagueResolver {
-  return leagueOfContestRead((contestId) => contestRepo.findHeadById(contestId));
-}
-
-function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: string } | null>): LeagueResolver {
+export function leagueOfContest(contestRepo: Pick<ContestRepository, 'findRowById'>): LeagueResolver {
   return async (request, reply) => {
     const logger = loggerOf(request);
     const contestId = paramOf(request, 'contestId');
@@ -197,7 +188,7 @@ function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: st
     if (!contestId) {
       throw new Error(`Contest scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :contestId`);
     }
-    const contest = await read(contestId);
+    const contest = await contestRepo.findRowById(contestId);
     if (!contest) {
       logger.warn({
         action: 'leaguePermission.leagueOfContest.contestNotFound',
@@ -248,7 +239,7 @@ async function loadActiveMembership(
     );
     return null;
   }
-  if (membership.status !== LeagueMembershipStatus.ACTIVE) {
+  if (!isActiveMembership(membership)) {
     logger.warn({
       action: `leaguePermission.${gate}.inactiveMembership`,
       data: { leagueId, userId, status: membership.status },
@@ -379,8 +370,7 @@ export function squadInPath(
     }
     const squadId = paramOf(request, 'squadId');
     if (!squadId) {
-      await sendError(reply, 400, 'SQUAD_ID_REQUIRED', 'Squad id is required');
-      return null;
+      throw new Error(`Squad scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :squadId`);
     }
     const squad = await squadRepo.findById(squadId);
     if (!squad || squad.leagueId !== leagueId) {
@@ -414,7 +404,7 @@ export function squadInPath(
       return;
     }
     const squadMembership = await squadMembershipRepo.findBySquadAndUser(squadId, access.userId);
-    if (!squadMembership || squadMembership.status !== SquadMembershipStatus.ACTIVE) {
+    if (!isActiveSquadMembership(squadMembership)) {
       logger.warn({
         action: 'leaguePermission.squadInPath.denied',
         data: {
@@ -468,7 +458,7 @@ async function resolveSquadActorInLeague(
     return request.squadActor;
   }
   const squadMembership = await squadMembershipRepo.findByLeagueAndUser(access.leagueId, access.userId);
-  if (!squadMembership || squadMembership.status !== SquadMembershipStatus.ACTIVE) {
+  if (!isActiveSquadMembership(squadMembership)) {
     loggerOf(request).warn({
       action: `leaguePermission.${gate}.notAnOwner`,
       data: {

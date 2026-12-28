@@ -1,7 +1,8 @@
 import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
+import type { HistoryContest } from './history-contest';
 import type { ProfileDeletion } from './sport-catalog-ports';
 
-/** A contest that went final, as a year's contest list names it (#837). */
+/** A contest of an open year that went final, as a contest list names it (#837). */
 export interface FinalContest {
   id: string;
   name: string;
@@ -14,14 +15,6 @@ export interface FinalContest {
   championshipYear: number;
 }
 
-/** Which final contests to read (#2021): one championship year's, or those named. */
-/**
- * Which final contests to read: a championship year's, optionally only those that went final at
- * or after `finishedSince`; those of every year that went final at or after `finishedSince`
- * (League Home's recent finals, #3135); or the listed contests.
- */
-export type FinalContestFilter = { championshipYear: number; finishedSince?: Date } | { contestIds: readonly string[] };
-
 /** A slot definition a contest covers, as its perpetual trophy is keyed and named by (#2024). */
 export interface TrophySlotDefinition {
   id: string;
@@ -29,34 +22,6 @@ export interface TrophySlotDefinition {
   name: string | null;
   /** `SportLeagueCompetitionSlot.awardsTrophy`: whether winning the slot wins a trophy. */
   awardsTrophy: boolean;
-}
-
-/**
- * A completed contest made from a template (#874, #2024): what a perpetual trophy is built from. A
- * contest with no template is left out, as it gives no trophy.
- */
-export interface TrophyContest {
-  id: string;
-  templateId: string;
-  /** The template's name, such as "Tiered Picks". */
-  templateName: string;
-  coverageMode: TemplateCoverageMode;
-  contestType: ContestType;
-  /** The definitions of the Season slots it covers, each once, in play order. */
-  slotDefinitions: TrophySlotDefinition[];
-  /** The name of the event on its covered slots when there is exactly one, such as "Masters Tournament 2026", a week event's by its parts (#2314); else null. */
-  event: EventNameFields | null;
-  sportLeagueId: string;
-  sportLeagueName: string;
-  /** Its Season: the id, the name ("2025-26") and the championship year that orders a sport league's Seasons. */
-  season: { id: string; name: string; championshipYear: number };
-  /**
-   * The Season before its own in its sport league's order: the one with the next lower
-   * championship year (set by migration), so a skipped Season is no gap. Null for the first.
-   */
-  previousSeasonId: string | null;
-  /** When it went final; null for a contest completed before the time was kept. */
-  completedAt: Date | null;
 }
 
 /** Each squad's finish in a settled contest (#863, #2022), written at settlement and read by league and year. */
@@ -68,66 +33,110 @@ export interface ChampionshipRepository {
    */
   replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number>;
   /**
-   * Every finish of the league, of every year, in the order their contests settled.
+   * The league's finishes of every championship year but the closed ones named, in the order their
+   * contests settled: the open part of a list of years, whose closed part `ClosedYearReader`
+   * answers. The caller names the years it read there, so a year closing between the two reads is
+   * in one part, never both or neither.
    * Don't use for: one year (`findByLeagueYear`).
    */
-  findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]>;
+  findOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<SettledContestSquadFinish[]>;
   /**
-   * The league's finishes of one championship year; with `settledSince`, only those whose contest settled at or after it (#1782).
-   * Cases:
-   * - whole-year: every finish of the year
-   * - settled-since: only those whose contest settled at or after the moment
-   * Due: a since-window: League Home's recent finals, the finishes settled in the last few days.
-   * Don't use for: every year of the league (`findByLeague`).
+   * The league's finishes of one open championship year, in the order their contests settled: the
+   * year's standings, ranked on read.
+   * Don't use for: a closed year (`ClosedYearReader.findChampionship`), a list of years
+   * (`findOfOpenYears`), or who won the contests on a list (`findWinnersAndSquadFinishes`).
    */
-  findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]>;
-  /** The places of every finish the squad has in the league, counted or not (#2022: its all-time medals). */
-  findSquadPlaces(leagueId: string, squadId: string): Promise<number[]>;
+  findByLeagueYear(leagueId: string, championshipYear: number): Promise<SettledContestSquadFinish[]>;
+  /**
+   * The 1st places in each contest named, several on a tie, and the squad's own finish when one is
+   * named, in no order: who won each contest of an open year's list, and the squad's place in it. A
+   * contest anybody placed in has a 1st place, so one with none here has no result.
+   * Cases:
+   * - winners-alone: no squad named, the 1st places and no other finish
+   * - with-a-squad: the squad's own finish too, once when it won
+   * Don't use for: a year's standings (`findByLeagueYear`), or a closed year's contests
+   * (`ClosedYearReader.findContests`), whose winners their close saved.
+   */
+  findWinnersAndSquadFinishes(contestIds: readonly string[], squadId: string | null): Promise<SettledContestSquadFinish[]>;
+  /**
+   * The places the squad finished in over every championship year but the closed ones named, counted
+   * or not (#2022): the open part of its all-time medals.
+   * Don't use for: a closed year's places (`ClosedYearReader.findSquadPlaces`).
+   */
+  findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]>;
   /**
    * The league's contests that count in a sports league cup (#2035: a championship on Cup contests
-   * counts only these), of one championship year or, with null, every year. The one answer to
-   * "Cup contests": a contest one of the league's cups on its Season counts (`contestCountsInCup`, #2036).
-   * Cases:
-   * - one-year: the cup contests of the named championship year
-   * - every-year: with null, the cup contests of every year
+   * counts only these), of the championship years named. The one answer to "Cup contests": a
+   * contest one of the league's cups on its Season counts (`contestCountsInCup`, #2036). For
+   * scoring open years and for a year's close, which saves the answer
+   * (`LeagueChampionshipYearContest.countedInCup`).
    */
-  findCupContestIds(leagueId: string, championshipYear: number | null): Promise<Set<string>>;
+  findCupContestIds(leagueId: string, championshipYears: readonly number[]): Promise<Set<string>>;
   /** The league's open and live contests, which count once final, by their championship year (#2021). */
   countUnfinishedContestsByYear(leagueId: string): Promise<ReadonlyMap<number, number>>;
   /**
-   * The league's completed contests of one championship year, or those named (#837, #2021).
-   * Cases:
-   * - one-year: the year's completed contests however late they went final
-   * - finished-since: the year's contests that went final at or after the moment
-   * - named-contests: the named contests that are completed
-   * Due: a since-window: League Home's recent finals, the contests ended or settled in the last few days.
-   * Don't use for: League Home's recent finals across a year's close (`findFinalContestsSince`).
+   * The league's completed contests of one open championship year, however late they went final
+   * (#837, #2021): the year's contest list, and what each championship profile would count.
+   * Don't use for: a closed year (`ClosedYearReader.findContests`), one squad's contests
+   * (`findFinalContestsPlacedIn`, `findFinalContestsEntered`), or League Home's recent finals
+   * (`findFinalContestsSince`).
    */
-  findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]>;
+  findFinalContestsOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]>;
   /**
-   * The league's completed contests of every championship year that went final at or after the
-   * moment (#3135): League Home's recent finals, which can count in two years around a year's close.
-   * Don't use for: one year's contests (`findFinalContests`).
+   * The completed contests of one open championship year the squad placed in, with `place` only
+   * those it finished in that place: a row, or one cell, of the finish matrix, before the league's
+   * championship profile says which count.
+   * Cases:
+   * - every-place: every contest the squad placed in
+   * - one-place: only those it finished in the place named
+   * Don't use for: a closed year (`ClosedYearReader.findSquadCountedContests`), or the contests it
+   * entered without placing (`findFinalContestsEntered`).
    */
-  findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]>;
-  /** How many entries each contest named has (#2022), keyed by contest id; a contest with none is left out. */
+  findFinalContestsPlacedIn(leagueId: string, championshipYear: number, squadId: string, place: number | null): Promise<FinalContest[]>;
+  /**
+   * The completed contests of one open championship year the squad has an entry in, placed or not
+   * (#2022): a team's Past contests.
+   * Don't use for: a closed year (`ClosedYearReader.findSquadEnteredContests`), only the newest few
+   * (`findLatestFinalContestsEntered`), or the ones it placed in (`findFinalContestsPlacedIn`).
+   */
+  findFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string): Promise<FinalContest[]>;
+  /**
+   * The newest `limit` of the completed contests of one open championship year the squad has an
+   * entry in, placed or not, the one settled last first and level ones by name: the few of a team's
+   * past contests My team shows before All.
+   * Don't use for: a closed year (`ClosedYearReader.findSquadLatestContests`), or the year's whole
+   * list (`findFinalContestsEntered`).
+   */
+  findLatestFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string, limit: number): Promise<FinalContest[]>;
+  /**
+   * The league's completed contests that went final at or after the moment, of every championship
+   * year but the closed ones named (#3135): League Home's recent finals, whose closed part is
+   * `ClosedYearReader.findContestsFinalSince`.
+   * Due: a since-window: League Home's recent finals, the contests that went final in the last few days.
+   * Don't use for: one year's contests (`findFinalContestsOfYear`).
+   */
+  findFinalContestsSince(leagueId: string, since: Date, closedYears: readonly number[]): Promise<FinalContest[]>;
+  /**
+   * The championship years a contest of the league went final in, newest first, but the closed ones
+   * named: which years a team's latest past contests run back over. The closed ones are
+   * `ClosedYearReader.findYearsWithContests`.
+   * Don't use for: the years a league's Past contests page offers (`ContestRepository.findFinishedYearsByLeague`).
+   */
+  findOpenFinalYears(leagueId: string, closedYears: readonly number[]): Promise<number[]>;
+  /**
+   * How many entries each contest named has (#2022), keyed by contest id; a contest with none is
+   * left out: the field of an open year's squares contest, which writes no finishes.
+   * Don't use for: a closed year's contests, whose close saved the count (`ClosedYearReader.findContests`).
+   */
   countContestEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
-  /** The contests named that the squad has an entry in, placed or not (#2022: a team's Past contests), each once. */
-  findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]>;
-  /** The league's completed contests made from a template, with what keys and names their perpetual trophies (#874, #2024). */
-  findTrophyContests(leagueId: string): Promise<TrophyContest[]>;
-}
-
-/** A league's closed championship year (#2021): closed once, never reopened. */
-export interface ClosedChampionshipYear {
-  championshipYear: number;
-  closedAt: Date;
-  /** The points profile the year was closed on (#2035), which it keeps scoring with. */
-  platformPointsProfileId: string;
-  /** Which finishes the year was closed counting (#2035). */
-  platformChampionshipProfileId: string;
-  /** Each squad's final place, written with the close (#2666): what the closed year reads. */
-  standings: LeagueChampionshipYearStandingRow[];
+  /**
+   * The league's completed contests of every championship year but the closed ones named, each with
+   * its perpetual trophy and its squads' finishes, squares aside, in the order they settled: the
+   * open part of what the record book, the perpetual trophies and a squad's recurring contests are
+   * worked out from. The closed part is `ClosedYearReader.findHistoryContests`.
+   * Don't use for: a contest list (`findFinalContestsOfYear`), or a year's standings (`findByLeagueYear`).
+   */
+  findOpenHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]>;
 }
 
 /** What still holds a league's championship year open (#2021), as the year close reads it. */
@@ -149,20 +158,12 @@ export interface LeagueChampionshipYearKey {
   championshipYear: number;
 }
 
-/** A league's closed championship years (#2021): read by the year close, history, championship scoring and the Plan page. */
+/** The close of a league's championship years (#2021), what still holds one open, and the calendar. What a closed year holds is `ClosedYearReader`'s. */
 export interface LeagueChampionshipYearRepository {
   /**
-   * Every closed year of the league, newest first, each with the profiles it was frozen on and every
-   * squad's final place: for championship scoring across all the league's years
-   * (`ChampionshipService.scoringOf` with no year).
-   * Don't use for: whether one year is closed (`isClosed`), one year's frozen profiles, or the closed
-   * year numbers alone. Three callers misuse it today, the Plan page's `listOpenYearSportLeagues` and
-   * `HistoryService.getSummary` (year numbers only) and `scoringOf` for one year; #4006 gives them named reads.
-   */
-  findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]>;
-  /**
    * Whether the league's year is closed, one indexed row: for the year close (not twice) and the plan
-   * gate on a closed year's pages. Don't use for: anything a closed year holds (`findClosedYears`).
+   * gate on a closed year's pages. Don't use for: which of a league's years are closed, or
+   * anything a closed year holds (`ClosedYearReader`).
    */
   isClosed(key: LeagueChampionshipYearKey): Promise<boolean>;
   /**
@@ -172,8 +173,8 @@ export interface LeagueChampionshipYearRepository {
    */
   readYearState(key: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState>;
   /**
-   * What the league's championship calendar is read from: its counted contests by year (drafts
-   * that can never open aside), its closed years, the slots still to finish in its open years (the
+   * What the league's championship calendar is read from: its closed years, its counted contests
+   * of the other years by year (drafts that can never open aside), the slots still to finish in its open years (the
    * ones whose phases hold the year open in `readYearState`) and the current Season year of every active sport league, not
    * only the league's own: a league with no contests has none of its own.
    *
@@ -220,18 +221,14 @@ export interface LeagueChampionshipYearRepository {
 /** `LeagueChampionshipYearRepository.close`'s answer. */
 export type LeagueChampionshipYearCloseResult = 'closed' | 'alreadyClosed' | 'profilesChanged';
 
-/** One squad's final place in a closed year, as its close stored it (#2666). */
-export interface LeagueChampionshipYearStandingRow {
+/** One squad's final place in a closed year with its tallies, as the close writes it (#2666, #3971). */
+export interface LeagueChampionshipYearStandingRecord {
   squadId: string;
   position: number;
   /** "T2" for a shared 2nd. */
   displayPosition: string;
   /** Tenths of a point. */
   points: number;
-}
-
-/** One squad's final place in a closed year with its tallies, as the close writes it (#3971). */
-export interface LeagueChampionshipYearStandingRecord extends LeagueChampionshipYearStandingRow {
   /** Its counted finishes in 1st to 10th, ten counts, the first its 1sts. */
   placeCounts: number[];
   /** Counted contests it placed in. */

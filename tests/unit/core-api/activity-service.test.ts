@@ -31,14 +31,15 @@ function build(jobs: BackgroundJob[] = []) {
   const findLeagues = jest.fn((ids: readonly string[]) => Promise.resolve(
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
   ));
+  const findIdsOfSportLeague = jest.fn((sportLeagueId: string) => Promise.resolve(sportLeagueId === 'league-1' ? ['event-a', 'event-b'] : []));
   const service = new ActivityService({
     jobs: { findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
     syncRuns: { findByBackgroundJobIds },
-    sportEvents: { findLinks: findEvents },
+    sportEvents: { findLinks: findEvents, findIdsOfSportLeague },
     sportLeagues: { findByIds: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findLeagues };
+  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findLeagues, findIdsOfSportLeague };
 }
 
 describe('ActivityService', () => {
@@ -49,7 +50,7 @@ describe('ActivityService', () => {
 
     expect(findActivity).not.toHaveBeenCalled();
     expect(findAttentionActivity).toHaveBeenCalledWith(
-      { sportLeagueId: 'league-1', sportEventId: undefined, createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW },
+      { sportLeague: { id: 'league-1', sportEventIds: ['event-a', 'event-b'] }, sportEventId: undefined, createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW },
       ACTIVITY_ATTENTION,
     );
     expect(ACTIVITY_ATTENTION.statuses).toEqual([BackgroundJobStatus.FAILED]);
@@ -84,6 +85,20 @@ describe('ActivityService', () => {
     }
   });
 
+  it('reads a league\'s jobs by the league and the ids of its events, asked of the events\' owner, and asks for none when no league narrows the read', async () => {
+    const { service, findActivity, findIdsOfSportLeague } = build();
+
+    await service.list({ sportEventId: 'event-1' });
+    expect(findIdsOfSportLeague).not.toHaveBeenCalled();
+    await service.list({ sportLeagueId: 'league-1' });
+
+    expect(findIdsOfSportLeague.mock.calls).toEqual([['league-1']]);
+    expect(findActivity.mock.calls).toEqual([
+      [expect.objectContaining({ sportLeague: undefined, sportEventId: 'event-1' })],
+      [expect.objectContaining({ sportLeague: { id: 'league-1', sportEventIds: ['event-a', 'event-b'] }, sportEventId: undefined })],
+    ]);
+  });
+
   it('keeps a window the caller gives', async () => {
     const { service, findActivity } = build();
     const from = new Date('2026-11-01T00:00:00.000Z');
@@ -92,7 +107,7 @@ describe('ActivityService', () => {
     await service.list({ from, to });
 
     expect(findActivity).toHaveBeenCalledWith({
-      sportLeagueId: undefined,
+      sportLeague: undefined,
       sportEventId: undefined,
       createdFrom: from,
       createdTo: to,

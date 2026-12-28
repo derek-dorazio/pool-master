@@ -1,15 +1,14 @@
 /**
  * An in-memory ChampionshipRepository (#863): the league championship's finishes, each league's
- * cup name, the unfinished contest count, the completed
- * contests and the one-event ones with their series (#874), held in plain fields so a service test can settle contests and read a year back.
+ * cup name, the unfinished contest count, the completed contests and the ones its trophies and
+ * records are worked out from (#874), held in plain fields so a service test can settle contests and read a year back.
  * Its reads pass the same contract cases as the Prisma adapter (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipRepository, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearRepository, TrophyContest } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, TemplateCoverageMode, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
-import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
+import type { ChampionshipRepository, FinalContest, HistoryContest } from '@poolmaster/shared/db';
+import { ContestStatus, ContestType, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 
-export class InMemoryChampionship implements ChampionshipRepository, Pick<LeagueChampionshipYearRepository, 'findClosedYears'> {
+export class InMemoryChampionship implements ChampionshipRepository {
   readonly finishes: SettledContestSquadFinish[] = [];
   /**
    * When each contest settled, as `Contest.settledAt` holds it: a finish reads its contest's. A
@@ -19,20 +18,12 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
   private lastSettledAt = new Date('2026-01-01T00:00:00.000Z');
   /** Open and live counted contests, by championship year. */
   readonly unfinishedContests = new Map<number, number>();
-  /** The league whose closed years the fake holds: the service tests' one league unless a test names another. */
-  closedYearsLeagueId = 'league-1';
-  /** That league's closed championship years (#2021), each closed at the start of the next calendar year. */
-  readonly closedYears = new Set<number>();
-  /** The profiles a closed year froze (#2035), by year; a year not listed froze Standard and All contests. */
-  readonly closedYearProfiles = new Map<number, { platformPointsProfileId: string; platformChampionshipProfileId: string }>();
-  /** Each closed year's places as its close wrote them (#2666); none for a year closed placing no squad. */
-  readonly closedYearStandings = new Map<number, ClosedChampionshipYear['standings']>();
   /** The contests that count in a sports league cup (#2035), for a championship on Cup contests. */
   readonly cupContestIds = new Set<string>();
   /** The league's contests the history reads: COMPLETED unless `status` says otherwise. */
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest; status?: ContestStatus }> = [];
-  /** The league's contests made from a template (with a configuration): COMPLETED unless `status` says otherwise. */
-  readonly trophyContests: Array<{ leagueId: string; contest: TrophyContest; status?: ContestStatus }> = [];
+  /** The league's contests its trophies and records are worked out from, squares aside: COMPLETED unless `status` says otherwise. */
+  readonly historyContests: Array<{ leagueId: string; contest: HistoryContest; status?: ContestStatus }> = [];
   /** Every entry in the final contests, by its squad: who entered each one. */
   readonly entrySquads: Array<{ contestId: string; squadId: string }> = [];
 
@@ -43,13 +34,12 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
     return finishes.length;
   }
 
-  async findByLeague(leagueId: string): Promise<SettledContestSquadFinish[]> {
-    return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId));
+  async findByLeagueYear(leagueId: string, championshipYear: number): Promise<SettledContestSquadFinish[]> {
+    return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && finish.championshipYear === championshipYear));
   }
 
-  async findByLeagueYear(leagueId: string, championshipYear: number, settledSince?: Date): Promise<SettledContestSquadFinish[]> {
-    return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && finish.championshipYear === championshipYear
-      && (settledSince === undefined || finish.settledAt >= settledSince)));
+  async findWinnersAndSquadFinishes(contestIds: readonly string[], squadId: string | null): Promise<SettledContestSquadFinish[]> {
+    return this.finishes.filter((finish) => contestIds.includes(finish.contestId) && (finish.place === 1 || finish.squadId === squadId));
   }
 
   private settledAtOf(contestId: string): Date {
@@ -60,23 +50,17 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
     return this.lastSettledAt;
   }
 
-  async findSquadPlaces(leagueId: string, squadId: string): Promise<number[]> {
-    return this.finishes.filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId).map((finish) => finish.place);
+  async findOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<SettledContestSquadFinish[]> {
+    return inSettledOrder(this.finishes.filter((finish) => finish.leagueId === leagueId && !closedYears.includes(finish.championshipYear)));
   }
 
-  /** The league's closed years, latest first, as the closed-years port answers; none for another league. */
-  async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
-    if (leagueId !== this.closedYearsLeagueId) return [];
-    return [...this.closedYears].sort((left, right) => right - left)
-      .map((championshipYear) => ({
-        championshipYear,
-        closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
-        ...(this.closedYearProfiles.get(championshipYear) ?? { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }),
-        standings: [...(this.closedYearStandings.get(championshipYear) ?? [])]
-          .sort((left, right) => left.position - right.position || left.squadId.localeCompare(right.squadId)),
-      }));
+  async findSquadPlaces(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<number[]> {
+    return this.finishes
+      .filter((finish) => finish.leagueId === leagueId && finish.squadId === squadId && !closedYears.includes(finish.championshipYear))
+      .map((finish) => finish.place);
   }
 
+  /** Every cup contest the test names, whatever year is asked: which contests a cup counts is the database's question. */
   async findCupContestIds(): Promise<Set<string>> {
     return new Set(this.cupContestIds);
   }
@@ -85,19 +69,43 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
     return this.unfinishedContests;
   }
 
-  async findFinalContests(leagueId: string, filter: FinalContestFilter): Promise<FinalContest[]> {
-    return this.finalContests
-      .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED && ('contestIds' in filter
-        ? filter.contestIds.includes(row.contest.id)
-        : row.contest.championshipYear === filter.championshipYear
-          && wentFinalSince(row.contest, this.contestSettledAt.get(row.contest.id), filter.finishedSince)))
-      .map((row) => row.contest);
+  async findFinalContestsOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]> {
+    return this.completedOf(leagueId).filter((contest) => contest.championshipYear === championshipYear);
   }
 
-  async findFinalContestsSince(leagueId: string, since: Date): Promise<FinalContest[]> {
+  async findFinalContestsPlacedIn(leagueId: string, championshipYear: number, squadId: string, place: number | null): Promise<FinalContest[]> {
+    return this.completedOf(leagueId).filter((contest) => contest.championshipYear === championshipYear
+      && this.finishes.some((finish) => finish.contestId === contest.id && finish.squadId === squadId && (place === null || finish.place === place)));
+  }
+
+  async findFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string): Promise<FinalContest[]> {
+    return this.completedOf(leagueId).filter((contest) => contest.championshipYear === championshipYear
+      && this.entrySquads.some((entry) => entry.contestId === contest.id && entry.squadId === squadId));
+  }
+
+  async findLatestFinalContestsEntered(leagueId: string, championshipYear: number, squadId: string, limit: number): Promise<FinalContest[]> {
+    // As the adapter: by when each settled, one with no settled time last.
+    const settledAt = (contest: FinalContest) => this.contestSettledAt.get(contest.id)?.getTime() ?? -Infinity;
+    return (await this.findFinalContestsEntered(leagueId, championshipYear, squadId))
+      .sort((left, right) => (settledAt(left) === settledAt(right) ? 0 : settledAt(right) - settledAt(left)) || left.name.localeCompare(right.name))
+      .slice(0, limit);
+  }
+
+  async findFinalContestsSince(leagueId: string, since: Date, closedYears: readonly number[]): Promise<FinalContest[]> {
+    return this.completedOf(leagueId).filter((contest) => !closedYears.includes(contest.championshipYear)
+      && wentFinalSince(contest, this.contestSettledAt.get(contest.id), since));
+  }
+
+  async findOpenFinalYears(leagueId: string, closedYears: readonly number[]): Promise<number[]> {
+    return [...new Set(this.completedOf(leagueId).map((contest) => contest.championshipYear))]
+      .filter((year) => !closedYears.includes(year))
+      .sort((left, right) => right - left);
+  }
+
+  /** The league's completed contests. */
+  private completedOf(leagueId: string): FinalContest[] {
     return this.finalContests
-      .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED
-        && wentFinalSince(row.contest, this.contestSettledAt.get(row.contest.id), since))
+      .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED)
       .map((row) => row.contest);
   }
 
@@ -109,20 +117,16 @@ export class InMemoryChampionship implements ChampionshipRepository, Pick<League
     return counts;
   }
 
-  async findEnteredContestIds(squadId: string, contestIds: readonly string[]): Promise<string[]> {
-    return [...new Set(this.entrySquads.filter((row) => row.squadId === squadId && contestIds.includes(row.contestId)).map((row) => row.contestId))];
-  }
-
-  async findTrophyContests(leagueId: string): Promise<TrophyContest[]> {
-    return this.trophyContests
-      .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED)
-      .map((row) => row.contest);
+  async findOpenHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
+    return this.historyContests
+      .filter((row) => row.leagueId === leagueId && (row.status ?? ContestStatus.COMPLETED) === ContestStatus.COMPLETED && !closedYears.includes(row.contest.season.championshipYear))
+      .map((row) => row.contest)
+      .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || compareIds(left.id, right.id));
   }
 }
 
 /** Went final at or after `since`: its end, or for a contest with no end the time it settled, as the adapter dates it. */
-function wentFinalSince(contest: FinalContest, settledAt: Date | undefined, since: Date | undefined): boolean {
-  if (since === undefined) return true;
+function wentFinalSince(contest: FinalContest, settledAt: Date | undefined, since: Date): boolean {
   if (contest.completedAt !== null) return contest.completedAt >= since;
   return settledAt !== undefined && settledAt >= since;
 }
@@ -138,23 +142,31 @@ function compareIds(left: string, right: string): number {
 }
 
 /**
- * A completed tiered Masters contest of the given Season, made from the "masters-tiered" template on
- * the Masters slot, which awards a trophy; each Season's previous one is the year before.
+ * A tiered Masters contest of the given Season as History works from it, a run of the Masters
+ * trophy ("Masters Tiered"), with each squad's place in it and none tied; each Season's previous
+ * one is the year before.
  */
-export function buildTrophyContest(id: string, championshipYear: number, overrides: Partial<TrophyContest> = {}): TrophyContest {
+export function buildHistoryContest(id: string, championshipYear: number, places: ReadonlyArray<readonly [squadId: string, place: number]> = [], overrides: Partial<HistoryContest> = {}): HistoryContest {
+  const completedAt = new Date(`${String(championshipYear)}-04-14T00:00:00.000Z`);
   return {
     id,
-    templateId: 'masters-tiered',
-    templateName: 'Tiered',
-    coverageMode: TemplateCoverageMode.ONE_SLOT,
+    contestId: id,
+    name: id,
     contestType: ContestType.TIERED,
-    slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
-    event: { name: `Masters Tournament ${String(championshipYear)}`, weekName: null },
     sportLeagueId: 'pga',
     sportLeagueName: 'PGA Tour',
     season: { id: `season-${String(championshipYear)}`, name: String(championshipYear), championshipYear },
     previousSeasonId: `season-${String(championshipYear - 1)}`,
-    completedAt: new Date(`${String(championshipYear)}-04-14T00:00:00.000Z`),
+    completedAt,
+    settledAt: completedAt,
+    rankedEntryCount: places.length,
+    trophy: {
+      key: { templateId: 'masters-tiered', slotDefinitionIds: ['masters'] },
+      setupName: 'Tiered',
+      soleSlotName: 'Masters',
+      event: { name: `Masters Tournament ${String(championshipYear)}`, weekName: null },
+    },
+    finishes: places.map(([squadId, place]) => ({ squadId, place, tiedCount: places.filter((row) => row[1] === place).length })),
     ...overrides,
   };
 }
