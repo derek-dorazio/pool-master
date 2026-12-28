@@ -1125,12 +1125,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async countParticipants(sportEventIds: readonly string[]): Promise<Map<string, number>> {
-    const groups = await this.prisma.sportEventParticipant.groupBy({
-      by: ['sportEventId'],
-      where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
-      _count: { _all: true },
+    // Remembered for the request: a contest change checks the field's size and its answer shows it.
+    return memoizedReadGroups(this.prisma, ReadMemoKey.sportEventFieldCount, [...new Set(sportEventIds)], async (ids) => {
+      const groups = await this.prisma.sportEventParticipant.groupBy({
+        by: ['sportEventId'],
+        where: { sportEventId: { in: [...ids] }, ...FIELD_ROWS },
+        _count: { _all: true },
+      });
+      return countMap(ids, groups.map((group) => [group.sportEventId, group._count._all]));
     });
-    return countMap(sportEventIds, groups.map((group) => [group.sportEventId, group._count._all]));
   }
 
   async countUntieredActiveParticipants(slot: ValuedSlot): Promise<number> {

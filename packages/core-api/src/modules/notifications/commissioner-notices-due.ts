@@ -16,7 +16,8 @@ import type {
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import { isActiveLeague,
-  type Contest,
+  type ContestRow,
+  type ContestWithCoverage,
   ContestOpening,
   EventEmailDelivery,
   type League,
@@ -176,7 +177,7 @@ function checkedSetOf({ offered, ...facts }: OfferedSlotSet, checked: readonly N
 }
 
 /** By slot set, the leagues with one of `contests` covering exactly it. */
-export function leagueIdsBySlotSet(contests: readonly Contest[]): Map<string, Set<string>> {
+export function leagueIdsBySlotSet(contests: readonly ContestWithCoverage[]): Map<string, Set<string>> {
   const bySet = new Map<string, Set<string>>();
   for (const contest of contests) {
     const key = slotSetKey(contest.coveredSeasonSlotIds);
@@ -257,7 +258,7 @@ export interface DigestsDue {
 
 /** C4 due on one draft contest, in its active league. */
 export interface ContestNotOpenDue {
-  contest: Contest;
+  contest: ContestRow;
   closesAt: Date;
   league: League;
 }
@@ -353,7 +354,7 @@ export class CommissionerNoticesDue {
   }
 
   /** The contests on the events a run looks at: every league's for the sweep, the job's own league's for a job. */
-  async contestsOn(run: DueRun, sportEventIds: readonly string[]): Promise<Contest[]> {
+  async contestsOn(run: DueRun, sportEventIds: readonly string[]): Promise<ContestWithCoverage[]> {
     if (sportEventIds.length === 0) return [];
     return run.leagueId === null
       ? this.deps.contests.findBySportEvents(sportEventIds)

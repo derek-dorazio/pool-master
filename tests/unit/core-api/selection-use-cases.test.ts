@@ -234,7 +234,7 @@ function buildWorld(options: WorldOptions = {}) {
     sportEvents: { findByIds: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
     seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,
-    contests: fakeContestRepo({ findById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
+    contests: fakeContestRepo({ findWithSportById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
     configurations: fakeContestConfigurationRepo({ findByContest: async () => configuration }),
     entries: fakeContestEntryRepo({ findByContest: async () => entries }),
     memberships: fakeLeagueMembershipRepo({

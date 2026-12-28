@@ -47,7 +47,7 @@ function ports() {
   const predictions = [prediction('g1', 'e1', 'week-1'), prediction('g2', 'e3', 'week-2')];
   const batchedFields = fieldReads(async () => []);
   const reads = {
-    contests: { ...world.contestRepo(), findByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
+    contests: { ...world.contestRepo(), findWithDrawByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
     configurations: {
       ...world.configurationRepo(),
       findByContests: jest.fn(async (ids: readonly string[]) => ids.filter((id) => id === 'c1').map((contestId) => buildContestConfiguration({ contestId }))),
@@ -76,8 +76,8 @@ describe('batchedLeaderboardDeps', () => {
     const { reads, deps } = ports();
 
     const [one, missing, rulesOne, rulesNone, standings] = await Promise.all([
-      deps.contests.findById('c1'),
-      deps.contests.findById('gone'),
+      deps.contests.findWithDrawById('c1'),
+      deps.contests.findWithDrawById('gone'),
       deps.configurations.findByContest('c1'),
       deps.configurations.findByContest('c2'),
       deps.slotStandings.findByContest('c2'),
@@ -85,7 +85,7 @@ describe('batchedLeaderboardDeps', () => {
 
     expect([one?.id ?? null, missing, rulesOne?.contestId ?? null, rulesNone]).toEqual(['c1', null, 'c1', null]);
     expect(standings).toEqual([STANDING]);
-    expect(reads.contests.findByIds).toHaveBeenCalledTimes(1);
+    expect(reads.contests.findWithDrawByIds).toHaveBeenCalledTimes(1);
     expect(reads.configurations.findByContests).toHaveBeenCalledTimes(1);
   });
 

@@ -5,8 +5,8 @@
  *
  * - `leagueScope(membershipRepo, leagueOf)` — a league role. The resolver says where the league
  *   comes from: `leagueFromPath` (`:id`), `existingLeagueFromPath(leagueRepo)` (`:id`, 404 for a
- *   missing league), `leagueFromCodeInPath(findByCode)` (`:leagueCode`), `leagueOfContest(contestRepo)`
- *   or `leagueOfContestRow(contestRepo)` (`:contestId`). `LEAGUE_MEMBER` admits an active member of
+ *   missing league), `leagueFromCodeInPath(findByCode)` (`:leagueCode`) or
+ *   `leagueOfContest(contestRepo)` (`:contestId`). `LEAGUE_MEMBER` admits an active member of
  *   any role; `COMMISSIONER` an active commissioner.
  * - `squadInPath`, `callersSquadInLeague` and `invitationSquadInPath` — the `SQUAD_ACTOR` role:
  *   anything done on a team's behalf (#292). They decide access rule A7 for every team route and
@@ -176,21 +176,11 @@ export function leagueFromCodeInPath(findByCode: (leagueCode: string) => Promise
   };
 }
 
-/** The league that owns the contest named by the route's `:contestId`. */
-export function leagueOfContest(contestRepo: ContestRepository): LeagueResolver {
-  return leagueOfContestRead((contestId) => contestRepo.findById(contestId));
-}
-
 /**
- * The same league, read from the contest's own row alone (#2089): for a route whose handler needs
- * no more of the contest, such as a leaderboard poll answered from its kept board, so the
- * contest's Season, sport and covered slots are not read for the check.
+ * The league that owns the contest named by the route's `:contestId`, from the contest's own row
+ * alone (#2089, #3986), read once however many of the route's checks and its handler ask for it.
  */
-export function leagueOfContestRow(contestRepo: ContestRepository): LeagueResolver {
-  return leagueOfContestRead((contestId) => contestRepo.findHeadById(contestId));
-}
-
-function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: string } | null>): LeagueResolver {
+export function leagueOfContest(contestRepo: Pick<ContestRepository, 'findRowById'>): LeagueResolver {
   return async (request, reply) => {
     const logger = loggerOf(request);
     const contestId = paramOf(request, 'contestId');
@@ -198,7 +188,7 @@ function leagueOfContestRead(read: (contestId: string) => Promise<{ leagueId: st
     if (!contestId) {
       throw new Error(`Contest scope used on ${request.method} ${request.routeOptions.url ?? request.url}, which has no :contestId`);
     }
-    const contest = await read(contestId);
+    const contest = await contestRepo.findRowById(contestId);
     if (!contest) {
       logger.warn({
         action: 'leaguePermission.leagueOfContest.contestNotFound',

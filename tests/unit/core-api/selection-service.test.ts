@@ -119,6 +119,10 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     championshipYear: 2026,
     status: ContestStatus.OPEN,
     contestType: ContestType.TIERED,
+    sport: Sport.GOLF,
+    sportUrlSegment: 'golf',
+    drawnAt: undefined,
+    squaresGame: undefined,
     ...TIMESTAMPS,
     ...overrides,
   };
@@ -314,7 +318,7 @@ function setup(options: SetupOptions = {}) {
     seasonTeams: { findSeasonTeamIds: jest.fn().mockResolvedValue(options.seasonTeamIds ?? []) },
     contests: fakeContestRepo({
       // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
-      findById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(
+      findWithSportById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(
         options.contest === undefined ? contest() : contest(options.contest),
         await currentEvents(),
       )),
@@ -479,7 +483,7 @@ function pickChange(overrides: { entryId?: string; sportEventParticipantId?: str
 describe('#324 SelectionService.getSelectionState', () => {
   it('answers 404 CONTEST_NOT_FOUND for a contest that does not exist', async () => {
     const { service, deps } = setup();
-    (deps.contests.findById as jest.Mock).mockResolvedValue(null);
+    (deps.contests.findWithDrawById as jest.Mock).mockResolvedValue(null);
 
     await expect(service.getSelectionState({ contestId: CONTEST_ID })).rejects.toMatchObject({
       code: 'CONTEST_NOT_FOUND',
@@ -690,7 +694,7 @@ describe('#324 SelectionService.getSelectionState', () => {
 describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards, in order', () => {
   it('answers 404 CONTEST_NOT_FOUND before anything else', async () => {
     const { pickChanges, deps, addPick } = setup();
-    (deps.contests.findById as jest.Mock).mockResolvedValue(null);
+    (deps.contests.findWithDrawById as jest.Mock).mockResolvedValue(null);
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'CONTEST_NOT_FOUND',
@@ -1533,7 +1537,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     const view = await service.runDraw(runDraw);
 
-    expect(deps.contests.findById).toHaveBeenCalledTimes(1);
+    expect(deps.contests.findWithDrawById).toHaveBeenCalledTimes(1);
     expect(deps.entries.findByContest).toHaveBeenCalledTimes(1);
     expect(deps.field.findBySportEvent).toHaveBeenCalledTimes(1);
     expect(view.contest.drawnAt).toEqual(RECORDED_DRAW_AT);
@@ -2048,7 +2052,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
 
     await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a'] });
 
-    expect(deps.contests.findById).not.toHaveBeenCalled();
+    expect(deps.contests.findWithDrawById).not.toHaveBeenCalled();
     expect(changeEntryPick).not.toHaveBeenCalled();
     expect(recordDraw).not.toHaveBeenCalled();
     expect(writeStatus).not.toHaveBeenCalled();

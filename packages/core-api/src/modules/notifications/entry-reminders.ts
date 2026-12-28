@@ -54,7 +54,7 @@ import {
   contestEntrySlotStatus,
   getTieredRosterSize,
   picksSlotBySlot,
-  type Contest,
+  type ContestWithDraw,
   type ContestCoveredSlot,
   type ContestEntry,
   survivorLivesOf,
@@ -167,7 +167,7 @@ export interface EntryReminderDeps {
  * survivor week, 18.A0), else one event of a contest picked once.
  */
 interface DueReminder {
-  contest: Contest;
+  contest: ContestWithDraw;
   rules: ContestRules | undefined;
   /** The rounds the window picks (#2014): a pick'em week's slot, or every round a bracket covers. */
   coverage: ContestRoundCoverage;
@@ -265,7 +265,7 @@ export class EntryReminders {
    */
   private async remindersOf(
     deps: EntryReminderDeps,
-    contest: Contest,
+    contest: ContestWithDraw,
     contestEvents: SportEvent[],
     reminderHours: readonly number[],
     now: Date,
@@ -506,7 +506,7 @@ export class EntryReminders {
  * (null) for a contest no longer taking picks or a random draw already dealt, which has nothing
  * to pick, and the end of the quiet hours for one opened less than 6 hours ago.
  */
-function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
+function checkAgainAt(contest: ContestWithDraw, now: Date): Date | null | undefined {
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return null;
   if (contest.drawnAt !== undefined) return null;
   if (contest.openedAt === undefined) return undefined;
@@ -522,7 +522,7 @@ function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
  * (a regular season) sends each week's notice as the week before it closes, not every week at once.
  */
 function openedWindow(
-  contest: Contest,
+  contest: ContestWithDraw,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, SportEvent>,
   games: readonly SportEventRoundMatchResults[],

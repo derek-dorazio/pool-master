@@ -52,7 +52,7 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
   await prisma.contestConfiguration.create({
     data: { contestId: created.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await newRulesConfigurationId(prisma, rules) },
   });
-  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findById(created.id));
+  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(created.id));
   for (const [index, picks] of entryPicks.entries()) {
     const squad = expectDefined(squads[index]);
     const entry = await prisma.contestEntry.create({

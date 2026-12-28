@@ -194,7 +194,8 @@ export interface ContestEntryPickRepository {
   findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
   /**
    * Picks per entry across every event; an entry with none is absent from the map.
-   * Don't use for: one event's pick counts (a room's). Use countByEntriesInEvent.
+   * Don't use for: the picks themselves (`findByEntriesWithParticipant`), or one event's counts, a
+   * room's (`countByEntriesInEvent`).
    */
   countByEntries(entryIds: readonly string[]): Promise<Map<string, number>>;
   /**

@@ -305,7 +305,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const season = await fourMajors(ContestStatus.ACTIVE, false);
     const service = serviceOn(getAppPrisma());
 
-    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findById(season.contest.id));
+    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(season.contest.id));
 
     const { statements } = await recordStatements(async () => {
       await service.getLeaderboard(season.contest.id, season.viewerId);

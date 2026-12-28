@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, ContestStatus, LeaguePaymentKind, LeagueStatus, type Contest } from '@poolmaster/shared/domain';
+import { isActiveLeague, ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
@@ -24,7 +24,7 @@ export class ContestExpansionError extends Error {
 }
 
 export interface ContestExpansionServiceDeps {
-  contests: Pick<ContestRepository, 'findById'>;
+  contests: Pick<ContestRepository, 'findWithDrawById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   expansions: ContestExpansionRepository;
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
@@ -104,7 +104,7 @@ export class ContestExpansionService {
   }
 
   private async write(
-    contest: Contest,
+    contest: ContestRow,
     entriesPerContest: number,
     payerId: string,
     kind: LeaguePaymentKind,
@@ -161,8 +161,8 @@ export class ContestExpansionService {
     );
   }
 
-  private async requireContest(leagueId: string, contestId: string): Promise<Contest> {
-    const contest = await this.deps.contests.findById(contestId);
+  private async requireContest(leagueId: string, contestId: string): Promise<ContestWithDraw> {
+    const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest || contest.leagueId !== leagueId) {
       this.deps.logger.warn({ action: 'contestExpansion.contestNotFound', data: { leagueId, contestId } }, 'No such contest in the league');
       throw new ContestNotFoundError(contestId);
@@ -170,7 +170,7 @@ export class ContestExpansionService {
     return contest;
   }
 
-  private async describe(contest: Contest): Promise<ContestExpansionResponse> {
+  private async describe(contest: ContestWithDraw): Promise<ContestExpansionResponse> {
     const [entitlements, state, expandable] = await Promise.all([
       this.deps.planEntitlements.forLeague(contest.leagueId),
       this.deps.expansions.findState(contest.id),
