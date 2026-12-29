@@ -14,7 +14,15 @@ import type { ProviderPlace, SyncSeasonSlot } from './slot-matching';
  * game's wait alike.
  */
 export function slotTakesPoll(slotKind: SlotKind, pollRankCount: number | null): boolean {
-  return slotKind === SlotKind.WEEK && pollRankCount !== null;
+  return kindTakesPoll(slotKind) && pollRankCount !== null;
+}
+
+/**
+ * Whether slots of this kind take a poll in a league whose feed sends one: the half of
+ * `slotTakesPoll` a slot answers alone, so a caller asks for no other slot's league's poll size.
+ */
+export function kindTakesPoll(slotKind: SlotKind): boolean {
+  return slotKind === SlotKind.WEEK;
 }
 
 /** A week the sync asks its provider for a poll: its Season slot, its event and the place the provider names it by. */

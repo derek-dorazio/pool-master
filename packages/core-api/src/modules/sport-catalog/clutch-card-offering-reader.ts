@@ -34,7 +34,7 @@ export interface UnfinishedPlayerPickContest {
 export interface ClutchCardOfferingReaderDeps {
   leagues: ClutchCardLeagueRepository;
   providers: Pick<ProviderSettingsRepository, 'findPlayerDataOfLeagues' | 'holdProviderOfLeague' | 'holdForStatsEdit'>;
-  contests: PlayerPickContestReader;
+  contests: Pick<PlayerPickContestReader, 'findUnfinished' | 'countUnfinishedBySeason'>;
   /** The sport league of each Season a contest is on: named for the contests listed, its id alone for a count. */
   seasons: Pick<ChampionshipSeasonReader, 'findIdentities' | 'findSportLeagueIds'>;
 }

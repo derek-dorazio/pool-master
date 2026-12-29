@@ -823,6 +823,7 @@ export class InMemorySportEvents {
       findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
       setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
       ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
+      findMappingsSyncing: unexercised('SportLeagueRepository.findMappingsSyncing'),
       findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
       countNamingTierProfiles: unexercised('SportLeagueRepository.countNamingTierProfiles'),
       countNamingPricingProfiles: unexercised('SportLeagueRepository.countNamingPricingProfiles'),
@@ -873,6 +874,7 @@ export class InMemorySportEvents {
       findByExternalIdsOnEvent: async (sportEventId, providerCode, externalIds) =>
         this.participantsNamed(this.events.find((event) => event.id === sportEventId)?.sportLeagueId, providerCode, externalIds),
       findByExternalIdsInLeague: async (sportLeagueId, providerCode, externalIds) => this.participantsNamed(sportLeagueId, providerCode, externalIds),
+      findOfKindInLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findOfKindInLeague'),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       hasMapping: unexercised('SportLeagueParticipantProviderMappingRepository.hasMapping'),
       findTeamFeedIds: unexercised('SportLeagueParticipantProviderMappingRepository.findTeamFeedIds'),

@@ -7,16 +7,16 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { BackgroundJobType, ContestStatus, ContestType, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications';
 import { createContestEmailJobs, createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, viaJobUnit, asWriteRoute, integrationEmailOutboxDeps, integrationPredictionService, integrationTiers, integrationEventResults } from '../helpers';
+import { integrationOwners, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, viaJobUnit, asWriteRoute, integrationEmailOutboxDeps, integrationPredictionService, integrationTiers, integrationEventResults } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -43,7 +43,7 @@ function app() {
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
-    tiebreakers: calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
+    tiebreakers: calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationOwners(prisma).events.slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
     emailJobs: createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger }),
     predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */

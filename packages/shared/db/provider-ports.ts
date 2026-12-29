@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueWithProvider, MappedProviderLeague, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '../domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueWithProvider, MappedProviderLeague, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit, ProviderSyncStart } from '../domain';
 
 /** A provider league whole, load expectations included, with its provider's row. */
 export interface ProviderLeagueSettingsWithProvider {
@@ -21,6 +21,17 @@ export interface ProviderLeaguePlayerData {
 export interface PlayoffSeedSource {
   playoffSeeds: ProviderPlayoffSeeds;
   provider: ProviderRowRef;
+}
+
+/** How long a provider league's final box score is waited for, and whose it is (`ProviderSettingsRepository.findBoxScoreWaits`). */
+export interface BoxScoreWaitSettings {
+  /** The Provider row (`providers.id`). */
+  providerId: string;
+  providerCode: ProviderCode;
+  /** The provider league's `finalBoxScoreWaitMinutes`. */
+  waitMinutes: number;
+  /** What starts the provider's syncs (#3393): a box score read is asked for only when the clock does. */
+  syncStart: ProviderSyncStart;
 }
 
 /**
@@ -183,4 +194,13 @@ export interface ProviderSettingsRepository {
    * Don't use for: a read of the flag (`holdProviderOfLeague`).
    */
   holdForStatsEdit(providerId: string): Promise<void>;
+  /**
+   * How long each of these provider leagues' final box scores are waited for, and the provider that
+   * sends them, by provider league id; one that is not there is left out. One read however many,
+   * and no ids read nothing.
+   * Called by: `FinalBoxScoreWait` (when a final Game's box score is overdue, and which provider to
+   * ask or name).
+   * Don't use for: a provider league's other settings (`findLeagueById`).
+   */
+  findBoxScoreWaits(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, BoxScoreWaitSettings>>;
 }

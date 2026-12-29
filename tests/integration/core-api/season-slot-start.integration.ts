@@ -417,6 +417,32 @@ describe('PrismaSportLeagueSeasonRepository.findSlotAlone and findDefinitionIdsO
   });
 });
 
+describe('PrismaSportLeagueSeasonRepository.findSlotLockKinds and findSlotLockTimes (#3975)', () => {
+  it('answers each Season slot\'s lock, kind and league, and its lock alone, in one read each however many are asked, leaving out an id with no row and reading nothing for none', async () => {
+    const [locked, open] = [await dayOnlySlot(), await dayOnlySlot()];
+    const prisma = getPrisma();
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: locked.seasonSlotId }, data: { locksAt: DAY, lockSource: 'WINDOW' } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { locksAt: null, lockSource: null } });
+    const { definition: { slotKind } } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: locked.seasonSlotId }, select: { definition: { select: { slotKind: true } } } });
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const found = await recordStatements(() => seasons.findSlotLockKinds([locked.seasonSlotId, open.seasonSlotId, locked.seasonSlotId, randomUUID()]));
+    const none = await recordStatements(() => seasons.findSlotLockKinds([]));
+    const times = await recordStatements(() => seasons.findSlotLockTimes([locked.seasonSlotId, open.seasonSlotId, locked.seasonSlotId, randomUUID()]));
+    const noTimes = await recordStatements(() => seasons.findSlotLockTimes([]));
+
+    expect(found.result).toEqual(new Map([
+      [locked.seasonSlotId, { lockTime: DAY, slotKind, sportLeagueId: locked.sportLeagueId }],
+      [open.seasonSlotId, { lockTime: null, slotKind, sportLeagueId: open.sportLeagueId }],
+    ]));
+    expect(found.statements).toHaveLength(1);
+    expect(none).toMatchObject({ result: new Map(), statements: [] });
+    expect(times.result).toEqual(new Map([[locked.seasonSlotId, DAY], [open.seasonSlotId, null]]));
+    expect(times.statements).toHaveLength(1);
+    expect(noTimes).toMatchObject({ result: new Map(), statements: [] });
+  });
+});
+
 describe('PrismaAdminOverrideRepository with a Season slot\'s start fill (#3498)', () => {
   it('lists the fill among every standing override and the league\'s own, named by its Season and its slot, and reads it on its slot, leaving out another league\'s', async () => {
     const { url, admin, seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();

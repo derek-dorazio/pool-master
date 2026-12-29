@@ -3,17 +3,19 @@
  * player rows' valuations in them. Every other tier and valuation read is of the team (FIELD) set.
  */
 import { Prisma } from '@prisma/client';
-import type { PlayerSetPlacement, PlayerSetRow, PlayerTierSetRepository, SportEventSlotTierDefinition, ValuedSlot } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, PlayerSetPlacement, PlayerSetRow, PlayerTierSetRepository, SportEventSlotTierDefinition, ValuedSlot } from '@poolmaster/shared/db';
 import { IN_FIELD_STATUS, TierSetKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 const PLAYER_SET = { setKind: TierSetKind.PLAYER } as const;
 
 export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(
+    private readonly prisma: ClientFor<'events'>,
+    private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
+  ) {}
 
   async findBuiltSlotIds(sportEventSlotIds: readonly string[]): Promise<Set<string>> {
     if (sportEventSlotIds.length === 0) return new Set();
@@ -56,7 +58,7 @@ export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
             tierAssignedSource: placement.source,
           })),
         });
-        await insertBackgroundJobs(tx, input.jobs);
+        await this.jobQueue.enqueueAll(input.jobs);
       })));
       return true;
     } catch (error) {

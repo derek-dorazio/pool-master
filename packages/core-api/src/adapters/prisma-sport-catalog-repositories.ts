@@ -102,6 +102,7 @@ import type {
   ValuationTierKeyAndPrice,
   ValuedSlot,
   EventSlotStartTiming,
+  SyncingMapping,
 } from '@poolmaster/shared/db';
 import type {
   SeasonPoolSet,
@@ -307,6 +308,15 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       select: { sportLeagueId: true, sportLeagueProviderMapping: { select: { providerLeagueId: true } } },
     });
     return new Map(rows.map((row) => [row.sportLeagueId, row.sportLeagueProviderMapping.providerLeagueId]));
+  }
+
+  async findMappingsSyncing(sportLeagueIds: readonly string[], syncKind: ProviderSyncKind): Promise<ReadonlyMap<string, SyncingMapping>> {
+    if (sportLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSyncProvider.findMany({
+      where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, syncKind },
+      select: { sportLeagueId: true, sportLeagueProviderMappingId: true, sportLeagueProviderMapping: { select: { providerLeagueId: true } } },
+    });
+    return new Map(rows.map((row) => [row.sportLeagueId, { sportLeagueProviderMappingId: row.sportLeagueProviderMappingId, providerLeagueId: row.sportLeagueProviderMapping.providerLeagueId }] as const));
   }
 
   async countNamingTierProfiles(profileIds: readonly string[]): Promise<Map<string, number>> {

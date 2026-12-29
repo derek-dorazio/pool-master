@@ -1,7 +1,8 @@
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
-import { BackgroundJobType, MatchStatus, SlotPollStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
-import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { BackgroundJobType, MatchStatus, SlotKind, SlotPollStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import type { SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { SlotTiebreakerGame, SlotTiebreakerState } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-reader';
+import { SlotTiebreakerService, type SlotTiebreakerServiceDeps } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { toSportEventSlotTiebreakerDto } from '../../../packages/core-api/src/mappers/slot-tiebreaker.mapper';
 import { testDomainEvents } from '../../support/domain-events';
 import { recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
@@ -25,7 +26,7 @@ const NEXT_WEEK_LATE = new Date('2027-01-18T01:15:00.000Z');
 const LOCK_PASSED = new Date('2027-01-10T11:00:00.000Z');
 
 function game(id: string, scheduledDate: Date | null, overrides: Partial<SlotTiebreakerGame> = {}): SlotTiebreakerGame {
-  return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, ranked: false, ...overrides };
+  return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, participantIds: [], ranked: false, ...overrides };
 }
 
 function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState {
@@ -34,6 +35,7 @@ function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState
     sportEventSlotId: 'event-slot-1',
     seasonSlotId: 'season-slot-1',
     sportLeagueId: 'league-1',
+    slotKind: SlotKind.WEEK,
     pollStatus: SlotPollStatus.NOT_POLLED,
     tiebreakerGameId: null,
     chosen: null,
@@ -55,13 +57,31 @@ type SavedWrite = Pick<SlotTiebreakerWrite, 'sportEventSlotId' | 'tiebreakerGame
 function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[] = []) {
   const saved: { writes: readonly SavedWrite[]; jobs: readonly BackgroundJobRequest[] }[] = [];
   const reads: Array<{ sportEventSlotId: string; read: unknown }> = [];
-  const repository: SlotTiebreakerRepository = {
+  const statedSlot = (sportEventSlotId: string) => expectDefined(slots.find((slot) => slot.sportEventSlotId === sportEventSlotId), 'slot');
+  const lockFactsOf = ({ locksAt, slotKind, sportLeagueId }: SlotTiebreakerState) => ({ locksAt, slotKind, sportLeagueId });
+  /** The slots each run asked the polls of: only those the rule chooses a game for. */
+  const pollsAsked: string[][] = [];
+  /** The slots each run asked the lock of: only those whose own game does not settle it. */
+  const locksAsked: string[][] = [];
+  const read: SlotTiebreakerServiceDeps['slots'] = {
+    // The poll and each game's place in it are the test slot's own, answered for the slots asked about.
+    withPolls: async (asked) => {
+      pollsAsked.push(asked.map((each) => each.sportEventSlotId));
+      return asked.map((each) => {
+        const { pollStatus, games } = statedSlot(each.sportEventSlotId);
+        return { ...each, pollStatus, games };
+      });
+    },
+    withLocks: async (asked) => {
+      locksAsked.push(asked.map((each) => each.sportEventSlotId));
+      return asked.map((each) => ({ ...each, ...lockFactsOf(statedSlot(each.sportEventSlotId)) }));
+    },
+    findChoices: jest.fn(async (sportEventId: string) => slots.filter((slot) => slot.sportEventId === sportEventId)),
+    findChoice: jest.fn(async (sportEventId: string, seasonSlotId: string) => slots.find((slot) => slot.sportEventId === sportEventId && slot.seasonSlotId === seasonSlotId) ?? null),
+  };
+  const games: SlotTiebreakerServiceDeps['games'] = {
     findBySportEvents: jest.fn(async (sportEventIds: readonly string[]) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId))),
     findRuleSlot: jest.fn(async (sportEventId: string, seasonSlotId: string) => slots.find((slot) => slot.sportEventId === sportEventId && slot.seasonSlotId === seasonSlotId) ?? null),
-    findTiebreakerGameIds: jest.fn(async () => []),
-    findTiebreakerGame: jest.fn(async () => { throw new Error('The tiebreaker service reads no slot\'s game alone'); }),
-    findChoicesByEvent: jest.fn(async (sportEventId: string) => slots.filter((slot) => slot.sportEventId === sportEventId)),
-    findChoice: jest.fn(async (sportEventId: string, seasonSlotId: string) => slots.find((slot) => slot.sportEventId === sportEventId && slot.seasonSlotId === seasonSlotId) ?? null),
     saveTiebreakerGames: jest.fn(async (writes, followUps) => {
       const written = writes.filter((write) => write.chosen !== null || !changedSinceRead.includes(write.sportEventSlotId));
       for (const write of writes) if ('read' in write) reads.push({ sportEventSlotId: write.sportEventSlotId, read: write.read });
@@ -74,10 +94,10 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
   const eventResults = testEventResults();
-  const service = calledVia(new SlotTiebreakerService({ years: OPEN_CHAMPIONSHIP_YEARS, eventResults, slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
+  const service = calledVia(new SlotTiebreakerService({ years: OPEN_CHAMPIONSHIP_YEARS, eventResults, slots: read, games, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
   // The event's new results version and its board rebuild, from the results step after the write (#3113).
   const resultJobs = () => eventResults.jobs.flat().map((job) => job.type);
-  return { service, saved, reads, raise, notice, eventResults, resultJobs };
+  return { service, saved, reads, locksAsked, pollsAsked, raise, notice, eventResults, resultJobs };
 }
 
 describe('SlotTiebreakerService.refresh', () => {
@@ -103,7 +123,7 @@ describe('SlotTiebreakerService.refresh', () => {
   });
 
   it('writes nothing when the rule\'s game is already the slot\'s, when the slot\'s game has started, or when a root admin chose it', async () => {
-    const { service, saved } = setup([
+    const { service, saved, locksAsked, pollsAsked } = setup([
       slot({ tiebreakerGameId: 'g-2' }),
       slot({ sportEventSlotId: 'started', tiebreakerGameId: 'g-1', games: [game('g-1', PAST), game('g-2', LATE)] }),
       slot({ sportEventSlotId: 'chosen', tiebreakerGameId: 'g-1', chosen: { at: PAST, byUserId: 'admin-1' } }),
@@ -111,13 +131,18 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(saved).toEqual([]);
+    // The started and the chosen game settle it by themselves: no owner is asked about their slots.
+    expect(locksAsked).toEqual([['event-slot-1']]);
+    expect(pollsAsked).toEqual([['event-slot-1']]);
   });
 
   it('keeps the slot\'s game once the slot\'s lock has passed, though neither game has started and the rule would now choose another (#3078)', async () => {
-    const { service, saved } = setup([slot({ tiebreakerGameId: 'g-1', locksAt: LOCK_PASSED })]);
+    const { service, saved, pollsAsked } = setup([slot({ tiebreakerGameId: 'g-1', locksAt: LOCK_PASSED })]);
 
     expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(saved).toEqual([]);
+    // A locked slot's poll is asked of no one.
+    expect(pollsAsked).toEqual([[]]);
   });
 
   it('still replaces the game of a slot whose lock has passed when that game is cancelled, raising a finding (#3078)', async () => {

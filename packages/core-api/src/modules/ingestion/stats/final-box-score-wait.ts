@@ -16,9 +16,9 @@
  * feed (domain-model-concepts §4 *Not in the model*), so they are as final as they will be.
  */
 
-import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
+import type { BoxScoreWaitSettings, FinalBoxScoreAwaitedGame, GamePlayerStatRepository, ProviderSettingsRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, syncsOnSchedule, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, syncsOnSchedule, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { syncEventBoxScoresJob } from './event-box-score-sync-job';
@@ -33,6 +33,10 @@ const FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS = 30 * MINUTE_MS;
 
 export interface FinalBoxScoreWaitDeps {
   stats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
+  /** Which provider mapping each league's box score sync reads (sport catalog). */
+  sportLeagues: Pick<SportLeagueRepository, 'findMappingsSyncing'>;
+  /** How long that provider league's final box score is waited for (providers). */
+  providers: Pick<ProviderSettingsRepository, 'findBoxScoreWaits'>;
   jobs: JobRequests;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlots'>;
   now: Clock;
@@ -48,8 +52,14 @@ export interface FinalBoxScoreWaiting {
   readJobs: readonly BackgroundJobRequest[];
 }
 
+/** A waiting Game with the provider its league's box score sync reads; null when none syncs them. */
+type WaitingGame = FinalBoxScoreAwaitedGame & {
+  /** `providerGameId` is the provider's own id for the Game, at that mapping; null when it has none (#2678). */
+  provider: (BoxScoreWaitSettings & { providerGameId: string | null }) | null;
+};
+
 /** Whether a Game's wait has run out: past its provider league's wait after its final, or no provider reads it at all. */
-function isOverdue(game: FinalBoxScoreAwaitedGame, now: Date): boolean {
+function isOverdue(game: WaitingGame, now: Date): boolean {
   return game.provider === null || now.getTime() >= game.completedAt.getTime() + game.provider.waitMinutes * MINUTE_MS;
 }
 
@@ -62,11 +72,12 @@ export class FinalBoxScoreWait {
    * with the reads to ask for, having told a root admin of the Games past their wait.
    */
   async waitingOn(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreWaiting | null> {
-    const games = await this.deps.stats.findFinalBoxScoreAwaitedGames(seasonSlotIds);
-    if (games.length === 0) {
+    const awaited = await this.deps.stats.findFinalBoxScoreAwaitedGames(seasonSlotIds);
+    if (awaited.length === 0) {
       await this.deps.findings.resolveOfSeasonSlots({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds });
       return null;
     }
+    const games = await this.withProviders(awaited);
     const now = this.deps.now();
     const overdue = games.filter((game) => isOverdue(game, now));
     await this.deps.findings.raise(overdue.map(missingFinding));
@@ -74,13 +85,26 @@ export class FinalBoxScoreWait {
     return { games: games.length, recheckAt: new Date(now.getTime() + every), readJobs: this.readJobs(games) };
   }
 
+  /** The Games with their leagues' box score provider: one call to each owner, however many Games. */
+  private async withProviders(games: readonly FinalBoxScoreAwaitedGame[]): Promise<WaitingGame[]> {
+    const mappingOf = await this.deps.sportLeagues.findMappingsSyncing([...new Set(games.map((game) => game.sportLeagueId))], ProviderSyncKind.BOX_SCORES);
+    const waitOf = await this.deps.providers.findBoxScoreWaits([...mappingOf.values()].map((mapping) => mapping.providerLeagueId));
+    return games.map((game) => {
+      const mapping = mappingOf.get(game.sportLeagueId);
+      const wait = mapping === undefined ? undefined : waitOf.get(mapping.providerLeagueId);
+      if (mapping === undefined || wait === undefined) return { ...game, provider: null };
+      const providerGameId = game.providerIds.find((each) => each.sportLeagueProviderMappingId === mapping.sportLeagueProviderMappingId)?.externalId ?? null;
+      return { ...game, provider: { ...wait, providerGameId } };
+    });
+  }
+
   /**
    * One read per event of its waiting Games, at the league's provider. A Game no provider reads asks
    * for none, nor does one whose provider's syncs start on load: its box score comes with a loaded
    * document, and the overdue finding is what tells a root admin to load it (#3393).
    */
-  private readJobs(games: readonly FinalBoxScoreAwaitedGame[]): BackgroundJobRequest[] {
-    const byEvent = new Map<string, { sportLeagueId: string; providerCode: NonNullable<FinalBoxScoreAwaitedGame['provider']>['providerCode']; gameIds: string[] }>();
+  private readJobs(games: readonly WaitingGame[]): BackgroundJobRequest[] {
+    const byEvent = new Map<string, { sportLeagueId: string; providerCode: NonNullable<WaitingGame['provider']>['providerCode']; gameIds: string[] }>();
     for (const game of games) {
       if (game.provider === null || !syncsOnSchedule(game.provider.syncStart)) continue;
       const event = byEvent.get(game.sportEventId) ?? { sportLeagueId: game.sportLeagueId, providerCode: game.provider.providerCode, gameIds: [] };
@@ -95,7 +119,7 @@ export class FinalBoxScoreWait {
   }
 }
 
-function missingFinding(game: FinalBoxScoreAwaitedGame): ProviderSyncFindingRaise {
+function missingFinding(game: WaitingGame): ProviderSyncFindingRaise {
   return {
     kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING,
     severity: ProviderSyncFindingSeverity.ERROR,

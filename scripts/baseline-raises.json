@@ -4535,6 +4535,36 @@
       "key": "findSlotsByIds",
       "now": 0,
       "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueParticipantIds",
+      "now": 0,
+      "reason": "retired by #3993"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findStatPlayers",
+      "now": 0,
+      "reason": "retired by #3993"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findStatTeams",
+      "now": 0,
+      "reason": "retired by #3993"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "StatPlayer",
+      "now": 0,
+      "reason": "retired by #3993"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "coveredBySettledPlayerPickContest",
+      "now": 0,
+      "reason": "retired by #3993"
     }
   ]
 }

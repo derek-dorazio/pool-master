@@ -40,8 +40,8 @@
  * Games whose rows changed, and their scores, in one unit of work.
  */
 
-import type { AdminOverrideRepository, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StoredGamePlayerStatRow, UnitOfWork } from '@poolmaster/shared/db';
-import { AdminOverrideFact, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SyncWriteDisposition, SyncWriteSubject, unheldFactsWriteOf, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type ProviderCode, type ProviderSyncFindingRaise, type SportStat, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, GamePlayerStatRepository, GamePlayerStatRow, PlayerPickContestReader, SportLeagueParticipantProviderMappingRepository, StatGame, StoredGamePlayerStatRow, UnitOfWork } from '@poolmaster/shared/db';
+import { AdminOverrideFact, ParticipantType, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SyncWriteDisposition, SyncWriteSubject, unheldFactsWriteOf, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type ProviderCode, type ProviderSyncFindingRaise, type SportStat, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
@@ -51,7 +51,11 @@ import type { GamePlayerScoreService } from '../../player-scores/game-player-sco
 import type { ProviderSyncFindingService, UnmappedFeedParticipant } from '../findings/provider-sync-finding-service';
 
 export interface GamePlayerStatWriterOptions {
-  stats: GamePlayerStatRepository;
+  stats: Pick<GamePlayerStatRepository, 'findPlayerLine' | 'findGameStats' | 'emptyStatValue' | 'replaceGameStats'>;
+  /** Which of the league's players and teams the lines' feed ids name. */
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findOfKindInLeague'>;
+  /** Which slots a settled contest picking players covers: a changed Game in one is told to a root admin. */
+  playerPickContests: Pick<PlayerPickContestReader, 'findSettledSlotIds'>;
   /** The one writer of players' composite Game scores, which scores the Games a write changed (#2027). */
   scores: Pick<GamePlayerScoreService, 'scoreGames'>;
   /** Holds the stat rows and their scores in one unit of work (#3118). */
@@ -190,21 +194,21 @@ export class GamePlayerStatWriter {
 
     // The players and teams the lines name: two reads, however many.
     const [players, teams] = await Promise.all([
-      this.options.stats.findStatPlayers({ sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, playerExternalIds: lines.map((line) => line.playerExternalId) }),
-      this.options.stats.findStatTeams({ sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, teamExternalIds: lines.flatMap((line) => (line.teamExternalId === null ? [] : [line.teamExternalId])) }),
+      this.options.mappings.findOfKindInLeague({ sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, participantType: ParticipantType.INDIVIDUAL, externalIds: lines.map((line) => line.playerExternalId) }),
+      this.options.mappings.findOfKindInLeague({ sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, participantType: ParticipantType.TEAM, externalIds: lines.flatMap((line) => (line.teamExternalId === null ? [] : [line.teamExternalId])) }),
     ]);
     const unmapped = new Map<string, UnmappedFeedParticipant>();
     const resolved: Array<ResolvedStatLine<ProviderPlayerGameStats>> = [];
     for (const line of lines) {
       const game = gameByProviderId.get(line.providerGameId);
       if (game === undefined) continue;
-      const player = players.get(line.playerExternalId);
-      if (player === undefined) {
+      const participantId = players.get(line.playerExternalId);
+      if (participantId === undefined) {
         unmapped.set(line.playerExternalId, { externalId: line.playerExternalId, name: line.playerName });
         continue;
       }
       const teamId = line.teamExternalId === null ? undefined : teams.get(line.teamExternalId);
-      resolved.push({ game, participantId: player.participantId, teamId, stats: line.stats, source: line });
+      resolved.push({ game, participantId, teamId, stats: line.stats, source: line });
     }
     const sportEventIds = [...new Set(input.games.map((game) => game.sportEventId))];
     const [sportEventId, ...others] = sportEventIds;
@@ -324,7 +328,7 @@ export class GamePlayerStatWriter {
       await this.options.stats.emptyStatValue({ sportEventRoundMatchGameId: gameId, statRowId: input.statRowId });
       await this.options.scores.scoreGames({ sportLeagueId: input.sportLeagueId, sportEventRoundMatchGameIds: [gameId], finalBoxScoreGameIds: [] });
     });
-    if (input.game.coveredBySettledPlayerPickContest) {
+    if ((await this.coveredBySettledContest([input.game])).length > 0) {
       await this.options.findings.raise([{ ...statsChangedAfterSettlementFinding(input.sportLeagueId, input.game), providerId: null }]);
     }
   }
@@ -414,8 +418,14 @@ export class GamePlayerStatWriter {
       }])),
       rowsWritten: rows.length,
       notInGame,
-      changedAfterSettlement: games.filter((game) => game.coveredBySettledPlayerPickContest && changedIds.has(game.sportEventRoundMatchGameId)),
+      changedAfterSettlement: await this.coveredBySettledContest(games.filter((game) => changedIds.has(game.sportEventRoundMatchGameId))),
     };
+  }
+
+  /** Those of the changed Games whose slot a settled contest picking players covers: re-scored by no contest, so a root admin is told. */
+  private async coveredBySettledContest(changed: readonly StatGame[]): Promise<StatGame[]> {
+    const settled = await this.options.playerPickContests.findSettledSlotIds(changed.map((game) => game.seasonSlotId));
+    return changed.filter((game) => settled.has(game.seasonSlotId));
   }
 }
 

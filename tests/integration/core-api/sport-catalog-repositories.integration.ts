@@ -17,7 +17,6 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
-import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { BackgroundJobType, GameSideStatus, type MatchFormat, type ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
 import {
   PrismaSportEventParticipantRepository,
@@ -844,21 +843,6 @@ describe('ProviderSettingsRepository.findNames', () => {
     await expect(providers.findNames([])).resolves.toEqual(new Map());
   });
 
-});
-
-describe('PrismaGamePlayerStatRepository.findLeagueParticipantIds', () => {
-  it('keeps the participants that are the league\'s own and leaves out another league\'s', async () => {
-    const sport = await golfSport();
-    const [league, other] = [
-      await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Box score A ${randomUUID()}`, championshipYear: 2026 }),
-      await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Box score B ${randomUUID()}`, championshipYear: 2026 }),
-    ];
-    const [own, foreign] = [await createLeagueParticipant(league.id, 'Own Player'), await createLeagueParticipant(other.id, 'Foreign Player')];
-    const stats = new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
-
-    await expect(stats.findLeagueParticipantIds({ sportLeagueId: league.id, participantIds: [own.id, foreign.id, own.id] })).resolves.toEqual(new Set([own.id]));
-    await expect(stats.findLeagueParticipantIds({ sportLeagueId: league.id, participantIds: [] })).resolves.toEqual(new Set());
-  });
 });
 
 describe('removing a test slot and an unused sport league', () => {

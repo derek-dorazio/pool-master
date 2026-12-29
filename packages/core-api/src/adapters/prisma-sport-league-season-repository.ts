@@ -14,7 +14,7 @@ import type {
   SeasonSlotWindowTarget,
   SeasonSlotStartTarget,
   SeasonSlotStartWrite,
-  SeasonSlotName,
+  SeasonSlotLockKind, SeasonSlotName,
   SeasonSlotInSeason,
   SyncSlotRow,
   TestSyncSlotRow,
@@ -469,6 +469,22 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return { outcome: 'CONFLICT' };
       throw error;
     }
+  }
+
+  async findSlotLockKinds(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotLockKind>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: [...new Set(seasonSlotIds)] } },
+      select: { id: true, locksAt: true, sportLeagueId: true, definition: { select: { slotKind: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.map(({ id, locksAt, sportLeagueId, definition }) => [id, { lockTime: locksAt, slotKind: definition.slotKind, sportLeagueId }] as const));
+  }
+
+  async findSlotLockTimes(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, Date | null>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...new Set(seasonSlotIds)] } }, select: { id: true, locksAt: true } });
+    return new Map(rows.map(({ id, locksAt }) => [id, locksAt] as const));
   }
 
   async findTestSlotFacts(seasonSlotId: string): Promise<TestSlotFacts | null> {

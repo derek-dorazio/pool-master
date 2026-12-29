@@ -119,7 +119,7 @@ import { writePlayerFieldRows } from '../modules/ingestion/persistence/player-fi
 // Ingestion module
 import { type ProviderRegistry, type IngestionCallbacks, type SportEventDetail, EventFeedSync, publishLiveScoreUpdate } from '../modules/ingestion/core';
 import { IngestionPersistence } from '../modules/ingestion/persistence/ingestion-persistence';
-import { createEventGamesReader, createEventLifecycleService, createGameResultsReader, createPlayerTierSetService, createSportEventServices } from '../modules/events/wiring';
+import { createEventGamesReader, createEventLifecycleService, createGameResultsReader, createPlayerTierSetService, createSlotTiebreakerReader, createSportEventServices } from '../modules/events/wiring';
 import { DomainEvents } from '../modules/domain-events';
 import { EventLifecycleScheduler } from '../modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from '../modules/selections/squares-auto-draw-scheduler';
@@ -399,7 +399,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const slotTiebreakers = new SlotTiebreakerService({
     years: ports.championshipYears,
     now: now,
-    slots: adapters.slotTiebreakers,
+    slots: createSlotTiebreakerReader(ports),
+    games: ports.slotTiebreakers,
     scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
     domainEvents,
@@ -470,7 +471,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // unit of work (#3118), and a rating run's SCORE_GAME_PLAYERS job calls it.
   const gamePlayerScores = new GamePlayerScoreService({ now: now,
     scores: adapters.gamePlayerScores,
-    stats: adapters.gamePlayerStats,
+    stats: ports.gamePlayerStats,
     scopeLocks: adapters.scopeLocks,
     eventResults,
   });
@@ -916,7 +917,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     sportLeagues: ports.sportLeagueSyncs,
     sportEvents: adapters.sportEvents,
     boxScoreSource: seasonSchedule,
-    stats: adapters.gamePlayerStats,
+    stats: ports.gamePlayerStats,
+    mappings: ports.participantProviderMappings,
+    playerPickContests: ports.playerPickContests,
     scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
     overrides: ports.adminOverrides,
@@ -1266,7 +1269,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       overrides: ports.adminOverrides,
       places: ports.adminOverridePlaces,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: owners.sportCatalog.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: ports.sportLeagueSyncs, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: owners.sportCatalog.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: ports.sportLeagueSyncs, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScoreStats: sportEventServices.boxScoreStatEntries, boxScores: ports.gamePlayerStats })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaPlayerTierSetRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
@@ -20,7 +20,7 @@ import { playerPickTemplate } from '../../support/player-pick-template';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements, statementShape } from '../statement-log';
-import { asJobUnit, asRootAdminRequest, cleanupTestData, createTestUser, endJobAnswer, getAppPrisma, getPrisma, integrationAdapters, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, integrationTiers, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
+import { integrationOwners, asJobUnit, asRootAdminRequest, cleanupTestData, createTestUser, endJobAnswer, getAppPrisma, getPrisma, integrationAdapters, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, integrationTiers, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
@@ -424,7 +424,7 @@ describe('The player tier set store (#2030)', () => {
       // What follows the set being built, written with it (#3921).
       jobs: [eventPagesClearJob(SYSTEM_START)],
     };
-    return { playoff, input, store: new PrismaPlayerTierSetRepository(getAppPrisma()) };
+    return { playoff, input, store: integrationOwners().events.playerTierSets };
   }
 
   it('asks nothing for no slots, and names a slot as built once its set is written, a player placed in no tier kept in the set untiered', async () => {
