@@ -37,8 +37,8 @@ import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-pro
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
 import {
-  toBracketLeaderboardReadResponse,
 } from '../../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
+import { toBoardReadResponse } from '../../../packages/core-api/src/mappers/contest-board.mapper';
 import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/email-test.mapper';
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
@@ -433,8 +433,8 @@ describe('the stored leaderboards answer with the board they hold', () => {
     const board = buildBracketLeaderboard();
     const soon = new Date(AT.getTime() + 30_000);
 
-    expect(toBracketLeaderboardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: soon } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: soon.toISOString() });
-    expect(toBracketLeaderboardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: null } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: null });
+    expect(toBoardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: soon } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: soon.toISOString() });
+    expect(toBoardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: null } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: null });
   });
 });
 

@@ -15,10 +15,9 @@ import type {
   ContestEntryListResponse,
   ContestEntryDetailResponse,
   ContestEntryResponse,
-  ContestLeaderboardResponse,
+  ContestLeaderboardEventDto,
   ContestStatusResponse,
   MyContestEntriesResponse,
-  SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
 import type { EventWeekName,
   ParticipantType,
@@ -30,30 +29,24 @@ import type { EventWeekName,
   ParticipantScoringDefinitionId,
   ContestType,
   LineupValue,
+  ScoringFamily,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
-  BoardLayout,
-  ScoringFamily,
   contestFormatForContestType,
   contestHasEntryRoom,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
-  markSharedPlaces,
   membersPick,
   picksPlayers,
-  ScoringDefinition,
 } from '@poolmaster/shared/domain';
 import {
-  participantScoreDetailFor,
   type ContestLeaderboardCountingRule,
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
-import { getScoringFamilyModule } from '../modules/scoring-families/registry';
 import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
 import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
-import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
 interface ContestRow {
   id: string;
@@ -157,7 +150,7 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
 export type ContestLeaderboardEventRow = Pick<ContestSportEventRow, 'id' | 'name' | 'weekName' | 'startDate' | 'status'> & { isRevealed: boolean };
 
 /** One of a contest's events as every leaderboard lists it. */
-export function toContestLeaderboardEvent({ id, name, weekName, startDate, status, isRevealed }: ContestLeaderboardEventRow): ContestLeaderboardResponse['events'][number] {
+export function toContestLeaderboardEvent({ id, name, weekName, startDate, status, isRevealed }: ContestLeaderboardEventRow): ContestLeaderboardEventDto {
   return { sportEventId: id, name, weekName, startDate: startDate.toISOString(), status, isRevealed };
 }
 
@@ -467,160 +460,7 @@ export function toMyContestEntriesResponse(mine: MyLeagueEntries): MyContestEntr
   return { contests: mine.contests.map((contest) => ({ contestId: contest.contestId, entries: contest.entries.map(({ entry, place }) => ({ entry: { id: entry.id, name: entry.name, slots: entry.slots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, status: slot.status })) }, place })), bestPlace: contest.bestPlace })) };
 }
 
-type LeaderboardEntryDto = ContestLeaderboardResponse['entries'][number];
-export type LeaderboardPickDto = LeaderboardEntryDto['picks'][number];
-
-/** How a scoring family's detail block appears on a leaderboard pick (#606). */
-type LeaderboardFamilyPickDetailMapper = (pick: ScoredContestEntryPickRow, definitionId: ParticipantScoringDefinitionId) => Pick<LeaderboardPickDto, 'golf' | 'race' | 'knockout' | 'composite'>;
-
-const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, LeaderboardFamilyPickDetailMapper>> = {
-  [ScoringFamily.STROKE_PLAY]: (pick) => ({
-    golf: {
-      scoreToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, pick.participant.score),
-      unplayedRoundNumbers: participantScoreDetailFor(ScoringFamily.STROKE_PLAY, pick.participant.detail)
-        .unplayedRoundNumbers,
-    },
-    race: null,
-    knockout: null,
-    composite: null,
-  }),
-  [ScoringFamily.FINISH_POSITION]: (pick, definitionId) => ({
-    golf: null,
-    race: { points: pick.participant.score, pointsText: scoreText(definitionId, pick.participant.score) },
-    knockout: null,
-    composite: null,
-  }),
-  [ScoringFamily.HEAD_TO_HEAD]: (pick, definitionId) => {
-    const { wins, upsetBonusPoints, isAlive, outInRoundNumber, games, nextGame } = participantScoreDetailFor(
-      ScoringFamily.HEAD_TO_HEAD,
-      pick.participant.detail,
-    );
-    return {
-      golf: null,
-      race: null,
-      knockout: {
-        points: pick.participant.score,
-        pointsText: scoreText(definitionId, pick.participant.score),
-        wins,
-        upsetBonusPoints,
-        isAlive,
-        outInRoundNumber,
-        games,
-        nextGame: nextGame === null ? null : {
-          roundNumber: nextGame.roundNumber,
-          opponentId: nextGame.opponentId,
-          startsAt: nextGame.scheduledDate?.toISOString() ?? null,
-          inProgress: nextGame.inProgress,
-        },
-      },
-      composite: null,
-    };
-  },
-};
-
-/**
- * A composite total's pick block (#2030): the player's points and the Games that scored them. A
- * composite is summed the same way whatever the sport's family, so it is chosen by the contest's
- * scoring definition, not by the family.
- */
-const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick, definitionId) => {
-  const { detail } = pick.participant;
-  if (!('scoringDefinition' in detail)) throw new Error(`Expected composite score detail, got ${detail.scoringFamily}`);
-  return { golf: null, race: null, knockout: null, composite: {
-    points: pick.participant.score,
-    pointsText: scoreText(definitionId, pick.participant.score),
-    gameCount: detail.gameCount,
-    stats: detail.stats,
-  } };
-};
-
 /** A score as the scoring definition shows it (#2122), null while unscored: the text a client shows as given. */
 export function scoreText(definitionId: ParticipantScoringDefinitionId, score: number | null): string | null {
   return score === null ? null : formatParticipantScore(definitionId, score);
-}
-
-/**
- * A leaderboard read (#3114) as the API answers it: the board it holds, which was mapped by
- * `toContestLeaderboardResponse` when it was computed.
- */
-export function toContestLeaderboardReadResponse(
-  read: { board: ContestLeaderboardResponse },
-): ContestLeaderboardResponse {
-  return read.board;
-}
-
-/**
- * The rounds a board has a column for (#3140), in round order: every round a field row has, and
- * each round a withdrawn golfer's pick counts as unplayed, which can fall on a round nobody has
- * played yet. Read off the field rather than assumed: an admin-authored tournament sets its own rounds.
- */
-function boardRoundNumbers(participants: readonly SportEventParticipantDto[], entries: ContestLeaderboardModel['entries']): number[] {
-  const roundNumbers = new Set(participants.flatMap((row) => row.rounds.map((round) => round.roundNumber)));
-  for (const pick of entries.flatMap((entry) => entry.picks)) {
-    const { detail } = pick.participant;
-    if ('scoringFamily' in detail && detail.scoringFamily === ScoringFamily.STROKE_PLAY) {
-      for (const roundNumber of detail.unplayedRoundNumbers) roundNumbers.add(roundNumber);
-    }
-  }
-  return [...roundNumbers].sort((left, right) => left - right);
-}
-
-/** One pick as a roster leaderboard shows it: its score by the contest's scoring definition, and how it came about by the event's family (or by player, for a composite total). */
-export function toLeaderboardPick(pick: ScoredContestEntryPickRow, scored: Pick<ContestLeaderboardModel, 'scoringDefinitionId' | 'scoringFamily'>): LeaderboardPickDto {
-  const pickDetail = scored.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL ? compositePickDetail : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[scored.scoringFamily];
-  return {
-    pickId: pick.pickId,
-    sportEventParticipantId: pick.sportEventParticipantId,
-    pickedAt: pick.pickedAt.toISOString(),
-    slot: null,
-    isDropped: pick.isDropped,
-    ...pickDetail(pick, scored.scoringDefinitionId),
-  };
-}
-
-export function toContestLeaderboardResponse(
-  leaderboard: ContestLeaderboardModel,
-): ContestLeaderboardResponse {
-  // A composite total scores the players a Clutch Card picks, not the event's own teams: its picks
-  // read their composite points, and its board ranks them as a field whatever the event's family.
-  const scoresPlayers = leaderboard.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL;
-  const participants = leaderboard.participants.map(mapSportEventParticipantToDto);
-  return {
-    contestId: leaderboard.contestId,
-    contestStatus: leaderboard.contestStatus,
-    events: leaderboard.events.map(toContestLeaderboardEvent),
-    sportEventId: leaderboard.sportEventId,
-    sport: leaderboard.sport,
-    participantType: leaderboard.participantType,
-    scoringFamily: leaderboard.scoringFamily,
-    boardLayout: scoresPlayers ? BoardLayout.FIELD : getScoringFamilyModule(leaderboard.scoringFamily).boardLayout,
-    scoringDefinitionId: leaderboard.scoringDefinitionId,
-    countingRule: leaderboard.countingRule,
-    upsetBonus: leaderboard.upsetBonus,
-    standsLevel: leaderboard.standsLevel,
-    unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, leaderboard.unplayedRoundToPar),
-    currentRound: leaderboard.currentRound,
-    roundNumbers: boardRoundNumbers(participants, leaderboard.entries),
-    participants,
-    entries: markSharedPlaces(leaderboard.entries).map((entry) => ({
-      entryId: entry.entryId,
-      entryName: entry.entryName,
-      squadId: entry.squadId,
-      squadName: entry.squadName,
-      position: entry.position,
-      tied: entry.tied,
-      displayPosition: entry.displayPosition,
-      // A level board's entries read the level score (#2632), though none has a score.
-      totalScoreText: leaderboard.standsLevel ? formatParticipantScore(leaderboard.scoringDefinitionId, 0) : scoreText(leaderboard.scoringDefinitionId, entry.score),
-      events: entry.events.map((event) => ({
-        sportEventId: event.sportEventId,
-        totalScoreText: scoreText(leaderboard.scoringDefinitionId, event.score),
-        position: event.position,
-        displayPosition: event.displayPosition,
-      })),
-      picks: entry.picks.map((pick) => toLeaderboardPick(pick, leaderboard)),
-      picksOutsideField: entry.picksOutsideField.map((pick) => ({ ...pick, pickedAt: pick.pickedAt.toISOString() })),
-    })),
-    asOf: leaderboard.asOf?.toISOString() ?? null,
-  };
 }

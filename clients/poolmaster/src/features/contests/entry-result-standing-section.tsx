@@ -1,11 +1,12 @@
-import { ContestEntryStatus, ContestFormat, ContestType, LeaderboardKind, PickOutcome } from '@poolmaster/contract';
-import { displayString, eventNameLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { ContestEntryStatus, ContestType, LeaderboardKind, PickOutcome } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ErrorState, LinkButton, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
 import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/errors';
-import { entrySlotStatus, eventOfSlot, type ContestCoveredSlot } from './contest-events';
+import { entrySlotStatus, type ContestCoveredSlot } from './contest-events';
 import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
+import { slotResultOf } from './entry-slot-result';
 import { EntryStandingBody } from './entry-standing-body';
 import { useContestEntryStandingQuery } from './use-contest-leaderboard';
 import { useContestLeagueCode } from './use-contest-league';
@@ -44,15 +45,6 @@ function typeStats({ standing, totalText }: ContestEntryStandingDetailDto): Stat
   }
 }
 
-/** The shown slot's own place and total, in a contest of several weeks or events; none for one, whose they are the contest's. */
-function slotStats(contest: ContestDto, slot: ContestCoveredSlot, { slotResult }: ContestEntryStandingDetailDto): StatStripItem[] {
-  if (slotResult === null || contest.sportEvents.length < 2) return [];
-  const event = eventOfSlot(contest, slot);
-  const label = contest.contestFormat === ContestFormat.ROSTER && event ? eventNameLabel(event) : slotLabel(slot);
-  const value = [slotResult.displayPosition, slotResult.totalText].filter((part) => part !== null).join(' · ');
-  return [{ label, value: value || NOTHING_YET, testId: 'entry-result-slot' }];
-}
-
 function EntryStanding({ contest, isMine, isMissedWeek, slot, standing }: {
   contest: ContestDto;
   isMine: boolean;
@@ -62,13 +54,14 @@ function EntryStanding({ contest, isMine, isMissedWeek, slot, standing }: {
   standing: ContestEntryStandingDetailDto;
 }) {
   const isBracket = standing.standing.kind === LeaderboardKind.BRACKET;
+  const slotResult = slotResultOf(contest, slot, standing);
   return (
     <>
       <StatStrip
         items={[
           { label: displayString('page.contests.lbPlace'), value: standing.position === null ? NOTHING_YET : formatPlace({ position: standing.position, tied: standing.tied }), testId: 'entry-result-place' },
           ...typeStats(standing),
-          ...slotStats(contest, slot, standing),
+          ...(slotResult === null ? [] : [{ label: slotResult.slot, value: slotResult.standing, testId: 'entry-result-slot' }]),
         ]}
         testId="entry-result-stats"
       />

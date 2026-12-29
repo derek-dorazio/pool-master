@@ -27,7 +27,6 @@ import type {
 } from '@poolmaster/shared/db';
 import { SquadStatus,
   ContestStatus,
-  PARTICIPANT_SCORING_DEFINITIONS,
   LeagueMembershipStatus,
   LeaguePlan,
   LeagueRole,
@@ -458,6 +457,13 @@ function buildGolfFieldView(input: {
     })),
     affiliatedWithSportLeague: true,
   };
+}
+
+/** The board `event-…` shows (the contest's default one with none named), and the lineups kept beside it for opening a row. */
+async function shownWithLineups(service: ContestService, sportEventId?: string) {
+  const { board } = await service.getLeaderboard('contest-1', 'user-1', sportEventId);
+  const { detail } = await service.keptBoardOf('contest-1', LeaderboardKind.ROSTER, sportEventId === undefined ? DEFAULT_BOARD : `slot-of-${sportEventId}`);
+  return { board, detail, lineupOf: (entryId: string) => expectDefined(detail.lineupsByEntry.get(entryId)) };
 }
 
 function buildGolfLeaderboardPick(id: string, entryId: string, sportEventParticipantId: string) {
@@ -1482,7 +1488,7 @@ describe('ContestService', () => {
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
 
       expect(board.standsLevel).toBe(true);
-      expect(board.entries.map((entry) => [entry.entryId, entry.position, entry.tied, entry.displayPosition, entry.totalScoreText]))
+      expect(board.entries.map((entry) => [entry.id, entry.position, entry.tied, entry.displayPosition, entry.totalText]))
         .toEqual([['entry-1', 1, true, 'T1', 'E'], ['entry-2', 1, true, 'T1', 'E']]);
     });
 
@@ -1512,21 +1518,21 @@ describe('ContestService', () => {
           }),
           eventField: fieldReads(jest.fn().mockResolvedValue([])),
         });
-        return (await service.getLeaderboard('contest-1', 'user-1')).board;
+        return shownWithLineups(service);
       };
-      const totals = (board: Awaited<ReturnType<typeof boardWith>>) => board.entries.map((entry) => [entry.entryId, entry.totalScoreText, entry.position, entry.displayPosition, entry.picks.length]);
+      const totals = ({ board, lineupOf }: Awaited<ReturnType<typeof boardWith>>) => board.entries.map((entry) => [entry.id, entry.totalText, entry.position, entry.displayPosition, lineupOf(entry.id).picks.length]);
 
       const without = await boardWith([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1')]);
       const released = await boardWith([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), eliminated]);
       const draft = await boardWith([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), eliminated], { ...STARTED_EVENT, status: SharedDomainEnums.SportEventStatus.DRAFT });
 
-      expect(released.entries.map((entry) => [entry.entryId, entry.picksOutsideField])).toEqual([
+      expect(released.board.entries.map((entry) => [entry.id, released.lineupOf(entry.id).picksOutsideField])).toEqual([
         ['entry-1', []],
-        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', pickedAt: pickedAt.toISOString(), isAlive: false }]],
+        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', isAlive: false }]],
       ]);
       expect(totals(released)).toEqual(totals(without));
       // While the event's field is not known whole, nobody reads out.
-      expect(draft.entries.flatMap((entry) => entry.picksOutsideField.map((pick) => pick.isAlive))).toEqual([true]);
+      expect(draft.board.entries.flatMap((entry) => draft.lineupOf(entry.id).picksOutsideField.map((pick) => pick.isAlive))).toEqual([true]);
     });
 
     it('narrows one kept board to the viewer\'s team for My entries and to matching entries for a search, each under its own tag (#3173, #3114)', async () => {
@@ -1556,7 +1562,7 @@ describe('ContestService', () => {
       const mine = await service.getLeaderboard('contest-1', 'user-1', undefined, { mine: true });
       const searched = await service.getLeaderboard('contest-1', 'user-1', undefined, { search: ' first ' });
 
-      expect([whole, mine, searched].map(({ board }) => board.entries.map((entry) => entry.entryId))).toEqual([['entry-1', 'entry-2'], ['entry-2'], ['entry-1']]);
+      expect([whole, mine, searched].map(({ board }) => board.entries.map((entry) => entry.id))).toEqual([['entry-1', 'entry-2'], ['entry-2'], ['entry-1']]);
       expect(new Set([whole.etag, mine.etag, searched.etag]).size).toBe(3);
     });
 
@@ -1669,15 +1675,14 @@ describe('ContestService', () => {
         eventField: fieldReads(leaderboardField),
       });
 
-      const { board: result } = await service.getLeaderboard('contest-1', 'user-1');
+      const { board: result, detail, lineupOf } = await shownWithLineups(service);
 
-      expect(result.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
       expect(result.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: null });
-      expect(result.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
+      expect(result.entries.map((entry) => [entry.id, scoreOfText(entry.totalText), entry.position])).toEqual([
         ['entry-2', -9, 1],
         ['entry-1', -7, 2],
       ]);
-      expect(result.entries[0].picks.map((pick) => ({
+      expect(lineupOf('entry-2').picks.map((pick) => ({
         pickId: pick.pickId,
         isDropped: pick.isDropped,
       }))).toEqual([
@@ -1685,13 +1690,8 @@ describe('ContestService', () => {
         { pickId: 'pick-5', isDropped: false },
         { pickId: 'pick-6', isDropped: true },
       ]);
-      // The field is the event's own rows, as their canonical DTO; the server no longer preformats
-      // rounds (#248). Rendered through the definition the leaderboard names, they read as the
-      // deleted displayValue did: strokes once complete, to par while in progress.
-      const rory = result.participants.find((participant) => participant.id === 'sep-1');
-      const formatRound = expectDefined(PARTICIPANT_SCORING_DEFINITIONS[result.scoringDefinitionId].formatRound);
-      expect(rory?.rounds.map(({ status, golf }) => formatRound({ status, ...expectDefined(golf) })))
-        .toEqual(['69', '-2']);
+      // The field's rounds are kept with the lineups, for a row's opening: strokes once complete, to par while in progress.
+      expect(detail.field.get('sep-1')?.rounds.map((round) => round.golf?.scoreText)).toEqual(['69', '-2']);
       // The board is computed from the field as read now, not a copy kept for 30 seconds (#1435).
       expect(leaderboardField).toHaveBeenCalledWith('event-1');
     });
@@ -1741,16 +1741,20 @@ describe('ContestService', () => {
         compositeTotals: { findCompositeTotals },
       });
 
-      const { board } = await service.getLeaderboard('contest-1', 'user-1');
+      await service.getLeaderboard('contest-1', 'user-1');
+      // One read of the slot's box score totals scores the whole board.
+      expect(findCompositeTotals).toHaveBeenCalledTimes(1);
+      const { board, lineupOf } = await shownWithLineups(service);
 
-      expect(board.scoringDefinitionId).toBe('COMPOSITE_TOTAL');
       expect(board.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: 2 });
-      expect(board.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([['entry-2', 49, 1], ['entry-1', 18, 2]]);
-      expect(board.entries[0].picks.map((pick) => [pick.pickId, pick.composite])).toEqual([['pick-3', { points: 31, pointsText: '31', gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3, points: 18 }] }], ['pick-4', { points: 18, pointsText: '18', gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6, points: 6 }] }]]);
-      expect(board.entries[1].picks.find((pick) => pick.pickId === 'pick-2')?.composite).toEqual({ points: null, pointsText: null, gameCount: 0, stats: [] });
+      expect(board.entries.map((entry) => [entry.id, scoreOfText(entry.totalText), entry.position])).toEqual([['entry-2', 49, 1], ['entry-1', 18, 2]]);
+      expect(lineupOf('entry-2').picks.map((pick) => [pick.pickId, pick.totalText, pick.detail])).toEqual([
+        ['pick-3', '31', { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 3, points: 18 }] }],
+        ['pick-4', '18', { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1, stats: [{ stat: 'RECEPTIONS', value: 6, points: 6 }] }],
+      ]);
+      expect(lineupOf('entry-1').picks.find((pick) => pick.pickId === 'pick-2')).toMatchObject({ totalText: null, detail: { gameCount: 0, stats: [] } });
       expect(leaderboardPlayers).toHaveBeenCalledWith('event-1', [contest.coveredSlots[0]?.seasonSlotId]);
       expect(leaderboardField).not.toHaveBeenCalled();
-      expect(findCompositeTotals).toHaveBeenCalledTimes(1);
     });
 
     it('renames a team-owned contest entry while the contest is still open', async () => {
@@ -2611,8 +2615,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
 
     // Picks count under the counting rule as configured (#2016): no N is frozen with the standings.
     expect(result.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: null });
-    expect(result.asOf).toEqual(settledAt.toISOString());
-    expect(result.entries.map((entry) => [entry.entryId, entry.position, scoreOfText(entry.totalScoreText)])).toEqual([
+    expect(result.entries.map((entry) => [entry.id, entry.position, scoreOfText(entry.totalText)])).toEqual([
       ['entry-2', 1, -9],
       ['entry-1', 2, -4],
     ]);
@@ -2653,6 +2656,18 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     };
     const pick = (id: string, entryId: string, sportEventParticipantId: string) => ({ ...buildGolfLeaderboardPick(id, entryId, sportEventParticipantId), sportEventId: 'event-3' });
 
+    /** A contest covering the events, each event's covered slot locking at its start (#3706). */
+    const coverageOfEvents = (events: SportEvent[], status: ContestStatus = ContestStatus.ACTIVE) => ({
+      sportEventIds: events.map(({ id }) => id),
+      coveredSlots: events.map((covered) => ({ ...coveredSlotOfEvent(covered.id, covered.startDate), status: covered.status === SportEventStatus.CANCELLED ? SeasonSlotStatus.CANCELLED : covered.status === SportEventStatus.COMPLETED ? SeasonSlotStatus.COMPLETED : SeasonSlotStatus.SCHEDULED })),
+      status,
+    });
+    /** The events each entry has a result in, by entry id, as the leaderboard is worked out: its total sums these. */
+    const resultsByEntry = async (service: ContestService, events: SportEvent[], shown?: string) => {
+      const { entries } = await service.leaderboardOf(buildContest({ id: 'contest-1', leagueId: 'league-1', ...coverageOfEvents(events) }), shown);
+      return Object.fromEntries(entries.map((row) => [row.entryId, row.events.map((result) => result.sportEventId)]));
+    };
+
     function multiEventService(options: {
       events: SportEvent[];
       entries: ReturnType<typeof entry>[];
@@ -2661,8 +2676,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       boards?: InMemoryLeaderboardStore<ComputedLeaderboard>;
     }) {
       return buildService({
-        // Each event's covered slot locks at its start (#3706).
-        contests: contestRepoFor({ sportEventIds: options.events.map(({ id }) => id), coveredSlots: options.events.map((event) => ({ ...coveredSlotOfEvent(event.id, event.startDate), status: event.status === SportEventStatus.CANCELLED ? SeasonSlotStatus.CANCELLED : event.status === SportEventStatus.COMPLETED ? SeasonSlotStatus.COMPLETED : SeasonSlotStatus.SCHEDULED })), status: options.status ?? ContestStatus.ACTIVE }),
+        contests: contestRepoFor(coverageOfEvents(options.events, options.status)),
         memberships: member(),
         configurations: configuration(),
         sportEvents: fakeSportEventRepo({
@@ -2701,14 +2715,12 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
 
       expect(board.sportEventId).toBe('event-3');
-      expect(board.asOf).toBe('2026-02-02T18:00:00.000Z');
-      const first = expectDefined(board.entries.find((row) => row.entryId === 'entry-1'));
-      expect(first).toMatchObject({ squadId: 'squad-1', squadName: 'Team 1', totalScoreText: '-11' });
-      expect(first.events.map((result) => result.sportEventId)).toEqual(['event-1', 'event-3']);
-      const skipped = expectDefined(board.entries.find((row) => row.entryId === 'entry-2'));
+      const first = expectDefined(board.entries.find((row) => row.id === 'entry-1'));
+      expect(first).toMatchObject({ squad: { id: 'squad-1', name: 'Team 1' }, totalText: '-11' });
+      const skipped = expectDefined(board.entries.find((row) => row.id === 'entry-2'));
       // A roster entry's one row enters it for every event (#2016): with no picks in the live event it scores nothing there.
-      expect(skipped.events.map((result) => result.sportEventId)).toEqual(['event-1', 'event-3']);
-      expect(scoreOfText(skipped.totalScoreText)).toBe(-3);
+      expect(await resultsByEntry(service, [SETTLED, CANCELLED, LIVE, NEXT, LATER])).toEqual({ 'entry-1': ['event-1', 'event-3'], 'entry-2': ['event-1', 'event-3'] });
+      expect(scoreOfText(skipped.totalText)).toBe(-3);
       // The board is kept only until the next event starts and reveals its picks (#3114).
       expect((await boards.find({ contestId: 'contest-1', kind: LeaderboardKind.ROSTER, shownSlot: DEFAULT_BOARD }))?.validUntil).toEqual(NEXT.startDate);
     });
@@ -2720,13 +2732,12 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
         slotStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
       });
 
-      const { board } = await service.getLeaderboard('contest-1', 'user-1', 'event-1');
+      const { board, lineupOf } = await shownWithLineups(service, 'event-1');
 
       expect(board.sportEventId).toBe('event-1');
       // Entry 3 played only the live event: it has no row on the settled one, so no picks or score there.
-      const late = expectDefined(board.entries.find((row) => row.entryId === 'entry-3'));
-      expect(late.picks).toEqual([]);
-      expect(late.events.map((result) => result.sportEventId)).toEqual(['event-3']);
+      expect(lineupOf('entry-3')).toMatchObject({ slotResult: null, picks: [] });
+      expect((await resultsByEntry(service, [SETTLED, CANCELLED, LIVE], 'event-1'))['entry-3']).toEqual(['event-3']);
     });
 
     it('lists an entry that played only a cancelled event with no results, and one that missed every event it has a standing for by that standing alone', async () => {
@@ -2739,8 +2750,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
 
       expect(board.sportEventId).toBe('event-2');
-      expect(expectDefined(board.entries.find((row) => row.entryId === 'entry-4')).events.map((result) => result.sportEventId)).toEqual(['event-1']);
-      expect(expectDefined(board.entries.find((row) => row.entryId === 'entry-5')).events).toEqual([]);
+      expect(await resultsByEntry(service, [SETTLED, CANCELLED])).toEqual({ 'entry-1': ['event-1'], 'entry-4': ['event-1'], 'entry-5': [] });
     });
 
     it('refuses an event the contest does not cover with CONTEST_EVENT_NOT_IN_CONTEST', async () => {
@@ -2772,7 +2782,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
 
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
 
-      expect(board.entries.map((row) => [row.entryId, scoreOfText(row.totalScoreText), row.position])).toEqual([['entry-1', null, null]]);
+      expect(board.entries.map((row) => [row.id, scoreOfText(row.totalText), row.position])).toEqual([['entry-1', null, null]]);
     });
   });
 
@@ -2805,7 +2815,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const { board } = await completed(SeasonSlotStatus.CANCELLED, []).getLeaderboard('contest-1', 'user-1');
 
       expect(board.entries).toHaveLength(1);
-      expect(board.entries[0]).toMatchObject({ totalScoreText: null, position: null });
+      expect(board.entries[0]).toMatchObject({ totalText: null, position: null });
     });
   });
 });

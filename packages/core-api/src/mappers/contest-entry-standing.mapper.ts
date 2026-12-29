@@ -3,7 +3,7 @@
  * slice and a settled slot's saved rows are both shaped here, by the same functions, so an entry
  * reads the same before and after its slot settles.
  */
-import type { LeaderboardKind, MatchStatus, PickOutcome, SportEventParticipantStatus, ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import { ScoringFamily, type LeaderboardKind, type MatchStatus, type PickOutcome, type SportEventParticipantStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, PickedFieldRow } from '@poolmaster/shared/db';
 import type {
   ContestEntryBracketGameDto,
@@ -15,7 +15,7 @@ import type {
 } from '@poolmaster/shared/dto';
 import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
-import type { LeaderboardPickDto } from './contests.mapper';
+import type { LineupPickScore } from '../modules/contests/board-detail';
 import type { PickEmBoardGameRow } from './pick-em-leaderboard.mapper';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 import { currentRoundNumberOf, raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
@@ -84,49 +84,63 @@ type Opponent = { name: string; shortName: string | null };
 /** The team a field row stands for, by the row's id; null for a side not decided yet. */
 export type OpponentOf = (sportEventParticipantId: string | null) => Opponent | null;
 
-/** One pick of a lineup: its score and how it came about (`LeaderboardPickDto`, the board's own), with its participant's name and result lines. */
+type PickDetail = Pick<ContestEntryStandingPickDto, 'golf' | 'race' | 'knockout' | 'composite'>;
+const NO_DETAIL: PickDetail = { golf: null, race: null, knockout: null, composite: null };
+
+/** How a pick's score came about, in the one block its scoring family (or a composite total) has (#606). */
+function pickDetailOf(detail: LineupPickScore['detail'], participant: PickedParticipant, opponentOf: OpponentOf): PickDetail {
+  if ('scoringDefinition' in detail) return { ...NO_DETAIL, composite: { gameCount: detail.gameCount, stats: detail.stats } };
+  switch (detail.scoringFamily) {
+    case ScoringFamily.STROKE_PLAY:
+      return { ...NO_DETAIL, golf: {
+        unplayedRoundNumbers: detail.unplayedRoundNumbers,
+        rounds: participant.rounds.flatMap(({ roundNumber, status, periodsCompleted, golf: round }) => (round === null ? [] : [{ roundNumber, status, periodsCompleted, scoreText: round.scoreText }])),
+        currentRoundNumber: participant.currentRoundNumber,
+      } };
+    case ScoringFamily.FINISH_POSITION:
+      return { ...NO_DETAIL, race: {
+        finishPosition: participant.race?.finishPosition ?? null,
+        resultStatus: participant.race?.resultStatus ?? null,
+        isOfficial: participant.race?.isOfficial ?? false,
+      } };
+    case ScoringFamily.HEAD_TO_HEAD: {
+      const { wins, upsetBonusPoints, isAlive, outInRoundNumber, games, nextGame } = detail;
+      return { ...NO_DETAIL, knockout: {
+        wins,
+        upsetBonusPoints,
+        isAlive,
+        outInRoundNumber,
+        games: games.map(({ roundNumber, opponentId, outcome }) => ({ roundNumber, opponent: opponentOf(opponentId), outcome })),
+        nextGame: nextGame === null ? null : {
+          roundNumber: nextGame.roundNumber,
+          opponent: opponentOf(nextGame.opponentId),
+          startsAt: nextGame.scheduledDate?.toISOString() ?? null,
+          inProgress: nextGame.inProgress,
+        },
+      } };
+    }
+  }
+}
+
+/** One pick of a lineup: its score (the board's own), with its participant's name and result lines. */
 export function toEntryStandingPick(
-  pick: LeaderboardPickDto,
+  { pickId, sportEventParticipantId, isDropped, totalText, detail }: LineupPickScore,
   participant: PickedParticipant,
   value: Pick<ContestEntryStandingPickDto, 'tierNumber' | 'price'>,
   opponentOf: OpponentOf,
 ): ContestEntryStandingPickDto {
-  const { golf, race, knockout, composite } = pick;
   return {
-    pickId: pick.pickId,
-    sportEventParticipantId: pick.sportEventParticipantId,
+    pickId,
+    sportEventParticipantId,
     participantId: participant.participantId,
     participantName: participant.name,
-    isDropped: pick.isDropped,
-    totalText: golf?.scoreToParText ?? race?.pointsText ?? knockout?.pointsText ?? composite?.pointsText ?? null,
+    isDropped,
+    totalText,
     ...value,
     eventDisplayPosition: participant.eventDisplayPosition,
     fieldStatus: participant.fieldStatus,
     standingStatus: participant.standingStatus,
-    golf: golf === null ? null : {
-      unplayedRoundNumbers: golf.unplayedRoundNumbers,
-      rounds: participant.rounds.flatMap(({ roundNumber, status, periodsCompleted, golf: round }) => (round === null ? [] : [{ roundNumber, status, periodsCompleted, scoreText: round.scoreText }])),
-      currentRoundNumber: participant.currentRoundNumber,
-    },
-    race: race === null ? null : {
-      finishPosition: participant.race?.finishPosition ?? null,
-      resultStatus: participant.race?.resultStatus ?? null,
-      isOfficial: participant.race?.isOfficial ?? false,
-    },
-    knockout: knockout === null ? null : {
-      wins: knockout.wins,
-      upsetBonusPoints: knockout.upsetBonusPoints,
-      isAlive: knockout.isAlive,
-      outInRoundNumber: knockout.outInRoundNumber,
-      games: knockout.games.map(({ roundNumber, opponentId, outcome }) => ({ roundNumber, opponent: opponentOf(opponentId), outcome })),
-      nextGame: knockout.nextGame === null ? null : {
-        roundNumber: knockout.nextGame.roundNumber,
-        opponent: opponentOf(knockout.nextGame.opponentId),
-        startsAt: knockout.nextGame.startsAt,
-        inProgress: knockout.nextGame.inProgress,
-      },
-    },
-    composite: composite === null ? null : { gameCount: composite.gameCount, stats: composite.stats },
+    ...pickDetailOf(detail, participant, opponentOf),
   };
 }
 

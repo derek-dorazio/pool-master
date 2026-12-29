@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { ContestEntryStandingDto, ContestEntryStandingSummaryDto } from '@/lib/api';
+import type { ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
@@ -16,8 +16,14 @@ export function settledNote(): string {
 }
 
 /** A board row: one entry, placed, and the squad it belongs to where the board names one. */
-export type BoardRow = Pick<ContestEntryStandingDto, 'displayPosition' | 'entryId' | 'entryName'>
-  & Partial<Pick<ContestEntryStandingDto, 'position' | 'squadId' | 'squadName'>>;
+export interface BoardRow {
+  entryId: string;
+  entryName: string;
+  displayPosition: string | null;
+  position?: number | null;
+  squadId?: string;
+  squadName?: string;
+}
 
 /** A summary row (#4097) as the shared columns and pieces read it. */
 export function toBoardRow({ displayPosition, id, name, position, squad, standing, totalText }: ContestEntryStandingSummaryDto) {

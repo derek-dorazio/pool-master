@@ -1,10 +1,10 @@
 import { withCoverage } from '@/features/contests/test/covered-slots';
 import { describe, expect, it } from 'vitest';
-import type { ContestDto, ContestLeaderboardResponse } from '@/lib/api';
-import { buildBracketTopStandings, buildTopStandings, describeLiveProgress, splitHomeContests } from './league-home';
+import type { ContestDto, ContestEntryStandingSummaryDto } from '@/lib/api';
+import { buildTopStandings, describeLiveProgress, splitHomeContests } from './league-home';
 import { bracketLeaderboardFixture } from '@/features/contests/test/bracket-fixtures';
 
-type LeaderboardEntry = ContestLeaderboardResponse['entries'][number];
+type LeaderboardEntry = ContestEntryStandingSummaryDto;
 
 function contestFixture(overrides: Partial<ContestDto> & { id: string }): ContestDto {
   return withCoverage({
@@ -35,43 +35,20 @@ function onEvent(id: string, startDate: string, overrides: Partial<ContestDto> =
 
 function entryFixture(index: number, overrides: Partial<LeaderboardEntry> = {}): LeaderboardEntry {
   return {
-    entryId: `entry-${index}`,
-    entryName: `Entry ${index}`,
-    squadId: `squad-${index}`,
-    squadName: `Squad ${index}`,
+    id: `entry-${index}`,
+    name: `Entry ${index}`,
+    squad: { id: `squad-${index}`, name: `Squad ${index}` },
     position: index,
     tied: false,
     displayPosition: String(index),
-    totalScoreText: index === 6 ? 'E' : index > 6 ? `+${index - 6}` : String(index - 6),
-    events: [],
-    picks: [],
-    picksOutsideField: [],
+    totalText: index === 6 ? 'E' : index > 6 ? `+${index - 6}` : String(index - 6),
+    standing: { kind: 'ROSTER' },
     ...overrides,
   };
 }
 
-function leaderboardFixture(entries: LeaderboardEntry[]): ContestLeaderboardResponse {
-  return {
-    contestId: 'contest-1',
-    contestStatus: 'ACTIVE',
-    events: [],
-    sportEventId: 'event-1',
-    sport: 'GOLF',
-    participantType: 'INDIVIDUAL',
-    scoringFamily: 'STROKE_PLAY',
-    boardLayout: 'FIELD',
-    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
-    countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
-    upsetBonus: false,
-    standsLevel: false,
-  unplayedRoundToParText: '+8',
-    currentRound: null,
-    roundNumbers: [],
-    participants: [],
-    entries,
-    asOf: null,
-  };
-}
+/** What Home reads of a lineup's or a bracket's board: its rows. */
+const leaderboardFixture = (rows: LeaderboardEntry[]) => ({ entries: rows });
 
 function entries(count: number): LeaderboardEntry[] {
   return Array.from({ length: count }, (_, offset) => entryFixture(offset + 1));
@@ -164,8 +141,8 @@ describe('buildTopStandings', () => {
 
   it('labels each row with its entry name, so two entries from one team stay distinct', () => {
     const sameTeam = [
-      entryFixture(1, { entryName: 'Birdie Bandits 1', squadId: 'squad-1', squadName: 'Birdie Bandits' }),
-      entryFixture(2, { entryName: 'Birdie Bandits 2', squadId: 'squad-1', squadName: 'Birdie Bandits' }),
+      entryFixture(1, { name: 'Birdie Bandits 1', squad: { id: 'squad-1', name: 'Birdie Bandits' } }),
+      entryFixture(2, { name: 'Birdie Bandits 2', squad: { id: 'squad-1', name: 'Birdie Bandits' } }),
     ];
 
     const result = buildTopStandings(leaderboardFixture(sameTeam), null);
@@ -205,9 +182,9 @@ describe('buildTopStandings', () => {
   it("returns every one of the viewer's entries below the top rows, so two entries both show", () => {
     const mine = [
       ...entries(5),
-      entryFixture(6, { squadId: 'squad-mine' }),
+      entryFixture(6, { squad: { id: 'squad-mine', name: 'Mine' } }),
       entryFixture(7),
-      entryFixture(8, { squadId: 'squad-mine' }),
+      entryFixture(8, { squad: { id: 'squad-mine', name: 'Mine' } }),
     ];
 
     const result = buildTopStandings(leaderboardFixture(mine), 'squad-mine');
@@ -231,10 +208,10 @@ describe('buildTopStandings', () => {
 
   it('shows every entry tied 1st at even par (E) before the first score as the API places them, as the contest board does', () => {
     const result = buildTopStandings(
-      { ...leaderboardFixture([
-        entryFixture(1, { totalScoreText: 'E', position: 1, tied: true, displayPosition: 'T1' }),
-        entryFixture(2, { totalScoreText: 'E', position: 1, tied: true, displayPosition: 'T1' }),
-      ]), standsLevel: true },
+      leaderboardFixture([
+        entryFixture(1, { totalText: 'E', position: 1, tied: true, displayPosition: 'T1' }),
+        entryFixture(2, { totalText: 'E', position: 1, tied: true, displayPosition: 'T1' }),
+      ]),
       null,
     );
 
@@ -243,7 +220,7 @@ describe('buildTopStandings', () => {
 
   it('shows a null total for an unscored entry once others have scored', () => {
     const result = buildTopStandings(
-      leaderboardFixture([entryFixture(1), entryFixture(2, { totalScoreText: null, displayPosition: null })]),
+      leaderboardFixture([entryFixture(1), entryFixture(2, { totalText: null, displayPosition: null })]),
       null,
     );
 
@@ -258,9 +235,9 @@ describe('buildTopStandings', () => {
   });
 });
 
-describe('buildBracketTopStandings', () => {
+describe('buildTopStandings over a bracket\'s board', () => {
   it('lists a bracket contest\'s entries by entry name in the server\'s order with their points, marking the viewer\'s team', () => {
-    const result = buildBracketTopStandings(bracketLeaderboardFixture(), 'squad-1');
+    const result = buildTopStandings(bracketLeaderboardFixture(), 'squad-1');
 
     expect(result.rows).toEqual([
       { entryId: 'entry-2', isMine: false, name: 'Chalk All The Way', position: '1', squadId: 'squad-2', total: '12' },

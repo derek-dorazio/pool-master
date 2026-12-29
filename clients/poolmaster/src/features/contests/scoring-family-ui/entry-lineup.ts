@@ -7,12 +7,11 @@
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { formatDollars, type LeaderboardKind, type Sport } from '@poolmaster/contract';
 import type { ContestEntryStandingDetailDto } from '@/lib/api';
-import type { LeaderboardPickRow } from '../contest-leaderboard';
 import { compositeColumns, compositePickDetail } from './composite-total';
 import { finishColumns, finishPickDetail, finishText, provisionalFootnote } from './finish-position';
 import { knockoutColumns, knockoutPickDetail, opponentLabel } from './head-to-head';
 import { strokeColumns, strokePickDetail, strokeThru, unplayedFootnote } from './stroke-play';
-import type { LeaderboardContext, LeaderboardDetailColumn, LeaderboardFootnote, LeaderboardPickDetail } from './types';
+import type { LeaderboardContext, LeaderboardDetailColumn, LeaderboardFootnote, LeaderboardPickDetail, LeaderboardPickRow } from './types';
 
 export type EntryLineup = Extract<ContestEntryStandingDetailDto['picks'], { kind: typeof LeaderboardKind.ROSTER }>;
 type LineupPick = EntryLineup['picks'][number];

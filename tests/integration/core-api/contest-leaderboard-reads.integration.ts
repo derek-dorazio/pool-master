@@ -9,6 +9,7 @@ import { createContestService, createContestSettlementService } from '../../../p
 import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import {
   asWriteRoute,
+  authHeaders,
   cleanupTestData,
   createTestUser,
   drainBackgroundJobs,
@@ -42,7 +43,8 @@ import { rowLocksOver } from '../../support/lock-code';
 import { settledEventPicks, type SettledPlace, type SettledSlotPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
 import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
-import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
+import { lineupLeaderboardSchema } from '../../support/registered-schema';
+import { openedLineup } from '../opened-lineup';
 import { scoreOfText } from '../../support/score-text';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
@@ -256,20 +258,19 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
 
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toHaveLength(1);
     expect(pickReadsOf(statements, majorIds(season))).toEqual([[season.majors[3]?.event.id]]);
-    // The settled majors answer from their frozen standings; the live one lists every entry unscored.
-    const first = leaderboard.entries.find((entry) => entry.entryId === season.entries[0]?.id);
-    expect(first?.events.map((event) => [event.sportEventId, event.position, scoreOfText(event.totalScoreText)])).toEqual([
-      [season.majors[0]?.event.id, 1, -3],
-      [season.majors[1]?.event.id, 1, -3],
-      [season.majors[2]?.event.id, 1, -3],
-      [season.majors[3]?.event.id, null, null],
-    ]);
-    expect(leaderboard.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
+    // Three settled majors, from their frozen standings; the live one has scored nobody.
+    expect(leaderboard.entries.map((entry) => [entry.name, scoreOfText(entry.totalText), entry.position])).toEqual([
       ['Entry 1', -9, 1],
       ['Entry 2', -6, 2],
       ['Entry 3', -3, 3],
     ]);
-    expect(first?.picks).toHaveLength(PICKS_PER_EVENT);
+    const headers = authHeaders(season.viewerId, `test-${season.viewerId}@integration.test`);
+    const openedOn = async (major: number) => {
+      const { slotResult, picks } = await openedLineup(season.contest.id, expectDefined(season.entries[0]).id, expectDefined(season.majors[major]).event.id, headers);
+      return [slotResult?.displayPosition, scoreOfText(slotResult?.totalText), picks.picks.length];
+    };
+    expect(await openedOn(2)).toEqual(['1', -3, PICKS_PER_EVENT]);
+    expect(await openedOn(3)).toEqual([null, null, PICKS_PER_EVENT]);
   });
 
   it('computes a golf board in a fixed set of statements, one of them the live major\'s called-off rounds (#3359)', async () => {
@@ -295,7 +296,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
 
     expect(pickReadsOf(statements, majorIds(season))).toEqual([[season.majors[1]?.event.id]]);
     expect(leaderboard.sportEventId).toBe(season.majors[1]?.event.id);
-    expect(leaderboard.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
+    expect(leaderboard.entries.map((entry) => [entry.name, scoreOfText(entry.totalText), entry.position])).toEqual([
       ['Entry 1', -12, 1],
       ['Entry 2', -8, 2],
       ['Entry 3', -4, 3],
@@ -319,7 +320,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const settled = await createEvent('Masters', 200, SportEventStatus.COMPLETED);
     // Golfers 1 to 4 finish the live major at -5, -3, -2 and level par; two count per entry.
     const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-    const { contest, viewerId, addEntry, freeze } = await golfContest([settled, live]);
+    const { contest, viewerId, viewerHeaders, addEntry, freeze } = await golfContest([settled, live]);
     const golfers = live.field.map((row) => row.id);
     const both = (liveGolfers: readonly (string | undefined)[]) => [
       { eventId: settled.event.id, fieldRowIds: [] },
@@ -333,16 +334,15 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const { board: leaderboard } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
 
     // Entry 3: -1 + (-5 - 2) = -8. Entries 1 and 2: -3 + (-2 + 0) and -2 + (-3 + 0), both -5.
-    expect(leaderboard.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText), entry.position, entry.displayPosition])).toEqual([
+    expect(leaderboard.entries.map((entry) => [entry.name, scoreOfText(entry.totalText), entry.position, entry.displayPosition])).toEqual([
       ['Entry 3', -8, 1, '1'],
       ['Entry 1', -5, 2, 'T2'],
       ['Entry 2', -5, 2, 'T2'],
     ]);
-    const eventsOf = (entryId: string) => expectDefined(leaderboard.entries.find((entry) => entry.entryId === entryId)).events
-      .map((event) => [event.sportEventId, event.position, scoreOfText(event.totalScoreText)]);
-    expect(eventsOf(one.id)).toEqual([[settled.event.id, 1, -3], [live.event.id, 3, -2]]);
-    expect(eventsOf(two.id)).toEqual([[settled.event.id, 2, -2], [live.event.id, 2, -3]]);
-    expect(eventsOf(three.id)).toEqual([[settled.event.id, 3, -1], [live.event.id, 1, -7]]);
+    const liveResultOf = async (entryId: string) => (await openedLineup(contest.id, entryId, live.event.id, viewerHeaders)).slotResult;
+    expect(await liveResultOf(one.id)).toEqual({ displayPosition: '3', totalText: '-2' });
+    expect(await liveResultOf(two.id)).toEqual({ displayPosition: '2', totalText: '-3' });
+    expect(await liveResultOf(three.id)).toEqual({ displayPosition: '1', totalText: '-7' });
   });
 
   it('adds no entry that skipped a cancelled major to its board, since a cancelled major scores nobody, missed or played', async () => {
@@ -357,7 +357,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     expect(leaderboard.sportEventId).toBe(cancelled.event.id);
     // Nobody scored, so the live board stands level: its one entry reads the level score (#2632).
     expect(leaderboard.standsLevel).toBe(true);
-    expect(leaderboard.entries.map((entry) => [entry.entryId, entry.totalScoreText])).toEqual([[played.id, 'E']]);
+    expect(leaderboard.entries.map((entry) => [entry.id, entry.totalText])).toEqual([[played.id, 'E']]);
   });
 
   it('counts a cancelled major for nothing and reads neither its field nor its picks, while its entries stay on the board', async () => {
@@ -378,10 +378,10 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
       .filter((statement) => /^SELECT (sport_event_participant|contest_entry_picks)/.test(statementTarget(statement) ?? ''))
       .filter((statement) => statementParams(statement).includes(cancelled.event.id))).toEqual([]);
     expect(leaderboard.sportEventId).toBe(live.event.id);
-    expect(leaderboard.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.events.map((event) => event.sportEventId)])).toEqual([
-      [both.id, -8, [live.event.id]],
+    expect(leaderboard.entries.map((entry) => [entry.id, scoreOfText(entry.totalText)])).toEqual([
+      [both.id, -8],
       // A roster entry's one row enters it for every major (#2016): with no picks in the live one it scores nothing.
-      [onlyCancelled.id, null, [live.event.id]],
+      [onlyCancelled.id, null],
     ]);
   });
 });
@@ -405,7 +405,7 @@ describe('A leaderboard read narrowed to My entries or a search (#3173)', () => 
     return { contest, viewerId, viewerHeaders };
   }
 
-  const placesOf = (entries: ReadonlyArray<{ entryName: string; position: number | null }>) => entries.map((entry) => [entry.entryName, entry.position]);
+  const placesOf = (entries: ReadonlyArray<{ name: string; position: number | null }>) => entries.map((entry) => [entry.name, entry.position]);
 
   it('answers only the viewer\'s team\'s entries for My entries, each at its place on the whole board', async () => {
     const { contest, viewerId } = await threeEntries();
@@ -467,16 +467,15 @@ describe('A leaderboard read narrowed to My entries or a search (#3173)', () => 
     const tooLong = await read(`search=${'a'.repeat(101)}`);
 
     expect(narrowed.statusCode).toBe(200);
-    expect(placesOf(okBody(narrowed, ContestLeaderboardResponseSchema).entries)).toEqual([['Birdie Kings', 2]]);
+    expect(placesOf(okBody(narrowed, lineupLeaderboardSchema).entries)).toEqual([['Birdie Kings', 2]]);
     expect(tooLong.statusCode).toBe(400);
   });
 });
 
 describe('A kept board shows the names its teams and participants hold now (#3910)', () => {
   const board = (contestId: string, headers: Record<string, string>, query = '') =>
-    getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard${query}`, headers }).then((read) => okBody(read, ContestLeaderboardResponseSchema));
-  const squadNames = (read: { entries: readonly { entryName: string; squadName: string }[] }) => read.entries.map((entry) => [entry.entryName, entry.squadName]);
-  const participantNames = (read: { participants: readonly { participant: { id: string; name: string } }[] }) => read.participants.map((row) => row.participant.name);
+    getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard${query}`, headers }).then((read) => okBody(read, lineupLeaderboardSchema));
+  const squadNames = (read: { entries: readonly { name: string; squad: { name: string } }[] }) => read.entries.map((entry) => [entry.name, entry.squad.name]);
 
   /** A member of the contest's league who owns the team of `entry`. */
   async function teamOwner(leagueId: string, squadId: string) {
@@ -513,24 +512,24 @@ describe('A kept board shows the names its teams and participants hold now (#391
     expect(squadNames(before)).not.toEqual([['Entry 1', newName]]);
     expect(squadNames(after)).toEqual([['Entry 1', newName]]);
     expect(squadNames(await board(contest.id, viewerHeaders, `?search=${encodeURIComponent(newName)}`))).toEqual([['Entry 1', newName]]);
-    expect(await board(contest.id, viewerHeaders, `?search=${encodeURIComponent(expectDefined(before.entries[0]).squadName)}`).then(squadNames)).toEqual([]);
+    expect(await board(contest.id, viewerHeaders, `?search=${encodeURIComponent(expectDefined(before.entries[0]).squad.name)}`).then(squadNames)).toEqual([]);
   });
 
-  it('shows a participant\'s corrected name in the board\'s field on the next board once the correction\'s follow-up job has run', async () => {
-    const { live, contest, viewerHeaders } = await liveBoard();
+  it('shows a participant\'s corrected name in an opened row\'s picks once the correction\'s follow-up job has run', async () => {
+    const { live, contest, viewerHeaders, entry } = await liveBoard();
     await board(contest.id, viewerHeaders);
     const participantId = expectDefined(live.field[0]).participant.id;
 
     const corrected = await renameParticipant(participantId, 'Corrected Golfer');
     // The correction's follow-up gives every event showing the golfer a new schedule version.
     await drainBackgroundJobs();
-    const after = await board(contest.id, viewerHeaders);
+    const { picks } = await openedLineup(contest.id, entry.id, live.event.id, viewerHeaders);
 
     expect(corrected.statusCode).toBe(200);
-    expect(after.participants.find((row) => row.participant.id === participantId)?.participant.name).toBe('Corrected Golfer');
+    expect(picks.picks.find((pick) => pick.participantId === participantId)?.participantName).toBe('Corrected Golfer');
   });
 
-  it('shows a finished contest\'s renamed team and corrected participant on the next board, though nothing it was scored from moved', async () => {
+  it('shows a finished contest\'s renamed team on the next board, and its corrected participant in a row opened next, though nothing it was scored from moved', async () => {
     const season = await fourMajors(ContestStatus.COMPLETED, true);
     const viewer = await createTestUser({ displayName: `Finished Viewer ${randomUUID().slice(0, 6)}` });
     const squadId = expectDefined(season.entries[0]).squadId;
@@ -544,13 +543,12 @@ describe('A kept board shows the names its teams and participants hold now (#391
     const afterRename = await board(season.contest.id, viewer.headers);
     const corrected = await renameParticipant(participantId, 'Corrected Champion');
     await drainBackgroundJobs();
-    const afterCorrection = await board(season.contest.id, viewer.headers);
+    const { picks } = await openedLineup(season.contest.id, expectDefined(season.entries[0]).id, shown.event.id, viewer.headers);
 
     expect([renamed.statusCode, corrected.statusCode]).toEqual([200, 200]);
     expect(before.sportEventId).toBe(shown.event.id);
     expect(squadNames(afterRename)[0]).toEqual(['Entry 1', 'Champions Renamed']);
-    expect(participantNames(afterRename)).not.toContain('Corrected Champion');
-    expect(participantNames(afterCorrection)).toContain('Corrected Champion');
+    expect(picks.picks.map((pick) => pick.participantName)).toContain('Corrected Champion');
   });
 });
 
@@ -559,7 +557,7 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
     const cancelled = await createEvent('Masters', 200, SportEventStatus.CANCELLED);
     // Golfers 1 to 4 finish the live major at -5, -3, -2 and level par; two count per entry.
     const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
-    const { contest, viewerId, addEntry } = await golfContest([cancelled, live]);
+    const { contest, viewerId, viewerHeaders, addEntry } = await golfContest([cancelled, live]);
     const golfer = (event: typeof live, index: number) => expectDefined(event.field[index]).id;
     const cancelledPicks = { eventId: cancelled.event.id, fieldRowIds: [golfer(cancelled, 0), golfer(cancelled, 1)] };
     // -5 + 0 and -3 - 2 are level at -5, so the two share first.
@@ -567,11 +565,12 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
     const second = await addEntry('Second Pair', [cancelledPicks, { eventId: live.event.id, fieldRowIds: [golfer(live, 1), golfer(live, 2)] }]);
 
     const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId, live.event.id);
-    const liveTotals = board.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.displayPosition]);
-    const liveEvent = board.entries.map((entry) => {
-      const result = expectDefined(entry.events.find((event) => event.sportEventId === live.event.id));
-      return [entry.entryId, scoreOfText(result.totalScoreText), result.position];
-    });
+    const liveTotals = board.entries.map((entry) => [entry.id, scoreOfText(entry.totalText), entry.displayPosition]);
+    const liveEvent = [];
+    for (const { id } of board.entries) {
+      const { slotResult } = await openedLineup(contest.id, id, live.event.id, viewerHeaders);
+      liveEvent.push([id, scoreOfText(slotResult?.totalText), slotResult?.displayPosition]);
+    }
     expect(liveTotals.map(([entryId, , place]) => [entryId, place])).toEqual([[first.id, 'T1'], [second.id, 'T1']]);
 
     const prisma = getPrisma();
@@ -587,7 +586,7 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
     const frozenEvent = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id }, ...byPlace });
     const sameOrder = <Row extends readonly unknown[]>(rows: Row[]) => [...rows].sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(sameOrder(frozenTotals.map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]))).toEqual(sameOrder(liveTotals));
-    expect(sameOrder(frozenEvent.map((row) => [row.contestEntryId, row.totalScore, row.position]))).toEqual(sameOrder(liveEvent));
+    expect(sameOrder(frozenEvent.map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]))).toEqual(sameOrder(liveEvent));
     // The cancelled major counts for nothing: the contest's one set of frozen standings is the live one's.
     expect(await prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id } })).toBe(2);
     expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
@@ -611,7 +610,10 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
     return { live, contest, viewerId, viewerHeaders, golfers, entry, addEntry };
   }
 
-  const totals = (read: { board: { entries: readonly { entryName: string; totalScoreText: string | null }[] } }) => read.board.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText)]);
+  const totals = (read: { board: { entries: readonly { name: string; totalText: string | null }[] } }) => read.board.entries.map((entry) => [entry.name, scoreOfText(entry.totalText)]);
+
+  /** What the cache keeps of a read: the board and its tag. Its check-again times are the request's own (#4095). */
+  const keptOf = ({ board, etag }: Awaited<ReturnType<ContestService['getLeaderboard']>>) => ({ board, etag });
 
   /** Reads the board on `service` until `done` holds of it: a late board's new one is computed behind the read that found it late. */
   async function readUntil(service: ReturnType<typeof serviceOn>, contestId: string, viewerId: string, done: (read: Awaited<ReturnType<ContestService['getLeaderboard']>>) => boolean) {
@@ -630,7 +632,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
 
     const { result, statements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId));
 
-    expect(result).toEqual(first);
+    expect(keptOf(result)).toEqual(keptOf(first));
     expect(totals(result)).toEqual([['Entry 1', -8]]);
     for (const table of ['contest_entry_picks', 'sport_event_participants', 'contest_configurations', 'sport_event_rounds']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
@@ -648,7 +650,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
       await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId),
     ]);
 
-    expect(second).toEqual(first);
+    expect(keptOf(second)).toEqual(keptOf(first));
     expect(pickReadsOf(statements)).toHaveLength(2);
     expect(statements.filter((statement) => !statement.sql.startsWith('SELECT')).map((statement) => statement.sql.split(' ')[0])).toEqual([]);
   });
@@ -663,7 +665,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
     const landed = await readUntil(service, contest.id, viewerId, (read) => read.etag !== before.etag);
 
     // Only the event's results moved: the prior board answers, under its own tag, while the new one computes.
-    expect(late).toEqual(before);
+    expect(keptOf(late)).toEqual(keptOf(before));
     // -9 and -3 now count.
     expect(totals(landed)).toEqual([['Entry 1', -12]]);
   });
@@ -722,17 +724,17 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
 
       expect(after.statusCode).toBe(200);
       expect(after.headers.etag).not.toBe(etag);
-      expect((after.json<{ entries: { totalScoreText: string | null }[] }>()).entries.map((entry) => scoreOfText(entry.totalScoreText))).toEqual([-12]);
+      expect((after.json<{ entries: { totalText: string | null }[] }>()).entries.map((entry) => scoreOfText(entry.totalText))).toEqual([-12]);
     });
 
-    it('sends the board again with a new tag and the newly revealed picks once the next event locks, never a 304 for the old board', async () => {
+    it('sends the board again with a new tag, and the newly revealed picks in an opened row, once the next event locks, never a 304 for the old board', async () => {
       const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
       // The next event starts six minutes from now and locks five minutes before (#3706), so the
       // stored board is good only until a minute from now.
       const next = await createEvent('Next', -6 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
       const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
       const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
-      await addEntry('Entry 1', [
+      const entry = await addEntry('Entry 1', [
         { eventId: live.event.id, fieldRowIds: [pickOf(live, 0), pickOf(live, 1)] },
         { eventId: next.event.id, fieldRowIds: [pickOf(next, 0), pickOf(next, 1)] },
       ]);
@@ -748,9 +750,10 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
         expect(before.json<{ sportEventId: string }>().sportEventId).toBe(live.event.id);
         expect(after.statusCode).toBe(200);
         expect(after.headers.etag).not.toBe(etag);
-        const shown = after.json<{ sportEventId: string; entries: { picks: { sportEventParticipantId: string }[] }[] }>();
+        const shown = after.json<{ sportEventId: string }>();
         expect(shown.sportEventId).toBe(next.event.id);
-        expect(shown.entries.flatMap((entry) => entry.picks.map((pick) => pick.sportEventParticipantId)).sort()).toEqual([pickOf(next, 0), pickOf(next, 1)].sort());
+        const { picks } = await openedLineup(contest.id, entry.id, next.event.id, viewerHeaders);
+        expect(picks.picks.map((pick) => pick.sportEventParticipantId).sort()).toEqual([pickOf(next, 0), pickOf(next, 1)].sort());
         // The events a page switches between move with the picks (#4095).
         expect([before, after].map(eventsShown)).toEqual([
           [[live.event.id, SportEventStatus.IN_PROGRESS, true], [next.event.id, SportEventStatus.SCHEDULED, false]],
@@ -783,7 +786,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
 
     /** Each event the board lists: its id, status and whether its picks are revealed. */
     function eventsShown(read: Awaited<ReturnType<typeof poll>>) {
-      return ContestLeaderboardResponseSchema.parse(read.json()).events.map((event) => [event.sportEventId, event.status, event.isRevealed]);
+      return lineupLeaderboardSchema.parse(read.json()).events.map((event) => [event.sportEventId, event.status, event.isRevealed]);
     }
 
     /** A live major and the next, starting `startsInMinutes` from now, with one entry picking in both. */
@@ -919,7 +922,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
 });
 
 describe('A live contest\'s board reveals an event\'s picks at its lock, not its start (#3074)', () => {
-  it('answers the board, with every entry\'s picks, once the covered slot\'s lock has passed while its first start is still ahead', async () => {
+  it('answers the board, and every entry\'s picks in its opened row, once the covered slot\'s lock has passed while its first start is still ahead', async () => {
     // A golfer tees off in two minutes; the league's profile locks five minutes before a timed
     // start, so the lock passed three minutes ago and the contest is live.
     const upcoming = await createEvent('Open', -2 / (24 * 60), SportEventStatus.SCHEDULED);
@@ -933,9 +936,11 @@ describe('A live contest\'s board reveals an event\'s picks at its lock, not its
     const read = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: viewerHeaders });
 
     expect([read.statusCode, read.statusCode === 200 ? null : read.json<{ error: { code: string } }>().error.code]).toEqual([200, null]);
-    const board = okBody(read, ContestLeaderboardResponseSchema);
+    const board = okBody(read, lineupLeaderboardSchema);
     expect(board.sportEventId).toBe(upcoming.event.id);
-    expect(new Map(board.entries.map((entry) => [entry.entryName, entry.picks.length]))).toEqual(new Map([['Bogey Club', 2], ['Eagle Eye', 2]]));
+    const pickCounts = new Map<string, number>();
+    for (const entry of board.entries) pickCounts.set(entry.name, (await openedLineup(contest.id, entry.id, upcoming.event.id, viewerHeaders)).picks.picks.length);
+    expect(pickCounts).toEqual(new Map([['Bogey Club', 2], ['Eagle Eye', 2]]));
   });
 });
 

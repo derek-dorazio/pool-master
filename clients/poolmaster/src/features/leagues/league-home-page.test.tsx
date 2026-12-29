@@ -131,34 +131,28 @@ const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+
 
 function standing(position: number, squadId: string, entryName: string, totalScore: number) {
   return {
-    entryId: `entry-${squadId}`,
-    entryName,
-    squadId,
-    squadName: `${entryName}'s team`,
+    id: `entry-${squadId}`,
+    name: entryName,
+    squad: { id: squadId, name: `${entryName}'s team` },
     position,
+    tied: false,
     displayPosition: String(position),
-    totalScoreText: toParText(totalScore),
-    events: [{ sportEventId: 'event-1', totalScoreText: toParText(totalScore), position, displayPosition: String(position) }],
-    picks: [],
+    totalText: toParText(totalScore),
+    standing: { kind: 'ROSTER' },
   };
 }
 
 function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>[]) {
   return {
     contestId,
+    contestStatus: 'ACTIVE',
     sportEventId: `event-${contestId}`,
-    sport: 'GOLF',
-    ...sportPlay(Sport.GOLF),
-    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
-    countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
-    upsetBonus: false,
+    events: [],
     standsLevel: false,
-    unplayedRoundToPar: 8,
-    unplayedRoundToParText: '+8',
+    countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     currentRound: null,
-    roundNumbers: [],
-    participants: [],
-    asOf: null,
+    answeredAt: '2026-04-11T18:00:00.000Z',
+    checkAgainAt: null,
     entries,
   };
 }

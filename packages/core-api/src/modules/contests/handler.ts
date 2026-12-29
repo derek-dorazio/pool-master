@@ -23,11 +23,10 @@ import {
   toContestEntryResponse,
   toContestResponse,
   toContestStatusResponse,
-  toContestLeaderboardReadResponse,
   toMyContestEntriesResponse,
 } from '../../mappers/contests.mapper';
 import { sendLeaderboard } from './leaderboard-etag';
-import { toBracketLeaderboardReadResponse } from '../../mappers/bracket-leaderboard.mapper';
+import { toBoardReadResponse } from '../../mappers/contest-board.mapper';
 import { toPickEmLeaderboardReadResponse } from '../../mappers/pick-em-leaderboard.mapper';
 import { toSurvivorLeaderboardReadResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
@@ -303,9 +302,8 @@ export function createContestHandlers(contestService: ContestService, entryRemin
       userId,
       etag: leaderboard.etag,
       entryCount: leaderboard.board.entries.length,
-      participantCount: leaderboard.board.participants.length,
     }, 'contest leaderboard route completed');
-    return sendLeaderboard(request, reply, leaderboard, toContestLeaderboardReadResponse);
+    return sendLeaderboard(request, reply, leaderboard, toBoardReadResponse);
   }
 
   async function getBracketLeaderboard(
@@ -331,7 +329,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
       throw err;
     }
     logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'bracket leaderboard route completed');
-    return sendLeaderboard(request, reply, leaderboard, toBracketLeaderboardReadResponse);
+    return sendLeaderboard(request, reply, leaderboard, toBoardReadResponse);
   }
 
   async function getPickEmLeaderboard(
