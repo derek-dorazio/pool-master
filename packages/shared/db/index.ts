@@ -323,6 +323,8 @@ export type {
   SeasonSlotInSeason,
   SyncSlotRow,
   TestSyncSlotRow,
+  TimedStartSlotRow,
+  WeekPollSlotRow,
   TestSlotFacts,
   CoverableSeasonSlotRow,
   SeasonSlotTeam,

@@ -124,7 +124,7 @@ export interface EventPorts {
   readonly seasonSlotSeats: SeasonSlotSeatsReads;
   /** The Season's slots the events sync places games in. */
   readonly syncSlots: SyncSlotsReads;
-  sportLeagueSyncs: SportLeagueSyncReads;
+  readonly sportLeagueSyncs: SportLeagueSyncReads;
   /** The event on a Season slot. */
   readonly slotPlays: Pick<SlotPlayReader, 'findEventIdOnSlot'>;
   readonly slotPlayWriter: SlotPlayWriter;

@@ -1320,6 +1320,22 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SyncSlotsReader.findTimedStartSlots and findWeekPollSlots', () => {
+      it('answers the Season\'s scheduled slots with a start for a timed start, not a test slot nor one under way, and no slot for a poll where none is a week (#2165, #2781)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        await w.event(league, { startsAt: at(7), slotStatus: SeasonSlotStatus.IN_PROGRESS });
+        await w.slot(league, at(14));
+        await w.slot(league, at(21), { testSlot: true });
+        const ours = await w.providerMapping(league, { namesOurKeys: true });
+
+        const timed = await w.syncSlots.findTimedStartSlots(league.seasonId, ours);
+
+        expect(timed.map(({ startsAt, status, linkedCode, providerPlace }) => ({ startsAt, status, linkedCode, providerPlace }))).toEqual([{ startsAt: at(14), status: SeasonSlotStatus.SCHEDULED, linkedCode: null, providerPlace: null }]);
+        expect(await w.syncSlots.findWeekPollSlots(league.seasonId, ours)).toEqual([]);
+      });
+    });
+
     describe('SportEventRepository.findSlots', () => {
       it('answers an event\'s slots in play order, the earlier start first whatever order the event was made with, asked alone or with others (#2971)', async () => {
         const w = world();

@@ -16,7 +16,12 @@ const placed = (over: Partial<SlotPlacement>): SlotPlacement => ({ place: null, 
 
 function build(rows: SyncSlotRow[], placements: Record<string, SlotPlacement> = {}) {
   const deps = {
-    seasons: { findSyncSlotRows: jest.fn(async () => rows), findTestSyncSlotRows: jest.fn(async () => rows.map((each) => testRow(each.seasonSlotId))) },
+    seasons: {
+      findSyncSlotRows: jest.fn(async () => rows),
+      findTestSyncSlotRows: jest.fn(async () => rows.map((each) => testRow(each.seasonSlotId))),
+      findTimedStartSlotRows: jest.fn(async () => rows.map(({ slotDefinitionId, status, startsAt, startsAtPrecision, linkedCode }) => ({ slotDefinitionId, status, startsAt, startsAtPrecision, linkedCode }))),
+      findWeekPollSlotRows: jest.fn(async () => rows.flatMap(({ seasonSlotId, slotDefinitionId, slotKind, status, startsAt }) => [{ seasonSlotId, slotDefinitionId, slotKind, status, startsAt, testSlot: false }, { seasonSlotId: `test-${seasonSlotId}`, slotDefinitionId, slotKind, status, startsAt, testSlot: true }])),
+    },
     slotPlays: { findSlotsDatedByGames: jest.fn(async (_ids: readonly string[]) => new Map([['first', { sportEventId: 'event-1', datedByGames: true }]])) },
     definitionMappings: { findSlotPlacements: jest.fn(async () => new Map(Object.entries(placements).map(([id, placement]) => [`definition-${id}`, placement] as const))) },
     participantMappings: { findEveryTeamFeedId: jest.fn(async (_teamIds: readonly string[], _mappingId: string) => [{ participantId: 'team-a', externalId: '9' }, { participantId: 'team-a', externalId: '3' }, { participantId: 'team-b', externalId: '5' }]) },
@@ -81,5 +86,38 @@ describe('SyncSlotsReader.findTestSyncSlots', () => {
     }]);
     expect(deps.seasons.findTestSyncSlotRows).toHaveBeenCalledWith('season-2026', 'mapping-1');
     expect(deps.definitionMappings.findSlotPlacements).not.toHaveBeenCalled();
+  });
+});
+
+describe('SyncSlotsReader.findTimedStartSlots', () => {
+  it('gives each slot the place the provider names it by and the code it was linked to by, null for a slot it does not name, asking nothing of its event, its setups or its teams (#2781)', async () => {
+    const at = { status: SeasonSlotStatus.SCHEDULED, startsAt: null, startsAtPrecision: null };
+    const { deps, reader } = build([{ ...row('named'), linkedCode: 'R7' }, row('window')], { named: placed({ place: vendorPlace('40') }), window: placed({ byWindow: true }) });
+
+    await expect(reader.findTimedStartSlots('season-2026', 'mapping-1')).resolves.toEqual([
+      { ...at, linkedCode: 'R7', providerPlace: vendorPlace('40') },
+      { ...at, linkedCode: null, providerPlace: null },
+    ]);
+    expect(deps.seasons.findTimedStartSlotRows).toHaveBeenCalledWith('season-2026', 'mapping-1');
+    for (const read of [deps.slotPlays.findSlotsDatedByGames, deps.templates.findListedSlotDefinitionIds, deps.participantMappings.findEveryTeamFeedId]) expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('SyncSlotsReader.findWeekPollSlots', () => {
+  it('gives each week slot the event on it and the place the provider names it by, a test slot its own id as its place, asking nothing of its setups or its teams (#2165, #3290)', async () => {
+    const week = { slotKind: SlotKind.WEEK, status: SeasonSlotStatus.SCHEDULED, startsAt: null };
+    const free = { sportEventId: null, datedByGames: false };
+    const place = seasonPlace(ProviderSeasonType.WHOLE_SEASON, 1);
+    const { deps, reader } = build([row('first'), row('unnamed')], { first: placed({ place }) });
+
+    await expect(reader.findWeekPollSlots('season-2026', 'mapping-1')).resolves.toEqual([
+      { seasonSlotId: 'first', ...week, providerPlace: place, sportEventId: 'event-1', datedByGames: true },
+      { seasonSlotId: 'test-first', ...week, ...free, providerPlace: vendorPlace('test-first') },
+      { seasonSlotId: 'unnamed', ...week, ...free, providerPlace: null },
+      { seasonSlotId: 'test-unnamed', ...week, ...free, providerPlace: vendorPlace('test-unnamed') },
+    ]);
+    expect(deps.seasons.findWeekPollSlotRows).toHaveBeenCalledWith('season-2026', 'mapping-1');
+    expect(deps.slotPlays.findSlotsDatedByGames.mock.calls).toEqual([[['first', 'test-first', 'unnamed', 'test-unnamed']]]);
+    for (const read of [deps.templates.findListedSlotDefinitionIds, deps.participantMappings.findEveryTeamFeedId]) expect(read).not.toHaveBeenCalled();
   });
 });
