@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueWithProvider, MappedProviderLeague, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit, ProviderSyncStart } from '../domain';
+import type { SportLeagueSyncProvider, ProviderCode, ProviderLeagueSettings, ProviderLeagueWithProvider, MappedProviderLeague, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit, ProviderSyncStart } from '../domain';
 
 /** A provider league whole, load expectations included, with its provider's row. */
 export interface ProviderLeagueSettingsWithProvider {
@@ -46,6 +46,13 @@ export type ProviderLeaguePace = Pick<ProviderLeagueSettings, 'isEnabled' | 'web
 export interface PacedProviderLeague {
   mapped: MappedProviderLeague;
   pace: ProviderLeaguePace;
+}
+
+/** A provider league as a league's Syncs card reads it (`ProviderSettingsRepository.findSyncsCardLeagues`). */
+export interface SyncsCardProviderLeague extends MappedProviderLeague {
+  syncProvider: SportLeagueSyncProvider;
+  /** Whether its live scores follow its provider's webhook is asked of this and its secret set here. */
+  syncProviderSwitch: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>;
 }
 
 /** A provider league's provider, and whether it names things by our own keys (`Provider.namesOurKeys`). */
@@ -151,6 +158,13 @@ export interface ProviderSettingsRepository {
    * (`findPacedLeagues`); the provider alone (`findProvidersOfLeagues`).
    */
   findMappedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, MappedProviderLeague>>;
+  /**
+   * `findMappedLeagues`, each as a Syncs card names and edits it (#3282): how its provider's syncs
+   * start, whose keys its documents use, the gap it expects between two loads of each kind, and
+   * whether its provider is on with its webhooks (#3383). One read. Called by: `SportLeaguePageReader`.
+   * Don't use for: which provider a league reads (`findMappedLeagues`); a sync's pace (`findPacedLeagues`).
+   */
+  findSyncsCardLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, SyncsCardProviderLeague>>;
   /**
    * `findMappedLeagues`, each with what paces its syncs and findings (#3384): its own settings and
    * the gap it expects between two loads of each kind. Called by: `SportLeagueSyncReader`, for the

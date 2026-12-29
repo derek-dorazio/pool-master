@@ -826,6 +826,9 @@ export class InMemorySportEvents {
       findLockSettings: unexercised('SportLeagueRepository.findLockSettings'),
       findSyncRows: unexercised('SportLeagueRepository.findSyncRows'),
       findSyncedRows: unexercised('SportLeagueRepository.findSyncedRows'),
+      findOverviewRows: unexercised('SportLeagueRepository.findOverviewRows'),
+      findPageLeague: unexercised('SportLeagueRepository.findPageLeague'),
+      findIdsWithSyncRuns: unexercised('SportLeagueRepository.findIdsWithSyncRuns'),
       findSyncedReading: unexercised('SportLeagueRepository.findSyncedReading'),
       findSyncedEventsProviderLeagueIds: unexercised('SportLeagueRepository.findSyncedEventsProviderLeagueIds'),
       findSyncedProviderLeagueIds: unexercised('SportLeagueRepository.findSyncedProviderLeagueIds'),
@@ -854,6 +857,7 @@ export class InMemorySportEvents {
   participantRepo(): SportLeagueParticipantRepository {
     return {
       findById: unexercised('SportLeagueParticipantRepository.findById'),
+      findForLeaguePage: unexercised('SportLeagueParticipantRepository.findForLeaguePage'),
       refreshFedParticipants: unexercised('SportLeagueParticipantRepository.refreshFedParticipants'),
       writeFacts: unexercised('SportLeagueParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('SportLeagueParticipantRepository.addFedParticipants'),
@@ -885,6 +889,8 @@ export class InMemorySportEvents {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
+      findShownIdsOfLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIdsOfLeague'),
+      findShownIds: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIds'),
       findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
       addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
       findByExternalIdsOnEvent: async (sportEventId, providerCode, externalIds) =>
@@ -1073,6 +1079,7 @@ export class InMemorySportEvents {
         if (values.location !== undefined) event.location = values.location ?? undefined;
       },
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
+      findHeldDrafts: unexercised('SportEventRepository.findHeldDrafts'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
       // active league whose selected mapping names the provider, but a test event.
       summarizeByProviders: unexercised('SportEventRepository.summarizeByProviders'),

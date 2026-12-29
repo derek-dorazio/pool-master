@@ -49,7 +49,7 @@ import type {
   RunningContestShape,
 } from '../domain';
 
-import type { ParticipantRanking } from './sport-catalog-ports';
+import type { ParticipantRanking, SportLeaguePageParticipant, ShownProviderId } from './sport-catalog-ports';
 
 // --- Identity ---
 
@@ -1031,6 +1031,12 @@ export interface SportLeagueParticipantRepository {
    * Don't use for: participants known by id (`findByIds`).
    */
   findBySportLeague(sportLeagueId: string): Promise<SportLeagueParticipant[]>;
+  /**
+   * The league's participants as its Participants page lists them (#1865), by name. One read.
+   * Called by: `SportLeaguePageReader`.
+   * Don't use for: the participants a member picks among, by ranking (`findBySportLeague`).
+   */
+  findForLeaguePage(sportLeagueId: string): Promise<Array<SportLeaguePageParticipant['participant']>>;
   /** Re-ranks participants of the sport league, all or none. */
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
   /** Participants per sport league, for each id asked about (0 where none). */
@@ -1143,6 +1149,19 @@ export interface ParticipantProviderIdRow extends ParticipantWithoutProviderId {
 }
 
 export interface SportLeagueParticipantProviderMappingRepository {
+  /**
+   * The provider id shown for each participant of the league, by the participant's id: of two
+   * providers' ids the latest made; a participant with none is absent. One read.
+   * Called by: `SportLeaguePageReader`, for the Participants page.
+   * Don't use for: some of them (`findShownIds`); the id at one provider (`findByProviderAndSportLeague`).
+   */
+  findShownIdsOfLeague(sportLeagueId: string): Promise<ReadonlyMap<string, ShownProviderId>>;
+  /**
+   * `findShownIdsOfLeague` for these participants of the league alone. One read.
+   * Called by: `SportLeaguePageReader`, for an event's field.
+   * Don't use for: every participant of a league (`findShownIdsOfLeague`).
+   */
+  findShownIds(sportLeagueId: string, participantIds: readonly string[]): Promise<ReadonlyMap<string, ShownProviderId>>;
   /**
    * The league's participants holding no id at one of these providers, one row for each provider
    * missing, by participant id: one a provider made from its own document holds that id there and

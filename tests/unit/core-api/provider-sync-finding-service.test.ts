@@ -116,6 +116,9 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     countOpen: async () => 0,
     hasOpenOfOverride: async () => false,
+    countOpenByLeagueAndSeverity: async () => [],
+    findFailedSyncs: async () => [],
+    findOpenStartFindings: async () => [],
     countOpenNotAboutOverridesByLeague: async (severities) => {
       const counts = new Map<string, number>();
       for (const row of rows) {

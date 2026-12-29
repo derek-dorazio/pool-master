@@ -28,6 +28,7 @@ import { BoxScoreStatEntry } from './box-score-stat-entry';
 import { FieldRowPlaceEntry } from './field-row-place-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { ProviderRemapRows } from '../ingestion/remap/provider-remap-rows';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { RescheduleNoticeGap } from './reschedule-notice-gap';
@@ -91,7 +92,6 @@ import type {
   WeekPollReader,
   WeekPollWriter,
   ProviderDefinitionMappingRepository,
-  ProviderRemapRepository,
   ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   SeatPickVoidWriter,
@@ -178,7 +178,7 @@ export interface EventPorts {
   readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts' | 'findBoxScoreWaits'>;
   /** What a league's mapping to a provider league names: a position, for the syncs offered there, and tournaments, for the events sync. */
   readonly providerDefinitionMappings: Pick<ProviderDefinitionMappingRepository, 'namesPosition' | 'findSlotNamePatterns'>;
-  readonly providerRemap: ProviderRemapRepository;
+  readonly providerRemap: ProviderRemapRows;
   readonly providerSyncFindings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   readonly slotStatuses: SlotStatusRepository;
   readonly slotTiebreakers: SlotTiebreakerRepository;
@@ -479,7 +479,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'playedSessions' | 'slotStartTargets' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'eventSetSlots' | 'eventLocks' | 'lockRules' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'syncSlots' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'slotPlays' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports' | 'playerPickContests' | 'leagues' | 'fieldRatings'>,
+  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'playedSessions' | 'slotStartTargets' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'eventSetSlots' | 'eventLocks' | 'lockRules' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'fieldRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'syncSlots' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'slotPlays' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports' | 'playerPickContests' | 'leagues'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,

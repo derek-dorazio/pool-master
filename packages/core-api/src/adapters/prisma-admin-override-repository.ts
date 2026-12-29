@@ -291,6 +291,16 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     return rows.map(toStanding);
   }
 
+  async standingKickoffsOfSeasons(sportLeagueId: string, sportLeagueSeasonIds: readonly string[]): Promise<Array<{ id: string; gameId: string }>> {
+    if (sportLeagueSeasonIds.length === 0) return [];
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { ...STANDING, fact: AdminOverrideFact.GAME_KICKOFF, game: { match: { sportEvent: { sportLeagueId, sportLeagueSeasonId: { in: [...sportLeagueSeasonIds] } } } } },
+      select: { id: true, sportEventRoundMatchGameId: true },
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.flatMap(({ id, sportEventRoundMatchGameId: gameId }) => (gameId === null ? [] : [{ id, gameId }]));
+  }
+
   /**
    * Cases:
    * - the run that last met it: the latest raised of its findings, open or not; null with none

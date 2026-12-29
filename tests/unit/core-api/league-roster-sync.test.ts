@@ -80,6 +80,8 @@ function build(options: {
   const writes: RosterWrite[] = [];
   const rosters: SportLeagueRosterRepository = {
     findFieldPlayersOfSeasonTeams: jest.fn(async () => { throw new Error('The roster sync reads no event\'s players.'); }),
+    findRowsOfSeason: jest.fn(async () => { throw new Error('The roster sync reads no whole Season.'); }),
+    findPositionIds: jest.fn(async () => { throw new Error('The roster sync reads positions with its rows.'); }),
     findRosterIds: jest.fn(async () => ({
       participantIdByTeamExternalId: new Map([['17', 'participant-kc']]),
       playerIdByExternalId: new Map(),

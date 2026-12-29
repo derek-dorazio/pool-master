@@ -954,7 +954,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     now: now,
     unitOfWork: jobUnitOfWork,
     sportLeagues: ports.sportLeagueSyncs,
-    dueWork: adapters.syncDueWork,
+    dueWork: ports.syncDueWork,
     jobHistory: ports.backgroundJobs,
     jobs: backgroundJobs,
     registry,
@@ -968,7 +968,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const providerFindingsCheck = new ProviderFindingsCheck({
     now: now,
     sportLeagues: ports.sportLeagueSyncs,
-    dueWork: adapters.syncDueWork,
+    dueWork: ports.syncDueWork,
     registry,
     schedule: ingestionConfigService,
     documents: ports.providerDocuments,
@@ -1007,7 +1007,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: now,
     sportLeagues: ports.sportLeagueSyncs,
     ratings: playerRatings,
-    dueWork: adapters.syncDueWork,
+    dueWork: ports.syncDueWork,
     schedule: ingestionConfigService,
     jobHistory: ports.backgroundJobs,
     boxScores: gameBoxScoreSync,
@@ -1030,7 +1030,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     providerLeagues: sportEventServices.sportLeagues,
     scopeLocks: adapters.scopeLocks,
     now: now,
-    remap: adapters.providerRemap,
+    remap: ports.providerRemap,
     participants: owners.participants.participants,
     sportLeagues: ports.sportLeagueSyncs,
     schedule: seasonSchedule,
@@ -1244,9 +1244,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
     contestTypesCatalogCache,
     sportLeagueService: sportEventServices.sportLeagues,
-    sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
+    sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: ports.sportLeagueOverviews, findings }),
     sportLeaguePageService,
-    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: adapters.sportLeaguePages, findings: ports.providerSyncFindings, schedule: ingestionConfigService, now }),
+    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: ports.sportLeaguePages, findings: ports.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, providers: owners.ingestion.providerSettings, seasons: owners.sportCatalog.sportLeagueSeasons, domainEvents, logger: app.log }),
     seasonScheduleStateService: seasonScheduleStates,
     adminSlotStatusService: adminSlotStatuses,
@@ -1298,7 +1298,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       logger: app.log.child({ module: 'admin-overrides.service' }),
     }),
   });
-  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: adapters.upcomingStarts, overrides: ports.adminOverrides, now: now }) });
+  app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: ports.upcomingStarts, overrides: ports.adminOverrides, now: now }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',

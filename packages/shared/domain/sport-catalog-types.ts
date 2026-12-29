@@ -96,6 +96,15 @@ export function syncProviderOf<Mapping>(
 }
 
 /**
+ * Whether an event takes a sync its league runs (#3290; the 12-17 decision on #3260): a real event
+ * every one, a test event only one whose provider names our own keys (`Provider.namesOurKeys`),
+ * which loads it as documents, and only when such a provider can name it: one made by hand takes none.
+ */
+export function eventTakesSync(provider: { namesOurKeys: boolean }, event: { isTestData: boolean; namedAtOurKeys: boolean }): boolean {
+  return !event.isTestData || (event.namedAtOurKeys && provider.namesOurKeys);
+}
+
+/**
  * Whether a sport league may be switched on (#3303): its events sync has a provider. The one rule
  * the switch-on refusal (SPORT_LEAGUE_NOT_SYNCED) and the setup checks read both ask.
  */

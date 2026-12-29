@@ -5,6 +5,7 @@
  * (#2004).
  */
 import { Prisma, PrismaSlotProviderMatchType, PrismaStartPrecision } from '@prisma/client';
+import { SYNCED_LEAGUE } from './prisma-synced-event';
 import { lockOf, notLockedWhere, sameLockGroups } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
@@ -29,6 +30,8 @@ import type {
   TestSlotFacts,
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
+  SportLeagueSlotStart,
+  WatchedSeasonSlot,
   SyncedSlotsRecord,
   SyncedSlotsWritten,
   SeasonSlotDates,
@@ -50,8 +53,9 @@ import type {
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
+import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect, syncingFrom } from './prisma-sync-provider';
-import { calendarWeek, kindTakesPoll, NOT_OVER_SEASON_SLOT_STATUSES, SlotKind, ProviderSyncKind, ratingWindowSeasonIds, ProviderSyncFindingKind, type BackgroundJobRequest, type CompetitionFormat, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type ParticipantType, atMostOne, isSlotStatusSettled, type ProviderDateSpan, type SportLeagueSeason, SeasonSlotStatus, type StartWithPrecision, SeasonScheduleState } from '@poolmaster/shared/domain';
+import { calendarWeek, kindTakesPoll, NOT_OVER_SEASON_SLOT_STATUSES, SlotKind, ProviderSyncKind, ratingWindowSeasonIds, ProviderSyncFindingKind, type BackgroundJobRequest, type CompetitionFormat, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type ParticipantType, atMostOne, isSlotStatusSettled, type ProviderDateSpan, type SportLeagueSeason, SeasonSlotStatus, StartPrecision, type StartWithPrecision, SeasonScheduleState } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { createSeasonSlot, createSeasonSlots, moveSlotWindowStatus, updateSeasonSlot, updateSeasonSlotsWhere, writeSlotWindow } from './season-slot-status';
 import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
@@ -554,6 +558,38 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         locksAt,
       }] as const));
     });
+  }
+
+  async findNextSlotStarts(now: Date, testSlotIds: readonly string[]): Promise<SportLeagueSlotStart[]> {
+    const dueInBand = await dayOnlySlotsDueInBand(this.prisma, now);
+    const toCome: Prisma.SportLeagueSeasonCompetitionSlotWhereInput = { OR: [{ isTestData: false, ...seasonSlotNotDueWhere(now, dueInBand) }, { isTestData: true, id: { in: [...testSlotIds] } }] };
+    // The earliest of each precision, one read each on the (precision, start) index (#3537): a
+    // day-only start is stored at its day's 00:00 UTC, which must not beat a timed slot earlier that day.
+    const starts = await Promise.all([this.earliestSlotStarts(toCome, StartPrecision.DATE_TIME), this.earliestSlotStarts(toCome, StartPrecision.DATE)]);
+    return starts.flat();
+  }
+
+  private async earliestSlotStarts(where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput, startsAtPrecision: StartPrecision): Promise<SportLeagueSlotStart[]> {
+    const groups = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({ by: ['sportLeagueId'], where: { ...where, startsAtPrecision }, _min: { startsAt: true } });
+    // A slot has a precision exactly when it has a start (database check), so every group has one.
+    return groups.flatMap(({ sportLeagueId, _min: { startsAt } }) => (startsAt === null ? [] : [{ sportLeagueId, startsAt, startsAtPrecision }]));
+  }
+
+  async findSlotsToWatch({ from, to }: { from: Date; to: Date }, seasonSlotIds: readonly string[]): Promise<WatchedSeasonSlot[]> {
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      relationLoadStrategy: 'join',
+      // Its posted span meets the window, so its start or one of its Games' kickoffs may be in it.
+      where: { isTestData: false, definition: { sportLeague: SYNCED_LEAGUE }, OR: [{ endsAt: { gte: from }, startsAt: { lte: to } }, { id: { in: [...seasonSlotIds] } }] },
+      select: {
+        id: true, startsAt: true, startsAtPrecision: true, status: true, locksAt: true, lockSource: true, sportLeagueCompetitionSlotId: true,
+        definition: { select: { name: true, slotKind: true, weekNumber: true, sportLeague: { select: { id: true, name: true, timeZone: true, sport: { select: { sport: true, urlSegment: true } } } } } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return slots.map(({ id, startsAt, startsAtPrecision, status, sportLeagueCompetitionSlotId, definition: { sportLeague, ...definition }, ...lock }) => ({
+      id, slotDefinitionId: sportLeagueCompetitionSlotId, ...definition, startsAt, startsAtPrecision, status, lock: lockOf(lock),
+      sportLeague: { id: sportLeague.id, name: sportLeague.name, sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment, timeZone: sportLeague.timeZone },
+    }));
   }
 
   async findTestSlotFacts(seasonSlotId: string): Promise<TestSlotFacts | null> {

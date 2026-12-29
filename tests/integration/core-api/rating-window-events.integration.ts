@@ -39,7 +39,6 @@ import { asJobUnit,
 } from '../helpers';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
-import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { testDomainEvents } from '../../support/domain-events';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { recordStatements } from '../statement-log';
@@ -440,7 +439,7 @@ describe('the events sync\'s rating-window events', () => {
     expect(after.get('801')?.id).not.toBe(before.get('801')?.id);
     expect(await getPrisma().backgroundJob.findMany({ where: { ...scoresJobs, status: BackgroundJobStatus.QUEUED }, select: { payload: true } })).toEqual([{ payload: { of: 'OWN_RUN', sportEventId } }]);
     const placedAt = expectDefined(after.get('801'), 'game 801').createdAt;
-    const overdueAt = async (now: Date) => (await new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId ?? '' }], now }))
+    const overdueAt = async (now: Date) => (await integrationAdapters().syncDueWork.findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId ?? '' }], now }))
       .filter((game) => game.sportEventId === sportEventId && gameOverdueExpectedEnd(game, TYPICAL_GAME_MINUTES, now) !== null);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS - MINUTE))).toEqual([]);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS + MINUTE))).toHaveLength(3);
@@ -544,7 +543,7 @@ describe('the events sync\'s rating-window events', () => {
     expect(event.status).toBe(SportEventStatus.DRAFT);
     const unfilled = await integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, event.sportLeagueSeasonId);
     expect(unfilled.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
-    const overdue = await new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId ?? '' }], now: NOW });
+    const overdue = await integrationAdapters().syncDueWork.findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId ?? '' }], now: NOW });
     expect(overdue.filter((game) => game.sportEventId === sportEventId)).toEqual([]);
     // Nothing a member sees: no email, and no job but the rating's own follow-ups of a completed slot.
     expect(await getPrisma().emailMessage.count()).toBe(emailsBefore);

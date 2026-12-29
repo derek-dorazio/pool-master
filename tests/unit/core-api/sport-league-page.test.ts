@@ -25,7 +25,8 @@ import {
   type SportLeagueSyncProvider,
   SportLeagueSyncOffReason,
   syncProviderOf, ProviderCode, StartPrecision, type SportLeagueSeasonDetail, type SportLeagueSeasonCompetitionSlot, LeaguePhase, SeasonCompetitionStatus, SeriesFormat, SlotKind, SlotPairing } from '@poolmaster/shared/domain';
-import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
+import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageRun } from '@poolmaster/shared/db';
+import type { SportLeaguePageReads } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page-reader';
 import {
   SportEventOverviewDtoSchema,
   SportLeagueEventOverviewDtoSchema,
@@ -533,7 +534,7 @@ describe('SportLeaguePageService', () => {
 });
 
 /** A reader that knows every sport league when `participants` is a list, and none when it is null. */
-function makeReader(participants: SportLeaguePageParticipant[] | null): SportLeaguePageReader {
+function makeReader(participants: SportLeaguePageParticipant[] | null): SportLeaguePageReads {
   const exists = participants !== null;
   return {
     readSyncFacts: () => Promise.resolve(exists ? { league: league(), latestRuns: [], syncsRoster: false, readsBoxScores: false } : null),

@@ -80,6 +80,9 @@ import type {
   SportEventEdit,
   SportEventFactsWrite,
   SportLeagueSyncRows,
+  SportLeagueOverviewRow,
+  SportLeaguePageLeagueRow,
+  SportLeagueHeldEvent,
   SportLeagueFeedLeague,
   SportLeagueFilters,
   SportLeagueEventDefaults,
@@ -118,7 +121,7 @@ import type {
   PlayOrderSlot,
   CompetitionFormat, ContestStatus, EventNameShape, ProviderCode
 } from '@poolmaster/shared/domain';
-import { hasSeasonSlotStarted, NOT_OVER_SEASON_SLOT_STATUSES, NOT_OVER_SPORT_EVENT_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, eventSlotSets, SET_READING_CONTEST_TYPES, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, hasSeasonSlotStarted, NOT_OVER_SEASON_SLOT_STATUSES, NOT_OVER_SPORT_EVENT_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, eventSlotSets, SET_READING_CONTEST_TYPES, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, SeasonSlotStatus, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, fromWiderRead, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -366,6 +369,38 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       const rows = await this.prisma.sportLeague.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...missing] } }, select: SPORT_LEAGUE_SYNC_SELECT });
       return rows.map(toSportLeagueSyncRows);
     });
+  }
+
+  async findPageLeague(id: string): Promise<SportLeaguePageLeagueRow | null> {
+    const row = await this.prisma.sportLeague.findUnique({
+      relationLoadStrategy: 'join',
+      where: { id },
+      select: { id: true, isActive: true, timeZone: true, autoReleaseDaysBeforeStart: true, platformTierProfileId: true, sport: { select: { sport: true } }, ...SYNC_ROWS_SELECT },
+    });
+    if (row === null) return null;
+    const { sport, syncProviders, ...league } = row;
+    return { ...league, sport: sport.sport, syncs: toSyncs(syncProviders) };
+  }
+
+  async findOverviewRows(): Promise<SportLeagueOverviewRow[]> {
+    const rows = await this.prisma.sportLeague.findMany({
+      relationLoadStrategy: 'join',
+      select: { id: true, name: true, timeZone: true, isActive: true, sport: { select: { sport: true, urlSegment: true, displayOrder: true } }, currentSeason: { select: { startsAt: true, endsAt: true } }, ...SYNC_ROWS_SELECT },
+      orderBy: SPORT_LEAGUE_ORDER,
+    });
+    return rows.map(({ sport, currentSeason, syncProviders, ...row }) => ({
+      ...row,
+      sport: sport.sport,
+      sportUrlSegment: sport.urlSegment,
+      sportDisplayOrder: sport.displayOrder,
+      currentSeasonSpan: currentSeason === null ? null : { start: currentSeason.startsAt, end: currentSeason.endsAt },
+      syncs: toSyncs(syncProviders),
+    }));
+  }
+
+  async findIdsWithSyncRuns(): Promise<Set<string>> {
+    const rows = await this.prisma.sportLeague.findMany({ where: { syncRuns: { some: {} } }, select: { id: true } });
+    return new Set(rows.map((row) => row.id));
   }
 
   async findSyncedRows(): Promise<SportLeagueSyncRows[]> {
@@ -1559,24 +1594,21 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>> {
-    // groupBy cannot group through a relation, so the events are counted per Season and the
-    // Seasons folded into their sport league.
-    const seasons = await this.prisma.sportLeagueSeason.findMany({
-      where: { sportLeagueId: { in: [...sportLeagueIds] } },
-      select: { id: true, sportLeagueId: true },
-    });
-    const groups = await this.prisma.sportEvent.groupBy({
-      by: ['sportLeagueSeasonId'],
-      where: { sportLeagueSeasonId: { in: seasons.map((row) => row.id) } },
-      _count: { _all: true },
-    });
-    const leagueBySeason = new Map(seasons.map((row) => [row.id, row.sportLeagueId]));
+    const groups = await this.prisma.sportEvent.groupBy({ by: ['sportLeagueId'], where: { sportLeagueId: { in: [...sportLeagueIds] } }, _count: { _all: true } });
     const counts = new Map(sportLeagueIds.map((id) => [id, 0]));
-    for (const group of groups) {
-      const sportLeagueId = leagueBySeason.get(group.sportLeagueSeasonId);
-      if (sportLeagueId) counts.set(sportLeagueId, (counts.get(sportLeagueId) ?? 0) + group._count._all);
-    }
+    for (const group of groups) counts.set(group.sportLeagueId, group._count._all);
     return counts;
+  }
+
+  async findHeldDrafts(): Promise<SportLeagueHeldEvent[]> {
+    const events = await this.prisma.sportEvent.findMany({
+      where: { status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, autoReleaseCheckedAt: { not: null } },
+      select: { id: true, name: true, sportLeagueId: true, autoReleaseCheckedAt: true, autoReleaseFailedChecks: true },
+    });
+    const names = await eventNamesOf(this.prisma, events);
+    return events.flatMap(({ id, sportLeagueId, autoReleaseCheckedAt: checkedAt, autoReleaseFailedChecks: failedChecks }) => (
+      // The check constraint sets the time with the outcome; this narrows the type.
+      checkedAt === null ? [] : [{ id, sportLeagueId, ...eventNameIn(names, id), checkedAt, failedChecks }]));
   }
 
   async summarizeByProviders(providerCodes: readonly ProviderCode[]): Promise<Map<ProviderCode, SportEventProviderSummary>> {

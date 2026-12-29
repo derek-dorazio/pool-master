@@ -12,7 +12,6 @@ import type {
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
-  SportLeaguePageReader,
   SportLeaguePageRun,
 } from '@poolmaster/shared/db';
 import {
@@ -49,10 +48,11 @@ import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf
 import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderDocumentScopes } from '../ingestion/provider-document-scope';
+import type { SportLeaguePageReads } from './sport-league-page-reader';
 
 
 export interface SportLeaguePageServiceDeps {
-  reader: SportLeaguePageReader;
+  reader: SportLeaguePageReads;
   /**
    * Whether a provider's webhooks drive its live scores, with a poll only while an event is in
    * play (#1499): its row, read with the league, switched on with its webhooks, and its secret set here.

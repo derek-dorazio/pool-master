@@ -27,7 +27,6 @@ import {
   StartWatchState, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderSyncFindingListResponseSchema, UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { get } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
@@ -117,9 +116,9 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
   });
 }
 
-const reader = () => new PrismaUpcomingStartsReader(getAppPrisma());
+const reader = () => integrationAdapters().upcomingStarts;
 
-describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upcoming starts reads (#3065)', () => {
+describe('UpcomingStartsReader.findUpcomingStarts: the slots and Games Upcoming starts reads (#3065)', () => {
   it('[in-window] reads a synced slot starting in the window with its Games kicking off in it, earliest first, its league\'s time zone, and whether an open or live contest covers it', async () => {
     const sportLeagueId = await syncedLeague();
     await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { timeZone: 'America/Denver' } });
@@ -309,7 +308,7 @@ function subjectOf(finding: { id: string; kind: ProviderSyncFindingKind; sportLe
   return { id: finding.id, kind: finding.kind, sportLeagueId: finding.sportLeagueId, sportEventId: finding.sportEventId, seasonSlotId: finding.seasonSlotId, providerValue: finding.providerValue };
 }
 
-describe('PrismaUpcomingStartsReader.findStartFindingGames: the Games a start finding\'s kickoff entry may fill (#3497)', () => {
+describe('UpcomingStartsReader.findStartFindingGames: the Games a start finding\'s kickoff entry may fill (#3497)', () => {
   it('[game-finding] answers a missing kickoff with the Game its provider id names on its event, and none when no Game holds that id', async () => {
     const sportLeagueId = await syncedLeague();
     const event = await eventStarting(sportLeagueId, at(2 * HOUR));

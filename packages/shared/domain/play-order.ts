@@ -22,3 +22,29 @@ export function compareInPlayOrder(left: PlayOrderSlot, right: PlayOrderSlot): n
     || compareSeasonSlots({ ...left, label: left.label ?? null }, { ...right, label: right.label ?? null })
     || left.id.localeCompare(right.id);
 }
+
+/** What a contest's covered slot is put in play order by: its place, and the event that plays it, if any does. */
+export interface CoveredSlotPlace {
+  readonly place: PlayOrderSlot;
+  readonly sportEventId: string | null;
+}
+
+/**
+ * Covered slots put in the order they are played (#2016, #2287, #2971), whatever order they were
+ * read in: an event's slots together, in the one play order (`compareInPlayOrder`: phase,
+ * competition, then the slot within it), and the events, with each slot no event plays yet, in
+ * the play order of their first slots. So a contest crossing from one competition to the next
+ * reads its group stage before its knockout though both events are given one start, and its first
+ * covered slot, where its entries' rows sit, never moves with a date.
+ */
+export function coveredSlotsInPlayOrder<Row>(rows: readonly Row[], read: (row: Row) => CoveredSlotPlace): Row[] {
+  const keyed = rows.map((row) => {
+    const { place, sportEventId } = read(row);
+    // A slot no event plays is a group of its own.
+    return { row, place, group: sportEventId ?? place.id };
+  }).sort((a, b) => compareInPlayOrder(a.place, b.place));
+  // Sorted, so a group is first met at its first slot in play order: a set keeps that order.
+  const rank = new Map([...new Set(keyed.map(({ group }) => group))].map((group, index) => [group, index]));
+  // A stable sort: within a group the play order stands.
+  return keyed.sort((a, b) => Number(rank.get(a.group)) - Number(rank.get(b.group))).map(({ row }) => row);
+}

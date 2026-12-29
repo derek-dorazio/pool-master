@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderPlace, ProviderSeasonType, SlotNamePattern } from '../domain';
+import type { ProviderCode, ProviderPlace, ProviderSeasonPlace, ProviderSeasonType, SlotNamePattern, SlotProviderMatchType } from '../domain';
 import type { RosterPositionCode } from './roster-ports';
 
 /**
@@ -25,6 +25,24 @@ export interface ProviderDefinitionMappingTarget {
 /** How many rows of each kind a write added. */
 export type ProviderDefinitionMappingCounts = { readonly [Kind in keyof ProviderDefinitionMappingRows]: number };
 
+/** One provider value of a league's definition, at the mapping it is under. */
+export interface ProviderDefinitionValue {
+  sportLeagueProviderMappingId: string;
+  providerValue: string;
+  /** The position, conference, division or seed group it names. */
+  definitionId: string;
+}
+
+/** Every value two of a league's mappings name its definitions by (`ProviderDefinitionMappingRepository.findValuesAt`). */
+export interface ProviderDefinitionValues {
+  positions: readonly ProviderDefinitionValue[];
+  conferences: readonly ProviderDefinitionValue[];
+  divisions: readonly ProviderDefinitionValue[];
+  seedGroups: readonly ProviderDefinitionValue[];
+  /** A slot is placed by a value, or by a season type and place there. */
+  slots: ReadonlyArray<Omit<ProviderDefinitionValue, 'providerValue'> & { providerValue: string | null; providerSeasonPlace: ProviderSeasonPlace | null }>;
+}
+
 /**
  * The provider mapping rows of a league's definitions (#3282): slot, position, conference,
  * division and seed group. The one writer of these tables outside migrations, and of a slot's
@@ -46,6 +64,14 @@ export interface ProviderDefinitionMappingRepository {
    */
   addMissing(sportLeagueId: string, sportLeagueProviderMappingIds: readonly string[], rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts>;
   /**
+   * What the provider's values name of the league's positions, conferences, divisions, slots and
+   * seed groups, at each of its two mappings: a fixed five reads. A position code is one that names
+   * a position; a feed's spelling of no position has nothing to carry over.
+   * Called by: `ProviderRemapRows`, for what the league's next provider lacks.
+   * Don't use for: a sync's reading of one mapping (`findPositionCodes`, `findSlotPlacements`).
+   */
+  findValuesAt(sportLeagueId: string, mappingIds: readonly [string, string]): Promise<ProviderDefinitionValues>;
+  /**
    * What each of a provider's position codes for a league means (#3602), at its provider mapping:
    * one of the league's positions, or the feed's own spelling of none. One read.
    * Called by: `LeagueRosterSync`.
@@ -58,6 +84,37 @@ export interface ProviderDefinitionMappingRepository {
    * Don't use for: the codes themselves (`findPositionCodes`).
    */
   namesPosition(sportLeagueId: string, providerLeagueId: string): Promise<boolean>;
+  /**
+   * The sport leagues whose roster sync runs (#2025, #3478): the mapping it reads has a position
+   * code. One read. Called by: `SportLeagueOverviewReader`.
+   * Don't use for: whether a provider league could give one league its roster (`namesPosition`).
+   */
+  findLeaguesSyncingRoster(): Promise<Set<string>>;
+  /**
+   * The sport leagues of these provider mappings that name one of their positions by a code, so a
+   * roster can sync from there (#2025). One read; none for no mappings.
+   * Called by: `SyncDueWorkReader`, for the rosters the sync tick queues.
+   * Don't use for: every league whose roster sync runs (`findLeaguesSyncingRoster`).
+   */
+  findLeaguesNamingPositions(sportLeagueProviderMappingIds: readonly string[]): Promise<Set<string>>;
+  /**
+   * Every provider's value for each slot definition of the league (#2002), in no order. One read.
+   * Called by: `SportLeaguePageReader`, for the structure page.
+   * Don't use for: what one provider places a slot by (`findSlotPlacements`).
+   */
+  findSlotValuesOfLeague(sportLeagueId: string): Promise<LeagueSlotValue[]>;
+  /**
+   * Every provider's code for each position of the league (#2001), in no order. One read.
+   * Called by: `SportLeaguePageReader`, for the positions page.
+   * Don't use for: a feed's codes at its own mapping (`findPositionCodes`).
+   */
+  findPositionCodesOfLeague(sportLeagueId: string): Promise<LeaguePositionCode[]>;
+  /**
+   * Every provider's code for each conference and division of the league (#2052), in no order. Two reads.
+   * Called by: `SportLeaguePageReader`, for the conferences page.
+   * Don't use for: one provider's codes (`findConferenceCodes`).
+   */
+  findConferenceCodesOfLeague(sportLeagueId: string): Promise<ConferenceCodeRows>;
   /**
    * The league's conference and division codes at a provider (#2052), in two reads: what a sync places
    * a team by. Called by: the Season team writer (`writeSeasonTeams`).
@@ -98,6 +155,14 @@ export interface ProviderDefinitionMappingRepository {
    * Don't use for: how a sync places every slot of a league (`findSlotPlacements`).
    */
   findPlacedByWindow(sportLeagueProviderMappingId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Whether the mapping each league's events sync reads (#3288) places these slot definitions by a
+   * date window or by confirmed games, by the definition's id; one placed neither way, or whose
+   * league is not synced, is left out. One read however many leagues; none for no definitions.
+   * Called by: `UpcomingStartsReader`, for what a root admin sets on each slot it lists.
+   * Don't use for: a mapping already known (`findPlacedByWindow`, `findSlotPlacements`).
+   */
+  findEventsPlacements(slotDefinitionIds: readonly string[]): Promise<ReadonlyMap<string, Pick<SlotPlacement, 'byWindow' | 'byConfirmedGames'>>>;
   /**
    * Whether a provider mapping places the slot definition by the games a root admin confirms
    * (#2349). One read. Called by: `SeasonSlotGamesService`.
@@ -142,6 +207,22 @@ export interface ConferenceCode {
 export interface ConferenceCodeRows {
   conferences: Array<ConferenceCode & { conferenceId: string }>;
   divisions: Array<ConferenceCode & { divisionId: string }>;
+}
+
+/** A provider's code for a position of a league. */
+export interface LeaguePositionCode extends ConferenceCode {
+  positionId: string;
+}
+
+/** A provider's value for a slot definition of a league. */
+export interface LeagueSlotValue {
+  id: string;
+  slotDefinitionId: string;
+  sportLeagueProviderMappingId: string;
+  matchType: SlotProviderMatchType;
+  providerValue: string | null;
+  /** A SEASON_PLACE mapping's typed season type and place (#2442). */
+  providerSeasonPlace: ProviderSeasonPlace | null;
 }
 
 /** One group value of a provider mapping, the seed group it names and that group's competition. */

@@ -14,6 +14,11 @@ import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, isScheduledGameDu
 import type { RepositoryClient } from '../core/repository-client';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 
+/** Any client that reads Games, the events owner's included. */
+interface GameReads {
+  sportEventRoundMatchGame: Pick<RepositoryClient['sportEventRoundMatchGame'], 'findMany'>;
+}
+
 /**
  * The scheduled day-only Games among those `games` names that are due for scores at `now`
  * (`isScheduledGameDueForScores` in their sport league's time zone), by id: the day has begun, and
@@ -21,7 +26,7 @@ import { gameKickoffWhere } from './prisma-game-kickoff';
  * day whose UTC day is further off is not due in any zone.
  * Due: a scheduled day-only Game whose day has begun and not ended more than the wait ago: the read that takes these ids syncs its scores.
  */
-async function dayOnlyGamesDue(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, games: Prisma.SportEventRoundMatchGameWhereInput): Promise<string[]> {
+async function dayOnlyGamesDue(prisma: GameReads, now: Date, games: Prisma.SportEventRoundMatchGameWhereInput): Promise<string[]> {
   const stored = await prisma.sportEventRoundMatchGame.findMany({
     where: {
       status: MatchStatus.SCHEDULED,
@@ -50,7 +55,7 @@ async function dayOnlyGamesDue(prisma: Pick<RepositoryClient, 'sportEventRoundMa
  *
  * Don't use for a provider's notification: `dayOnlyGamesDueOnEvents` reads only the events it names.
  */
-export function dayOnlyGamesDueInLeagues(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, sportLeagueIds: readonly string[]): Promise<string[]> {
+export function dayOnlyGamesDueInLeagues(prisma: GameReads, now: Date, sportLeagueIds: readonly string[]): Promise<string[]> {
   return dayOnlyGamesDue(prisma, now, { eventSlot: { sportEvent: { sportLeagueId: { in: [...sportLeagueIds] } } } });
 }
 
@@ -60,7 +65,7 @@ export function dayOnlyGamesDueInLeagues(prisma: Pick<RepositoryClient, 'sportEv
  *
  * Don't use for a sync tick: `dayOnlyGamesDueInLeagues` reads the sport leagues it was asked for.
  */
-export function dayOnlyGamesDueOnEvents(prisma: Pick<RepositoryClient, 'sportEventRoundMatchGame'>, now: Date, sportEventIds: readonly string[]): Promise<string[]> {
+export function dayOnlyGamesDueOnEvents(prisma: GameReads, now: Date, sportEventIds: readonly string[]): Promise<string[]> {
   return dayOnlyGamesDue(prisma, now, { sportEventId: { in: [...sportEventIds] } });
 }
 

@@ -11,6 +11,8 @@ import type {
   SetupCheckOpenFindings,
   ProviderRowRef,
 } from '../domain';
+import type { SportLeagueFailedSync } from './sport-catalog-ports';
+import type { OpenStartFinding } from './upcoming-starts-ports';
 
 /**
  * The parts every question about OPEN findings names: the kind. Each question below adds the
@@ -101,6 +103,27 @@ export interface ProviderSyncFindingRepository {
    * (#3284 slices 7+8). One grouped count.
    */
   countOpenNotAboutOverridesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]>;
+  /**
+   * Each sport league's OPEN findings counted by severity (#1999), a league or severity with none
+   * left out, and without a failed sync whose run is kept, which `findFailedSyncs` lists with its
+   * run (#2092). One grouped count.
+   * Called by: `SportLeagueOverviewReader`.
+   * Don't use for: how many need action (`FindingsService.countNeedingAction`).
+   */
+  countOpenByLeagueAndSeverity(): Promise<ProviderSyncFindingOpenCount[]>;
+  /**
+   * Every sync that failed and has not completed since (#2092): its OPEN SYNC_FAILED finding, with
+   * its latest failed run while it is kept. One read.
+   * Called by: `SportLeagueOverviewReader`.
+   * Don't use for: a league's runs (`ProviderSyncRunRepository`).
+   */
+  findFailedSyncs(): Promise<SportLeagueFailedSync[]>;
+  /**
+   * Every OPEN start finding (`START_FINDING_KINDS`, #3065) with what it is about, by id. One read.
+   * Called by: `UpcomingStartsReader`.
+   * Don't use for: the Findings page's rows (`findPage`), or one league's (`findOpenOfLeagueKinds`).
+   */
+  findOpenStartFindings(): Promise<OpenStartFinding[]>;
   /**
    * Every OPEN finding of these severities about an override, with its league and its override's
    * fact and row (#3284 slices 7+8): what the count of what needs action groups into the rows the
