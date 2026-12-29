@@ -448,7 +448,7 @@ export function toMyContestEntriesResponse(mine: MyLeagueEntries): MyContestEntr
 }
 
 type LeaderboardEntryDto = ContestLeaderboardResponse['entries'][number];
-type LeaderboardPickDto = LeaderboardEntryDto['picks'][number];
+export type LeaderboardPickDto = LeaderboardEntryDto['picks'][number];
 
 /** How a scoring family's detail block appears on a leaderboard pick (#606). */
 type LeaderboardFamilyPickDetailMapper = (pick: ScoredContestEntryPickRow, definitionId: ParticipantScoringDefinitionId) => Pick<LeaderboardPickDto, 'golf' | 'race' | 'knockout' | 'composite'>;
@@ -515,7 +515,7 @@ const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick, definition
 };
 
 /** A score as the scoring definition shows it (#2122), null while unscored: the text a client shows as given. */
-function scoreText(definitionId: ParticipantScoringDefinitionId, score: number | null): string | null {
+export function scoreText(definitionId: ParticipantScoringDefinitionId, score: number | null): string | null {
   return score === null ? null : formatParticipantScore(definitionId, score);
 }
 
@@ -545,15 +545,25 @@ function boardRoundNumbers(participants: readonly SportEventParticipantDto[], en
   return [...roundNumbers].sort((left, right) => left - right);
 }
 
+/** One pick as a roster leaderboard shows it: its score by the contest's scoring definition, and how it came about by the event's family (or by player, for a composite total). */
+export function toLeaderboardPick(pick: ScoredContestEntryPickRow, scored: Pick<ContestLeaderboardModel, 'scoringDefinitionId' | 'scoringFamily'>): LeaderboardPickDto {
+  const pickDetail = scored.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL ? compositePickDetail : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[scored.scoringFamily];
+  return {
+    pickId: pick.pickId,
+    sportEventParticipantId: pick.sportEventParticipantId,
+    pickedAt: pick.pickedAt.toISOString(),
+    slot: null,
+    isDropped: pick.isDropped,
+    ...pickDetail(pick, scored.scoringDefinitionId),
+  };
+}
+
 export function toContestLeaderboardResponse(
   leaderboard: ContestLeaderboardModel,
 ): ContestLeaderboardResponse {
   // A composite total scores the players a Clutch Card picks, not the event's own teams: its picks
   // read their composite points, and its board ranks them as a field whatever the event's family.
   const scoresPlayers = leaderboard.scoringDefinitionId === ScoringDefinition.COMPOSITE_TOTAL;
-  const pickDetail = scoresPlayers
-    ? compositePickDetail
-    : LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY[leaderboard.scoringFamily];
   const participants = leaderboard.participants.map(mapSportEventParticipantToDto);
   return {
     contestId: leaderboard.contestId,
@@ -588,14 +598,7 @@ export function toContestLeaderboardResponse(
         position: event.position,
         displayPosition: event.displayPosition,
       })),
-      picks: entry.picks.map((pick) => ({
-        pickId: pick.pickId,
-        sportEventParticipantId: pick.sportEventParticipantId,
-        pickedAt: pick.pickedAt.toISOString(),
-        slot: null,
-        isDropped: pick.isDropped,
-        ...pickDetail(pick, leaderboard.scoringDefinitionId),
-      })),
+      picks: entry.picks.map((pick) => toLeaderboardPick(pick, leaderboard)),
       picksOutsideField: entry.picksOutsideField.map((pick) => ({ ...pick, pickedAt: pick.pickedAt.toISOString() })),
     })),
     asOf: leaderboard.asOf?.toISOString() ?? null,

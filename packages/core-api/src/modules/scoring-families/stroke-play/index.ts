@@ -7,7 +7,7 @@
 import { BoardLayout, ScoringFamily } from '@poolmaster/shared/domain';
 import { createStrokePlayResultService } from '../../events/wiring';
 import type { ScoringFamilyModule } from '../scoring-family-module';
-import { buildUnplayedRoundContext, scoreGolferForContest, unplayedRoundToParOf } from './unplayed-rounds';
+import { buildUnplayedRoundContext, scoreGolferForContest, unplayedRoundContextOf, unplayedRoundToParOf } from './unplayed-rounds';
 
 export const strokePlayScoringFamily: ScoringFamilyModule = {
   boardLayout: BoardLayout.FIELD,
@@ -27,6 +27,15 @@ export const strokePlayScoringFamily: ScoringFamilyModule = {
         asOf: row.standing?.asOf ?? null,
       };
     });
+  },
+
+  detailOfRows(rows, wholeField, event, scoring) {
+    const unplayedRoundToPar = unplayedRoundToParOf(scoring);
+    const context = unplayedRoundToPar === null ? null : unplayedRoundContextOf(wholeField.highestStartedRound, event, unplayedRoundToPar);
+    return rows.map((row) => ({
+      scoringFamily: ScoringFamily.STROKE_PLAY,
+      unplayedRoundNumbers: context === null ? [] : scoreGolferForContest(row, context).unplayedRoundNumbers,
+    }));
   },
 
   liveScores: {

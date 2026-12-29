@@ -213,6 +213,19 @@ function inMemoryWorld(): PicksWorld {
   };
 }
 
+/** Settles the entries' picks on the week's games: each pick on a game named in `wrong` as wrong, every other as right. */
+async function settlePicks(w: PicksWorld, contestId: string, week: Week, picks: readonly ContestEntryRoundMatchPrediction[], wrong: readonly number[]) {
+  const wrongIds = wrong.map((matchNumber) => week.game(matchNumber).id);
+  await w.predictions.saveSettled({
+    contestId,
+    sportEventRoundMatchIds: [1, 2, 3].map((matchNumber) => week.game(matchNumber).id),
+    picks: picks.map((pick) => ({
+      predictionId: pick.id,
+      settled: { result: wrongIds.includes(pick.sportEventRoundMatchId) ? PickOutcome.BUSTED : PickOutcome.CORRECT, points: wrongIds.includes(pick.sportEventRoundMatchId) ? 0 : 1, sportEventParticipantId: expectDefined(pick.sportEventParticipantId ?? undefined) },
+    })),
+  });
+}
+
 /** The entry's home-team picks on the week's games, given in the order named. */
 function pickHome(w: PicksWorld, entry: Entry, week: Week, matchNumbers: readonly number[], at = AT) {
   return writePicks(w.predictions, {
@@ -303,19 +316,6 @@ describeRepositoryContract<PicksWorld>(
         expect(gameIds(await w.predictions.findByEntryAndEvent(entry.entryId, week.sportEventId))).toEqual([1, 2, 3].map((n) => week.game(n).id));
       });
     });
-
-    /** Settles the entries' picks on the week's games: each pick on a game named in `wrong` as wrong, every other as right. */
-    async function settlePicks(w: PicksWorld, contestId: string, week: Week, picks: readonly ContestEntryRoundMatchPrediction[], wrong: readonly number[]) {
-      const wrongIds = wrong.map((matchNumber) => week.game(matchNumber).id);
-      await w.predictions.saveSettled({
-        contestId,
-        sportEventRoundMatchIds: [1, 2, 3].map((matchNumber) => week.game(matchNumber).id),
-        picks: picks.map((pick) => ({
-          predictionId: pick.id,
-          settled: { result: wrongIds.includes(pick.sportEventRoundMatchId) ? PickOutcome.BUSTED : PickOutcome.CORRECT, points: wrongIds.includes(pick.sportEventRoundMatchId) ? 0 : 1, sportEventParticipantId: expectDefined(pick.sportEventParticipantId ?? undefined) },
-        })),
-      });
-    }
 
     describe('ContestEntryRoundMatchPredictionRepository.findInSeasonSlots', () => {
       it('answers the entries\' picks on the named weeks\' games alone, by entry then in game order, each with its event, week, team and what settlement saved on it', async () => {
@@ -511,3 +511,23 @@ describeRepositoryContract<PicksWorld>(
     });
   },
 );
+
+// Against Postgres only: the in-memory world plays no opened leaderboard row (#4096).
+it('ContestEntryStandingRepository.findSettledChampionOfEntry answers the team and result saved on the entry\'s champion pick, not another entry\'s, and none for an entry whose pick was never decided', async () => {
+  const w = await postgresWorld();
+  const week = await w.week(AT);
+  const mine = await w.entry([week.sportEventId], ContestType.BRACKET);
+  const [other, undecided] = [await w.anotherEntry(mine), await w.anotherEntry(mine)];
+  for (const each of [mine, other, undecided]) await pickHome(w, each, week, [3]);
+  const pickOf = async (each: Entry) => expectDefined((await w.predictions.findByEntriesAndEvent([each.entryId], week.sportEventId)).at(0));
+  await settlePicks(w, mine.contestId, week, [await pickOf(mine), await pickOf(other)], [3]);
+  await w.standings.upsertMany(mine.contestId, await Promise.all([mine, other, undecided].map(async (each) => ({
+    contestId: each.contestId, contestEntryId: each.entryId, position: 1, displayPosition: '1', scoredPickCount: 1, correctPickCount: 0, asOf: AT, settledAt: AT, totalScore: 0,
+    survivor: null, bracket: { championPredictionId: (await pickOf(each)).id },
+  }))));
+  const standings = new PrismaContestEntryStandingRepository(getAppPrisma());
+
+  expect(await standings.findSettledChampionOfEntry(mine.entryId))
+    .toEqual({ contestEntryId: mine.entryId, sportEventParticipantId: expectDefined(sideParticipantId(week.game(3), 2)), result: PickOutcome.BUSTED });
+  expect(await standings.findSettledChampionOfEntry(undecided.entryId)).toBeNull();
+});

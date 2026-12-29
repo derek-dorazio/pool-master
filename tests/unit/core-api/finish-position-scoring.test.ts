@@ -153,6 +153,11 @@ describe('finish position — unofficial and unscorable results', () => {
     expect(row.detail).toEqual({ scoringFamily: ScoringFamily.FINISH_POSITION });
     expect(row.asOf).toEqual(new Date('2026-05-02T22:00:00.000Z'));
   });
+
+  it('explains one picked runner alone with the same finish-position detail', () => {
+    const [arrow] = field([{ name: 'Arrow', result: { finishPosition: 1 } }]);
+    expect(family.detailOfRows([arrow], { highestStartedRound: 1, seedById: new Map() }, RACE, WIN_PLACE_SHOW, { slotDefinitionIds: [] })).toEqual([{ scoringFamily: ScoringFamily.FINISH_POSITION }]);
+  });
 });
 
 describe('finishing places', () => {

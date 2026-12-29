@@ -330,6 +330,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           if (!board) throw new Error('no bracket board');
           return {
             leaderboard: { contestId: contest.id, contestStatus: contest.status, sportEventId: contest.sportEventIds[0] ?? '', eventCancelled: false, gameCount: 63, finalTotalPoints: null, entries: board.entries },
+            live: null,
           };
         },
       },

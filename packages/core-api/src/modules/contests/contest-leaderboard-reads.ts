@@ -4,17 +4,19 @@
  * set of reads for both, so the live leaderboard and the settled result cannot drift apart.
  */
 import type {
+  BracketTeam,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntrySeasonTeamEventPick,
   FieldGameRepository,
   GamePlayerScoreRepository,
+  PickedFieldRow,
   ScoringFieldRow,
   SportEventParticipantView,
 } from '@poolmaster/shared/db';
 import { rosterPickPoolOf } from '@poolmaster/shared/db';
-import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
-import type { LeaderboardFieldReads, SettlementFieldReads } from '../events/event-field-reader';
+import { itemAt, ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { LeaderboardFieldReads, PickedRowReads, SettlementFieldReads } from '../events/event-field-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   buildContestEntryStanding,
@@ -25,6 +27,7 @@ import {
   type ParticipantScore,
 } from './contest-leaderboard-calculator';
 import { scoringFamilyForEvent, type FieldScoringEvent, type FieldScoringEventRead } from '../scoring-families';
+import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { weightedStatPoints } from '../player-scores/composite-score';
 
@@ -121,16 +124,62 @@ export async function scoreContestField(
   deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames'>,
   input: { contestId: string; sportEventId: string; field: readonly ScoringFieldRow[]; matches: readonly SportEventRoundMatchStructure[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
 ): Promise<ParticipantScore[]> {
-  const { contestId, sportEventId, field, matches, event, scoring, coverage } = input;
-  if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) {
-    // The event's rounds (#3523) and which the feed called off (#3359), read here for scoring
-    // alone, and only for an event whose slots play FIELD, as the field read decides it (#2227):
-    // a head-to-head event has none.
-    const rounds = eventPlaysField(event)
-      ? (await deps.fieldGames.findFieldRounds([sportEventId])).map(({ roundNumber, calledOff }) => ({ roundNumber, calledOff }))
-      : [];
-    return toParticipantScores(field, { ...event, rounds, matches }, scoring, coverage);
+  const { field, scoring, coverage } = input;
+  return scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL
+    ? compositeScores(deps, input, field)
+    : toParticipantScores(field, await scoringEventOf(deps, input), scoring, coverage);
+}
+
+/**
+ * How the named picks of a settled slot's event scored (#4096), beside the scores its settlement
+ * saved: the picks' own rows and result lines, asked of the events owner by row id, read through the
+ * same scoring family as the live board. A score is never worked out: each one here is null, for the
+ * saved value to fill (`settledContestEntryStandings`).
+ *
+ * Don't use for: a slot still in play, whose board scores its whole field (`scoreContestField`).
+ */
+export async function pickedRowScores(
+  deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames'> & { eventField: Pick<PickedRowReads, 'highestStartedRound'> },
+  input: Omit<Parameters<typeof scoreContestField>[1], 'field'> & { rows: readonly PickedFieldRow[]; teams: readonly BracketTeam[] },
+): Promise<ParticipantScore[]> {
+  const { rows, teams, sportEventId, event, scoring, coverage } = input;
+  if (rows.length === 0) return [];
+  if (scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL) {
+    return (await compositeScores(deps, input, rows)).map((score) => ({ ...score, score: null }));
   }
+  const [scoringEvent, highestStartedRound] = await Promise.all([
+    scoringEventOf(deps, input),
+    // Only a field event has rounds a competitor may have missed.
+    eventPlaysField(event) ? deps.eventField.highestStartedRound(sportEventId) : 0,
+  ]);
+  const details = scoringFamilyForEvent(event).detailOfRows(rows, { highestStartedRound, seedById: knockoutSeeds(teams) }, scoringEvent, scoring, coverage);
+  return rows.map((row, index) => ({
+    sportEventParticipantId: row.entry.id,
+    name: row.participant.name,
+    score: null,
+    detail: itemAt(details, index, 'score detail'),
+    asOf: row.standing?.asOf ?? null,
+  }));
+}
+
+/** The event as its scoring family reads it: with its rounds (#3523) and which the feed called off (#3359), read for scoring alone, and its matches. */
+async function scoringEventOf(
+  deps: Pick<ContestLeaderboardReadDeps, 'fieldGames'>,
+  { sportEventId, event, matches }: { sportEventId: string; event: FieldScoringEventRead; matches: readonly SportEventRoundMatchStructure[] },
+): Promise<FieldScoringEvent> {
+  // Only for an event whose slots play FIELD, as the field read decides it (#2227): a head-to-head event has none.
+  const rounds = eventPlaysField(event)
+    ? (await deps.fieldGames.findFieldRounds([sportEventId])).map(({ roundNumber, calledOff }) => ({ roundNumber, calledOff }))
+    : [];
+  return { ...event, rounds, matches };
+}
+
+/** Each named row's composite total (#2030) and stat line, from its stored Game scores alone. */
+async function compositeScores(
+  deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals'>,
+  { contestId, sportEventId }: { contestId: string; sportEventId: string },
+  field: readonly Pick<ScoringFieldRow, 'entry' | 'participant'>[],
+): Promise<ParticipantScore[]> {
   const totals = new Map((await deps.compositeTotals.findCompositeTotals({
     contestId,
     sportEventId,

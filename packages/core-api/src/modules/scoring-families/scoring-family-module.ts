@@ -19,7 +19,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
 import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchStructure, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
+import type { ParticipantScore, ParticipantScoreDetail } from '../contests/contest-leaderboard-calculator';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type {
@@ -61,6 +61,14 @@ export type FieldScoringEvent = FieldScoringEventRead & {
   /** The event's head-to-head matches, every one of them, with who won each and no score (#4052); none for a family that does not score from them. */
   matches: readonly SportEventRoundMatchStructure[];
 };
+
+/** What explaining some of a field's rows reads of the rest of the field (#4096). */
+export interface WholeFieldFacts {
+  /** The highest round any row of the field has a score in; 0 before the first. */
+  highestStartedRound: number;
+  /** Every row's seed as the upset bonus reads it (`knockoutSeeds`); empty for a family that does not score from matches. */
+  seedById: ReadonlyMap<string, number | null>;
+}
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
@@ -167,6 +175,21 @@ export interface ScoringFamilyModule {
     scoring: ContestScoringSettings,
     coverage: ContestRoundCoverage,
   ): ParticipantScore[];
+
+  /**
+   * How each of these rows' scores came about, in their order, by the same rules as `scoreField`:
+   * what an entry's settled picks show beside the scores its settlement saved (#4096). `rows` are
+   * some of the field, and `wholeField` what the rules read of the rest.
+   *
+   * Don't use for: a score, which needs the whole field (`scoreField`) or was saved by a settlement.
+   */
+  detailOfRows(
+    rows: readonly ScoringFieldRow[],
+    wholeField: WholeFieldFacts,
+    event: FieldScoringEvent,
+    scoring: ContestScoringSettings,
+    coverage: ContestRoundCoverage,
+  ): ParticipantScoreDetail[];
 
   /**
    * The live-score category the family accepts and how it writes one, or null when it takes

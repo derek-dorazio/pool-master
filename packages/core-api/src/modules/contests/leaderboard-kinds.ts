@@ -3,17 +3,7 @@
  * it does not show yet starts. The boards themselves are computed on read and kept by
  * `LeaderboardCache` (#3114), keyed by the versions of what they are computed from.
  */
-import { ContestType, type Contest } from '@poolmaster/shared/domain';
-
-/** Which leaderboard a board is: each contest has one, by how its entries pick. */
-export const LeaderboardKind = {
-  /** A lineup of participants, scored by their results: golf, racing, knockout. */
-  ROSTER: 'ROSTER',
-  BRACKET: 'BRACKET',
-  PICK_EM: 'PICK_EM',
-  SURVIVOR: 'SURVIVOR',
-} as const;
-export type LeaderboardKind = (typeof LeaderboardKind)[keyof typeof LeaderboardKind];
+import { ContestType, LeaderboardKind, type Contest } from '@poolmaster/shared/domain';
 
 /** The contest's leaderboard; none for squares, whose grid is its board. */
 export function leaderboardKindOf(contest: Pick<Contest, 'contestType'>): LeaderboardKind | null {

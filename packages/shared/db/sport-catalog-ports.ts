@@ -1483,6 +1483,16 @@ export interface ScoringFieldRow {
 }
 
 /**
+ * One picked row's own result lines in an event, as an opened leaderboard row shows how its picks
+ * scored (#4096): what scoring reads of it, with its place in the event as shown.
+ *
+ * Don't use for: a whole field (`ScoringFieldRow`), or its price or tier (`SportEventTierService.pickValuesOfRows`).
+ */
+export type PickedFieldRow = Omit<ScoringFieldRow, 'standing'> & {
+  standing: (NonNullable<ScoringFieldRow['standing']> & Pick<SportEventParticipantStanding, 'displayPosition'>) | null;
+};
+
+/**
  * How far one field row has played: whether it is still in the event, and its own results round by
  * round. What says which round the whole field has finished.
  *
@@ -1667,6 +1677,22 @@ export interface SportEventParticipantRepository {
    * Game scores (use `GamePlayerScoreRepository.findCompositeTotals`).
    */
   findScoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]>;
+  /**
+   * The named rows of the event with their own result lines (#4096): an entry's picks, teams or
+   * competitors or players, in no set order. Only these rows' results are read, never the field's. A
+   * player row plays no match of its own, so it has no results and holds no seat.
+   *
+   * Don't use for: a whole field (use `findScoringFields`, `findFieldForEvent`); the row alone (use
+   * `findByIds`).
+   */
+  findPickedRows(event: Pick<FieldReadEvent, 'sportEventId' | 'playsField'>, sportEventParticipantIds: readonly string[]): Promise<PickedFieldRow[]>;
+  /**
+   * The highest round any of the event's field has a scored result in (#4096), 0 before the first:
+   * what tells a golfer's unplayed rounds without reading the field. One statement.
+   *
+   * Don't use for: which rounds have finished (use `findRoundProgress`).
+   */
+  findHighestStartedRound(sportEventId: string): Promise<number>;
   /**
    * How far each row of the event's field has played, round by round, in no set order: what the
    * standings emails tell the last finished round by.
@@ -1977,6 +2003,13 @@ export interface RowValuation extends ValuationTierKeyAndPrice {
   sportEventParticipantId: string;
 }
 
+/** What a picked row shows of a slot's set: its tier's number and its price, each null where the set gives none. */
+export interface PickedRowValue {
+  sportEventParticipantId: string;
+  tierNumber: number | null;
+  price: number | null;
+}
+
 /** An event slot due a player tier set (`SportEventRepository.findPlayerSetDue`), as its build reads it. */
 export interface PlayerSetDueSlot extends ValuedSlot {
   /** The event's Season slots before it in play order: a team that lost a decided match in one is out of the set. */
@@ -2023,6 +2056,13 @@ export interface SportEventSlotParticipantValuationRepository {
    * (`findTierKeysAndPrices`), or the ids alone (`findIdsOfRows`).
    */
   findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]>;
+  /**
+   * What the slot's set of `setKind` shows of these picked rows (#4096), each by its row, in one
+   * read: its tier's number and its price, for one entry's lineup on its opened leaderboard row. A
+   * row with no valuation is left out; none for no rows.
+   * Don't use for: the whole set (`findBySlot`), or what a root admin's save compares (`findOfRows`).
+   */
+  findPickValuesOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<PickedRowValue[]>;
   /**
    * The ids of these field rows' valuations in the slot's set of `setKind`, by field row, in one
    * read: what the overrides a save opens are keyed by, once the save has written each row's

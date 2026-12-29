@@ -41,3 +41,20 @@ export function requireSettledWeeks(contest: Pick<Contest, 'id'>, weeks: readonl
   const open = weeks.find((week) => !week.settled && !week.cancelled);
   if (open !== undefined) throw new Error(`Completed contest ${contest.id} saved nothing for its week ${open.contestSeasonSlotId}.`);
 }
+
+/** A saved standing, of a contest or one covered slot, as the standings calculator reads it. */
+export function toSettledStanding(standing: {
+  contestEntryId: string;
+  position: number | null;
+  displayPosition: string | null;
+  scoredPickCount: number;
+  totalScore: number | null;
+}) {
+  return {
+    contestEntryId: standing.contestEntryId,
+    position: standing.position,
+    displayPosition: standing.displayPosition,
+    scoredPickCount: standing.scoredPickCount,
+    score: standing.totalScore,
+  };
+}
