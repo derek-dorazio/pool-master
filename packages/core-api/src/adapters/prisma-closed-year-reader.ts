@@ -4,7 +4,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, HistoryContestTrophy, LeagueChampionshipYearKey, TrophyRun } from '@poolmaster/shared/db';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, HistoryContestTrophy, LeagueChampionshipYearKey, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, type EventNameFields } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -197,13 +197,31 @@ export class PrismaClosedYearReader implements ClosedYearReader {
   async findTrophyRuns(leagueId: string, championshipYears: readonly number[]): Promise<TrophyRun[]> {
     if (championshipYears.length === 0) return [];
     const rows = await this.prisma.leagueChampionshipYearContest.findMany({
-      where: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } }, trophyTemplateId: { not: null } },
-      orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+      ...trophyRunsOf(leagueId, championshipYears),
       select: { ...TROPHY_RUN_SELECT, finishes: { where: WON, orderBy: { squadId: 'asc' }, select: { squadId: true } } },
     });
     return rows.flatMap((row): TrophyRun[] => {
       const trophy = trophyOf(row);
       return trophy === null ? [] : [{ ...trophyRunFactsOf(row), trophy, winnerSquadIds: row.finishes.map((finish) => finish.squadId) }];
+    });
+  }
+
+  async findSquadTrophyRuns(leagueId: string, squadId: string, championshipYears: readonly number[]): Promise<SquadTrophyRun[]> {
+    if (championshipYears.length === 0) return [];
+    const rows = await this.prisma.leagueChampionshipYearContest.findMany({
+      ...trophyRunsOf(leagueId, championshipYears),
+      select: { ...TROPHY_RUN_SELECT, contestId: true, rankedEntryCount: true, finishes: { where: { squadId, outcome: ClosedYearFinishOutcome.PLACED }, select: { place: true, tiedCount: true } } },
+    });
+    return rows.flatMap((row): SquadTrophyRun[] => {
+      const trophy = trophyOf(row);
+      const own = row.finishes.at(0);
+      return trophy === null ? [] : [{
+        ...trophyRunFactsOf(row),
+        contestId: row.contestId,
+        trophy,
+        rankedEntryCount: row.rankedEntryCount,
+        squadFinish: own === undefined ? null : { place: placed(own.place), tiedCount: placed(own.tiedCount) },
+      }];
     });
   }
 
@@ -266,6 +284,14 @@ export class PrismaClosedYearReader implements ClosedYearReader {
     });
     return new Map(rows.map((row) => [row.leagueChampionshipYearId, row._count._all]));
   }
+}
+
+/** The contests of the closed years that their close keyed to a trophy, in the order they settled. */
+function trophyRunsOf(leagueId: string, championshipYears: readonly number[]) {
+  return {
+    where: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } }, trophyTemplateId: { not: null } },
+    orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
+  } satisfies Prisma.LeagueChampionshipYearContestFindManyArgs;
 }
 
 type ContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof CONTEST_SELECT }>;
