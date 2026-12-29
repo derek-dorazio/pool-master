@@ -51,6 +51,7 @@ import { LeagueStatus,
   type Contest,
   type ContestWithCoverage,
   type ContestWithDraw,
+  type ContestGamePickRules,
   type ContestScoringSetup,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
@@ -132,7 +133,7 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
-  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest'>;
+  configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest' | 'findGamePickRulesByContest'>;
   entries: Pick<ContestEntryRepository, 'findById' | 'findByIdWithSquad'>;
   /** Whether the viewer owns the entry's team; every owner of it only for a submit, whose receipt goes to them all. */
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser'>;
@@ -558,7 +559,8 @@ interface WeekToWrite extends Pick<WeekRules, 'engine' | 'window' | 'games' | 'c
   contest: Pick<Contest, 'id'>;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
   entrySlotId: string;
-  configuration: ContestScoringSetup | null;
+  /** The rules and tiebreaker the week is checked by; a reopen reads no scoring. */
+  configuration: ContestGamePickRules | null;
   entry: ContestEntry;
   weekMatchIds: ReadonlySet<string>;
   /** The entry's other weeks, for an engine that reads them (survivor); else null. */
@@ -575,8 +577,10 @@ type WeekChecks = Pick<WeekToWrite, 'engine' | 'configuration' | 'games' | 'seas
 type WeekRefusalFacts = Pick<WeekToWrite, 'entry' | 'season'> & Pick<WeekPicks, 'confidenceGames'>;
 
 /** What a pick screen shows of one entry's week (`buildView`). */
-interface PickPageWeek extends WeekSetup, WeekPicks, Pick<WeekToWrite, 'entrySlotId' | 'configuration' | 'season' | 'now'> {
+interface PickPageWeek extends WeekSetup, WeekPicks, Pick<WeekToWrite, 'entrySlotId' | 'season' | 'now'> {
   contest: ContestWithDraw;
+  /** The rules and tiebreaker, with the scoring the shown picks' points are worked out by. */
+  configuration: ContestScoringSetup | null;
   /** The Season slot of the entry's covered slot: what a week's scores are read by. */
   entrySeasonSlotId: string;
   /** Whether the week has settled (#4064): its picks then show what settlement saved, and nothing is scored again. */
@@ -606,10 +610,9 @@ type TiebreakerWindow = Pick<PickPageWeek, 'tiebreakerGame' | 'engine' | 'contes
 /** What decides which picks stand: the teams each game offers the entry. */
 type PickedGames = Pick<WeekSetup, 'engine' | 'games' | 'seedOf' | 'withdrawn' | 'fedSeats' | 'reseedByes'>;
 
-/** One entry's week as its address names it, found and checked, before anything of its event is read. */
+/** One contest week as a request's address names it, found and checked, before its entry or anything of its event is read. */
 interface AddressedWeek {
   contest: ContestWithDraw;
-  entry: ContestEntryWithSquad;
   slot: ContestWeek;
 }
 
@@ -1176,51 +1179,64 @@ export class PredictionService {
     return this.deps.now();
   }
 
-  /** The week as its pick screen shows it, to any member of its league: for `getGamePicks`. */
+  /**
+   * The week as its pick screen shows it, to any member of its league: for `getGamePicks`.
+   * Don't use for: a change to it (`weekForSave`, `weekForSubmit`), or a week no screen shows
+   * (`weekForReopen`).
+   */
   private async weekForPickPage(input: GamePicksInput): Promise<PickPageWeek> {
     const week = await this.addressedWeekOf(input);
-    const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week), this.ownsEntry(week.entry, input.actorUserId)]);
-    return { ...shown, ownEntry };
+    const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
+    const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week, entry), this.ownsEntry(entry, input.actorUserId)]);
+    return { ...shown, entry, ownEntry };
   }
 
   /**
    * The week a pick save changes: for `saveGamePicks`, which answers with the pick screen, so it
    * reads what the screen shows and what the change is judged by under the lock.
+   * Don't use for: only showing the week (`weekForPickPage`), or a submit, whose receipt names the
+   * team and goes to its every owner (`weekForSubmit`).
    */
   private async weekForSave(input: GamePicksInput): Promise<SaveWeek> {
     const week = await this.addressedWeekOf(input);
-    const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week), this.ownsEntry(week.entry, input.actorUserId)]);
-    return { ...shown, ownEntry };
+    const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
+    const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week, entry), this.ownsEntry(entry, input.actorUserId)]);
+    return { ...shown, entry, ownEntry };
   }
 
   /**
    * The week an entry submits: for `submitGamePicks`, which answers with the pick screen. It reads
-   * every owner of the entry's team, each of whom gets the receipt; the viewer is one of them or
-   * may not submit.
+   * the entry's team's name and its every owner, each of whom gets the receipt; the viewer is one
+   * of them or may not submit.
+   * Don't use for: a pick save, which sends no receipt (`weekForSave`).
    */
   private async weekForSubmit(input: GamePicksInput): Promise<SubmitWeek> {
     const week = await this.addressedWeekOf(input);
-    const [shown, squadMemberships] = await Promise.all([this.shownWeekOf(week), this.deps.squadMemberships.findBySquad(week.entry.squadId)]);
-    return { ...shown, squadMemberships, ownEntry: squadMemberships.some((membership) => membership.userId === input.actorUserId) };
+    const entry = this.entryOfContest(await this.deps.entries.findByIdWithSquad(input.entryId), input);
+    const [shown, squadMemberships] = await Promise.all([this.shownWeekOf(week, entry), this.deps.squadMemberships.findBySquad(entry.squadId)]);
+    return { ...shown, entry, squadMemberships, ownEntry: squadMemberships.some((membership) => membership.userId === input.actorUserId) };
   }
 
   /**
    * The week a void may send back to draft: for `reopenVoidedWeek`, which holds its contest and
    * entry. Only what the week's check reads: no viewer, no seeds or play-ins, none of the entry's
-   * picks (the lock reads them), and the field only where a survivor's used teams are told by it.
+   * picks (the lock reads them), no scoring, and the field only where a survivor's used teams are
+   * told by it.
+   * Don't use for: an owner's change, which answers with the pick screen (`weekForSave`).
    */
   private async weekForReopen(contest: ContestWithCoverage, contestSeasonSlotId: string, entry: ContestEntry): Promise<WeekToWrite> {
     const { contestType, scope } = this.contestWeekOf(contest, contestSeasonSlotId);
     const [sportEvent, configuration, matches] = await Promise.all([
-      this.contestEventOf(contest.id, scope.sportEventId),
-      this.deps.configurations.findScoringSetupByContest(contest.id),
+      this.deps.sportEvents.findRowById(scope.sportEventId),
+      this.deps.configurations.findGamePickRulesByContest(contest.id),
       this.weekSchedules(contestType, scope),
     ]);
+    if (sportEvent === null) throw selectionErrors.eventNotInContest(scope.sportEventId, contest.id);
     const rules = this.gameRulesOf(contest.id, contestType, configuration);
     const week = this.weekRules(rules, scope, sportEvent, matches, await this.pollsFor(rules, sportEvent.id));
     const now = this.now();
     const loaded = week.engine.readsEarlierWeeks
-      ? await this.loadSeason(contest, entry, contestSeasonSlotId, { sportEvent, matches }, await this.deps.field.findBySportEvent(sportEvent.id), rules, now)
+      ? await this.loadSeason(contest, entry, contestSeasonSlotId, { matches }, await this.deps.field.findBySportEvent(sportEvent.id), rules, now)
       : null;
     return {
       ...week,
@@ -1235,14 +1251,17 @@ export class PredictionService {
     };
   }
 
-  /** The contest, entry and week a request's address names, each refused when it is not there or not this contest's. */
-  private async addressedWeekOf({ contestId, entryId, contestSeasonSlotId }: GamePicksInput): Promise<AddressedWeek> {
+  /** The contest and week a request's address names, each refused when it is not there. */
+  private async addressedWeekOf({ contestId, contestSeasonSlotId }: GamePicksInput): Promise<AddressedWeek> {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    const slot = this.contestWeekOf(contest, contestSeasonSlotId);
-    const entry = await this.deps.entries.findByIdWithSquad(entryId);
+    return { contest, slot: this.contestWeekOf(contest, contestSeasonSlotId) };
+  }
+
+  /** The entry a request's address names, as its action read it; refused when it is not there or not this contest's. */
+  private entryOfContest<Entry extends ContestEntry>(entry: Entry | null, { entryId, contestId }: Pick<GamePicksInput, 'entryId' | 'contestId'>): Entry {
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
-    return { contest, entry, slot };
+    return entry;
   }
 
   /** The contest's week on one covered slot; refused for a contest that picks no games, or a slot it does not cover. */
@@ -1273,7 +1292,7 @@ export class PredictionService {
     return sportEvent;
   }
 
-  private gameRulesOf(contestId: string, contestType: PredictionContestType, configuration: ContestScoringSetup | null): GameRules {
+  private gameRulesOf(contestId: string, contestType: PredictionContestType, configuration: ContestGamePickRules | null): GameRules {
     const rules = configuration?.rules;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigBroken(contestId);
     return rules;
@@ -1284,7 +1303,7 @@ export class PredictionService {
    * by: what the pick page, a save and a submit each read, since a change answers with the screen.
    * Don't use for: a change that answers with no screen (`weekForReopen`).
    */
-  private async shownWeekOf({ contest, entry, slot: { contestType, scope, coveredSlot } }: AddressedWeek): Promise<Omit<SubmitWeek, 'ownEntry' | 'squadMemberships'>> {
+  private async shownWeekOf({ contest, slot: { contestType, scope, coveredSlot } }: AddressedWeek, entry: ContestEntry): Promise<Omit<SubmitWeek, 'entry' | 'ownEntry' | 'squadMemberships'>> {
     const { sportEventId } = scope;
     const { contestSeasonSlotId } = coveredSlot;
     const [sportEvent, configuration, matches, predictions, field, fedPlaces] = await Promise.all([
@@ -1312,7 +1331,6 @@ export class PredictionService {
       // played, and no pick reads as settled without what its settlement saved.
       settled: coveredSlot.gamesSettled,
       configuration,
-      entry,
       weekMatchIds,
       ...weekPicksOf({ weekMatchIds, confidenceRange: setup.confidenceRange }, predictions),
       season: loaded?.season ?? null,
@@ -1416,14 +1434,15 @@ export class PredictionService {
    * own: a round after the one that put the entry out takes no pick. When teams can be picked
    * again once every team is used (#787), only the week's own cycle counts, and a cycle holds
    * every team in any of the contest's weeks (#836): a week missing a postponed game's teams does
-   * not end a cycle early. The week already loaded is not read again: only the other weeks are
-   * (#1201).
+   * not end a cycle early. The week's games already loaded are not read again: only the other
+   * weeks' are (#1201), nor is its event when the caller holds it as a contest shows it; a caller
+   * that does not leaves it out, and it is read with the other weeks' events.
    */
   private async loadSeason(
     contest: ContestWithCoverage,
     entry: ContestEntry,
     contestSeasonSlotId: string,
-    week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatchSchedule[] },
+    week: { sportEvent?: SportEvent; matches: readonly SportEventRoundMatchSchedule[] },
     field: readonly SportEventParticipant[],
     rules: GameRules,
     now: Date,

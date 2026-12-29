@@ -1474,7 +1474,6 @@ describe('game pick actions read what each one checks (#3989)', () => {
       ['SELECT sport_league_participants', 1],
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT squad_memberships', 1],
-      ['SELECT squads', 1],
       ['SELECT users', 1],
       ['UPDATE contest_entries', 1],
     ]);

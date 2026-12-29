@@ -220,6 +220,8 @@ export const ReadMemoKey = {
   contestConfigurationRosterRules: 'contest-configuration:roster-rules:',
   /** What a roster contest's room shows (`ContestPickSetup`): under the configuration's prefix too. */
   contestConfigurationPickSetup: 'contest-configuration:pick-setup:',
+  /** What a game pick week is checked complete by (`ContestGamePickRules`): under the configuration's prefix too. */
+  contestConfigurationGamePickRules: 'contest-configuration:game-pick-rules:',
   /** What a pick'em's picks are scored by (`ContestScoringSetup`): under the configuration's prefix too. */
   contestConfigurationScoringSetup: 'contest-configuration:scoring-setup:',
   /** What a roster contest's picks are scored by (`ContestRosterScoring`): under the configuration's prefix too. */

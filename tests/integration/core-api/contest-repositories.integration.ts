@@ -1238,6 +1238,7 @@ describe('ContestConfigurationRepository', () => {
     await expect(repository.findRulesByContest(contest.id)).resolves.toEqual(rules);
     await expect(repository.findRosterRulesByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode });
     await expect(repository.findPickSetupByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode, tiebreaker });
+    await expect(repository.findGamePickRulesByContest(contest.id)).resolves.toEqual({ rules, tiebreaker });
     await expect(repository.findScoringSetupByContest(contest.id)).resolves.toEqual({ rules, scoring: TEST_SCORING, tiebreaker });
     await expect(repository.findRosterScoringByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode, scoring: TEST_SCORING, tiebreaker });
     await expect(repository.findBracketScoringByContest(contest.id)).resolves.toEqual({ scoring: TEST_SCORING, tiebreaker });
@@ -1256,6 +1257,7 @@ describe('ContestConfigurationRepository', () => {
       rules: () => repository.findRulesByContest(contest.id),
       rosterRules: () => repository.findRosterRulesByContest(contest.id),
       pickSetup: () => repository.findPickSetupByContest(contest.id),
+      gamePickRules: () => repository.findGamePickRulesByContest(contest.id),
       tiebreaker: () => repository.findTiebreakerByContest(contest.id),
       entryLimit: () => repository.findEntryLimitByContest(contest.id),
       scoringSetup: () => repository.findScoringSetupByContest(contest.id),
@@ -1278,6 +1280,7 @@ describe('ContestConfigurationRepository', () => {
       rules: { statements: 1, joins: ['rules'] },
       rosterRules: { statements: 1, joins: ['rules', 'template'] },
       pickSetup: { statements: 1, joins: ['rules', 'template', 'tiebreaker'] },
+      gamePickRules: { statements: 1, joins: ['rules', 'tiebreaker'] },
       tiebreaker: { statements: 1, joins: ['tiebreaker'] },
       entryLimit: { statements: 1, joins: [] },
       scoringSetup: { statements: 1, joins: ['rules', 'scoring', 'tiebreaker'] },

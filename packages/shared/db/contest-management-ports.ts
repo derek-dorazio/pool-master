@@ -6,6 +6,7 @@ import type {
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestBracketScoring,
+  ContestGamePickRules,
   ContestPickSetup,
   ContestRosterRules,
   ContestRosterScoring,
@@ -90,10 +91,19 @@ export interface ContestConfigurationRepository {
    */
   findPickSetupByContest(contestId: string): Promise<ContestPickSetup | null>;
   /**
+   * What a game pick contest's week is checked complete by (`ContestGamePickRules`), the rules and
+   * the tiebreaker: for a week a voided pick may send back to draft (#3989). Null when it has no
+   * configuration.
+   * Don't use for: a pick screen or a board, which also score the picks
+   * (`findScoringSetupByContest`), or a roster contest's room (`findPickSetupByContest`).
+   */
+  findGamePickRulesByContest(contestId: string): Promise<ContestGamePickRules | null>;
+  /**
    * What a pick'em's game picks are taken, scored and ranked by (`ContestScoringSetup`): for a
-   * pick'em board, its settlement, and a game pick week. Null when it has no configuration.
-   * Don't use for: a roster board (`findRosterScoringByContest`), a bracket's
-   * (`findBracketScoringByContest`), or an email's summary (`findSummarySettingsByContest`).
+   * pick'em board, its settlement, and a game pick week as its screen shows it. Null when it has
+   * no configuration.
+   * Don't use for: a week no screen shows (`findGamePickRulesByContest`), a roster board
+   * (`findRosterScoringByContest`), a bracket's (`findBracketScoringByContest`), or an email's summary (`findSummarySettingsByContest`).
    */
   findScoringSetupByContest(contestId: string): Promise<ContestScoringSetup | null>;
   /**

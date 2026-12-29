@@ -63,6 +63,7 @@ export class InMemorySquares {
   repo(): ContestSquaresRepository {
     return {
       findSquares: (contestId) => Promise.resolve(this.boxesOf(contestId)),
+      countSquares: (contestId) => Promise.resolve(this.boxesOf(contestId).length),
       findSquareAt: (contestId, rowIndex, columnIndex) => Promise.resolve(this.boxes.get(boxKey(contestId, rowIndex, columnIndex)) ?? null),
       claim: (claim) => Promise.resolve(this.claim(claim)),
       clear: (box) => Promise.resolve(this.clear(box)),

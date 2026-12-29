@@ -454,7 +454,7 @@ describe('REOPEN_VOIDED_ENTRY_WEEKS job', () => {
       ['SELECT sport_events', 2],
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
     ]],
-  ] as const)('reopens a %s week reading only what its check does: the entry once, its picks under the lock, and no team name or member (#3989)', async (contestType, ceilings) => {
+  ] as const)('reopens a %s week reading only what its check does: the entry once, its picks under the lock, and no team name, member or scoring (#3989)', async (contestType, ceilings) => {
     const week1 = await providerWeek(WEEK_1);
     const week2 = await providerWeek(WEEK_2);
     const pool = await enteredContest(contestType, [week1, week2]);
@@ -470,6 +470,10 @@ describe('REOPEN_VOIDED_ENTRY_WEEKS job', () => {
 
     expect(result).toEqual({ reopenedCount: 1 });
     expectCountsWithin(statementCounts(statements), [...REOPEN_CEILINGS, ...ceilings]);
+    // No scoring is joined to the rules, and a pick'em's event is its own row, with no sport league.
+    const sql = statements.map((statement) => statement.sql).join('\n');
+    expect(sql).not.toContain('contest_scoring_finish_points');
+    if (contestType === ContestType.PICK_EM) expect(sql).not.toContain('"sport_leagues"');
   });
 
   it('[run-twice] a second run after the pool\'s week went back to draft reopens nothing and writes nothing', async () => {

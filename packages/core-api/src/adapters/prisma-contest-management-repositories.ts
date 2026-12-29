@@ -17,6 +17,7 @@ import type {
   TemplateChoice,
   ContestConfiguration,
   ContestBracketScoring,
+  ContestGamePickRules,
   ContestPickSetup,
   ContestRosterRules,
   ContestRosterScoring,
@@ -85,6 +86,13 @@ export class PrismaContestConfigurationRepository
         coverageMode: row.template.coverageMode,
         tiebreaker: mapTiebreaker(row.scoringConfiguration),
       };
+    });
+  }
+
+  async findGamePickRulesByContest(contestId: string): Promise<ContestGamePickRules | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationGamePickRules}${contestId}`, async () => {
+      const row = await this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: { ...RULES_SELECT, ...TIEBREAKER_SELECT }, relationLoadStrategy: 'join' });
+      return row === null ? null : { rules: toContestRules(row.rulesConfiguration), tiebreaker: mapTiebreaker(row.scoringConfiguration) };
     });
   }
 

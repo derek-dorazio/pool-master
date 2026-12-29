@@ -189,6 +189,18 @@ describeRepositoryContract<SquaresWorld>(
       });
     });
 
+    describe('ContestSquaresRepository.countSquares', () => {
+      it('counts the contest\'s claimed boxes and none of another contest\'s, zero before any claim', async () => {
+        const w = world();
+        const [mine, other] = [await w.board(), await w.board()];
+        expect(await w.squares.countSquares(mine.contestId)).toBe(0);
+        await w.squares.claim(claimOf(mine, 0, 3, 1));
+        await w.squares.claim(claimOf(mine, 1, 0, 7));
+        await w.squares.claim(claimOf(other, 0, 5, 5));
+        expect(await w.squares.countSquares(mine.contestId)).toBe(2);
+      });
+    });
+
     describe('ContestSquaresRepository.claim', () => {
       it('claims an empty box, refuses a taken one and one past the entry\'s limit, and lets the same box be claimed on another contest', async () => {
         const w = world();

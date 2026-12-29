@@ -32,9 +32,15 @@ export interface ContestSquaresDrawWrite extends Omit<ContestSquaresDraw, 'drawn
 export interface ContestSquaresRepository {
   /**
    * The contest's claimed boxes, by row then column: the grid as the board shows it.
-   * Don't use for: one box (`findSquareAt`).
+   * Don't use for: one box (`findSquareAt`), or how many boxes are claimed (`countSquares`).
    */
   findSquares(contestId: string): Promise<ContestEntrySquare[]>;
+  /**
+   * How many of the contest's boxes are claimed (#3989): for the automatic draw, which asks whether
+   * the grid is full. The database counts them.
+   * Don't use for: a caller that also reads the boxes (`findSquares`).
+   */
+  countSquares(contestId: string): Promise<number>;
   /**
    * The claimed box at one place on the grid, null when nobody holds it: the box a clear names (#3989).
    * Don't use for: the whole grid (`findSquares`).

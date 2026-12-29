@@ -26,6 +26,10 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     return squaresOf(this.prisma, contestId);
   }
 
+  async countSquares(contestId: string): Promise<number> {
+    return this.prisma.contestEntrySquare.count({ where: { contestId } });
+  }
+
   async findSquareAt(contestId: string, rowIndex: number, columnIndex: number): Promise<ContestEntrySquare | null> {
     const row = await this.prisma.contestEntrySquare.findUnique({ where: { contestId_rowIndex_columnIndex: { contestId, rowIndex, columnIndex } } });
     return row && toSquare(row);

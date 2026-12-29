@@ -235,7 +235,7 @@ export class SquaresService {
     );
     const claimed = await this.undrawnBoardOf(context);
     // The claim that fills the board draws the numbers (#1760).
-    if (isBoardFull(claimed) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed);
+    if (isBoardFull(claimed.squares.length) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed);
     return this.buildBoard(claimed);
   }
 
@@ -302,7 +302,7 @@ export class SquaresService {
     if (context.contest.drawnAt !== undefined) return 'alreadyDrawn';
     if (!isDrawOpen(context)) return 'closed';
     // The numbers draw at the Game's lock (#3078), the moment claims close.
-    if (!isLocked(context.game, this.now()) && !isBoardFull({ squares: await this.deps.squares.findSquares(contestId) })) return 'notDue';
+    if (!isLocked(context.game, this.now()) && !isBoardFull(await this.deps.squares.countSquares(contestId))) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }
 
@@ -523,9 +523,9 @@ export class SquaresService {
   }
 }
 
-/** Whether every box of the grid is claimed. */
-function isBoardFull(context: Pick<SquaresBoardContext, 'squares'>): boolean {
-  return context.squares.length === SQUARES_BOX_COUNT;
+/** Whether a board with this many claimed boxes has every box of the grid claimed. */
+function isBoardFull(claimedCount: number): boolean {
+  return claimedCount === SQUARES_BOX_COUNT;
 }
 
 /**
