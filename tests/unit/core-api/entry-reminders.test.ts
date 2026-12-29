@@ -26,9 +26,9 @@ import { LeagueStatus,
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryRemindersSweep, EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
+import { contestEntryRemindersJobHandler, sendContestEntryReminderJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
-import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobQueue, BackgroundJobRunner, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -925,6 +925,17 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       world.contests.delete(id);
       await expect(service.remindBySend('send-1', before(CLOSES_AT, 48))).resolves.toBe(DISCARD_BACKGROUND_JOB);
       expect(outbox.rows).toEqual([]);
+    });
+
+    it('leaves a send whose emails could not be queued to the runner to try again, where a contest\'s own check fails for good', async () => {
+      const now = before(CLOSES_AT, 48);
+      const outage = new Error('The database is down');
+      const remindBySend = jest.fn().mockRejectedValue(outage);
+      const remindContest = jest.fn().mockRejectedValue(outage);
+
+      await expect(sendContestEntryReminderJobHandler({ remindBySend }, () => now)({ contestEntryReminderSendId: 'send-1' })).rejects.toBe(outage);
+      expect(remindBySend).toHaveBeenCalledWith('send-1', now);
+      await expect(contestEntryRemindersJobHandler({ remindContest }, () => now)({ contestId: 'contest-1' })).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     });
   });
 });
