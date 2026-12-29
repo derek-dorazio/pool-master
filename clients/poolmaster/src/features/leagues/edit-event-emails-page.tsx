@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { EventEmailDelivery, LeagueStatus } from '@poolmaster/contract';
+import { EventEmailDelivery, LeagueStatus, PlanFeature } from '@poolmaster/contract';
 import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
@@ -30,6 +30,7 @@ import {
   hasWeeklyDigest,
   type EventEmailSport,
 } from './event-emails-view';
+import { PlanNote } from '@/features/plans/plan-note';
 import { syncLeagueCaches } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
@@ -41,8 +42,8 @@ import { useLeagueFavoriteSportLeaguesQuery, favoriteSportLeagueReads } from './
  * starred in groups by sport, and how its commissioners hear about upcoming events. Favorites
  * never restrict anything: they come first, Create contest opens on the first one's sport, and
  * on a plan with event emails the commissioners are emailed about favorites only (no favorites:
- * every sport league). Every plan can choose favorites; the delivery choice shows only on a plan
- * with the weekly digest.
+ * every sport league). Every plan can choose favorites; the delivery choice is greyed, with the
+ * plan that has it, on a plan without the weekly digest (#4123).
  */
 export function EditEventEmailsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
@@ -200,23 +201,22 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
         })}
       </FormSection>
 
-      {offersDigest ? (
-        <FormSection testId="edit-event-emails-delivery" title={displayString('page.leagues.editEventHowYouGet')}>
-          <div aria-label={displayString('page.leagues.editEventHowYouGet')} className="grid gap-2" role="radiogroup">
-            {EVENT_EMAIL_DELIVERIES.map((option) => (
-              <ChoiceCard
-                isDisabled={isPending}
-                isSelected={option === delivery}
-                key={option}
-                onSelect={() => setDelivery(option)}
-                testId={`edit-event-emails-delivery-${option}`}
-              >
-                <ChoiceCardText description={EVENT_EMAIL_DELIVERY_COPY[option].description} label={EVENT_EMAIL_DELIVERY_COPY[option].label} />
-              </ChoiceCard>
-            ))}
-          </div>
-        </FormSection>
-      ) : null}
+      <FormSection testId="edit-event-emails-delivery" title={displayString('page.leagues.editEventHowYouGet')}>
+        {offersDigest ? null : <PlanNote features={[PlanFeature.EMAIL_EVENT_COMING_UP]} leagueCode={league.leagueCode} testId="edit-event-emails-delivery-plan" />}
+        <div aria-label={displayString('page.leagues.editEventHowYouGet')} className="grid gap-2" role="radiogroup">
+          {EVENT_EMAIL_DELIVERIES.map((option) => (
+            <ChoiceCard
+              isDisabled={isPending || !offersDigest}
+              isSelected={option === delivery}
+              key={option}
+              onSelect={() => setDelivery(option)}
+              testId={`edit-event-emails-delivery-${option}`}
+            >
+              <ChoiceCardText description={EVENT_EMAIL_DELIVERY_COPY[option].description} label={EVENT_EMAIL_DELIVERY_COPY[option].label} />
+            </ChoiceCard>
+          ))}
+        </div>
+      </FormSection>
     </FormPage>
   );
 }

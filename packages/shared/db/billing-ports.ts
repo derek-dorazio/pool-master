@@ -1,14 +1,12 @@
-import type { ContestStatus, LeaguePaymentKind, LeagueStatus } from '../domain';
+import type { LeaguePaymentKind, LeagueStatus } from '../domain';
 
-/** A contest's expansion and entry count (#987), read together. */
+/** A contest's expansions, summed (#987). */
 export interface ContestExpansionState {
   /**
    * The contest's highest expansion band, or null when it was never expanded. It is the contest's
    * entry cap only, never a price credit: a step up is credited `paidCents`.
    */
   expandedTo: number | null;
-  /** Every entry the contest holds, drafts included: what its cap counts. */
-  entryCount: number;
   /**
    * What was paid for the contest's expansions, in US cents (#2412): the sum of their payment
    * lines' `amountCents`. 0 for a contest never expanded, or expanded free.
@@ -52,11 +50,11 @@ export type ContestExpansionWriteResult =
 
 export interface ContestExpansionRepository {
   /**
-   * The contest's entry cap inputs for its expansion page (#931): its highest band, how many entries
-   * it holds (drafts included) and what its expansions were paid. For `ContestExpansionService`
-   * answering what a commissioner may buy next.
-   * Don't use for: several contests' bands (`findHighestBands`), or counting entries for anything
-   * but the cap (`ContestEntryRepository.countForContest`).
+   * What the contest's expansions came to, for its expansion page (#931): its highest band and what
+   * was paid. For `ContestExpansionService` answering what a commissioner may buy next.
+   * Returns: the highest band, null for none, and the sum paid; how many entries the contest holds is the contests owner's
+   * (`ContestEntryRepository.countAllOfContest`).
+   * Don't use for: several contests' bands (`findHighestBands`).
    */
   findState(contestId: string): Promise<ContestExpansionState>;
   /** Each listed contest's highest expansion band; a contest never expanded is absent. */
@@ -68,22 +66,14 @@ export interface ContestExpansionRepository {
   expand(write: ContestExpansionWrite): Promise<ContestExpansionWriteResult>;
 }
 
-/** Who a league's payment history line names as its payer: enough to show their name. */
-export interface PaymentPayer {
-  id: string;
-  firstName: string;
-  lastName: string;
-  username: string;
-  email: string;
-}
-
-/** One line of a league's payment history (#987), with its payer when they still exist. */
-export interface LeaguePaymentRecord {
+/** One line of a league's payment history (#987), with the ids of what it was for and who paid. */
+export interface LeaguePaymentLine {
   id: string;
   kind: LeaguePaymentKind;
-  /** The contest it was for, and where that contest stands; null when the contest was deleted. */
-  contest: { id: string; status: ContestStatus } | null;
-  payer: PaymentPayer | null;
+  /** The contest it was for; null when that contest was deleted. */
+  contestId: string | null;
+  /** The user who bought or gave it; null when their account was deleted. */
+  payerId: string | null;
   amountCents: number;
   description: string;
   /** A grant's reason (#1080); null for anything else, and for a grant written before #1080. */
@@ -91,18 +81,28 @@ export interface LeaguePaymentRecord {
   paidAt: Date;
 }
 
-/** One payment a user made (#987), with the league it was made in. */
-export interface PayerPaymentRecord {
+/** One payment a user made (#987), with the id of the league it was made in. */
+export interface PayerPaymentLine {
   id: string;
-  league: { id: string; name: string; leagueCode: string };
+  leagueId: string;
   amountCents: number;
   description: string;
   paidAt: Date;
 }
 
 export interface LeaguePaymentRepository {
-  /** The league's payment history, newest first. */
-  listForLeague(leagueId: string): Promise<LeaguePaymentRecord[]>;
-  /** The user's payments of the listed kinds, in any league, newest first. */
-  listForPayer(userId: string, kinds: readonly LeaguePaymentKind[]): Promise<PayerPaymentRecord[]>;
+  /**
+   * The league's payment history, newest first, for `PaymentHistoryService`, which names each
+   * line's contest and payer from their owners.
+   * Returns: each line's own columns with a grant's reason.
+   * Don't use for: what one user paid (`listForPayer`).
+   */
+  listForLeague(leagueId: string): Promise<LeaguePaymentLine[]>;
+  /**
+   * The user's payments of the listed kinds, in any league, newest first, for
+   * `PaymentHistoryService`, which names each line's league from its owner.
+   * Returns: each line's own columns.
+   * Don't use for: a league's own history (`listForLeague`).
+   */
+  listForPayer(userId: string, kinds: readonly LeaguePaymentKind[]): Promise<PayerPaymentLine[]>;
 }

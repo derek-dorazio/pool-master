@@ -16,7 +16,7 @@ import { emailRecipientOf, type EmailService } from '../email';
 
 export class PasswordChangedNotifier {
   constructor(
-    private readonly users: UserRepository,
+    private readonly users: Pick<UserRepository, 'findById'>,
     private readonly email: EmailService,
     private readonly appBaseUrl: string,
     private readonly logger?: FastifyBaseLogger,

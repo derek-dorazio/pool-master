@@ -34,7 +34,7 @@ export interface ParticipantFactAdmin {
 export interface ParticipantFactEntriesDeps {
   participants: Pick<SportLeagueParticipantRepository, 'findById' | 'writeFacts'>;
   /** Whether a feed writes the participant: its provider mapping (`participantAddedByOf`). */
-  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByParticipant'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'hasMapping'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** What follows a changed name (#3910): the boards that show the participant are computed again. */
@@ -67,8 +67,7 @@ export class ParticipantFactEntries {
     if (participant === null) throw new ParticipantFactEntryError(`Participant not found: ${participantId}`, 'PARTICIPANT_NOT_FOUND', 404);
     const sent = enteredOf(participant, entry);
     if (sent.length === 0) return;
-    const [mapping] = await this.deps.mappings.findByParticipant(participantId);
-    if (participantAddedByOf(mapping ?? null) === ParticipantAddedBy.ADMIN) {
+    if (participantAddedByOf(await this.deps.mappings.hasMapping(participantId)) === ParticipantAddedBy.ADMIN) {
       // No feed writes a participant added by hand: its facts are the admin's alone, written as
       // sent, with no note and no override, which nothing could ever close.
       const changed = sent.filter((each) => !sameAsHeld(each));

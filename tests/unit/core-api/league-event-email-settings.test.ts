@@ -3,11 +3,13 @@
  * which sport leagues it favors, and one email per event or a weekly digest, against the
  * in-memory league world and a stand-in favorites store.
  */
-import { LeagueStatus, EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
+import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
+import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { sportLeagueReadsOf } from '../../support/sport-league-reads';
 
@@ -19,7 +21,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const world = inMemoryLeagueWorld();
     const saved = new Map<string, string[]>();
     const favorites: LeagueFavoriteSportLeagueRepository = {
-      findByLeague: async (leagueId) => (saved.get(leagueId) ?? []).map((sportLeagueId) => ({ sportLeagueId, sport: Sport.GOLF })),
+      findByLeague: async (leagueId) => saved.get(leagueId) ?? [],
       findByLeagues: async () => new Map(),
       saveEventEmailSettings: async (leagueId, settings) => {
         saved.set(leagueId, [...settings.favoriteSportLeagueIds]);
@@ -30,6 +32,7 @@ describe('LeagueEventEmailSettingsService', () => {
       leagues: world.leagues,
       favorites,
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
+      planEntitlements: new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) }),
     });
     return { world, saved, settings };
   }
@@ -54,6 +57,31 @@ describe('LeagueEventEmailSettingsService', () => {
 
     await settings.update(league.id, { favoriteSportLeagueIds: [], eventEmailDelivery: EventEmailDelivery.PER_EVENT });
     expect(saved.get(league.id)).toEqual([]);
+  });
+
+  it('refuses turning the weekly digest on for a plan without "Coming up soon" emails, naming the feature and changing nothing', async () => {
+    const { world, saved, settings } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.FREE });
+
+    await expect(settings.update(league.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST }))
+      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+    expect(saved.has(league.id)).toBe(false);
+    expect((await world.leagues.findById(league.id))?.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
+  });
+
+  it('saves the favorites on a plan without "Coming up soon" emails when the delivery sent is one email per event, or the digest the league already has', async () => {
+    const { world, saved, settings } = setup();
+    const perEvent = world.addLeague({ plan: LeaguePlan.FREE });
+    const digest = world.addLeague({ plan: LeaguePlan.FREE, eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+
+    await settings.update(perEvent.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.PER_EVENT });
+    const kept = await settings.update(digest.id, { favoriteSportLeagueIds: [nascar.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+    const back = await settings.update(digest.id, { favoriteSportLeagueIds: [nascar.id], eventEmailDelivery: EventEmailDelivery.PER_EVENT });
+
+    expect(saved.get(perEvent.id)).toEqual([pgaTour.id]);
+    expect(saved.get(digest.id)).toEqual([nascar.id]);
+    expect(kept.eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
+    expect(back.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
   });
 
   it('refuses an id that is not a sport league with SPORT_LEAGUE_NOT_FOUND, changing nothing', async () => {

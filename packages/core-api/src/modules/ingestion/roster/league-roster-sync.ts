@@ -38,7 +38,7 @@ import { participantNamesChangedOf } from '../../participants/participant-names-
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ProviderDefinitionMappingRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -67,10 +67,14 @@ import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT_FOUND', 'SPORT_LEAGUE_NOT_SYNCED', 'PROVIDER_LEAGUE_REFUSED', 'PROVIDER_LEAGUE_UNKNOWN']);
 
 export interface LeagueRosterSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf' | 'findOurKeysProviderIds'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
-  rosters: SportLeagueRosterRepository;
+  rosters: Pick<SportLeagueRosterRepository, 'findRosterIds' | 'applyRoster'>;
+  /** The teams' rows in the Season's team list, which a roster row names. */
+  seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamIdsOf'>;
+  /** What the feed's position codes mean for the league. */
+  positionCodes: Pick<ProviderDefinitionMappingRepository, 'findPositionCodes'>;
   /** Whether the current Season's championship year takes no change any more (#4017), read in the write's unit. */
   years: ChampionshipYearFrozenRead;
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
@@ -208,7 +212,7 @@ export class LeagueRosterSync {
     }
     // What each of the feed's position codes means for the league (#3602): a position, pickable or
     // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
-    const codes = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
+    const codes = new Map((await this.options.positionCodes.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
     // Each code naming a position, pickable into a field or not (#3715): whether a player exists and
     // whether a field may pick him are two facts, so a player no field picks is still rostered, and
     // his box score lines map. `isFieldEligible` decides only what a field offers.
@@ -237,24 +241,25 @@ export class LeagueRosterSync {
     const ids = await this.options.rosters.findRosterIds({
       sportLeagueId: league.sportLeagueId,
       sportLeagueSeasonId: league.sportLeagueSeasonId,
-      providerCode: league.providerCode,
+      providerId: league.providerRowId,
       teamExternalIds: [...new Set(placed.map((entry) => entry.teamExternalId))],
       playerExternalIds: placed.map((entry) => entry.player.externalId),
     });
+    const seasonTeamIds = await this.options.seasonTeams.findSeasonTeamIdsOf(league.sportLeagueSeasonId, [...new Set(ids.participantIdByTeamExternalId.values())]);
 
     // A player a provider switch's re-map could not match waits for a root admin's "map to" (#2032):
     // a new participant for him now would make that a merge.
     const held = await this.options.findings.playersHeldForMapping({
       sportLeagueId: league.sportLeagueId,
       provider,
-      providerValues: placed.flatMap((entry) => (ids.playerByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
+      providerValues: placed.flatMap((entry) => (ids.playerIdByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
     });
     // The listed players we already hold, their rows locked, then their names and the standing
     // overrides of their own facts read under that lock (#3285): a root admin's correction of a
     // player's name is decided against, never written over.
     const knownIds = [...new Set(placed.flatMap((entry) => {
-      const known = ids.playerByExternalId.get(entry.player.externalId);
-      return known === undefined ? [] : [known.participantId];
+      const known = ids.playerIdByExternalId.get(entry.player.externalId);
+      return known === undefined ? [] : [known];
     }))];
     const { standing, current } = await participantFactsToWrite({ adminOverrides: this.options.adminOverrides, participants: this.options.participants }, knownIds);
     const overrides = new ParticipantOverrides(standing, league.providerCode);
@@ -276,9 +281,9 @@ export class LeagueRosterSync {
     for (const { player, teamExternalId, sportLeaguePositionId } of placed) {
       // The roster writes no team and no Season team row (#2337): a team id no team is mapped from
       // is unmapped, and a mapped team the Season does not list is raised on that team (#2422).
-      const seasonTeamId = ids.seasonTeamIdByExternalId.get(teamExternalId);
+      const mappedTeamId = ids.participantIdByTeamExternalId.get(teamExternalId);
+      const seasonTeamId = mappedTeamId === undefined ? undefined : seasonTeamIds.get(mappedTeamId);
       if (seasonTeamId === undefined) {
-        const mappedTeamId = ids.participantIdByTeamExternalId.get(teamExternalId);
         if (mappedTeamId === undefined) {
           unmappedTeams.set(teamExternalId, player.teamName);
           teamUnmapped += 1;
@@ -289,13 +294,13 @@ export class LeagueRosterSync {
         }
         continue;
       }
-      const known = ids.playerByExternalId.get(player.externalId);
+      const known = ids.playerIdByExternalId.get(player.externalId);
       if (known === undefined && held.has(player.externalId)) {
         heldForMapping += 1;
         notMatched(player);
         continue;
       }
-      const participantId = known?.participantId ?? randomUUID();
+      const participantId = known ?? randomUUID();
       const participantRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, internalId: participantId, ...providerRow(player) };
       if (known === undefined) {
         newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
@@ -339,7 +344,9 @@ export class LeagueRosterSync {
     await this.options.rosters.applyRoster({
       sportLeagueId: league.sportLeagueId,
       sportLeagueSeasonId: league.sportLeagueSeasonId,
-      providerId: ids.providerId,
+      providerId: league.providerRowId,
+      // A new player gets their own id at every other provider naming our keys the league reads.
+      ourKeysProviderIds: newPlayers.length === 0 ? [] : await this.options.sportLeagues.findOurKeysProviderIds(league.sportLeagueId),
       newPlayers,
       renamedPlayers,
       newRows,
@@ -365,7 +372,7 @@ export class LeagueRosterSync {
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: league.sportLeagueId,
       sportEventId: null,
-      providerId: ids.providerId,
+      providerId: league.providerRowId,
       providerValue: null,
       providerValueName: null,
       participantId,
@@ -382,7 +389,7 @@ export class LeagueRosterSync {
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: league.sportLeagueId,
       sportEventId: null,
-      providerId: ids.providerId,
+      providerId: league.providerRowId,
       providerValue: player.externalId,
       providerValueName: player.name,
     })));
@@ -397,7 +404,7 @@ export class LeagueRosterSync {
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: league.sportLeagueId,
       sportEventId: null,
-      providerId: ids.providerId,
+      providerId: league.providerRowId,
       providerValue: player.externalId,
       providerValueName: player.name,
     })));
@@ -412,7 +419,7 @@ export class LeagueRosterSync {
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: league.sportLeagueId,
       sportEventId: null,
-      providerId: ids.providerId,
+      providerId: league.providerRowId,
       providerValue: code,
       providerValueName: firstPlayerName,
     })));

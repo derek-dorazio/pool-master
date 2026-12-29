@@ -4,15 +4,16 @@
  * preview runs.
  */
 import { expect } from '@jest/globals';
-import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerLeagueRecord, CustomerReader } from '@poolmaster/shared/db';
-import { LeagueStatus, LeaguePlan, type CustomerUser } from '@poolmaster/shared/domain';
+import type { CustomerAccount } from '@poolmaster/shared/db';
+import { LeagueStatus, LeaguePlan, type League } from '@poolmaster/shared/domain';
+import { buildLeague, buildUser } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
-import { CustomerService, customerLeagues } from '../../../packages/core-api/src/modules/customers/customer-service';
+import { CustomerService, customerLeagues, type CustomerLeagueFacts, type CustomerServiceDeps } from '../../../packages/core-api/src/modules/customers/customer-service';
 
 const NOW = new Date('2026-11-19T12:00:00.000Z');
 
-function league(overrides: Partial<CustomerLeagueRecord> = {}): CustomerLeagueRecord {
-  return {
+function league(overrides: Partial<League> = {}): League {
+  return buildLeague({
     id: 'league-1',
     leagueCode: 'HOOPS22',
     name: 'Office Hoops',
@@ -21,25 +22,24 @@ function league(overrides: Partial<CustomerLeagueRecord> = {}): CustomerLeagueRe
     planRenewsAt: new Date('2027-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-09-01T00:00:00.000Z'),
     ...overrides,
-  };
+  });
 }
 
-function commissioner(overrides: Partial<CustomerLeagueCommissioner> = {}): CustomerLeagueCommissioner {
-  return { leagueId: 'league-1', userId: 'user-b', firstName: 'Ana', lastName: 'Ruiz', ...overrides };
-}
+const person = (id: string, firstName: string, lastName: string) => ({ id, firstName, lastName });
 
 function facts(overrides: Partial<CustomerLeagueFacts> = {}): CustomerLeagueFacts {
-  return { leagues: [league()], commissioners: [], memberCounts: new Map(), activeContestCounts: new Map(), ...overrides };
+  return { leagues: [league()], commissioners: [], users: [], memberCounts: new Map(), activeContestCounts: new Map(), ...overrides };
 }
 
 describe('customerLeagues', () => {
-  it('lists every active commissioner the reader found for a league, in the reader\'s order, with no owner among them', () => {
+  it('lists every active commissioner of a league, in the order they are read, each by the name on their account, with no owner among them', () => {
     const [row] = customerLeagues(facts({
       commissioners: [
-        commissioner({ userId: 'user-a', firstName: 'Ana', lastName: 'Diaz' }),
-        commissioner({ userId: 'user-b', firstName: 'Ben', lastName: 'Ruiz' }),
-        commissioner({ userId: 'user-c', firstName: 'Cy', lastName: 'Wu' }),
+        { leagueId: 'league-1', userId: 'user-a' },
+        { leagueId: 'league-1', userId: 'user-b' },
+        { leagueId: 'league-1', userId: 'user-c' },
       ],
+      users: [person('user-c', 'Cy', 'Wu'), person('user-a', 'Ana', 'Diaz'), person('user-b', 'Ben', 'Ruiz')],
     }), NOW);
 
     expect(row.commissioners).toEqual([
@@ -50,10 +50,11 @@ describe('customerLeagues', () => {
     expect(row).not.toHaveProperty('owner');
   });
 
-  it('gives each league its own commissioners and counts, and zero counts and no commissioners to a league the reader found none for', () => {
+  it('gives each league its own commissioners and counts, and zero counts and no commissioners to a league with none', () => {
     const rows = customerLeagues(facts({
       leagues: [league(), league({ id: 'league-2', name: 'Golf Pals' })],
-      commissioners: [commissioner({ leagueId: 'league-2', userId: 'user-g', firstName: 'Gail' })],
+      commissioners: [{ leagueId: 'league-2', userId: 'user-g' }],
+      users: [person('user-g', 'Gail', 'Ruiz')],
       memberCounts: new Map([['league-2', 7]]),
       activeContestCounts: new Map([['league-2', 2]]),
     }), NOW);
@@ -62,6 +63,15 @@ describe('customerLeagues', () => {
       expect.objectContaining({ id: 'league-1', commissioners: [], memberCount: 0, activeContestCount: 0 }),
       expect.objectContaining({ id: 'league-2', commissioners: [{ userId: 'user-g', firstName: 'Gail', lastName: 'Ruiz' }], memberCount: 7, activeContestCount: 2 }),
     ]);
+  });
+
+  it('leaves out a commissioner whose account was deleted between the two reads', () => {
+    const [row] = customerLeagues(facts({
+      commissioners: [{ leagueId: 'league-1', userId: 'user-gone' }, { leagueId: 'league-1', userId: 'user-a' }],
+      users: [person('user-a', 'Ana', 'Diaz')],
+    }), NOW);
+
+    expect(row.commissioners.map((found) => found.userId)).toEqual(['user-a']);
   });
 
   it('shows the preview end while the league is on the gifted plan and its date is ahead, and none once it has ended, ends this instant, or the league is on another plan', () => {
@@ -92,18 +102,37 @@ describe('customerLeagues', () => {
 });
 
 describe('CustomerService', () => {
-  const user: CustomerUser = {
-    id: 'user-1', email: 'ana@example.com', username: 'ana', firstName: 'Ana', lastName: 'Ruiz', isRootAdmin: false, status: 'ACTIVE',
-    leagues: [{ id: 'league-1', leagueCode: 'HOOPS22', name: 'Office Hoops' }], joinedAt: new Date('2026-09-02T00:00:00.000Z'), lastSignInAt: null,
-  };
-  const reader = (): CustomerReader => ({
-    readLeagueFacts: jest.fn().mockResolvedValue(facts()),
-    readUsers: jest.fn().mockResolvedValue([user]),
+  const HOOPS = { id: 'league-1', leagueCode: 'HOOPS22', name: 'Office Hoops' };
+  const GOLF = { id: 'league-2', leagueCode: 'GOLF22', name: 'Golf Pals' };
+  const account = (id: string, lastName: string): CustomerAccount => ({
+    id, email: `${id}@example.com`, username: id, firstName: 'Ana', lastName, isRootAdmin: false, status: 'ACTIVE', joinedAt: new Date('2026-09-02T00:00:00.000Z'), lastSignInAt: null,
+  });
+  const owners = () => ({
+    leagues: { findAllForCustomers: jest.fn(async () => [league()]) },
+    memberships: {
+      findCommissionersOfLeagues: jest.fn(async () => [{ leagueId: 'league-1', userId: 'user-1' }]),
+      countActiveByLeagues: jest.fn(async () => new Map([['league-1', 4]])),
+      findLeaguesOfActiveMembers: jest.fn(async () => [{ userId: 'user-1', league: GOLF }, { userId: 'user-1', league: HOOPS }]),
+    },
+    contests: { countActiveByLeagues: jest.fn(async () => new Map([['league-1', 3]])) },
+    users: { findAllForCustomers: jest.fn(async () => [account('user-1', 'Ruiz'), account('user-2', 'Wu')]), findByIds: jest.fn(async () => [buildUser({ id: 'user-1', firstName: 'Ana', lastName: 'Ruiz' })]) },
+  }) satisfies Omit<CustomerServiceDeps, 'now' | 'logger'>;
+
+  it('joins each league to its commissioners\' names, its members and its contests, asking each owner once about the leagues listed', async () => {
+    const deps = owners();
+
+    const leagues = await new CustomerService({ ...deps, now: () => NOW }).listLeagues();
+
+    expect(leagues).toEqual([expect.objectContaining({ id: 'league-1', commissioners: [{ userId: 'user-1', firstName: 'Ana', lastName: 'Ruiz' }], memberCount: 4, activeContestCount: 3 })]);
+    expect(deps.memberships.findCommissionersOfLeagues.mock.calls).toEqual([[['league-1']]]);
+    expect(deps.memberships.countActiveByLeagues.mock.calls).toEqual([[['league-1']]]);
+    expect(deps.contests.countActiveByLeagues.mock.calls).toEqual([[['league-1']]]);
+    expect(deps.users.findByIds.mock.calls).toEqual([[['user-1']]]);
   });
 
   it('lists every league with its preview judged against the service clock, and logs how many', async () => {
     const logger = fakeLogger();
-    const service = new CustomerService({ reader: reader(), now: () => new Date('2027-06-01T00:00:00.000Z'), logger });
+    const service = new CustomerService({ ...owners(), now: () => new Date('2027-06-01T00:00:00.000Z'), logger });
 
     const leagues = await service.listLeagues();
 
@@ -112,17 +141,19 @@ describe('CustomerService', () => {
   });
 
   it('judges the preview against the current time when no clock is given', async () => {
-    const leagues = await new CustomerService({ now: () => new Date(), reader: reader() }).listLeagues();
+    const leagues = await new CustomerService({ now: () => new Date(), ...owners() }).listLeagues();
 
     // The fixture's preview ends 2027-03-01, after any day this suite runs before then, and before any after.
     expect(leagues[0]?.giftEndsAt).toEqual(Date.now() < Date.parse('2027-03-01T00:00:00.000Z') ? new Date('2027-03-01T00:00:00.000Z') : null);
   });
 
-  it('lists every user as the reader found them', async () => {
+  it('lists every user, each with the leagues they are an active member of in the order read, and none for a user in no league', async () => {
     const logger = fakeLogger();
-    const users = await new CustomerService({ now: () => new Date(), reader: reader(), logger }).listUsers();
+    const deps = owners();
+    const users = await new CustomerService({ now: () => new Date(), ...deps, logger }).listUsers();
 
-    expect(users).toEqual([user]);
-    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.users.success', data: { userCount: 1 } }), expect.any(String));
+    expect(users).toEqual([{ ...account('user-1', 'Ruiz'), leagues: [GOLF, HOOPS] }, { ...account('user-2', 'Wu'), leagues: [] }]);
+    expect(deps.memberships.findLeaguesOfActiveMembers.mock.calls).toEqual([[['user-1', 'user-2']]]);
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.users.success', data: { userCount: 2 } }), expect.any(String));
   });
 });

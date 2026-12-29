@@ -7,8 +7,7 @@ import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolma
 import { LEAGUE_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, LeagueStatus, planOnGiftExtended, type League, type LeaguePlan, type LeagueStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import { deleteContestConfigurations } from './contest-configuration-delete';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 import type { WithoutStatus } from './without-status';
 
@@ -21,7 +20,7 @@ function planEndingBetween(after: Date, through: Date) {
 }
 
 export class PrismaLeagueRepository implements LeagueRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'leagues'>, private readonly locks: RowLocks) {}
 
   /** Remembered for the request (#1176): the gates, the handler and the services all ask for it. */
   async findById(id: string): Promise<League | null> {
@@ -39,36 +38,19 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
-  async deleteLeagueCascade(id: string): Promise<boolean> {
-    // The league's row first, and its status read behind it: an activation that committed first
-    // is seen, and one that comes after waits for the delete (#3024). Then the contests' row locks,
-    // the order a random draw takes them in (#646): league, team, contest (architecture-rules §5).
-    // The teams' rows `FOR UPDATE` in id order before the contests (#3556): the team deletes below
-    // take them anyway, and a settlement holds its teams' key shares before its contest, so taking
-    // the teams after the contests could deadlock with one.
-    if (await this.locks.league(id) !== LeagueStatus.INACTIVE) return false;
-    const squads = await this.prisma.squad.findMany({ where: { leagueId: id }, select: { id: true }, orderBy: { id: 'asc' } });
-    for (const squad of squads) {
-      await this.locks.squadForDelete(squad.id);
-    }
-    const contests = await this.prisma.contest.findMany({ where: { leagueId: id }, select: { id: true } });
-    await this.locks.contests(contests.map((contest) => contest.id));
-    await this.prisma.contestEntryPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
-    await this.prisma.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
-    await this.prisma.contestEntry.deleteMany({ where: { contest: { leagueId: id } } });
-    await deleteContestConfigurations(this.prisma, { contest: { leagueId: id } });
-    await this.prisma.contest.deleteMany({ where: { leagueId: id } });
+  async holdForDelete(id: string): Promise<boolean> {
+    return await this.locks.league(id) === LeagueStatus.INACTIVE;
+  }
+
+  async deleteHeld(id: string): Promise<void> {
     await this.prisma.leagueInvitation.deleteMany({ where: { leagueId: id } });
-    await this.prisma.squadOwnerInvitation.deleteMany({ where: { leagueId: id } });
-    await this.prisma.squadMembership.deleteMany({ where: { leagueId: id } });
     await this.prisma.leagueMembership.deleteMany({ where: { leagueId: id } });
-    // The league's saved history, its closed years and its cups, before its teams: a saved standing
-    // or finish keeps its team (#4017), and only the whole league's delete takes both.
-    await this.prisma.leagueChampionshipYear.deleteMany({ where: { leagueId: id } });
-    await this.prisma.cup.deleteMany({ where: { leagueId: id } });
-    await this.prisma.squad.deleteMany({ where: { leagueId: id } });
-    await forgettingReads(ReadMemoKey.league, () => this.prisma.league.delete({ where: { id }, select: { id: true } }));
-    return true;
+    await forgettingReads(ReadMemoKey.league, () => this.prisma.league.delete({ where: { id, status: LeagueStatus.INACTIVE }, select: { id: true } }));
+  }
+
+  async findAllForCustomers(): Promise<League[]> {
+    const rows = await this.prisma.league.findMany({ orderBy: [{ name: 'asc' }, { leagueCode: 'asc' }] });
+    return rows.map(mapToLeague);
   }
 
   async lockForYearClose(id: string): Promise<boolean> {
@@ -316,13 +298,13 @@ type NewLeague = Parameters<LeagueRepository['create']>[0];
  * Writes one league's columns other than its status, which moves only through `moveStatus`
  * (#3024, #3223). Answers the unsent statement, so a caller can put it in an array transaction.
  */
-export function updateLeague(db: RepositoryClient | RepositoryTransactionClient, id: string, data: WithoutStatus<Prisma.LeagueUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
+export function updateLeague(db: Pick<ClientFor<'leagues'>, 'league'>, id: string, data: WithoutStatus<Prisma.LeagueUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
   return db.league.update({ where: { id }, data, select: { id: true } });
 }
 
 /** Writes the columns other than the status of the leagues the caller's filter picks; answers the unsent statement. */
 export function updateLeaguesWhere(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: Pick<ClientFor<'leagues'>, 'league'>,
   where: Prisma.LeagueWhereInput,
   data: WithoutStatus<Prisma.LeagueUncheckedUpdateManyInput>,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {

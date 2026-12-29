@@ -11,9 +11,9 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 interface InactivateLeagueMemberUnitInput {
   leagueId: string;
   userId: string;
-  membershipRepo: LeagueMembershipRepository;
-  squadRepo?: SquadRepository;
-  squadMembershipRepo?: SquadMembershipRepository;
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser' | 'inactivate'>;
+  squadRepo?: Pick<SquadRepository, 'inactivateIfOwnerless'>;
+  squadMembershipRepo?: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'inactivate'>;
   /** KEEP_TEAM when the member's seat is being handed on: their team stays active with no owner. */
   whenLastOwnerLeaves: WhenLastOwnerLeaves;
   logger?: FastifyBaseLogger;

@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, SportLeagueRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
+import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, SportLeagueParticipantRepository, SportLeagueRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideLockScope, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
@@ -31,6 +31,8 @@ export interface ProviderRemapServiceDeps {
    * event's Games and its kickoff overrides are written under the event's, a player's rows under his.
    */
   scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  /** The lock of the players the switch maps. */
+  participants: Pick<SportLeagueParticipantRepository, 'lockForFacts'>;
   /** Builds a root admin's re-map, which its route starts (#3152). */
   jobs: JobRequests;
   logger?: FastifyBaseLogger;
@@ -419,7 +421,7 @@ export class ProviderRemapService {
     roster: { providerSeasonId: string; players: ProviderRosterPlayer[] } | null,
     done: (tally: Partial<RemapTally>) => void,
   ): Promise<void> {
-    if (lockedPlayers.size > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.PARTICIPANT, [...lockedPlayers]);
+    if (lockedPlayers.size > 0) await this.deps.participants.lockForFacts([...lockedPlayers]);
     const rosterAt = (providerSeasonId: string) => {
       if (roster?.providerSeasonId !== providerSeasonId) throw changedSinceFetch(payload, `the roster of provider Season ${providerSeasonId}`);
       return roster.players;

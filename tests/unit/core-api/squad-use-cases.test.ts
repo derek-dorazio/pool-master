@@ -11,13 +11,14 @@ import {
   SquadStatus,
 } from '@poolmaster/shared/domain';
 import { SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
-import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
+import { SquadService, type SquadServiceDeps } from '../../../packages/core-api/src/modules/squads/service';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import type { ContestEntryStandingRepository } from '@poolmaster/shared/db';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { expectDefined } from '../../support/expect-defined';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
+import { NO_CONTESTS_ENTERED } from '../../support/contest-deletes';
 import { NO_SAVED_HISTORY } from '../../support/open-championship-years';
 
 /**
@@ -40,14 +41,14 @@ interface TwoTeamLeague {
 
 /** A league with a commissioner on their own team and one member who owns a team alone. */
 
-function leagueWithTwoTeams(standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'> = { countFinishedPlacesOfSquad: async () => 0 }): TwoTeamLeague {
+function leagueWithTwoTeams(standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'> = { countFinishedPlacesOfSquad: async () => 0 }, contestDeletes: SquadServiceDeps['contestDeletes'] = NO_CONTESTS_ENTERED): TwoTeamLeague {
   const world = inMemoryLeagueWorld();
   const league = world.addLeague({ name: 'Office Pool', leagueCode: 'OFFICE' });
   const commissioner = world.addUser({ firstName: 'Casey', lastName: 'Commish' });
   const owner = world.addUser({ firstName: 'Olive', lastName: 'Owner' });
   const { squad: commissionerSquad } = world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   const { squad: ownerSquad } = world.addMember({ league, user: owner });
-  const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+  const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes, now: () => new Date(),
     squads: world.squads,
     squadMemberships: world.squadMemberships,
     leagueMemberships: world.memberships,
@@ -407,38 +408,44 @@ describe('Team use cases', () => {
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, foreignSquad.id, 'admin'))).resolves.toBe('SQUAD_NOT_FOUND');
     });
 
-    it('locks the team\'s contests before counting its finished places, then deletes the team through its one cascade write', async () => {
-      const order: string[] = [];
-      const standings = { countFinishedPlacesOfSquad: jest.fn(async (_squadId: string) => { order.push('count'); return 0; }) };
-      const { world, league, ownerSquad, service } = leagueWithTwoTeams(standings);
-      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
-      const lock = jest.spyOn(world.squads, 'lockEnteredContests').mockImplementation(async () => { order.push('lock'); });
-      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockImplementation(async () => { order.push('delete'); return true; });
+    /** The two-team league with the owner's team inactive, and each step of its delete recorded in the order taken. */
+    function inactiveTeam({ held = true, finishedPlaces = 0 }: { held?: boolean; finishedPlaces?: number } = {}) {
+      const steps: Array<[string, string]> = [];
+      const step = <Answer>(name: string, answer: Answer) => async (id: string) => {
+        steps.push([name, id]);
+        return answer;
+      };
+      const league = leagueWithTwoTeams(
+        { countFinishedPlacesOfSquad: step('count finished places', finishedPlaces) },
+        { lockEnteredBySquad: step('lock contests', undefined), deleteEntriesOfSquad: step('delete entries', undefined) },
+      );
+      league.world.tables.squads.patch(league.ownerSquad.id, { status: SquadStatus.INACTIVE });
+      jest.spyOn(league.world.squads, 'holdForDelete').mockImplementation(step('hold team', held));
+      jest.spyOn(league.world.squads, 'deleteHeld').mockImplementation(step('delete team', undefined));
+      return { ...league, stepsTaken: () => steps.map(([name]) => name), idsAsked: () => [...new Set(steps.map(([, id]) => id))] };
+    }
+
+    it('holds the team, then locks its contests, before counting its finished places, and deletes its entries before the team', async () => {
+      const { league, ownerSquad, service, stepsTaken, idsAsked } = inactiveTeam();
 
       await service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin');
 
-      expect(order).toEqual(['lock', 'count', 'delete']);
-      expect(lock).toHaveBeenCalledWith(ownerSquad.id);
-      expect(standings.countFinishedPlacesOfSquad).toHaveBeenCalledWith(ownerSquad.id);
-      expect(cascade).toHaveBeenCalledWith(ownerSquad.id);
+      expect(stepsTaken()).toEqual(['hold team', 'lock contests', 'count finished places', 'delete entries', 'delete team']);
+      expect(idsAsked()).toEqual([ownerSquad.id]);
     });
 
     it('keeps a team that has places in finished contests, refusing with SQUAD_DELETE_HAS_RESULTS and deleting nothing', async () => {
-      const { world, league, ownerSquad, service } = leagueWithTwoTeams({ countFinishedPlacesOfSquad: async () => 2 });
-      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
-      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockResolvedValue(false);
+      const { league, ownerSquad, service, stepsTaken } = inactiveTeam({ finishedPlaces: 2 });
 
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin'))).resolves.toBe('SQUAD_DELETE_HAS_RESULTS');
-      expect(cascade).not.toHaveBeenCalled();
-      expect(world.tables.squads.get(ownerSquad.id)).not.toBeNull();
+      expect(stepsTaken()).toEqual(['hold team', 'lock contests', 'count finished places']);
     });
 
-    it('refuses with SQUAD_DELETE_REQUIRES_INACTIVE when the team is active behind its lock, an owner seated since the check', async () => {
-      const { world, league, ownerSquad, service } = leagueWithTwoTeams();
-      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
-      jest.spyOn(world.squads, 'deleteSquadCascade').mockResolvedValue(false);
+    it('refuses with SQUAD_DELETE_REQUIRES_INACTIVE when the team is active behind its lock, an owner seated since the check, touching no contest', async () => {
+      const { league, ownerSquad, service, stepsTaken } = inactiveTeam({ held: false });
 
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin'))).resolves.toBe('SQUAD_DELETE_REQUIRES_INACTIVE');
+      expect(stepsTaken()).toEqual(['hold team']);
     });
   });
 });

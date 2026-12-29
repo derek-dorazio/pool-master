@@ -2,7 +2,7 @@
  * What moving a league to another plan would do (#972, #3134), worked out here so the Plan page
  * reads it rather than working it out itself: which open contests hold more entries than the plan
  * takes, which open championship year uses more sports leagues than it allows, which features it
- * would hide, and whether this viewer may pick it. A lower plan only stops new things (the #581
+ * would lock, and whether this viewer may pick it. A lower plan only stops new things (the #581
  * plan, *Moving to a lower plan*), so these are warnings, never removals.
  *
  * This folder is the one place plans are compared (`poolmaster/no-plan-branching`).
@@ -50,7 +50,7 @@ export interface PlanChangePreview {
   contestsOverEntries: OpenContestUsage[];
   /** The open championship year using the most sports leagues, when it uses more than the plan allows. */
   sportLeaguesOver: { championshipYear: number; sportLeagueIds: string[]; limit: number } | null;
-  /** Features the league has now and the plan lacks: hidden, never deleted, on that plan. */
+  /** Features the league has now and the plan lacks: locked, never deleted, on that plan. */
   hiddenFeatures: PlanFeature[];
 }
 

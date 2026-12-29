@@ -16,8 +16,8 @@ export type WhenLastOwnerLeaves = 'INACTIVATE_TEAM' | 'KEEP_TEAM';
 interface EndSeatInput {
   leagueId: string;
   userId: string;
-  squadRepo: SquadRepository;
-  squadMembershipRepo: SquadMembershipRepository;
+  squadRepo: Pick<SquadRepository, 'inactivateIfOwnerless'>;
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'inactivate'>;
   whenLastOwnerLeaves: WhenLastOwnerLeaves;
   logger?: FastifyBaseLogger;
 }
@@ -86,8 +86,8 @@ interface SeatOwnerInput {
   /** The user's one seat in the league, if they have one: an INACTIVE one is moved, not duplicated. */
   existingSeat: SquadMembership | null;
   ifTeamInactive: IfTeamInactive;
-  squadRepo: SquadRepository;
-  squadMembershipRepo: SquadMembershipRepository;
+  squadRepo: Pick<SquadRepository, 'activate'>;
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'create' | 'reactivate' | 'reseat'>;
 }
 
 /**
@@ -133,7 +133,7 @@ class SquadInactiveError extends Error {
 export async function revokePendingOwnerInvitations(input: {
   leagueId: string;
   squadId: string;
-  ownerInvitationRepo: SquadOwnerInvitationRepository;
+  ownerInvitationRepo: Pick<SquadOwnerInvitationRepository, 'revokePendingBySquad'>;
   logger?: FastifyBaseLogger;
 }): Promise<void> {
   const revoked = await input.ownerInvitationRepo.revokePendingBySquad(input.squadId);

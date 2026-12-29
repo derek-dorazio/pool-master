@@ -15,7 +15,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaSportLeagueParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -26,7 +26,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
-import { asWriteRouteCalls, asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf, integrationOwners } from '../helpers';
+import { asWriteRouteCalls, asJobUnit, integrationJobUnitOfWork, integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, asWriteRoute, providerRowIdOf, integrationOwners } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -1477,11 +1477,11 @@ describe('period scores from the feed (#2476)', () => {
         contests: new PrismaContestRepository(prisma, rowLocksOver(prisma)),
         configurations: new PrismaContestConfigurationRepository(prisma),
         entries: new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)),
-        memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
-        squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
+        memberships: integrationAdapters(prisma).leagueMemberships,
+        squadMemberships: integrationAdapters(prisma).squadMemberships,
         gameResults: createGameResultsReader(integrationAdapters(prisma)),
         field: new PrismaSportEventParticipantRepository(prisma),
-        participants: new PrismaSportLeagueParticipantRepository(prisma, rowLocksOver(prisma)),
+        participants: integrationOwners(prisma).participants.participants,
         squares: new PrismaSquaresRepository(prisma, rowLocksOver(prisma)),
         standings: new PrismaContestEntryStandingRepository(prisma),
         logger: fakeLogger(),

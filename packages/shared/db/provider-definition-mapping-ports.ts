@@ -1,4 +1,5 @@
 import type { ProviderCode, ProviderPlace } from '../domain';
+import type { RosterPositionCode } from './roster-ports';
 
 /**
  * The provider's values to map to a league's definitions, one list per kind of definition. Each
@@ -44,4 +45,10 @@ export interface ProviderDefinitionMappingRepository {
    * Called by: `ProviderIdentityMappingService`.
    */
   addMissing(sportLeagueId: string, sportLeagueProviderMappingIds: readonly string[], rows: ProviderDefinitionMappingRows): Promise<ProviderDefinitionMappingCounts>;
+  /**
+   * What each of a provider's position codes for a league means (#3602), at its provider mapping:
+   * one of the league's positions, or the feed's own spelling of none. One read.
+   * Called by: `LeagueRosterSync`.
+   */
+  findPositionCodes(sportLeagueProviderMappingId: string): Promise<RosterPositionCode[]>;
 }

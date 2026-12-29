@@ -1,5 +1,6 @@
 import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { asAppClient } from '../../support/prisma-double';
 import { inUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 import type { Prisma } from '@prisma/client';
@@ -43,6 +44,8 @@ function fakePrisma(rows: unknown[]) {
   return { prisma, updateMany };
 }
 
+const ownersOver = (prisma: ReturnType<typeof asAppClient>) => buildOwners(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+
 describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
   it('names a slot finding\'s slot by its definition\'s name, or its kind and week, with a test slot\'s label beside it', async () => {
     const named = row({ id: 'named', seasonSlot: { id: 'slot-1', label: null, definition: { name: 'Kickoff Week', slotKind: SlotKind.WEEK, weekNumber: 5 } } });
@@ -50,7 +53,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     const none = row({ id: 'none', participant: { id: 'team-1', name: 'Kansas City Chiefs' } });
     const { prisma } = fakePrisma([named, unnamed, none]);
 
-    const findings = await buildOwners(prisma).ingestion.providerSyncFindings.findAll();
+    const findings = await ownersOver(prisma).ingestion.providerSyncFindings.findAll();
 
     expect(findings.map((finding) => [finding.id, finding.seasonSlot, finding.participant])).toEqual([
       ['named', { id: 'slot-1', name: 'Kickoff Week', slotKind: SlotKind.WEEK, weekNumber: 5 }, null],
@@ -61,7 +64,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
 
   it('resolves a league\'s open findings of a kind but those naming a team a check still finds, and a league\'s at a Provider with no team filter', async () => {
     const { prisma, updateMany } = fakePrisma([]);
-    const repository = buildOwners(prisma).ingestion.providerSyncFindings;
+    const repository = ownersOver(prisma).ingestion.providerSyncFindings;
 
     await inUnitOfWorkOver(prisma, () => repository.resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT));
     await inUnitOfWorkOver(prisma, () => repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', provider: { id: 'provider-1', code: ProviderCode.BALLDONTLIE } }, AT));

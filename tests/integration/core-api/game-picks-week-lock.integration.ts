@@ -22,10 +22,8 @@ import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
-  PrismaSportLeagueParticipantRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
-  PrismaSquadMembershipRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createEventGamesReader, createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -59,7 +57,6 @@ function gate() {
 
 /** A prediction service on the real adapters whose predictions wait for `before` ahead of each write. */
 function predictionService(before: () => Promise<void> = async () => {}) {
-  const prisma = getPrisma();
   const real = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
   const predictions: ContestEntryRoundMatchPredictionRepository = {
     findByEntryAndEvent: (...args) => real.findByEntryAndEvent(...args),
@@ -86,10 +83,10 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
     entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(getAppPrisma())),
+    squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
-    participants: new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    participants: integrationOwners().participants.participants,
     predictions,
     eventGames: createEventGamesReader(integrationAdapters(getAppPrisma())),
     gameResults: createGameResultsReader(integrationAdapters(getAppPrisma())),

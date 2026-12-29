@@ -197,6 +197,7 @@ export type {
   ContestEntryRoundMatchPrediction,
   PredictionVoid,
   SportLeagueParticipant,
+  NamedParticipantProviderMapping,
   SportLeagueParticipantProviderMapping,
   PayoutConfig,
   PayoutSlot,

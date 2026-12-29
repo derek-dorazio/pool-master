@@ -5,11 +5,11 @@
 
 import type { LeagueFeatureSwitches, LeagueFeatureSwitchRepository } from '@poolmaster/shared/db';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import { updateLeague, updateLeaguesWhere } from './prisma-league-repository';
 
 export class PrismaLeagueFeatureSwitchRepository implements LeagueFeatureSwitchRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'leagues'>) {}
 
   /** Two writes in one transaction: both switches, then the guide step's time while it is unset. */
   async save(leagueId: string, switches: LeagueFeatureSwitches, chosenAt: Date): Promise<void> {

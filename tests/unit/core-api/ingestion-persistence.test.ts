@@ -31,7 +31,7 @@ const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
 /** The persistence over a Prisma double as the app's client, called as a job calls it: in the job's unit of work, open over that client. */
 const persistenceOver = (prisma: object, ...rest: ConstructorParameters<typeof IngestionPersistence> extends [unknown, ...infer Rest] ? Rest : never) => {
   const client = asAppClient(withUnitOfWork(prisma));
-  const ports = modulePorts(buildAdapters(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), buildOwners(client));
+  const ports = modulePorts(buildAdapters(client), buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   return calledVia(new IngestionPersistence(ports, ...rest), viaJobUnitOfWorkOver(client));
 };
 
@@ -115,12 +115,12 @@ function fieldSyncPrisma(options: {
     // The field write gives the event a new results version (#3113).
     sportEvent: { update: jest.fn().mockResolvedValue({ id: 'sport-event-1' }), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUnique: jobEventRead([options.eventRow], options.linkedEvent) },
     sportEventProviderMapping: eventReads([options.eventRow]),
+    // The feed's Provider row, which the field's mappings are keyed to (#2040).
+    provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
     sportLeagueParticipantProviderMapping: {
       findMany: jest.fn().mockResolvedValue([{
         id: 'mapping-1',
-        // Keyed to the Provider row (#2040); the read joins its code.
         providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-        provider: { code: ProviderCode.BALLDONTLIE },
         externalId: options.externalId,
         participantId: 'participant-1',
         participant: { id: 'participant-1', name: 'Stored Name' },
@@ -518,7 +518,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
       },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
       // The league reads no provider naming our keys, so a new participant gains no row there (#3288).
-      sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) },
+      sportLeagueProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
       sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn((_args: { data: Prisma.SportLeagueParticipantProviderMappingCreateManyInput[] }) => Promise.resolve({ count: 0 })), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       // The field write carries the event's leaderboard rebuild (#1466).
       backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
@@ -647,7 +647,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       sportLeagueSeason: { findUnique: jest.fn().mockResolvedValue(participantType === null ? null : { sportLeague: { id: 'league-1', participantType } }) },
       sportLeagueParticipant: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
       provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
-      sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) },
+      sportLeagueProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
       sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
       sportLeagueConference: { findMany: jest.fn().mockResolvedValue([

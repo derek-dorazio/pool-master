@@ -45,15 +45,16 @@ export function useSyncFindingsQuery() {
   });
 }
 
-/** How often the Findings menu reads its count again, so a finding the sync raises shows within a minute. */
-const FINDING_COUNTS_REFRESH_MS = 60_000;
-
-/** The Findings menu's count (#3308): how many findings need an action now, as the API counts them. */
+/**
+ * The Findings menu's count (#3308): how many findings need an action now, as the API counts them.
+ * Read when Manage or a Findings tab opens, after a change to a finding, and when the admin comes
+ * back to the browser tab.
+ */
 export function useSyncFindingCountsQuery() {
   return useQuery({
     ...countProviderSyncFindingsOptions(),
     select: (answer: CountProviderSyncFindingsResponse) => answer.needsAction,
-    refetchInterval: FINDING_COUNTS_REFRESH_MS,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 }

@@ -104,6 +104,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       },
     },
     scopeLocks: { lockEach: (kind, ids) => { locks.push({ kind, ids: [...ids] }); return Promise.resolve(); } },
+    participants: { lockForFacts: (ids) => { locks.push({ kind: AdminOverrideLockScope.PARTICIPANT, ids: [...ids] }); return Promise.resolve(); } },
     identity: { applyAt: (sportLeagueId, target) => { identityWrites.push({ sportLeagueId, ...target }); return Promise.resolve(IDENTITY_ADDED); } },
     jobs: {
       request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: { trigger: JobTrigger.SCHEDULE } }),

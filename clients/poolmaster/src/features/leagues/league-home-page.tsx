@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
+import { LeagueStatus } from '@poolmaster/contract';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
@@ -15,12 +15,10 @@ import { getLogger } from '@/lib/logger';
 import { useLeagueContextGuard } from './league-context-guard';
 import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
-import { useCurrentChampionshipYear } from '@/features/championships/use-championship-query';
-import { CupsCard, MoreContestsCard } from './league-home-cards';
+import { MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
 import { LeagueIcon } from './league-icon';
 import { useLeagueContext } from './use-league-context';
-import { hasPlanFeature } from '@/features/plans/plan-features';
 import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
 import { LeagueSetupGuideCard } from './league-setup-guide-card';
 import { useLeagueSetupGuideQuery } from './use-league-setup-guide';
@@ -29,7 +27,8 @@ import { useLeagueSetupGuideQuery } from './use-league-setup-guide';
  * League Home: the league's identity once, then its contests (#1763): up to three hero tiles for
  * the contests that matter now (live first, then open by soonest close), then More contests, every
  * other current contest with the viewer's next step on its row and those gone final in the last
- * few days, and the year's cups. Older finished contests are on My team's Past contests.
+ * few days. Older finished contests are on My team's Past contests; cups, trophies and the
+ * championship are on the Championships pages (#4121).
  * `?focus={contestId}` tints and scrolls to the contest a contest page's breadcrumb came from.
  * A new league's commissioners see its setup guide above the contests until it is done (#2705).
  */
@@ -58,8 +57,6 @@ export function LeagueHomePage() {
   const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.seesSetupGuide }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId);
-  // The cups card reads the league's current championship year (#2021), never the clock's.
-  const currentYear = useCurrentChampionshipYear(leagueId);
 
   const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.leagues.homeLoading') });
   if (leagueContext.state === 'blocked' || !league) {
@@ -107,29 +104,19 @@ export function LeagueHomePage() {
               now={now}
             />
           ) : null}
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            {/* The guide replaces the empty contests line while it shows; with contests, both show. */}
-            {more.length || finals.length || (!heroes.length && !setupGuideShown) ? (
-              <MoreContestsCard
-                canExpand={viewer.managesLeague}
-                contests={more}
-                finals={finals}
-                focusContestId={focusContestId}
-                hasHeroes={heroes.length > 0}
-                hasTeam={hasTeam}
-                leagueCode={leagueCode}
-                myEntries={myEntries}
-              />
-            ) : null}
-            {hasPlanFeature(league, PlanFeature.CUP_STANDINGS) && currentYear !== null ? (
-              <CupsCard
-                leagueCode={leagueCode}
-                leagueId={leagueId}
-                mySquadId={viewer.mySquadId}
-                year={currentYear}
-              />
-            ) : null}
-          </div>
+          {/* The guide replaces the empty contests line while it shows; with contests, both show. */}
+          {more.length || finals.length || (!heroes.length && !setupGuideShown) ? (
+            <MoreContestsCard
+              canExpand={viewer.managesLeague}
+              contests={more}
+              finals={finals}
+              focusContestId={focusContestId}
+              hasHeroes={heroes.length > 0}
+              hasTeam={hasTeam}
+              leagueCode={leagueCode}
+              myEntries={myEntries}
+            />
+          ) : null}
         </div>
       )}
     </section>

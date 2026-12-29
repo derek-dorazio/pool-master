@@ -1,25 +1,20 @@
 /**
  * `LeagueService.deleteInactiveLeague` deletes the league and everything in it by its league id,
- * through `LeagueRepository.deleteLeagueCascade` (#3004): picks, entries, contest configurations,
+ * through `LeagueDelete.deleteInactive` (#3004), each owner its own rows (#3997): picks, entries, contest configurations,
  * contests, invitations, team seats, memberships and teams. Every one of those writes picks its
  * rows by the league, so another league's rows must come through untouched, and the writes land
  * together in the write route's unit of work or not at all. No mocks.
  */
+import { buildLeagueDelete } from '../../../packages/core-api/src/composition/services';
 import { randomUUID } from 'node:crypto';
-import {
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaSquadMembershipRepository,
-  PrismaSquadRepository,
-  PrismaUserRepository,
-} from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters, integrationOwners } from '../helpers';
+import { ensureSeasonCupDefinition, asWriteRoute, asWriteRouteCalls, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters, integrationOwners } from '../helpers';
+import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
+import { fixtureSeasonId, fixtureTourId } from '../../support/event-edition';
 import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -29,12 +24,13 @@ afterAll(async () => {
 
 function leagueService(): LeagueService {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
-    leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-    squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    leagues: integrationAdapters().leagues,
+    memberships: integrationAdapters().leagueMemberships,
+    squads: integrationAdapters().squads, squadMemberships: integrationAdapters().squadMemberships,
+    users: integrationAdapters().users,
     pointsProfiles: integrationOwners().profiles.pointsProfiles,
     championshipProfiles: integrationOwners().profiles.championshipProfiles,
+    leagueDelete: buildLeagueDelete(integrationAdapters()),
   });
 }
 
@@ -85,15 +81,15 @@ describe('LeagueService.deleteInactiveLeague', () => {
   });
 });
 
-describe('LeagueRepository', () => {
-  describe('deleteLeagueCascade', () => {
+describe('LeagueDelete', () => {
+  describe('deleteInactive', () => {
     it('[leaves-others] deletes the league with every row it holds, leaving another league\'s every row', async () => {
       const eventId = await seedEvent();
       const doomed = await fullLeague(eventId);
       const other = await fullLeague(eventId);
       const before = await rowsOf(other.leagueId);
 
-      await asWriteRoute(() => integrationAdapters().leagues.deleteLeagueCascade(doomed.leagueId));
+      await asWriteRoute(() => buildLeagueDelete(integrationAdapters()).deleteInactive(doomed.leagueId));
 
       expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
       expect(await rowsOf(other.leagueId)).toEqual(before);
@@ -105,10 +101,92 @@ describe('LeagueRepository', () => {
       await asWriteRoute(() => integrationAdapters().leagues.activate(league.leagueId));
       const before = await rowsOf(league.leagueId);
 
-      await expect(asWriteRoute(() => integrationAdapters().leagues.deleteLeagueCascade(league.leagueId))).resolves.toBe(false);
+      await expect(asWriteRoute(() => buildLeagueDelete(integrationAdapters()).deleteInactive(league.leagueId))).resolves.toBe(false);
 
       expect(await rowsOf(league.leagueId)).toEqual(before);
     });
+  });
+});
+
+// Each owner's part of the delete on its own (#3997), as `LeagueDelete` calls it: the rows of the
+// one league, and no row another owner deletes.
+describe('PrismaContestDeletes', () => {
+  it('[leaves-others] PrismaContestDeletes.deleteAllOfLeague deletes the league\'s contests with their entries, keeping its teams and another league\'s contest', async () => {
+    const eventId = await seedEvent();
+    const [doomed, other] = [await fullLeague(eventId), await fullLeague(eventId)];
+    const before = await rowsOf(doomed.leagueId);
+
+    await asWriteRoute(() => integrationAdapters().contestDeletes.deleteAllOfLeague(doomed.leagueId));
+
+    expect(await rowsOf(doomed.leagueId)).toEqual({ ...before, contests: 0, entries: 0 });
+    expect(await rowsOf(other.leagueId)).toEqual(before);
+  });
+});
+
+describe('PrismaSquadRepository', () => {
+  it('[leaves-others] PrismaSquadRepository.deleteAllOfLeague deletes the league\'s teams with their seats and owner invitations, keeping its members and another league\'s team', async () => {
+    const eventId = await seedEvent();
+    const [doomed, other] = [await fullLeague(eventId), await fullLeague(eventId)];
+    const before = await rowsOf(other.leagueId);
+    await asWriteRoute(() => integrationAdapters().contestDeletes.deleteAllOfLeague(doomed.leagueId));
+
+    await asWriteRoute(() => integrationAdapters().squads.deleteAllOfLeague(doomed.leagueId));
+
+    expect(await rowsOf(doomed.leagueId)).toEqual({ ...before, contests: 0, entries: 0, squads: 0, seats: 0, ownerInvitations: 0 });
+    expect(await rowsOf(other.leagueId)).toEqual(before);
+  });
+});
+
+describe('the saved history of a league under delete', () => {
+  /** A league with one closed year and one cup, and how many it holds of each. */
+  async function leagueWithHistory() {
+    const prisma = getPrisma();
+    const { leagueId } = await seedLeague('History');
+    const sportLeagueId = await fixtureTourId(prisma);
+    await prisma.leagueChampionshipYear.create({ data: { leagueId, championshipYear: 2025, closedAt: new Date(), ...CLOSED_YEAR_ROW } });
+    await prisma.cup.create({ data: { leagueId, sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) } });
+    return { leagueId, held: async () => ({ years: await prisma.leagueChampionshipYear.count({ where: { leagueId } }), cups: await prisma.cup.count({ where: { leagueId } }) }) };
+  }
+
+  it('[leaves-others] PrismaLeagueChampionshipYearRepository.deleteAllOfLeague deletes the league\'s closed years alone, keeping its cup and another league\'s closed year', async () => {
+    const [doomed, other] = [await leagueWithHistory(), await leagueWithHistory()];
+
+    await asWriteRoute(() => integrationAdapters().leagueChampionshipYears.deleteAllOfLeague(doomed.leagueId));
+
+    expect([await doomed.held(), await other.held()]).toEqual([{ years: 0, cups: 1 }, { years: 1, cups: 1 }]);
+  });
+
+  it('[leaves-others] PrismaCupRepository.deleteAllOfLeague deletes the league\'s cups alone, keeping its closed year and another league\'s cup', async () => {
+    const [doomed, other] = [await leagueWithHistory(), await leagueWithHistory()];
+
+    await asWriteRoute(() => integrationAdapters().cups.deleteAllOfLeague(doomed.leagueId));
+
+    expect([await doomed.held(), await other.held()]).toEqual([{ years: 1, cups: 0 }, { years: 1, cups: 1 }]);
+  });
+});
+
+describe('PrismaLeagueRepository.deleteHeld', () => {
+  it('[leaves-others] PrismaLeagueRepository.deleteHeld deletes the league with its invitations and memberships, leaving another league\'s every row', async () => {
+    const eventId = await seedEvent();
+    const [doomed, other] = [await fullLeague(eventId), await fullLeague(eventId)];
+    const before = await rowsOf(other.leagueId);
+    await asWriteRoute(async () => {
+      await integrationAdapters().contestDeletes.deleteAllOfLeague(doomed.leagueId);
+      await integrationAdapters().squads.deleteAllOfLeague(doomed.leagueId);
+      await integrationAdapters().leagues.deleteHeld(doomed.leagueId);
+    });
+
+    expect(Object.values(await rowsOf(doomed.leagueId))).toEqual(Array(8).fill(0));
+    expect(await rowsOf(other.leagueId)).toEqual(before);
+  });
+
+  it('throws for a league that is active, keeping its invitations and memberships', async () => {
+    const { leagueId } = await seedLeague('Still Active');
+    const before = await rowsOf(leagueId);
+
+    await expect(asWriteRoute(() => integrationAdapters().leagues.deleteHeld(leagueId))).rejects.toThrow();
+
+    expect(await rowsOf(leagueId)).toEqual(before);
   });
 });
 

@@ -1,10 +1,10 @@
 import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
-import type { ActorHold, UserDeleteHold, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
+import type { ActorHold, CustomerAccount, UserDeleteHold, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, LeagueRole, TimeFormat, USER_INITIAL_STATUS, UserStatus, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { WithoutStatus } from './without-status';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /** A sign-up that lost to one sent at the same moment names the address or username it lost (#2869). */
@@ -36,7 +36,7 @@ const USER_ROW_OMIT = { passwordHash: true } as const;
  * service copies go when their callers move onto the port.
  */
 export class PrismaUserRepository implements UserRepository {
-  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'users'>, private readonly locks: RowLocks) {}
 
   /** Remembered for the request (#1355): a join reads the joiner for the check, the team and each email. */
   async findById(id: string): Promise<User | null> {
@@ -134,6 +134,17 @@ export class PrismaUserRepository implements UserRepository {
       omit: USER_ROW_OMIT,
     });
     return rows.map(mapToUser);
+  }
+
+  async findAllForCustomers(): Promise<CustomerAccount[]> {
+    const rows = await this.prisma.user.findMany({
+      select: {
+        id: true, email: true, username: true, firstName: true, lastName: true,
+        isRootAdmin: true, status: true, createdAt: true, lastSignInAt: true,
+      },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }],
+    });
+    return rows.map(({ createdAt, ...account }) => ({ ...account, joinedAt: createdAt }));
   }
 
   async findByIdentifier(identifier: string): Promise<User | null> {
@@ -274,26 +285,18 @@ export class PrismaUserRepository implements UserRepository {
     // order deadlocks with a refresh under way. FOR UPDATE, not the member's FOR NO KEY UPDATE, so
     // that it also waits for and then blocks the key-share lock a join's or a seat's insert takes
     // on the account (#3561). No row behind it: a delete that ran first removed the account.
-    if (!(await this.locks.memberForDelete(id))) return { outcome: 'GONE' };
+    if (!(await this.locks.memberForDelete(id))) return 'GONE';
     // Read behind the lock, which a status write also takes, so the status cannot move between
     // this read and the delete (#3048).
     const deletable = await this.prisma.user.count({ where: { id, status: { in: [...whileStatusIn] } } });
-    if (deletable === 0) return { outcome: 'STATUS_CHANGED' };
-    const [leagueCount, squadMembershipCount, createdSquadCount] = await Promise.all([
-      this.prisma.leagueMembership.count({ where: { userId: id } }),
-      this.prisma.squadMembership.count({ where: { userId: id } }),
-      this.prisma.squad.count({ where: { createdBy: id } }),
-    ]);
-    return { outcome: 'HELD', counts: { leagueCount, squadMembershipCount, createdSquadCount } };
+    return deletable === 0 ? 'STATUS_CHANGED' : 'HELD';
   }
 
-  async deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void> {
-    await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
-    await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
+  async deleteHeld(id: string, whileStatusIn: readonly UserStatus[]): Promise<void> {
     // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
     // accepter, so a shared join link and a still-pending email invite keep working.
     // Guarded as well (#3048): should the caller's hold ever be dropped or moved, an account that
-    // came back to Active is still never deleted; the throw rolls the token deletes back with it.
+    // came back to Active is still never deleted; the throw rolls its tokens' deletes back with it.
     const { count } = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.deleteMany({ where: { id, status: { in: [...whileStatusIn] } } }));
     if (count !== 1) throw new Error(`Account ${id} left a deletable status while its delete held the account's row`);
   }
@@ -301,11 +304,10 @@ export class PrismaUserRepository implements UserRepository {
 
 /**
  * Row → domain. `passwordHash` is the one column the canonical `User` never carries: it is
- * dropped here and nowhere else. A read that embeds users
- * through a relation (a squad's owners, #1165) omits `passwordHash` in the query and maps the
- * rest here, which is why the row type leaves it out.
+ * left out of every
+ * read here in the query itself, which is why the row type leaves it out.
  */
-export function mapToUser(row: Omit<PrismaUser, 'passwordHash'>): User {
+function mapToUser(row: Omit<PrismaUser, 'passwordHash'>): User {
   return {
     id: row.id,
     email: row.email,
@@ -384,7 +386,7 @@ function toPrismaTimeFormat(value: TimeFormat): PrismaUserTimeFormat {
  * unit of work that revokes the account's sessions. Answers the moved row, or null when another
  * writer moved it first.
  */
-async function moveUserStatus(tx: RepositoryTransactionClient, id: string, move: UserStatusMove): Promise<Omit<PrismaUser, 'passwordHash'> | null> {
+async function moveUserStatus(tx: Pick<ClientFor<'users'>, 'user'>, id: string, move: UserStatusMove): Promise<Omit<PrismaUser, 'passwordHash'> | null> {
   const rows = await tx.user.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to }, omit: USER_ROW_OMIT });
   return rows.at(0) ?? null;
 }
@@ -396,11 +398,11 @@ export type UserColumns = WithoutStatus<Prisma.UserUncheckedUpdateManyInput>;
  * Writes one account's other columns (#3223): the auth and user services call it inside the
  * transaction that also revokes the account's sessions.
  */
-export async function updateUser(db: RepositoryClient | RepositoryTransactionClient, id: string, data: UserColumns): Promise<void> {
+export async function updateUser(db: Pick<ClientFor<'users'>, 'user'>, id: string, data: UserColumns): Promise<void> {
   await db.user.update({ where: { id }, data, select: { id: true } });
 }
 
 /** Writes the other columns of the accounts the caller's filter picks; answers how many it wrote. */
-export async function updateUsersWhere(db: RepositoryClient | RepositoryTransactionClient, where: Prisma.UserWhereInput, data: UserColumns): Promise<number> {
+export async function updateUsersWhere(db: Pick<ClientFor<'users'>, 'user'>, where: Prisma.UserWhereInput, data: UserColumns): Promise<number> {
   return (await db.user.updateMany({ where, data })).count;
 }

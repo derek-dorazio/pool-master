@@ -1,4 +1,4 @@
-import type { SportLeagueParticipant, SportLeagueParticipantProviderMapping } from '@poolmaster/shared/domain';
+import type { NamedParticipantProviderMapping, SportLeagueParticipant } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipantDto, SportLeagueParticipantProviderMappingDto } from '@poolmaster/shared/dto/participants.dto';
 
 /** A participant as the API answers it; the declared type is the check that every DTO field is mapped. */
@@ -20,7 +20,7 @@ export function mapSportLeagueParticipantToDto(participant: SportLeagueParticipa
   };
 }
 
-export function mapSportLeagueParticipantProviderMappingToDto(mapping: SportLeagueParticipantProviderMapping): SportLeagueParticipantProviderMappingDto {
+export function mapSportLeagueParticipantProviderMappingToDto(mapping: NamedParticipantProviderMapping): SportLeagueParticipantProviderMappingDto {
   return {
     id: mapping.id,
     participantId: mapping.participantId,

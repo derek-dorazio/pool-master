@@ -525,6 +525,7 @@ export class InMemoryContestWorld {
   }
   contestRepo(): ContestRepository {
     return {
+      hasAnyInLeague: unexercised('ContestRepository.hasAnyInLeague'),
       findRowById: async (id) => rowOf(this.contests.get(id) ?? null),
       // The world's contests are made from no template it keeps, so none covers a whole Season.
       findWithCoverageById: async (id) => withCoverageOf(this.contests.get(id) ?? null),
@@ -559,6 +560,7 @@ export class InMemoryContestWorld {
           events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0, fieldVersion: 0 })),
         }];
       }),
+      countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
       findOpenWindowsByLeague: async (leagueId) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
@@ -837,6 +839,7 @@ export class InMemoryContestWorld {
           allEntryCount: all.length,
         };
       },
+      countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
       countByContests: unexercised('ContestEntryRepository.countByContests'),
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
@@ -934,7 +937,11 @@ export class InMemoryContestWorld {
   membershipRepo(): LeagueMembershipRepository {
     return {
       findByLeague: unexercised('LeagueMembershipRepository.findByLeague'),
+      findByLeagueAndUsers: unexercised('LeagueMembershipRepository.findByLeagueAndUsers'),
       findCommissioners: unexercised('LeagueMembershipRepository.findCommissioners'),
+      findCommissionersOfLeagues: unexercised('LeagueMembershipRepository.findCommissionersOfLeagues'),
+      findLeaguesOfActiveMembers: unexercised('LeagueMembershipRepository.findLeaguesOfActiveMembers'),
+      countOfUser: unexercised('LeagueMembershipRepository.countOfUser'),
       // One request at a time here: there is no other writer to wait for.
       lockLeague: async () => undefined,
       findByUser: unexercised('LeagueMembershipRepository.findByUser'),
@@ -963,15 +970,18 @@ export class InMemoryContestWorld {
       findById: async (id) => this.squads.get(id) ?? null,
       findByIds: unexercised('SquadRepository.findByIds'),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
-      findDetailsById: unexercised('SquadRepository.findDetailsById'),
-      findDetailsByLeague: unexercised('SquadRepository.findDetailsByLeague'),
+      findWithSeatsById: unexercised('SquadRepository.findWithSeatsById'),
+      findAllWithSeatsOfLeague: unexercised('SquadRepository.findAllWithSeatsOfLeague'),
+      countCreatedBy: unexercised('SquadRepository.countCreatedBy'),
       countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
       create: async (input) => this.addSquad(input.leagueId, input.name, input),
       editDetails: async (id, details) => this.patchSquad(id, details),
       activate: unexercised('SquadRepository.activate'),
       inactivateIfOwnerless: unexercised('SquadRepository.inactivateIfOwnerless'),
-      lockEnteredContests: unexercised('SquadRepository.lockEnteredContests'),
-      deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
+      holdForDelete: unexercised('SquadRepository.holdForDelete'),
+      deleteHeld: unexercised('SquadRepository.deleteHeld'),
+      lockAllOfLeagueForDelete: unexercised('SquadRepository.lockAllOfLeagueForDelete'),
+      deleteAllOfLeague: unexercised('SquadRepository.deleteAllOfLeague'),
     };
   }
 
@@ -981,6 +991,7 @@ export class InMemoryContestWorld {
       .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id));
     return {
       findBySquad: async (squadId) => activeOf([squadId]),
+      countOfUser: unexercised('SquadMembershipRepository.countOfUser'),
       findBySquads: async (squadIds) => activeOf(squadIds),
       findBySquadAndUser: async (squadId, userId) =>
         [...this.squadMemberships.values()].find((row) => row.squadId === squadId && row.userId === userId) ?? null,

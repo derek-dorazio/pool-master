@@ -1,9 +1,9 @@
 import type { RefreshTokenIssue, RefreshTokenRepository, StoredRefreshToken } from '@poolmaster/shared/db';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 /** Prisma adapter for `RefreshTokenRepository`. */
 export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'auth'>) {}
 
   findByTokenHash(tokenHash: string): Promise<StoredRefreshToken | null> {
     return this.prisma.refreshToken.findUnique({
@@ -15,7 +15,6 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
         expiresAt: true,
         revokedAt: true,
         rotatedAt: true,
-        user: { select: { id: true, email: true, isRootAdmin: true, status: true } },
       },
     });
   }
@@ -64,6 +63,10 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
       data: { revokedAt: at },
     });
     return count;
+  }
+
+  async deleteAllOfUser(userId: string): Promise<void> {
+    await this.prisma.refreshToken.deleteMany({ where: { userId } });
   }
 
   async deleteBatchExpiredBefore(expiredBefore: Date, limit: number): Promise<number> {

@@ -979,7 +979,7 @@ describe('Premium preview period ending', () => {
     expect(message.subject).toBe('Office League\'s Premium preview period ends in 7 days');
     expect(message.text).toContain('Office League was gifted Premium for its preview period. The preview period ends in 7 days, on Sat, Apr 24, 2027.');
     expect(message.text).toContain('After that, Office League moves to the Free plan: up to 20 entries per contest and 5 sports leagues a year.');
-    expect(message.text).toContain('Nothing is deleted: contests keep the entries they have, and Premium features are hidden, not removed.');
+    expect(message.text).toContain('Nothing is deleted: contests keep the entries they have, and Premium features are locked, not removed.');
     expect(message.text).toContain('See your plan: https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/plan');
     expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/plan"');
     expect(`${message.subject} ${message.text}`.toLowerCase()).not.toContain('expire');

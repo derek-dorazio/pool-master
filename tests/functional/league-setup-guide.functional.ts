@@ -7,13 +7,14 @@ import {
   listSportLeagues,
   sendLeagueInvitations,
   updateLeagueEventEmailSettings,
-  updateLeagueFeatureSwitches,
+  updateLeagueChampionshipSettings,
 } from '@poolmaster/contract/sdk';
 import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { LeagueResponseSchema, LeagueSetupGuideResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 
 // A new league's setup guide (#2705, #2709, #2667) through the real routes: a commissioner sees
 // five steps none done, each step changes as they invite, pick a favorite sport, switch cups off,
@@ -52,7 +53,7 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     const favored = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
     expect(favored.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN });
 
-    const switched = await updateLeagueFeatureSwitches({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } });
+    const switched = await updateLeagueChampionshipSettings({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF', cupName: 'First Run Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true } });
     expect(switched.response?.status).toBe(200);
     const switchedLeague = LeagueResponseSchema.parse(expectDefined(switched.data)).league;
     expect(switchedLeague).toMatchObject({ championshipSwitch: 'ON', cupsSwitch: 'OFF' });

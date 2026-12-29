@@ -3,8 +3,7 @@
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
 import { LeaguePaymentKind } from '@poolmaster/shared/domain';
-import { PrismaLeaguePaymentRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createLeague } from '../league-fixture';
 
 beforeAll(() => setupIntegrationTests());
@@ -29,20 +28,20 @@ describe('PrismaLeaguePaymentRepository', () => {
     return { league, commissioner, other, older, newer, elsewhere };
   }
 
-  it('lists a league\'s payments newest first with each payer, leaving out another league\'s', async () => {
+  it('lists a league\'s payments newest first with each payer\'s id, leaving out another league\'s', async () => {
     const { league, commissioner, older, newer } = await seedPayments();
 
-    const lines = await new PrismaLeaguePaymentRepository(getAppPrisma()).listForLeague(league.id);
+    const lines = await integrationAdapters().leaguePayments.listForLeague(league.id);
 
     expect(lines.map((line) => line.id)).toEqual([newer.id, older.id]);
-    expect(lines[1]).toMatchObject({ payer: { id: commissioner.id }, grantReason: null });
+    expect(lines[1]).toMatchObject({ payerId: commissioner.id, contestId: null, grantReason: null });
   });
 
   it('lists a payer\'s payments of the named kinds across leagues, newest first, leaving out another kind and another payer\'s', async () => {
     const { commissioner, league, other, older, elsewhere } = await seedPayments();
 
-    const lines = await new PrismaLeaguePaymentRepository(getAppPrisma()).listForPayer(commissioner.id, [LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF]);
+    const lines = await integrationAdapters().leaguePayments.listForPayer(commissioner.id, [LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF]);
 
-    expect(lines.map((line) => [line.id, line.league.id])).toEqual([[elsewhere.id, other.league.id], [older.id, league.id]]);
+    expect(lines.map((line) => [line.id, line.leagueId])).toEqual([[elsewhere.id, other.league.id], [older.id, league.id]]);
   });
 });

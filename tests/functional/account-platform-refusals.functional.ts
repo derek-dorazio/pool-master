@@ -8,7 +8,7 @@ import {
   getContestExpansion,
   getSettingsGroup,
   selectSyncProviders,
-  updateLeagueCupSettings,
+  updateLeagueChampionshipSettings,
   updateProviderSettings,
   updateSettingsGroup,
   updateSportLeague,
@@ -122,11 +122,11 @@ describe('League settings refusals (#2687)', () => {
   it('refuses a cup on a championship profile that does not exist with 422 CHAMPIONSHIP_PROFILE_NOT_FOUND', async () => {
     const { league, commissioner } = await buildLeagueWithCommissioner();
 
-    const saved = await updateLeagueCupSettings({
+    const saved = await updateLeagueChampionshipSettings({
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: 'No Such Cup', platformPointsProfileId: null, customPoints: [{ place: 1, points: 10 }], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'No Such Cup', platformPointsProfileId: null, customPoints: [{ place: 1, points: 10 }], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
     });
 
     expectFunctionalError(saved, { status: 422, code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });

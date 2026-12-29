@@ -9,22 +9,7 @@
  * here, because "the port exists" was exactly the state that produced the problem.
  */
 import { randomUUID } from 'node:crypto';
-import {
-  asWriteRoute,
-  createTestUser,
-  getAppPrisma,
-  getPrisma,
-  leagueMembershipCache,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  eachCallAsWriteRoute,
-} from '../helpers';
-import {
-  PrismaLeagueInvitationRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaUserRepository,
-} from '../../../packages/core-api/src/adapters';
+import { asWriteRoute, createTestUser, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 import {
   InvitationStatus,
@@ -36,7 +21,6 @@ import {
   TimeFormat,
   ColorScheme,
 } from '@poolmaster/shared/domain';
-import { rowLocksOver } from '../../support/lock-code';
 
 const LEAGUE_CODE_PREFIX = 'IDREPO';
 
@@ -64,14 +48,14 @@ async function createLeague(prisma: ReturnType<typeof getPrisma>, code: string, 
     },
   });
   // Inactivated through its owner's move, as a league is (testing-rules §1B).
-  if (!isActive) await eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']).inactivate(league.id);
+  if (!isActive) await eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']).inactivate(league.id);
   return league;
 }
 
 describe('identity cluster repositories (#202)', () => {
   describe('UserRepository user mapping', () => {
     it('never returns a password hash on the domain user', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const created = await createTestUser({ password: 'TestPass123' });
 
       const users = await repo.findByIds([created.user.id]);
@@ -84,7 +68,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('UserRepository.findActiveRootAdmins (#1313)', () => {
     it('finds the active root admins, leaving out a disabled root admin and everyone else', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const marker = `admins${Date.now().toString(36)}`;
       const active = await createTestUser({ lastName: marker });
       const disabled = await createTestUser({ lastName: marker });
@@ -103,7 +87,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('UserRepository.findActiveByLeague — the scoped peer read (A4 + A6)', () => {
     it('returns only users sharing the given league', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
 
       const insider = await createTestUser({ lastName: 'Insider' });
       const peer = await createTestUser({ lastName: 'Peer' });
@@ -142,7 +126,7 @@ describe('identity cluster repositories (#202)', () => {
 
     it('carries the fields a member roster needs', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const member = await createTestUser({ firstName: 'Roster', lastName: 'Member' });
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}A3`, 'Roster League');
       await prisma.leagueMembership.create({
@@ -166,7 +150,7 @@ describe('identity cluster repositories (#202)', () => {
 
     it('leaves out a member removed from the league, whose membership is INACTIVE, keeping the active one (#1182)', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const former = await createTestUser({ lastName: 'Former' });
       const current = await createTestUser({ lastName: 'Current' });
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}A4`, 'Inactive Membership League');
@@ -188,7 +172,7 @@ describe('identity cluster repositories (#202)', () => {
   // `account/service.ts`.
   describe('UserRepository.findByIdentifier', () => {
     it('resolves the same user by either email or username', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const marker = `ident${Date.now().toString(36)}`;
       const created = await createTestUser({ email: `${marker}@integration.test` });
 
@@ -204,7 +188,7 @@ describe('identity cluster repositories (#202)', () => {
       // colliding with somebody else's email is just as unusable as a duplicate username —
       // which is why the availability check is one question, not two.
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const marker = `cross${Date.now().toString(36)}`;
       const created = await createTestUser({ email: `${marker}@integration.test` });
       await prisma.user.update({
@@ -222,7 +206,7 @@ describe('identity cluster repositories (#202)', () => {
       ['the username holder was created first', 'username-first'],
     ] as const)('returns the account whose EMAIL the identifier is, not the one whose username it is, when %s', async (_order, order) => {
       // Both orders, so the answer can't come from the order Postgres happens to return rows in.
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const shared = `both${order}${Date.now().toString(36)}@integration.test`;
       const createEmailHolder = () => createTestUser({ email: shared, username: `email-holder-${shared}` });
       const createUsernameHolder = () => createTestUser({ username: shared });
@@ -237,7 +221,7 @@ describe('identity cluster repositories (#202)', () => {
     });
 
     it('returns null for an identifier nobody holds', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
 
       await expect(repo.findByIdentifier(`nobody-${Date.now()}@integration.test`))
         .resolves.toBeNull();
@@ -247,7 +231,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('UserRepository.findHolderOtherThan', () => {
     it("finds another account holding the identifier in either column, even when the subject's own row matches too", async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const shared = `held${Date.now().toString(36)}@integration.test`;
       const subject = await createTestUser();
       const other = await createTestUser();
@@ -268,7 +252,7 @@ describe('identity cluster repositories (#202)', () => {
       const inactive = await createTestUser({ lastName: 'InactiveAdmin', isRootAdmin: true });
       await prisma.user.update({ where: { id: inactive.user.id }, data: { status: 'INACTIVE' } });
 
-      const locked = await asWriteRoute(() => eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']).lockActiveRootAdmins());
+      const locked = await asWriteRoute(() => eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']).lockActiveRootAdmins());
 
       expect(locked).toContain(active.user.id);
       expect(locked).not.toContain(plain.user.id);
@@ -280,7 +264,7 @@ describe('identity cluster repositories (#202)', () => {
 
   describe('UserRepository profile, preference and role writes (#3023)', () => {
     it('editProfile writes the address and names, keeps the username when none is given, and leaves preferences and the role alone', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const created = await createTestUser({ firstName: 'Before', lastName: 'Change' });
       await repo.setPreferences(created.user.id, { timezone: 'America/Chicago' });
 
@@ -291,7 +275,7 @@ describe('identity cluster repositories (#202)', () => {
     });
 
     it('setRootAdmin gives and takes the role and writes nothing else', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const created = await createTestUser({ firstName: 'Role', lastName: 'Holder' });
 
       await expect(repo.setRootAdmin(created.user.id, true)).resolves.toMatchObject({ isRootAdmin: true, firstName: 'Role' });
@@ -303,7 +287,7 @@ describe('identity cluster repositories (#202)', () => {
       // preferences are `string | undefined`, so "clear my timezone" was inexpressible — and
       // mapping a null through the enum Record returns undefined, which Prisma reads as "no
       // change", so a clear would have silently done nothing.
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const created = await createTestUser({ lastName: 'Preferences' });
 
       const set = await repo.setPreferences(created.user.id, {
@@ -333,7 +317,7 @@ describe('identity cluster repositories (#202)', () => {
     });
 
     it('never returns a password hash on the edited user', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setPreferences', 'setRootAdmin', 'editProfile']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().users, ['setPreferences', 'setRootAdmin', 'editProfile']);
       const created = await createTestUser({ lastName: 'Hashless', password: 'TestPass123' });
 
       const updated = await repo.editProfile(created.user.id, { email: created.user.email, firstName: 'Still', lastName: 'Hashless' });
@@ -345,7 +329,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueRepository.findByUser — the scoped league read (A2)', () => {
     it('[every-league] returns only leagues the user is a member of, newest first, two made at once in id order', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const member = await createTestUser({ lastName: 'LeagueMember' });
 
       const mine = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B1`, 'Mine');
@@ -379,7 +363,7 @@ describe('identity cluster repositories (#202)', () => {
     });
 
     it('returns an empty list for a user with no memberships', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const loner = await createTestUser({ lastName: 'Loner' });
 
       expect(await repo.findByUser(loner.user.id)).toEqual([]);
@@ -387,7 +371,7 @@ describe('identity cluster repositories (#202)', () => {
 
     it('omits a league the user was removed from, so a removed member no longer sees it in their leagues', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const former = await createTestUser({ lastName: 'FormerMember' });
 
       const current = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}B4`, 'Current');
@@ -414,7 +398,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueRepository Hall of Lame setting (#873)', () => {
     it('shows the Hall of Lame on a new league, and stores it hidden and shown again', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}H1`, 'Lame');
 
       expect((await repo.findById(league.id))?.hallOfLameVisible).toBe(true);
@@ -433,7 +417,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueRepository.replaceDetails keeps the league code', () => {
     it('leaves the league web address as created when the details given carry a league code', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}K1`, 'Kept Code');
       const details = { name: 'Renamed', description: league.description, iconKey: league.iconKey, leagueCode: `${LEAGUE_CODE_PREFIX}K2` };
 
@@ -448,7 +432,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueMembershipRepository.countActiveByLeagues', () => {
     it('counts active members per league and omits leagues with none', async () => {
       const prisma = getPrisma();
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
+      const repo = integrationAdapters().leagueMemberships;
 
       const busy = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}D1`, 'Busy');
       const quiet = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}D2`, 'Quiet');
@@ -487,7 +471,7 @@ describe('identity cluster repositories (#202)', () => {
     });
 
     it('returns an empty map for no league ids, without querying', async () => {
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
+      const repo = integrationAdapters().leagueMemberships;
 
       await expect(repo.countActiveByLeagues([])).resolves.toEqual(new Map());
     });
@@ -496,7 +480,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueRepository.findPage (#1313, #2825)', () => {
     it('[first-page] [after-league] finds the leagues, active or not, a page at a time in id order', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
       const marker = `Sweep${Date.now().toString(36)}`;
       const active = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}C4`, `${marker} Active`, true);
       const inactive = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}C5`, `${marker} Inactive`, false);
@@ -514,7 +498,7 @@ describe('identity cluster repositories (#202)', () => {
 
   describe('LeagueRepository.create — the plan (#944)', () => {
     it('starts a new league on a Premium gift that runs about six months from its creation', async () => {
-      const repo = eachCallAsWriteRoute(new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagues, ['inactivate', 'replaceCupSettings', 'replaceDetails', 'create']);
 
       const league = await repo.create({
         leagueCode: `${LEAGUE_CODE_PREFIX}P1`, name: 'Plan Default', iconKey: LeagueIconKey.TROPHY, cupName: 'Plan Default Cup',
@@ -532,7 +516,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueMembershipRepository.findByUser', () => {
     it('lists a user\'s ACTIVE memberships, most recently joined first', async () => {
       const prisma = getPrisma();
-      const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
+      const repo = integrationAdapters().leagueMemberships;
       const { user } = await createTestUser({ lastName: 'Joiner' });
       const [older, newer, left] = await Promise.all([
         createLeague(prisma, `${LEAGUE_CODE_PREFIX}E1`, 'Joined First'),
@@ -555,7 +539,7 @@ describe('identity cluster repositories (#202)', () => {
   describe('LeagueInvitationRepository reads', () => {
     it('reads an invitation by id, null for an unknown id, and lists a league\'s invitations newest first', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['createMany']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagueInvitations, ['createMany']);
       const { user } = await createTestUser({ lastName: 'Inviter' });
       const [league, otherLeague] = await Promise.all([
         createLeague(prisma, `${LEAGUE_CODE_PREFIX}F1`, 'Inviting'),
@@ -575,7 +559,7 @@ describe('identity cluster repositories (#202)', () => {
 
     it('lists every pending invite as outstanding, email or link and past its expiry or not, leaving out accepted and revoked ones', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['createMany']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagueInvitations, ['createMany']);
       const { user } = await createTestUser({ lastName: 'OutstandingInviter' });
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}F3`, 'Outstanding');
       let day = 0;
@@ -608,7 +592,7 @@ describe('identity cluster repositories (#202)', () => {
 
     it('finds the league\'s pending invitations to any of the addresses in one read, leaving out accepted ones, other addresses and other leagues (#1173)', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['createMany']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagueInvitations, ['createMany']);
       const { user } = await createTestUser({ lastName: 'PendingInviter' });
       const [league, otherLeague] = await Promise.all([
         createLeague(prisma, `${LEAGUE_CODE_PREFIX}F4`, 'Pending'),
@@ -633,7 +617,7 @@ describe('identity cluster repositories (#202)', () => {
 
     it('creates several invitations in one write under the ids given, answering each in the order given', async () => {
       const prisma = getPrisma();
-      const repo = eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['createMany']);
+      const repo = eachCallAsWriteRoute(integrationAdapters().leagueInvitations, ['createMany']);
       const { user } = await createTestUser({ lastName: 'BatchInviter' });
       const league = await createLeague(prisma, `${LEAGUE_CODE_PREFIX}F6`, 'Batch');
       const expiresAt = new Date('2026-11-06T00:00:00.000Z');

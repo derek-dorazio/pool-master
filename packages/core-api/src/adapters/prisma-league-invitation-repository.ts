@@ -7,7 +7,7 @@ import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueInvitationStatusMove } from '@poolmaster/shared/domain';
 import { InvitationStatus as SharedInvitationStatus, LEAGUE_INVITATION_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 /** The declared moves a league invitation makes: revoked, or accepted by its last use, while still pending. */
 const REVOKE: LeagueInvitationStatusMove<typeof SharedInvitationStatus.REVOKED> = { from: [SharedInvitationStatus.PENDING], to: SharedInvitationStatus.REVOKED };
@@ -17,7 +17,7 @@ const ACCEPT: LeagueInvitationStatusMove<typeof SharedInvitationStatus.ACCEPTED>
 const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
 
 export class PrismaLeagueInvitationRepository implements LeagueInvitationRepository {
-  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient) {}
+  constructor(private readonly prisma: ClientFor<'leagues'>) {}
 
   async findById(id: string): Promise<LeagueInvitation | null> {
     const row = await this.prisma.leagueInvitation.findUnique({ where: { id } });

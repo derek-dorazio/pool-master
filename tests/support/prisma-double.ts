@@ -18,7 +18,7 @@ import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/
  *
  *     const prisma = createPrismaMock();
  *     prisma.league.findUnique.mockResolvedValue(row);   // a jest.Mock, not `any`
- *     const ports = buildAdapters(asPrismaClient(prisma), { leagueMembershipCache });
+ *     const ports = buildAdapters(asAppClient(prisma));
  *
  * What this does NOT check: a bare `jest.fn()` delegate is still `jest.Mock<any, any>`, so
  * `mockResolvedValue(row)` says nothing about `row`. The parameter type rejects a double

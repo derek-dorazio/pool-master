@@ -12,19 +12,9 @@
 import { randomUUID } from 'node:crypto';
 import { LeaguePaymentKind, LeagueStatus } from '@poolmaster/shared/domain';
 import type { ContestExpansionWrite } from '@poolmaster/shared/db';
-import { PrismaContestExpansionRepository } from '../../../packages/core-api/src/adapters';
-import {
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { holdContestLocks, holdTransaction, waitUntilBlockedThrough } from '../contest-lock';
 import { anySeason } from '../../support/contest-rows';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -32,7 +22,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const expansions = () => new PrismaContestExpansionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+const expansions = () => integrationAdapters().contestExpansions;
 /** A root admin's grant, written in a league of any status. */
 const expansionOf = (leagueId: string, contestId: string, payerId: string): ContestExpansionWrite => ({
   contestId,

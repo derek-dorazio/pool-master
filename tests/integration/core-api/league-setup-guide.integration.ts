@@ -6,19 +6,10 @@
 import { randomUUID } from 'crypto';
 import { ContestStatus, ContestType, LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { LeagueSetupGuideResponseSchema } from '@poolmaster/shared/dto';
-import {
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getAppPrisma, getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  type TestUserResult,
-} from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { DAY, get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectFixedQueries } from '../query-scaling';
 import { anySeason } from '../../support/contest-rows';
-import { PrismaLeagueSetupGuideRepository } from '../../../packages/core-api/src/adapters/prisma-league-setup-guide-repository';
 
 // No mocks.
 
@@ -104,7 +95,7 @@ describe('League setup guide routes (#2705)', () => {
       .toEqual({ setupGuideReviewedAt: null, setupGuideDismissedAt: null });
   });
 
-  it('GET a league\'s setup guide: the commissioner check, the league with whether it has members, a contest and a favorite, and which kinds of invitation it has: three statements, however many steps it lists', async () => {
+  it('GET a league\'s setup guide: the commissioner check, the league with whether it has members and a favorite, whether it has a contest, asked of the contests\' owner (#3997), and which kinds of invitation it has: four statements, however many steps it lists', async () => {
     const { commissioner, league } = await seedLeagueWithTeams(3);
 
     await expectFixedQueries({
@@ -112,14 +103,14 @@ describe('League setup guide routes (#2705)', () => {
       fixedBy: 'the guide\'s steps',
       call: () => get(`/api/v1/leagues/${league.id}/setup-guide`, commissioner),
       rowsShown: (response) => okBody(response, LeagueSetupGuideResponseSchema).guide.steps.length,
-      statements: 3,
+      statements: 4,
     });
   });
 });
 
 describe('PrismaLeagueSetupGuideRepository (#2705)', () => {
   it('answers no facts for a league id that has no league row, so the service can refuse it as not found', async () => {
-    const repository = new PrismaLeagueSetupGuideRepository(getAppPrisma());
+    const repository = integrationAdapters().leagueSetupGuides;
 
     await expect(repository.readFacts(randomUUID())).resolves.toBeNull();
   });

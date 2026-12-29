@@ -19,8 +19,9 @@ export interface ProviderSettingsRepository {
   findAll(): Promise<ProviderSettings[]>;
   /**
    * One provider's own settings, without its leagues; null when there is none.
-   * Called by: `ProviderSettingsService`, to check a change to the provider or one of its leagues.
-   * Don't use for: a provider known by its code (`findRowByCode`), or the providers list (`findAll`).
+   * Called by: `ProviderSettingsService`, to check a change to the provider or one of its leagues,
+   * and `ParticipantService`, for the provider a root admin's mapping of a participant names.
+   * Don't use for: a provider known by its code (`findRowByCode`), names alone (`findNames`), or the providers list (`findAll`).
    */
   findById(id: string): Promise<ProviderRow | null>;
   /**
@@ -67,6 +68,12 @@ export interface ProviderSettingsRepository {
    * 'CODE_TAKEN' when the provider already has a league with the code.
    */
   createLeague(providerId: string, league: ProviderLeagueRowCreate): Promise<ProviderLeagueSettings | 'CODE_TAKEN'>;
+  /**
+   * These providers' names, by Provider row id; an unknown id is left out. One read.
+   * Called by: `ParticipantService`, for the providers that know a participant.
+   * Don't use for: anything a provider is set to (`findById`).
+   */
+  findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** The Provider row id of each of these codes that has one, in one read. */
   findIdsByCodes(codes: readonly ProviderCode[]): Promise<Map<ProviderCode, string>>;
   /**

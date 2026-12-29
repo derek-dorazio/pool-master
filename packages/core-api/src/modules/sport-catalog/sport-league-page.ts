@@ -110,7 +110,7 @@ export class SportLeaguePageService {
       roster,
       feedId: mapping?.externalId ?? null,
       lastInFeedAt: mapping?.lastSeenAt ?? null,
-      addedBy: participantAddedByOf(mapping),
+      addedBy: participantAddedByOf(mapping !== null),
     }));
   }
 
