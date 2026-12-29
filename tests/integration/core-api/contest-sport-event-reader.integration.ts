@@ -6,8 +6,6 @@ import {
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
-  PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
@@ -32,8 +30,9 @@ function reader() {
   return createContestSportEventReader({
     sportEvents: new PrismaSportEventRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
-    tiers: new PrismaSportEventSlotTierRepository(prisma),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+    tiers: integrationAdapters(prisma).sportEventSlotTiers,
+    setSlots: integrationAdapters(prisma).eventSetSlots,
+    valuations: integrationAdapters(prisma).sportEventSlotParticipantValuations,
     playerSets: integrationOwners(prisma).events.playerTierSets,
     eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
     rounds: new PrismaSportEventRoundRepository(prisma),

@@ -61,7 +61,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(),
-    eventGames: store.eventGames(), tiers: store.tierRepo(), valuations: store.valuationRepo(),
+    eventGames: store.eventGames(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(),
     playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
     contests: CONTESTS,
     ...UNCONTENDED_SCOPE_LOCKS, derivations,
@@ -211,7 +211,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const updateMany = jest.spyOn(field, 'updateMany');
     const service = calledVia(new SportEventParticipantService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), ...overridesOver(store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
-      eventGames: store.eventGames(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
+      eventGames: store.eventGames(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
     }), viaAdmin(), { followSeats: viaJobHandler });
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4, oddsToWin: 20 });
     const moved = store.addToField(event.id, store.addParticipant(sport.id, 'Moved').id, { oddsToWin: 30 });

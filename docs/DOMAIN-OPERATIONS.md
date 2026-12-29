@@ -961,7 +961,7 @@ race's feed (#2045), a test event's from its loaded documents (#3290); there is 
 The tier assignment and price for a participant in one event slot's tier set (#2044): at most
 one per field row per slot. Tiers (`SportEventSlotTier`) and the set's tier and pricing settings
 are the slot's too. A slot holds a set when a contest of an active tiered or budget template may
-start there (`chooseTierSetSlots`): every slot a ONE_SLOT or FROM_SLOT template lists, but only the
+start there (`eventSlotSets`): every slot a ONE_SLOT or FROM_SLOT template lists, but only the
 first listed slot of an ALL_LISTED one, whose one contest covers every round; with no such
 template, the event's first slot holds the set. The first holding slot in play order is the
 event's tier-set slot (`isTierSetSlot` on the event read's `tierSets`), and a contest picks from

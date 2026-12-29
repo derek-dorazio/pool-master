@@ -15,7 +15,7 @@ import type {
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
-import type { ContestOpenedNotice } from '../notifications/contest-notices';
+import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
@@ -1044,7 +1044,7 @@ export class ContestManagementService {
     }
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
-    await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
+    const { tierSizes } = await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
       base: configuration.scoring,
     }, contestRoundCoverage(contest), contest.coveredSlots.at(0)?.sportEventId ?? null);
 
@@ -1064,7 +1064,10 @@ export class ContestManagementService {
       this.logger.warn({ contestId }, 'contest management open contest lost the race to another transition');
       throw contestNotDraftError();
     }
-    await this.onContestOpened(contest.id, contest.leagueId);
+    await this.onContestOpened(contest.id, contest.leagueId, {
+      settings: { rules: configuration.rules, scoring: configuration.scoring, maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null },
+      tierSizes: tierSizes ?? new Map(),
+    });
 
     // Answered as getContest answers it, from the contest read again now it is open; opening
     // changes no configuration, so the one read above stands.
@@ -1079,10 +1082,10 @@ export class ContestManagementService {
    * Tells the league a contest has opened (#117): the "New contest open" email to every member
    * (#845). The contest is open whatever happens to the email, so a failure is only logged.
    */
-  private async onContestOpened(contestId: string, leagueId: string): Promise<void> {
+  private async onContestOpened(contestId: string, leagueId: string, opening: OpeningFacts): Promise<void> {
     this.logger.info({ contestId, leagueId }, 'contest opened to league');
     try {
-      await this.contestOpened?.contestOpened(contestId);
+      await this.contestOpened?.contestOpened(contestId, opening);
     } catch (error) {
       this.logger.error({ contestId, leagueId, error: errorMessage(error) }, 'contest opened email could not be queued');
     }
@@ -1544,7 +1547,7 @@ export class ContestManagementService {
     startsOn: string | null = null,
     /** Where its checks read: as asked, or batched across the starts Change event lists (#3960). */
     reads: CoverageCheckReads = this.coverageReads,
-  ): Promise<{ rules: ContestRules; scoring: ContestScoring }> {
+  ): Promise<{ rules: ContestRules; scoring: ContestScoring; tierSizes?: ReadonlyMap<string, readonly number[]> }> {
     // A contest picked week by week (pick'em, survivor) needs the games of the week it starts on,
     // both teams of each known: a later week's games and teams come from the feed and the results
     // before it, and its picks open once they are known (#785, #2971). A whole-Season contest's
@@ -1637,9 +1640,10 @@ export class ContestManagementService {
       this.assertEventsAreKnockouts(sportEvents, await reads.events.findKnockoutProblems(sportEvents.map((each) => each.id)));
     }
     switch (rules.contestType) {
-      case ContestType.TIERED:
-        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.FIELD, reads);
+      case ContestType.TIERED: {
+        const tierSizes = await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.FIELD, reads);
         return {
+          tierSizes,
           rules: {
             contestType: rules.contestType,
             picksPerTier: rules.picksPerTier,
@@ -1647,11 +1651,13 @@ export class ContestManagementService {
           },
           scoring,
         };
-      case ContestType.CLUTCH_CARD:
+      }
+      case ContestType.CLUTCH_CARD: {
         // Checked against the player set it picks from once that set is built (#2030); until
         // then its tiers are empty, as a tiered contest's are before its field is placed.
-        await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.PLAYER, reads);
+        const tierSizes = await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.PLAYER, reads);
         return {
+          tierSizes,
           rules: {
             contestType: rules.contestType,
             picksPerTier: rules.picksPerTier,
@@ -1659,6 +1665,7 @@ export class ContestManagementService {
           },
           scoring,
         };
+      }
       case ContestType.BUDGET_PICK:
         return {
           rules: await this.resolveBudgetRulesForEvents(sportEvents, rules, coverage, reads),
@@ -1856,7 +1863,7 @@ export class ContestManagementService {
     coverage: ContestRoundCoverage,
     setKind: TierSetKind,
     reads: CoverageCheckReads,
-  ): Promise<void> {
+  ): Promise<ReadonlyMap<string, readonly number[]>> {
     // The tiers of the set the contest will pick from (#2044, #2030), and how many each holds.
     const tierSizes = await reads.tiers.tierSizes(sportEventIds, { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind });
     for (const sizes of tierSizes.values()) {
@@ -1865,6 +1872,7 @@ export class ContestManagementService {
         assertCountedScoresFitRoster(rules, sizes.length);
       }
     }
+    return tierSizes;
   }
 
   /**
