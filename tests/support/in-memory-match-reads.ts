@@ -6,21 +6,23 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
-import type { SlotResultsBatchRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { hasPeriodScores, type SportEventRoundMatchResults, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, isLocked, isMatchUnplayed, MatchStatus, type SquaresGameChoice } from '@poolmaster/shared/domain';
+import type { EventGames, SlotGameCounts, SlotResultsBatchRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { gameKickoffOf, hasPeriodScores, type SportEventRoundMatchResults, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, isLocked, isMatchUnplayed, matchSpread, MatchStatus, openingRoundNumber, type SquaresGameChoice } from '@poolmaster/shared/domain';
 import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { GameResultsReader } from '../../packages/core-api/src/modules/events/game-results-reader';
+import { movedToSlotsOf } from './moved-to-slots';
 import { unexercised } from './unexercised';
 
 /** Every stored match with its results, by event, then round and match number, as the adapter orders them. */
 export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]>;
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
-  | 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findSeatedFieldRowIds' | 'findGameLocks'
+  | 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
   | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds'
+  | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'
   | 'findMatchResults' | 'findResultsInRound' | 'roundHoldsPeriodScore'>
   & SlotResultsBatchRepository;
 
@@ -81,6 +83,15 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
       const games = (await stored()).flatMap((match) => match.games);
       return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter((game) => game.id === gameId).map((game) => ({ id: game.id, sportEventId: game.sportEventId, locksAt: game.locksAt })));
     },
+    findGameTimes: async (gameIds) => {
+      const games = (await stored()).flatMap((match) => match.games.map((game) => ({ match, game })));
+      return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter(({ game }) => game.id === gameId)
+        .map(({ match, game }) => ({ id: game.id, sportEventId: game.sportEventId, locksAt: game.locksAt, startsAt: gameKickoffOf(game, match) })));
+    },
+    // Needs the teams' names, which only a store with a field has.
+    findStructuresBySportEvents: unexercised('SportEventRoundMatchRepository.findStructuresBySportEvents'),
+    countWeekGamesBySportEvents: async (sportEventIds) => countWeekGames(await ofEvents(sportEventIds), sportEventIds),
+    findMovedToSlots: async (ids) => movedToSlotsOf(await stored(), ids),
     findShapesBySportEvents: async (sportEventIds) => (await ofEvents(sportEventIds)).map(shapeOf),
     findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => (await inSlots(sportEventIds, seasonSlotIds)).map(shapeOf),
     findSchedulesBySportEvents: async (sportEventIds) => (await ofEvents(sportEventIds)).map(scheduleOf),
@@ -125,4 +136,25 @@ export function gameReadersOver(reads: InMemoryMatchReads): { eventGames: EventG
 /** Both readers of a world with no games. */
 export function noGames(): { eventGames: EventGamesReader; gameResults: GameResultsReader } {
   return gameReadersOver(inMemoryMatchReads(async () => []));
+}
+
+/**
+ * Each event's games as the adapter's `countWeekGamesBySportEvents` counts them in the database
+ * (#3956), counted here over matches in memory: head-to-head games not cancelled, by slot
+ * definition, those with no spread on either side, and the opening round's with a side still to be
+ * decided. The match-structures integration test holds the adapter to the same answer.
+ */
+export function countWeekGames(matches: readonly SportEventRoundMatchResults[], sportEventIds: readonly string[]): Map<string, EventGames> {
+  const played = matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+  return new Map(sportEventIds.map((sportEventId) => {
+    const games = played.filter((match) => match.sportEventId === sportEventId);
+    const openingRound = openingRoundNumber(games);
+    const bySlotDefinition = new Map<string, SlotGameCounts>();
+    for (const match of games) {
+      const counts = bySlotDefinition.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
+      bySlotDefinition.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
+    }
+    const undecidedOpeningRound = games.filter((match) => match.roundNumber === openingRound && match.sides.some((side) => side.sportEventParticipantId === null)).length;
+    return [sportEventId, { bySlotDefinition, undecidedOpeningRound }] as const;
+  }));
 }

@@ -54,6 +54,11 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
     },
     seasons: {
       findEventLocks: async (sportEventIds) => { steps.push('read'); return event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId })); },
+      findSlotLocks: async (sportEventId, seasonSlotId) => {
+        steps.push(`read slot ${seasonSlotId}`);
+        const slots = event?.slots.filter((each) => each.seasonSlotId === seasonSlotId) ?? [];
+        return event === null || slots.length === 0 ? null : { ...event, sportEventId, slots };
+      },
       findUnfinishedEventLocks: async (sportLeagueId) => { steps.push(`read unfinished ${sportLeagueId}`); return event === null ? [] : [event]; },
       writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
     },
@@ -102,6 +107,22 @@ describe('LockTimeService.refreshEventLocks', () => {
     const created = serviceOver([slot({ games: [game()] })]);
     await created.service.refreshHeldEventLocks(['event-week-5'], ['event-week-5']);
     expect(created.steps).toEqual(['read', 'write']);
+  });
+
+  it('[leaves-others] works out one slot\'s lock and its Games\' alone when only that slot\'s start moved, reading and writing no other slot, and nothing for a slot the event does not play', async () => {
+    const { service, written, steps } = serviceOver([
+      slot({ games: [game()] }),
+      slot({ seasonSlotId: 'week-6', games: [game({ gameId: 'game-week-6', kickoff: kick('2027-10-15T00:15:00Z') })] }),
+    ]);
+
+    await expect(service.refreshHeldSlotLocks('event-week-5', 'week-5')).resolves.toEqual({ changedCount: 2 });
+    await expect(service.refreshHeldSlotLocks('event-week-5', 'week-9')).resolves.toEqual({ changedCount: 0 });
+
+    expect(written).toEqual([expect.objectContaining({
+      slots: [{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z') }],
+      games: [{ gameId: 'game-thu', ...timed('2027-10-08T00:10:00Z') }],
+    })]);
+    expect(steps).toEqual(['read slot week-5', 'write', 'schedule event-week-5', 'read slot week-9']);
   });
 
   it('says CONTEST_LOCKS_MOVED, naming each lock written beside the one it replaced, when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {

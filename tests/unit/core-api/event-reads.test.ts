@@ -2,10 +2,8 @@
  * One fan-out's shared reads (#1199): an event's data read once for all of its contests, a read
  * that fails read again by the next contest, and each answer the contest's own to change.
  */
-import { legacyMatch } from '../../support/match-sides';
-import { TierSetKind, type SportEvent, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { TierSetKind, type SportEvent } from '@poolmaster/shared/domain';
 import {
-  readEventMatchesOnce,
   readEventsOnce,
   readOncePerKey,
   readTiersOnce,
@@ -13,10 +11,6 @@ import {
 
 function event(id: string): SportEvent {
   return { id, name: `Event ${id}` } as SportEvent;
-}
-
-function match(sportEventId: string, matchNumber: number): SportEventRoundMatchResults {
-  return legacyMatch({ id: `${sportEventId}-game-${String(matchNumber)}`, sportEventId, matchNumber });
 }
 
 describe('fan-out event reads', () => {
@@ -63,40 +57,6 @@ describe('fan-out event reads', () => {
       await sportEvents.findContestEvents(['week-1', 'week-2']);
 
       expect(findContestEvents.mock.calls).toEqual([[['week-1']], [['week-2']]]);
-    });
-  });
-
-  describe('readEventMatchesOnce', () => {
-    it('reads the events not read yet together, by event or across events, and answers by event then match number', async () => {
-      const all = [match('week-1', 1), match('week-1', 2), match('week-2', 1), match('week-3', 1)];
-      const findBySportEvents = jest.fn(async (ids: readonly string[]) => all.filter((game) => ids.includes(game.sportEventId)));
-      const matches = readEventMatchesOnce({ findBySportEvents });
-
-      await expect(matches.findBySportEvent('week-2')).resolves.toEqual([match('week-2', 1)]);
-      await expect(matches.findBySportEvents(['week-3', 'week-1', 'week-2'])).resolves.toEqual([
-        match('week-1', 1), match('week-1', 2), match('week-2', 1), match('week-3', 1),
-      ]);
-      await expect(matches.findBySportEvent('week-1')).resolves.toEqual([match('week-1', 1), match('week-1', 2)]);
-      expect(findBySportEvents.mock.calls).toEqual([[['week-2']], [['week-1', 'week-3']]]);
-    });
-
-    it('hands each caller its own copy of an event\'s matches to change', async () => {
-      const findBySportEvents = jest.fn(async () => [match('week-1', 1), match('week-1', 2)]);
-      const matches = readEventMatchesOnce({ findBySportEvents });
-
-      (await matches.findBySportEvent('week-1')).reverse();
-
-      expect((await matches.findBySportEvent('week-1')).map((game) => game.matchNumber)).toEqual([1, 2]);
-      expect(findBySportEvents).toHaveBeenCalledTimes(1);
-    });
-
-    it('answers an event with no matches with none, without reading it again', async () => {
-      const findBySportEvents = jest.fn(async () => [] as SportEventRoundMatchResults[]);
-      const matches = readEventMatchesOnce({ findBySportEvents });
-
-      await expect(matches.findBySportEvent('golf-major')).resolves.toEqual([]);
-      await expect(matches.findBySportEvent('golf-major')).resolves.toEqual([]);
-      expect(findBySportEvents).toHaveBeenCalledTimes(1);
     });
   });
 });

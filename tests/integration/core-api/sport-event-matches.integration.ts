@@ -28,7 +28,7 @@ import {
 } from '../helpers';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
-import { readMatchById } from '../../support/match-rows';
+import { readMatchById, resultsOfEvents } from '../../support/match-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
@@ -185,7 +185,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const bracket = fourTeamBracket(entryOf);
 
     await repos().matches.replaceBracket(event.id, feedWrite([...bracket].reverse()));
-    const matches = await repos().matches.findBySportEvent(event.id);
+    const matches = await repos().matches.findResultsBySportEvent(event.id);
 
     expect(matches.map((match) => ({
       matchNumber: match.matchNumber,
@@ -214,7 +214,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     ] as const };
 
     await repos().matches.replaceBracket(event.id, feedWrite([first, homeAndAway, final]));
-    const matches = await repos().matches.findBySportEvent(event.id);
+    const matches = await repos().matches.findResultsBySportEvent(event.id);
 
     expect(matches.map((match) => match.games.map((game) => [game.gameNumber, game.status, game.completedAt]))).toEqual([
       [[1, MatchStatus.SCHEDULED, null]],
@@ -235,7 +235,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const [first] = fourTeamBracket(entryOf);
     await repos().matches.replaceBracket(event.id, feedWrite([{ ...first, advancesToMatchId: null, advancesToSideNumber: null }]));
 
-    expect((await repos().matches.findBySportEvent(event.id)).map((match) => match.matchNumber)).toEqual([1]);
+    expect((await repos().matches.findResultsBySportEvent(event.id)).map((match) => match.matchNumber)).toEqual([1]);
   });
 
   it('names each match\'s seed group by its code and its name this Season, else its own name, and a corrected Season name reads at once (10h.2f)', async () => {
@@ -255,7 +255,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await prisma.sportLeagueSeasonCompetitionSeedGroup.deleteMany({ where: { sportLeagueSeasonCompetitionId: seasonSlot.sportLeagueSeasonCompetitionId } });
     const [first, second, final] = fourTeamBracket(entryOf);
     await repos().matches.replaceBracket(event.id, feedWrite([{ ...first, seedGroupId: region.id }, { ...second, seedGroupId: region.id }, final]));
-    const groupsOf = async () => (await repos().matches.findBySportEvent(event.id)).map((match) => [match.seedGroupId, match.seedGroupCode, match.seedGroupName]);
+    const groupsOf = async () => (await repos().matches.findResultsBySportEvent(event.id)).map((match) => [match.seedGroupId, match.seedGroupCode, match.seedGroupName]);
 
     expect(await groupsOf()).toEqual([[region.id, 'REGION_1', 'Region 1'], [region.id, 'REGION_1', 'Region 1'], [null, null, null]]);
     await prisma.sportLeagueSeasonCompetitionSeedGroup.create({
@@ -271,7 +271,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const other = await createBracketEvent();
     await repos().matches.replaceBracket(one.event.id, feedWrite(fourTeamBracket(one.entryOf)));
 
-    await expect(repos().matches.findBySportEvent(other.event.id)).resolves.toEqual([]);
+    await expect(repos().matches.findResultsBySportEvent(other.event.id)).resolves.toEqual([]);
   });
 
   it('reads several events\' matches in one call, each event\'s in match order, leaving out events not asked about and reading none for none', async () => {
@@ -282,22 +282,22 @@ describe('PrismaSportEventRoundMatchRepository', () => {
       await repos().matches.replaceBracket(event.id, feedWrite([...fourTeamBracket(entryOf)].reverse()));
     }
 
-    const matches = await repos().matches.findBySportEvents([two.event.id, one.event.id]);
+    const matches = await resultsOfEvents(repos().matches, [two.event.id, one.event.id]);
 
     const byEvent = (sportEventId: string) => matches.filter((match) => match.sportEventId === sportEventId).map((match) => [match.matchNumber, match.roundNumber]);
     expect(matches).toHaveLength(6);
     expect(byEvent(one.event.id)).toEqual([[1, 1], [2, 1], [3, 2]]);
     expect(byEvent(two.event.id)).toEqual([[1, 1], [2, 1], [3, 2]]);
-    await expect(repos().matches.findBySportEvents([])).resolves.toEqual([]);
+    await expect(resultsOfEvents(repos().matches, [])).resolves.toEqual([]);
   });
 
   it('reads a match with its round number and each side\'s period scores in period order', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const final = expectDefined((await repos().matches.findBySportEvent(event.id)).find((match) => match.roundNumber === 2));
+    const final = expectDefined((await repos().matches.findResultsBySportEvent(event.id)).find((match) => match.roundNumber === 2));
     await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: final.id, gameId: gameOneOf(final).id, sides: regularPeriods([[2, 28, 30], [1, 10, 14]]) });
 
-    const read = expectDefined((await repos().matches.findBySportEvent(event.id)).find((match) => match.id === final.id));
+    const read = expectDefined((await repos().matches.findResultsBySportEvent(event.id)).find((match) => match.id === final.id));
 
     expect(read.roundNumber).toBe(2);
     expect(gameOneOf(read).sideResults.map((result) => result.periodScores.map((period) => period.periodNumber))).toEqual([[1, 2], [1, 2]]);
@@ -306,11 +306,11 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('edits one match, clearing a value sent as null and keeping the ones left out', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.edit(first.id, { kickoff: { scheduled: null, source: FEED_SOURCE } });
 
-    const [edited] = await repos().matches.findBySportEvent(event.id);
+    const [edited] = await repos().matches.findResultsBySportEvent(event.id);
     expect([edited.scheduledDate, matchIsNeutralSite(edited)]).toEqual([null, matchIsNeutralSite(first)]);
     expect(sideParticipantId(edited, 2)).toBe(entryOf('Duke').id);
   });
@@ -318,7 +318,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('moves a series\' later Game to the kickoff a sync gives it, leaving Game 1 and the match alone', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
     const gameOne = gameOneOf(first);
     const gameTwoId = randomUUID();
     await repos().games.applySync({ enterableFacts: FED_FACTS,
@@ -343,11 +343,11 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('changes where each side plays Game 1 without moving either team off its side, as a provider listing the teams the other way round does', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.edit(first.id, { gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.HOME }, { sideNumber: 2, homeAway: HomeAway.AWAY }] });
 
-    const [edited] = await repos().matches.findBySportEvent(event.id);
+    const [edited] = await repos().matches.findResultsBySportEvent(event.id);
     expect(gameOneOf(edited).sides.map((side) => [side.sideNumber, side.homeAway])).toEqual([[1, HomeAway.HOME], [2, HomeAway.AWAY]]);
     expect([sideParticipantId(edited, 1), sideParticipantId(edited, 2)]).toEqual([entryOf('Vermont').id, entryOf('Duke').id]);
   });
@@ -355,28 +355,28 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('stores a game\'s spread on side 1 in half points and reads it back as a number, clearing it with null (#720)', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first, second] = await repos().matches.findBySportEvent(event.id);
+    const [first, second] = await repos().matches.findResultsBySportEvent(event.id);
     expect([matchSpread(first), matchSpread(second)]).toEqual([null, null]);
 
     await repos().matches.edit(first.id, { spread: -3.5 });
     await repos().matches.edit(second.id, { spread: 14 });
-    const spread = await repos().matches.findBySportEvent(event.id);
+    const spread = await repos().matches.findResultsBySportEvent(event.id);
     expect(spread.slice(0, 2).map(matchSpread)).toEqual([-3.5, 14]);
     expect(spread[0].sides.map((side) => side.spread)).toEqual([-3.5, null]);
 
     await repos().matches.edit(first.id, { spread: null });
-    expect(matchSpread(expectDefined((await repos().matches.findBySportEvent(event.id))[0]))).toBeNull();
+    expect(matchSpread(expectDefined((await repos().matches.findResultsBySportEvent(event.id))[0]))).toBeNull();
   });
 
   it('saves and replaces a Game\'s period scores for each side, reading them in period order, and drops them with the bracket (#772)', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
     const save = (periods: readonly [number, number, number][]) => repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods(periods) });
 
     await save([[3, 7, 14], [1, 0, 7]]);
     await save([[3, 7, 14], [1, 3, 7]]);
-    expect(periodScoresOf(expectDefined((await repos().matches.findBySportEvent(event.id))[0]))).toEqual([
+    expect(periodScoresOf(expectDefined((await repos().matches.findResultsBySportEvent(event.id))[0]))).toEqual([
       { sideNumber: 1, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }, { kind: PeriodKind.REGULAR, periodNumber: 3, score: 7 }] },
       { sideNumber: 2, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }, { kind: PeriodKind.REGULAR, periodNumber: 3, score: 14 }] },
     ]);
@@ -388,7 +388,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('keeps a Game\'s shoot-out when its periods of play are saved again', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
     await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] })], sideFills: [], standings: [] });
 
     await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 1, 0], [2, 0, 1]]) });
@@ -401,7 +401,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('refuses a period before the first and a negative period score in the database', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
     const save = (periodNumber: number, score: number) => repos().matches.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: first.id,
       gameId: gameOneOf(first).id,
@@ -418,13 +418,13 @@ describe('PrismaSportEventRoundMatchRepository', () => {
 
     await expect(repos().matches.replaceBracket(event.id, feedWrite([{ ...first, roundNumber: 3, advancesToMatchId: null, advancesToSideNumber: null }])))
       .rejects.toThrow(`Sport event ${event.id} has no round 3`);
-    await expect(repos().matches.findBySportEvent(event.id)).resolves.toEqual([]);
+    await expect(repos().matches.findResultsBySportEvent(event.id)).resolves.toEqual([]);
   });
 
   it('saves period scores and queues their background jobs together, so a saved score always has its follow-up queued', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.saveGamePeriodScores({ source: FEED_SOURCE, sportEventRoundMatchId: first.id, gameId: gameOneOf(first).id, sides: regularPeriods([[1, 8, 10]]) }, [
       { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: event.id }, start: { trigger: JobTrigger.SYSTEM } },
@@ -437,13 +437,13 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('places both sides of each named match in one write and leaves the other matches as they were', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first, , final] = await repos().matches.findBySportEvent(event.id);
+    const [first, , final] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.placeSides([
       { id: final.id, sides: [{ sideNumber: 1, sportEventParticipantId: entryOf('Texas').id }, { sideNumber: 2, sportEventParticipantId: entryOf('Duke').id }] },
     ], new Date());
 
-    const [unchanged, , placed] = await repos().matches.findBySportEvent(event.id);
+    const [unchanged, , placed] = await repos().matches.findResultsBySportEvent(event.id);
     expect([sideParticipantId(placed, 1), sideParticipantId(placed, 2)]).toEqual([entryOf('Texas').id, entryOf('Duke').id]);
     expect(unchanged.sides).toEqual(first.sides);
   });
@@ -451,13 +451,13 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('moves a team from one side of a match to the other in one placement, though a team is on a match once', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.placeSides([
       { id: first.id, sides: [{ sideNumber: 1, sportEventParticipantId: entryOf('Duke').id }, { sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id }] },
     ], new Date());
 
-    const [swapped] = await repos().matches.findBySportEvent(event.id);
+    const [swapped] = await repos().matches.findResultsBySportEvent(event.id);
     expect([sideParticipantId(swapped, 1), sideParticipantId(swapped, 2)]).toEqual([entryOf('Duke').id, entryOf('Vermont').id]);
   });
 
@@ -465,14 +465,14 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const { event, entryOf } = await createBracketEvent();
     const announced = new Date('2027-03-16T00:00:00.000Z');
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf).map((match) => ({ ...match, sides: bothSides(match.sides, (side) => ({ ...side, teamSetAt: side.sportEventParticipantId === null ? null : announced })) }))));
-    const [first, second] = await repos().matches.findBySportEvent(event.id);
+    const [first, second] = await repos().matches.findResultsBySportEvent(event.id);
     const before = new Date();
 
     await repos().matches.placeSides([{ id: first.id, sides: first.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId })) }], new Date());
     await repos().matches.placeSides([{ id: second.id, sides: [{ sideNumber: 1, sportEventParticipantId: second.sides[0].sportEventParticipantId }, { sideNumber: 2, sportEventParticipantId: null }] }], new Date());
     await repos().matches.placeSides([{ id: first.id, sides: [{ sideNumber: 1, sportEventParticipantId: entryOf('Texas').id }] }], new Date());
 
-    const [placed, edited] = await repos().matches.findBySportEvent(event.id);
+    const [placed, edited] = await repos().matches.findResultsBySportEvent(event.id);
     expect(placed.sides[1].teamSetAt).toEqual(announced);
     expect(placed.sides[0].teamSetAt?.getTime()).toBeGreaterThanOrEqual(before.getTime());
     expect(edited.sides.map((side) => side.teamSetAt)).toEqual([announced, null]);
@@ -485,7 +485,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
 
     await repos().matches.replaceBracket(event.id, feedWrite([{ ...first, sides: bothSides(first.sides, (side) => ({ ...side, teamSetAt: announced })) }, ...rest]));
 
-    const [seated, unknown, final] = await repos().matches.findBySportEvent(event.id);
+    const [seated, unknown, final] = await repos().matches.findResultsBySportEvent(event.id);
     expect(seated.sides.map((side) => side.teamSetAt)).toEqual([announced, announced]);
     expect(unknown.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
     expect(final.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
@@ -532,7 +532,7 @@ describe('A feed\'s bracket write (#3265)', () => {
     .map((match, index) => ({ ...match, gameOneExternalId: ids[index] ?? null }));
   /** The provider id each of the event's Game 1s holds, by match number. */
   const gameOneIds = async (sportEventId: string) => {
-    const [matches, games] = await Promise.all([repos().matches.findBySportEvent(sportEventId), repos().games.findBySportEvent(sportEventId, ProviderCode.BALLDONTLIE)]);
+    const [matches, games] = await Promise.all([repos().matches.findResultsBySportEvent(sportEventId), repos().games.findBySportEvent(sportEventId, ProviderCode.BALLDONTLIE)]);
     return matches.map((match) => [match.matchNumber, games.find((each) => each.game.sportEventRoundMatchId === match.id && each.game.gameNumber === 1)?.externalId ?? null]);
   };
 
@@ -558,20 +558,20 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('sets the side a result fills at the time it is handed, and keeps it when the same team fills the side again', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first, , final] = await repos().matches.findBySportEvent(event.id);
+    const [first, , final] = await repos().matches.findResultsBySportEvent(event.id);
     const [announced, later] = [new Date('2027-03-16T00:00:00.000Z'), new Date('2027-03-20T00:00:00.000Z')];
 
     await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [80, 70] })], sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: announced }], standings: [] });
     await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: [81, 70] })], sideFills: [{ id: final.id, sideNumber: 2, sportEventParticipantId: entryOf('Vermont').id, teamSetAt: later }], standings: [] });
 
-    const [, , filled] = await repos().matches.findBySportEvent(event.id);
+    const [, , filled] = await repos().matches.findResultsBySportEvent(event.id);
     expect(filled.sides.map((side) => side.teamSetAt)).toEqual([null, announced]);
   });
 
   it('completes the match, fills the next match\'s side and writes every standing in one transaction, then rewrites them', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first, , final] = await repos().matches.findBySportEvent(event.id);
+    const [first, , final] = await repos().matches.findResultsBySportEvent(event.id);
     const asOf = new Date('2027-03-19T04:00:00.000Z');
 
     await repos().matches.applyResults({
@@ -588,7 +588,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
       standings: [{ sportEventParticipantId: entryOf('Duke').id, position: 3, displayPosition: 'T3', status: 'ELIMINATED', asOf }],
     });
 
-    const [completed, , filled] = await repos().matches.findBySportEvent(event.id);
+    const [completed, , filled] = await repos().matches.findResultsBySportEvent(event.id);
     expect([completed.status, matchCompletedAt(completed)]).toEqual([MatchStatus.COMPLETED, RECORDED_AT]);
     expect(completed.sides.map((side) => side.outcome)).toEqual(SIDE_ONE_WINS);
     expect(gameOneOf(completed)).toMatchObject({ status: MatchStatus.COMPLETED, completedAt: RECORDED_AT });
@@ -604,7 +604,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('fills side 1 of the next match when the winner advances to side 1', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [, second, final] = await repos().matches.findBySportEvent(event.id);
+    const [, second, final] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.applyResults({
       results: [resultOf(second, { outcomes: SIDE_TWO_WINS, scores: [70, 75] })],
@@ -626,7 +626,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
       final,
       { ...final, id: thirdPlaceId, matchNumber: 4 },
     ]));
-    const loaded = await repos().matches.findBySportEvent(event.id);
+    const loaded = await repos().matches.findResultsBySportEvent(event.id);
     expect(loaded.map((match) => [match.matchNumber, match.loserAdvancesToMatchId, match.loserAdvancesToSideNumber])).toEqual([
       [1, thirdPlaceId, 1], [2, thirdPlaceId, 2], [3, null, null], [4, null, null],
     ]);
@@ -648,7 +648,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('stores a level game\'s shoot-out apart from its score, and clears it with the result (#791)', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [1, 1], shootout: [3, 4] })], sideFills: [], standings: [] });
     const settled = gameOneOf(expectDefined(await matchById(first.id)));
@@ -664,7 +664,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('stores how a match ended, and a walkover with no score, and puts it back to played when cleared (#704)', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [null, null], ending: MatchEnding.WALKOVER })], sideFills: [], standings: [] });
     const walkover = expectDefined(await matchById(first.id));
@@ -681,7 +681,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('leaves a series\' Games as they are when its result is written, the result naming no Game 1 score', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await repos().matches.applyResults({ results: [resultOf(first, { outcomes: SIDE_ONE_WINS, scores: null })], sideFills: [], standings: [] });
 
@@ -693,7 +693,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('writes a match\'s live status on a match with no result, and leaves a match that has one as it is', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first, second] = await repos().matches.findBySportEvent(event.id);
+    const [first, second] = await repos().matches.findResultsBySportEvent(event.id);
     await repos().matches.applyResults({ results: [resultOf(second, { outcomes: SIDE_TWO_WINS, scores: [70, 75] })], sideFills: [], standings: [] });
 
     await repos().matches.applyStatuses([
@@ -701,7 +701,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
       { id: second.id, status: MatchStatus.IN_PROGRESS },
     ]);
 
-    const [live, decided] = await repos().matches.findBySportEvent(event.id);
+    const [live, decided] = await repos().matches.findResultsBySportEvent(event.id);
     expect(live.status).toBe(MatchStatus.IN_PROGRESS);
     expect(live.sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.PENDING, MatchSideOutcome.PENDING]);
     expect(decided.status).toBe(MatchStatus.COMPLETED);
@@ -711,7 +711,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
   it('writes the live statuses of every match in one statement per status, however many matches a sync found live', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first, second, final] = await repos().matches.findBySportEvent(event.id);
+    const [first, second, final] = await repos().matches.findResultsBySportEvent(event.id);
 
     const { statements: oneMatch } = await recordStatements(() => repos().matches.applyStatuses([{ id: first.id, status: MatchStatus.IN_PROGRESS }]));
     const { statements: threeMatches } = await recordStatements(() => repos().matches.applyStatuses([
@@ -728,14 +728,14 @@ describe('PrismaSportEventRoundMatchRepository.applyResults', () => {
     expect(statementsOn(oneMatch, StatementVerb.UPDATE, 'sport_event_round_matches')).toHaveLength(1);
     expect(statementsOn(threeMatches, StatementVerb.UPDATE, 'sport_event_round_matches')).toHaveLength(1);
     expect(statementsOn(twoStatuses, StatementVerb.UPDATE, 'sport_event_round_matches')).toHaveLength(2);
-    expect((await repos().matches.findBySportEvent(event.id)).map((match) => match.status))
+    expect((await repos().matches.findResultsBySportEvent(event.id)).map((match) => match.status))
       .toEqual([MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED, MatchStatus.IN_PROGRESS]);
   });
 
   it('writes nothing when one part of the result is refused by the database', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await expect(repos().matches.applyResults({
       results: [resultOf(first, { outcomes: SIDE_TWO_WINS, scores: [70, 80] })],
@@ -759,7 +759,7 @@ type JobCarryingWrite = (context: Awaited<ReturnType<typeof createBracketEvent>>
 
 const loadedBracket = async (context: Awaited<ReturnType<typeof createBracketEvent>>) => {
   await repos().matches.replaceBracket(context.event.id, feedWrite(fourTeamBracket(context.entryOf)));
-  return repos().matches.findBySportEvent(context.event.id);
+  return repos().matches.findResultsBySportEvent(context.event.id);
 };
 const matchRows = (sportEventId: string) => getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId }, orderBy: { matchNumber: 'asc' }, include: { sides: { orderBy: { sideNumber: 'asc' } } } });
 const fieldRows = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, orderBy: { id: 'asc' } });
@@ -910,7 +910,7 @@ describe('sport_event_round_matches and match side database checks', () => {
   it('refuses a match number below 1, and a negative Game score', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
 
     await expect(insertMatch(event, { matchNumber: 0 })).rejects.toThrow(/sport_event_round_matches_match_number_positive/);
     await expect(getPrisma().sportEventRoundMatchGameSideResult.updateMany({ where: { sportEventRoundMatchGameId: gameOneOf(first).id }, data: { score: -1 } }))
@@ -920,7 +920,7 @@ describe('sport_event_round_matches and match side database checks', () => {
   it('refuses a shoot-out numbered other than 1, and takes one numbered 1 (#791)', async () => {
     const { event, entryOf } = await createBracketEvent();
     await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
-    const [first] = await repos().matches.findBySportEvent(event.id);
+    const [first] = await repos().matches.findResultsBySportEvent(event.id);
     const sideResult = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameOneOf(first).id } });
     const insert = (periodNumber: number) => getPrisma().sportEventRoundMatchGameSideResultPeriodScore.create({
       data: { sportEventRoundMatchGameSideResultId: sideResult.id, kind: PeriodKind.SHOOTOUT, periodNumber, score: 4 },

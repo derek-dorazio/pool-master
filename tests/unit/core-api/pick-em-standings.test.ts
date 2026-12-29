@@ -126,7 +126,6 @@ function setup() {
   const leaderboardStore = new InMemoryLeaderboardStore<ComputedLeaderboard>(10);
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
-    matches: games.matchRepo(),
     ...games.gameReaders(),
     eventField: games.fieldService(),
     participants: games.participantRepo(),

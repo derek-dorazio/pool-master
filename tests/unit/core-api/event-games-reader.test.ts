@@ -74,6 +74,22 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`eventShapes:${sportEventIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(shapeOf);
       },
+      findGameTimes: async (gameIds) => {
+        reads.push(`times:${gameIds.join(',')}`);
+        return stored.findGameTimes(gameIds);
+      },
+      findStructuresBySportEvents: async (sportEventIds) => {
+        reads.push(`structures:${sportEventIds.join(',')}`);
+        return { matches: STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(shapeOf), slotTeams: new Map([['wild-card', [{ participantId: 'team-1', name: 'Bills' }]]]) };
+      },
+      countWeekGamesBySportEvents: async (sportEventIds) => {
+        reads.push(`weekGames:${sportEventIds.join(',')}`);
+        return stored.countWeekGamesBySportEvents(sportEventIds);
+      },
+      findMovedToSlots: async (matchIds) => {
+        reads.push(`movedTo:${matchIds.join(',')}`);
+        return stored.findMovedToSlots(matchIds);
+      },
       findGameLocks: async (gameIds) => {
         reads.push(`locks:${gameIds.join(',')}`);
         return STORED.flatMap((match) => match.games).filter((game) => gameIds.includes(game.id)).map((game) => ({ id: game.id, sportEventId: game.sportEventId, locksAt: game.locksAt }));
@@ -216,6 +232,47 @@ describe('EventGamesReader', () => {
 
     expect(locks).toEqual([{ id: game.id, sportEventId: 'event-1', locksAt: game.locksAt }]);
     expect(reads).toEqual([`locks:${game.id},no-such-game`]);
+  });
+
+  it('answers when each named Game locks and kicks off, whose Game it is, with no score, and leaves out a Game that is not found', async () => {
+    const kickoff = new Date('2099-01-10T18:00:00.000Z');
+    const { games, reads } = reader([WON, legacyMatch({ id: 'title', sportEventId: 'event-2', slot: DIVISIONAL, scheduledDate: kickoff })]);
+
+    const times = await games.gameTimes(['title-g1', 'no-such-game']);
+
+    expect(times).toEqual([{ id: 'title-g1', sportEventId: 'event-2', locksAt: kickoff, startsAt: kickoff }]);
+    expect(reads).toEqual(['times:title-g1,no-such-game']);
+  });
+
+  it('hands out the events\' matches as shapes with the teams of each slot, from one read', async () => {
+    const { games, reads } = reader();
+
+    const structures = await games.matchStructures(['event-1', 'event-2']);
+
+    expect(structures.matches.map((match) => match.id)).toEqual(['wild-card-1', 'wild-card-2', 'divisional-1', 'week-1']);
+    expect(structures.slotTeams.get('wild-card')).toEqual([{ participantId: 'team-1', name: 'Bills' }]);
+    expect(reads).toEqual(['structures:event-1,event-2']);
+  });
+
+  it('counts what each event\'s weeks offer from one count of all the events, and no game for an event with none', async () => {
+    const { games, reads } = reader();
+
+    const counts = await games.weekGameCounts(['event-1', 'event-9']);
+
+    expect([...expectDefined(counts.get('event-1')).bySlotDefinition.values()].map(({ games: count }) => count)).toEqual([2, 1]);
+    expect(expectDefined(counts.get('event-9')).bySlotDefinition.size).toBe(0);
+    expect(reads).toEqual(['weekGames:event-1,event-9']);
+  });
+
+  it('names the slot a moved match is now played in, and leaves out a match that has not moved', async () => {
+    const moved = legacyMatch({ id: 'moved', sportEventId: 'event-1', slot: WILD_CARD });
+    const replayed = legacyMatch({ id: 'replayed', sportEventId: 'event-1', slot: DIVISIONAL });
+    const { games, reads } = reader([{ ...moved, games: moved.games.map((game) => ({ ...game, movedToGameId: 'replayed-g1' })) }, replayed, WON]);
+
+    const slots = await games.movedToSlots(['moved', WON.id]);
+
+    expect([...slots].map(([matchId, slot]) => [matchId, slot.seasonSlotId])).toEqual([['moved', DIVISIONAL.seasonSlotId]]);
+    expect(reads).toEqual([`movedTo:moved,${WON.id}`]);
   });
 
   it('counts the games of the named slots and how many are played, a cancelled one in neither, from one count', async () => {

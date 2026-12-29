@@ -40,7 +40,7 @@ function matchResults() {
 /** A week of two games under way, as the app reads it: a result in one moves no event status. */
 async function week() {
   const { event } = await underWay(await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
-  const [game] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+  const [game] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
   return { event, game: expectDefined(game) };
 }
 
@@ -168,7 +168,7 @@ describe('a cancelled game clears the event pages (#3913)', () => {
   it('queues one clear for a root admin\'s cancelled game, which a pick\'em or survivor offer counts, in a week the cancellation does not finish', async () => {
     // Three games, so the cancellation finishes no slot, whose status a page shows too.
     const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
-    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
     const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
 
@@ -179,7 +179,7 @@ describe('a cancelled game clears the event pages (#3913)', () => {
 
   it('queues one clear for a cancelled game a root admin puts back on the schedule, the other direction of the same change', async () => {
     const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
-    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
     const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
     await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED);
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });

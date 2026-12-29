@@ -6,7 +6,7 @@
 
 import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma } from '@prisma/client';
 import type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
-import { SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, type BackgroundJobRequest, type MatchStatus } from '@poolmaster/shared/domain';
 import { moveSeasonSlotStatus, updateSeasonSlotsWhere } from './season-slot-status';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -53,6 +53,20 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     // One read with each slot's rounds' Match statuses (#2371): the settled check before every result write reads it.
     const slots = await this.prisma.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: SLOT_STATUS_SELECT, orderBy: { id: 'asc' } });
     return slots.map(toSlotStatusState);
+  }
+
+  async findEventSlots(sportEventId: string): Promise<EventSlotState[]> {
+    const slots = await this.prisma.sportEventSlot.findMany({ where: { sportEventId }, select: EVENT_SLOT_SELECT, orderBy: { id: 'asc' } });
+    return slots.map(toEventSlotState);
+  }
+
+  async findMatchStatuses({ sportEventId, seasonSlotId }: EventSlotKey): Promise<MatchStatus[]> {
+    // Through the event's rounds, which their event finds.
+    const rounds = await this.prisma.sportEventRound.findMany({
+      where: { sportEventId, eventSlot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
+      select: { matches: { select: { status: true } } },
+    });
+    return rounds.flatMap((round) => round.matches.map((match) => match.status));
   }
 
   async findSlots(slots: readonly EventSlotKey[]): Promise<EventSlotState[]> {
@@ -130,37 +144,29 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
 async function startTestSlotNow(tx: RepositoryTransactionClient, seasonSlotId: string, startsNow: Date): Promise<void> {
   const slot = await tx.sportLeagueSeasonCompetitionSlot.findUnique({
     where: { id: seasonSlotId, isTestData: true },
-    select: {
-      eventSlot: {
-        select: {
-          sportEventId: true,
-          rounds: { select: { matches: { select: { id: true, scheduledDate: true } } } },
-          games: { select: { id: true, scheduledDate: true } },
-        },
-      },
-    },
+    select: { eventSlot: { select: { id: true, sportEventId: true } } },
   });
   if (slot === null) return;
   const { eventSlot } = slot;
   if (eventSlot === null) return;
   await updateSeasonSlotsWhere(tx, { id: seasonSlotId, startsAt: { gt: startsNow } }, { startsAt: startsNow, startsAtPrecision: PrismaStartPrecision.DATE_TIME });
-  const matches = eventSlot.rounds.flatMap((round) => round.matches);
-  const first = firstKickoffAhead([...matches, ...eventSlot.games], startsNow);
-  if (first === null) return;
+  const { sportEventId, id: sportEventSlotId } = eventSlot;
+  const matchesOfSlot = { sportEventId, sportEventRound: { sportEventId, sportEventSlotId } } satisfies Prisma.SportEventRoundMatchWhereInput;
+  const gamesOfSlot = { sportEventId, sportEventSlotId } satisfies Prisma.SportEventRoundMatchGameWhereInput;
+  const { _min: earliestMatch } = await tx.sportEventRoundMatch.aggregate({ where: matchesOfSlot, _min: { scheduledDate: true } });
+  const { _min: earliestGame } = await tx.sportEventRoundMatchGame.aggregate({ where: gamesOfSlot, _min: { scheduledDate: true } });
+  const first = earlierOf(earliestMatch.scheduledDate, earliestGame.scheduledDate);
+  // A first game already kicked off leaves the kickoffs as they are.
+  if (first === null || first <= startsNow) return;
   const kickoff = { scheduledDate: startsNow, scheduledDatePrecision: PrismaStartPrecision.DATE_TIME };
-  const kickingOffFirst = (rows: ReadonlyArray<{ id: string; scheduledDate: Date | null }>) => rows.filter((row) => row.scheduledDate?.getTime() === first).map((row) => row.id);
-  const firstMatchIds = kickingOffFirst(matches);
-  const firstGameIds = kickingOffFirst(eventSlot.games);
-  if (firstMatchIds.length > 0) await updateMatchesWhere(tx, { sportEventId: eventSlot.sportEventId, id: { in: firstMatchIds } }, kickoff);
-  if (firstGameIds.length > 0) await updateGamesWhere(tx, { sportEventId: eventSlot.sportEventId, id: { in: firstGameIds } }, kickoff);
+  await updateMatchesWhere(tx, { ...matchesOfSlot, scheduledDate: first }, kickoff);
+  await updateGamesWhere(tx, { ...gamesOfSlot, scheduledDate: first }, kickoff);
 }
 
-/** The earliest kickoff of the rows, as epoch milliseconds, when it is still after `now`; null otherwise or with none. */
-function firstKickoffAhead(rows: ReadonlyArray<{ scheduledDate: Date | null }>, now: Date): number | null {
-  const kickoffs = rows.flatMap((row) => (row.scheduledDate === null ? [] : [row.scheduledDate.getTime()]));
-  if (kickoffs.length === 0) return null;
-  const first = Math.min(...kickoffs);
-  return first > now.getTime() ? first : null;
+/** The earlier of the two moments; the other where one is null, null where both are. */
+function earlierOf(a: Date | null, b: Date | null): Date | null {
+  if (a === null || b === null) return a ?? b;
+  return a < b ? a : b;
 }
 
 /** A real, SCHEDULED Season slot no event plays and no contest covers: one the feed may cancel as unplayed (26.4c). */

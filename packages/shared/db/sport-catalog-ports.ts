@@ -233,7 +233,8 @@ export interface SportLeagueRepository {
   /**
    * The provider mapping each of these sport leagues' syncs read, by kind (#3981), in no particular
    * order; an unknown id is left out. One statement.
-   * Called by: `SportLeagueService`, for the root admin's league list and settings.
+   * Called by: `SportLeagueService`, for the list of sport leagues a signed-in user reads and the
+   * root admin's league settings.
    * Don't use for: a league's name (`findNames`); the leagues the sync tick runs
    * (`findEventSynced`); calling the provider (`findFeedSource`).
    */
@@ -292,8 +293,31 @@ export interface SportLeagueRepository {
    * The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name,
    * each with its events sync's provider league's own settings read in the same query (#3384, #3288), so a
    * provider league another task added paces its league like one a migration added.
+   * Called by: the sync tick, for the work each league's syncs are due; the provider findings check,
+   * for the leagues of one provider; a game's notification that names no known Game, for the
+   * leagues whose scores that provider sends; and, at start and on repeated rate limits, the
+   * findings raised on each league a provider syncs.
+   * Don't use for: a count of synced leagues (`countSyncedByProvider`), or which provider a named
+   * league's events come from (`findEventsProviderCodes`).
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
+  /**
+   * How many synced sport leagues each provider syncs, by provider code; a provider that syncs none
+   * is left out. A league counts once for each provider any of its sync kinds reads (#3288): twice
+   * where two kinds read two providers, once where they read the same one. This is the one place
+   * that rule is stated. One statement. Called by: the Providers page's list
+   * (`IngestionService.listProviders`).
+   * Don't use for: which leagues they are (`findEventSynced`).
+   */
+  countSyncedByProvider(): Promise<ReadonlyMap<ProviderCode, number>>;
+  /**
+   * The provider each of these sport leagues' events sync reads, by league id; an unsynced league
+   * and an unknown id are left out, and no ids answer none. Called by: the Providers page's list
+   * (`IngestionService.listProviders`), to file a league's rate-limited jobs under a provider.
+   * Don't use for: the provider of another sync kind (`findSyncProviders`), or every synced league
+   * (`findEventSynced`).
+   */
+  findEventsProviderCodes(ids: readonly string[]): Promise<ReadonlyMap<string, ProviderCode>>;
   /**
    * Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023).
    * `jobs`, when given, are written in the same transaction, such as a new lock profile's lock
@@ -788,7 +812,8 @@ export interface SportEventRepository {
    * These events' own rows, as `findRowById` reads one, in no particular order; an unknown id is
    * left out. One statement.
    * Called by: the Overrides list, for the event facts overridden; the commissioner notices' check
-   * of what is due; the contest notices' check that an event is still to be played.
+   * of what is due; the contest notices' check that an event is still to be played; the league each
+   * event's open failed jobs count under (`ActivityService.countOpenFailuresByLeague`).
    * Don't use for: shown names (`findNoticeEvents`, `findNames`).
    */
   findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]>;
@@ -2713,9 +2738,18 @@ export interface SportLeagueSeasonRepository {
    * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
    * fixed number of reads however many events (#3117).
    * Don't use for: a lock profile change, which moves every unfinished event of the league
-   * (`findUnfinishedEventLocks`).
+   * (`findUnfinishedEventLocks`), or the lock of one slot alone (`findSlotLocks`).
    */
   findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
+  /**
+   * What one slot's lock and its Games' are worked out from: its event with that slot alone. A
+   * slot's lock reads only its own Games, start and window, so the event's other slots are not
+   * needed. Null when the event does not play the slot. Called by: a test slot's start by hand
+   * (`LockTimeService.refreshHeldSlotLocks`), and what a root admin's entered start will do to the
+   * slot's lock (`SeasonSlotStartService`).
+   * Don't use for: a write that reaches the event's other slots (`findEventLocks`).
+   */
+  findSlotLocks(sportEventId: string, seasonSlotId: string): Promise<EventLocks | null>;
   /**
    * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
    * change of its lock profile can move a lock of. One read.
@@ -2895,7 +2929,7 @@ export interface EventLockRule {
   profile: LockProfile;
 }
 
-/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077). */
+/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077; `findSlotLocks` names one slot only). */
 export interface EventLocks extends EventLockRule {
   sportEventId: string;
   slots: readonly EventLockSlot[];

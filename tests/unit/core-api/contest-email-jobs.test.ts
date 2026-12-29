@@ -2,8 +2,8 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
-import type { ContestEntryStandingResult, ContestEntryWithSquad, SlotTiebreakerState, SportEventNotice } from '@poolmaster/shared/db';
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestStatus, ContestType, MatchStatus, SlotPollStatus, SportEventStatus, } from '@poolmaster/shared/domain';
+import type { ContestEntryStandingResult, ContestEntryWithSquad, GameLock, SlotTiebreakerState, SportEventNotice } from '@poolmaster/shared/db';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, MatchStatus, PickWindowScope, SlotPollStatus, SportEventStatus, type ContestRules } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -15,6 +15,7 @@ import { BackgroundJobQueue, InvalidBackgroundJobPayloadError } from '../../../p
 import { inMemoryBackgroundJobs, TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot, buildContestConfiguration } from '../../factories';
 import type { BackgroundJobPayload } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
+import { squaresGameOf } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
@@ -35,7 +36,7 @@ function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | nul
   return { sportEventId: 'sport-event-1', sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games };
 }
 
-function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: typeof SPORT_EVENT | null; slots?: SlotTiebreakerState[]; toldStart?: Date } = {}) {
+function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: typeof SPORT_EVENT | null; slots?: SlotTiebreakerState[]; toldStart?: Date; gameLocks?: GameLock[]; rules?: ContestRules } = {}) {
   const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES }) : options.contest;
   const sportEvent = options.sportEvent === undefined ? SPORT_EVENT : options.sportEvent;
   const logger = fakeLogger();
@@ -45,7 +46,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contestEventChanged: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestEventChanged']>>(async () => 2),
     contestResultsCorrected: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestResultsCorrected']>>(async () => 2),
   };
-  const configurations = fakeContestConfigurationRepo({ findForEditByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: TIERED_RULES })) });
+  const configurations = fakeContestConfigurationRepo({ findForEditByContest: jest.fn(async () => buildContestConfiguration({ contestId: 'contest-1', rules: options.rules ?? TIERED_RULES })) });
   const at = new Date('2026-04-13T00:00:00.000Z');
   const standing = (contestEntryId: string, position: number, totalScore: number): ContestEntryStandingResult => ({
     id: `standing-${contestEntryId}`, contestId: 'contest-1', contestEntryId, position, displayPosition: String(position), scoredPickCount: 1, correctPickCount: null, totalScore, asOf: at, settledAt: at,
@@ -58,6 +59,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     findLastToldStartOfContest: jest.fn(async (): Promise<Date | undefined> => options.toldStart),
     findLastToldLockOfContest: jest.fn(async (): Promise<{ locksAt: Date; toldAt: Date } | undefined> => undefined),
   };
+  const gameLocks = jest.fn(async (_gameIds: readonly string[]) => options.gameLocks ?? []);
   const jobs = calledVia(new ContestEmailJobs({
     contests: { findWithCoverageById: jest.fn(async () => contest), findWithDrawById: jest.fn(async () => contest) },
     sportEvents: { findNoticeEvents: jest.fn(async () => (sportEvent === null ? [] : [sportEvent])), findWithRoundCounts: jest.fn(async () => (sportEvent === null ? [] : [sportEvent])) },
@@ -72,7 +74,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
         ]),
       },
     },
-    matches: { findBySportEvent: jest.fn(async () => []) },
+    eventGames: { gameLocks },
     slots: { findTiebreakerGame: jest.fn(async (_sportEventId: string, seasonSlotId: string) => {
       const slot = (options.slots ?? []).find((each) => each.seasonSlotId === seasonSlotId);
       const game = slot?.games.find((each) => each.id === slot.tiebreakerGameId);
@@ -84,7 +86,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     logger,
     now: () => NOW,
   }), viaJobHandler);
-  return { jobs, notices, logger, contest, messages };
+  return { jobs, notices, logger, contest, messages, gameLocks };
 }
 
 describe('ContestEmailJobs', () => {
@@ -245,6 +247,25 @@ describe('contest email job requests', () => {
 
       expect(messages.findLastToldStartOfContest).toHaveBeenCalledWith({ contestId: 'contest-1', sportEventId: SPORT_EVENT.id, exceptBackgroundJobId: 'job-1' });
       expect(notices.contestEventChanged).toHaveBeenCalledWith(contest, SPORT_EVENT, { kind: 'RESCHEDULED', jobId: 'job-1' });
+    });
+
+    it('tells a squares contest\'s new lock as its own Game\'s, reading that Game alone, and reads no Game for a contest that closes at its event (#3440)', async () => {
+      const locksAt = new Date('2026-04-23T17:00:00.000Z');
+      const moved = { contestId: 'contest-1', sportEventId: SPORT_EVENT.id, change: { kind: ContestEventChangeKind.LOCK_MOVED, window: { scope: PickWindowScope.CONTEST } } } as const;
+      const squares = setup({
+        contest: buildContest({ id: 'contest-1', status: ContestStatus.OPEN, contestType: ContestType.SQUARES, squaresGame: squaresGameOf('final') }),
+        rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+        gameLocks: [{ id: 'final-g1', sportEventId: SPORT_EVENT.id, locksAt }],
+      });
+      const tiered = setup({ contest: buildContest({ id: 'contest-1', status: ContestStatus.OPEN, contestType: ContestType.TIERED }) });
+
+      await squares.jobs.contestEventChanged(moved, { jobId: 'job-1' });
+      await tiered.jobs.contestEventChanged(moved, { jobId: 'job-2' });
+
+      expect(squares.notices.contestEventChanged).toHaveBeenCalledWith(squares.contest, SPORT_EVENT, expect.objectContaining({ entriesCloseAt: locksAt }));
+      expect(squares.gameLocks.mock.calls).toEqual([[['final-g1']]]);
+      expect(tiered.notices.contestEventChanged).toHaveBeenCalledWith(tiered.contest, SPORT_EVENT, expect.objectContaining({ entriesCloseAt: SPORT_EVENT.startDate }));
+      expect(tiered.gameLocks).not.toHaveBeenCalled();
     });
 
     it('tells a cancellation only while the event is still cancelled (#3112)', async () => {

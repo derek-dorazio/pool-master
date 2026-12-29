@@ -55,7 +55,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
     },
   });
   // The game as the app reads it, which names its place in the event.
-  const [match] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+  const [match] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
   return { event, game: expectDefined(match), contest };
 }
 

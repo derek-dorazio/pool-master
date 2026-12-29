@@ -37,7 +37,6 @@ function reader() {
     tiers: new PrismaSportEventSlotTierRepository(prisma),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
     playerSets: new PrismaPlayerTierSetRepository(prisma),
-    matches: new PrismaSportEventRoundMatchRepository(prisma),
     eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
     rounds: new PrismaSportEventRoundRepository(prisma),
     seats: new PrismaBracketSeatRepository(prisma),

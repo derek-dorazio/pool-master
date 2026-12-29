@@ -167,7 +167,7 @@ function neutralSides(sideOne: string | null, sideTwo: string | null) {
 
 /** The event's matches read in home and away: side 2 the home side, side 1 the away side, as the sync places them. */
 async function viewsOf(matches: PrismaSportEventRoundMatchRepository, sportEventId: string) {
-  return (await matches.findBySportEvent(sportEventId)).map(homeAwayOf);
+  return (await matches.findResultsBySportEvent(sportEventId)).map(homeAwayOf);
 }
 
 /** Maps the provider's game id to the Game 1 of the match at this place. */
@@ -404,14 +404,14 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const final = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 };
     await publish(externalId, [final]);
-    const written = expectDefined((await matches.findBySportEvent(event.id)).at(0), 'match 1');
+    const written = expectDefined((await matches.findResultsBySportEvent(event.id)).at(0), 'match 1');
 
     const again = await publish(externalId, [final]);
 
     expect(again).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
     expect(again.writeDiagnostics.summary).toMatchObject({ total: 1, unchanged: 1 });
     // The match and its Games as they were, each Game unwritten since.
-    expect((await matches.findBySportEvent(event.id)).at(0)).toEqual(written);
+    expect((await matches.findResultsBySportEvent(event.id)).at(0)).toEqual(written);
   });
 
   it('overwrites a result an admin wrote earlier with the provider\'s final: the feed is the only writer on a synced event', async () => {
@@ -579,7 +579,7 @@ describe('game scores from a provider', () => {
     const seriesBracket = async () => {
       const linked = await linkedBracket(Sport.BASKETBALL, `Series League ${randomUUID().slice(0, 8)}`, [{ slotKind: 'SEMIFINAL', seriesGames: 7 }, { slotKind: 'FINAL', seriesGames: 7 }], true, true);
       await unmapGames(linked.event.id);
-      const semifinal = expectDefined((await linked.matches.findBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'semifinal');
+      const semifinal = expectDefined((await linked.matches.findResultsBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'semifinal');
       return { ...linked, semifinalId: semifinal.id };
     };
     const seriesFindings = async (sportEventId: string) => (await getPrisma().providerSyncFinding.findMany({
@@ -644,7 +644,7 @@ describe('game scores from a provider', () => {
       const other = await seriesBracket();
       const findings = asWriteRouteCalls(integrationOwners().ingestion.providerSyncFindings);
       const [secondId, otherId] = [
-        expectDefined((await one.matches.findBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id,
+        expectDefined((await one.matches.findResultsBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id,
         other.semifinalId,
       ];
       const raiseOn = (sportLeagueId: string, sportEventId: string, sportEventRoundMatchId: string) => ({
@@ -681,7 +681,7 @@ describe('game scores from a provider', () => {
       await publish(linked.externalId, semifinals(linked.teamId));
       await mapGameOne(linked.event.id, 2, 3, 'g3');
       await publish(linked.externalId, [{ providerGameId: 'g3', homeTeamExternalId: linked.teamId('Duke'), awayTeamExternalId: linked.teamId('Auburn'), state: ProviderGameState.FINAL, homeScore: 80, awayScore: 70 }]);
-      const semifinal = expectDefined((await linked.matches.findBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'first semifinal');
+      const semifinal = expectDefined((await linked.matches.findResultsBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'first semifinal');
       return { ...linked, semifinalId: semifinal.id };
     };
 
@@ -738,7 +738,7 @@ describe('game scores from a provider', () => {
 
       expect(refused.map(({ status, reason }) => [status, reason])).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingReason.MATCH_RESULT_INVALID]]);
       expect((await notApplied(event.id)).map(({ status }) => status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
-      expect((await matches.findBySportEvent(event.id)).find((match) => match.matchNumber === 1)?.status).toBe(MatchStatus.COMPLETED);
+      expect((await matches.findResultsBySportEvent(event.id)).find((match) => match.matchNumber === 1)?.status).toBe(MatchStatus.COMPLETED);
     });
 
     it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfEventAndMatch resolves the event\'s open findings of the kind about the event alone or the match given, leaving another match\'s and another event\'s', async () => {
@@ -746,7 +746,7 @@ describe('game scores from a provider', () => {
       // A league of its own, so its provider game ids are not the first bracket's.
       const other = await playedThrough(`Refused Final League ${randomUUID().slice(0, 8)}`);
       const findings = asWriteRouteCalls(integrationOwners().ingestion.providerSyncFindings);
-      const secondId = expectDefined((await one.matches.findBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id;
+      const secondId = expectDefined((await one.matches.findResultsBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id;
       const raiseOn = (sportLeagueId: string, sportEventId: string, sportEventRoundMatchId: string | null) => ({
         kind: ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId, sportEventRoundMatchId,
         providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerValue: null, providerValueName: null,
@@ -779,7 +779,7 @@ describe('game scores from a provider', () => {
     const tieBracket = async () => {
       const linked = await linkedBracket(Sport.SOCCER, `Tie League ${randomUUID().slice(0, 8)}`, [{ slotKind: 'SEMIFINAL', seriesGames: 2, seriesFormat: 'AGGREGATE', canEndTied: true }, { slotKind: 'FINAL' }], true, true);
       await unmapGames(linked.event.id);
-      const semifinal = expectDefined((await linked.matches.findBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'semifinal');
+      const semifinal = expectDefined((await linked.matches.findResultsBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'semifinal');
       return { ...linked, semifinalId: semifinal.id };
     };
     /** A leg of Duke and Houston, the home team first, as the feed states it. */
@@ -2025,7 +2025,7 @@ describe('period scores from the feed (#2476)', () => {
       });
 
       /** The Season slot the event's one match is played in. */
-      const slotOfGameOne = async (sportEventId: string, matches: PrismaSportEventRoundMatchRepository) => expectDefined((await matches.findBySportEvent(sportEventId)).at(0), 'the match').slot.seasonSlotId;
+      const slotOfGameOne = async (sportEventId: string, matches: PrismaSportEventRoundMatchRepository) => expectDefined((await matches.findResultsBySportEvent(sportEventId)).at(0), 'the match').slot.seasonSlotId;
 
       it('answers a removal\'s automatic Re-settle once the Game\'s squares contest has settled, counted as a Re-settle of its slot counts, the removal answering the same; none before it settled', async () => {
         const { event, externalId, teamId, matches, admin, enterThreeQuarters } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
@@ -2624,7 +2624,7 @@ describe('period scores from the feed (#2476)', () => {
     await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
     await drainBackgroundJobs();
     const prisma = getPrisma();
-    const seasonSlotId = expectDefined((await matches.findBySportEvent(event.id)).at(0), 'the match').slot.seasonSlotId;
+    const seasonSlotId = expectDefined((await matches.findResultsBySportEvent(event.id)).at(0), 'the match').slot.seasonSlotId;
     await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
 
     // The feed corrects Duke's last quarter: 30-27 becomes 33-27, the winner unchanged.

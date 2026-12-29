@@ -4,7 +4,7 @@
  * (C6, C7). The contest world is in memory; the email service is the real one over an in-memory
  * outbox, so the tests assert on the emails recorded.
  */
-import { legacyMatch } from '../../support/match-sides';
+import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { expectDefined } from '../../support/expect-defined';
 import {
@@ -31,6 +31,7 @@ import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStar
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
+import { gameReadersOver, inMemoryMatchReads, noGames } from '../../support/in-memory-match-reads';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
@@ -103,21 +104,15 @@ describe('ContestNotices', () => {
           return new Map(ids.map((id) => [id, 'PGA Tour']));
         },
       },
-      matches: {
-        findBySportEvent: async (sportEventId) => {
-          eventReads.push(`matches:${sportEventId}`);
-          return matches.filter((match) => match.sportEventId === sportEventId);
-        },
-        findBySportEvents: async (sportEventIds) => {
-          eventReads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
-          return matches.filter((match) => sportEventIds.includes(match.sportEventId));
-        },
-      },
       // How many games an event has, asked of the event games reader over the same matches (#3964).
       eventGames: {
         gameCounts: async (sportEventIds) => {
           eventReads.push(...sportEventIds.map((sportEventId) => `gameCounts:${sportEventId}`));
           return new Map(sportEventIds.map((sportEventId) => [sportEventId, { games: matches.filter((match) => match.sportEventId === sportEventId).length }]));
+        },
+        gameLocks: async (gameIds) => {
+          eventReads.push(`gameLocks:${gameIds.join(',')}`);
+          return gameReadersOver(inMemoryMatchReads(async () => matches)).eventGames.gameLocks(gameIds);
         },
       },
       tiers: {
@@ -151,7 +146,7 @@ describe('ContestNotices', () => {
       sportEvents: world.sportEventRepo(),
       configurations: world.configurationRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
-      matches: { findBySportEvent: async () => [] },
+      eventGames: noGames().eventGames,
       slots: { findTiebreakerGame: async (_sportEventId, seasonSlotId) => {
         const gameId = tiebreakerGames.get(seasonSlotId);
         return gameId === undefined ? null : { gameId, scheduledDate: gameStarts.get(gameId) ?? null };
@@ -228,6 +223,26 @@ describe('ContestNotices', () => {
       expect(text).toContain('Picks close: Apr 9, 2026, 7:40 AM EDT');
       expect(outbox.rows[0]?.htmlBody).toContain('src="https://app.example.test/email/formats/tiered.png"');
       expect(text).toContain(`Enter contest: https://app.example.test/league/OFFICE24/contests/${contest.id}`);
+    });
+
+    it('says a squares contest closes at its own Game\'s lock, not its event\'s start, from one read of that Game alone; the email that it is live reads no lock', async () => {
+      const kickoff = new Date(STARTS_AT.getTime() + 24 * 60 * 60_000);
+      const league = world.addLeague();
+      const event = world.addSportEvent({ name: 'Super Bowl', startDate: STARTS_AT });
+      matches = [legacyMatch({ id: 'big-game', sportEventId: event.id, scheduledDate: kickoff })];
+      const contest = world.addContest(league.id, { name: 'Squares', contestType: ContestType.SQUARES, sportEventIds: [event.id], squaresGame: squaresGameOf('big-game') });
+      world.addConfiguration(contest.id, { rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } });
+      const nora = member(league.id, 'Nora');
+      const lockReads = () => eventReads.filter((read) => read.startsWith('gameLocks:'));
+
+      await notices().contestOpened(contest.id);
+
+      expect(textTo(nora.user.id)).toContain('Apr 10, 2026, 7:40 AM EDT');
+      expect(lockReads()).toEqual(['gameLocks:big-game-g1']);
+
+      await notices().contestStarted(contest, event);
+
+      expect(lockReads()).toEqual(['gameLocks:big-game-g1']);
     });
 
     it.each([

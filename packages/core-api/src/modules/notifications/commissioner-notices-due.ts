@@ -12,7 +12,6 @@ import type {
   ContestRepository,
   LeagueFavoriteSportLeagueRepository,
   LeagueRepository,
-  SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import { isActiveLeague,
@@ -22,7 +21,6 @@ import { isActiveLeague,
   EventEmailDelivery,
   type League,
   type OfferedTemplate,
-  type SportEventRoundMatchResults,
   SlotKind,
   EmailSubjectKind,
   emailDay,
@@ -36,7 +34,9 @@ import type { EmailService } from '../email';
 import { easternDayOf } from './overnight-day';
 import { slotSetKey } from '../contest-management/slot-set';
 import type { NoticeOffering, NoticeOfferingsReader, NoticeSetupsRead, OfferedNoticeSetup } from '../contest-management/notice-offerings-reader';
-import { closesOnAGame, contestClosesAtGiven } from './contest-summary';
+import { readCutoffLocks } from '../contests/cutoff-locks';
+import { contestCutoff, cutoffTiming } from '../contests/entry-window';
+import type { EventGamesReads } from '../events/event-games-reader';
 import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
 const HOUR_MS = 60 * 60_000;
@@ -64,8 +64,8 @@ export function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, 
 
 /** The reads that find who is due a notice: every league's for the sweep, a league's own for its job. */
 export interface CommissionerNoticesDueDeps {
-  /** A draft contest's first event's games, for a contest whose picks close at one of them. */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>;
+  /** The lock of the Game a draft squares contest closes at. */
+  eventGames: Pick<EventGamesReads, 'gameLocks'>;
   /** A draft contest's first event. */
   sportEvents: Pick<SportEventRepository, 'findRowsByIds'>;
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
@@ -478,15 +478,11 @@ export class CommissionerNoticesDue {
     const rulesByContest = await this.deps.configurations.findRulesByContests(starting.map(({ contest }) => contest.id));
     const ruled = starting.flatMap(({ contest, first }) => {
       const rules = rulesByContest.get(contest.id);
-      return rules ? [{ contest, first, rules }] : [];
+      return rules ? [{ contest, first, cutoff: contestCutoff(rules, contest) }] : [];
     });
-    const onAGame = [...new Set(ruled.filter(({ contest, rules }) => closesOnAGame(contest, rules)).map(({ first }) => first.id))];
-    const gamesByEvent = new Map<string, SportEventRoundMatchResults[]>();
-    for (const game of onAGame.length === 0 ? [] : await this.deps.matches.findBySportEvents(onAGame)) {
-      gamesByEvent.set(game.sportEventId, [...(gamesByEvent.get(game.sportEventId) ?? []), game]);
-    }
-    const closing = ruled.flatMap(({ contest, first, rules }) => {
-      const closesAt = contestClosesAtGiven(contest, rules, first, gamesByEvent.get(first.id) ?? []);
+    const locks = await readCutoffLocks(this.deps.eventGames, ruled.map(({ cutoff }) => cutoff));
+    const closing = ruled.flatMap(({ contest, first, cutoff }) => {
+      const closesAt = cutoffTiming(cutoff, first, locks).startDate;
       // A draft whose slot is not scheduled yet has no close to warn of.
       if (closesAt === null) return [];
       const closesIn = closesAt.getTime() - now.getTime();
