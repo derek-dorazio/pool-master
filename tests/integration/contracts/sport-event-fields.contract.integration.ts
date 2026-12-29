@@ -110,6 +110,32 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventParticipantRepository.hasField', () => {
+      it('answers true once the event has a field row, and false for one with none while another event has its own', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event } = await fieldOf(w, league, ['Amy']);
+        const empty = await fieldOf(w, league, [], 12);
+
+        expect(await w.field.hasField(event)).toBe(true);
+        expect(await w.field.hasField(empty.event)).toBe(false);
+      });
+    });
+
+    describe('SportEventParticipantRepository.findTeamRows', () => {
+      it('answers each of the event\'s field rows with its status and seed, in no order, not another event\'s', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldOf(w, league, [{ name: 'Amy', seedNumber: 3 }, { name: 'Bob', status: SportEventParticipantStatus.WITHDRAWN }]);
+        await fieldOf(w, league, ['Elsewhere'], 12);
+
+        const rows = new Map((await w.field.findTeamRows(event)).map((row) => [row.id, row]));
+        expect(rows.size).toBe(2);
+        expect(rows.get(rowOf('Amy'))).toMatchObject({ status: SportEventParticipantStatus.ACTIVE, seedNumber: 3 });
+        expect(rows.get(rowOf('Bob'))).toMatchObject({ status: SportEventParticipantStatus.WITHDRAWN, seedNumber: null });
+      });
+    });
+
     describe('SportEventParticipantRepository.findBySportEvent', () => {
       it('answers the event\'s field by seed, rows with no seed last by name, not another event\'s', async () => {
         const w = world();

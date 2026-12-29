@@ -1,8 +1,8 @@
 /**
  * Customers (#1882): the root admin's grids of every league and every user on the platform.
  * Nothing pages or searches them on the server: each grid loads every row and filters on the
- * client (Derek, 2026-11-18). Each read is a fixed number of grouped queries, so it costs the same
- * for ten rows as for ten thousand.
+ * client (Derek, 2026-11-18). Each read is one question to each owner of the facts it shows (#3997),
+ * however many rows there are, joined here by id.
  *
  * Editing goes through the routes that already own each write: a league's plan and its gifted
  * plan's end (`/leagues/:id/plan`, `/leagues/:id/plan-renewal/extend`), a user's name, role and
@@ -10,37 +10,68 @@
  */
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerReader } from '@poolmaster/shared/db';
-import type { CustomerCommissioner, CustomerLeague, CustomerUser } from '@poolmaster/shared/domain';
+import type { ContestRepository, LeagueMembershipRepository, LeagueRepository, LeagueUser, UserRepository } from '@poolmaster/shared/db';
+import type { CustomerCommissioner, CustomerLeague, CustomerUser, CustomerUserLeague, League, User } from '@poolmaster/shared/domain';
 import { leagueGiftEndsAt } from '../plans/league-plan-service';
+
+export interface CustomerServiceDeps {
+  leagues: Pick<LeagueRepository, 'findAllForCustomers'>;
+  memberships: Pick<LeagueMembershipRepository, 'findCommissionersOfLeagues' | 'countActiveByLeagues' | 'findLeaguesOfActiveMembers'>;
+  contests: Pick<ContestRepository, 'countActiveByLeagues'>;
+  users: Pick<UserRepository, 'findAllForCustomers' | 'findByIds'>;
+  logger?: FastifyBaseLogger;
+  now: Clock;
+}
+
+/** What the Leagues grid's rows are computed from. */
+export interface CustomerLeagueFacts {
+  /** By name. */
+  leagues: readonly League[];
+  /** Every league's active commissioners, by last then first name and then user id. */
+  commissioners: readonly LeagueUser[];
+  /** The commissioners' accounts. */
+  users: readonly Pick<User, 'id' | 'firstName' | 'lastName'>[];
+  /** Active members per league id; a league with none is absent. */
+  memberCounts: ReadonlyMap<string, number>;
+  /** Open and live contests per league id; a league with none is absent. */
+  activeContestCounts: ReadonlyMap<string, number>;
+}
 
 /** Reads the root admin's Customers grids, whole; it writes nothing. */
 export class CustomerService {
-  constructor(private readonly deps: {
-    reader: CustomerReader;
-    logger?: FastifyBaseLogger;
-    now: Clock;
-  }) {}
+  constructor(private readonly deps: CustomerServiceDeps) {}
 
   /** Every league, by name, each with its commissioners, counts and when its gifted plan ends. */
   async listLeagues(): Promise<CustomerLeague[]> {
-    const facts = await this.deps.reader.readLeagueFacts();
-    const leagues = customerLeagues(facts, this.deps.now());
-    this.deps.logger?.info({ action: 'customers.leagues.success', data: { leagueCount: leagues.length } }, 'Listed every league for Customers');
-    return leagues;
+    const leagues = await this.deps.leagues.findAllForCustomers();
+    const leagueIds = leagues.map((league) => league.id);
+    const [commissioners, memberCounts, activeContestCounts] = await Promise.all([
+      this.deps.memberships.findCommissionersOfLeagues(leagueIds),
+      this.deps.memberships.countActiveByLeagues(leagueIds),
+      this.deps.contests.countActiveByLeagues(leagueIds),
+    ]);
+    const users = await this.deps.users.findByIds([...new Set(commissioners.map((commissioner) => commissioner.userId))]);
+    const rows = customerLeagues({ leagues, commissioners, users, memberCounts, activeContestCounts }, this.deps.now());
+    this.deps.logger?.info({ action: 'customers.leagues.success', data: { leagueCount: rows.length } }, 'Listed every league for Customers');
+    return rows;
   }
 
   /** Every user, by last then first name, each with the leagues they belong to. */
   async listUsers(): Promise<CustomerUser[]> {
-    const users = await this.deps.reader.readUsers();
+    const accounts = await this.deps.users.findAllForCustomers();
+    const leaguesByUser = new Map<string, CustomerUserLeague[]>();
+    for (const { userId, league } of await this.deps.memberships.findLeaguesOfActiveMembers(accounts.map((account) => account.id))) {
+      leaguesByUser.set(userId, [...(leaguesByUser.get(userId) ?? []), league]);
+    }
+    const users = accounts.map((account) => ({ ...account, leagues: leaguesByUser.get(account.id) ?? [] }));
     this.deps.logger?.info({ action: 'customers.users.success', data: { userCount: users.length } }, 'Listed every user for Customers');
     return users;
   }
 }
 
-/** The Leagues grid's rows from what the reader found, in the reader's order. */
+/** The Leagues grid's rows, in the leagues' order. */
 export function customerLeagues(facts: CustomerLeagueFacts, now: Date): CustomerLeague[] {
-  const commissionersByLeague = commissionersOf(facts.commissioners);
+  const commissionersByLeague = commissionersOf(facts);
   return facts.leagues.map((league) => ({
     id: league.id,
     leagueCode: league.leagueCode,
@@ -55,13 +86,15 @@ export function customerLeagues(facts: CustomerLeagueFacts, now: Date): Customer
   }));
 }
 
-/** Each league's active commissioners, in the reader's order (#2416): all of them, none ranked above another. */
-function commissionersOf(commissioners: readonly CustomerLeagueCommissioner[]): Map<string, CustomerCommissioner[]> {
+/** Each league's active commissioners, in name order (#2416): all of them, none ranked above another. */
+function commissionersOf({ commissioners, users }: Pick<CustomerLeagueFacts, 'commissioners' | 'users'>): Map<string, CustomerCommissioner[]> {
+  const usersById = new Map(users.map((user) => [user.id, user]));
   const byLeague = new Map<string, CustomerCommissioner[]>();
-  for (const { leagueId, userId, firstName, lastName } of commissioners) {
-    const list = byLeague.get(leagueId) ?? [];
-    list.push({ userId, firstName, lastName });
-    byLeague.set(leagueId, list);
+  for (const { leagueId, userId } of commissioners) {
+    const user = usersById.get(userId);
+    // An account deleted between the two reads is no longer a commissioner.
+    if (user === undefined) continue;
+    byLeague.set(leagueId, [...(byLeague.get(leagueId) ?? []), { userId, firstName: user.firstName, lastName: user.lastName }]);
   }
   return byLeague;
 }

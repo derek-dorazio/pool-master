@@ -19,7 +19,7 @@ import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { PlanFeatureNotIncludedError } from './plan-feature-error';
 
 /** Sends 403 PLAN_FEATURE_NOT_INCLUDED with the missing feature in `details`, never naming a plan. */
-export function sendPlanFeatureNotIncluded(reply: FastifyReply, error: PlanFeatureNotIncludedError) {
+function sendPlanFeatureNotIncluded(reply: FastifyReply, error: PlanFeatureNotIncludedError) {
   return sendError(reply, 403, error.code, error.message, error.details);
 }
 

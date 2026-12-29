@@ -1307,8 +1307,9 @@ once Manage › Sports › Upcoming starts, whose old link now opens it) shows `
 one grid, for the next 2 days or, once chosen, the next 7 (`horizon` NEXT_2_DAYS or NEXT_7_DAYS: the
 API owns how far each reads, `startWatchWindowOf`): each synced Season slot with its Games under it, highlighted
 by the API's `watchState` (red for `NOT_LIVE_AFTER_START` and `START_MISSING`, pinned to the top with
-their slot; amber within the hour; green live; grey once over), with counts above it and a fresh
-read every minute. Each line's ⋯ offers exactly the API's `actions`: Sync scores and Sync schedule
+their slot; amber within the hour; green live; grey once over), with counts above it. The page
+reads when it opens, after the admin's own action and when they come back to the browser tab;
+nothing repeats on a timer. Each line's ⋯ offers exactly the API's `actions`: Sync scores and Sync schedule
 queue the event's live scores sync and the league's events sync; Enter kickoff writes
 `enterGameKickoff` with the note the dialog requires, and a Game whose kickoff a root admin entered
 (`kickoffOverrideId`) shows the override's badge, who entered it and why, with Remove my override

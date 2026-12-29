@@ -16,7 +16,7 @@ describe('FeatureList', () => {
   });
 
   it('lists what a lower plan hides behind muted dashes, the features muted too', () => {
-    render(<FeatureList features={['Championships']} label="Hidden on Free" removed testId="list" />);
+    render(<FeatureList features={['Championships']} label="Locked on Free" removed testId="list" />);
 
     const item = within(screen.getByTestId('list-items')).getByRole('listitem');
     expect(within(item).getByTestId('list-mark')).toHaveClass('text-muted-foreground', 'lucide-minus');
@@ -31,7 +31,7 @@ describe('FeatureList', () => {
   });
 
   it('puts one help icon beside the label when given', () => {
-    render(<FeatureList features={[]} label="Hidden on Free" testId="list" labelAside={<button type="button">Help</button>} removed />);
+    render(<FeatureList features={[]} label="Locked on Free" testId="list" labelAside={<button type="button">Help</button>} removed />);
 
     expect(within(screen.getByTestId('list-label')).getByRole('button', { name: 'Help' })).toBeInTheDocument();
   });

@@ -115,7 +115,7 @@ const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => {
 };
 const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => {
   const client = asAppClient(withUnitOfWork(prisma));
-  const ports = modulePorts(buildAdapters(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), buildOwners(client));
+  const ports = modulePorts(buildAdapters(client), buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   clientOfPorts.set(ports, client);
   return { ports, derivations: recordingDerivations() };
 };

@@ -13,13 +13,11 @@ import type {
 } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
-import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
-import { sendPlanFeatureNotIncluded } from '../plans/plan-feature-gate';
 import { toLeagueDto } from '../../mappers/leagues.mapper';
 import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
 import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
-import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
+import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueDetailsInput } from './service';
 import { isActiveMembership } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
@@ -32,9 +30,9 @@ import type {
 /** The league route handlers; each calls `LeagueService`. */
 export function createLeagueHandlers(
   leagueService: LeagueService,
-  squadRepo: SquadRepository,
-  squadMembershipRepo: SquadMembershipRepository,
-  userRepo: UserRepository,
+  squadRepo: Pick<SquadRepository, 'countActiveByLeague'>,
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>,
+  userRepo: Pick<UserRepository, 'findById'>,
   planEntitlements: PlanEntitlementsService,
   leaguePlanService: LeaguePlanService,
   now: Clock,
@@ -49,7 +47,6 @@ export function createLeagueHandlers(
     getLeague,
     getLeagueByCode,
     updateLeagueDetails,
-    updateLeagueCupSettings,
     updateLeaguePlan,
     extendLeaguePlanRenewal,
     updateCustomerLeaguePlan,
@@ -354,34 +351,6 @@ export function createLeagueHandlers(
     return reply.send({
       league: leagueDto(league),
     });
-  }
-
-  async function updateLeagueCupSettings(
-    request: FastifyRequest<{
-      Params: { id: string };
-      Body: UpdateLeagueCupSettingsInput;
-    }>,
-    reply: FastifyReply,
-  ) {
-    const logger = request.contextLogger;
-    logger.debug({
-      action: 'leagueRoute.updateCupSettings.enter',
-      data: { leagueId: request.params.id, platformPointsProfileId: request.body.platformPointsProfileId, hasCustomPoints: request.body.customPoints !== null },
-    }, 'Handling update league cup settings request');
-    try {
-      const { features } = await planEntitlements.forLeague(request.params.id);
-      const league = await leagueService.updateCupSettings(request.params.id, request.body, features);
-      logger.info({
-        action: 'leagueRoute.updateCupSettings.success',
-        data: { leagueId: request.params.id },
-      }, 'Updated league cup settings');
-      return { league: leagueDto(league) };
-    } catch (err) {
-      if (err instanceof PlanFeatureNotIncludedError) {
-        return sendPlanFeatureNotIncluded(reply, err);
-      }
-      throw err;
-    }
   }
 
   async function updateLeaguePlan(

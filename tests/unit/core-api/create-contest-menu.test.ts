@@ -19,7 +19,7 @@ function reader({ favorites = [], years = [] }: { favorites?: string[]; years?: 
   const deps = {
     sports: { findAll: jest.fn(async () => [FOOTBALL, GOLF]) },
     sportLeagues: { findAll: jest.fn(async () => [NFL, NCAAF, PGA, LPGA]) },
-    favorites: { findByLeague: jest.fn(async (_leagueId: string) => favorites.map((sportLeagueId) => ({ sportLeagueId, sport: Sport.GOLF }))) },
+    favorites: { findByLeague: jest.fn(async (_leagueId: string) => favorites) },
     openYears: { listOpenYearSportLeagues: jest.fn(async (_leagueId: string) => years) },
   };
   return { deps, menu: new CreateContestMenuReader(deps) };

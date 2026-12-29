@@ -132,7 +132,7 @@ export const leagueFromPath: LeagueResolver = (request) => {
  * exists — for a route that reads the league itself, so a deleted league answers 404 to everyone
  * rather than a membership 403 to all but root admins.
  */
-export function existingLeagueFromPath(leagueRepo: LeagueRepository): LeagueResolver {
+export function existingLeagueFromPath(leagueRepo: Pick<LeagueRepository, 'findById'>): LeagueResolver {
   return async (request, reply) => {
     const leagueId = await leagueFromPath(request, reply);
     if (!leagueId) {
@@ -218,7 +218,7 @@ async function requireSession(gate: Gate, request: FastifyRequest, reply: Fastif
 /** The caller's ACTIVE membership of the league, or a 403 sent and `null`. */
 async function loadActiveMembership(
   gate: Gate,
-  membershipRepo: LeagueMembershipRepository,
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>,
   leagueId: string,
   userId: string,
   request: FastifyRequest,
@@ -262,7 +262,7 @@ async function loadActiveMembership(
  */
 async function resolveLeagueAccess(
   gate: Gate,
-  membershipRepo: LeagueMembershipRepository,
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>,
   leagueOf: LeagueResolver,
   request: FastifyRequest,
   reply: FastifyReply,
@@ -320,10 +320,10 @@ async function rejectNonCommissioner(
  */
 /** A route module with a league access scope: who is a member of the league its routes name. */
 export interface LeagueScopedModuleOptions {
-  leagueMemberships: LeagueMembershipRepository;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
 }
 
-export function leagueScope(membershipRepo: LeagueMembershipRepository, leagueOf: LeagueResolver): AccessScope<ScopeKind.LEAGUE> {
+export function leagueScope(membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>, leagueOf: LeagueResolver): AccessScope<ScopeKind.LEAGUE> {
   return {
     kind: ScopeKind.LEAGUE,
     async authorize(roles, request, reply) {
@@ -359,9 +359,9 @@ export function leagueScope(membershipRepo: LeagueMembershipRepository, leagueOf
  * not-a-member, inactive, or not an owner of this squad.
  */
 export function squadInPath(
-  squadRepo: SquadRepository,
-  squadMembershipRepo: SquadMembershipRepository,
-  membershipRepo: LeagueMembershipRepository,
+  squadRepo: Pick<SquadRepository, 'findById'>,
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findBySquadAndUser'>,
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>,
 ): AccessScope<ScopeKind.SQUAD> {
   const leagueOfSquad: LeagueResolver = async (request, reply) => {
     const leagueId = await leagueFromPath(request, reply);
@@ -439,8 +439,8 @@ export function squadInPath(
  */
 async function resolveSquadActorInLeague(
   gate: Gate,
-  membershipRepo: LeagueMembershipRepository,
-  squadMembershipRepo: SquadMembershipRepository,
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>,
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>,
   leagueOf: LeagueResolver,
   request: FastifyRequest,
   reply: FastifyReply,
@@ -480,8 +480,8 @@ async function resolveSquadActorInLeague(
  * their own team's.
  */
 export function callersSquadInLeague(
-  squadMembershipRepo: SquadMembershipRepository,
-  membershipRepo: LeagueMembershipRepository,
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>,
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>,
 ): AccessScope<ScopeKind.SQUAD> {
   return { kind: ScopeKind.SQUAD, authorize: async function checkCallersSquadInLeague(_roles, request, reply): Promise<void> {
     await resolveSquadActorInLeague('callersSquadInLeague', membershipRepo, squadMembershipRepo, leagueFromPath, request, reply);
@@ -497,8 +497,8 @@ export function callersSquadInLeague(
  */
 export function invitationSquadInPath(
   invitationRepo: Pick<SquadOwnerInvitationRepository, 'findById'>,
-  squadMembershipRepo: SquadMembershipRepository,
-  membershipRepo: LeagueMembershipRepository,
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>,
+  membershipRepo: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>,
 ): AccessScope<ScopeKind.SQUAD> {
   return { kind: ScopeKind.SQUAD, authorize: async function checkInvitationSquadInPath(_roles, request, reply): Promise<void> {
     // Per request: the invitation's team, which the resolver below reads.

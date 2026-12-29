@@ -9,23 +9,10 @@ import {
   ParticipantType,
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
-import {
-  PrismaContestConfigurationRepository,
-  PrismaContestRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportLeagueRepository,
-  PrismaSquadMembershipRepository,
-} from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
-import {
-  cleanupTestData,
-  createTestUser,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests, asJobUnit, asWriteRoute, integrationAdapters } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -53,7 +40,7 @@ function repos() {
   return {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
-    squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   };

@@ -232,7 +232,7 @@ export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) 
 
 /** Each kind of data that has its one owner (#3975), over the test database, as index.ts builds them. */
 export function integrationOwners(prisma: AppDatabase = getAppPrisma()): Owners {
-  return buildOwners(prisma);
+  return buildOwners(prisma, { leagueMembershipCache });
 }
 
 /** A Sport row's id, as a service asks its owner for it before a write that names it. */
@@ -259,7 +259,7 @@ export function integrationIdentityMappings(findings: ProviderSyncFindingService
  * (`modulePorts`): the ports with no owner builder yet, and the owners' named readers and writers.
  */
 export function integrationAdapters(prisma: AppDatabase = getAppPrisma()) {
-  return modulePorts(buildAdapters(prisma, { leagueMembershipCache }), integrationOwners(prisma));
+  return modulePorts(buildAdapters(prisma), integrationOwners(prisma));
 }
 
 /**
@@ -422,7 +422,7 @@ export function integrationPredictionService(prisma: AppDatabase, wiring: Integr
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
   // As its entry points call it (#3414): a member's pick requests, and the void jobs in their unit of work, where a void takes its event's lock (#3113).
-  return calledVia(buildPredictionService(adapters, integrationOwners(prisma), {
+  return calledVia(buildPredictionService(adapters, {
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,

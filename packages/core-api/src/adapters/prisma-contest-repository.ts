@@ -419,6 +419,20 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => ({ squadId: row.id, name: row.name, hasUnsubmittedEntry: row.entries.length > 0 }));
   }
 
+  async countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>> {
+    if (leagueIds.length === 0) return new Map();
+    const grouped = await this.prisma.contest.groupBy({
+      by: ['leagueId'],
+      where: { leagueId: { in: [...leagueIds] }, status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } },
+      _count: { _all: true },
+    });
+    return new Map(grouped.map((row) => [row.leagueId, row._count._all]));
+  }
+
+  async hasAnyInLeague(leagueId: string): Promise<boolean> {
+    return await this.prisma.contest.findFirst({ where: { leagueId }, select: { id: true } }) !== null;
+  }
+
   async findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithSport[]> {
     const rows = await this.prisma.contest.findMany({
       where: currentOfLeagueWhere(leagueId, now),

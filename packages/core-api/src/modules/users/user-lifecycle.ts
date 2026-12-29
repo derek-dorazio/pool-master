@@ -1,11 +1,21 @@
 /**
  * The two account rules every removing write shares (#202 step 3.3): what blocks a hard delete,
- * and that the platform keeps an active root admin. Both decide on what `UserRepository` reads;
- * the reads, the locks and the delete cascade themselves are the repository's (#3004).
+ * and that the platform keeps an active root admin. Both decide on what the owners' ports
+ * answer; the reads, the locks and the deletes themselves are theirs (#3004, #3997).
  */
-import type { UserDeleteDependencyCounts, UserRepository } from '@poolmaster/shared/db';
+import type { UserRepository } from '@poolmaster/shared/db';
 import type { User } from '@poolmaster/shared/domain';
 import { UserOperationError } from './user-errors';
+
+/**
+ * The league-scoped rows that block a hard delete of a user. There is no count of leagues
+ * created: every league creator holds a COMMISSIONER membership, which `leagueCount` counts.
+ */
+export interface UserDeleteDependencyCounts {
+  leagueCount: number;
+  squadMembershipCount: number;
+  createdSquadCount: number;
+}
 
 /** Whether any league-scoped row still names the user, which blocks a hard delete. */
 export function hasUserDeleteDependencies(counts: UserDeleteDependencyCounts): boolean {

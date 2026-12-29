@@ -58,13 +58,13 @@ export interface ContestPorts {
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
   readonly contestEntryStandings: ContestEntryStandingRepository;
-  readonly contestExpansions: ContestExpansionRepository;
+  readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
   readonly fieldGames: FieldGameRepository;
   readonly contests: ContestRepository;
   readonly gamePlayerScores: GamePlayerScoreRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
-  readonly leagueMemberships: LeagueMembershipRepository;
-  readonly leagues: LeagueRepository;
+  readonly leagueMemberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
+  readonly leagues: Pick<LeagueRepository, 'findById'>;
   readonly participants: SportLeagueParticipantRepository;
   /** The events owner's stored week polls (#3975), as a ranked pick'em reads them. */
   readonly weekPolls: Pick<WeekPollReader, 'findForEvents'>;
@@ -75,10 +75,10 @@ export interface ContestPorts {
   /** The Games' provider ids, held only to build the event games reader. */
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEvents: SportEventRepository;
-  readonly squadMemberships: SquadMembershipRepository;
-  readonly squads: SquadRepository;
+  readonly squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
+  readonly squads: Pick<SquadRepository, 'findById'>;
   readonly squares: ContestSquaresRepository;
-  readonly users: UserRepository;
+  readonly users: Pick<UserRepository, 'findByIds'>;
 }
 
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, all through the events owner's two games readers (#4052). */

@@ -41,8 +41,8 @@ function LoadedLeaguePage({ sportLeague }: { sportLeague: SportLeagueDto }) {
   const basePath = buildSportLeaguePath(sportUrlSegment, sportLeague.id);
   const openSegment = pathname.slice(basePath.length + 1).split('/')[0];
   // Held here, not in the Activity tab, so the jobs read stay with the page and its tab keeps its
-  // count; it re-reads only while the tab is open.
-  const activity = useActivity({ sportLeagueId: sportLeague.id }, { poll: openSegment === 'activity' });
+  // count; they are read only while the tab is open.
+  const activity = useActivity({ sportLeagueId: sportLeague.id }, { open: openSegment === 'activity' });
   const failedCount = activity.query.data === undefined ? 0 : failedJobCount(activity.query.data.jobs);
 
   const overviews = overviewsQuery.data ?? [];

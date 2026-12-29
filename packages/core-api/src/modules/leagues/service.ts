@@ -19,6 +19,7 @@ import type {
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
 import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import type { LeagueDelete } from './league-delete';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
@@ -80,14 +81,15 @@ export interface LeagueServiceDeps {
   now: Clock;
   /** The task's league membership cache, which a league delete forgets. */
   membershipCache: LeagueMembershipCache;
-  leagues: LeagueRepository;
-  memberships: LeagueMembershipRepository;
+  leagues: Pick<LeagueRepository, 'findById' | 'findByCode' | 'findByUser' | 'create' | 'replaceDetails' | 'replaceCupSettings' | 'inactivate' | 'activate'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByUser' | 'countActiveByLeagues' | 'findByLeagueAndUser' | 'create'>;
   /** A new league's first team and its owner's seat, written with the league and its commissioner (#2405). */
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  users: UserRepository;
+  squads: Pick<SquadRepository, 'findById' | 'create' | 'activate'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat'>;
+  users: Pick<UserRepository, 'findById'>;
   pointsProfiles: Pick<PointsProfileRepository, 'isPickableByLeague' | 'deleteUnlessUsed' | 'findOrCreateForLeague'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
+  leagueDelete: Pick<LeagueDelete, 'deleteInactive'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -351,8 +353,9 @@ export class LeagueService {
    * The points are a profile the league can pick or its own custom points, which become the
    * league's own profile; an own profile it no longer names, and nothing froze, is removed. Open
    * cups and the open year score on read, so they follow at once; a crowned cup and a closed year
-   * keep the profiles they froze. `features` are the league's plan features: switching the Hall
-   * of Lame belongs to the record book, so without RECORD_BOOK it must stay as it is.
+   * keep the profiles they froze. `features` are the league's plan features: without CUP_SETTINGS
+   * the name, points and championship profile must stay as they are, and without RECORD_BOOK the
+   * Hall of Lame, which belongs to the record book, must.
    */
   async updateCupSettings(
     leagueId: string,
@@ -379,6 +382,14 @@ export class LeagueService {
         'Inactive leagues are read-only outside lifecycle actions',
         'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
       );
+    }
+    const changesCupSettings = updates.cupName.trim() !== league.cupName
+      || updates.customPoints !== null
+      || updates.platformPointsProfileId !== league.platformPointsProfileId
+      || updates.platformChampionshipProfileId !== league.platformChampionshipProfileId;
+    if (changesCupSettings && !features.has(PlanFeature.CUP_SETTINGS)) {
+      this.logger?.warn({ action: 'league.updateCupSettings.notInPlan', data: { leagueId } }, 'Rejected championship settings the league\'s plan lacks');
+      throw new PlanFeatureNotIncludedError(PlanFeature.CUP_SETTINGS);
     }
     if (updates.hallOfLameVisible !== league.hallOfLameVisible && !features.has(PlanFeature.RECORD_BOOK)) {
       this.logger?.warn({ action: 'league.updateCupSettings.hallOfLameNotInPlan', data: { leagueId } }, 'Rejected a Hall of Lame switch the league\'s plan lacks');
@@ -503,7 +514,7 @@ export class LeagueService {
     // Nothing read while the delete runs is kept, and this task forgets the league's members (#1438).
     // The delete reads the status again behind the league's row lock (#3024): an activation that
     // committed since the read above leaves the league standing.
-    const deleted = await this.deps.membershipCache.writing(() => this.deps.leagues.deleteLeagueCascade(leagueId));
+    const deleted = await this.deps.membershipCache.writing(() => this.deps.leagueDelete.deleteInactive(leagueId));
     if (!deleted) {
       // Activated meanwhile, or deleted by another request that held the row first: 404 for that.
       await this.lostMove(leagueId, 'league.delete.requiresInactive', new LeagueOperationError(

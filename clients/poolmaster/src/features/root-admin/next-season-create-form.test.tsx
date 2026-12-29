@@ -1,21 +1,25 @@
+import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NextSportLeagueSeasonProposalResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
+import { FindingsPageTabs } from './findings-page-tabs';
 import { NextSeasonCreateForm } from './next-season-create-form';
 
 // The League page's Add next Season form (#1995): the API's proposal prefills the year and dates,
 // the latest name and provider id are shown for reference only, and the admin's confirmed values
 // are what is sent.
 
-const { createSportLeagueSeasonMock, getNextSportLeagueSeasonProposalMock, mockLogger } = vi.hoisted(() => {
+const { countProviderSyncFindingsMock, createSportLeagueSeasonMock, getNextSportLeagueSeasonProposalMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockReturnValue(logger);
-  return { createSportLeagueSeasonMock: vi.fn(), getNextSportLeagueSeasonProposalMock: vi.fn(), mockLogger: logger };
+  return { countProviderSyncFindingsMock: vi.fn(), createSportLeagueSeasonMock: vi.fn(), getNextSportLeagueSeasonProposalMock: vi.fn(), mockLogger: logger };
 });
 
 bindApiMocks({
+  countProviderSyncFindings: countProviderSyncFindingsMock,
   createSportLeagueSeason: createSportLeagueSeasonMock,
   getNextSportLeagueSeasonProposal: getNextSportLeagueSeasonProposalMock,
 });
@@ -34,12 +38,13 @@ const PROPOSAL: NextSportLeagueSeasonProposalResponse = {
   endsAt: '2029-05-01T03:59:00.000Z',
 };
 
-function renderForm(proposal: NextSportLeagueSeasonProposalResponse = PROPOSAL) {
+function renderForm(proposal: NextSportLeagueSeasonProposalResponse = PROPOSAL, beside: ReactNode = null) {
   getNextSportLeagueSeasonProposalMock.mockResolvedValue({ data: proposal });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <NextSeasonCreateForm sportLeagueId="league-1" timeZone="America/New_York" />
+      {beside}
     </QueryClientProvider>,
   );
 }
@@ -76,6 +81,20 @@ describe('NextSeasonCreateForm', () => {
       path: { sportLeagueId: 'league-1' },
       body: { name: '2028-29', championshipYear: 2029, startsAt: '2028-11-01T04:00:00.000Z', endsAt: '2029-05-01T03:59:00.000Z', providerSeasonId: '2028' },
     });
+  });
+
+  it('reads the Findings count again once the Season is added, since that resolves its missing Season finding', async () => {
+    countProviderSyncFindingsMock.mockResolvedValueOnce({ data: { needsAction: 1, sportLeagues: [], withoutSportLeague: 0 } }).mockResolvedValue({ data: { needsAction: 0, sportLeagues: [], withoutSportLeague: 0 } });
+    createSportLeagueSeasonMock.mockResolvedValue({ data: { sportLeagueSeasonId: '00000000-0000-4000-8000-000000000009' } });
+    renderForm(PROPOSAL, <MemoryRouter><FindingsPageTabs active="open" /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId('root-admin-next-season-create-year')).toHaveValue('2029'));
+    await waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('1'));
+
+    fireEvent.change(screen.getByTestId('root-admin-next-season-create-name'), { target: { value: '2028-29' } });
+    fireEvent.change(screen.getByTestId('root-admin-next-season-create-provider-season-id'), { target: { value: '2028' } });
+    fireEvent.click(screen.getByTestId('root-admin-next-season-create-submit'));
+
+    await waitFor(() => expect(countProviderSyncFindingsMock).toHaveBeenCalledTimes(2));
   });
 
   it('starts blank with nothing proposed, and refuses to send without a name, year, dates and provider id', async () => {

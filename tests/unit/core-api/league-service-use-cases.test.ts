@@ -13,7 +13,9 @@ import {
   LeagueNotFoundError,
   LeagueService,
   type UpdateLeagueCupSettingsInput,
+  type LeagueServiceDeps,
 } from '../../../packages/core-api/src/modules/leagues/service';
+import { unexercised } from '../../support/unexercised';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { expectDefined } from '../../support/expect-defined';
@@ -34,6 +36,9 @@ function profileDeps(pointsProfiles: InMemoryPointsProfiles) {
   return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() };
 }
 
+/** No test here deletes a league: `league-delete.test.ts` does. */
+const NO_LEAGUE_DELETE: LeagueServiceDeps['leagueDelete'] = { deleteInactive: unexercised('LeagueDelete.deleteInactive') };
+
 function serviceFor(world: InMemoryLeagueWorld) {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: world.leagues,
@@ -41,6 +46,7 @@ function serviceFor(world: InMemoryLeagueWorld) {
     squads: world.squads, squadMemberships: world.squadMemberships,
     users: world.users,
     ...profileDeps(new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
+    leagueDelete: NO_LEAGUE_DELETE,
   });
 }
 
@@ -327,7 +333,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles) });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles), leagueDelete: NO_LEAGUE_DELETE });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;
@@ -383,6 +389,23 @@ describe('LeagueService — championship settings', () => {
     await serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'New Cup', platformPointsProfileId: TOP_TEN_PROFILE.id }), new Set([PlanFeature.CUP_SETTINGS]));
 
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'New Cup', platformPointsProfileId: TOP_TEN_PROFILE.id });
+  });
+
+  it.each([
+    ['a new championship name', { cupName: 'New Cup' }],
+    ['another points profile', { platformPointsProfileId: TOP_TEN_PROFILE.id }],
+    ['custom points', { platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }],
+    ['another choice of contests counted', { platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id }],
+  ])('refuses %s with PLAN_FEATURE_NOT_INCLUDED naming CUP_SETTINGS when the plan lacks it, and saves the settings sent as they stand', async (_case, change) => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague({ cupName: 'Old Cup' });
+    const asHeld = settings({ cupName: 'Old Cup', platformPointsProfileId: league.platformPointsProfileId, platformChampionshipProfileId: league.platformChampionshipProfileId, hallOfLameVisible: league.hallOfLameVisible });
+    const service = serviceFor(world);
+
+    await expect(service.updateCupSettings(league.id, { ...asHeld, ...change }, new Set()))
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature: PlanFeature.CUP_SETTINGS });
+    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: league.platformPointsProfileId });
+    await expect(service.updateCupSettings(league.id, asHeld, new Set())).resolves.toMatchObject({ cupName: 'Old Cup' });
   });
 
   it('refuses championship settings on an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {

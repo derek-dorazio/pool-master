@@ -26,7 +26,7 @@ const TEAM_CHOICE_REFUSALS: ReadonlySet<string> = new Set(['SQUAD_NAME_TAKEN', '
 /** The league invitation route handlers; each calls `InvitationService`. */
 export function createInvitationHandlers(
   invitationService: InvitationService,
-  userRepo: UserRepository,
+  userRepo: Pick<UserRepository, 'findById'>,
   now: Clock,
 ) {
   return {

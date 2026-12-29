@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { RepositoryClient, RepositoryTransactionClient } from './repository-client';
 
 /**
  * Point reads remembered for one request (#1176): the permission gate, the plan gate, the
@@ -105,7 +104,7 @@ export function outsideReadMemo<T>(work: () => T): T {
  * transaction always sees its own rows.
  */
 export function memoizedRead<T>(
-  client: RepositoryClient | RepositoryTransactionClient,
+  client: object,
   key: string,
   load: () => Promise<T>,
 ): Promise<T> {
@@ -122,7 +121,7 @@ export function memoizedRead<T>(
  * asking a second, narrower question of a row already read costs no statement.
  */
 export function fromWiderRead<T>(
-  client: RepositoryClient | RepositoryTransactionClient,
+  client: object,
   widerKeys: readonly string[],
   load: () => Promise<T>,
 ): Promise<T> {
@@ -158,7 +157,7 @@ export async function memoizedReadMany<T extends { id: string }>(
  * is asked for. Answers a map from each key to its value.
  */
 export async function memoizedReadGroups<T>(
-  client: RepositoryClient | RepositoryTransactionClient,
+  client: object,
   prefix: ReadMemoPrefix,
   keys: readonly string[],
   load: (keys: readonly string[]) => Promise<Map<string, T>>,

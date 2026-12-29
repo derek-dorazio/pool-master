@@ -50,6 +50,11 @@ function createPorts(passwordHash: string | null = null) {
   };
 }
 
+/** The user table with the one account the refreshed session is for, in the status given. */
+function signedInAs(status: User['status']): UserRepository {
+  return fakeUserRepo({ findById: jest.fn(async (id: string) => (id === 'user-1' ? buildUser({ id, status }) : null)) });
+}
+
 function authServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts> = createPorts(), logger?: FastifyBaseLogger): AuthService {
   return new AuthService(users, ports.refreshTokens, ports.userCredentials, () => new Date(), logger);
 }
@@ -415,9 +420,9 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
+        userId: 'user-1',
       });
-      const users = fakeUserRepo();
+      const users = signedInAs('ACTIVE');
 
       await authServiceOver(users, ports).refresh('refresh-token');
 
@@ -434,9 +439,9 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
+        userId: 'user-1',
       });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
       const result = await service.refresh('refresh-token');
 
@@ -453,9 +458,9 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
+        userId: 'user-1',
       });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
       const result = await service.refresh('refresh-token');
 
@@ -473,9 +478,9 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'INACTIVE' },
+        userId: 'user-1',
       });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('INACTIVE'), ports);
 
       await expect(service.refresh('refresh-token')).resolves.toMatchObject({ sessionId: 'session-1' });
     });
@@ -488,14 +493,30 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'SUSPENDED' },
+        userId: 'user-1',
       });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('SUSPENDED'), ports);
 
       await expect(service.refresh('refresh-token')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
         statusCode: 403,
       } satisfies Partial<AuthError>);
+      expect(ports.rotate).not.toHaveBeenCalled();
+      expect(ports.issue).not.toHaveBeenCalled();
+    });
+
+    it('refuses a live token whose account was deleted, rotating nothing', async () => {
+      const ports = createPorts();
+      ports.findByTokenHash.mockResolvedValue({
+        id: 'refresh-1',
+        userId: 'user-gone',
+        sessionId: 'session-1',
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      const service = authServiceOver(fakeUserRepo({ findById: jest.fn().mockResolvedValue(null) }), ports);
+
+      await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
       expect(ports.rotate).not.toHaveBeenCalled();
       expect(ports.issue).not.toHaveBeenCalled();
     });
@@ -510,9 +531,9 @@ describe('AuthService', () => {
           sessionId: 'session-1',
           revokedAt: null,
           expiresAt: new Date(Date.now() - 60_000),
-          user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
+          userId: 'user-1',
         });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
       await expect(service.refresh('missing-token')).rejects.toMatchObject({
         code: 'INVALID_REFRESH_TOKEN',
@@ -533,9 +554,8 @@ describe('AuthService', () => {
         revokedAt: new Date(Date.now() - 600_000),
         rotatedAt: new Date(Date.now() - 600_000),
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
       await expect(service.refresh('stolen-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
 
@@ -552,9 +572,8 @@ describe('AuthService', () => {
         sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60_000),
-        user: { id: 'user-1', email: 'user@example.com', isRootAdmin: false, status: 'ACTIVE' },
       });
-      const service = authServiceOver(fakeUserRepo(), ports);
+      const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
       await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
       expect(ports.issue).not.toHaveBeenCalled();

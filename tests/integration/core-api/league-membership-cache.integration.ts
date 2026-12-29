@@ -1,16 +1,10 @@
+import { buildOwners } from '../../../packages/core-api/src/composition/owners';
+import { buildLeagueDelete } from '../../../packages/core-api/src/composition/services';
 import { testDomainEvents } from '../../support/domain-events';
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import {
-  PrismaContestRepository,
-  PrismaSquadMembershipRepository,
-  PrismaSquadRepository,
-  PrismaLeagueInvitationRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaUserRepository,
-} from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
@@ -65,15 +59,18 @@ async function seedLeague() {
   return { league, commissioner, joiner, commissionerMembershipId: commissionerMembership.id };
 }
 
+/** The membership repository of a task with the cache given, as index.ts builds one. */
+const membershipsCachedIn = (cache: LeagueMembershipCache) => buildOwners(getAppPrisma(), { leagueMembershipCache: cache }).leagues.leagueMemberships;
+
 /** One API task: its own cache, and its own repositories over the shared database. */
 function task() {
   const cache = new LeagueMembershipCache(30_000, () => new Date());
   return {
     cache,
     // Its writes take the league's membership lock, which holds only inside a unit of work (#3503).
-    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())), ['create', 'changeRole', 'rejoinAsMember', 'inactivate']),
+    memberships: eachCallAsWriteRoute(membershipsCachedIn(cache), ['create', 'changeRole', 'rejoinAsMember', 'inactivate']),
     /** The same repository for a test that opens the unit of work itself, to act while it is open. */
-    inOpenUnit: new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
+    inOpenUnit: membershipsCachedIn(cache),
   };
 }
 
@@ -162,7 +159,7 @@ describe('league membership cache: an active membership is kept', () => {
     const { league, commissioner, commissionerMembershipId } = await seedLeague();
     let nowMs = Date.now();
     const aCache = new LeagueMembershipCache(30_000, () => new Date(nowMs));
-    const a = new PrismaLeagueMembershipRepository(getAppPrisma(), aCache, rowLocksOver(getAppPrisma()));
+    const a = membershipsCachedIn(aCache);
     const b = task();
 
     await request(() => a.findByLeagueAndUser(league.id, commissioner.id));
@@ -231,11 +228,11 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     const a = task();
     const b = task();
     const invitations = calledVia(new InvitationService({ now: () => new Date(),
-      invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
+      invitations: integrationAdapters().leagueInvitations,
       memberships: a.memberships,
-      leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      leagues: integrationAdapters().leagues,
+      squads: integrationAdapters().squads, squadMemberships: integrationAdapters().squadMemberships,
+      users: integrationAdapters().users,
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       domainEvents: testDomainEvents(),
       email: emailServiceInto(),
@@ -269,15 +266,16 @@ describe('league membership cache: deleting a league', () => {
   it('forgets every member of the deleted league kept by this task\'s cache', async () => {
     const { league, commissioner } = await seedLeague();
     await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
-    const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagueAndUser(league.id, commissioner.id));
-    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
+    const before = await request(() => integrationAdapters().leagueMemberships.findByLeagueAndUser(league.id, commissioner.id));
+    const memberships = integrationAdapters().leagueMemberships;
     const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
-      leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      leagues: integrationAdapters().leagues,
       memberships,
-      squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      squads: integrationAdapters().squads, squadMemberships: integrationAdapters().squadMemberships,
+      users: integrationAdapters().users,
       pointsProfiles: integrationOwners().profiles.pointsProfiles,
       championshipProfiles: integrationOwners().profiles.championshipProfiles,
+      leagueDelete: buildLeagueDelete(integrationAdapters()),
     });
 
     await request(() => asWriteRoute(() => service.deleteInactiveLeague(league.id, league.leagueCode)));

@@ -26,10 +26,10 @@ export interface SquadsModuleOptions extends LeagueScopedModuleOptions {
   squadService: SquadService;
   squadOwnerInvitationService: SquadOwnerInvitationService;
   /** The league, squad and invitation a route's path names, for its access scope and the inactive-league refusal. */
-  leagues: LeagueRepository;
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  squadOwnerInvitations: SquadOwnerInvitationRepository;
+  leagues: Pick<LeagueRepository, 'findById'>;
+  squads: Pick<SquadRepository, 'findById'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser' | 'findByLeagueAndUser'>;
+  squadOwnerInvitations: Pick<SquadOwnerInvitationRepository, 'findById'>;
 }
 
 export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions): void {

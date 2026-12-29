@@ -1,5 +1,5 @@
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
-import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
+import { LeagueService, type LeagueServiceDeps } from '../../../packages/core-api/src/modules/leagues/service';
 import type {
   LeagueMembershipRepository,
   LeagueRepository,
@@ -16,6 +16,7 @@ import {
   fakeUserRepo,
   withTeamRepos,
 } from '../../support/repo-fakes';
+import { unexercised } from '../../support/unexercised';
 import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE } from '../../support/points-profiles';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
@@ -102,9 +103,13 @@ function createProvisioningUsers() {
   });
 }
 
-/** The service's deps with the team repositories. */
-function leagueDeps<D extends object>(deps: D & { squads?: SquadRepository; squadMemberships?: SquadMembershipRepository }) {
-  return { ...withProfiles(deps), now: () => new Date(), membershipCache: leagueMembershipCache };
+
+/** A league's delete, for a test that deletes none. */
+const NO_LEAGUE_DELETE: LeagueServiceDeps['leagueDelete'] = { deleteInactive: unexercised('LeagueDelete.deleteInactive') };
+
+/** The service's deps with the team repositories and, unless the test gives one, no league to delete. */
+function leagueDeps<D extends object>(deps: D & { leagueDelete?: LeagueServiceDeps['leagueDelete']; squads?: SquadRepository; squadMemberships?: SquadMembershipRepository }) {
+  return { ...withProfiles(deps), leagueDelete: deps.leagueDelete ?? NO_LEAGUE_DELETE, now: () => new Date(), membershipCache: leagueMembershipCache };
 }
 
 describe('LeagueService', () => {
@@ -465,15 +470,15 @@ describe('LeagueService', () => {
       findById: jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', leagueCode: 'GONE123', status: LeagueStatus.INACTIVE })),
     });
 
-    it('deletes a confirmed inactive league through its one cascade write, inside the membership cache\'s write, and forgets the league\'s members', async () => {
-      const leagues = inactive();
+    it('deletes a confirmed inactive league inside the membership cache\'s write, and forgets the league\'s members', async () => {
+      const deleteInactive = jest.fn(async () => true);
       const writing = jest.spyOn(leagueMembershipCache, 'writing');
       const forgetLeague = jest.spyOn(leagueMembershipCache, 'forgetLeague');
-      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
+      const service = new LeagueService(leagueDeps({ leagues: inactive(), leagueDelete: { deleteInactive }, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await service.deleteInactiveLeague('league-1', 'GONE123');
 
-      expect(leagues.deleteLeagueCascade).toHaveBeenCalledWith('league-1');
+      expect(deleteInactive).toHaveBeenCalledWith('league-1');
       expect(writing).toHaveBeenCalledTimes(1);
       expect(forgetLeague).toHaveBeenCalledWith('league-1');
       writing.mockRestore();
@@ -481,10 +486,8 @@ describe('LeagueService', () => {
     });
 
     it('refuses with LEAGUE_DELETE_REQUIRES_INACTIVE, keeping the league\'s members known, when the league was activated before its row was locked', async () => {
-      const leagues = inactive();
-      leagues.deleteLeagueCascade = jest.fn().mockResolvedValue(false);
       const forgetLeague = jest.spyOn(leagueMembershipCache, 'forgetLeague');
-      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
+      const service = new LeagueService(leagueDeps({ leagues: inactive(), leagueDelete: { deleteInactive: async () => false }, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await expect(service.deleteInactiveLeague('league-1', 'GONE123')).rejects.toMatchObject({ code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
 
@@ -494,11 +497,10 @@ describe('LeagueService', () => {
 
     it('answers LEAGUE_NOT_FOUND when another delete removed the league before its row was locked', async () => {
       const leagues = inactive();
-      leagues.deleteLeagueCascade = jest.fn().mockResolvedValue(false);
       leagues.findById = jest.fn()
         .mockResolvedValueOnce(buildLeague({ id: 'league-1', leagueCode: 'GONE123', status: LeagueStatus.INACTIVE }))
         .mockResolvedValue(null);
-      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
+      const service = new LeagueService(leagueDeps({ leagues, leagueDelete: { deleteInactive: async () => false }, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await expect(service.deleteInactiveLeague('league-1', 'GONE123')).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
     });

@@ -73,8 +73,8 @@ describe('RefreshTokenRepository', () => {
   const refreshTokens = () => integrationAdapters().refreshTokens;
 
   describe('findByTokenHash', () => {
-    it('answers the token stored under the hash with its account\'s id, email, role and status, and null for a hash nobody holds', async () => {
-      const { user } = await createTestUser({ isRootAdmin: true });
+    it('answers the token stored under the hash with its account\'s id and nothing else of the account, and null for a hash nobody holds', async () => {
+      const { user } = await createTestUser();
       const rotatedAt = minutesFromNow(-5);
       const stored = await seedRefreshToken(user.id, { revokedAt: rotatedAt, rotatedAt });
       await seedRefreshToken(user.id);
@@ -86,7 +86,6 @@ describe('RefreshTokenRepository', () => {
         expiresAt: stored.expiresAt,
         revokedAt: rotatedAt,
         rotatedAt,
-        user: { id: user.id, email: user.email, isRootAdmin: true, status: 'ACTIVE' },
       });
       await expect(refreshTokens().findByTokenHash(freshHash())).resolves.toBeNull();
     });

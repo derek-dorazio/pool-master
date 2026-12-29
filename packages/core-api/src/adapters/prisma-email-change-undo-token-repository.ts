@@ -1,9 +1,9 @@
 import type { EmailChangeUndoTokenIssue, EmailChangeUndoTokenRepository, LiveEmailChangeUndoLink } from '@poolmaster/shared/db';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 /** Prisma adapter for `EmailChangeUndoTokenRepository`. */
 export class PrismaEmailChangeUndoTokenRepository implements EmailChangeUndoTokenRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'auth'>) {}
 
   async issue(token: EmailChangeUndoTokenIssue): Promise<void> {
     const { pruneBefore, ...row } = token;

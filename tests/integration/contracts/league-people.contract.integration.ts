@@ -32,22 +32,12 @@ import { LeagueStatus,
   type Squad,
   type User,
 } from '@poolmaster/shared/domain';
-import {
-  PrismaLeagueInvitationRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaSquadMembershipRepository,
-  PrismaSquadOwnerInvitationRepository,
-  PrismaSquadRepository,
-  PrismaUserRepository,
-} from '../../../packages/core-api/src/adapters';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
-import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { expectDefined } from '../../support/expect-defined';
-import { rowLocksOver } from '../../support/lock-code';
 
 export interface LeaguePeople {
   users: UserRepository;
@@ -166,15 +156,15 @@ const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
 export function postgresLeaguePeople(): LeaguePeople {
   const prisma = getAppPrisma();
   return {
-    users: asWriteRouteCalls(new PrismaUserRepository(prisma, rowLocksOver(prisma))),
-    leagues: asWriteRouteCalls(new PrismaLeagueRepository(prisma, rowLocksOver(prisma))),
+    users: asWriteRouteCalls(integrationAdapters(prisma).users),
+    leagues: asWriteRouteCalls(integrationAdapters(prisma).leagues),
     // Their writes take the league's membership lock, which holds only inside a unit of work (#3503).
-    memberships: asWriteRouteCalls(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma))),
+    memberships: asWriteRouteCalls(integrationAdapters(prisma).leagueMemberships),
     // Their writes take the team's row lock, which holds only inside a unit of work (#3024).
-    squads: asWriteRouteCalls(new PrismaSquadRepository(prisma, rowLocksOver(prisma))),
-    squadMemberships: asWriteRouteCalls(new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma))),
-    leagueInvitations: asWriteRouteCalls(new PrismaLeagueInvitationRepository(prisma)),
-    ownerInvitations: asWriteRouteCalls(new PrismaSquadOwnerInvitationRepository(prisma)),
+    squads: asWriteRouteCalls(integrationAdapters(prisma).squads),
+    squadMemberships: asWriteRouteCalls(integrationAdapters(prisma).squadMemberships),
+    leagueInvitations: asWriteRouteCalls(integrationAdapters(prisma).leagueInvitations),
+    ownerInvitations: asWriteRouteCalls(integrationAdapters(prisma).squadOwnerInvitations),
     setPlan: async (leagueId, plan, planRenewsAt) => {
       await getPrisma().league.update({ where: { id: leagueId }, data: { plan, planRenewsAt } });
     },
@@ -536,6 +526,25 @@ describeRepositoryContract<LeaguePeople>(
     }
     const WINDOW = { from: day(100), to: day(102) };
 
+    describe('LeagueMembershipRepository.findByLeagueAndUsers', () => {
+      it('answers the memberships the people named hold in that league, of any status, none for a person with none there and nobody else\'s', async () => {
+        const w = world();
+        const [home, away] = [await league(w), await league(w)];
+        const [boss, left, elsewhere, unasked] = [await user(w), await user(w), await user(w), await user(w)];
+        await join(w, home, boss, { role: LeagueRole.COMMISSIONER });
+        await join(w, away, boss);
+        await join(w, home, left, { status: LeagueMembershipStatus.INACTIVE });
+        await join(w, away, elsewhere);
+        await join(w, home, unasked);
+        const found = await w.memberships.findByLeagueAndUsers(home.id, [boss.id, left.id, elsewhere.id]);
+        expect(new Set(found.map((row) => [row.leagueId, row.userId, row.role, row.status].join(' ')))).toEqual(new Set([
+          [home.id, boss.id, LeagueRole.COMMISSIONER, LeagueMembershipStatus.ACTIVE].join(' '),
+          [home.id, left.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE].join(' '),
+        ]));
+        expect(await w.memberships.findByLeagueAndUsers(home.id, [])).toEqual([]);
+      });
+    });
+
     describe('LeagueMembershipRepository.findMembersJoinedBetween', () => {
       it('answers every league\'s active members joined from the start up to but not at the end, earliest first, leaving out one who left and a commissioner', async () => {
         const w = world();
@@ -653,29 +662,25 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('SquadRepository.findDetailsById', () => {
-      it('answers the squad with every member, earliest joiner first, each with their role in the squad\'s league and that seat\'s status', async () => {
+    describe('SquadRepository.findWithSeatsById', () => {
+      it('answers the squad with every seat on it, earliest joiner first, active or not, and null for an unknown squad', async () => {
         const w = world();
         const home = await league(w);
         const boss = await user(w);
         const left = await user(w);
-        await join(w, home, boss, { role: LeagueRole.COMMISSIONER });
-        await join(w, home, left, { status: LeagueMembershipStatus.INACTIVE });
         const mine = await squad(w, home, boss);
         await seat(w, mine, left, { joinedAt: day(2), status: SquadMembershipStatus.INACTIVE });
         await seat(w, mine, boss, { joinedAt: day(1) });
-        const details = await w.squads.findDetailsById(mine.id);
-        expect(details?.members.map((member) => [member.user.id, member.leagueRole, member.leagueMembershipStatus, member.membership.status]))
-          .toEqual([
-            [boss.id, LeagueRole.COMMISSIONER, LeagueMembershipStatus.ACTIVE, SquadMembershipStatus.ACTIVE],
-            [left.id, LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE, SquadMembershipStatus.INACTIVE],
-          ]);
-        expect(await w.squads.findDetailsById(randomUUID())).toBeNull();
+        await seat(w, await squad(w, home, boss), await user(w));
+        const found = expectDefined(await w.squads.findWithSeatsById(mine.id));
+        expect([found.id, found.name]).toEqual([mine.id, mine.name]);
+        expect(found.seats.map((row) => [row.userId, row.status])).toEqual([[boss.id, SquadMembershipStatus.ACTIVE], [left.id, SquadMembershipStatus.INACTIVE]]);
+        expect(await w.squads.findWithSeatsById(randomUUID())).toBeNull();
       });
     });
 
-    describe('SquadRepository.findDetailsByLeague', () => {
-      it('answers every squad of the league, active or not, oldest first, each with its members', async () => {
+    describe('SquadRepository.findAllWithSeatsOfLeague', () => {
+      it('answers every squad of the league, active or not, oldest first, each with its seats', async () => {
         const w = world();
         const home = await league(w);
         const owner = await user(w);
@@ -685,8 +690,8 @@ describeRepositoryContract<LeaguePeople>(
         const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
         await seat(w, first, owner);
         await squad(w, await league(w), owner);
-        const details = await w.squads.findDetailsByLeague(home.id);
-        expect(details.map((row) => [row.id, row.members.length])).toEqual([[first.id, 1], [retired.id, 0]]);
+        const found = await w.squads.findAllWithSeatsOfLeague(home.id);
+        expect(found.map((row) => [row.id, row.seats.map((held) => held.userId)])).toEqual([[first.id, [owner.id]], [retired.id, []]]);
       });
     });
 

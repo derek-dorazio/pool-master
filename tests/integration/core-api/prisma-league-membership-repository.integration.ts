@@ -3,11 +3,9 @@
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { PrismaLeagueMembershipRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { addMember, createLeague } from '../league-fixture';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -20,7 +18,7 @@ beforeEach(async () => {
 
 /** The repository, each membership writer run in a write route's unit of work, where its lock holds. */
 const memberships = () => eachCallAsWriteRoute(
-  new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+  integrationAdapters().leagueMemberships,
   ['create', 'changeRole', 'rejoinAsMember', 'inactivate'],
 );
 
@@ -70,7 +68,7 @@ describe('PrismaLeagueMembershipRepository named changes', () => {
   it('refuses to write a membership outside a unit of work, where the league\'s lock would be released at once', async () => {
     const { row } = await seedMember(LeagueMembershipStatus.ACTIVE);
 
-    await expect(new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).inactivate(row))
+    await expect(integrationAdapters().leagueMemberships.inactivate(row))
       .rejects.toThrow('outside a unit of work');
   });
 

@@ -58,7 +58,7 @@ export async function namingSquad<T>(name: string | undefined, write: () => Prom
  * are written.
  */
 export async function editSquadDetails(
-  squadRepo: SquadRepository,
+  squadRepo: Pick<SquadRepository, 'editDetails'>,
   squadId: string,
   edit: { name?: string; iconKey?: TeamIconKey },
 ): Promise<void> {

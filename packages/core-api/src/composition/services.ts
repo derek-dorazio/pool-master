@@ -11,6 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../core/clock';
 import type { Adapters } from './adapters';
 import type { Owners } from './owners';
+import { LeagueDelete } from '../modules/leagues/league-delete';
 import { AuthService } from '../modules/auth/auth-service';
 import { PasswordChangedNotifier } from '../modules/auth/password-changed-notifier';
 import { UserService } from '../modules/users/user-service';
@@ -90,7 +91,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: ModulePorts, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -108,8 +109,13 @@ export function buildPredictionService(adapters: ModulePorts, owners: Owners, de
     participants: adapters.participants,
     predictions: adapters.contestEntryRoundMatchPredictions,
     seats: adapters.eventBracketSeats,
-    polls: owners.events.weekPolls,
+    polls: adapters.weekPolls,
   });
+}
+
+/** Deletes a league with everything it holds, each part by its own owner (#3997). */
+export function buildLeagueDelete(ports: ModulePorts): LeagueDelete {
+  return new LeagueDelete({ leagues: ports.leagues, squads: ports.squads, contests: ports.contestDeletes, closedYears: ports.leagueChampionshipYears, cups: ports.cups });
 }
 
 export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
@@ -146,7 +152,7 @@ export function buildSelectionService(adapters: ModulePorts, deps: Omit<Selectio
 }
 
 /** Saving one pick (#3973): its dependencies are the reads a pick change makes, and no more. */
-export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<EntryPickChangeServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'picks'>): EntryPickChangeService {
+export function buildEntryPickChangeService(adapters: ModulePorts, deps: Omit<EntryPickChangeServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'picks'>): EntryPickChangeService {
   return new EntryPickChangeService({
     ...deps,
     contests: adapters.contests,
@@ -300,7 +306,7 @@ export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omi
   });
 }
 
-function buildPasswordResetService(adapters: Adapters, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens'>): PasswordResetService {
+function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens'>): PasswordResetService {
   return new PasswordResetService({
     ...deps,
     users: adapters.users,
@@ -310,7 +316,7 @@ function buildPasswordResetService(adapters: Adapters, deps: Omit<PasswordResetS
   });
 }
 
-function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
+function buildEmailChangeUndoService(adapters: ModulePorts, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
   return new EmailChangeUndoService({
     ...deps,
     users: adapters.users,
@@ -322,7 +328,7 @@ function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeU
 }
 
 /** The account services: sign-in and sessions, password reset, the email change undo, and the user service over the three. */
-export function buildAccountServices(adapters: Adapters, deps: {
+export function buildAccountServices(adapters: ModulePorts, deps: {
   now: Clock;
   /** The clock an email change's undo link is judged by. */
   undoNow: Clock;
@@ -343,6 +349,7 @@ export function buildAccountServices(adapters: Adapters, deps: {
     emailChangeUndoService,
     passwordResetService,
     now,
+    { leagueMemberships: adapters.leagueMemberships, squadMemberships: adapters.squadMemberships, squads: adapters.squads },
     logger,
   );
   return { authService, passwordResetService, emailChangeUndoService, userService };
@@ -512,6 +519,11 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     ...owners.cups,
     ...owners.contests,
     ...owners.sportCatalog,
+    ...owners.users,
+    ...owners.auth,
+    ...owners.leagues,
+    ...owners.squads,
+    ...owners.billing,
     ...owners.profiles,
     ...owners.email,
     ...owners.platform,
