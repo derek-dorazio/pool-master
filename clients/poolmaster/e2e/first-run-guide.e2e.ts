@@ -103,7 +103,7 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await submitAndRead(page, 'edit-event-emails-save', 'PUT', `/api/v1/leagues/${leagueId}/event-email-settings`);
 
     await page.goto(`/league/${run.leagueCode}`);
-    await expect(page.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toContainText('1 favorite');
+    await expect(page.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toContainText('Favorites chosen');
   });
 
   await test.step('flipping a switch in Championship and cups ticks the championships step', async () => {
