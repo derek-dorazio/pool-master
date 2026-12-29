@@ -245,6 +245,28 @@ describe('the pages of a league\'s open years (#3983)', () => {
     await expect(finishReads('trophies')).resolves.toEqual([winners]);
   });
 
+  it('read, for a team\'s recurring contests, its own finishes and the 1st places that say how many were ranked, and in a closed year its own alone', async () => {
+    const world = await playedYear();
+    const { league, commissioner, squadIds, masters, open } = world;
+    const page = `/api/v1/leagues/${league.id}/history/squads/${squadIds.cy}/recurring-contests`;
+    const read = async (table: string) => {
+      const { result, statements } = await recordStatements(() => get(page, commissioner));
+      const contests = okBody(result, SquadRecurringContestsResponseSchema).sportLeagues.flatMap((sportLeague) => sportLeague.recurringContests);
+      return {
+        finishes: contests.map((contest) => contest.seasons.map((season) => season.finishes.map((finish) => [finish.place, finish.rankedEntryCount]))),
+        reads: statementsOn(statements, StatementVerb.SELECT, table).map(({ sql, params }) => [sql.includes(`"${table}"."squad_id" = `), params.includes(squadIds.cy)]),
+      };
+    };
+    // Third of three in the Masters pool, and not in the Open pool.
+    const finishes = [[[[3, 3]]], [[]]];
+
+    await expect(read('contest_squad_finishes')).resolves.toEqual({ finishes, reads: [[true, true]] });
+    await endTheYear(world);
+    await expect(read('league_championship_year_contest_finishes')).resolves.toEqual({ finishes, reads: [[true, true]] });
+    const { statements } = await recordStatements(() => get(page, commissioner));
+    expect(statements.filter(({ params }) => params.includes(masters.id) || params.includes(open.id))).toEqual([]);
+  });
+
   it('read no contest or finish of a year that has closed', async () => {
     const world = await playedYear();
     await endTheYear(world);

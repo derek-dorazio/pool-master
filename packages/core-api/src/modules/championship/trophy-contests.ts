@@ -15,6 +15,7 @@ import type {
   HistoryContestTrophy,
   LeagueChampionshipYearKey,
   SeasonIdentity,
+  SquadTrophyRun,
   TrophyRun,
   TrophySlotDefinition,
   YearCloseContest,
@@ -42,8 +43,9 @@ export class TrophyContests {
 
   /**
    * The league's final contests of its open years with every squad's finish, squares aside, in the
-   * order they settled: the record book and a squad's recurring contests.
-   * Don't use for: who won each trophy (`readTrophyRuns`), which reads the winners alone.
+   * order they settled: the record book.
+   * Don't use for: who won each trophy (`readTrophyRuns`), or one squad's place in each run
+   * (`readSquadTrophyRuns`).
    */
   async readHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     const contests = await this.deps.contests.findSetupsOfOpenYears(leagueId, closedYears);
@@ -70,19 +72,35 @@ export class TrophyContests {
   /**
    * The league's final contests of its open years that are a run of a perpetual trophy, each with
    * who won it, in the order they settled: the trophies page and a team's plates.
-   * Don't use for: the record book or recurring contests, which read every finish (`readHistoryContests`).
+   * Don't use for: the record book, which reads every finish (`readHistoryContests`), or one
+   * squad's place in each run (`readSquadTrophyRuns`).
    */
   async readTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
-    const contests = await this.deps.contests.findSetupsOfOpenYears(leagueId, closedYears);
-    const partsOf = await this.readParts(contests);
-    // Whether a contest earns a trophy is `trophyKeyOf`'s to say, so the winners are read only of those that do.
-    const runs = contests.flatMap((contest) => {
-      const parts = partsOf(contest);
-      const trophy = trophyOf(contest, parts);
-      return trophy === null ? [] : [{ ...runOf(contest, parts), trophy }];
-    });
+    const runs = await this.readOpenRuns(leagueId, closedYears);
     const winnersOf = byContest(await this.deps.finishes.findWinnersAndSquadFinishes(runs.map((run) => run.id), null));
     return runs.map((run) => ({ ...run, winnerSquadIds: (winnersOf.get(run.id) ?? []).map((finish) => finish.squadId) }));
+  }
+
+  /**
+   * The league's final contests of its open years that are a run of a perpetual trophy, each with
+   * the squad's finish in it and how many entries it ranked, in the order they settled: a squad's
+   * recurring contests.
+   * Don't use for: who won each trophy (`readTrophyRuns`), or every squad's finish (`readHistoryContests`).
+   */
+  async readSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
+    const runs = await this.readOpenRuns(leagueId, closedYears);
+    // Every finish of a contest carries how many entries it ranked, so a 1st place's says it where the squad has none.
+    const finishesOf = byContest(await this.deps.finishes.findWinnersAndSquadFinishes(runs.map((run) => run.id), squadId));
+    return runs.map((run) => {
+      const finishes = finishesOf.get(run.id) ?? [];
+      const own = finishes.find((finish) => finish.squadId === squadId);
+      return {
+        ...run,
+        contestId: run.id,
+        rankedEntryCount: finishes.at(0)?.rankedEntryCount ?? 0,
+        squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount },
+      };
+    });
   }
 
   /**
@@ -110,6 +128,18 @@ export class TrophyContests {
         previousSeasonId: previousSeasons.get(sportLeagueSeasonId) ?? null,
         finishes: (finishesOf.get(contest.id) ?? []).map(({ squadId, place, tiedCount, rankedEntryCount }) => ({ squadId, place, tiedCount, rankedEntryCount })),
       };
+    });
+  }
+
+  /** The open years' contests that earn a trophy, before anybody's finish in them. */
+  private async readOpenRuns(leagueId: string, closedYears: readonly number[]): Promise<Array<Omit<TrophyRun, 'winnerSquadIds'>>> {
+    const contests = await this.deps.contests.findSetupsOfOpenYears(leagueId, closedYears);
+    const partsOf = await this.readParts(contests);
+    // Whether a contest earns a trophy is `trophyKeyOf`'s to say, so a caller reads finishes only of those that do.
+    return contests.flatMap((contest) => {
+      const parts = partsOf(contest);
+      const trophy = trophyOf(contest, parts);
+      return trophy === null ? [] : [{ ...runOf(contest, parts), trophy }];
     });
   }
 

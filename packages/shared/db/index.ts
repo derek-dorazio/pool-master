@@ -410,7 +410,7 @@ export type { ChampionshipEventReader, ChampionshipSeasonReader, CupSeason, CupS
 export type { ChampionshipYearUnfinishedContest, ContestYearCounts, ContestYearReader, ContestYearSeason, ContestYearStatus, CupContestReader, CupContestRow, FinalContest, FinalContestReader, FinalContestSetup, FinalContestSetupWithEntries, FinalContestWithEntryCount } from './final-contest-ports';
 export type { ChampionshipProfileRepository, ChampionshipYearPlace, ChampionshipYearPlaces, FrozenChampionshipYearPlaces, ChampionshipYearRepository, ChampionshipYearRow, ClosedYearContestFinishRecord, ClosedYearContestRecord, ContestFinishRepository, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRecord, PointsProfileRepository, YearCloseContest } from './championship-ports';
 export type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, CrownedCup, CrownedCupChampions, CrownedCupReader, CrownedCupRecord, CrownedCupSquadPoints, CrownedCupSquadRow, CrownedCupStandings } from './closed-history-ports';
-export type { FinishedContest, HistoryContest, HistoryContestTrophy, TrophyRun } from './history-contest';
+export type { FinishedContest, HistoryContest, HistoryContestTrophy, SquadTrophyRun, TrophyRun } from './history-contest';
 export type { EventPageOfferRow, EventPageRepository, EventPageRow } from './event-page-ports';
 export type {
   ContestExpansionRepository,

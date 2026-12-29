@@ -7,7 +7,7 @@
  * Its reads pass the same contract cases as the Prisma adapters (contracts/championship.contract.integration):
  * a contest row a test adds is COMPLETED unless it says otherwise, and only completed ones are read.
  */
-import type { ChampionshipSeasonReader, ContestFinishRepository, ContestYearReader, FinalContest, FinalContestReader, HistoryContest, TrophyRun } from '@poolmaster/shared/db';
+import type { ChampionshipSeasonReader, ContestFinishRepository, ContestYearReader, FinalContest, FinalContestReader, HistoryContest, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import type { CupContests } from '../../packages/core-api/src/modules/cups/cup-contests';
 import type { TrophyContests } from '../../packages/core-api/src/modules/championship/trophy-contests';
@@ -133,9 +133,10 @@ export class InMemoryChampionship implements ContestFinishRepository {
   }
 
   /** The league's completed contests with their trophies and finishes, as `TrophyContests` joins them. */
-  readonly trophies: Pick<TrophyContests, 'readHistoryContests' | 'readTrophyRuns'> = {
+  readonly trophies: Pick<TrophyContests, 'readHistoryContests' | 'readSquadTrophyRuns' | 'readTrophyRuns'> = {
     readHistoryContests: async (leagueId, closedYears) => this.historyOf(leagueId, closedYears),
     readTrophyRuns: async (leagueId, closedYears) => this.historyOf(leagueId, closedYears).flatMap(trophyRunOf),
+    readSquadTrophyRuns: async (leagueId, squadId, closedYears) => this.historyOf(leagueId, closedYears).flatMap((contest) => squadTrophyRunOf(contest, squadId)),
   };
 
   private historyOf(leagueId: string, closedYears: readonly number[]): HistoryContest[] {
@@ -149,6 +150,12 @@ export class InMemoryChampionship implements ContestFinishRepository {
 /** A history contest as a run of its trophy, with who won it; none when it earns no trophy. */
 export function trophyRunOf({ contestId: _contestId, previousSeasonId: _previousSeasonId, rankedEntryCount: _rankedEntryCount, finishes, trophy, ...run }: HistoryContest): TrophyRun[] {
   return trophy === null ? [] : [{ ...run, trophy, winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId).sort(compareIds) }];
+}
+
+/** A history contest as a run of its trophy, with the squad's finish in it; none when it earns no trophy. */
+export function squadTrophyRunOf({ previousSeasonId: _previousSeasonId, finishes, trophy, ...run }: HistoryContest, squadId: string): SquadTrophyRun[] {
+  const own = finishes.find((finish) => finish.squadId === squadId);
+  return trophy === null ? [] : [{ ...run, trophy, squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount } }];
 }
 
 /** The Season of a final contest a test added: its sports league's, of its championship year. */

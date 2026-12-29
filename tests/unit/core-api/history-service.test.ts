@@ -142,7 +142,7 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
   };
   /** One contest the trophies and records are worked out from: [squadId, place] a squad. */
   const past = (id: string, year: number, places: Array<[string, number]>, overrides: Partial<HistoryContest> = {}) => {
-    finishes.historyContests.push({ leagueId: LEAGUE, contest: buildHistoryContest(id, year, places, { rankedEntryCount: 6, ...overrides }) });
+    finishes.historyContests.push({ leagueId: LEAGUE, contest: buildHistoryContest(id, year, places, { rankedEntryCount: places.length === 0 ? 0 : 6, ...overrides }) });
   };
   /** Closes the year on the finishes it holds, each contest as `contests` describes it. */
   const close = (championshipYear: number, contests: Readonly<Record<string, Partial<YearCloseContest>>> = {}) =>
