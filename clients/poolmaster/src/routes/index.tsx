@@ -15,6 +15,7 @@ import {
   LegacyJoinInviteRedirect,
   LegacyLeagueContestsRedirect,
   LegacyLeagueEntriesRedirect,
+  TeamPageYearLinkRedirect,
   LegacyManageContestsRedirect,
   LegacyManageSyncRedirect,
   LegacyManageUserRedirect,
@@ -210,7 +211,8 @@ export const router = createBrowserRouter([
           },
           {
             path: 'league/:leagueCode/team',
-            lazy: () => import('@/features/teams/my-team-page').then((module) => ({ Component: module.MyTeamPage })),
+            element: <TeamPageYearLinkRedirect />,
+            children: [{ index: true, lazy: () => import('@/features/teams/my-team-page').then((module) => ({ Component: module.MyTeamPage })) }],
           },
           {
             path: 'league/:leagueCode/team/edit',
@@ -218,7 +220,8 @@ export const router = createBrowserRouter([
           },
           {
             path: 'league/:leagueCode/teams/:teamId',
-            lazy: () => import('@/features/teams/team-page').then((module) => ({ Component: module.TeamPage })),
+            element: <TeamPageYearLinkRedirect />,
+            children: [{ index: true, lazy: () => import('@/features/teams/team-page').then((module) => ({ Component: module.TeamPage })) }],
           },
           {
             // pool-master-dxd.13 — MyEntriesPage was folded into the per-contest
@@ -229,6 +232,10 @@ export const router = createBrowserRouter([
           {
             path: 'league/:leagueCode/history',
             lazy: () => import('@/features/championships/all-years-page').then((module) => ({ Component: module.AllYearsPage })),
+          },
+          {
+            path: 'league/:leagueCode/history/teams/:teamId',
+            lazy: () => import('@/features/championships/team-all-time-page').then((module) => ({ Component: module.TeamAllTimePage })),
           },
           {
             path: 'league/:leagueCode/teams',
@@ -249,6 +256,14 @@ export const router = createBrowserRouter([
               {
                 path: 'trophies',
                 lazy: () => import('@/features/championships/trophy-case-page').then((module) => ({ Component: module.TrophyCasePage })),
+              },
+              {
+                path: 'teams',
+                lazy: () => import('@/features/championships/team-year-redirect').then((module) => ({ Component: module.TeamYearRedirect })),
+              },
+              {
+                path: 'teams/:teamId',
+                lazy: () => import('@/features/championships/team-year-page').then((module) => ({ Component: module.TeamYearPage })),
               },
               {
                 path: 'race',

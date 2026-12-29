@@ -87,6 +87,7 @@ export const CupDtoSchema = z.object({
   expectedCrowningAt: DateTimeSchema.nullable().describe('When it is expected to crown (instant): the end of the last slot it covers; for an end stated as a day only, that is midnight of the next day in the sport league\'s time zone, so show `expectedCrowningDay` and not this. Null once crowned, while a covered slot\'s end is unknown, and while which slots it covers is not known (an all-slots cup\'s Season not yet stated complete).'),
   expectedCrowningDay: z.iso.date().nullable().describe('The day it is expected to crown (2026-02-08), when its last covered slot\'s end is stated as a day only: show this day as it is, in every time zone. Null when a time is stated, or with no expected crowning: show `expectedCrowningAt`.'),
   isRecentlyCrowned: z.boolean().describe('Crowned within the last week: League Home and the Trophy case say who won it.'),
+  isProjectionOffered: z.boolean().describe('Whether getCupProjection can be asked for now: the cup is open and a contest it counts is live. Offer the projection only while true.'),
   expectedCrowningEvent: z.object(EVENT_NAME_FIELDS).nullable().describe('The name of the event that plays its last covered slot ("Tour Championship"), a week event\'s by its parts (#2314); null with no expected crowning, or before that event is made.'),
   standings: z.array(CupStandingRowDtoSchema).describe('Best first; squads sharing a place in name order.'),
   contests: z.array(CupContestRowDtoSchema).describe('Every contest it counts, drafts left out, by first event start.'),
@@ -144,6 +145,7 @@ export type CupLiveContestDto = z.infer<typeof CupLiveContestDtoSchema>;
 
 export const CupProjectionDtoSchema = z.object({
   cupId: z.uuid(),
+  asOf: DateTimeSchema.describe('When it was worked out (instant): show it beside the projection, which does not refresh on its own.'),
   contests: z.array(CupLiveContestDtoSchema).describe('The live contests counted as if they ended now, by first event start; empty when none is live.'),
   standings: z.array(CupProjectedStandingDtoSchema).describe('Best first, one row per squad the standings show.'),
 }).describe('An open cup\'s standings if every live contest it counts ended now, scored from each contest\'s leaderboard as it stands. Nothing is stored: show it greyed, as "if it ended now".');

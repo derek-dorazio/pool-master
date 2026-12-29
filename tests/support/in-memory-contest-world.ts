@@ -85,6 +85,7 @@ import {
   rowOf,
   withCoverageOf,
   withDrawOf,
+  statusSourceOf,
   openWindowOf,
   enteredContestOf,
 } from './repo-fakes';
@@ -101,6 +102,7 @@ import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
 import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
 import { takenKeyError } from './unique-key-taken';
+import { ReadCache } from '../../packages/core-api/src/core/read-cache';
 import { UniqueKey } from '../../packages/core-api/src/core/unique-key-taken';
 
 /** The status an event's slots stand at when it is seeded at a status: what bubbling would have left them at. */
@@ -527,6 +529,7 @@ export class InMemoryContestWorld {
       // The world's contests are made from no template it keeps, so none covers a whole Season.
       findWithCoverageById: async (id) => withCoverageOf(this.contests.get(id) ?? null),
       findWithDrawById: async (id) => withDrawOf(this.contests.get(id) ?? null),
+      findStatusSourceById: async (id) => statusSourceOf(this.contests.get(id) ?? null),
       findWithSportById: async (id) => {
         const contest = this.contests.get(id);
         const withDraw = withDrawOf(contest ?? null);
@@ -1236,6 +1239,8 @@ export class InMemoryContestWorld {
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,
+      // Keeps no status check past its read, so a test sees each write at once.
+      contestStatusCache: new ReadCache(0),
       standings: this.standingRepo(),
       slotStandings: this.slotStandingRepo(),
       memberships: this.membershipRepo(),

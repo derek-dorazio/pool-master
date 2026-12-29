@@ -9,17 +9,19 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { HistoryContest, LeagueRepository, SquadRepository, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { CupStatus, isActiveSquad, medalsOf, type Squad, SummaryTile, TrophyKind, trophyForPlace } from '@poolmaster/shared/domain';
+import { CupStatus, isActiveSquad, medalsOf, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace } from '@poolmaster/shared/domain';
 
-import { squadChampionshipYearOf } from '../championship/championship-views';
+import { type SquadChampionshipYearView, squadChampionshipYearOf } from '../championship/championship-views';
+import type { OpenYears } from '../championship/open-championship-reader';
 import type { ChampionshipService } from '../championship/service';
 import type { SquadCupView as SquadCupRow } from '../cups/cup-views';
 import type { CupService } from '../cups/service';
 import type { ClosedHistoryReader } from './closed-history-reader';
-import { byName, type ContestResultView, namedSquads, type FinishedContestView, type HistorySummaryTileView, type HistorySummaryView, type HistoryYearView, type PerpetualTrophyView, type RecordHolderView, type RecordStandView, type RecordView, type RecurringSportLeagueView, type SquadCupView, type SquadHistoryView, type SquadLatestContestsView, type SquadPlateView, type SquadTrophyView, type SquadYearView } from './history-views';
+import { byName, type ContestResultView, namedSquads, type FinishedContestView, type HeldRecordView, type HistorySummaryTileView, type HistorySummaryView, type HistoryYearView, type PerpetualTrophyView, type RecordHolderView, type RecordStandView, type RecordView, type RecurringSportLeagueView, type SquadAllTimeHistoryView, type SquadCupView, type SquadLatestContestsView, type SquadPlateView, type SquadTrophyView, type SquadYearHistoryView, type SquadYearView } from './history-views';
 import type { OpenHistoryReader } from './open-history-reader';
 import { buildPerpetualTrophies, plateWinnersOf } from './perpetual-trophies';
-import { rankRecords, type RecordStand } from './records';
+import { lockedBy, squadYearInPlan, yearLinesLockedBy } from './plan-visibility';
+import { type RankedRecord, rankRecords, type RecordStand } from './records';
 
 type HistoryLogger = Pick<FastifyBaseLogger, 'debug' | 'warn'>;
 
@@ -99,13 +101,9 @@ export class HistoryService {
    * the league hides them. A squad that has since gone inactive still holds its records.
    */
   async getRecords(leagueId: string): Promise<RecordView[]> {
-    const [squads, league] = await Promise.all([this.deps.squads.findAllOfLeague(leagueId), this.deps.leagues.findById(leagueId)]);
-    const { closedYears, years: championships } = await this.deps.championship.listClosedYears(leagueId, squads);
-    const contests = await this.readHistoryContests(leagueId, closedYears);
-    // The route has checked membership, so the league is there; were it gone, the Hall of Lame stays hidden.
-    const hallOfLame = league?.hallOfLameVisible ?? false;
-    const ranked = rankRecords(contests, championships.map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(contests), { hallOfLame });
-    const squadsById = new Map(squads.map((squad) => [squad.id, squad]));
+    const squads = await this.deps.squads.findAllOfLeague(leagueId);
+    const ranked = await this.rankLeagueRecords(leagueId, squads);
+    const squadsById = byId(squads);
     const standView = (stand: RecordStand): RecordStandView => ({
       value: stand.value,
       holders: stand.holders
@@ -113,10 +111,33 @@ export class HistoryService {
           const squad = squadsById.get(holder.squadId);
           return squad === undefined ? [] : [{ squad, year: holder.year, contest: holder.contest }];
         })
-        .sort((left, right) => left.squad.name.localeCompare(right.squad.name) || (right.year ?? 0) - (left.year ?? 0)),
+        .sort((left, right) => left.squad.name.localeCompare(right.squad.name) || newestHoldingFirst(left, right)),
     });
-    this.deps.logger?.debug({ action: 'history.records', data: { leagueId, recordCount: ranked.length, hallOfLame } }, 'Read the league\'s record book');
+    this.deps.logger?.debug({ action: 'history.records', data: { leagueId, recordCount: ranked.length } }, 'Read the league\'s record book');
     return ranked.map((record) => ({ type: record.type, best: standView(record.best), nextBest: record.nextBest === null ? null : standView(record.nextBest) }));
+  }
+
+  /**
+   * The records one squad holds, outright or shared, in the record book's order: its All time page.
+   * Don't use for: the record book, which names every holder and the next best (`getRecords`).
+   */
+  private async readSquadRecords(leagueId: string, leagueSquads: readonly Squad[], squadId: string): Promise<HeldRecordView[]> {
+    return (await this.rankLeagueRecords(leagueId, leagueSquads)).flatMap(({ type, best }): HeldRecordView[] => {
+      const holdings = best.holders
+        .filter((holder) => holder.squadId === squadId)
+        .map(({ year, contest }) => ({ year, contest }))
+        .sort(newestHoldingFirst);
+      return holdings.length === 0 ? [] : [{ type, value: best.value, holdings }];
+    });
+  }
+
+  /** The league's records ranked, with the Hall of Lame's unless the league hides them. */
+  private async rankLeagueRecords(leagueId: string, leagueSquads: readonly Squad[]): Promise<RankedRecord[]> {
+    const league = await this.deps.leagues.findById(leagueId);
+    const { closedYears, years: championships } = await this.deps.championship.listClosedYears(leagueId, leagueSquads);
+    const contests = await this.readHistoryContests(leagueId, closedYears);
+    // The route has checked membership, so the league is there; were it gone, the Hall of Lame stays hidden.
+    return rankRecords(contests, championships.map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(contests), { hallOfLame: league?.hallOfLameVisible ?? false });
   }
 
   /**
@@ -133,106 +154,132 @@ export class HistoryService {
   }
 
   /**
-   * A squad's history in each recurring contest (#1996), for its team page: the contests the league
-   * runs Season after Season, by sport league, each with a row per Season the league ran it and
-   * the squad's place there, or none when it did not play. A recurring contest is a perpetual
-   * trophy's key (`trophyKeyOf`, Derek 11-24): its template and, for a ONE_SLOT contest, the slots
-   * it covers. Only those somebody placed in are listed.
+   * One squad's year for its Team history page (#4122): its row of the championship and of each cup
+   * of the season, read through the same services the league pages use, so the two can never
+   * disagree, and its contests of the year. Of a closed year, only what its close saved is read. A
+   * section `features` lacks is not read, and names the feature. Without the championship nothing
+   * counted, so the contests are the ones it entered.
    */
-  async getSquadRecurringContests(leagueId: string, squadId: string): Promise<RecurringSportLeagueView[]> {
-    await this.requireLeagueSquad(leagueId, squadId, 'history.squadRecurringContests.squadNotFound');
-    const sportLeagues = new Map<string, RecurringSportLeagueView>();
-    for (const trophy of buildPerpetualTrophies(await this.readSquadTrophyRuns(leagueId, squadId))) {
-      if (!trophy.plates.some((plate) => plate.contests.some((contest) => contest.rankedEntryCount > 0))) continue;
-      const sportLeague = sportLeagues.get(trophy.sportLeagueId) ?? { sportLeagueId: trophy.sportLeagueId, sportLeagueName: trophy.sportLeagueName, recurringContests: [] };
-      sportLeague.recurringContests.push({
-        templateId: trophy.templateId,
-        slotDefinitionIds: trophy.slotDefinitionIds,
-        name: trophy.name,
-        contestType: trophy.contestType,
-        seasons: trophy.plates.map((plate) => ({
-          seasonId: plate.seasonId,
-          seasonName: plate.seasonName,
-          year: plate.year,
-          finishes: plate.contests.flatMap(({ id, contestId, rankedEntryCount, squadFinish }) => (squadFinish === null
-            ? []
-            : [{ id, contestId, place: squadFinish.place, tied: squadFinish.tiedCount > 1, rankedEntryCount }])),
-        })),
-      });
-      sportLeagues.set(trophy.sportLeagueId, sportLeague);
-    }
-    const view = [...sportLeagues.values()];
-    this.deps.logger?.debug({ action: 'history.squadRecurringContests', data: { leagueId, squadId, recurringContestCount: view.reduce((sum, league) => sum + league.recurringContests.length, 0) } }, 'Read a squad\'s recurring contests');
-    return view;
-  }
-
-  /**
-   * One squad's year for its squad page (#872): its row of the championship and of each cup of the
-   * season, read through the same services the league pages use, so the two can never disagree. Of
-   * a closed year, only the squad's own saved rows are read.
-   */
-  async getSquadYear(leagueId: string, squadId: string, year: number): Promise<SquadYearView> {
-    const squad = await this.requireLeagueSquad(leagueId, squadId, 'history.squadYear.squadNotFound');
-    const closed = await this.deps.championship.getClosedSquadYear(leagueId, squad, year);
-    const { championship, cups } = closed === null
-      ? await this.readOpenSquadYear(leagueId, squad, year)
-      : { championship: closed, cups: await this.deps.cups.listSquadCupsOfClosedYear(leagueId, squad, year) };
-    const view: SquadYearView = { squad, ...championship, cups: shownCups(cups) };
-    this.deps.logger?.debug({ action: 'history.squadYear', data: { leagueId, squadId, year, cupCount: view.cups.length } }, 'Read a squad\'s year');
-    return view;
-  }
-
-  /** A squad's year still running: its championship row and its cups', on one read of the year. */
-  private async readOpenSquadYear(leagueId: string, squad: Squad, year: number) {
-    const openYear = await this.deps.championship.loadOpenYear(leagueId, year);
-    const [standings, cups] = await Promise.all([
-      this.deps.championship.getOpenYear(openYear, year),
-      this.deps.cups.listSquadCupsOfYear(openYear, squad, year),
-    ]);
-    return { championship: squadChampionshipYearOf(standings, squad.id), cups };
-  }
-
-  /**
-   * A squad's whole history for its squad page (#872): its medals over every contest it placed in
-   * (#2022, counted or not), its trophy
-   * shelf (championship podiums in years that are over, crowned cups' trophies), and its rows of
-   * every year the league has a championship or a cup season in, newest first.
-   */
-  async getSquadHistory(leagueId: string, squadId: string): Promise<SquadHistoryView> {
+  async getSquadYearHistory(leagueId: string, squadId: string, year: number, features: ReadonlySet<PlanFeature>): Promise<SquadYearHistoryView> {
     const leagueSquads = await this.deps.squads.findAllOfLeague(leagueId);
-    const squad = this.requireSquadOf(leagueSquads.find((row) => row.id === squadId), leagueId, squadId, 'history.squadHistory.squadNotFound');
+    const squad = this.requireSquadOf(leagueSquads.find((row) => row.id === squadId), leagueId, squadId, 'history.squadYear.squadNotFound');
+    const closed = await this.deps.championship.getClosedSquadYear(leagueId, squad, year);
+    const { championship, cups, contests } = closed === null
+      ? await this.readOpenSquadYear(squad, year, leagueSquads, features)
+      : await this.readClosedSquadYear(squad, closed, leagueSquads, features);
+    this.deps.logger?.debug({ action: 'history.squadYear', data: { leagueId, squadId, year, isClosed: closed !== null, cupCount: cups.length, contestCount: contests.length } }, 'Read a squad\'s year');
+    return {
+      squad,
+      year,
+      isOver: closed !== null,
+      championship: { lockedBy: lockedBy(features, PlanFeature.CHAMPIONSHIP), place: championship },
+      cups: { lockedBy: lockedBy(features, PlanFeature.CUP_STANDINGS), places: shownCups(cups) },
+      contests: { areCounted: features.has(PlanFeature.CHAMPIONSHIP), results: contests },
+    };
+  }
+
+  /** A closed year of a squad: its championship row, already read, its saved cups' and its saved contests. */
+  private async readClosedSquadYear(squad: Squad, closed: SquadChampionshipYearView, leagueSquads: readonly Squad[], features: ReadonlySet<PlanFeature>) {
+    const [{ leagueId, id: squadId }, squadById] = [squad, byId(leagueSquads)];
+    const hasChampionship = features.has(PlanFeature.CHAMPIONSHIP);
+    const [cups, contests] = await Promise.all([
+      features.has(PlanFeature.CUP_STANDINGS) ? this.deps.cups.listSquadCupsOfClosedYear(leagueId, squad, closed.year) : [],
+      hasChampionship
+        ? this.readSquadCountedContests(leagueId, squadId, closed.year, null, squadById)
+        : this.readSquadEnteredContests(leagueId, squadId, closed.year, squadById),
+    ]);
+    return { championship: hasChampionship ? closed.championship : null, cups, contests };
+  }
+
+  /** A squad's year still running: its championship row, its cups' and its contests, on one read of the year's finishes and scoring. */
+  private async readOpenSquadYear(squad: Squad, year: number, leagueSquads: readonly Squad[], features: ReadonlySet<PlanFeature>) {
+    const openYear = await this.deps.championship.loadOpenYear(squad.leagueId, year, leagueSquads);
+    const hasChampionship = features.has(PlanFeature.CHAMPIONSHIP);
+    const [standings, cups, contests] = await Promise.all([
+      hasChampionship ? this.deps.championship.getOpenYear(openYear, year) : null,
+      features.has(PlanFeature.CUP_STANDINGS) ? this.deps.cups.listSquadCupsOfYear(openYear, squad, year) : [],
+      hasChampionship
+        ? this.deps.open.readCountedOfLoadedYear(openYear, squad.id, year)
+        : this.deps.open.readEnteredOfLoadedYear(openYear, squad.id, year),
+    ]);
+    return {
+      championship: standings === null ? null : squadChampionshipYearOf(standings, squad.id).championship,
+      cups,
+      contests: contests.sort(newestFinalFirst),
+    };
+  }
+
+  /**
+   * A squad's history over every year of the league, for its All time page (#4122): its trophy case
+   * (medals over every contest it placed in, counted or not, #2022; championship podiums in years
+   * that are over, crowned cups' trophies; perpetual plates), its recurring contests, the records
+   * it holds, and the years it placed in. A section `features` lacks is not read, and names the
+   * feature.
+   */
+  async getSquadAllTimeHistory(leagueId: string, squadId: string, features: ReadonlySet<PlanFeature>): Promise<SquadAllTimeHistoryView> {
+    const leagueSquads = await this.deps.squads.findAllOfLeague(leagueId);
+    const squad = this.requireSquadOf(leagueSquads.find((row) => row.id === squadId), leagueId, squadId, 'history.squadAllTime.squadNotFound');
+    const locks = {
+      shelf: lockedBy(features, PlanFeature.TROPHY_SHELF),
+      records: lockedBy(features, PlanFeature.RECORD_BOOK),
+      years: yearLinesLockedBy(features),
+    };
+    const [byYear, held] = await Promise.all([
+      locks.shelf === null || locks.years === null ? this.readSquadYears(leagueId, squad, leagueSquads, locks.shelf === null) : null,
+      locks.records === null ? this.readSquadRecords(leagueId, leagueSquads, squadId) : [],
+    ]);
+    const { shelf, years } = byYear ?? { shelf: null, years: [] };
+    this.deps.logger?.debug({ action: 'history.squadAllTime', data: { leagueId, squadId, yearCount: years.length, recordCount: held.length } }, 'Read a squad\'s history over every year');
+    return {
+      squad,
+      trophyCase: { lockedBy: locks.shelf, medals: shelf?.medals ?? null, trophies: shelf === null ? [] : years.flatMap(squadYearTrophies), plates: shelf?.plates ?? [] },
+      recurringContests: { lockedBy: locks.shelf, sportLeagues: shelf?.recurringContests ?? [] },
+      records: { lockedBy: locks.records, held },
+      years: { lockedBy: locks.years, placed: locks.years === null ? years.map((year) => squadYearInPlan(year, features)).filter(isYearPlaced) : [] },
+    };
+  }
+
+  /**
+   * A squad's rows of every year the league has a championship or a cup season in, newest first,
+   * and with `withShelf` its medals, plates and recurring contests. Every read is split on one
+   * list of closed years, so a year closing meanwhile is in one part.
+   */
+  private async readSquadYears(leagueId: string, squad: Squad, leagueSquads: readonly Squad[], withShelf: boolean) {
     const closed = await this.deps.championship.listClosedSquadYears(leagueId, squad);
-    // Every read below is split on these closed years, so a year closing meanwhile is in one part.
     const closedYears = closed.years.map((row) => row.year);
     const openYears = await this.deps.championship.loadOpenYears(leagueId, closedYears, leagueSquads);
-    const [cups, trophyRuns, closedPlaces] = await Promise.all([
+    const [cups, shelf] = await Promise.all([
       this.deps.cups.listSquadCups(openYears, squad),
-      this.readTrophyRuns(leagueId, closedYears),
-      this.deps.closed.readSquadPlaces(leagueId, squadId, closedYears),
+      withShelf ? this.readShelf(leagueId, squad, leagueSquads, closedYears, openYears) : null,
     ]);
-    const openPlaces = openYears.finishes.filter((finish) => finish.squadId === squadId).map((finish) => finish.place);
     const championships = await this.deps.championship.getSquadYears(closed, openYears, squad, new Set(cups.map((row) => row.cup.championshipYear)));
     const years = championships.map((championship): SquadYearView => ({
       squad,
       ...championship,
       cups: shownCups(cups.filter((row) => row.cup.championshipYear === championship.year)),
     }));
-    const trophies = years.flatMap(squadYearTrophies);
-    this.deps.logger?.debug({ action: 'history.squadHistory', data: { leagueId, squadId, yearCount: years.length, trophyCount: trophies.length } }, 'Read a squad\'s history');
+    return { shelf, years };
+  }
+
+  /** What a squad's trophy shelf holds beside its yearly trophies: medals, perpetual plates and recurring contests. */
+  private async readShelf(leagueId: string, squad: Squad, leagueSquads: readonly Squad[], closedYears: readonly number[], openYears: OpenYears) {
+    const [trophyRuns, closedPlaces] = await Promise.all([
+      this.readSquadTrophyRuns(leagueId, squad.id, closedYears),
+      this.deps.closed.readSquadPlaces(leagueId, squad.id, closedYears),
+    ]);
+    const openPlaces = openYears.finishes.filter((finish) => finish.squadId === squad.id).map((finish) => finish.place);
     return {
-      squad,
       medals: medalsOf([...closedPlaces, ...openPlaces]),
-      trophies,
-      years,
       plates: squadPlatesOf(perpetualTrophiesOf(trophyRuns, leagueSquads), squad.id),
+      recurringContests: squadRecurringContestsOf(trophyRuns),
     };
   }
 
   /**
    * Who won each run of the league's perpetual trophies in every year, split on the one list of
-   * closed years the page read: the trophies page and a team's plates.
+   * closed years the page read: the trophies page.
    * Don't use for: the record book, which reads every finish (`readHistoryContests`), or a squad's
-   * recurring contests (`readSquadTrophyRuns`).
+   * plates and recurring contests (`readSquadTrophyRuns`).
    */
   private async readTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
     const [closed, open] = await Promise.all([
@@ -243,12 +290,11 @@ export class HistoryService {
   }
 
   /**
-   * A squad's place in each run of the league's perpetual trophies in every year, closed and open
-   * split on one list of closed years: its recurring contests.
-   * Don't use for: who won each run (`readTrophyRuns`).
+   * Who won each run of the league's perpetual trophies in every year and the squad's place in it,
+   * closed and open split on one list of closed years: its plates and recurring contests.
+   * Don't use for: the trophies page (`readTrophyRuns`).
    */
-  private async readSquadTrophyRuns(leagueId: string, squadId: string): Promise<SquadTrophyRun[]> {
-    const closedYears = await this.deps.closed.readYearNumbers(leagueId);
+  private async readSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
     const [closed, open] = await Promise.all([
       this.deps.closed.readSquadTrophyRuns(leagueId, squadId, closedYears),
       this.deps.open.readSquadTrophyRuns(leagueId, squadId, closedYears),
@@ -391,8 +437,12 @@ export class HistoryService {
    * first, each with its finish.
    */
   async listSquadCountedContests(leagueId: string, squadId: string, year: number, place: number | null): Promise<ContestResultView[]> {
-    await this.requireLeagueSquad(leagueId, squadId, 'history.countedContests.squadNotFound');
     const squadById = await this.readSquadsById(leagueId);
+    this.requireSquadOf(squadById.get(squadId), leagueId, squadId, 'history.countedContests.squadNotFound');
+    return this.readSquadCountedContests(leagueId, squadId, year, place, squadById);
+  }
+
+  private async readSquadCountedContests(leagueId: string, squadId: string, year: number, place: number | null, squadById: ReadonlyMap<string, Squad>): Promise<ContestResultView[]> {
     const closed = await this.deps.closed.readSquadCountedContests(leagueId, squadId, year, place, squadById);
     const views = closed ?? await this.deps.open.readSquadCountedContests(leagueId, squadId, year, place, squadById);
     this.deps.logger?.debug({ action: 'history.countedContests', data: { leagueId, squadId, year, place, isClosed: closed !== null, contestCount: views.length } }, 'Listed a squad\'s counted contests');
@@ -401,8 +451,12 @@ export class HistoryService {
 
   /** The contests of a championship year the squad entered, placed or not, newest first, each with its finish: a team's Past contests, a year at a time. */
   async listSquadEnteredContests(leagueId: string, squadId: string, year: number): Promise<ContestResultView[]> {
-    await this.requireLeagueSquad(leagueId, squadId, 'history.enteredContests.squadNotFound');
     const squadById = await this.readSquadsById(leagueId);
+    this.requireSquadOf(squadById.get(squadId), leagueId, squadId, 'history.enteredContests.squadNotFound');
+    return this.readSquadEnteredContests(leagueId, squadId, year, squadById);
+  }
+
+  private async readSquadEnteredContests(leagueId: string, squadId: string, year: number, squadById: ReadonlyMap<string, Squad>): Promise<ContestResultView[]> {
     const closed = await this.deps.closed.readSquadEnteredContests(leagueId, squadId, year, squadById);
     const views = closed ?? await this.deps.open.readSquadEnteredContests(leagueId, squadId, year, squadById);
     this.deps.logger?.debug({ action: 'history.enteredContests', data: { leagueId, squadId, year, isClosed: closed !== null, contestCount: views.length } }, 'Listed a squad\'s entered contests');
@@ -411,9 +465,17 @@ export class HistoryService {
 
   /** The league's squads by id, inactive ones too: a winner is named whether or not it still plays. */
   private async readSquadsById(leagueId: string): Promise<ReadonlyMap<string, Squad>> {
-    return new Map((await this.deps.squads.findAllOfLeague(leagueId)).map((squad) => [squad.id, squad]));
+    return byId(await this.deps.squads.findAllOfLeague(leagueId));
   }
+}
 
+function byId(squads: readonly Squad[]): ReadonlyMap<string, Squad> {
+  return new Map(squads.map((squad) => [squad.id, squad]));
+}
+
+/** A record's holdings, newest year first. */
+function newestHoldingFirst(left: { year: number | null }, right: { year: number | null }): number {
+  return (right.year ?? 0) - (left.year ?? 0);
 }
 
 /** Newest final first, then by name: every list of final contests. */
@@ -423,7 +485,7 @@ function newestFinalFirst(left: FinishedContestView, right: FinishedContestView)
 
 /** The perpetual trophies of a league's final contests, each plate naming its winners in name order. */
 function perpetualTrophiesOf(runs: readonly TrophyRun[], leagueSquads: readonly Squad[]): PerpetualTrophyView[] {
-  const squadsById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
+  const squadsById = byId(leagueSquads);
   return buildPerpetualTrophies(runs).map((trophy) => ({
     ...trophy,
     plates: trophy.plates.map((plate) => ({
@@ -433,6 +495,37 @@ function perpetualTrophiesOf(runs: readonly TrophyRun[], leagueSquads: readonly 
       winners: namedSquads(plateWinnersOf(plate, (run) => run.winnerSquadIds), squadsById),
     })),
   }));
+}
+
+/**
+ * A squad's history in each recurring contest (#1996), for its All time page: the contests the league
+ * runs Season after Season, by sport league, each with a row per Season the league ran it and
+ * the squad's place there, or none when it did not play. A recurring contest is a perpetual
+ * trophy's key (`trophyKeyOf`, Derek 11-24): its template and, for a ONE_SLOT contest, the slots
+ * it covers. Only those somebody placed in are listed.
+ */
+function squadRecurringContestsOf(runs: readonly SquadTrophyRun[]): RecurringSportLeagueView[] {
+  const sportLeagues = new Map<string, RecurringSportLeagueView>();
+  for (const trophy of buildPerpetualTrophies(runs)) {
+    if (!trophy.plates.some((plate) => plate.contests.some((contest) => contest.rankedEntryCount > 0))) continue;
+    const sportLeague = sportLeagues.get(trophy.sportLeagueId) ?? { sportLeagueId: trophy.sportLeagueId, sportLeagueName: trophy.sportLeagueName, recurringContests: [] };
+    sportLeague.recurringContests.push({
+      templateId: trophy.templateId,
+      slotDefinitionIds: trophy.slotDefinitionIds,
+      name: trophy.name,
+      contestType: trophy.contestType,
+      seasons: trophy.plates.map((plate) => ({
+        seasonId: plate.seasonId,
+        seasonName: plate.seasonName,
+        year: plate.year,
+        finishes: plate.contests.flatMap(({ id, contestId, rankedEntryCount, squadFinish }) => (squadFinish === null
+          ? []
+          : [{ id, contestId, place: squadFinish.place, tied: squadFinish.tiedCount > 1, rankedEntryCount }])),
+      })),
+    });
+    sportLeagues.set(trophy.sportLeagueId, sportLeague);
+  }
+  return [...sportLeagues.values()];
 }
 
 /** A tile: the most wins any squad has in `wins` (one entry per win), and every squad holding it. */
@@ -447,6 +540,11 @@ function mostOf(tile: SummaryTile, wins: readonly Squad[]): HistorySummaryTileVi
     count,
     squads: byName([...counts.values()].filter((row) => row.count === count && count > 0).map((row) => row.squad)),
   };
+}
+
+/** Whether a squad placed in the year: in the championship, or in a cup on show (every active squad has a 0-point row). */
+function isYearPlaced(year: SquadYearView): boolean {
+  return (year.championship?.standing.played ?? 0) > 0 || year.cups.some((cup) => cup.standing.contestsCounted > 0);
 }
 
 /** The cups a squad page lists: the ones it has a row in, once a contest has counted in them (#2036). */

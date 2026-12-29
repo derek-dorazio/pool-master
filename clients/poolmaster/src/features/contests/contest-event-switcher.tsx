@@ -2,6 +2,9 @@ import { eventNameLabel, slotLabel, displayString } from '@poolmaster/contract/d
 import { FormField, formatDateDisplay, Select, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot, ContestEvent } from './contest-events';
 
+/** What the switcher reads of an event, whichever answer lists it. */
+type SwitcherEvent = Pick<ContestEvent, 'name' | 'sportEventId' | 'startDate' | 'weekName'>;
+
 /**
  * Which of a contest's events a page shows (#713): an NFL pick'em has a week per event, and its
  * entry and leaderboard pages show one week at a time. A contest of one event has nothing to
@@ -16,8 +19,8 @@ export function ContestEventSwitcher({
   value,
 }: {
   /** A short note after an event's name, such as whether this entry submitted it. */
-  describe?: (sportEvent: ContestEvent) => string | null;
-  events: readonly ContestEvent[];
+  describe?: (sportEvent: SwitcherEvent) => string | null;
+  events: readonly SwitcherEvent[];
   /** What the contest calls its events: a pick'em's are weeks. */
   label?: string;
   onChange: (sportEventId: string) => void;

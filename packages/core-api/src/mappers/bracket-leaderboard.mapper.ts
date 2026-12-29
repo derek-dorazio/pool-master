@@ -3,6 +3,7 @@
  * with a `BracketLeaderboardModel`; the published `BracketLeaderboardResponse` is shaped here.
  */
 
+import type { ContestStatus } from '@poolmaster/shared/domain';
 import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BracketChampionPick } from '../modules/contests/bracket-standings';
@@ -25,6 +26,7 @@ export interface BracketLeaderboardEntryRow {
 
 export interface BracketLeaderboardModel {
   contestId: string;
+  contestStatus: ContestStatus;
   sportEventId: string;
   eventCancelled: boolean;
   gameCount: number;
@@ -40,6 +42,7 @@ export function toBracketLeaderboardReadResponse(read: { board: BracketLeaderboa
 export function toBracketLeaderboardResponse(model: BracketLeaderboardModel): BracketLeaderboardResponse {
   return {
     contestId: model.contestId,
+    contestStatus: model.contestStatus,
     sportEventId: model.sportEventId,
     eventCancelled: model.eventCancelled,
     gameCount: model.gameCount,

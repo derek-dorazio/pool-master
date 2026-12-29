@@ -18,6 +18,7 @@ import {
   generateInviteLink,
   getLeagueSquad,
   inactivateLeagueSquad,
+  listLeagueSquadNames,
   listLeagueSquads,
   updateLeagueSquad,
 } from '@poolmaster/contract/sdk';
@@ -30,6 +31,8 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { SquadStatus } from '@poolmaster/shared/domain';
+import { SquadNameListResponseSchema } from '@poolmaster/shared/dto';
+import { expectMatchesSchema } from '../support/expect-matches-schema';
 
 afterEach(async () => {
   await cleanupFunctionalData();
@@ -149,12 +152,22 @@ describe('SDK Functional: squad route authorization (#292)', () => {
     await expectSquadName(ownerSquad.id, ownerSquad.name);
   });
 
-  it('refuses an outsider reading the league\'s squads, one or all, with 403', async () => {
+  it('refuses an outsider reading the league\'s squads, one, all or their names, with 403', async () => {
     const { league, outsider, ownerSquad } = await buildLeagueWithTwoOwners();
     const list = await listLeagueSquads({ throwOnError: false, client: outsider.client, path: { id: league.id } });
     expectFunctionalError(list, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
+    const names = await listLeagueSquadNames({ throwOnError: false, client: outsider.client, path: { id: league.id } });
+    expectFunctionalError(names, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
     const one = await getLeagueSquad({ throwOnError: false, client: outsider.client, path: { id: league.id, squadId: ownerSquad.id } });
     expectFunctionalError(one, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
+  });
+
+  it('lists a member every squad of the league by its id and name alone', async () => {
+    const { league, otherOwner, ownerSquad } = await buildLeagueWithTwoOwners();
+    const response = await listLeagueSquadNames({ throwOnError: false, client: otherOwner.client, path: { id: league.id } });
+    const { squads } = expectMatchesSchema(SquadNameListResponseSchema, response.data);
+    expect(squads.length).toBeGreaterThanOrEqual(2);
+    expect(squads).toContainEqual({ id: ownerSquad.id, name: ownerSquad.name });
   });
 
   it('lets a member read another member\'s squad', async () => {

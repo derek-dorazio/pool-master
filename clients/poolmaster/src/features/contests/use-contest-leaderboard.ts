@@ -13,6 +13,7 @@ import {
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
+import { useContestStatusOfBoard } from './use-contest-query';
 
 /**
  * A contest's standings reads, whichever board its type has (the roster board on every event, a
@@ -67,11 +68,13 @@ export function useContestLeaderboardQuery(
     ...(options.search?.trim() ? { search: options.search } : {}),
   };
   const isNarrowed = query.mine !== undefined || query.search !== undefined;
-  return useQuery({
+  const board = useQuery({
     ...getContestLeaderboardOptions({ path: { contestId }, ...(Object.keys(query).length > 0 ? { query } : {}) }),
     ...leaderboardCadence(contestId, status, options.enabled),
     ...(isNarrowed ? { placeholderData: keepPreviousData } : {}),
   });
+  useContestStatusOfBoard(contestId, board);
+  return board;
 }
 
 /**
@@ -94,10 +97,12 @@ export function useBracketLeaderboardQuery(
   status: ContestStatus | null | undefined,
   options: { enabled?: boolean; mine?: boolean } = {},
 ) {
-  return useQuery({
+  const board = useQuery({
     ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
     ...narrowableCadence(contestId, status, options),
   });
+  useContestStatusOfBoard(contestId, board);
+  return board;
 }
 
 /**
@@ -105,10 +110,12 @@ export function useBracketLeaderboardQuery(
  * the same cadence, so a week under way moves as its games are played.
  */
 export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean } = {}) {
-  return useQuery({
+  const board = useQuery({
     ...getPickEmLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
     ...narrowableCadence(contestId, status, options),
   });
+  useContestStatusOfBoard(contestId, board);
+  return board;
 }
 
 /**
@@ -116,8 +123,10 @@ export function usePickEmLeaderboardQuery(contestId: string, status: ContestStat
  * same cadence, so a week under way moves as its games are played.
  */
 export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean } = {}) {
-  return useQuery({
+  const board = useQuery({
     ...getSurvivorLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
     ...narrowableCadence(contestId, status, options),
   });
+  useContestStatusOfBoard(contestId, board);
+  return board;
 }

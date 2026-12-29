@@ -3,7 +3,7 @@
  * closed year's saved rows (`ClosedHistoryReader`) or an open one's contests (`OpenHistoryReader`).
  */
 import type { FinishedContest, TrophyRun } from '@poolmaster/shared/db';
-import { type ContestResultCount, ContestType, type CupTrophy, type Medals, type RecordType, type Squad, type SummaryTile, type TrophyKind } from '@poolmaster/shared/domain';
+import { type ContestResultCount, ContestType, type CupTrophy, type Medals, type PlanFeature, type RecordType, type Squad, type SummaryTile, type TrophyKind } from '@poolmaster/shared/domain';
 import type { SquadChampionshipView } from '../championship/championship-views';
 import type { CupIdentityView, CupPlaceView } from '../cups/cup-views';
 import type { PerpetualPlate, PerpetualTrophy } from './perpetual-trophies';
@@ -88,18 +88,40 @@ export type SquadTrophyView =
   | { kind: typeof TrophyKind.CHAMPIONSHIP; year: number; trophy: CupTrophy; cupName: string }
   | { kind: typeof TrophyKind.CUP; year: number; trophy: CupTrophy; cup: CupIdentityView };
 
-/** A squad's whole history in the league: contest medals, its trophy shelf, and every year's rows. */
-export interface SquadHistoryView {
+/** A squad's year for its Team history page (#4122): a locked section holds nothing, and names the feature the league lacks. */
+export interface SquadYearHistoryView {
   squad: Squad;
-  /** Counted contests it finished 1st, 2nd and 3rd in, all time. */
-  /** Its medals over every contest it placed in, counted or not: "All contests" (#2022). */
-  medals: Medals;
-  /** Newest first; within a year the championship first, then cups by sports league. */
-  trophies: SquadTrophyView[];
-  /** Every year the league has a championship or a cup season, newest first. */
-  years: SquadYearView[];
-  /** The perpetual trophy plates its name is on (#3140): newest Season first, then in trophy order. */
-  plates: SquadPlateView[];
+  year: number;
+  isOver: boolean;
+  championship: { lockedBy: PlanFeature | null; place: SquadChampionshipView | null };
+  cups: { lockedBy: PlanFeature | null; places: SquadCupView[] };
+  /** The counted contests it placed in; without the championship, every final contest it entered. */
+  contests: { areCounted: boolean; results: ContestResultView[] };
+}
+
+/** One record a squad holds, with each time it set the best value, newest year first. */
+export interface HeldRecordView {
+  type: RecordType;
+  value: number;
+  holdings: Pick<RecordHolderView, 'year' | 'contest'>[];
+}
+
+/** A squad's history over every year of the league, for its All time page (#4122), locked as `SquadYearHistoryView`. */
+export interface SquadAllTimeHistoryView {
+  squad: Squad;
+  trophyCase: {
+    lockedBy: PlanFeature | null;
+    /** Its medals over every contest it placed in, counted or not: "All contests" (#2022); null when locked. */
+    medals: Medals | null;
+    /** Newest first; within a year the championship first, then cups by sports league. */
+    trophies: SquadTrophyView[];
+    /** The perpetual trophy plates its name is on (#3140): newest Season first, then in trophy order. */
+    plates: SquadPlateView[];
+  };
+  recurringContests: { lockedBy: PlanFeature | null; sportLeagues: RecurringSportLeagueView[] };
+  records: { lockedBy: PlanFeature | null; held: HeldRecordView[] };
+  /** The years it placed in, newest first, each without the rows the league's plan hides. */
+  years: { lockedBy: PlanFeature | null; placed: SquadYearView[] };
 }
 
 /** One holder of a record value: the squad, and the year or contest it was set in when the record names one. */

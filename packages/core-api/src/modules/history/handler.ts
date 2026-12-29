@@ -1,10 +1,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { FinishedContestListResponseSchema, GetSquadYearQuery, ListRecentlyFinalContestsQuery, ListSquadCountedContestsQuery, ListSquadEnteredContestsQuery, ListYearContestsQuery, SquadLatestContestsResponseSchema } from '@poolmaster/shared/dto';
+import type { FinishedContestListResponseSchema, GetSquadYearHistoryQuery, ListRecentlyFinalContestsQuery, ListSquadCountedContestsQuery, ListSquadEnteredContestsQuery, ListYearContestsQuery, SquadLatestContestsResponseSchema } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
 import { sendError } from '../../core/error-handler';
-import { toContestFinishedYearsResponse, toContestResultSummaryDto, toFinishedContestDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toRecurringSportLeagueDto, toSquadHistoryDto, toSquadYearDto } from '../../mappers/history.mapper';
+import { toContestFinishedYearsResponse, toContestResultSummaryDto, toFinishedContestDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toSquadAllTimeHistoryDto, toSquadYearHistoryDto } from '../../mappers/history.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { squadHistoryInPlan, squadYearInPlan } from './plan-visibility';
 import { HistorySquadNotFoundError, type HistoryService } from './service';
 
 /** The history route handlers; each calls its service. */
@@ -12,7 +11,7 @@ export function createHistoryHandlers(
   service: HistoryService,
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>,
 ) {
-  return { listContestFinishedYears, listYearContests, listYearFinishedContests, listSquadCountedContests, listSquadEnteredContests, listRecentlyFinalContests, getSquadLatestContests, getHistorySummary, getSquadYear, getSquadHistory, getSquadRecurringContests, listRecords, listPerpetualTrophies };
+  return { listContestFinishedYears, listYearContests, listYearFinishedContests, listSquadCountedContests, listSquadEnteredContests, listRecentlyFinalContests, getSquadLatestContests, getHistorySummary, getSquadYearHistory, getSquadAllTimeHistory, listRecords, listPerpetualTrophies };
 
   async function listPerpetualTrophies(
     request: FastifyRequest<{ Params: { id: string } }>,
@@ -28,14 +27,14 @@ export function createHistoryHandlers(
     return reply.send({ records: (await service.getRecords(request.params.id)).map(toRecordDto) });
   }
 
-  async function getSquadHistory(
+  async function getSquadAllTimeHistory(
     request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
     reply: FastifyReply,
   ) {
     try {
-      const view = await service.getSquadHistory(request.params.id, request.params.squadId);
       const { features } = await planEntitlements.forLeague(request.params.id);
-      return { squadHistory: toSquadHistoryDto(squadHistoryInPlan(view, features)) };
+      const view = await service.getSquadAllTimeHistory(request.params.id, request.params.squadId, features);
+      return { squadAllTimeHistory: toSquadAllTimeHistoryDto(view) };
     } catch (error) {
       if (error instanceof HistorySquadNotFoundError) {
         return sendError(reply, 404, error.code, error.message);
@@ -44,29 +43,14 @@ export function createHistoryHandlers(
     }
   }
 
-  async function getSquadRecurringContests(
-    request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
+  async function getSquadYearHistory(
+    request: FastifyRequest<{ Params: { id: string; squadId: string }; Querystring: GetSquadYearHistoryQuery }>,
     reply: FastifyReply,
   ) {
     try {
-      const sportLeagues = await service.getSquadRecurringContests(request.params.id, request.params.squadId);
-      return { sportLeagues: sportLeagues.map(toRecurringSportLeagueDto) };
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
-  }
-
-  async function getSquadYear(
-    request: FastifyRequest<{ Params: { id: string; squadId: string }; Querystring: GetSquadYearQuery }>,
-    reply: FastifyReply,
-  ) {
-    try {
-      const view = await service.getSquadYear(request.params.id, request.params.squadId, request.query.year);
       const { features } = await planEntitlements.forLeague(request.params.id);
-      return { squadYear: toSquadYearDto(squadYearInPlan(view, features)) };
+      const view = await service.getSquadYearHistory(request.params.id, request.params.squadId, request.query.year, features);
+      return { squadYearHistory: toSquadYearHistoryDto(view) };
     } catch (error) {
       if (error instanceof HistorySquadNotFoundError) {
         return sendError(reply, 404, error.code, error.message);

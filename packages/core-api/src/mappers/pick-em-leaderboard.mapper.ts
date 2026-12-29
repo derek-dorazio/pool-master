@@ -3,7 +3,7 @@
  * with a `PickEmLeaderboardModel`; the published `PickEmLeaderboardResponse` is shaped here.
  */
 
-import type { MatchStatus, PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestStatus, MatchStatus, PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
 import type { ScoredWeekGameSide } from '../modules/selections/week-games';
 import { markSharedPlaces } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
@@ -60,6 +60,7 @@ export interface PickEmLeaderboardEntryRow {
 
 export interface PickEmLeaderboardModel {
   contestId: string;
+  contestStatus: ContestStatus;
   /** The current week's covered slot (18.A0). */
   currentWeekId: string | null;
   /** Whether the current week is being played: started and not yet settled (#3246). */
@@ -104,6 +105,7 @@ export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): Pick
   }
   return {
     contestId: model.contestId,
+    contestStatus: model.contestStatus,
     currentWeekId: model.currentWeekId,
     currentWeekLive: model.currentWeekLive,
     mode: model.mode,
