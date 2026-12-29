@@ -268,16 +268,6 @@ export class PrismaCupRepository implements CupRepository {
     return rows.map(toCup);
   }
 
-  async findOpenCupYears(leagueId: string): Promise<number[]> {
-    // A cup is made with a contest it counts (#2036), so the Seasons with one of the league's open
-    // cups and a listed contest are the seasons with an open cup to show.
-    const rows = await this.prisma.sportLeagueSeason.findMany({
-      where: { cups: { some: { leagueId, status: CupStatus.OPEN } }, contests: { some: { leagueId, status: { not: ContestStatus.DRAFT } } } },
-      select: { championshipYear: true },
-    });
-    return [...new Set(rows.map((row) => row.championshipYear))].sort((left, right) => right - left);
-  }
-
   async findContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<LeagueCupContest[]> {
     if (seasons.length === 0) {
       return [];

@@ -268,16 +268,6 @@ describeRepositoryContract<CupsWorld>(
       });
     });
 
-    describe('CupRepository.findOpenCupYears', () => {
-      it('answers the years the league has an open cup and a contest past draft, newest first, leaving out a year whose cup is crowned', async () => {
-        const w = world();
-        await openAndCrowned(w);
-        await w.contest({ startDate: '2028-04-09T12:00:00.000Z', championshipYear: 2028, status: ContestStatus.DRAFT });
-        await w.cups.ensure(key(w, 2028));
-        expect(await w.cups.findOpenCupYears(w.leagueId)).toEqual([2027, 2026]);
-      });
-    });
-
     describe('CupRepository.findContestsOfSeasons', () => {
       it('answers the league\'s contests of the Seasons named by first event start, leaving out drafts, other years and other leagues, and none for no Season', async () => {
         const w = world();

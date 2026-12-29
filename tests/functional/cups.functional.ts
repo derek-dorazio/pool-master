@@ -183,8 +183,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       query: { seasonYear: SEASON },
     });
     expect(byOldName.response?.status).toBe(400);
-    // The year picker offers the season.
-    expect(expectDefined((await getChampionshipCalendar({ client: member.client, path: { id: league.id } })).data).offeredYears).toEqual([SEASON]);
+    // The calendar the year picker lists has the season.
+    expect(expectDefined((await getChampionshipCalendar({ client: member.client, path: { id: league.id } })).data).years.map((row) => row.championshipYear)).toEqual([SEASON]);
 
     // --- The second race goes the other way: level on everything, so they share 1st -----------
     const valleyContest = await runContest(races, 'valley', valley, `Valley Picks ${RUN}`);
@@ -238,7 +238,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['T1', true, 1800, [1, 1], 2],
       ['T1', true, 1800, [1, 1], 2],
     ]);
-    expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).offeredYears).toEqual([year]);
+    expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).years.map((row) => row.championshipYear)).toEqual([year]);
 
     // --- Drill-through: the year's contests newest first, then the member's Played and its 1sts --
     const path = { id: league.id };
