@@ -1643,6 +1643,17 @@ export interface ContestEntryWithSquad extends ContestEntry {
 }
 
 /**
+ * The row of a contest's entry list (`ContestEntrySummaryDto`, #4085): an entry's id and name, and
+ * the id and name of the team that made it. None of its slots or picks.
+ */
+export interface ContestEntrySummaryRow {
+  id: string;
+  name: string;
+  squadId: string;
+  squadName: string;
+}
+
+/**
  * An entry write the contest's draw may have closed (#644). Creating and deleting an entry take
  * the contest row lock, as recording a draw does, so a write and a draw never interleave: the
  * one that runs second sees the other.
@@ -1722,6 +1733,20 @@ export interface ContestEntryRepository {
    * several contests (`findByContestsWithSquad`).
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries a viewer sees listed on the contest's page before its leaderboard shows (#4084):
+   * every entry that submitted at least one slot, and the drafts of the viewer's own squad, in
+   * entry-number order, then creation order.
+   * Returns: the summary row of each (`ContestEntrySummaryRow`): its id and name and its squad's id
+   * and name (a 1:1 read). No slot rows and no picks. One statement.
+   * Cases:
+   * - with-squad: submitted entries, and the viewer's squad's drafts
+   * - no-squad: submitted entries only, for a viewer with no squad in the league
+   *
+   * Don't use for: an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
+   * one entry at a time), or a board, which ranks every submitted entry (`findByContestWithSquad`).
+   */
+  findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]>;
   /**
    * The entries that submitted at least one slot of the contest, in no order: whom a contest
    * notice counts as its entrants (#481).

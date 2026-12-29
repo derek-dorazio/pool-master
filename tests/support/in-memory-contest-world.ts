@@ -764,6 +764,13 @@ export class InMemoryContestWorld {
                 slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED')))
           .sort((left, right) => this.byEntryOrder(left, right))
           .map((entry) => this.withSquad(entry)),
+      findSummariesListedTo: async (contestId, viewerSquadId) =>
+        [...this.entries.values()]
+          .filter((entry) => entry.contestId === contestId
+            && (entry.squadId === viewerSquadId || entry.slots.some((slot) => slot.status === 'SUBMITTED')))
+          .sort((left, right) => this.byEntryOrder(left, right))
+          .map((entry) => this.withSquad(entry))
+          .map(({ id, name, squadId, squadName }) => ({ id, name, squadId, squadName })),
       findEntrants: async (contestId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.slots.some((slot) => slot.status === 'SUBMITTED'))
@@ -884,15 +891,6 @@ export class InMemoryContestWorld {
       findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
         if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
         return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
-      },
-      countByEntries: async (entryIds) => {
-        const counts = new Map<string, number>();
-        for (const pick of this.picks.values()) {
-          if (entryIds.includes(pick.entryId)) {
-            counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
-          }
-        }
-        return counts;
       },
       countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
         if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();

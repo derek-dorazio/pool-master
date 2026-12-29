@@ -226,8 +226,7 @@ function primeCommonMocks(overrides?: {
       entry: {
         id: 'entry-1',
         contestId: 'contest-1',
-        squadId: 'squad-1',
-        squadName: 'Birdie Hunters',
+        squad: { id: 'squad-1', name: 'Birdie Hunters' },
         name: 'Birdie Hunters Entry 1',
         slots: entryEvents('DRAFT'),
         tiebreakerValue: 271,
@@ -428,8 +427,7 @@ describe('ContestEntryPage', () => {
         entry: {
           id: 'entry-1',
           contestId: 'contest-1',
-          squadId: 'squad-1',
-          squadName: 'Birdie Hunters',
+          squad: { id: 'squad-1', name: 'Birdie Hunters' },
           name: 'Sunday Charge',
           slots: entryEvents('DRAFT'),
           tiebreakerValue: -12,
@@ -1189,8 +1187,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
         entry: {
           id: 'entry-1',
           contestId: 'contest-1',
-          squadId: 'squad-other',
-          squadName: 'Other Team',
+          squad: { id: 'squad-other', name: 'Other Team' },
           name: 'Other Team Entry 1',
           slots: entryEvents('DRAFT'),
           tiebreakerValue: null,
@@ -1397,8 +1394,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
           entry: {
             id: 'entry-1',
             contestId: 'contest-1',
-            squadId: 'squad-1',
-            squadName: 'Birdie Hunters',
+            squad: { id: 'squad-1', name: 'Birdie Hunters' },
             name: 'Birdie Hunters Entry 1',
             slots: entryEvents('DRAFT'),
             tiebreakerValue: -12,
@@ -1790,8 +1786,7 @@ describe('ContestEntryPage — a contest of two events', () => {
         entry: {
         id: 'entry-1',
         contestId: 'contest-1',
-        squadId: 'squad-1',
-        squadName: 'Birdie Hunters',
+        squad: { id: 'squad-1', name: 'Birdie Hunters' },
         name: 'Birdie Hunters Entry 1',
         slots: [...entryEvents('SUBMITTED', 'event-1'), ...entryEvents('DRAFT', 'event-2')],
         tiebreakerValue: null,

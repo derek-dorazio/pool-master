@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
+import { oneShapeSchema } from './summary-detail';
 import {
   CompetitionFieldSource,
   EventGrouping,
@@ -70,14 +71,17 @@ import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
 
-export const SportDtoSchema = z.object({
+export const SportDtoSchema = oneShapeSchema('SportDto', {
   id: z.uuid().describe('Sport identifier — what Participant.sportId and SportLeague.sportId point at.'),
   sport: z.enum(Sport).describe('The sport.'),
   urlSegment: z.string().regex(URL_SEGMENT_PATTERN).describe('The sport\'s name in web addresses, such as football (/play/football/..., /manage/sports/football, ?sport=football). Stored, never built from the code: link with it as given.'),
   displayOrder: z.number().int().describe('Where the sport sits wherever sports are listed together, lower first: the most popular first. Display only, never an identity.'),
   createdAt: DateTimeSchema,
   updatedAt: DateTimeSchema,
-}).describe('A sport the platform runs contests on.');
+}, {}, {
+  what: 'A sport the platform runs contests on',
+  holds: 'its id, its code, its name in web addresses and where it sorts among the sports',
+});
 export type SportDto = z.infer<typeof SportDtoSchema>;
 
 export const SportListResponseSchema = z.object({
@@ -846,7 +850,6 @@ export const SportEventOverviewResponseSchema = z.object({
 export type SportEventOverviewResponse = z.infer<typeof SportEventOverviewResponseSchema>;
 
 // --- Published contract (#192) -------------------------------------------------
-registerSchema('SportDto', SportDtoSchema);
 registerSchema('SportLeagueSetupCheckListResponse', SportLeagueSetupCheckListResponseSchema);
 registerSchema('SportListResponse', SportListResponseSchema);
 registerSchema('SportLeagueProviderMappingDto', SportLeagueProviderMappingDtoSchema);

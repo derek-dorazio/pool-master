@@ -222,7 +222,7 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
     expect(inKnockout.map((pick) => [pick.entryId, pick.sportEventParticipantId])).toEqual([[first, fixture.fieldRowOf(knockout, inBoth)]]);
   });
 
-  it('countByEntries counts a Season-team pick once and a field-row pick once, and reads field-row picks as before beside them', async () => {
+  it('findByEntriesAndEvents reads a field-row contest\'s picks as before beside another contest\'s Season-team picks, and no Season-team pick is written for it', async () => {
     const season = await seedSeasonContest();
     const event = await seedSeasonContest();
     await drawSeasonTeams(season);
@@ -234,10 +234,8 @@ describe('PrismaContestEntryPickRepository over both pick tables (#2971)', () =>
       entries: [{ entryId: event.entryIds[0], dealtIds: [rows[0], rows[2]] }, { entryId: event.entryIds[1], dealtIds: [rows[1]] }],
     });
 
-    const counts = await picks().countByEntries([...season.entryIds, ...event.entryIds]);
     const fieldPicks = await picks().findByEntriesAndEvents(event.entryIds, event.eventIds);
 
-    expect([...season.entryIds, ...event.entryIds].map((id) => counts.get(id))).toEqual([1, 1, 2, 1]);
     expect(sorted(fieldPicks.map((pick) => [pick.entryId, pick.sportEventId, pick.sportEventParticipantId])))
       .toEqual(sorted([[event.entryIds[0], groupStage, rows[0]], [event.entryIds[0], groupStage, rows[2]], [event.entryIds[1], groupStage, rows[1]]]));
     await expect(seasonPicksOf(event.contestId)).resolves.toEqual([]);

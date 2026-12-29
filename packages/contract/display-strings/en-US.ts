@@ -4062,6 +4062,8 @@ export const enUS = {
       listEntries: 'Entries',
       listLoadingEntries: 'Loading contest entries...',
       listLoadEntriesFailed: "We couldn't load the current contest entries.",
+      listLoadingOwnEntry: 'Loading your entry...',
+      listLoadOwnEntryFailed: "We couldn't load your entry.",
       // Commissioner tools: a contest's status card.
       statusNotOpenHelp: "Only commissioners can see it until it's open. Once it's open, members can enter until entries close, just before the {{eventStart}}, and these settings can't change.",
       statusReady: 'Ready to open to the league',

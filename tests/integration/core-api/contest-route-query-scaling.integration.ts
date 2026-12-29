@@ -808,14 +808,17 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a contest's entries: the same statements for 2 majors' picks as for 20 (#1197)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/contests/{contestId}/entries',
-      seed: (events) => seedRosterContest({ entries: 2, events }),
-      call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/entries`, commissioner),
-      rowsShown: (response) => okBody(response, ContestEntryListResponseSchema).entries
-        .reduce((total, entry) => total + (entry.participants?.length ?? 0), 0),
-    });
+  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team alone", async () => {
+    const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
+    expect(await getPrisma().contestEntryPick.count({ where: { entry: { contestId: contest.id } } })).toBeGreaterThan(0);
+
+    const { result: response, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/entries`, commissioner));
+
+    const { entries } = okBody(response, ContestEntryListResponseSchema);
+    expect(entries).toHaveLength(2);
+    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['id', 'name', 'squad'], ['id', 'name', 'squad']]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).toEqual([]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_slots')).toEqual([]);
   });
 
   it('GET one entry: the same statements for its picks in 2 majors as in 20 (#1197)', async () => {
@@ -823,7 +826,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/entries/{entryId}',
       seed: (events) => seedRosterContest({ entries: 1, events }),
       call: ({ contest, entries, commissioner }) => get(`/api/v1/contests/${contest.id}/entries/${expectDefined(entries[0]).id}`, commissioner),
-      rowsShown: (response) => okBody(response, ContestEntryDetailResponseSchema).entry.participants?.length ?? 0,
+      rowsShown: (response) => okBody(response, ContestEntryDetailResponseSchema).entry.participants.length,
     });
   });
 

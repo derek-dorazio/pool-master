@@ -5,9 +5,9 @@
 
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
+import { listResponseRef } from '@poolmaster/shared/dto/summary-detail';
+import { ContestEntryListResponseSchema } from '@poolmaster/shared/dto/contests.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-// Registers the named components these routes $ref (#192).
-import '@poolmaster/shared/dto/contests.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
@@ -27,6 +27,7 @@ import {
 import type { ContestManagementService } from '../contest-management/service';
 import type { PlanModuleOptions } from '../plans/routes';
 import { AccessRole } from '../../plugins/route-access';
+import { typedRoutes } from '../../core/typed-routes';
 
 export interface ContestsModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
   contestService: ContestService;
@@ -144,6 +145,8 @@ export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
 
 export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
+  // The typed form (#4085): a `list...` route here answers only a `listResponse` envelope.
+  const routes = typedRoutes(fastify);
 
   const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
   const handlers = createContestHandlers(contestService);
@@ -155,7 +158,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
   const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
 
   // --- Contest CRUD ---
-  fastify.get('/:contestId', {
+  routes.get('/:contestId', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a contest by ID',
@@ -173,18 +176,19 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getContest,
   });
 
-  fastify.get('/:contestId/entries', {
+  routes.get('/:contestId/entries', {
     schema: {
       tags: ['Contests'],
-      summary: 'List contest entries',
+      summary: 'List who has entered a contest',
+      // What follows the lines `listResponse` writes: order, which entries, access.
       description:
-        'Lists the contest\'s entries, the requester\'s own team\'s first. Another team\'s entry is listed once it has been submitted for one of the contest\'s events; drafts are listed only to their own team. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: one entry with its picks (getContestEntry).',
+        'The requester\'s own team\'s entries first, then entry-number order. Another team\'s entry is listed once it has been submitted for one of the contest\'s slots; drafts are listed only to their own team. It reads no pick. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'listContestEntries',
       response: {
+        200: listResponseRef(ContestEntryListResponseSchema),
+        400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
-        200: schemaRef('ContestEntryListResponse'),
-        400: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -192,12 +196,12 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.listEntries,
   });
 
-  fastify.get('/:contestId/entries/:entryId', {
+  routes.get('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
       summary: 'Get contest entry detail',
       description:
-        'Returns a contest entry plus its picked participants. Scores are exposed by the contest leaderboard endpoint rather than copied onto picks. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: the contest\'s entries (listContestEntries), or scores (the contest\'s leaderboard).',
+        'Purpose: one entry whole, for the entry\'s own page and for each of the viewer\'s own entries on the contest page. Returns: `ContestEntryDetailDto`: the entry\'s list row, and its status on each covered slot, tiebreaker, pick count, picks and spend. Its own team sees every pick; anyone else sees the picks of events whose picks are revealed, so none before then. Don\'t use for: a list page (use `listContestEntries`), or scores (use `getContestLeaderboard`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getContestEntry',
       response: {
         401: schemaRef('ErrorEnvelope'),
@@ -211,7 +215,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getEntry,
   });
 
-  fastify.get('/:contestId/leaderboard', {
+  routes.get('/:contestId/leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get contest leaderboard',
@@ -234,7 +238,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getLeaderboard,
   });
 
-  fastify.get('/:contestId/bracket-leaderboard', {
+  routes.get('/:contestId/bracket-leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a bracket contest leaderboard',
@@ -257,7 +261,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getBracketLeaderboard,
   });
 
-  fastify.get('/:contestId/pick-em-leaderboard', {
+  routes.get('/:contestId/pick-em-leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a pick\'em contest leaderboard',
@@ -280,7 +284,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getPickEmLeaderboard,
   });
 
-  fastify.get('/:contestId/survivor-leaderboard', {
+  routes.get('/:contestId/survivor-leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a survivor contest leaderboard',
@@ -303,7 +307,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getSurvivorLeaderboard,
   });
 
-  fastify.post('/:contestId/entries/me', {
+  routes.post('/:contestId/entries/me', {
     schema: {
       tags: ['Contests'],
       summary: 'Create the current user contest entry',
@@ -324,7 +328,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.createMyEntry,
   });
 
-  fastify.delete('/:contestId/entries/:entryId', {
+  routes.delete('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
       summary: 'Withdraw one of the current user\'s team\'s contest entries',
@@ -344,7 +348,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.withdrawEntry,
   });
 
-  fastify.patch('/:contestId/entries/:entryId', {
+  routes.patch('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
       summary: 'Update a contest entry',
@@ -368,7 +372,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.updateEntry,
   });
 
-  fastify.delete('/:contestId', {
+  routes.delete('/:contestId', {
     schema: {
       tags: ['Contests'],
       summary: 'Delete a contest',
