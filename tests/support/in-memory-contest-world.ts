@@ -1251,7 +1251,7 @@ export class InMemoryContestWorld {
       configurations: this.configurationRepo(),
       entries: this.entryRepo(),
       picks: this.pickRepo(),
-      predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [], findMissedInSettledSlots: async () => [] },
+      predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [] },
       seats: NO_BRACKET_SEATS,
       polls: NO_POLLS,
       expansions: {

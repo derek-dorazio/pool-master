@@ -1,25 +1,16 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import {
   Chip,
-  EmptyState,
   ErrorState,
-  ExpandableRow,
-  Input,
   LoadingState,
   PendingPage,
-  Text,
-  Tile,
-  cn,
   formatDateTimeDisplay,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { ContestType } from '@poolmaster/contract';
-import type { ContestCoveredSlot } from './contest-events';
 import { formatCurrentRoundLabel } from './contest-leaderboard-rounds';
-import { OpenedLeaderboardRow } from './opened-leaderboard-row';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
@@ -29,13 +20,9 @@ import { useContestLeague } from './use-contest-league';
 import { useLiveContestQuery } from './use-contest-query';
 import { isMySquadsEntry, toBoardRow } from './leaderboard-columns';
 import { contestRosterParticipantNoun } from './contest-sport';
-import { LeaderboardFrame, LeaderboardSection } from './leaderboard-kit';
-import { EntryDetailsPeek } from './entry-details-peek';
-import { MineMarker } from './mine-marker';
-import { MyEntriesToggle } from './my-entries-toggle';
+import { LeaderboardEntryRows } from './leaderboard-entry-rows';
+import { LeaderboardFrame } from './leaderboard-kit';
 import { useMyEntriesFilter } from './use-my-entries-filter';
-import { useOpenEntryRows } from './use-open-entry-rows';
-import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { useEventRoundNames } from './use-bracket-round-label';
@@ -55,84 +42,12 @@ import { useEventRoundNames } from './use-bracket-round-label';
  * (`SquaresLeaderboard`, #711): an entry there is its picks of games or its boxes, not a lineup.
  */
 
-/** An unscored total or place. */
-const NO_SCORE = '—';
-
-function EntryBlock({
-  contest,
-  entry,
-  isMine,
-  isOpen,
-  leagueCode,
-  onToggle,
-  slot,
-}: {
-  contest: ContestDetailDto;
-  entry: ContestEntryStandingSummaryDto;
-  isMine: boolean;
-  isOpen: boolean;
-  leagueCode: string;
-  onToggle: () => void;
-  /** The covered slot whose picks an opened row shows. */
-  slot: ContestCoveredSlot | undefined;
-}) {
-  return (
-    <Tile
-      className={cn('overflow-clip', isMine ? 'border-primary/40' : undefined)}
-      data-entry-id={entry.id}
-      data-mine={isMine || undefined}
-      data-testid={`contest-leaderboard-entry-${entry.id}`}
-      padding="none"
-      variant="subtle"
-    >
-      {/* #389: the grey entry bar opens and closes its own participant rows; the entry's (i) (#1564) sits above it. */}
-      <ExpandableRow
-        isOpen={isOpen}
-        label={displayString('page.contests.boardPicksFor', { name: entry.name })}
-        look="bar"
-        rowTestId={`contest-leaderboard-entry-bar-${entry.id}`}
-        onToggle={onToggle}
-        summary={
-          // One line on a phone too: the name side wraps within itself, the total stays put.
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <Text data-testid={`contest-leaderboard-position-${entry.id}`} tone="muted" weight="semibold">{entry.displayPosition ?? NO_SCORE}</Text>
-              <span className="flex items-center">
-                <Text size="inherit" weight="medium">{entry.name}</Text>
-                <EntryDetailsPeek
-                  className="-my-2"
-                  entryName={entry.name}
-                  leagueCode={leagueCode}
-                  leagueId={contest.leagueId}
-                  squadId={entry.squad.id}
-                  testId={`contest-leaderboard-entry-peek-${entry.id}`}
-                />
-              </span>
-              {isMine ? <MineMarker /> : null}
-            </span>
-            <span className="score-total flex-none text-foreground" data-testid={`contest-leaderboard-total-${entry.id}`}>
-              {entry.totalText ?? NO_SCORE}
-            </span>
-          </div>
-        }
-        toggleTestId={`contest-leaderboard-entry-toggle-${entry.id}`}
-      >
-        {/* Mounted only while open, so a closed row reads nothing. */}
-        {isOpen && slot ? <OpenedLeaderboardRow contest={contest} entryId={entry.id} isMine={isMine} slot={slot} /> : null}
-      </ExpandableRow>
-    </Tile>
-  );
-}
-
 export function ContestLeaderboardPage() {
   const displayPreferences = useDisplayPreferences();
   const { contestId = '' } = useParams<{ contestId: string }>();
 
   const [search, setSearch] = useState('');
   const myEntriesFilter = useMyEntriesFilter();
-  // #1762 — an entry a link names (`?entry=`) opens and scrolls into view.
-  const linkedEntry = useLinkedEntry();
-  const landOn = useLandOnEntry();
   // Which event's picks the board shows (#713); null is the server's choice, its latest revealed.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
 
@@ -165,8 +80,6 @@ export function ContestLeaderboardPage() {
   });
   const { leagueCode, viewer } = useContestLeague(contestQuery.data?.leagueId);
   const mySquadId = viewer.mySquadId;
-  // Every row starts closed, the viewer's own too (#4097): opening one reads its picks.
-  const openRows = useOpenEntryRows([]);
   // Only a board that says a round names one, so no other reads them.
   const currentRound = leaderboardQuery.data?.currentRound ?? null;
   const rounds = useEventRoundNames(currentRound === null ? '' : leaderboardQuery.data?.sportEventId ?? '');
@@ -229,23 +142,13 @@ export function ContestLeaderboardPage() {
     ? displayString('page.contests.boardCountingRule', { counted: countedPicks, total: pickCount, participants: participantNoun.many })
     : null;
 
-  const isMine = (entry: ContestEntryStandingSummaryDto) => isMySquadsEntry(mySquadId)(toBoardRow(entry));
-  // #1750 — the switch is offered when the whole board holds one of the viewer's entries; the API
-  // answers the entries My entries and the search keep, each at its real place (#3173).
-  const hasMine = board.entries.some(isMine);
-  const matchingEntries = shownQuery.data.entries;
-  const linkedRow = matchingEntries.find((entry) => entry.id === linkedEntry.entryId);
-  landOn(linkedRow?.id ?? null, () => {
-    if (linkedRow) openRows.open(linkedRow.id);
-  });
-
   return (
     <LeaderboardFrame
       contest={contest}
       isUnscored={board.standsLevel}
       finalRows={board.entries.map((entry) => ({
         entryName: entry.name,
-        isMine: isMine(entry),
+        isMine: isMySquadsEntry(mySquadId)(toBoardRow(entry)),
         position: entry.position,
         score: entry.totalText ?? '',
       }))}
@@ -271,55 +174,17 @@ export function ContestLeaderboardPage() {
         value={board.sportEventId}
       />
 
-      <LeaderboardSection>
-        {board.entries.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <Input
-                aria-label={displayString('page.contests.boardFindEntry')}
-                className="max-w-xs"
-                data-testid="contest-leaderboard-search"
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={displayString('page.contests.boardFindEntry')}
-                type="search"
-                value={search}
-              />
-              {hasMine ? (
-                <MyEntriesToggle
-                  checked={myEntriesFilter.isOn}
-                  onCheckedChange={myEntriesFilter.setOn}
-                />
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-        <div className="space-y-3" data-testid="contest-leaderboard-entries">
-          {board.entries.length === 0 ? (
-            <EmptyState body={displayString('page.contests.boardNoEntries')} />
-          ) : matchingEntries.length === 0 ? (
-            <EmptyState body={displayString('page.contests.boardNoMatch')} testId="contest-leaderboard-no-match" />
-          ) : (
-            matchingEntries.map((entry) => (
-              <EntryBlock
-                contest={contest}
-                entry={entry}
-                isMine={isMine(entry)}
-                isOpen={openRows.isOpen(entry.id)}
-                key={entry.id}
-                leagueCode={leagueCode}
-                onToggle={() => {
-                  // Closing the linked entry drops it from the address, so a reload doesn't open it again.
-                  if (entry.id === linkedEntry.entryId && openRows.isOpen(entry.id)) {
-                    linkedEntry.clear();
-                  }
-                  openRows.toggle(entry.id);
-                }}
-                slot={shownSlot}
-              />
-            ))
-          )}
-        </div>
-      </LeaderboardSection>
+      <LeaderboardEntryRows
+        contest={contest}
+        emptyMessage={displayString('page.contests.boardNoEntries')}
+        entries={board.entries}
+        leagueCode={leagueCode}
+        mySquadId={mySquadId}
+        onSearch={setSearch}
+        search={search}
+        shownEntries={shownQuery.data.entries}
+        slot={shownSlot}
+      />
     </LeaderboardFrame>
   );
 }

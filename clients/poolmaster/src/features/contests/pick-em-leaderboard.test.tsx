@@ -1,28 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestLeaderboardPage } from './contest-leaderboard-page';
 import { bracketLeagueContextFixture } from './test/bracket-fixtures';
-import {
-  NFL_TEAMS,
-  pickEmBoardContestFixture,
-  pickEmLeaderboardFixture,
-  pickEmWeekFixture,
-  week1Games,
-  week2BoardGamesFixture,
-  weekPick,
-} from './test/pick-em-fixtures';
+import { pickEmPicks, standingWith } from './test/entry-standing-fixtures';
+import { pickEmBoardContestFixture, pickEmLeaderboardFixture } from './test/pick-em-fixtures';
 
 const {
   getPickEmLeaderboardMock,
   getContestLeaderboardMock,
   getContestMock,
-  getEventBracketMock,
+  getContestEntryStandingMock,
   getGamePicksMock,
   getLeagueMock,
-  listEventFieldTeamsMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
@@ -31,10 +23,9 @@ const {
     getPickEmLeaderboardMock: vi.fn(),
     getContestLeaderboardMock: vi.fn(),
     getContestMock: vi.fn(),
-    getEventBracketMock: vi.fn(),
+    getContestEntryStandingMock: vi.fn(),
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
-    listEventFieldTeamsMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -43,12 +34,9 @@ bindApiMocks({
   getPickEmLeaderboard: getPickEmLeaderboardMock,
   getContest: getContestMock,
   getContestLeaderboard: getContestLeaderboardMock,
-  // #1751 — an opened entry lists the current week's games, named from the week's field, and the
-  // viewer's own entries show their picks from their own picks read.
-  getEventBracket: getEventBracketMock,
+  getContestEntryStanding: getContestEntryStandingMock,
   getGamePicks: getGamePicksMock,
   getLeague: getLeagueMock,
-  listEventFieldTeams: listEventFieldTeamsMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -76,239 +64,194 @@ vi.mock('@/lib/logger', () => ({
   getLogger: () => mockLogger,
 }));
 
-function EntryDestination() {
-  const { entryId } = useParams<{ entryId: string }>();
-  return <div data-testid="entry-destination">{entryId}</div>;
-}
-
 function renderLeaderboard(search = '') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
+  return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1/leaderboard', search }]}>
         <Routes>
           <Route element={<ContestLeaderboardPage />} path="/league/:leagueCode/contests/:contestId/leaderboard" />
-          <Route element={<EntryDestination />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-/** The viewer's own week 2 picks, as their picks read returns them: Monday's pick included. */
-function ownWeek2Picks() {
-  return pickEmWeekFixture({
-    sportEventId: 'week-2',
-    status: 'SUBMITTED',
-    games: week1Games({
-      1: { sportEventRoundMatchId: 'week2-game-3', pick: weekPick(NFL_TEAMS.packers) },
-      2: { sportEventRoundMatchId: 'week2-game-1', status: 'COMPLETED', pick: weekPick(NFL_TEAMS.bills, { outcome: 'BUSTED', points: 0 }) },
-      3: { sportEventRoundMatchId: 'week2-game-2', status: 'COMPLETED', pick: weekPick(NFL_TEAMS.eagles, { outcome: 'CORRECT', points: 1 }) },
-    }),
-  });
+/** `entryId`'s row as its own read opens it, in the week asked for. */
+function openedRow(entryId: string, contestSeasonSlotId: string | undefined) {
+  return { data: standingWith(pickEmPicks(), { id: entryId, contestSeasonSlotId, slotResult: { displayPosition: 'T1', totalText: '1' } }) };
 }
 
-function primeMocks(board = pickEmLeaderboardFixture()) {
-  getContestMock.mockResolvedValue({ data: { contest: pickEmBoardContestFixture({ status: 'ACTIVE' }) } });
-  getPickEmLeaderboardMock.mockResolvedValue({ data: board });
+function primeMocks(board = pickEmLeaderboardFixture(), contestStatus: 'ACTIVE' | 'COMPLETED' = 'ACTIVE') {
+  getContestMock.mockResolvedValue({ data: { contest: pickEmBoardContestFixture({ status: contestStatus }) } });
+  getPickEmLeaderboardMock.mockResolvedValue({ data: { ...board, contestStatus } });
   getLeagueMock.mockResolvedValue({ data: bracketLeagueContextFixture() });
-  getGamePicksMock.mockResolvedValue({ data: ownWeek2Picks() });
+  getContestEntryStandingMock.mockImplementation(({ path, query }: { path: { entryId: string }; query: { contestSeasonSlotId?: string } }) => Promise.resolve(openedRow(path.entryId, query.contestSeasonSlotId)));
 }
+
+/** The rows on screen, in order. */
+const shownEntryIds = () => screen.getAllByTestId(/^contest-leaderboard-entry-entry-/).map((row) => row.getAttribute('data-entry-id'));
 
 describe('Pick\'em contest leaderboard', () => {
   afterEach(() => {
-    for (const mock of [getPickEmLeaderboardMock, getContestLeaderboardMock, getContestMock, getLeagueMock, getEventBracketMock, getGamePicksMock, listEventFieldTeamsMock]) {
+    for (const mock of [getPickEmLeaderboardMock, getContestLeaderboardMock, getContestMock, getLeagueMock, getContestEntryStandingMock, getGamePicksMock]) {
       mock.mockReset();
     }
   });
 
-  it('marks a cancelled week with the grey Cancelled chip in place of words in the heading, and a week on schedule with none', async () => {
-    const board = pickEmLeaderboardFixture();
-    primeMocks({
-      ...board,
-      weeks: [
-        { ...board.weeks[0], status: 'CANCELLED', settled: true },
-        { ...board.weeks[1], status: 'SCHEDULED', started: false },
-      ],
-    });
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('pick-em-leaderboard-week-slot-week-1-schedule')).toHaveTextContent('Cancelled');
-    expect(screen.queryByTestId('pick-em-leaderboard-week-slot-week-2-schedule')).not.toBeInTheDocument();
-    expect(screen.queryByText(/\(cancelled\)/)).not.toBeInTheDocument();
-  });
-
-  it('heads the board Entry, Season, then the weeks newest first with the current one live, and never reads the roster leaderboard', async () => {
+  it('lists each entry with its place, season total, picks right and picks winning now, every row closed, the viewer\'s own too, reading no entry\'s picks', async () => {
     primeMocks();
     renderLeaderboard();
 
-    const table = await screen.findByTestId('pick-em-leaderboard-table');
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent.replace('↕', ''))).toEqual(['Entry', 'Season', 'Week 2Live', 'Week 1']);
-    expect(screen.getByTestId('pick-em-leaderboard-week-slot-week-2-live')).toBeInTheDocument();
-    expect(screen.getByTestId('pick-em-leaderboard-place-entry-2')).toHaveTextContent('1');
-    expect(screen.getByTestId('pick-em-leaderboard-total-entry-2')).toHaveTextContent('3 pts');
+    expect(await screen.findByTestId('contest-leaderboard-position-entry-2')).toHaveTextContent('1');
+    expect(shownEntryIds()).toEqual(['entry-2', 'entry-1']);
+    expect(screen.getByTestId('contest-leaderboard-total-entry-2')).toHaveTextContent('3');
+    expect(screen.getByTestId('contest-leaderboard-note-entry-2')).toHaveTextContent('3 right · 1 winning now');
+    expect(screen.getByTestId('contest-leaderboard-note-entry-1')).toHaveTextContent('1 right · 0 winning now');
+    await waitFor(() => expect(screen.getByTestId('contest-leaderboard-entry-entry-1')).toHaveAttribute('data-mine', 'true'));
+    for (const entryId of ['entry-1', 'entry-2']) {
+      expect(screen.getByTestId(`contest-leaderboard-entry-toggle-${entryId}`)).toHaveAttribute('aria-expanded', 'false');
+    }
     expect(screen.getByTestId('pick-em-leaderboard-mode')).toHaveTextContent('Straight up');
+    expect(getContestEntryStandingMock).not.toHaveBeenCalled();
+    // Neither the lineup board nor the viewer's own pick sheet is this page's to read.
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
+    expect(getGamePicksMock).not.toHaveBeenCalled();
   });
 
-  it('highlights the row of the entry a link names (?entry=) and scrolls it into view', async () => {
+  it('says only the picks right, and nothing about winning now, while no game is being played', async () => {
+    const board = pickEmLeaderboardFixture();
+    primeMocks({ ...board, entries: board.entries.map((entry) => ({ ...entry, standing: { kind: 'PICK_EM', correctPickCount: 3, winningInPlayPickCount: null } })) });
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-leaderboard-note-entry-2')).toHaveTextContent(/^3 right$/);
+  });
+
+  it('reads one entry\'s picks when its row is opened, in the week under way, and shows them by game until it is closed', async () => {
+    primeMocks();
+    renderLeaderboard();
+    const toggle = await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2');
+
+    fireEvent.click(toggle);
+
+    expect(await screen.findByTestId('entry-standing-game-week2-game-1-pick-entry-2')).toHaveTextContent('KC');
+    expect(screen.getByTestId('entry-standing-game-week2-game-2-pick-entry-2')).toHaveTextContent('DAL');
+    expect(screen.getByTestId('leaderboard-row-slot-entry-2')).toHaveTextContent('Week 2: T1 · 1');
+    expect(getContestEntryStandingMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' }, query: { contestSeasonSlotId: 'slot-week-2' } }));
+
+    fireEvent.click(toggle);
+
+    expect(screen.queryByTestId('entry-standing-pick-em')).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens an entry on the earlier week the viewer turns to, offering only the weeks that have started', async () => {
+    const board = pickEmLeaderboardFixture();
+    primeMocks({ ...board, weeks: [...board.weeks, { contestSeasonSlotId: 'slot-week-3', name: 'Week 3', status: 'SCHEDULED', started: false }] });
+    renderLeaderboard();
+    const switcher = await screen.findByTestId('pick-em-leaderboard-week-switcher');
+    expect(switcher).toHaveValue('slot-week-2');
+    expect(within(switcher).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['slot-week-1', 'slot-week-2']);
+
+    fireEvent.change(switcher, { target: { value: 'slot-week-1' } });
+    fireEvent.click(screen.getByTestId('contest-leaderboard-entry-toggle-entry-2'));
+
+    expect(await screen.findByTestId('leaderboard-row-slot-entry-2')).toHaveTextContent('Week 1: T1 · 1');
+    expect(getContestEntryStandingMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ query: { contestSeasonSlotId: 'slot-week-1' } }));
+  });
+
+  it('names a week called off in the page\'s cancelled notice, from the board\'s own list of weeks', async () => {
+    const board = pickEmLeaderboardFixture();
+    primeMocks({ ...board, weeks: [{ ...board.weeks[0], status: 'CANCELLED' }, board.weeks[1]] });
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-schedule-notice')).toHaveTextContent('Week 1');
+  });
+
+  it('reads the board again when its answer says to, keeping an opened entry open, and never reads a final one again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const board = pickEmLeaderboardFixture();
+      primeMocks(board);
+      const { unmount } = renderLeaderboard();
+      fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2'));
+      await screen.findByTestId('entry-standing-pick-em');
+      getPickEmLeaderboardMock.mockResolvedValue({ data: { ...board, entries: board.entries.map((entry) => ({ ...entry, totalText: '4' })) } });
+
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+      expect(await screen.findByTestId('contest-leaderboard-total-entry-2')).toHaveTextContent('4');
+      expect(screen.getByTestId('contest-leaderboard-entry-toggle-entry-2')).toHaveAttribute('aria-expanded', 'true');
+      unmount();
+
+      primeMocks({ ...board, checkAgainAt: null }, 'COMPLETED');
+      renderLeaderboard();
+      await screen.findByTestId('contest-leaderboard-position-entry-2');
+      const readsOnceFinal = getPickEmLeaderboardMock.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(getPickEmLeaderboardMock.mock.calls.length).toBe(readsOnceFinal);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('heads a final board with its winner and their season total', async () => {
+    primeMocks({ ...pickEmLeaderboardFixture(), checkAgainAt: null }, 'COMPLETED');
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-winners')).toHaveTextContent('Chalk All The Way');
+  });
+
+  it('opens the entry a link names (?entry=), scrolled into view, and leaves the others closed', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     primeMocks();
     renderLeaderboard('?entry=entry-1');
 
-    const row = await screen.findByTestId('pick-em-leaderboard-row-entry-1');
-    expect(row).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('pick-em-leaderboard-row-entry-2')).not.toHaveAttribute('aria-current');
+    expect(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-1')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('contest-leaderboard-entry-toggle-entry-2')).toHaveAttribute('aria-expanded', 'false');
     expect(scroll).toHaveBeenCalledTimes(1);
     scroll.mockRestore();
   });
 
-  it('shows each week\'s picks right with a medal for the week\'s top three, a dash for a week not submitted, and the viewer\'s best place', async () => {
-    primeMocks();
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('pick-em-leaderboard-week-slot-week-1-entry-2')).toHaveTextContent('2🥇');
-    expect(screen.getByTestId('pick-em-leaderboard-week-slot-week-2-entry-1')).toHaveTextContent('1🥇');
-    expect(screen.getByTestId('pick-em-leaderboard-week-slot-week-1-entry-1')).toHaveTextContent('—');
-    expect(screen.queryByTestId('pick-em-leaderboard-week-slot-week-1-entry-1-medal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('pick-em-leaderboard-my-best')).toHaveTextContent('Your best: 2 · Morgan’s Picks, 1 pt');
-    // In the Standings title bar, beside the title, not above the board among the page's notes.
-    expect(within(screen.getByRole('region', { name: 'Standings' })).getByTestId('pick-em-leaderboard-my-best')).toBeInTheDocument();
-  });
-
-  it('opens a week\'s count to how the week went: picks right of its games, the place among the entries placed, and the teams missed', async () => {
-    primeMocks();
-    renderLeaderboard();
-
-    // Once the viewer's league has loaded the board stops re-rendering its rows.
-    await screen.findByTestId('pick-em-leaderboard-my-best');
-    fireEvent.click(screen.getByTestId('pick-em-leaderboard-week-slot-week-2-entry-2-peek'));
-
-    const peek = await screen.findByTestId('pick-em-leaderboard-week-slot-week-2-entry-2-peek-callout');
-    expect(peek).toHaveTextContent('Week 2');
-    expect(peek).toHaveTextContent('Right1 of 3');
-    expect(peek).toHaveTextContent('PlaceT1 of 2');
-    expect(peek).toHaveTextContent('MissedDAL');
-  });
-
-  it('opens the viewer\'s own entry to the current week\'s games with its picks, Monday\'s too before it kicks off, and leaves another\'s closed', async () => {
-    primeMocks();
-    renderLeaderboard();
-
-    const mondayPick = await screen.findByTestId('pick-em-leaderboard-pick-week2-game-3-entry-1');
-    expect(mondayPick).toHaveTextContent('GB');
-    expect(mondayPick).toHaveAttribute('data-outcome', 'PENDING');
-    expect(screen.getByTestId('pick-em-leaderboard-game-week2-game-1-entry-1')).toHaveTextContent(/BUF at KC.*KC 27–\u206020/);
-    expect(screen.getByTestId('pick-em-leaderboard-pick-week2-game-1-entry-1')).toHaveAttribute('data-outcome', 'BUSTED');
-    expect(screen.getByTestId('pick-em-leaderboard-toggle-entry-1')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('pick-em-leaderboard-toggle-entry-2')).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByTestId('pick-em-leaderboard-game-week2-game-1-entry-2')).not.toBeInTheDocument();
-    // The week's games, their teams and results come with the board: no event read of its own.
-    expect(getEventBracketMock).not.toHaveBeenCalled();
-    expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
-  });
-
-  it('marks a postponed game of the opened entry\'s week with the gold Postponed chip, and no other game', async () => {
-    primeMocks({ ...pickEmLeaderboardFixture(), currentWeekGames: week2BoardGamesFixture({ 3: { status: 'POSTPONED' } }) });
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('pick-em-leaderboard-game-week2-game-3-entry-1-schedule')).toHaveTextContent('Postponed');
-    expect(screen.queryByTestId('pick-em-leaderboard-game-week2-game-1-entry-1-schedule')).not.toBeInTheDocument();
-  });
-
-  it('opens another entry to its picks on the games that have kicked off, marked right or missed, and never shows its pick on a game still to come', async () => {
-    primeMocks();
-    renderLeaderboard();
-    // Once the viewer's own entry has opened, the board and its league have loaded.
-    await screen.findByTestId('pick-em-leaderboard-game-week2-game-1-entry-1');
-
-    fireEvent.click(screen.getByTestId('pick-em-leaderboard-toggle-entry-2'));
-
-    const right = await screen.findByTestId('pick-em-leaderboard-pick-week2-game-1-entry-2');
-    expect(right).toHaveTextContent('KC');
-    expect(within(right).getByLabelText('Right')).toBeInTheDocument();
-    const missed = screen.getByTestId('pick-em-leaderboard-pick-week2-game-2-entry-2');
-    expect(missed).toHaveTextContent('DAL');
-    expect(within(missed).getByLabelText('Missed')).toBeInTheDocument();
-    // Monday's game is listed with its kickoff, and no pick: the board holds none until it kicks off.
-    expect(screen.getByTestId('pick-em-leaderboard-game-week2-game-3-entry-2')).toHaveTextContent('CHI at GB');
-    expect(screen.queryByTestId('pick-em-leaderboard-pick-week2-game-3-entry-2')).not.toBeInTheDocument();
-    // Only the viewer's own picks are read; another entry's come from the board alone.
-    expect(getGamePicksMock).toHaveBeenCalledTimes(1);
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'slot-week-2' } }));
-  });
-
-  it('opens every entry with Show all details, then closes them with Hide all details', async () => {
-    primeMocks();
-    renderLeaderboard();
-
-    fireEvent.click(await screen.findByTestId('pick-em-leaderboard-toggle-all'));
-    await waitFor(() => expect(screen.getByTestId('pick-em-leaderboard-toggle-entry-2')).toHaveAttribute('aria-expanded', 'true'));
-    expect(screen.getByTestId('pick-em-leaderboard-toggle-all')).toHaveTextContent('Hide all details');
-
-    fireEvent.click(screen.getByTestId('pick-em-leaderboard-toggle-all'));
-    expect(screen.getByTestId('pick-em-leaderboard-toggle-entry-1')).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByTestId('pick-em-leaderboard-game-week2-game-1-entry-1')).not.toBeInTheDocument();
-  });
-
-  it('marks live only the week the API says is live, and none when it says the current week is not, whatever the week\'s own started and settled say', async () => {
+  it('asks the API for the viewer\'s entries with My entries on, and for those a search finds, and shows the rows it answers', async () => {
     const board = pickEmLeaderboardFixture();
-    primeMocks({ ...board, currentWeekLive: false });
-    renderLeaderboard();
-
-    const table = await screen.findByTestId('pick-em-leaderboard-table');
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent.replace('↕', ''))).toEqual(['Entry', 'Season', 'Week 2', 'Week 1']);
-  });
-
-  it('asks the API for the viewer\'s entries with My entries on and shows the rows it answers', async () => {
     primeMocks();
-    const board = pickEmLeaderboardFixture();
-    // The API's answer to My entries: the viewer's entry-1 alone; its narrowing has its own tests.
-    getPickEmLeaderboardMock.mockImplementation((options: unknown) => Promise.resolve({
-      data: JSON.stringify(options).includes('"mine"') ? { ...board, entries: board.entries.filter((entry) => entry.entryId === 'entry-1') } : board,
+    // The API's answers to My entries and to the search; its narrowing has its own tests.
+    getPickEmLeaderboardMock.mockImplementation(({ query }: { query?: { mine?: string; search?: string } }) => Promise.resolve({
+      data: { ...board, entries: board.entries.filter((entry) => (!query?.mine || entry.id === 'entry-1') && !query?.search) },
     }));
     renderLeaderboard('?mine=1');
 
     expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
-    expect(await screen.findByTestId('pick-em-leaderboard-row-entry-1')).toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-leaderboard-row-entry-2')).not.toBeInTheDocument();
-    expect(JSON.stringify(getPickEmLeaderboardMock.mock.calls)).toContain('"mine":"true"');
+    await waitFor(() => expect(shownEntryIds()).toEqual(['entry-1']));
+    expect(getPickEmLeaderboardMock).toHaveBeenCalledWith(expect.objectContaining({ query: expect.objectContaining({ mine: 'true' }) as unknown }));
+
+    fireEvent.change(screen.getByTestId('contest-leaderboard-search'), { target: { value: 'nobody' } });
+
+    expect(await screen.findByTestId('contest-leaderboard-no-match')).toBeInTheDocument();
+    expect(getPickEmLeaderboardMock).toHaveBeenCalledWith(expect.objectContaining({ query: expect.objectContaining({ search: 'nobody' }) as unknown }));
   });
 
-  it('lists entries unranked and unopenable before the first kickoff, reading no picks, and says points show from then', async () => {
+  it('lists entries unranked before the first kickoff and says points show from then', async () => {
     const before = pickEmLeaderboardFixture();
     primeMocks({
       ...before,
       currentWeekId: 'slot-week-1',
-      currentWeekLive: false,
-      weeks: before.weeks.map((week) => ({ ...week, status: 'SCHEDULED', started: false, settled: false, winnerEntryIds: [] })),
-      entries: before.entries.map((entry) => ({
-        ...entry,
-        position: null,
-        displayPosition: null,
-        totalPoints: 0,
-        weeks: entry.weeks.map((week) => ({ ...week, points: null, position: null, displayPosition: null, weeklyWinner: false, correctPickCount: null, missedPicks: [] })),
-        currentWeekPicks: [],
-      })),
-      currentWeekGames: [],
+      weeks: before.weeks.map((week) => ({ ...week, status: 'SCHEDULED', started: false })),
+      entries: before.entries.map((entry) => ({ ...entry, position: null, displayPosition: null, totalText: '0', standing: { kind: 'PICK_EM', correctPickCount: 0, winningInPlayPickCount: null } })),
     });
     renderLeaderboard();
 
     expect(await screen.findByTestId('pick-em-leaderboard-not-started')).toHaveTextContent('Points show from the first kickoff.');
-    expect(screen.getByTestId('pick-em-leaderboard-place-entry-2')).toHaveTextContent('—');
-    expect(screen.queryByTestId('pick-em-leaderboard-my-best')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-leaderboard-toggle-entry-1')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-leaderboard-week-slot-week-1-live')).not.toBeInTheDocument();
-    expect(getGamePicksMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('contest-leaderboard-position-entry-2')).toHaveTextContent('—');
+    expect(screen.queryByTestId('pick-em-leaderboard-week-switcher')).not.toBeInTheDocument();
   });
 
-  it('links each entry to its weeks of picks', async () => {
-    primeMocks();
+  it('says no entry has submitted a week yet, with nothing to search, for a board with none', async () => {
+    primeMocks(pickEmLeaderboardFixture({ entries: [] }));
     renderLeaderboard();
 
-    // Once the viewer's league has loaded the board stops re-rendering its rows.
-    await screen.findByTestId('pick-em-leaderboard-my-best');
-    fireEvent.click(screen.getByTestId('pick-em-leaderboard-entry-link-entry-2'));
-    expect(await screen.findByTestId('entry-destination')).toHaveTextContent('entry-2');
+    expect(await screen.findByTestId('contest-leaderboard-entries')).toHaveTextContent('No entry has submitted a week yet.');
+    expect(screen.queryByTestId('contest-leaderboard-search')).not.toBeInTheDocument();
   });
 });

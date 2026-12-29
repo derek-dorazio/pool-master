@@ -15,6 +15,8 @@ import {
   seriesGameStateOf,
   matchHomeAwayOf,
   matchScoreOf,
+  leadingParticipantId,
+  winnerOfSides,
   opposingSideOf,
   sideOf,
   type SportEventRoundMatchGame,
@@ -112,6 +114,38 @@ describe('the side that won a Game', () => {
     expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 1, 5), sideResult(2, 1, 3)])).winnerSideNumber).toBe(1);
     expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 2), sideResult(2, 2)])).winnerSideNumber).toBeNull();
     expect(seriesGameStateOf(game(1, MatchStatus.COMPLETED, [sideResult(1, 2, 4), sideResult(2, 2, 4)])).winnerSideNumber).toBeNull();
+  });
+});
+
+describe('the side its scores name the winner', () => {
+  const side = (sideNumber: number, score: number | null, shootoutScore: number | null = null) => ({ sideNumber, score, shootoutScore });
+
+  it('names the higher score, a level score\'s higher shoot-out, and no one when level with no shoot-out, a score missing or a side missing', () => {
+    expect(winnerOfSides([side(1, 20), side(2, 24)])).toBe(2);
+    expect(winnerOfSides([side(1, 1, 5), side(2, 1, 4)])).toBe(1);
+    expect(winnerOfSides([side(1, 1, 4), side(2, 1, 4)])).toBeNull();
+    expect(winnerOfSides([side(1, 17), side(2, 17)])).toBeNull();
+    expect(winnerOfSides([side(1, null), side(2, 3)])).toBeNull();
+    expect(winnerOfSides([side(1, 3)])).toBeNull();
+  });
+});
+
+describe('the team ahead in a match as its scores stand', () => {
+  const single = roundSlot(SlotKind.FINAL);
+  const series = { ...roundSlot(SlotKind.FINAL), seriesGames: 7, seriesFormat: SeriesFormat.BEST_OF };
+  const sides = [1, 2].map((sideNumber) => ({ sideNumber, sportEventParticipantId: `team-${String(sideNumber)}`, id: `side-${String(sideNumber)}`, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: null }));
+  const ahead = (slot: typeof single, games: readonly SportEventRoundMatchGame[]) => leadingParticipantId({ slot, sides, games });
+
+  it('is the higher score, a level score\'s higher shoot-out, and no one while it is level or not under way', () => {
+    expect(ahead(single, [game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 7), sideResult(2, 14)])])).toBe('team-2');
+    expect(ahead(single, [game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 1, 3), sideResult(2, 1, 2)])])).toBe('team-1');
+    expect(ahead(single, [game(1, MatchStatus.IN_PROGRESS, [sideResult(1, 7), sideResult(2, 7)])])).toBeNull();
+    expect(ahead(single, [])).toBeNull();
+  });
+
+  it('is the team ahead on Games won in a series, whatever the Game being played stands at', () => {
+    const wonByOne = game(1, MatchStatus.COMPLETED, [sideResult(1, 3), sideResult(2, 1)]);
+    expect(ahead(series, [wonByOne, game(2, MatchStatus.IN_PROGRESS, [sideResult(1, 0), sideResult(2, 5)])])).toBe('team-1');
   });
 });
 

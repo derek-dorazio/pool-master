@@ -81,8 +81,8 @@ export function survivorPicks(overrides: Partial<SurvivorPicks> = {}): SurvivorP
 
 /** entry-2's standing with `picks`, and a live contest's check-again time; `overrides` settle it. */
 export function standingWith(picks: Picks, overrides: Partial<ContestEntryStandingDetailDto> = {}): ContestEntryStandingDetailDto {
-  const standing: ContestEntryStandingDetailDto['standing'] = picks.kind === LeaderboardKind.PICK_EM ? { kind: 'PICK_EM', correctPickCount: 1 }
-    : picks.kind === LeaderboardKind.SURVIVOR ? { kind: 'SURVIVOR', alive: true }
+  const standing: ContestEntryStandingDetailDto['standing'] = picks.kind === LeaderboardKind.PICK_EM ? { kind: 'PICK_EM', correctPickCount: 1, winningInPlayPickCount: null }
+    : picks.kind === LeaderboardKind.SURVIVOR ? { kind: 'SURVIVOR', alive: true, eliminatedInSlotId: null, livesLeft: 1, currentWeekPick: null }
     : picks.kind === LeaderboardKind.ROSTER ? { kind: 'ROSTER' }
     : bracketStandingFixture().standing;
   return bracketStandingFixture({ picks, standing, ...overrides });

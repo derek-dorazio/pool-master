@@ -7,10 +7,10 @@
  *
  * Don't use for: a settled slot, whose picks' results are saved rows.
  */
-import type { LeaderboardKind, PickOutcome } from '@poolmaster/shared/domain';
+import type { LeaderboardKind, PickOutcome, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PickEmBoardGameRow } from '../../mappers/pick-em-leaderboard.mapper';
 import type { BracketGames } from './bracket-standings';
-import type { PickedParticipant, RosterPicks } from '../../mappers/contest-entry-standing.mapper';
+import type { PickedParticipant, RosterPicks, SurvivorPicks } from '../../mappers/contest-entry-standing.mapper';
 import type { ShownBracketPick } from './bracket-sheet';
 import type { ParticipantScoreDetail } from './contest-leaderboard-calculator';
 
@@ -22,6 +22,8 @@ export interface LivePickEmPick {
   outcome: PickOutcome;
   /** What it earned; null while PENDING. */
   points: number | null;
+  /** Whether it would come true if its game, being played, ended now (`isPickWinningNow`). */
+  winningNow: boolean;
   /** Whether its game has kicked off, so every member may see it. The board is computed again at each kickoff. */
   revealed: boolean;
 }
@@ -31,8 +33,17 @@ export interface LivePickEmWeek {
   games: ReadonlyMap<string, PickEmBoardGameRow>;
   /** Each entry's picks that count, in game order, by entry id; an entry that did not submit the week has none. */
   picksByEntry: ReadonlyMap<string, readonly LivePickEmPick[]>;
+  /** Each entry's own place and points in the week, by entry id; an entry that did not submit it has none. */
+  resultByEntry: ReadonlyMap<string, { displayPosition: string | null; totalText: string }>;
   /** Whether the week's tiebreaker game has kicked off, so every member may see the guesses. */
   tiebreakerRevealed: boolean;
+}
+
+/** One entry's week of a survivor season that has not settled: how it is going, and its pick from its game's kickoff. */
+export interface LiveSurvivorWeek {
+  outcome: SurvivorWeekOutcome | null;
+  /** Null with no pick, and until the picked team's game has kicked off. */
+  pick: SurvivorPicks['pick'];
 }
 
 /** A bracket being played: its games once, and each submitted entry's standing picks as scored. */
@@ -66,12 +77,13 @@ export interface LiveLineups {
   }>;
 }
 
-/** What each kind of board keeps beside its rows. A survivor's picks are on the board itself. */
+/** What each kind of board keeps beside its rows. */
 export interface BoardDetails {
   [LeaderboardKind.ROSTER]: LiveLineups;
   /** Null for a settled bracket, whose picks are saved rows. */
   [LeaderboardKind.BRACKET]: LiveBracket | null;
   /** The weeks being played, by covered slot. */
   [LeaderboardKind.PICK_EM]: ReadonlyMap<string, LivePickEmWeek>;
-  [LeaderboardKind.SURVIVOR]: null;
+  /** The weeks not settled yet, by covered slot, each entry's by its id. */
+  [LeaderboardKind.SURVIVOR]: ReadonlyMap<string, ReadonlyMap<string, LiveSurvivorWeek>>;
 }
