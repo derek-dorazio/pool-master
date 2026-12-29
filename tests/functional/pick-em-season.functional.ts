@@ -333,11 +333,11 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       [entries.alice]: ['2', '11', [['7', '1'], ['4', '2']]],
       [entries.cara]: ['3', '6', [['6', '3'], null]],
     });
-    // The board's rows open on week 2. Every row says its picks right over both weeks, and that none
-    // is winning in a game being played: week 2's four games are all over.
+    // The board's rows open on week 2. Every row says its picks right over both weeks, and counts
+    // none winning now, since no game is being played: week 2's four games are all over.
     const liveBoard = await leaderboard();
     expect(liveBoard.currentWeekId).toBe(week2Slot);
-    const right = (correctPickCount: number) => ({ kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: 0 });
+    const right = (correctPickCount: number) => ({ kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: null });
     expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.id, entry.standing]))).toEqual({ [entries.alice]: right(4), [entries.bob]: right(4), [entries.cara]: right(3) });
     // An opened row's picks: the settled week from what its settle saved, the live one off the board.
     expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.id, entry.weeks.map((week) => week.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome]))]))).toEqual({

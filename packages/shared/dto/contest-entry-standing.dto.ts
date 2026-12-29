@@ -36,7 +36,7 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal(LeaderboardKind.PICK_EM),
     correctPickCount: z.number().int().min(0).describe('How many of the entry\'s picks have come true over the contest\'s weeks so far: games finished and picked right (covered, against the spread).'),
-    winningInPlayPickCount: z.number().int().min(0).nullable().describe('How many of the entry\'s picks would come true if the games being played ended now, by the rule that decides a finished game (covering, against the spread; a level game or a push is not winning). Null while no week is being played.'),
+    winningInPlayPickCount: z.number().int().min(0).nullable().describe('How many of the entry\'s picks would come true if the games being played ended now, by the rule that decides a finished game (covering, against the spread; a level game or a push is not winning). Null while none of its contest\'s games is being played.'),
   }).describe('A pick\'em contest.'),
   z.object({
     kind: z.literal(LeaderboardKind.SURVIVOR),

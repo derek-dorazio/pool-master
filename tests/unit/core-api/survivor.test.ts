@@ -29,6 +29,7 @@ import {
   LeaderboardKind,
   MatchStatus,
   ContestType,
+  SeasonSlotStatus,
   SportEventStatus,
   SurvivorWeekOutcome,
   type ContestEntry,
@@ -875,6 +876,31 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek2();
     context.setNow(later(WEEK_2, 26));
     expect(Object.values(await rowsOf()).map((row) => row.kind === LeaderboardKind.SURVIVOR && row.currentWeekPick)).toEqual([null, null, null, null]);
+  });
+
+  it('lists a week called off on its own as cancelled, while the event that plays it goes on', async () => {
+    const context = setup();
+    context.setNow(later(WEEK_1, 2));
+    const contest = expectDefined(context.world.contests.get(context.contest.id));
+    context.world.contests.set(contest.id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.sportEventId === context.week2.id ? { ...slot, status: SeasonSlotStatus.CANCELLED } : slot)) });
+
+    expect((await context.leaderboard()).weeks.map((week) => week.status === SportEventStatus.CANCELLED)).toEqual([false, true, false]);
+  });
+
+  it('counts lives left while the season is played and none on its final board, whose winner needs no more', async () => {
+    const context = setup();
+    const livesLeft = async () => (await context.leaderboard()).entries.map(({ standing }) => (standing.kind === LeaderboardKind.SURVIVOR ? standing.livesLeft : undefined));
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.setNow(later(WEEK_1, 72));
+    expect(await livesLeft()).toEqual([1, 1, 1, 0]);
+
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+    context.setNow(later(WEEK_3, 72));
+    expect(await livesLeft()).toEqual([null, null, null, null]);
   });
 
   it('stands level until an entry has survived or lost a week, and keeps an open week\'s outcome and shown pick beside the board, a settled week\'s not', async () => {

@@ -27,6 +27,7 @@ import {
   firstCoveredSlotOfEvent,
   TiebreakerKind,
   PickOutcome,
+  SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError, type PickEmScoring } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -205,7 +206,7 @@ describe('loadPickEmWeekStandings', () => {
     context.playWeek1();
     const week = await week1Standings(context, { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: null });
 
-    expect(week).toMatchObject({ gameCount: 3, tiebreakerActual: 41, slotCancelled: false });
+    expect(week).toMatchObject({ gameCount: 3, tiebreakerActual: 41 });
     expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.tiebreakerValue, standing.displayPosition])).toEqual([
       ['Alice', 2, 40, '1'],
       ['Bob', 2, 50, '2'],
@@ -227,7 +228,7 @@ describe('loadPickEmWeekStandings — a ranked pick\'em (#2165)', () => {
     const week = await week1Standings(context, { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: 25 }, weekPollsOf([poll]));
 
     // Monday's game 3 has no ranked team: Alice's and Bob's picks on it count for nothing.
-    expect(week).toMatchObject({ gameCount: 2, tiebreakerActual: 41, slotCancelled: false });
+    expect(week).toMatchObject({ gameCount: 2, tiebreakerActual: 41 });
     expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.displayPosition])).toEqual([
       ['Bob', 2, '1'],
       ['Cara', 1, '2'],
@@ -533,22 +534,29 @@ describe('ContestService.getPickEmLeaderboard', () => {
     const context = setup();
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
 
-    expect(shown(await context.leaderboard())).toEqual([['Alice', '1', 'T1', 1, 0], ['Bob', '1', 'T1', 1, 0], ['Cara', '0', '3', 0, 0]]);
+    expect(shown(await context.leaderboard())).toEqual([['Alice', '1', 'T1', 1, null], ['Bob', '1', 'T1', 1, null], ['Cara', '0', '3', 0, null]]);
     expect((await context.model()).weeks[0]).toMatchObject({ started: true, winnerEntryIds: [] });
   });
 
-  it('counts the picks winning in the games being played, not those of a level game, a finished one or one still to come', async () => {
+  it('counts the picks winning in the games being played, not those of a level game, a finished one or one still to come, and answers no count between games', async () => {
     const context = setup();
     const { g1, g2 } = context.week1Games;
     context.play(g1, MatchSide.HOME, 24, 17);
     const underWay = (homeScore: number, awayScore: number) => context.games.putMatches([withHomeAway(expectDefined(context.games.matches.get(g2.id)), { status: MatchStatus.IN_PROGRESS, winnerSide: null, homeScore, awayScore })]);
     const winning = async () => (await context.leaderboard()).entries.map((entry) => [entry.name, entry.standing.kind === LeaderboardKind.PICK_EM ? entry.standing.winningInPlayPickCount : undefined]);
 
+    // The first game is over and the next has not kicked off: nothing is being played.
+    expect(await winning()).toEqual([['Alice', null], ['Bob', null], ['Cara', null]]);
+
     underWay(3, 10);
     expect(await winning()).toEqual([['Alice', 0], ['Bob', 1], ['Cara', 1]]);
 
     underWay(10, 10);
     expect(await winning()).toEqual([['Alice', 0], ['Bob', 0], ['Cara', 0]]);
+
+    // The week's last games are over, though it has not settled.
+    context.playWeek1();
+    expect(await winning()).toEqual([['Alice', null], ['Bob', null], ['Cara', null]]);
   });
 
   it('stands level until a pick comes true', async () => {
@@ -582,7 +590,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
     context.setNow(DURING_WEEK_2);
     context.play(context.week2Games.g4, MatchSide.HOME, 27, 3);
 
-    expect(shown(await context.leaderboard())).toEqual([['Alice', '3', 'T1', 3, 0], ['Bob', '3', 'T1', 3, 0], ['Cara', '1', '3', 1, 0]]);
+    expect(shown(await context.leaderboard())).toEqual([['Alice', '3', 'T1', 3, null], ['Bob', '3', 'T1', 3, null], ['Cara', '1', '3', 1, null]]);
     const model = await context.model();
     expect(model.weeks.map((week) => [week.name, week.winnerEntryIds])).toEqual([['Week 1', ['entry-alice']], ['Week 2', []]]);
     expect(model.entries.map((entry) => [entry.entryName, entry.weeks.map((week) => [week.points, week.displayPosition, week.correctPickCount])])).toEqual([
@@ -616,6 +624,16 @@ describe('ContestService.getPickEmLeaderboard', () => {
 
     const kept = await context.leaderboardStore.find({ contestId: contest.id, kind: LeaderboardKind.PICK_EM, shownSlot: DEFAULT_BOARD });
     expect(kept?.validUntil).toEqual(lock);
+  });
+
+  it('keeps its board no longer than to the next kickoff of a week being played, which shows that game\'s picks to every member', async () => {
+    const context = setup();
+    context.setNow(new Date(WEEK_1.getTime() + HOUR));
+
+    await context.leaderboard();
+
+    const kept = await context.leaderboardStore.find({ contestId: context.contest.id, kind: LeaderboardKind.PICK_EM, shownSlot: DEFAULT_BOARD });
+    expect(kept?.validUntil).toEqual(context.week1Games.g2.scheduledDate);
   });
 
   it('refuses the board of a COMPLETED contest whose settle saved no season standing for an entry it scored, or nothing for a week, rather than working either out', async () => {
@@ -668,6 +686,13 @@ describe('ContestService.getPickEmLeaderboard', () => {
     const model = await context.model();
     expect(model.weeks[1].winnerEntryIds).toEqual([]);
     expect(model.entries.map((entry) => entry.weeks[1]?.points)).toEqual([null, null, null]);
+  });
+
+  it('lists a week called off on its own as cancelled, while the event that plays it goes on', async () => {
+    const context = setup();
+    context.world.contests.set(context.contest.id, { ...context.contest, coveredSlots: context.contest.coveredSlots.map((slot) => (slot.sportEventId === context.week2.id ? { ...slot, status: SeasonSlotStatus.CANCELLED } : slot)) });
+
+    expect((await context.leaderboard()).weeks.map((week) => week.status === SportEventStatus.CANCELLED)).toEqual([false, true]);
   });
 
   describe('what it keeps beside its rows for an entry\'s opened row (#4096)', () => {

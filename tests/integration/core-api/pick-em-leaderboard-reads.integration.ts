@@ -241,7 +241,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
 
     // Two home wins picked and played; the third game is still to finish.
     expect(leaderboard.entries).toEqual([expect.objectContaining({
-      id: season.entry.id, position: 1, tied: false, totalText: '2', standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: 0 },
+      id: season.entry.id, position: 1, tied: false, totalText: '2', standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: null },
     })]);
     expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), season.contest.id, season.liveWeek.event.id));
   });
@@ -262,7 +262,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
 
     const during = await recordStatements(read);
 
-    expect(before.result).toEqual([{ kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: 0 }]);
+    expect(before.result).toEqual([{ kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: null }]);
     expect(during.result).toEqual([{ kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: 1 }]);
     expect(statementCounts(during.statements)).toEqual(statementCounts(before.statements));
   });

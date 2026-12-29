@@ -108,7 +108,7 @@ function PickEmBody({ entryId, slotId, week }: { entryId: string; slotId: string
                 </span>
               </span>
               <span className="min-w-0">
-                <PickCell label={pickLabel(pick.sportEventParticipantId, teamName)} pick={pick} testId={`${testId}-pick-${entryId}`} wraps />
+                <PickCell label={pickLabel(pick.sportEventParticipantId, teamName)} pick={pick} testId={`${testId}-pick-${entryId}`} />
                 {pick.confidence === null ? null : (
                   <Text as="span" className="block" data-testid={`${testId}-confidence`} variant="caption">{displayString('page.contests.gamesConfidenceValue', { n: pick.confidence })}</Text>
                 )}

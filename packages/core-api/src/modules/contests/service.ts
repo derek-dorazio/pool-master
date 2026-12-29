@@ -142,7 +142,7 @@ import { boardCheckTimesOf, contestStatusCheckOf, contestStatusFactsOf, type Boa
 import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, type PickEmWeekStandings } from './pick-em-standings';
 import { narrowedEntries, type LeaderboardRow } from './leaderboard-narrowing';
-import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
+import { boardCurrentWeek, boardCurrentWeekLive, boardWeekStatus, contestWeeksOf } from './contest-weeks';
 import { isPickWinningNow, slotTiebreakerGame, type GamePickScoring } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
@@ -1580,6 +1580,8 @@ export class ContestService {
       }
     }
 
+    // Between games no pick can be winning, so there is no count to show.
+    const gameInPlay = playedWeeks.some(({ live }) => live.gameInPlay);
     const rows = counted.map((entry): PickEmLeaderboardEntryRow => {
       const total = totals.get(entry.id);
       const ownWeeks = weeks.map(({ weekId, cells }) => {
@@ -1597,7 +1599,7 @@ export class ContestService {
         displayPosition: total?.displayPosition ?? null,
         totalPoints: total?.score ?? 0,
         correctPickCount: ownWeeks.reduce((sum, week) => sum + (week.correctPickCount ?? 0), 0),
-        winningInPlayPickCount: liveWeeks.size === 0 ? null : [...liveWeeks.values()].reduce((sum, { picksByEntry }) => sum + (picksByEntry.get(entry.id) ?? []).filter((pick) => pick.winningNow).length, 0),
+        winningInPlayPickCount: !gameInPlay ? null : [...liveWeeks.values()].reduce((sum, { picksByEntry }) => sum + (picksByEntry.get(entry.id) ?? []).filter((pick) => pick.winningNow).length, 0),
         weeks: ownWeeks,
       };
     }).sort((left, right) =>
@@ -1614,7 +1616,7 @@ export class ContestService {
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       rankedTopN: scoring.rankedTopN,
-      weeks: weeks.map(({ weekId, event, name, started, cancelled, winnerEntryIds }) => ({ contestSeasonSlotId: weekId, name, status: cancelled ? SportEventStatus.CANCELLED : event.status, started, winnerEntryIds })),
+      weeks: weeks.map((week) => ({ contestSeasonSlotId: week.weekId, name: week.name, status: boardWeekStatus(week), started: week.started, winnerEntryIds: week.winnerEntryIds })),
       entries: rows,
     };
     const liveGames = playedWeeks.flatMap(({ live }) => live.weekMatches);
@@ -1763,7 +1765,7 @@ export class ContestService {
       weeks: season.weeks.map((week, index) => ({
         contestSeasonSlotId: week.contestSeasonSlotId,
         name: week.name,
-        status: week.event.status,
+        status: boardWeekStatus(week),
         started: week.started,
         aliveCount: week.started && !week.cancelled
           // Still in after the week: those who survived it or lost a life they stay in with (#1754),

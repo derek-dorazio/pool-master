@@ -166,8 +166,8 @@ export const BracketLeaderboardChampionDtoSchema = z.object({
 export type BracketLeaderboardChampionDto = z.infer<typeof BracketLeaderboardChampionDtoSchema>;
 
 const PickEmBoardGameSideDtoSchema = WeekGameSideDtoSchema.extend({
-  score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one, and in a settled week, whose board shows none.'),
-}).describe('One side of a game on a pick\'em board\'s current week.');
+  score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one, and in a settled week, which shows none.'),
+}).describe('One side of a game of the pick\'em week an entry\'s leaderboard row is opened on.');
 
 export const PickEmBoardGameDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid(),
@@ -175,7 +175,7 @@ export const PickEmBoardGameDtoSchema = z.object({
   kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time; false while the event\'s start stands in.'),
   status: z.enum(MatchStatus),
   sides: z.array(PickEmBoardGameSideDtoSchema).describe('The game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
-}).describe('One game of a pick\'em board\'s current week (#3140), with its teams and result.');
+}).describe('One game of the pick\'em week an entry\'s leaderboard row is opened on (#3140), with its teams and result.');
 export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
 
 export const SurvivorLeaderboardPickGameDtoSchema = z.object({
