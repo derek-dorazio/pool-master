@@ -149,6 +149,7 @@ export type {
   TemplateChoice,
   ContestConfiguration,
   ContestBracketScoring,
+  ContestGamePickRules,
   ContestPickSetup,
   ContestRosterRules,
   ContestRosterScoring,

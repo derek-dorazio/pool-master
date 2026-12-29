@@ -230,6 +230,14 @@ export type ContestRosterRules = Pick<ContestConfiguration, 'rules' | 'coverageM
 export type ContestPickSetup = Pick<ContestConfiguration, 'rules' | 'coverageMode' | 'tiebreaker'>;
 
 /**
+ * What a game pick contest's week is checked complete by (#3989): its rules, and the tiebreaker its
+ * entries guess. A week a voided pick may send back to draft reads it.
+ * Don't use for: a pick screen or a board, which also score the picks (`ContestScoringSetup`), or a
+ * roster contest's room (`ContestPickSetup`).
+ */
+export type ContestGamePickRules = Pick<ContestConfiguration, 'rules' | 'tiebreaker'>;
+
+/**
  * What a pick'em's game picks are taken, scored and ranked by (#3987): its rules (mode and ranked
  * slate), its scoring and its tiebreaker. A game pick week, the pick'em boards and their
  * settlement read it.

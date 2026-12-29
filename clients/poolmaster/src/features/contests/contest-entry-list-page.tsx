@@ -103,7 +103,6 @@ function picksInEvent(entry: ContestEntryDetailDto, sportEventId: string | undef
  * for its status line and its picks, and nobody else's is.
  */
 function EntryRow({
-  canEdit,
   canWithdraw,
   contest,
   currentEventId,
@@ -114,9 +113,7 @@ function EntryRow({
   leagueCode,
   onToggle,
 }: {
-  /** Whether the API says the viewer can change their entries' picks now (`canEditPicks`, #2873); ✎ on their own rows. */
-  canEdit: boolean;
-  /** Whether the API says the viewer can withdraw their entries now (#2673); shown on their own rows. */
+  /** Whether the API says the viewer can withdraw or rename their entries now (#2673, #2873): Withdraw and ✎ on their own rows. */
   canWithdraw: boolean;
   contest: ContestDto;
   currentEventId: string | undefined;
@@ -136,7 +133,7 @@ function EntryRow({
   const entryPath = buildLeagueContestEntryPath(leagueCode, contest.id, entry.id);
   // A bracket's own entries open their bracket from the icon before the name (#1753); the other
   // formats keep ✎ at the row's end.
-  const editsFromIcon = isMine && canEdit && contest.contestType === ContestType.BRACKET;
+  const editsFromIcon = isMine && canWithdraw && contest.contestType === ContestType.BRACKET;
   const summary = (
     <div className="flex items-center justify-between gap-3">
       <span className="block min-w-0">
@@ -183,7 +180,7 @@ function EntryRow({
       </span>
       <span className="flex shrink-0 items-center gap-1">
         {isMine && canWithdraw ? <WithdrawEntryButton contest={contest} entryId={entry.id} entryName={entry.name} /> : null}
-        {isMine && canEdit && !editsFromIcon ? (
+        {isMine && canWithdraw && !editsFromIcon ? (
           <Button
             aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
             asChild
@@ -332,10 +329,8 @@ export function ContestEntryListPage() {
   const isFull = contest.isFull === true;
   // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
   const canCreateEntry = contest.canEnter === true;
-  // And who can withdraw one (#2673): until the entry cutoff, for every contest type.
+  // And who can withdraw one, or change it on its pick screen (#2673, #2873): until the entry cutoff, for every contest type.
   const canWithdraw = contest.canWithdraw === true;
-  // And who can change their entries' picks (#2873): the same cutoff, as the entry update applies it.
-  const canEditPicks = contest.canEditPicks === true;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
@@ -486,7 +481,6 @@ export function ContestEntryListPage() {
           ) : (
             entries.map((entry) => (
               <EntryRow
-                canEdit={canEditPicks}
                 canWithdraw={canWithdraw}
                 contest={contest}
                 currentEventId={currentEventId}

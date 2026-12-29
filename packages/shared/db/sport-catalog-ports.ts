@@ -825,7 +825,8 @@ export interface SportEventRepository {
   /**
    * One event's own row (#3981): its stored name and place, status, dates, league and Season ids.
    * Null for an unknown event. One statement, no relations.
-   * Called by: the status transition, a pick change's window check, the tier and price writes, the
+   * Called by: the status transition, a pick change's window check, a voided week's reopen, the
+   * tier and price writes, the
    * entry and update of an event's own name and venue, the reschedule notice, a player's box score
    * entry and the findings that name an event's league, `SportEventService.requireReleasedEvent`.
    * Don't use for: the name a screen or email shows (`findNoticeEvents`, `findNames`); its slots or

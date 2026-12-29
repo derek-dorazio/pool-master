@@ -1002,7 +1002,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(selectionResponse.data).toBeDefined();
     // The team's entry takes changes until the entry cutoff, and its commissioner manages the contest (#2873).
     const contestWithEntry = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
-    expect(contestWithEntry.data.contest).toMatchObject({ canEditPicks: true, canManage: true });
+    expect(contestWithEntry.data.contest).toMatchObject({ canWithdraw: true, canManage: true });
 
     const leaveAfterSelectionResponse = await withdrawContestEntry({
       throwOnError: false,
@@ -1016,7 +1016,7 @@ describe('SDK Functional: Contests and Entries', () => {
     // Withdrawing goes until the entry cutoff, picks made or not (#2673): the entry goes with its pick.
     expect(leaveAfterSelectionResponse.response?.status).toBe(200);
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
-    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEditPicks: false, canEnter: true });
+    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEnter: true });
   });
 
   // pool-master-dxd.13 — pre-event-start, non-owning squad members must not

@@ -104,6 +104,10 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return this.prisma.contestEntry.findMany({ where: { contestId }, select: ENTRY_NAME, orderBy: ENTRY_ORDER });
   }
 
+  async findNameInContest(contestId: string, entryId: string): Promise<EntryName | null> {
+    return this.prisma.contestEntry.findUnique({ where: { id: entryId, contestId }, select: ENTRY_NAME });
+  }
+
   async findNamesByContestWithSquad(contestId: string): Promise<EntryNameWithSquad[]> {
     const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, select: { ...ENTRY_NAME, squad: SQUAD_NAME }, orderBy: ENTRY_ORDER });
     return rows.map(({ squad, ...entry }) => ({ ...entry, squadName: squad.name }));

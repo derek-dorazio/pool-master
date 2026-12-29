@@ -174,7 +174,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest]).get(contest.id) ?? null;
     // The lock and first start are read from the slots and Games, never stored on the contest (#2015, #3079).
-    const [times, picking, { entriesOpen, canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
+    const [times, picking, { entriesOpen, canEnter, canWithdraw }, canManage] = await Promise.all([
       contestService.findContestTimes([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
       contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts, entryCaps }, myEntryIds, eventsById),
@@ -184,7 +184,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const entryReminder = canManage ? await entryReminderSends.offerOf(contest, entriesOpen) : null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, allEntryCount: allEntryCounts.get(contest.id), currentSlotId, openPickSlotId, times: times.get(contest.id) ?? null, entriesOpen, canEnter, canWithdraw, canEditPicks, canManage, entryReminder }, { myEntryIds, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, allEntryCount: allEntryCounts.get(contest.id), currentSlotId, openPickSlotId, times: times.get(contest.id) ?? null, entriesOpen, canEnter, canWithdraw, canManage, entryReminder }, { myEntryIds, tierSetSeasonSlots, ...picking }));
   }
 
   async function getContestStatus(
