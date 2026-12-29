@@ -659,6 +659,32 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findGameInEvent', () => {
+      it('answers a Game of the event as the full read has it, its scores and shoot-out included, and null for another event\'s Game or an id with no Game', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
+        const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
+        const { semiOne } = await fourTeamBracket(w, mine.event, mine.rowOf);
+        const gameId = (await matchOf(w, mine.event, semiOne)).games[0].id;
+        await w.matches.applyResults({
+          results: [{
+            id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2),
+            outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
+            gameOne: { gameId, scores: [{ sideNumber: 1, score: 1, shootoutScore: 4 }, { sideNumber: 2, score: 1, shootoutScore: 3 }], enterableFacts: FED_FACTS },
+          }],
+          sideFills: [], standings: [],
+        });
+
+        const found = await w.matches.findGameInEvent(mine.event, gameId);
+
+        expect(found).toEqual((await matchOf(w, mine.event, semiOne)).games[0]);
+        expect(found?.sideResults.map(({ sideNumber, score, periodScores }) => [sideNumber, score, periodScores.map((period) => period.score)])).toEqual([[1, 1, [4]], [2, 1, [3]]]);
+        expect(await w.matches.findGameInEvent(theirs.event, gameId)).toBeNull();
+        expect(await w.matches.findGameInEvent(mine.event, randomUUID())).toBeNull();
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findGameTimes', () => {
       it('answers when each named Game locks and kicks off, each Game 1 at its match\'s kickoff, in id order, and leaves out an id with no Game', async () => {
         const w = world();

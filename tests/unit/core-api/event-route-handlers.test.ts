@@ -72,8 +72,8 @@ const ROW_ENTRIES: FieldRowEntryOffers = {
 const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true };
 
 /** Game 1 of a match, as its read by id answers it. */
-function gameOneOf({ games, ...match }: ReturnType<typeof legacyMatch>) {
-  return { match, game: expectDefined(games[0]) };
+function gameOneOf({ games }: ReturnType<typeof legacyMatch>) {
+  return expectDefined(games[0]);
 }
 
 /** A round called off (#3700): one Game, and two contests in one league on the event. */

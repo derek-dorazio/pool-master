@@ -34,6 +34,10 @@ function reader() {
         reads.push(`games:${gameIds.join(',')}`);
         return STORED.flatMap(({ games, ...match }) => games.filter((each) => gameIds.includes(each.id)).map((each) => ({ match, game: each })));
       },
+      findGameInEvent: async (sportEventId, gameId) => {
+        reads.push(`game:${sportEventId}:${gameId}`);
+        return STORED.filter((match) => match.sportEventId === sportEventId).flatMap((match) => match.games).find((each) => each.id === gameId) ?? null;
+      },
       roundHoldsPeriodScore: async (sportEventId, roundNumber) => {
         reads.push(`roundScored:${sportEventId}:${String(roundNumber)}`);
         return sportEventId === 'event-1' && roundNumber === 1;
@@ -69,6 +73,15 @@ describe('GameResultsReader', () => {
     expect([found.match.id, found.game.id]).toEqual(['chiefs-raiders', id]);
     await expect(results.gameResult('no-such-game')).resolves.toBeNull();
     expect(reads).toEqual([`games:${id}`, 'games:no-such-game']);
+  });
+
+  it('answers one Game of an event with its scores alone, and null for a Game of another event', async () => {
+    const { results, reads } = reader();
+    const stored = expectDefined(STORED[1].games.at(0));
+
+    await expect(results.eventGameResult('event-2', stored.id)).resolves.toEqual(stored);
+    await expect(results.eventGameResult('event-1', stored.id)).resolves.toBeNull();
+    expect(reads).toEqual([`game:event-2:${stored.id}`, `game:event-1:${stored.id}`]);
   });
 
   it('answers the Games several rows name in one read', async () => {

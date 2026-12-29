@@ -252,6 +252,7 @@ describe('The Event page\'s Matches grid', () => {
 
     const dialog = await openMatch(1, 1);
     const failed = await within(dialog).findByTestId('root-admin-event-match-dialog-game-1-score-error');
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent(/^Game 1\s*Final|^Final/);
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('(1) Duke');
     await userEvent.click(within(failed).getByRole('button'));
     await waitFor(() => expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(1) Duke 80'));

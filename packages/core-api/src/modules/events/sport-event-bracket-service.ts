@@ -53,7 +53,7 @@ import {
   matchSpread,
   finalRoundNumbers,
   playsKnockoutRounds,
-  type GameResult,
+  type SportEventRoundMatchGame,
   type ProviderCode,
   SlotPairing,
   type SportEventParticipant,
@@ -262,7 +262,7 @@ export interface SportEventBracketServiceDeps {
   /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064); as scheduled: the event's games route and the match a spread changed. */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'squaresGameChoices' | 'gameSchedules' | 'matchSchedule'>;
   /** The route of one Game's result, and whether a reseeded round has begun. */
-  gameResults: Pick<GameResultsReads, 'gameResult' | 'roundHoldsPeriodScore'>;
+  gameResults: Pick<GameResultsReads, 'eventGameResult' | 'roundHoldsPeriodScore'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** The seats of the bracket's Season slots, read for the byes a reseeded round's teams include (#2749). */
@@ -301,10 +301,10 @@ export class SportEventBracketService {
   }
 
   /** One Game's result by its id: 404 BRACKET_MATCH_NOT_FOUND for a Game that is not the event's. */
-  async getGameResult(sportEventId: string, gameId: string): Promise<GameResult> {
+  async getGameResult(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame> {
     await this.requireBracketEvent(sportEventId);
-    const found = await this.deps.gameResults.gameResult(gameId);
-    if (found === null || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    const found = await this.deps.gameResults.eventGameResult(sportEventId, gameId);
+    if (found === null) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     return found;
   }
 
