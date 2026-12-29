@@ -603,6 +603,7 @@ export class SportEventTierService {
    * Each event's pick values in the set `choice` names (#3140): every valued row's tier number and
    * price, and the set's salary cap, keyed by event; an event with no set is absent. One read of
    * the slots, their tiers and their valuations however many events, and no field read.
+   * Don't use for: one entry's few picks in one event (`pickValuesOfRows`).
    */
   async pickValuesForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, EventPickValues>> {
     const slots = await this.tierSetSlots(sportEventIds, choice);
@@ -621,6 +622,22 @@ export class SportEventTierService {
           price: valuation.price,
         }])),
     }]));
+  }
+
+  /**
+   * The pick values of one entry's picked rows in one event (#4096), with the set's salary cap: what
+   * its opened leaderboard row shows beside each pick. Null for an event with no set. Reads the
+   * named rows' values and no other's.
+   * Don't use for: every valued row of an event (`pickValuesForSportEvents`).
+   */
+  async pickValuesOfRows(sportEventId: string, choice: ContestSetChoice, sportEventParticipantIds: readonly string[]): Promise<EventPickValues | null> {
+    const slot = await this.contestSetSlot(sportEventId, choice);
+    if (slot === undefined) return null;
+    const values = await this.deps.valuations.findPickValuesOfRows(slot.id, choice.setKind, sportEventParticipantIds);
+    return {
+      salaryCap: slot.pricing?.salaryCap ?? null,
+      byRowId: new Map(values.map(({ sportEventParticipantId, tierNumber, price }) => [sportEventParticipantId, { tierNumber, price }])),
+    };
   }
 
   /**

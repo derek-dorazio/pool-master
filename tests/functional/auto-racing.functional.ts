@@ -7,6 +7,7 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
+  getContestEntryStanding,
   getContestLeaderboard,
   listEventParticipants,
   openContest,
@@ -19,7 +20,7 @@ import {
   updateEvent,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { LeaderboardKind, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -27,6 +28,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { expectEntryStanding } from '../support/expect-entry-standing';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
@@ -161,11 +163,24 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
     expect(board.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
+    // The winning lineup opened, live and then settled: each driver with its place, its points and its tier.
+    const openedLineup = async () => {
+      const { contestSeasonSlotId, ...rowPath } = await entrySlotPath(member.client, contestId, commissionerEntryId, eventId);
+      const opened = expectEntryStanding((await getContestEntryStanding({ client: member.client, path: rowPath, query: { contestSeasonSlotId } })).data);
+      if (opened.picks.kind !== LeaderboardKind.ROSTER) throw new Error('expected a lineup');
+      return { place: opened.displayPosition, total: opened.totalText, picks: opened.picks.picks.map((pick) => [pick.participantName, pick.race?.finishPosition, pick.totalText, pick.tierNumber !== null]) };
+    };
+    const expectedLineup = {
+      place: '1', total: '135',
+      picks: [['Corey Heim', 1, '40', true], ['Denny Hamlin', 5, '32', true], ['Tyler Reddick', 10, '27', true], ['Ty Gibbs', 12, '25', true], ['Ryan Blaney', 26, '11', true]],
+    };
+    expect(await openedLineup()).toEqual(expectedLineup);
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);
+    expect(await openedLineup()).toEqual(expectedLineup);
   });
 });
 

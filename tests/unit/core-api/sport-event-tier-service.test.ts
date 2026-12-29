@@ -918,6 +918,12 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations, ...UNCONTENDED_SCOPE_LOCKS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
+    // One entry's picked row alone, with the set's cap, and nothing for an event with no set (#4096).
+    const ofRow = await service.pickValuesOfRows(event.id, contestSetOf(store, event.id), [placed.id]);
+    expect([[...expectDefined(ofRow).byRowId], ofRow?.salaryCap]).toEqual([[[placed.id, { tierNumber: expectDefined(tier2).tierNumber, price: null }]], inMemoryStandardPricing().salaryCap]);
+    expect(await service.pickValuesOfRows('no-such-event', contestSetOf(store, event.id), [placed.id])).toBeNull();
+    for (const read of reads) expect(read).not.toHaveBeenCalled();
+
     const byEvent = await service.pickValuesForSportEvents([event.id, second.id, 'no-such-event'], contestSetOf(store, event.id, second.id));
 
     expect([...expectDefined(byEvent.get(event.id)).byRowId]).toEqual([

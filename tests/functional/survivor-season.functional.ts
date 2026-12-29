@@ -9,6 +9,7 @@ import {
   getContest,
   getEventBracket,
   getGamePicks,
+  getContestEntryStanding,
   getPickEmLeaderboard,
   getSurvivorLeaderboard,
   listEventParticipants,
@@ -21,6 +22,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
 import {
+  LeaderboardKind,
   ContestEntryStatus,
   ContestStatus,
   ContestType,
@@ -43,6 +45,7 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
+import { expectEntryStanding } from '../support/expect-entry-standing';
 import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';
@@ -337,6 +340,16 @@ describe('SDK Functional: a survivor season (#719)', () => {
       [entries.cara]: ['2', false, 2, 1, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED]],
       [entries.bob]: ['3', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null]],
     });
+    // Bob's row opened on the week that put him out, and on the one he had no part in.
+    const bobWeek = async (week: { eventId: string }) => {
+      const { contestSeasonSlotId, ...rowPath } = path(week, entries.bob);
+      return expectEntryStanding((await getContestEntryStanding({ client: cara.client, path: rowPath, query: { contestSeasonSlotId } })).data);
+    };
+    const { picks: outWeek, ...bobRow } = await bobWeek(week1);
+    expect(bobRow).toMatchObject({ displayPosition: '3', totalText: '0', standing: { kind: LeaderboardKind.SURVIVOR, alive: false } });
+    expect(outWeek).toMatchObject({ kind: LeaderboardKind.SURVIVOR, outcome: SurvivorWeekOutcome.ELIMINATED });
+    expect(outWeek.kind === LeaderboardKind.SURVIVOR && outWeek.pick?.team).toContain('Vermont');
+    expect((await bobWeek(week2)).picks).toEqual({ kind: LeaderboardKind.SURVIVOR, outcome: null, pick: null });
     const frozenSeason = await db.contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
     expect(frozenSeason.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([
       [entries.alice, 2, '1'],

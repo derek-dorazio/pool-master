@@ -126,15 +126,14 @@ function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatchSt
  * as `leftOutOfKnockout`, for a whole-Season contest's team the event's field does not hold. No
  * row means out only once the field is known to be whole: on an event with Season seats, once its
  * opening round has every side drawn; on an event with none, once it is released. Before that
- * nothing says the team is out, and it reads as still in. `matches` are the event's head-to-head
- * matches.
+ * nothing says the team is out, and it reads as still in. `seated` is whether the event has Season
+ * seats (its field rows' `holdsSeat` is then set). `matches` are the event's head-to-head matches.
  */
 export function isOutWithNoFieldRow(
-  field: ReadonlyArray<Pick<ScoringFieldRow, 'holdsSeat'>>,
+  seated: boolean,
   matches: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'roundNumber' | 'sides' | 'slot'>>,
   event: { status: SportEventStatus },
 ): boolean {
-  const seated = field.some((row) => row.holdsSeat !== null);
   if (!seated) return event.status !== SportEventStatus.DRAFT;
   return openingRoundIsDrawn(matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)));
 }
@@ -267,6 +266,23 @@ export function scoreKnockoutField(
   settings: KnockoutRoundPointsSettings,
   coverage: ContestRoundCoverage,
 ): KnockoutTeamScore[] {
+  return scoreKnockoutTeams(field, knockoutSeeds(field.map((row) => row.entry)), matches, settings, coverage);
+}
+
+/**
+ * `scoreKnockoutField` for some of the field's teams alone (#4096): one entry's picks. `seedById` is
+ * the whole field's (`knockoutSeeds`), since an upset is told by the other team's seed.
+ *
+ * A team's `score` needs the whole field here: before any covered result it is null, and `field`
+ * holds only the teams asked for, so a caller with some of the field reads only the `record`.
+ */
+export function scoreKnockoutTeams(
+  field: readonly ScoringFieldRow[],
+  seedById: ReadonlyMap<string, number | null>,
+  matches: readonly SportEventRoundMatchStructure[],
+  settings: KnockoutRoundPointsSettings,
+  coverage: ContestRoundCoverage,
+): KnockoutTeamScore[] {
   // Only knockout rounds score or put a team out (#2241): a group matchday or the third-place
   // play-off is no round of the bracket.
   const bracket = matches.filter((match) => playsKnockoutRounds(match.slot.slotKind));
@@ -277,7 +293,6 @@ export function scoreKnockoutField(
     const result = decidedResult(match);
     if (result !== null) decided.set(match.id, { match, ...result });
   }
-  const seedById = knockoutSeeds(field.map((row) => row.entry));
   const withdrawn = withdrawnRowIds(field.map((row) => row.entry), bracket);
   const leftOut = leftOutOfKnockout(field, bracket);
   // The contest's own bracket is its covered rounds: a bye is a skipped covered round, and only a

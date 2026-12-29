@@ -1165,6 +1165,8 @@ export class InMemorySportEvents {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
       countByParticipant: unexercised('SportEventParticipantRepository.countByParticipant'),
       findSportEventIdOf: unexercised('SportEventParticipantRepository.findSportEventIdOf'),
+      findPickedRows: unexercised('SportEventParticipantRepository.findPickedRows'),
+      findHighestStartedRound: unexercised('SportEventParticipantRepository.findHighestStartedRound'),
       findCheapestOpenRows: unexercised('SportEventParticipantRepository.findCheapestOpenRows'),
       findDrawRows: unexercised('SportEventParticipantRepository.findDrawRows'),
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
@@ -1406,6 +1408,9 @@ export class InMemorySportEvents {
       findOfRows: async (slotId, _setKind, rowIds) => this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
         .map((row) => ({ id: row.id, sportEventParticipantId: row.sportEventParticipantId, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),
+      findPickValuesOfRows: async (slotId, _setKind, rowIds) => this.valuationRows
+        .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
+        .map((row) => ({ sportEventParticipantId: row.sportEventParticipantId, tierNumber: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierNumber ?? null, price: row.price })),
       findIdsOfRows: async (slotId, _setKind, rowIds) => new Map(this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
         .map((row) => [row.sportEventParticipantId, row.id])),

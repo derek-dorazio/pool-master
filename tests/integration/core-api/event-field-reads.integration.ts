@@ -159,6 +159,25 @@ describe('An event\'s field', () => {
     expect(beaRow).toMatchObject({ valuation: null, standing: null, fieldResults: [] });
   });
 
+  it('answers only the picked rows named, each with its own standing, place shown and rounds, and says how far the field has started', async () => {
+    const { event, ana, cal } = await golfEvent();
+    const { event: unplayed } = await eventWithField(Sport.GOLF, ['Nobody']);
+    const fields = integrationAdapters().sportEventParticipants;
+
+    const { result: picked, statements } = await recordStatements(() => fields.findPickedRows({ sportEventId: event.id, playsField: true }, [ana.id, cal.id]));
+
+    const byRow = new Map(picked.map((row) => [row.entry.id, row]));
+    expect([...byRow.keys()].sort()).toEqual([ana.id, cal.id].sort());
+    expect(byRow.get(ana.id)?.standing).toMatchObject({ position: 1, displayPosition: '1', scoreToPar: -6 });
+    expect(byRow.get(ana.id)?.fieldResults.map(({ roundNumber, result }) => [roundNumber, result.score, result.scoreToPar])).toEqual([[1, 68, -4], [2, 70, -2]]);
+    expect(byRow.get(cal.id)).toMatchObject({ standing: null, fieldResults: [] });
+    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_participants')).toHaveLength(1);
+    expect(await fields.findPickedRows({ sportEventId: unplayed.id, playsField: true }, [ana.id])).toEqual([]);
+    expect(await fields.findPickedRows({ sportEventId: event.id, playsField: true }, [])).toEqual([]);
+    expect(await fields.findHighestStartedRound(event.id)).toBe(2);
+    expect(await fields.findHighestStartedRound(unplayed.id)).toBe(0);
+  });
+
   it('is scored from each row\'s standing and rounds as the whole field holds them, and its rounds played are told from the same, with no price, tier or hand value read', async () => {
     const { event, ana, bea, cal } = await golfEvent();
     const fields = integrationAdapters().sportEventParticipants;

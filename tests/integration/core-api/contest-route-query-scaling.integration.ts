@@ -46,14 +46,16 @@ import {
 import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
+import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
+import { expectEntryStanding } from '../../support/expect-entry-standing';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
   asJobUnit,
+  authHeaders,
   cleanupTestData,
   createTestUser,
-  authHeaders,
   getApp,
   getAppPrisma,
   getPrisma,
@@ -64,6 +66,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
+import { readsBeyondEntry } from '../one-entry-reads';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { homePicks, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { expectCountsWithin, recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
@@ -1528,6 +1531,132 @@ describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
 
     expect(etag).toMatch(/^"lb-[\w-]+"$/);
     expect([unchanged.statusCode, unchanged.body, unchanged.headers.etag]).toEqual([304, '', etag]);
+  });
+});
+
+describe("One entry's opened leaderboard row (#4096)", () => {
+  /** The opened row a 200 answers. */
+  const openedRow = (response: Parameters<typeof okBody>[0]) => {
+    expect(response.statusCode).toBe(200);
+    return expectEntryStanding(response.json());
+  };
+
+  /** The contest's covered slots, first to last. */
+  const slotsOf = async (contestId: string) => expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(contestId)).coveredSlots.map((slot) => slot.contestSeasonSlotId);
+
+  /** An entry's row opened on one of the contest's slots, with its board kept by the task: the answer, the board's own answer and the statements the open sent. */
+  async function openedOnKeptBoard<Schema extends z.ZodType>({ contest, commissioner }: { contest: { id: string }; commissioner: Awaited<ReturnType<typeof createTestUser>> }, path: string, schema: Schema, slotIndex: number) {
+    const board = okBody(await get(`/api/v1/contests/${contest.id}/${path}`, commissioner), schema);
+    const entries = await getPrisma().contestEntry.findMany({ where: { contestId: contest.id }, orderBy: { id: 'asc' }, select: { id: true } });
+    const entryId = expectDefined(entries[0]).id;
+    const slotId = expectDefined((await slotsOf(contest.id)).at(slotIndex));
+    const { result, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/leaderboard/entries/${entryId}?contestSeasonSlotId=${slotId}`, commissioner));
+    return { board, entryId, slotId, detail: openedRow(result), statements };
+  }
+
+  const KINDS = [
+    ['lineup in a live event', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedRosterContest({ entries, events: 1 }), -1],
+    ['team lineup in a live knockout week', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedTeamRosterContest({ games: 2, entries }), -1],
+    ['bracket under way', 'bracket-leaderboard', BracketLeaderboardResponseSchema, seedBracketContest, -1],
+    ["pick'em entry in the week under way", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), -1],
+    ["pick'em entry in a settled week", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 0],
+    ['survivor entry in the week under way', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), -1],
+    ['survivor entry in a settled week', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), 0],
+  ] as const;
+
+  it.each(KINDS)('a %s: with the current board kept, reads only that entry\'s rows and computes no board, in the same statements for 2 entries as for 20, at the place its board gives it', async (_kind, path, schema, seed, slotIndex) => {
+    const two = await openedOnKeptBoard(await seed(2), path, schema, slotIndex);
+    const twenty = await openedOnKeptBoard(await seed(20), path, schema, slotIndex);
+
+    expect(statementCounts(twenty.statements)).toEqual(statementCounts(two.statements));
+    // Beside its own rows, a lineup's open asks only whether its slot has settled.
+    const { reads, beyond } = await readsBeyondEntry(twenty.statements, twenty.entryId);
+    expect(reads).toBeGreaterThan(0);
+    expect(beyond.filter((statement) => !statementParams(statement).includes(twenty.slotId))).toEqual([]);
+    const boardRow = expectDefined(twenty.board.entries.find((entry) => entry.entryId === twenty.entryId));
+    expect([twenty.detail.id, twenty.detail.position, twenty.detail.tied, twenty.detail.displayPosition]).toEqual([twenty.entryId, boardRow.position, boardRow.tied, boardRow.displayPosition]);
+  });
+
+  it.each([
+    ["pick'em entry in a settled week", (games: number) => seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 2, games })],
+    ['team lineup in a live week', (games: number) => seedTeamRosterContest({ games })],
+  ] as const)('GET the row of a %s: the same statements for a week of 2 games as for one of 20', async (_kind, seedContest) => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/leaderboard/entries/{entryId}',
+      seed: async (games) => {
+        const { contest, commissioner } = await seedContest(games);
+        const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: contest.id } });
+        return { contest, commissioner, entry, slotId: expectDefined((await slotsOf(contest.id))[0]) };
+      },
+      call: ({ contest, commissioner, entry, slotId }) => get(`/api/v1/contests/${contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${slotId}`, commissioner),
+      rowsShown: (response) => {
+        const { picks } = openedRow(response);
+        return picks.kind === 'PICK_EM' || picks.kind === 'ROSTER' ? picks.picks.length : 0;
+      },
+    });
+  });
+
+  it("shows a lineup's picks in a live event with the names, scores and tiers its board has, and the entry's total there beside the contest's", async () => {
+    const { board, entryId, detail } = await openedOnKeptBoard(await seedTeamRosterContest({ games: 2 }), 'leaderboard', ContestLeaderboardResponseSchema, -1);
+    const row = expectDefined(board.entries.find((entry) => entry.entryId === entryId));
+
+    expect([detail.totalText, detail.slotResult?.totalText]).toEqual([row.totalScoreText, row.events[0]?.totalScoreText]);
+    if (detail.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
+    const nameOf = new Map(board.participants.map((participant) => [participant.id, participant.participant.name]));
+    expect(detail.picks.picks.map((pick) => [pick.pickId, pick.participantName, pick.totalText, pick.isDropped])).toEqual(row.picks.map((pick) => [pick.pickId, nameOf.get(pick.sportEventParticipantId), pick.knockout?.pointsText, pick.isDropped]));
+    expect(detail.picks.picks.filter((pick) => pick.tierNumber === 1)).toHaveLength(2);
+    // Each team played one game, against the other team of its game, by name.
+    for (const pick of detail.picks.picks) {
+      const games = pick.knockout?.games ?? [];
+      expect(games.map((game) => [game.roundNumber, game.outcome])).toEqual([[1, pick.knockout?.wins === 1 ? 'WON' : 'LOST']]);
+      const opponentName = games[0]?.opponent?.name;
+      expect([...nameOf.values()]).toContain(opponentName);
+      expect(opponentName).not.toBe(pick.participantName);
+    }
+  });
+
+  it("shows a bracket's picks round by round over the teams really playing, each with how it stands", async () => {
+    const { detail } = await openedOnKeptBoard(await seedBracketContest(2), 'bracket-leaderboard', BracketLeaderboardResponseSchema, -1);
+
+    if (detail.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
+    expect(detail.slotResult).toBeNull();
+    expect(detail.picks.games.map((game) => [game.roundNumber, game.isFinal, game.pick?.outcome, game.pick?.points])).toEqual([[1, false, 'CORRECT', 1], [1, false, 'CORRECT', 1], [2, true, 'PENDING', null]]);
+    const final = expectDefined(detail.picks.games[2]);
+    expect(final.sides.map((side) => side.predictedTeam?.sportEventParticipantId)).toEqual(final.sides.map((side) => side.team?.sportEventParticipantId));
+  });
+
+  it("shows another team's pick'em and survivor picks only from their games' kickoffs, and the entry's own team all of them", async () => {
+    const seeded = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });
+    const { contest, season, entries, squads, commissioner } = seeded;
+    const [kickedOff, ...later] = expectDefined(season[0]).games;
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: { in: later.map((game) => game.id) } }, data: { locksAt: new Date(Date.now() + DAY) } });
+    const url = `/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entries[0]).id}?contestSeasonSlotId=${expectDefined((await slotsOf(contest.id))[0])}`;
+    const ownerId = expectDefined(squads[0]).createdBy;
+    const own = await getApp().inject({ method: 'GET', url, headers: authHeaders(ownerId, `test-${ownerId}@integration.test`) });
+
+    const picksOf = (response: Parameters<typeof okBody>[0]) => {
+      const { picks } = openedRow(response);
+      if (picks.kind !== 'PICK_EM') throw new Error("expected a pick'em week");
+      return picks.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome]);
+    };
+    expect(picksOf(await get(url, commissioner))).toEqual([[expectDefined(kickedOff).id, 'CORRECT']]);
+    expect(picksOf(own)).toHaveLength(3);
+  });
+
+  it('refuses a squares contest, a slot the contest does not cover, and an entry of another contest, each with its own code', async () => {
+    const squares = await seedSquaresContest(2);
+    const pool = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });
+    const other = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });
+    const entryOf = async (contestId: string) => (await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId } })).id;
+    const refused = async (contestId: string, entryId: string, slotId: string | undefined, viewer: typeof pool.commissioner) => {
+      const response = await get(`/api/v1/contests/${contestId}/leaderboard/entries/${entryId}?contestSeasonSlotId=${expectDefined(slotId)}`, viewer);
+      return [response.statusCode, response.json<{ error: { code: string } }>().error.code];
+    };
+    const [poolSlot] = await slotsOf(pool.contest.id);
+
+    expect(await refused(squares.contest.id, await entryOf(squares.contest.id), (await slotsOf(squares.contest.id))[0], squares.commissioner)).toEqual([400, 'CONTEST_FORMAT_MISMATCH']);
+    expect(await refused(pool.contest.id, await entryOf(pool.contest.id), (await slotsOf(other.contest.id))[0], pool.commissioner)).toEqual([404, 'CONTEST_SLOT_NOT_IN_CONTEST']);
+    expect(await refused(pool.contest.id, await entryOf(other.contest.id), poolSlot, pool.commissioner)).toEqual([404, 'CONTEST_ENTRY_NOT_FOUND']);
   });
 });
 

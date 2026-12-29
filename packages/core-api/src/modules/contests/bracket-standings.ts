@@ -14,6 +14,7 @@ import type {
   ContestEntryWithSquad,
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
+  BracketTeam,
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
@@ -28,12 +29,15 @@ import {
   resolveBracketPicks,
   scoreBracketPicks,
   type BracketScore,
+  type FedSeat,
 } from '../scoring-families/head-to-head/bracket-picks';
 import { gameTotalPoints } from '../scoring-families/head-to-head/game-picks';
 import { holderOf } from '../scoring-families/head-to-head/pick-holder';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import type { EventGamesReads } from '../events/event-games-reader';
+import type { SettlementFieldReads } from '../events/event-field-reader';
 import type { LeaderboardResultsReads } from '../events/game-results-reader';
+import type { ReseedBye } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { resolveParticipantScoring, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
 import type { ContestLeaderboardReadDeps } from './contest-leaderboard-reads';
@@ -72,7 +76,23 @@ export interface BracketEntryStanding<Entry extends ContestEntry> {
 /** How a caller reads the entries that submitted a bracket's one slot: with their teams' names only where it shows them. */
 export type SubmittedEntriesRead<Entry extends ContestEntry> = (contestId: string, contestSeasonSlotId: string) => Promise<readonly Entry[]>;
 
+/** A bracket's games, teams and seats, as every entry's picks are read against them. */
+export interface BracketGames {
+  /** The games an entry picks: the contest's covered rounds, cancelled games left out; none when the event was cancelled (#743). */
+  games: SportEventRoundMatchStructure[];
+  /** Every game of the event, the play-ins behind a fed seat among them. */
+  matches: SportEventRoundMatchStructure[];
+  teams: BracketTeam[];
+  /** Each team's seed as the upset bonus reads it (`knockoutSeeds`). */
+  seedOf: ReadonlyMap<string, number | null>;
+  withdrawn: ReadonlySet<string>;
+  fedSeats: FedSeat[];
+  reseedByes: ReseedBye[];
+}
+
 export interface BracketStandings<Entry extends ContestEntry> {
+  /** What the entries' picks were read against (#4096). */
+  bracket: BracketGames;
   /** The event was cancelled: it counts for nothing (#743), so no entry scores and no game counts. */
   eventCancelled: boolean;
   /** The bracket's games, cancelled ones left out (all of them when the event was cancelled): an entry picks each one. */
@@ -187,6 +207,33 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: 
 }
 
 /**
+ * A bracket contest's games, teams and seats, in three reads that name no score and no entry: for
+ * scoring its entries, and for one settled entry's opened row (#4096).
+ *
+ * Don't use for: an entry's pick screen, which reads its games' schedule (`PredictionService`).
+ */
+export async function loadBracketGames(
+  deps: Pick<BracketStandingsReadDeps, 'seats'> & { eventGames: Pick<EventGamesReads, 'eventShapes'>; eventField: Pick<SettlementFieldReads, 'bracketTeams'> },
+  contest: Pick<Contest, 'coveredSlotDefinitionIds'>,
+  sportEvent: Pick<SportEvent, 'id' | 'status'>,
+): Promise<BracketGames> {
+  const [matches, teams, eventSeats] = await Promise.all([
+    deps.eventGames.eventShapes([sportEvent.id]),
+    deps.eventField.bracketTeams(sportEvent.id),
+    deps.seats.findForEvent(sportEvent.id),
+  ]);
+  return {
+    games: sportEvent.status === SportEventStatus.CANCELLED ? [] : contestCoveredGames(matches, contestRoundCoverage(contest)),
+    matches,
+    teams,
+    seedOf: knockoutSeeds(teams),
+    withdrawn: withdrawnRowIds(teams, matches),
+    fedSeats: fedSeatsOf(eventSeats, matches),
+    reseedByes: reseedByesOf(eventSeats, teams),
+  };
+}
+
+/**
  * The contest's entries that submitted the event, scored and ranked. A cancelled event counts for
  * nothing (#743): none of its games is scored, so every entry stands unscored with nothing left
  * to reach, whatever results the games hold. `readSubmitted` reads those entries: the board's with each
@@ -202,13 +249,12 @@ export async function loadBracketStandings<Entry extends ContestEntry>(
   const sportEventId = sportEvent.id;
   const entrySlotId = entryOnlySlotOf(contest);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
-  const [configuration, entries, matches, teams, eventSeats] = await Promise.all([
+  const [configuration, entries, bracket] = await Promise.all([
     deps.configurations.findBracketScoringByContest(contestId),
     entrySlotId === null ? [] : readSubmitted(contestId, entrySlotId),
-    deps.eventGames.eventShapes([sportEventId]),
-    deps.eventField.bracketTeams(sportEventId),
-    deps.seats.findForEvent(sportEventId),
+    loadBracketGames(deps, contest, sportEvent),
   ]);
+  const { games, matches, teams, seedOf, withdrawn, fedSeats, reseedByes } = bracket;
   const scoring = resolveParticipantScoring(configuration);
   if (!scoring.ok) {
     throw new BracketScoringUnavailableError(contestId, scoring.reason);
@@ -217,11 +263,6 @@ export async function loadBracketStandings<Entry extends ContestEntry>(
     throw new BracketScoringUnavailableError(contestId, 'NOT_KNOCKOUT_ROUND_POINTS');
   }
   const settings = scoring.scoring.settings;
-  const games = eventCancelled ? [] : contestCoveredGames(matches, contestRoundCoverage(contest));
-  const seedOf = knockoutSeeds(teams);
-  const withdrawn = withdrawnRowIds(teams, matches);
-  const fedSeats = fedSeatsOf(eventSeats, matches);
-  const reseedByes = reseedByesOf(eventSeats, teams);
   const predictions = await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId);
 
   const picksByEntry = new Map<string, typeof predictions>();
@@ -261,6 +302,7 @@ export async function loadBracketStandings<Entry extends ContestEntry>(
     actual,
   );
   return {
+    bracket,
     eventCancelled,
     gameCount: games.length,
     tiebreakerActual: actual,
