@@ -747,7 +747,10 @@
     "slotGamesPlayed": "epic #4085: #3980: no list row carries games played",
     "SlotGamesPlayed": "epic #4085: #3980: no list row carries games played",
     "EnteredContest": "epic #4085: #3980: ContestRepository.findCurrentEnteredBySquad answers ContestWithDraw rows",
-    "openPickSlotId": "epic #4085: #3980: MyContestEntrySummaryDto.openPickSlot, on the viewer's own entry rows"
+    "openPickSlotId": "epic #4085: #3980: MyContestEntrySummaryDto.openPickSlot, on the viewer's own entry rows",
+    "canEnter": "epic #4085: #4148: ContestDetailDto.entryRefusal, null when the viewer can enter",
+    "findOpenPickSlots": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
+    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1494,5 +1497,8 @@
   "slotGamesPlayed": 0,
   "SlotGamesPlayed": 0,
   "EnteredContest": 0,
-  "openPickSlotId": 0
+  "openPickSlotId": 0,
+  "canEnter": 0,
+  "findOpenPickSlots": 0,
+  "openPickSlotOf": 0
 }

@@ -517,11 +517,13 @@ administration area (root admin included), reusing the same shared components.
    (`/league/{code}/contests/{contest}/entries/{entry}`, `buildLeagueContestEntryPath`), and every
    link to an entry (a row, a receipt, an email, Your entries) is that address, so no sender
    needs to know how far the contest has got. For the slot shown, the page is the pick screen while
-   the API says the viewer can still change that slot's picks (`canEdit` on the entry's slot), else
-   the read-only result: the entry's place and total, then its picks there, live and settled
-   (`EntryResultPage`, whose body is `EntryStandingBody` for every contest type). It opens on the
-   slot the API names (`shownSlotId`), and the week or event switcher reads another only when it is
-   picked. Until a slot's picks are revealed another member sees the entry's name and team alone.
+   the API says the viewer can still change that slot's picks (`editRefusal` null on the entry's
+   slot), else the read-only result: the entry's place and total, then its picks there, live and
+   settled (`EntryResultPage`, whose body is `EntryStandingBody` for every contest type). It opens on
+   the slot the API names (`shownSlotId`), and the week or event switcher reads another only when it
+   is picked. A slot the API lists no results for (`resultSlotIds`) reads no standing: the page says
+   why its picks cannot change, in the words of `editRefusal`, and works out neither from a lock or
+   a status. Until a slot's picks are revealed another member sees the entry's name and team alone.
    A squares contest has no entry page: its address lands on the contest page's board.
 
    The pick screen opens on its picks: the entry's status

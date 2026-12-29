@@ -272,7 +272,7 @@ test('act 3: a new member joins by the link and enters every contest through its
       // The member's own read, signed by the page's session, says what the screen may offer.
       const contest = await memberRead(page, contestId);
       expect(contest.status).toBe('OPEN');
-      expect(contest.canEnter, `${row.contestType} takes the member's entry`).toBe(true);
+      expect(contest.entryRefusal, `${row.contestType} takes the member's entry`).toBeNull();
       const action = page.locator(`[data-action="${contest.membersPick ? 'make-picks' : 'join-draw'}"]`).first();
       const entered = page.waitForResponse((response) => isCall(response, 'POST', `/api/v1/contests/${contestId}/entries/me`), { timeout: WRITE_TIMEOUT_MS });
       await action.click();
@@ -295,10 +295,10 @@ test('act 3: a new member joins by the link and enters every contest through its
 });
 
 /** The member's read of a contest, as the API answers it. */
-async function memberRead(page: Page, contestId: string): Promise<{ status: string; canEnter: boolean; membersPick: boolean; myEntryIds?: string[] }> {
+async function memberRead(page: Page, contestId: string): Promise<{ status: string; entryRefusal: string | null; membersPick: boolean; myEntryIds?: string[] }> {
   const answer = await page.request.get(`/api/v1/contests/${contestId}`);
   expect(answer.ok(), `GET contest ${contestId} as the member answered ${answer.status()}`).toBe(true);
-  return ((await answer.json()) as { contest: { status: string; canEnter: boolean; membersPick: boolean; myEntryIds?: string[] } }).contest;
+  return ((await answer.json()) as { contest: { status: string; entryRefusal: string | null; membersPick: boolean; myEntryIds?: string[] } }).contest;
 }
 
 /** Clicks a control and answers the first API write it makes, failing unless the write succeeds. */
