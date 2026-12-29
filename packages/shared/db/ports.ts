@@ -1813,6 +1813,13 @@ export interface ContestEntryRepository {
    */
   findNamesByContest(contestId: string): Promise<EntryName[]>;
   /**
+   * One entry of the contest by its number, name and team id, null when the contest has no such
+   * entry: whose squares box is being claimed or cleared (#3989). One statement.
+   * Don't use for: every entry of a contest (`findNamesByContest`), or what the entry submitted
+   * (`findById`).
+   */
+  findNameInContest(contestId: string, entryId: string): Promise<EntryName | null>;
+  /**
    * As `findNamesByContest`, each with its squad's name: the final results email and the receipts of
    * a squares draw, which name each entry's team and read no slot row (#3990).
    * Don't use for: a settle or the squares grid, which name no team (`findNamesByContest`), or a

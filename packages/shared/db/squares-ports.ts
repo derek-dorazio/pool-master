@@ -30,8 +30,16 @@ export interface ContestSquaresDrawWrite extends Omit<ContestSquaresDraw, 'drawn
 
 /** The claimed boxes, digits and frozen winners of squares contests (#711). */
 export interface ContestSquaresRepository {
-  /** The contest's claimed boxes, by row then column. */
+  /**
+   * The contest's claimed boxes, by row then column: the grid as the board shows it.
+   * Don't use for: one box (`findSquareAt`).
+   */
   findSquares(contestId: string): Promise<ContestEntrySquare[]>;
+  /**
+   * The claimed box at one place on the grid, null when nobody holds it: the box a clear names (#3989).
+   * Don't use for: the whole grid (`findSquares`).
+   */
+  findSquareAt(contestId: string, rowIndex: number, columnIndex: number): Promise<ContestEntrySquare | null>;
   /** Claims an empty box for the entry, under the contest row lock. */
   claim(claim: ContestEntrySquareClaim): Promise<ContestEntrySquareClaimResult>;
   /**
@@ -40,8 +48,9 @@ export interface ContestSquaresRepository {
    */
   clear(box: ContestEntrySquareKey): Promise<ContestEntrySquareClearResult>;
   /**
-   * The contest's drawn digits, null before the draw: for the squares board, a draw that must not
-   * repeat, and settlement. Don't use for: the claimed boxes (`findSquares`).
+   * The contest's drawn digits, null before the draw: for the squares board, the digits a
+   * draw that landed first left, and settlement. Don't use for: the claimed boxes (`findSquares`), or whether the
+   * contest is drawn (`drawnAt` on `ContestRepository.findWithDrawById`).
    */
   findDraw(contestId: string): Promise<ContestSquaresDraw | null>;
   /**

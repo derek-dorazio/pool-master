@@ -160,6 +160,19 @@ describeRepositoryContract<SquaresWorld>(
       });
     });
 
+    describe('ContestSquaresRepository.findSquareAt', () => {
+      it('answers the box claimed at that row and column of that contest, and null where nobody holds one', async () => {
+        const w = world();
+        const [mine, other] = [await w.board(), await w.board()];
+        await w.squares.claim(claimOf(mine, 0, 3, 1));
+        await w.squares.claim(claimOf(mine, 1, 1, 3));
+        await w.squares.claim(claimOf(other, 0, 5, 5));
+        expect(await w.squares.findSquareAt(mine.contestId, 3, 1)).toEqual((await w.squares.findSquares(mine.contestId)).find((box) => box.rowIndex === 3));
+        expect(await w.squares.findSquareAt(mine.contestId, 3, 3)).toBeNull();
+        expect(await w.squares.findSquareAt(mine.contestId, 5, 5)).toBeNull();
+      });
+    });
+
     describe('ContestSquaresRepository.findSquares', () => {
       it('answers the contest\'s claimed boxes by row then column, none of another contest', async () => {
         const w = world();

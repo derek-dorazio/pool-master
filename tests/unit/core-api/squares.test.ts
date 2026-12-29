@@ -158,7 +158,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
   /** Draws digits in order, as if the shuffle had left them unmoved, so a score's last digits name its box. */
   const drawInOrder = () => {
-    squares.draws.set(contest.id, { contestId: contest.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
+    squares.putDraw({ contestId: contest.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
   };
   return {
     world, games, squares, contest, superBowl, game, gameId: squaresGameOf(game.id).sportEventRoundMatchGameId, alice, bob, service, serviceDeps, deps, settlement, actor, updateGame, drawInOrder, receipts, repos,
@@ -360,7 +360,7 @@ describe('SquaresService claiming boxes', () => {
     expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(false);
   });
 
-  it('answers a claim or a clear with the board after reading only the boxes again, not the whole contest', async () => {
+  it('answers a claim or a clear with the board after one contest read, and reads the grid only after the write', async () => {
     const context = setup();
     const contestReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
     const boxReads = jest.spyOn(context.repos.squares, 'findSquares');
@@ -370,10 +370,10 @@ describe('SquaresService claiming boxes', () => {
     expect(cleared.boxes).toEqual([]);
 
     expect(contestReads).toHaveBeenCalledTimes(2);
-    expect(boxReads).toHaveBeenCalledTimes(4);
+    expect(boxReads).toHaveBeenCalledTimes(2);
   });
 
-  it('names a box claimed for an entry made after the claim\'s load, as the entries are read again with the boxes', async () => {
+  it('names a box claimed for an entry made after the claim\'s load, as the entries are read with the boxes after it', async () => {
     const context = setup();
     const claim = context.repos.squares.claim.bind(context.repos.squares);
     jest.spyOn(context.repos.squares, 'claim').mockImplementation(async (input) => {
@@ -472,7 +472,7 @@ describe('SquaresService drawing the numbers', () => {
     expect(drawn.sportEventId).toBe(context.superBowl.id);
   });
 
-  it('answers a draw reading the contest and the boxes once, taking the boxes as drawn from the draw itself, and the entries again after it with their team names for the receipts, its drawn digits those the draw stored', async () => {
+  it('answers a draw reading the contest once, taking the boxes as drawn from the draw itself, and the entries once after it with their team names for the receipts, its drawn digits those the draw stored', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     const contestReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
@@ -482,9 +482,9 @@ describe('SquaresService drawing the numbers', () => {
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
 
     expect(contestReads).toHaveBeenCalledTimes(1);
-    expect(entryReads).toHaveBeenCalledTimes(1);
+    expect(entryReads).not.toHaveBeenCalled();
     expect(receiptEntryReads).toHaveBeenCalledTimes(1);
-    expect(boxReads).toHaveBeenCalledTimes(1);
+    expect(boxReads).not.toHaveBeenCalled();
     const stored = expectDefined(context.squares.draws.get(context.contest.id));
     expect(board.digits).toMatchObject({ seed: stored.seed, rowDigits: stored.rowDigits, columnDigits: stored.columnDigits, drawnAt: stored.drawnAt });
     expect(board.boxes).toEqual([{ rowIndex: 0, columnIndex: 0, contestEntryId: context.alice.id, entryName: 'Alice' }]);
@@ -895,7 +895,7 @@ describe('SquaresAutoDrawScheduler', () => {
   it('asks only for released boards not yet drawn whose Game\'s lock has passed, or whose board is full, never by the feed\'s status', async () => {
     const context = setup();
     const drawn = addSquaresContest(context, KICKOFF, 2);
-    context.squares.draws.set(drawn.id, { contestId: drawn.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
+    context.squares.putDraw({ contestId: drawn.id, seed: 'seed', rowDigits: IN_ORDER, columnDigits: IN_ORDER, drawnByUserId: null, drawnAt: T0 });
     const draft = addSquaresContest(context, KICKOFF, 3);
     context.world.contests.set(draft.id, { ...draft, status: ContestStatus.DRAFT });
     const underWay = addSquaresContest(context, later(KICKOFF, 5), 4);

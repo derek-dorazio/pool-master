@@ -47,6 +47,13 @@ export class InMemorySquares {
     return box;
   }
 
+  /** Puts a contest's digits straight in the store, which its contest then reads as drawn. */
+  putDraw(draw: ContestSquaresDraw): void {
+    this.draws.set(draw.contestId, draw);
+    const contest = this.world.contests.get(draw.contestId);
+    if (contest !== undefined) this.world.contests.set(contest.id, { ...contest, drawnAt: draw.drawnAt });
+  }
+
   boxesOf(contestId: string): ContestEntrySquare[] {
     return [...this.boxes.values()]
       .filter((box) => box.contestId === contestId)
@@ -56,6 +63,7 @@ export class InMemorySquares {
   repo(): ContestSquaresRepository {
     return {
       findSquares: (contestId) => Promise.resolve(this.boxesOf(contestId)),
+      findSquareAt: (contestId, rowIndex, columnIndex) => Promise.resolve(this.boxes.get(boxKey(contestId, rowIndex, columnIndex)) ?? null),
       claim: (claim) => Promise.resolve(this.claim(claim)),
       clear: (box) => Promise.resolve(this.clear(box)),
       findDraw: (contestId) => Promise.resolve(this.draws.get(contestId) ?? null),
@@ -113,7 +121,7 @@ export class InMemorySquares {
 
   private recordDraw(draw: ContestSquaresDrawWrite): ContestEntrySquare[] | 'alreadyDrawn' {
     if (this.draws.has(draw.contestId)) return 'alreadyDrawn';
-    this.draws.set(draw.contestId, draw);
+    this.putDraw(draw);
     const holders = new Set(this.boxesOf(draw.contestId).map((box) => box.contestEntryId));
     for (const entryId of holders) {
       const entry = this.world.entries.get(entryId);

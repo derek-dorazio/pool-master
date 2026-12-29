@@ -61,7 +61,7 @@ interface EntriesWorld {
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
-  squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findBySquadAndUser' | 'findByLeagueAndUser'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
   users: Pick<UserRepository, 'findByIds' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
@@ -423,6 +423,16 @@ describeRepositoryContract<EntriesWorld>(
         const rows = await w.entries.findNamesByContest(contest.id);
         expect(rows.map((row) => [row.id, row.entryNumber])).toEqual([[draft, 1], [onSecond, 1], [onFirst, 2]]);
         expect(rows.map((row) => Object.keys(row).sort())).toEqual(rows.map(() => ['entryNumber', 'id', 'name', 'squadId']));
+      });
+    });
+
+    describe('ContestEntryRepository.findNameInContest', () => {
+      it('answers the one entry with its number, name and team id and nothing else, and null when the contest asked about is not its own', async () => {
+        const w = world();
+        const [{ contest, onFirst }, other] = [await boardOfThree(w), await boardOfThree(w)];
+        const row = await w.entries.findNameInContest(contest.id, onFirst);
+        expect(row).toEqual((await w.entries.findNamesByContest(contest.id)).find((entry) => entry.id === onFirst));
+        expect(await w.entries.findNameInContest(other.contest.id, onFirst)).toBeNull();
       });
     });
 
@@ -864,6 +874,22 @@ describeRepositoryContract<EntriesWorld>(
         await w.seat(one, league, await w.user(), { status: SquadMembershipStatus.INACTIVE });
         await w.seat(await w.squad(league), league, await w.user());
         expect(ids(await w.squadMemberships.findBySquads([one, two]))).toEqual([first, later]);
+      });
+    });
+
+    describe('SquadMembershipRepository.findBySquadAndUser', () => {
+      it('answers the user\'s seat on that squad, a left one with its status, and null for another member\'s squad or another user', async () => {
+        const w = world();
+        const league = await w.league();
+        const [squad, other] = [await w.squad(league), await w.squad(league)];
+        const [user, gone, stranger] = [await w.user(), await w.user(), await w.user()];
+        const seat = await w.seat(squad, league, user);
+        const left = await w.seat(squad, league, gone, { status: SquadMembershipStatus.INACTIVE });
+        await w.seat(other, league, stranger);
+        expect(await w.squadMemberships.findBySquadAndUser(squad, user)).toMatchObject({ id: seat, status: SquadMembershipStatus.ACTIVE });
+        expect(await w.squadMemberships.findBySquadAndUser(squad, gone)).toMatchObject({ id: left, status: SquadMembershipStatus.INACTIVE });
+        expect(await w.squadMemberships.findBySquadAndUser(other, user)).toBeNull();
+        expect(await w.squadMemberships.findBySquadAndUser(squad, stranger)).toBeNull();
       });
     });
 

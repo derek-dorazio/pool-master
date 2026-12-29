@@ -53,6 +53,7 @@ import {
   asJobUnit,
   cleanupTestData,
   createTestUser,
+  authHeaders,
   getApp,
   getAppPrisma,
   getPrisma,
@@ -60,10 +61,11 @@ import {
   integrationSettlementWiring,
   setupIntegrationTests,
   teardownIntegrationTests,
+  withoutJsonBodyHeaders,
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
-import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
+import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
+import { expectCountsWithin, recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
@@ -1326,6 +1328,109 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: seedSquaresContest,
       call: ({ contest, commissioner }) => get(`/api/v1/selections/${contest.id}/squares`, commissioner),
       rowsShown: (response) => okBody(response, SquaresBoardResponseSchema).boxes.length,
+    });
+  });
+});
+
+describe('squares actions read what each one checks (#3989)', () => {
+  /** A contest of `entries` teams, with its first team's entry and that team's owner. */
+  async function seedOwnEntry(entries: number) {
+    const seeded = await seedSquaresContest(entries);
+    const squad = expectDefined(seeded.squads[0]);
+    const owner = await getPrisma().user.findUniqueOrThrow({ where: { id: squad.createdBy } });
+    const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: seeded.contest.id, squadId: squad.id } });
+    return { ...seeded, owner, entry, entries };
+  }
+  type Seeded = Awaited<ReturnType<typeof seedOwnEntry>>;
+  const act = async (method: 'PUT' | 'DELETE' | 'POST', path: string, { contest }: Seeded, user: { id: string; email: string }, payload?: { contestEntryId: string }) => {
+    const headers = authHeaders(user.id, user.email);
+    const answer = await getApp().inject({ method, url: `/api/v1/selections/${contest.id}/squares/${path}`, headers: payload === undefined ? withoutJsonBodyHeaders(headers) : headers, ...(payload && { payload }) });
+    return okBody(answer, SquaresBoardResponseSchema);
+  };
+  const claim = (seeded: Seeded) => act('PUT', '9/9', seeded, seeded.owner, { contestEntryId: seeded.entry.id });
+  const clear = (seeded: Seeded) => act('DELETE', '0/0', seeded, seeded.owner);
+
+  /** What every board answered after an action reads: the contest, its rules, its one Game and its two teams. */
+  const BOARD_CEILINGS = [
+    ['SELECT contest_configurations', 1],
+    ['SELECT contests', 3],
+    ['SELECT leagues', 1],
+    ['SELECT sport_event_participants', 1],
+    ['SELECT sport_event_round_match_games', 1],
+    ['SELECT sport_league_participants', 1],
+    ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
+    ['SELECT squad_memberships', 1],
+  ] as const;
+
+  it('claims a box reading the one entry it is for, and the grid only once, after the write', async () => {
+    const seeded = await seedOwnEntry(3);
+
+    const { result: board, statements } = await recordStatements(() => claim(seeded));
+
+    expect(board.boxes).toHaveLength(4);
+    expectCountsWithin(statementCounts(statements), [
+      ...BOARD_CEILINGS,
+      ['INSERT contest_entry_squares', 1],
+      // The one entry by its id, then the grid's names.
+      ['SELECT contest_entries', 2],
+      // The claim's count of the entry's boxes under its lock, then the grid.
+      ['SELECT contest_entry_squares', 2],
+      // The claim's own check under its lock: whether the contest is drawn is on its row.
+      ['SELECT contest_squares_draws', 1],
+      ['SELECT league_memberships', 1],
+      ['SELECT users', 1],
+    ]);
+  });
+
+  it('clears a box reading that box and its entry, and the grid only once, after the write', async () => {
+    const seeded = await seedOwnEntry(3);
+
+    const { result: board, statements } = await recordStatements(() => clear(seeded));
+
+    expect(board.boxes).toHaveLength(2);
+    expectCountsWithin(statementCounts(statements), [
+      ...BOARD_CEILINGS,
+      ['DELETE contest_entry_squares', 1],
+      ['SELECT contest_entries', 2],
+      ['SELECT contest_entry_squares', 2],
+      ['SELECT contest_squares_draws', 1],
+      ['SELECT league_memberships', 1],
+      ['SELECT users', 1],
+    ]);
+  });
+
+  it('draws the numbers reading the boxes and the entries once each, and no draw before its own', async () => {
+    const seeded = await seedOwnEntry(3);
+
+    const { result: board, statements } = await recordStatements(() => act('POST', 'draw', seeded, seeded.commissioner.user));
+
+    expect(board.digits).not.toBeNull();
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_squares_draws')).toHaveLength(0);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_squares')).toHaveLength(1);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toHaveLength(1);
+  });
+
+  it('claiming a box sends the same statements with 2 entries holding boxes and with 20', async () => {
+    await expectSameStatementCount({
+      route: 'PUT /api/v1/selections/{contestId}/squares/{rowIndex}/{columnIndex}',
+      seed: seedOwnEntry,
+      call: async (seeded) => {
+        await claim(seeded);
+        return seeded.entries;
+      },
+      rowsShown: (entries) => entries,
+    });
+  });
+
+  it('clearing a box sends the same statements with 2 entries holding boxes and with 20', async () => {
+    await expectSameStatementCount({
+      route: 'DELETE /api/v1/selections/{contestId}/squares/{rowIndex}/{columnIndex}',
+      seed: seedOwnEntry,
+      call: async (seeded) => {
+        await clear(seeded);
+        return seeded.entries;
+      },
+      rowsShown: (entries) => entries,
     });
   });
 });

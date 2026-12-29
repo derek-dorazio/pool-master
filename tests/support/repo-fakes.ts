@@ -733,6 +733,7 @@ export function fakeContestEntryRepo(
     findToSettleSlot: many(),
     findToSettleWeeks: many(),
     findNamesByContest: many(),
+    findNameInContest: one(),
     findNamesByContestWithSquad: many(),
     findByContestsWithSquad: many(),
     findSubmittedByContestsWithSquad: many(),
@@ -906,6 +907,7 @@ export function fakeContestConfigTemplateRepo(
 export function fakeSquaresRepo(overrides: Partial<ContestSquaresRepository> = {}): ContestSquaresRepository {
   return {
     findSquares: many(),
+    findSquareAt: one(),
     claim: jest.fn().mockResolvedValue('claimed'),
     clear: jest.fn().mockResolvedValue('cleared'),
     findDraw: one(),
