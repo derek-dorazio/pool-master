@@ -218,4 +218,13 @@ export interface BracketSeatRepository {
    * (`SeatPickVoidWriter`). Called by: `BracketSeatService`.
    */
   setPlayInLinks(target: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, links: readonly PlayInLink[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * Copies the definition's play-in links (#2369) between the test slots of each group (#3693): the
+   * slots one test event plays, which are a bracket of their own. A link whose main-round slot the
+   * group does not hold yet waits for the document that names it, and one already copied is
+   * skipped; a real slot in a group is left alone. Called by: `SeasonSlotDatesService`, as a synced
+   * event takes slots.
+   * Don't use for: the links a root admin sets (`setPlayInLinks`).
+   */
+  linkTestPlayInSlots(groups: ReadonlyArray<readonly string[]>): Promise<void>;
 }

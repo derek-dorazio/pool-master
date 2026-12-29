@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderPlace, SlotNamePattern } from '../domain';
+import type { ProviderCode, ProviderPlace, ProviderSeasonType, SlotNamePattern } from '../domain';
 import type { RosterPositionCode } from './roster-ports';
 
 /**
@@ -79,6 +79,31 @@ export interface ProviderDefinitionMappingRepository {
    * Don't use for: the names it places by (`findSlotNamePatterns`).
    */
   findSlotPlacements(sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, SlotPlacement>>;
+  /**
+   * The season types a league provider mapping's slots are placed by (#2442), each once, in the order
+   * a season plays them: the only ones its games are asked for by. One read.
+   * Called by: `ProviderSeasonScheduleReader`, asking the provider for a Season's slate.
+   * Don't use for: where each slot is placed (`findSlotPlacements`).
+   */
+  findSeasonTypes(sportLeagueProviderMappingId: string): Promise<ProviderSeasonType[]>;
+  /**
+   * The slot definitions a provider mapping places by the calendar week their number names (#2142).
+   * One read. Called by: `RatingFactsReader`, for the weeks a rating window still waits for.
+   * Don't use for: how a sync places every slot of a league (`findSlotPlacements`).
+   */
+  findPlacedByCalendarWeek(sportLeagueProviderMappingId: string): Promise<string[]>;
+  /**
+   * Which of these slot definitions a provider mapping places by a date window (#2012), the window a
+   * root admin sets. One read; none for no definitions. Called by: `SeasonSlotWindowService`.
+   * Don't use for: how a sync places every slot of a league (`findSlotPlacements`).
+   */
+  findPlacedByWindow(sportLeagueProviderMappingId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Whether a provider mapping places the slot definition by the games a root admin confirms
+   * (#2349). One read. Called by: `SeasonSlotGamesService`.
+   * Don't use for: how a sync places every slot of a league (`findSlotPlacements`).
+   */
+  isPlacedByConfirmedGames(sportLeagueProviderMappingId: string, slotDefinitionId: string): Promise<boolean>;
   /**
    * The names a provider mapping places a league's tournaments on its slot definitions by (#2011):
    * each NAME_PATTERN row, in the pattern's order. One read. Called by: `ProviderSyncFindingService` and

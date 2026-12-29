@@ -213,7 +213,7 @@ export type { SeatPickVoidWriter } from './seat-pick-void-ports';
 export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate, SeasonSlotState } from './slot-status-ports';
 export type { SetTemplateReader } from './set-template-ports';
 export type { PlayerPickContestReader, UnfinishedPlayerPickContestRow, UnfinishedPlayerPickContestRows } from './player-pick-contest-ports';
-export type { DatedSlot, EventOnSlot, EventSlotPlay, EventSlotRound, FinalSlotPlay, PairedMatch, PlayInMatchAdvances, SlotPlay, SlotPlayReader, SlotPlayWriter } from './slot-play-ports';
+export type { DatedSlot, EventLockGame, EventOnSlot, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotStartPlay, SlotPlayReader, SlotPlayWriter } from './slot-play-ports';
 export type { SlotTiebreakerChoiceGame, SlotTiebreakerChoiceRow, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleGame, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
@@ -337,15 +337,10 @@ export type {
   SyncedSlotsWritten,
   SlotStartRead,
   SlotStartFillEffect,
-  SeasonSlotStartTarget,
+  OpenWeekSlot, RatingWindowSlot, SeasonSlotStartFacts,
+  MappingSessionTypes,
   SeasonSlotStartWrite,
-  EventSlotKickoffs,
-  EventLockRule,
   EventSlotStartTiming,
-  EventLocks,
-  EventLockSlot,
-  EventLockGame,
-  LockWrites,
   SeasonSlotGameChoices,
   SeasonSlotWindowTarget,
   NameMatchedSlotsRecord,
@@ -376,14 +371,17 @@ export type {
   SportLeagueSyncRows,
   SyncMappingRef,
   SportLeagueEdit,
+  SportLeagueLockSettings,
   SportLeagueReleaseSettings,
+  SeasonSlotDates,
+  SlotLockFacts,
+  SlotLockWrites,
   SportLeagueEventDefaults,
   PlatformLockProfileRepository,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
   SportLeagueAddress,
   SportLeagueFeedSource,
-  SeasonSlateScope,
   SportRepository,
   TierAssignment,
   HandTierPlacement,
@@ -460,17 +458,14 @@ export type { RosteredPlayer, RosterIds, RosterPositionCode, RosterRowWrite, Ros
 export type { FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StoredGamePlayerStatRow } from './game-player-stat-ports';
 export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfile, PlatformScoringProfileRepository, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {
+  CompletedSlotGame,
   PlatformRatingProfileRepository,
   PlayerRatingRepository,
   RatingGameScores,
-  RatingLeague,
   RatingPlayerSide,
-  RatingRosterRow,
-  RatingWeekSlot,
-  RatingWindowGame,
-  RatingWindowHistory,
-  RatingWindowSide,
   RatingWrite,
+  SportLeagueRatingSettings,
+  StoredRosterRating,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
 export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';

@@ -5,6 +5,7 @@
  * (`SportLeagueParticipantProviderMappingRepository.findOfKindInLeague`).
  */
 
+import type { RatingPlayerSide } from './player-rating-ports';
 import type { EnterableFactsWrite, ProviderCode, SportStat } from '../domain';
 
 /** One side of a Game's Match: the participant playing it (a team, or a golfer), null while it is not known. */
@@ -83,6 +84,14 @@ export interface GamePlayerStatRepository {
    * Don't use for: one player's line (`findPlayerLine`), or stats the caller can name (`findStats`).
    */
   findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<StoredGamePlayerStatRow[]>;
+  /**
+   * The side each player's stated stat rows are on in each COMPLETED Game placed in these Season
+   * slots of the league: one a player and Game, whatever the number of stats, in a fixed order. One
+   * read however many slots; none for none.
+   * Called by: `RatingFactsReader`, for the team a player was on in a Game and which Games have a box score.
+   * Don't use for: the stats themselves (`findGameStats`).
+   */
+  findPlayerSides(sportLeagueId: string, seasonSlotIds: readonly string[]): Promise<RatingPlayerSide[]>;
   /**
    * One player's stated stats in one Game, with their ids: the line a root admin's entry keeps the
    * rest of. Empty for a player with none there.

@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
@@ -391,29 +391,6 @@ export function areMatchPicksOpen(
   }
 }
 
-/** Why an entry's picks on a slot cannot change now (`slotPicksRefusal`), in the order they are checked. */
-export const SlotPicksRefusal = {
-  /** The entry is another team's. */
-  NOT_OWN_ENTRY: 'NOT_OWN_ENTRY',
-  /** The contest's league is inactive, so read-only. */
-  LEAGUE_READ_ONLY: 'LEAGUE_READ_ONLY',
-  /** The contest is in Set up, or final. */
-  CONTEST_NOT_PICKING: 'CONTEST_NOT_PICKING',
-  /** A random draw has dealt the picks. */
-  DRAWN: 'DRAWN',
-  /** The entry went out in an earlier slot (survivor). */
-  ENTRY_OUT: 'ENTRY_OUT',
-  /** The slot has locked, and the entry was not submitted for it before then. */
-  NOT_SUBMITTED_IN_TIME: 'NOT_SUBMITTED_IN_TIME',
-  /** The slot's picks have all locked: its lock, or its last game's, has passed. */
-  LOCKED: 'LOCKED',
-  /** The slot has no lock yet, such as a playoff round not dated. */
-  NO_LOCK_YET: 'NO_LOCK_YET',
-  /** The slot takes one pick, and the entry's is on a game that has locked. */
-  PICK_LOCKED: 'PICK_LOCKED',
-} as const;
-export type SlotPicksRefusal = (typeof SlotPicksRefusal)[keyof typeof SlotPicksRefusal];
-
 /** When a slot's picks close, by the engine's pick window: all together at the window's lock, or each at its own game's, so the last game's closes the slot. */
 export type SlotPicksClose =
   | { pickWindow: typeof PickWindow.UNTIL_EVENT_START }
@@ -454,6 +431,25 @@ export function slotPicksRefusal(
   if (entry?.out === true) return SlotPicksRefusal.ENTRY_OUT;
   if (entry?.submitted === false && hasSportEventStarted(window, now)) return SlotPicksRefusal.NOT_SUBMITTED_IN_TIME;
   return slotPicksClosed(window, close, now) ?? (entry?.onlyPickLocked === true ? SlotPicksRefusal.PICK_LOCKED : null);
+}
+
+/**
+ * `slotPicksRefusal` over every window the slot is picked on (a lineup's, one for each event of its
+ * contest): null while the picks on one of them can change, else the reason first in
+ * `SlotPicksRefusalOrder`, so a slot with an event still to get its lock says so before one that has
+ * locked. A slot no event plays yet has no window, and so no lock.
+ */
+export function slotPicksRefusalOverWindows(
+  contest: Parameters<typeof slotPicksRefusal>[0],
+  windows: readonly EventTiming[],
+  close: SlotPicksClose,
+  entry: SlotPicksEntry,
+  now: Date,
+): SlotPicksRefusal | null {
+  const asked: readonly EventTiming[] = windows.length === 0 ? [{ status: SportEventStatus.SCHEDULED, startDate: null }] : windows;
+  const refusals = asked.map((window) => slotPicksRefusal(contest, window, close, entry, now));
+  const inOrder = compareByEnumOrder(SlotPicksRefusalOrder);
+  return refusals.reduce((first, refusal) => (first === null || refusal === null ? null : inOrder(refusal, first) < 0 ? refusal : first));
 }
 
 /**

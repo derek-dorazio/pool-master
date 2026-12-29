@@ -3,11 +3,9 @@
  * their status and whether a year still takes changes.
  */
 
-import type { Prisma } from '@prisma/client';
 import type { ChampionshipYearPlace, ChampionshipYearRepository, ChampionshipYearRow } from '@poolmaster/shared/db';
 import { CHAMPIONSHIP_YEAR_INITIAL_STATUS, ChampionshipYearStatus, type ChampionshipYearStatusMove, FROZEN_CHAMPIONSHIP_YEAR_STATUSES } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** The year check's first move (#4017): an OPEN year's leagues begin to close it. */
 const START_CLOSING: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.CLOSING> = { from: [ChampionshipYearStatus.OPEN], to: ChampionshipYearStatus.CLOSING };
@@ -15,17 +13,13 @@ const START_CLOSING: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.CL
 /** The year check's last move: a year every league has closed is settled. */
 const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> = { from: [ChampionshipYearStatus.CLOSING], to: ChampionshipYearStatus.SETTLED };
 
-/**
- * Creates the championship year's row, OPEN, unless it has one (#2666, #3160): the season
- * repository calls it with the first Season that names the year, in the same transaction. This
- * file is the one writer of `ChampionshipYear` rows.
- */
-export function ensureChampionshipYear(db: RepositoryClient | RepositoryTransactionClient, year: number): Prisma.PrismaPromise<Prisma.BatchPayload> {
-  return db.championshipYear.createMany({ data: [{ id: year, status: CHAMPIONSHIP_YEAR_INITIAL_STATUS }], skipDuplicates: true });
-}
-
 export class PrismaChampionshipYearRepository implements ChampionshipYearRepository {
   constructor(private readonly prisma: ClientFor<'championship'>) {}
+
+  /** This file is the one writer of `ChampionshipYear` rows. */
+  async ensure(year: number): Promise<void> {
+    await this.prisma.championshipYear.createMany({ data: [{ id: year, status: CHAMPIONSHIP_YEAR_INITIAL_STATUS }], skipDuplicates: true });
+  }
 
   async findAll(): Promise<ChampionshipYearRow[]> {
     const rows = await this.prisma.championshipYear.findMany({ select: { id: true, status: true, settledAt: true }, orderBy: { id: 'desc' } });

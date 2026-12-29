@@ -158,6 +158,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     // The slot status writer calls it, never the findings service.
     resolveOpenOfSlotFinish: resolve('resolveOpenOfSlotFinish'),
     resolveOpenOfSeasonSlotNotSeenSince: resolve('resolveOpenOfSeasonSlotNotSeenSince'),
+    // The Season writer calls it, never the findings service.
+    resolveOpenOfSeason: resolve('resolveOpenOfSeason'),
     resolveOpenOfCup: resolve('resolveOpenOfCup'),
     resolveOpenOfOverrides: resolve('resolveOpenOfOverrides'),
     resolveOpenOfLeagues: resolve('resolveOpenOfLeagues'),

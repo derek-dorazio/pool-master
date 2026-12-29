@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
-import type { SeasonSlotStartTarget, EventSlotState, StartFindingGameView } from '@poolmaster/shared/db';
+import type { SeasonSlotStartTarget } from '../../../packages/core-api/src/modules/events/slot-start-targets-reader';
+import type { EventSlotState, StartFindingGameView } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
@@ -137,9 +138,9 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
         })));
       },
     },
-    slots: {
-      findSlotStartTargets: (seasonSlotIds) => {
-        reads.push('findSlotStartTargets');
+    slotTargets: {
+      findTargets: (seasonSlotIds) => {
+        reads.push('slotStartTargets');
         return Promise.resolve((state.slotTargets ?? []).filter((target) => seasonSlotIds.includes(target.seasonSlotId)));
       },
     },
@@ -486,7 +487,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
 
       await offers.findingOffersOf(findings);
 
-      expect(reads.filter((read) => read === 'findSlotStartTargets' || read === 'standingOverridesOn')).toEqual(['findSlotStartTargets', 'standingOverridesOn']);
+      expect(reads.filter((read) => read === 'slotStartTargets' || read === 'standingOverridesOn')).toEqual(['slotStartTargets', 'standingOverridesOn']);
     });
   });
 });

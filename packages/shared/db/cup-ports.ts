@@ -45,6 +45,12 @@ export type CupCrownResult = { status: 'crowned'; cup: Cup } | { status: 'notCro
  * their owners' (`OpenCupReader` joins them). A crowned cup's pages read `CrownedCupReader`.
  */
 export interface CupRepository {
+  /**
+   * How many cups every league holds on the sport league, of every year. One count.
+   * Called by: `SportLeagueService.deleteSportLeague`, which refuses while there is any.
+   * Don't use for: one league's cups still open (`countOpenByLeagueYear`).
+   */
+  countOfSportLeague(sportLeagueId: string): Promise<number>;
   /** The league's cup for the Season and definition, made when it has none: a cup is never set up by hand. */
   ensure(key: CupKey): Promise<Cup>;
   /**

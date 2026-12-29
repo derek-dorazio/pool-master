@@ -1,7 +1,8 @@
 import { expect } from '@jest/globals';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { randomUUID } from 'node:crypto';
-import type { RatingWeekSlot, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { RatingWeekSlot } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import {
   AdminOverrideCloseReason,
   AdminOverrideLockScope,

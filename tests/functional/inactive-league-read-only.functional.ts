@@ -65,10 +65,10 @@ describe('SDK Functional: an inactive league is read-only', () => {
     const read = expectDefined((await getContest({ client, path: { contestId } })).data).contest;
 
     expect(refusals.map((refused) => [refused.response?.status, refused.error?.error.code])).toEqual(refusals.map(() => READ_ONLY));
-    expect(read.canEnter).toBe(false);
+    expect(read.entryRefusal).toBe('ENTRIES_CLOSED');
 
     expect((await activateLeague({ throwOnError: false, client, path: { id: league.id } })).response?.status).toBe(200);
     expect((await enterContest({ throwOnError: false, client, path: { contestId } })).response?.status).toBe(201);
-    expect(expectDefined((await getContest({ client, path: { contestId } })).data).contest.canEnter).toBe(true);
+    expect(expectDefined((await getContest({ client, path: { contestId } })).data).contest.entryRefusal).toBeNull();
   });
 });

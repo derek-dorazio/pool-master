@@ -67,6 +67,7 @@ import { SportEventError } from '../../../packages/core-api/src/modules/events/e
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { unexercised } from '../../support/unexercised';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
@@ -117,6 +118,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasonRepo,
     syncSlots: store.syncSlots(),
+    playedSessions: { ofMapping: unexercised('PlayedSessionsReader.ofMapping') },
     slotNamePatterns: store.slotNamePatternRepo(),
     rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),

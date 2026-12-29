@@ -19,8 +19,9 @@
  * holds: so no Game is placed between the entry's check and its write, and a Game placed before it
  * is seen and the entry refused.
  */
+import type { SeasonSlotStartTarget, SlotStartTargetsReads } from './slot-start-targets-reader';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ScopeLocks, SeasonSlotStartTarget, SlotStartFillEffect, SportEventRepository, SportLeagueSeasonRepository, SyncedSlotsWritten } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ScopeLocks, SlotPlayReader, SlotStartFillEffect, SportEventRepository, SportLeagueSeasonRepository, SyncedSlotsWritten } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideLockScope,
@@ -41,6 +42,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { SportEventError } from './errors';
 import type { EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import type { EventLocksReads } from './event-locks-reader';
 import { slotLockWithStart } from './lock-time-service';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -69,7 +71,13 @@ export interface SeasonSlotStartEntry {
 export interface SeasonSlotStartServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets' | 'writeSlotStart' | 'findSlotLocks'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'writeSlotStart' | 'findSlotStartFacts' | 'findSlotLockTimes'>;
+  /** The event on the slot, named before its lock is taken. */
+  slotPlays: Pick<SlotPlayReader, 'findEventOnSlot' | 'findEventIdOnSlot'>;
+  /** The slot with the event on it and whether a feed dates it. */
+  slotTargets: Pick<SlotStartTargetsReads, 'findTarget'>;
+  /** What the slot's lock is worked out from, for what a new start will do to it. */
+  eventLocks: Pick<EventLocksReads, 'findSlotLocks'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
@@ -82,6 +90,8 @@ export interface SeasonSlotStartServiceDeps {
   now: Clock;
   logger?: FastifyBaseLogger;
 }
+
+const noSuchSlot = (id: string) => new SportEventError(`Season slot ${id} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
 
 /** The error each refusal of the one offer rule answers with. */
 const REFUSALS: { readonly [Refusal in SlotStartEntryRefusal]: (seasonSlotId: string) => SportEventError } = {
@@ -113,15 +123,17 @@ export class SeasonSlotStartService {
    * ADMIN_OVERRIDE_SAME_AS_FEED for the start it has. Answers the consequence `preview` offered.
    */
   async enter(seasonSlotId: string, startsAt: Date, source: AdminSource): Promise<SeasonSlotStartEntry> {
-    const located = await this.require(seasonSlotId);
+    const event = await this.deps.slotPlays.findEventOnSlot(seasonSlotId);
+    const sportLeagueSeasonId = event?.sportLeagueSeasonId ?? (await this.deps.seasons.findSlotStartFacts([seasonSlotId])).at(0)?.sportLeagueSeasonId;
+    if (sportLeagueSeasonId === undefined) throw noSuchSlot(seasonSlotId);
     // The Season's lock first, before the start is read (#3501): the events sync's write of the Season's slots waits for the entry, or the entry for it.
-    const lock = await this.deps.entries.lockFor([AdminOverrideFact.SEASON_SLOT_START], { sportLeagueSeasonId: located.sportLeagueSeasonId });
-    if (located.sportEventId !== null) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: located.sportEventId });
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.SEASON_SLOT_START], { sportLeagueSeasonId });
+    if (event !== null) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
     // Read again under the locks: what the entry decides on is what the writers before it left.
     const { target, entered, decision } = await this.entryOf(seasonSlotId, startsAt);
-    const consequence = await this.consequenceOf(target, entered);
     const at = this.deps.now();
     await this.writeStart(target, entered);
+    const consequence = await this.consequenceWritten(target, at);
     const override = await this.deps.entries.record(lock, { fact: AdminOverrideFact.SEASON_SLOT_START, subjectId: seasonSlotId }, decision, source, at);
     this.deps.logger?.info(
       { action: 'events.seasonSlotStart.enter', seasonSlotId, adminOverrideId: override.id, kind: override.kind, userId: source.userId, startsAt: startsAt.toISOString(), ...consequence },
@@ -136,13 +148,14 @@ export class SeasonSlotStartService {
    * states). The override is the caller's. Writes nothing when the start is already that.
    */
   async writeByAdmin(where: AdminOverrideSeasonSlotLocation, value: StartWithPrecision | null, _source: AdminSource, _at: Date): Promise<void> {
-    const target = await this.require(where.seasonSlotId);
-    if (value === null ? target.start === null : target.start !== null && SLOT_START.equal(value, target.start)) return;
-    await this.writeStart(target, value);
+    const slot = (await this.deps.seasons.findSlotStartFacts([where.seasonSlotId])).at(0);
+    if (slot === undefined) throw noSuchSlot(where.seasonSlotId);
+    if (value === null ? slot.start === null : slot.start !== null && SLOT_START.equal(value, slot.start)) return;
+    await this.writeStart({ ...slot, sportEventId: await this.deps.slotPlays.findEventIdOnSlot(where.seasonSlotId) }, value);
   }
 
   /** The slot's start and end, and what they move, that slot's lock and the event's statuses: a start no earlier than the end it keeps. */
-  private async writeStart(target: SeasonSlotStartTarget, start: StartWithPrecision | null): Promise<void> {
+  private async writeStart(target: Pick<SeasonSlotStartTarget, 'seasonSlotId' | 'end' | 'sportEventId'>, start: StartWithPrecision | null): Promise<void> {
     const end = start === null || target.end === null || target.end.at.getTime() >= start.at.getTime() ? target.end : { at: start.at, precision: StartPrecision.DATE_TIME };
     // Each caller writes only a start that differs from the slot's: its dates moved (#3884).
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: [target.seasonSlotId] });
@@ -169,7 +182,7 @@ export class SeasonSlotStartService {
     if (target.sportEventId === null) return { contestCount: 0, locksAt: null, locksAtOnce: false };
     const now = this.deps.now();
     const [event, contests] = await Promise.all([
-      this.deps.seasons.findSlotLocks(target.sportEventId, target.seasonSlotId),
+      this.deps.eventLocks.findSlotLocks({ sportEventId: target.sportEventId, seasonSlotId: target.seasonSlotId }),
       this.deps.sportEvents.countContests([target.sportEventId]),
     ]);
     const lock = event === null ? null : slotLockWithStart(event, target.seasonSlotId, start, now);
@@ -180,9 +193,20 @@ export class SeasonSlotStartService {
     };
   }
 
+  /** What the start written did, as `consequenceOf` says it will: the lock its write left the slot with, and the contests on its event. */
+  private async consequenceWritten(target: SeasonSlotStartTarget, at: Date): Promise<SeasonSlotStartConsequence> {
+    if (target.sportEventId === null) return { contestCount: 0, locksAt: null, locksAtOnce: false };
+    const [locks, contests] = await Promise.all([
+      this.deps.seasons.findSlotLockTimes([target.seasonSlotId]),
+      this.deps.sportEvents.countContests([target.sportEventId]),
+    ]);
+    const locksAt = locks.get(target.seasonSlotId) ?? null;
+    return { contestCount: contests.get(target.sportEventId) ?? 0, locksAt, locksAtOnce: locksAt !== null && locksAt.getTime() <= at.getTime() };
+  }
+
   private async require(seasonSlotId: string): Promise<SeasonSlotStartTarget> {
-    const [target] = await this.deps.seasons.findSlotStartTargets([seasonSlotId]);
-    if (target === undefined) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    const target = await this.deps.slotTargets.findTarget(seasonSlotId);
+    if (target === null) throw noSuchSlot(seasonSlotId);
     return target;
   }
 }

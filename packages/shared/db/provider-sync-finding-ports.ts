@@ -215,6 +215,12 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfOverrides(question: OpenOfKind & { adminOverrideIds: readonly string[]; resolvedByUserId: string | null }, resolvedAt: Date): Promise<number>;
   /** Whether the override has an OPEN finding of the kind (#3281): what its own actions are offered by. */
   hasOpenOfOverride(question: OpenOfKind & { adminOverrideId: string }): Promise<boolean>;
+  /**
+   * The Season's open findings of the kind, resolved. Called by: the sport catalog owner's write of
+   * a Season's schedule stated complete (#2644).
+   * Don't use for: the Seasons a sync left out (`resolveOpenOfProviderExceptSeasons`).
+   */
+  resolveOpenOfSeason(question: OpenOfKind & { sportLeagueSeasonId: string }, resolvedAt: Date): Promise<number>;
   /** The findings of any of these sport leagues (#2922): the leagues a championship year check no longer finds holding it. */
   resolveOpenOfLeagues(question: OpenOfKind & { sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**

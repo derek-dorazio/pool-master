@@ -583,8 +583,8 @@ describe('Playoff survivor entry page', () => {
       entry: {
         ...answer.entry,
         slots: [
-          { contestSeasonSlotId: 'slot-round-1', status: 'SUBMITTED' as const, canEdit: false },
-          { contestSeasonSlotId: 'slot-round-2', status: 'DRAFT' as const, canEdit: true },
+          { contestSeasonSlotId: 'slot-round-1', status: 'SUBMITTED' as const, editRefusal: 'LOCKED' as const },
+          { contestSeasonSlotId: 'slot-round-2', status: 'DRAFT' as const, editRefusal: null },
         ],
         shownSlotId: 'slot-round-2',
       },

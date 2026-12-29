@@ -4,12 +4,12 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { AdminOverrideSyncEffectWriter, FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
+import type { AdminOverrideSyncEffectWriter, FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, RatingPlayerSide, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
 import { MatchStatus, type SportStat, ProviderSyncKind, type EnterableFactsWrite, type ProviderCode } from '@poolmaster/shared/domain';
 import { syncMayWrite } from './prisma-synced-event';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
-import { statedStatsOf } from './prisma-stated-stats';
+import { STATED_STAT, statedStatsOf } from './prisma-stated-stats';
 
 /** A stat row with its own id, which an override of the stat is keyed by (#3284). */
 const STORED_STAT_SELECT = {
@@ -115,6 +115,17 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       where: { sportEventRoundMatchGameId: { in: [...sportEventRoundMatchGameIds] } },
       select: STORED_STAT_SELECT,
     }));
+  }
+
+  async findPlayerSides(sportLeagueId: string, seasonSlotIds: readonly string[]): Promise<RatingPlayerSide[]> {
+    if (seasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatchGamePlayerStat.groupBy({
+      by: ['sportEventRoundMatchGameId', 'participantId', 'sportEventRoundMatchSideId'],
+      // Only stated stats: a player whose only row is emptied has no stat in the Game.
+      where: { sportLeagueId, game: { status: MatchStatus.COMPLETED, eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } }, ...STATED_STAT },
+      orderBy: [{ sportEventRoundMatchGameId: 'asc' }, { participantId: 'asc' }],
+    });
+    return rows.map(({ sportEventRoundMatchGameId, participantId, sportEventRoundMatchSideId }) => ({ sportEventRoundMatchGameId, participantId, sportEventRoundMatchSideId }));
   }
 
   async findPlayerLine(sportEventRoundMatchGameId: string, participantId: string): Promise<StoredGamePlayerStatRow[]> {

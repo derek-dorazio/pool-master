@@ -57,6 +57,10 @@ const NOT_CROWNED = { status: 'notCrowned' } as const satisfies CupCrownResult;
 export class PrismaCupRepository implements CupRepository {
   constructor(private readonly prisma: ClientFor<'cups'>, private readonly locks: Pick<RowLocks, 'leagueAndTeams'>) {}
 
+  async countOfSportLeague(sportLeagueId: string): Promise<number> {
+    return this.prisma.cup.count({ where: { sportLeagueId } });
+  }
+
   async ensure(key: CupKey): Promise<Cup> {
     // A cup is keyed by its Season (#2014) and its definition (#2036).
     return this.prisma.cup.upsert({

@@ -4406,6 +4406,24 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "canEnter",
+      "now": 0,
+      "reason": "retired by #4148"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenPickSlots",
+      "now": 0,
+      "reason": "retired by #4148"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "openPickSlotOf",
+      "now": 0,
+      "reason": "retired by #4148"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ChampionshipRepository",
       "now": 0,
       "reason": "retired by #3998"
@@ -4695,6 +4713,54 @@
     {
       "file": "scripts/retired-names.json",
       "key": "findSlotsByIds",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSeasonSlateScope",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeasonSlateScope",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEventLockRule",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEventPlayedSessions",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findPlayedSessions",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEventSlotKickoffs",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSlotStartTargets",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "writeLocks",
       "now": 0,
       "reason": "retired by #3994"
     },

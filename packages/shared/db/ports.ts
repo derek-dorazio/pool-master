@@ -44,6 +44,7 @@ import type {
   ContestWithDraw,
   ContestWithSport,
   ContestStatusSource,
+  ListedContest,
   OpenContestWindow,
   RunningContestShape,
 } from '../domain';
@@ -1182,6 +1183,13 @@ export interface SportLeagueParticipantProviderMappingRepository {
    */
   findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>>;
   /**
+   * The teams these ids name at the provider one of a league's provider mappings is to, each with
+   * its name. An id that names no team of the league is not in the answer. One read; none for no
+   * ids. Called by: `SeasonSlotGamesService`, naming the teams of the feed games it lists.
+   * Don't use for: a sync's match of a feed's ids (`findFedMappings`), or a team's id (`findTeamFeedIds`).
+   */
+  findTeamsOfFeedIds(at: { sportLeagueId: string; sportLeagueProviderMappingId: string }, externalIds: readonly string[]): Promise<Array<{ externalId: string; participantId: string; name: string }>>;
+  /**
    * The participant's provider ids, for its root admin page.
    * Don't use for: matching a feed's ids during a sync (`findByExternalIdsOnEvent`).
    */
@@ -1426,19 +1434,18 @@ export interface ContestRepository {
    * slot whose lock has passed by `now` (#3078). A DRAFT with no events stays, and so does a
    * squares draft with its game, which closes later. Called by the league's contest list
    * (`ContestService.listCurrentContests`).
-   * Returns: the contest's own row with its sport, its Season's and sport league's names, its
-   * league's status, its draw and a squares contest's Game.
-   * Loads: every covered slot of each contest with its status, lock, start and event, because a
-   * row's lock is the earliest of the slots on its first event (a cancelled one left out) and an
-   * OPEN contest takes entries only while every event's slots have their lock. A live or set-up
-   * contest's slots past its first event are loaded and not used: a narrower reader is the follow-up
-   * to #3980.
+   * Returns: what a list row shows of the contest, its sport, its Season's and sport league's
+   * names, its league's status, its draw and a squares contest's Game; not its presets or dates.
+   * Loads: every slot each contest covers, in play order, with its event, status, lock, start, kind
+   * and week alone, because which event is a contest's first is decided by the play order of them
+   * all, and an OPEN contest takes entries only while every event's slots have their lock. A Season
+   * slot is read once however many of the contests cover it (#4146).
    * Don't use for: what already runs on a set of slots (`findRunningShapesByLeague`), or one
    * contest (`findWithSportById`).
    *
    * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */
-  findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithSport[]>;
+  findCurrentByLeague(leagueId: string, now: Date): Promise<ListedContest[]>;
   /**
    * The league's current contests as `findCurrentByLeague` counts them, each as the
    * one-contest-per-format rule reads it (`contestsRunningOnSlots`, #3986): id, type, preset,

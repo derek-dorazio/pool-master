@@ -80,6 +80,14 @@ describe('SportLeagueRepository — what each read answers', () => {
     await expect(Promise.all([leagues().findReleaseSettings(nobody), leagues().findEventDefaults(nobody), leagues().findCurrentSeason(nobody), leagues().findPlayerTierProfileId(nobody)]))
       .resolves.toEqual([null, null, null, null]);
   });
+
+  it('PrismaSportLeagueRepository.findLockSettings answers the league\'s time zone and lock profile, and null for an id no league has', async () => {
+    const league = await insertLeague();
+    const { timeZone, platformLockProfileId } = await getPrisma().sportLeague.update({ where: { id: league.id }, data: { timeZone: 'America/Denver' } });
+
+    await expect(leagues().findLockSettings(league.id)).resolves.toEqual({ timeZone, platformLockProfileId });
+    await expect(leagues().findLockSettings(randomUUID())).resolves.toBeNull();
+  });
 });
 
 describe('SportLeagueRepository — what each sync read answers', () => {

@@ -11,7 +11,6 @@ import type {
   ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
-  PlayerRatingRepository,
   ProviderRemapRepository,
   ScopeLocks,
   SportEventParticipantRepository,
@@ -22,8 +21,6 @@ import type {
   SportEventRoundRepository,
   SportLeagueOverviewReader,
   SportLeaguePageReader,
-  SportLeagueRepository,
-  SportLeagueSeasonRepository,
   SyncDueWorkReader,
   UpcomingStartsReader,
 } from '@poolmaster/shared/db';
@@ -36,13 +33,11 @@ import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
-import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
-import { PrismaSportLeagueRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportEventParticipantRepository } from '../adapters/prisma-sport-catalog-repositories';
+import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportEventParticipantRepository } from '../adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueOverviewReader } from '../adapters/prisma-sport-league-overview-reader';
 import { PrismaSportLeaguePageReader } from '../adapters/prisma-sport-league-page-reader';
-import { PrismaSportLeagueSeasonRepository } from '../adapters/prisma-sport-league-season-repository';
 import { PrismaSyncDueWorkReader } from '../adapters/prisma-sync-due-work-reader';
 import { PrismaUpcomingStartsReader } from '../adapters/prisma-upcoming-starts-reader';
 import { RowLocks } from '../adapters/row-locks';
@@ -67,10 +62,7 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
-  const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
-  const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
-  const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(prisma);
   const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
   const sportLeaguePages: SportLeaguePageReader = new PrismaSportLeaguePageReader(prisma);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
@@ -93,10 +85,7 @@ export function buildAdapters(fullClient: AppDatabase) {
     contestEntryPicks,
     contestEntryPickWriter,
     contestEntryRoundMatchPredictions,
-    playerRatings,
     gamePlayerScores,
-    sportLeagues,
-    sportLeagueSeasons,
     sportLeagueOverviews,
     sportLeaguePages,
     sportEvents,

@@ -241,7 +241,6 @@ async function readAsViewer(viewer: Viewer, row: Row): Promise<ViewerReads> {
 function describeReads({ contest, listed, myEntries, managed, squares, room }: ViewerReads): string {
   return JSON.stringify({
     status: contest?.status ?? managed?.status ?? null,
-    canEnter: contest?.canEnter,
     canWithdraw: contest?.canWithdraw,
     membersPick: contest?.membersPick,
     isPickingOver: contest?.isPickingOver,

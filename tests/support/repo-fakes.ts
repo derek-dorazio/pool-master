@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, OpenContestWindow, ContestWithSport, ListedContest, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import type { UserDeleteDependencyCounts } from '../../packages/core-api/src/modules/users/user-lifecycle';
 import type { UserDependents } from '../../packages/core-api/src/modules/users/user-service';
@@ -448,14 +448,17 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findFeedLeague: one(),
     findDefinitions: one(),
     findReleaseSettings: one(),
+    findLockSettings: one(),
     findEventDefaults: one(),
     findCurrentSeason: one(),
     findPlayerTierProfileId: one(),
     findAll: many(),
     edit: echoUpdate(),
     setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => ({ id, isActive })),
-    deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 }),
-    findSeasonSlateScope: jest.fn().mockResolvedValue({ seasonTypes: [], dateWindow: null }),
+    lockForDelete: jest.fn().mockResolvedValue(true),
+    delete: nothing(),
+    findRatingSettings: one(),
+    findRatedPositions: jest.fn().mockResolvedValue(new Map()),
     setSyncProviders: jest.fn().mockResolvedValue(undefined),
     ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findMappingsSyncing: jest.fn().mockResolvedValue(new Map()),
@@ -634,6 +637,7 @@ export function fakeParticipantProviderMappingRepo(
     bind: echoCreate('participant-provider-mapping'),
     findFedMappings: many(),
     findWithoutIdAtProviders: many(),
+    findTeamsOfFeedIds: many(),
     addMissingProviderIds: jest.fn().mockResolvedValue(0),
     ...overrides,
   };
@@ -737,6 +741,15 @@ export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSo
   const { contestType, sportEventIds, drawnAt, squaresGame } = contest;
   const coveredSlots = contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }));
   return { contestType, sportEventIds, drawnAt, squaresGame, coveredSlots };
+}
+
+/** The contest as `findCurrentByLeague` reads it for the league's list: what a row shows, and its slots' own facts. */
+export function listedOf(contest: ContestWithSport): ListedContest {
+  const { leagueId, championshipYear, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
+  return {
+    ...openWindowOf(contest), leagueId, championshipYear, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
+    coveredSlots: contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber })),
+  };
 }
 
 /** The contest as `findOpenWindowsByLeague` reads it: its name, and what decides whether it takes entries now. */
@@ -911,6 +924,7 @@ export function configurationPartsOf(
     findBracketScoringByContests: bracketScoring.several,
     findScoringDefinitionByContest: async (contestId) => (await whole(contestId))?.scoring.scoringDefinition ?? null,
     findTiebreakerByContest: async (contestId) => (await whole(contestId))?.tiebreaker ?? null,
+    findTiebreakersByContests: async (contestIds) => new Map((await eachOf(contestIds)).flatMap(({ contestId, tiebreaker }) => (tiebreaker === null ? [] : [[contestId, tiebreaker] as const]))),
     findEntryLimitByContest: async (contestId) => {
       const configuration = await whole(contestId);
       return configuration === null ? null : { maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };
@@ -927,6 +941,7 @@ export function fakeContestConfigTemplateRepo(
   overrides: Partial<ContestConfigTemplateRepository> = {},
 ): ContestConfigTemplateRepository {
   return {
+    countOfSportLeague: jest.fn().mockResolvedValue(0),
     findListedSlotDefinitionIds: jest.fn().mockResolvedValue(new Set()),
     findById: one(),
     findByIds: many(),

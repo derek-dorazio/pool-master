@@ -19,7 +19,7 @@ import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
 import { FIELD_SET } from './field-tier-set';
 import { rewriteValuations, toValuation, valuedRow, type ValuationChange } from './slot-valuation-rows';
 import { createFieldRows, createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from './sport-event-participant-status';
-import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, readSeasonDateWindow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   SportEventCreate,
   SportEventParticipantCreate,
@@ -38,6 +38,7 @@ import type {
   DraftEventToWarn,
   SportEventAtProvider,
   SyncedSportEvent,
+  BackgroundJobRepository,
   BracketSyncTarget,
   PickSheetRowsQuery,
   DrawFieldRow,
@@ -82,17 +83,17 @@ import type {
   SportLeagueFeedLeague,
   SportLeagueFilters,
   SportLeagueEventDefaults,
+  SportLeagueLockSettings,
   SportLeagueReleaseSettings,
   SportLeagueRepository,
   SportLeagueEdit,
-  SportLeagueUses,
   SportLeagueSyncProvidersWrite,
   SportLeagueAddress,
-  SeasonSlateScope,
   SportRepository,
   ValuedSlot,
   EventSlotStartTiming,
   SyncMappingRef,
+  SportLeagueRatingSettings,
 } from '@poolmaster/shared/db';
 import type {
   EventPageNextSlot,
@@ -131,7 +132,7 @@ import { eventSyncedByProvider, eventSyncedByProviders, REAL_EVENT, syncMayWrite
 import { COVERS_TEST_SLOT, FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
-import type { ClientFor } from '../composition/model-owners';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
@@ -177,7 +178,7 @@ export class PrismaSportRepository implements SportRepository {
  * one insert of `SportLeagueProviderMapping` outside migrations, which choosing a sync's provider
  * league and a re-map onto one both call (#3288). The unique key decides what is missing.
  */
-async function ensureProviderMapping(prisma: Pick<RepositoryTransactionClient, 'sportLeagueProviderMapping'>, sportLeagueId: string, providerLeagueId: string): Promise<string> {
+async function ensureProviderMapping(prisma: TransactionClientFor<'sportCatalog'>, sportLeagueId: string, providerLeagueId: string): Promise<string> {
   const mapping = await prisma.sportLeagueProviderMapping.upsert({
     where: { sportLeagueId_providerLeagueId: { sportLeagueId, providerLeagueId } },
     create: { sportLeagueId, providerLeagueId },
@@ -187,8 +188,14 @@ async function ensureProviderMapping(prisma: Pick<RepositoryTransactionClient, '
   return mapping.id;
 }
 
+/** What a sport league's own writes are handed: its row's lock, and the job queue owner's write of the jobs a new setting starts. */
+export interface SportLeagueWriterDeps {
+  readonly locks: Pick<RowLocks, 'sportLeague'>;
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+}
+
 export class PrismaSportLeagueRepository implements SportLeagueRepository {
-  constructor(private readonly prisma: Db, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'sportCatalog'>, private readonly deps: SportLeagueWriterDeps) {}
 
   async existsById(id: string): Promise<boolean> {
     return (await this.prisma.sportLeague.findUnique({ where: { id }, select: { id: true } })) !== null;
@@ -207,6 +214,10 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return new Map(rows.map(({ id, name }) => [id, name]));
   }
 
+  async findLockSettings(id: string): Promise<SportLeagueLockSettings | null> {
+    return this.prisma.sportLeague.findUnique({ where: { id }, select: { timeZone: true, platformLockProfileId: true } });
+  }
+
   async findReleaseSettings(id: string): Promise<SportLeagueReleaseSettings | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.sportLeagueReleaseSettings}${id}`, () => this.prisma.sportLeague.findUnique({ where: { id }, select: { isActive: true, autoReleaseDaysBeforeStart: true, timeZone: true } }));
   }
@@ -217,6 +228,15 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 
   async findCurrentSeason(id: string): Promise<Pick<SportLeague, 'name' | 'currentSeasonId'> | null> {
     return this.prisma.sportLeague.findUnique({ where: { id }, select: { name: true, currentSeasonId: true } });
+  }
+
+  async findRatingSettings(id: string): Promise<SportLeagueRatingSettings | null> {
+    return this.prisma.sportLeague.findUnique({ where: { id }, select: { currentSeasonId: true, platformRatingProfileId: true, platformScoringProfileId: true } });
+  }
+
+  async findRatedPositions(id: string): Promise<ReadonlyMap<string, number>> {
+    const positions = await this.prisma.sportLeaguePosition.findMany({ where: { sportLeagueId: id, isFieldEligible: true }, select: { id: true, baselineRating: true } });
+    return new Map(positions.map((position) => [position.id, position.baselineRating] as const));
   }
 
   async findPlayerTierProfileId(id: string): Promise<string | null> {
@@ -246,15 +266,10 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(updates.platformLockProfileId !== undefined && { platformLockProfileId: updates.platformLockProfileId }),
         ...(updates.playerPlatformTierProfileId !== undefined && { playerPlatformTierProfileId: updates.playerPlatformTierProfileId }),
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
-    const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportLeague.update({ where: { id }, data });
     // A sport event's read carries its sport league's settings, so those are forgotten too.
-    return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => (jobs.length > 0
-      ? this.prisma.$transaction(async (tx) => {
-        const row = await write(tx);
-        await insertBackgroundJobs(tx, jobs);
-        return row;
-      })
-      : write(this.prisma))));
+    const row = await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.update({ where: { id }, data }));
+    if (jobs.length > 0) await this.deps.jobQueue.enqueueAll(jobs);
+    return toSportLeague(row);
   }
 
   async setActive(id: string, isActive: boolean): Promise<SportLeague> {
@@ -418,45 +433,25 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     };
   }
 
-  async deleteUnlessUsed(id: string): Promise<SportLeagueUses | null> {
-    return forgettingReads(ReadMemoKey.sportLeague, () => this.prisma.$transaction(async (tx) => {
-      // FOR UPDATE conflicts with the FOR KEY SHARE a child insert takes on the row it references:
-      // a cup, setup, offer or event (each on the sport league) made meanwhile
-      // either committed first and is counted below, or waits and then fails once the rows are gone.
-      // A cup would otherwise go silently, by its cascade.
-      if (!(await this.locks.sportLeague(id))) return null;
-      // Each use is counted where its sport league is: a relation `_count` would group every row of
-      // the child table and join the groups back, reading the whole sport event catalog.
-      const uses: SportLeagueUses = {
-        sportEventCount: await tx.sportEvent.count({ where: { sportLeagueId: id } }),
-        contestTemplateCount: await tx.contestConfigTemplate.count({ where: { sportLeagueId: id } }),
-        eventPageCount: await tx.eventPage.count({ where: { sportLeagueId: id } }),
-        cupCount: await tx.cup.count({ where: { sportLeagueId: id } }),
-        participantCount: await tx.sportLeagueParticipant.count({ where: { sportLeagueId: id } }),
-      };
-      if (Object.values(uses).some((count) => count > 0)) return uses;
+  async lockForDelete(id: string): Promise<boolean> {
+    // FOR UPDATE conflicts with the FOR KEY SHARE a child insert takes on the row it references:
+    // a cup, setup, offer or event made for the league meanwhile either committed first and is
+    // counted after this, or waits and then fails once the row is gone. A cup would otherwise go
+    // silently, by its cascade.
+    return this.deps.locks.sportLeague(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    await forgettingReads(ReadMemoKey.sportLeague, async () => {
       // A Season's phases restrict their phase definition's delete, its competitions their
       // competition's and its slots their slot definition's, so the league's cascade cannot take
-      // them: they go first, slots before competitions before phases. A slot's admin overrides (its
-      // entered start, #3498) restrict its delete, so they go before it, as a named step.
-      await tx.adminOverride.deleteMany({ where: { seasonSlot: { sportLeagueId: id } } });
-      await tx.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: id } });
-      await tx.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: id } });
-      await tx.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: id } });
-      // A Season's admin overrides (its stated schedule, #2644) restrict its delete, so they go
-      // before the league's cascade takes the Season.
-      await tx.adminOverride.deleteMany({ where: { sportLeagueSeason: { sportLeagueId: id } } });
+      // them: they go first, slots before competitions before phases.
+      await this.prisma.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: id } });
+      await this.prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: id } });
+      await this.prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: id } });
       // Every league's favorite of it goes with it, by the favorites' cascade (#2709).
-      await tx.sportLeague.delete({ where: { id } });
-      return uses;
-    }));
-  }
-  async findSeasonSlateScope(sportLeagueProviderMappingId: string, providerSeasonId: string): Promise<SeasonSlateScope> {
-    const [seasonTypes, dateWindow] = await Promise.all([
-      readMappedSeasonTypes(this.prisma, sportLeagueProviderMappingId),
-      readSeasonDateWindow(this.prisma, sportLeagueProviderMappingId, providerSeasonId),
-    ]);
-    return { seasonTypes, dateWindow };
+      await this.prisma.sportLeague.delete({ where: { id }, select: { id: true } });
+    });
   }
 
   async findExistingIds(ids: readonly string[]): Promise<string[]> {

@@ -14,6 +14,7 @@
  *
  * Each method is here because golf already does it and a second family does it differently.
  */
+import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
 import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
@@ -33,7 +34,6 @@ import type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
-  SportLeagueSeasonRepository,
   AdminOverrideRepository,
   ScopeLocks,
   FieldRound,
@@ -85,7 +85,8 @@ export interface LiveScoreWritePorts {
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
   readonly sportEventRounds: SportEventRoundRepository;
   readonly sportEvents: SportEventRepository;
-  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
+  /** The session types a race's slot runs, which its results are worked out by. */
+  readonly playedSessions: PlayedSessionsReads;
 }
 
 export interface LiveScoreWriteDeps {

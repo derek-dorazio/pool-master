@@ -230,6 +230,13 @@ export interface FrozenChampionshipYearPlaces {
 /** The global championship years (#2666): their status, which the hourly year check moves, and whether a year still takes changes. */
 export interface ChampionshipYearRepository {
   /**
+   * Creates the championship year's row, OPEN, unless it has one (#2666, #3160): a Season that names
+   * the year needs it. In the caller's unit of work.
+   * Called by: the sport catalog owner's write of a league's next Season.
+   * Don't use for: whether a year takes changes (`isFrozen`).
+   */
+  ensure(year: number): Promise<void>;
+  /**
    * Whether the championship year of a Season, a Season slot or an event takes no change any more
    * (`FROZEN_CHAMPIONSHIP_YEAR_STATUSES`, #4017): asked before each write to one of them, in the unit of work
    * that would write, by a root admin's write (`requireYearOpen`), a feed's write step and a

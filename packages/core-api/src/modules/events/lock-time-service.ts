@@ -13,7 +13,7 @@
  * Every writer of an event's locks takes the event's row lock before it reads them (#3080): the
  * refresh and a root admin's lock write take turns, so neither writes over what the other set.
  */
-import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, ScopeLocks, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventLockGame, GameLockWrites, ScopeLocks, SlotLockWrites, SlotPlayWriter, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   adminLockLatest,
   adminLockOptions,
@@ -46,6 +46,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType, type ContestLocksMoved } from '../domain-events/domain-event';
+import type { EventLockRule } from '../sport-catalog/lock-rule-reader';
+import type { EventLocks, EventLocksReads, EventLockSlot } from './event-locks-reader';
 import type { SportEventChangedNotice } from '../notifications/contest-notices';
 import { SportEventError } from './errors';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -83,7 +85,12 @@ export interface AdminLockActor {
 export interface LockTimeServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'findSlotLocks' | 'findGameSlotLocks' | 'findUnfinishedEventLocks' | 'writeLocks'>;
+  /** What the events' locks are worked out from. */
+  eventLocks: EventLocksReads;
+  /** The slots' locks, written with the follow-up jobs of the move. */
+  seasons: Pick<SportLeagueSeasonRepository, 'writeSlotLocks'>;
+  /** The Games' locks, written after the slots' in the same unit of work. */
+  slotPlayWriter: Pick<SlotPlayWriter, 'writeGameLocks'>;
   /** Whether the event is there at all, asked only when it has no such slot or Game. */
   sportEvents: Pick<SportEventRepository, 'existsById'>;
   /** A moved lock can move when a board reveals picks (#3114): a new schedule version of its event. */
@@ -141,7 +148,7 @@ export class LockTimeService {
    * Don't use for: a change to one slot's own start (`refreshHeldSlotLocks`).
    */
   async refreshHeldEventLocks(sportEventIds: readonly string[], created: readonly string[]): Promise<BackgroundJobOutcome> {
-    const events = await this.deps.seasons.findEventLocks(sportEventIds);
+    const events = await this.deps.eventLocks.findEventLocks(sportEventIds);
     const now = this.deps.now();
     return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now, created) };
   }
@@ -154,7 +161,7 @@ export class LockTimeService {
    * Don't use for: a write that reaches several slots of the event (`refreshHeldEventLocks`).
    */
   async refreshHeldSlotLocks(sportEventId: string, seasonSlotId: string): Promise<BackgroundJobOutcome> {
-    const event = await this.deps.seasons.findSlotLocks(sportEventId, seasonSlotId);
+    const event = await this.deps.eventLocks.findSlotLocks({ sportEventId, seasonSlotId });
     if (event === null) return { changedCount: 0 };
     const now = this.deps.now();
     return { changedCount: await this.write([{ event, writes: locksToWrite(event, now) }], now, []) };
@@ -168,7 +175,7 @@ export class LockTimeService {
    */
   async lockProfileChange(sportLeagueId: string, profile: LockProfile): Promise<LockProfileChange> {
     const now = this.deps.now();
-    const moved = (await this.deps.seasons.findUnfinishedEventLocks(sportLeagueId))
+    const moved = (await this.deps.eventLocks.findUnfinishedEventLocks(sportLeagueId))
       .map((event) => ({ event, writes: locksToWrite({ ...event, profile }, now) }))
       .filter(({ writes }) => writes.slots.length + writes.games.length > 0);
     return {
@@ -256,8 +263,8 @@ export class LockTimeService {
    */
   private async locksOf(sportEventId: string, subject: AdminLockSubject): Promise<EventLocks> {
     const event = 'seasonSlotId' in subject
-      ? await this.deps.seasons.findSlotLocks(sportEventId, subject.seasonSlotId)
-      : await this.deps.seasons.findGameSlotLocks(sportEventId, subject.gameId);
+      ? await this.deps.eventLocks.findSlotLocks({ sportEventId, seasonSlotId: subject.seasonSlotId })
+      : await this.deps.eventLocks.findGameSlotLocks(sportEventId, subject.gameId);
     if (event !== null) return event;
     if (!await this.deps.sportEvents.existsById(sportEventId)) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     throw rowNotFound(sportEventId, subject);
@@ -279,7 +286,8 @@ export class LockTimeService {
     const followUps = await this.deps.domainEvents.collectAll(moved.map(({ event, writes }) => locksMovedEvent(event, writes)));
     const slots = moved.flatMap(({ writes }) => writes.slots);
     const games = moved.flatMap(({ writes }) => writes.games);
-    await this.deps.seasons.writeLocks({ slots, games, now, jobs: followUps.jobs });
+    await this.deps.seasons.writeSlotLocks({ slots, now, jobs: followUps.jobs });
+    await this.deps.slotPlayWriter.writeGameLocks({ games, now });
     followUps.queued();
     await this.deps.schedule.markScheduleChanged(moved.map(({ event }) => event.sportEventId).filter((sportEventId) => !created.includes(sportEventId)));
     for (const { event: { sportEventId }, writes } of moved) {
@@ -289,10 +297,13 @@ export class LockTimeService {
   }
 }
 
+/** The locks that move at `now`: the slots', which the sport catalog holds, and the Games', which the events do. */
+interface LockWrites extends Pick<SlotLockWrites, 'slots'>, GameLockWrites {}
+
 /** An event's locks as read, and the locks to write over them. */
 interface EventLockMove {
   event: EventLocks;
-  writes: Omit<LockWrites, 'jobs'>;
+  writes: LockWrites;
 }
 
 function refused(refusal: LockSetRefusal | LockClearRefusal): SportEventError {
@@ -362,7 +373,7 @@ function adminLocksMoved({ event, writes }: EventLockMove): number {
     + writes.games.filter(({ gameId }) => wasAdmin(gameLocks.get(gameId))).length;
 }
 
-function locksMovedEvent(event: EventLocks, writes: Omit<LockWrites, 'jobs'>): ContestLocksMoved {
+function locksMovedEvent(event: EventLocks, writes: LockWrites): ContestLocksMoved {
   const slotLock = new Map(event.slots.map((slot) => [slot.seasonSlotId, slot.lock?.locksAt ?? null]));
   const gameLock = new Map(event.slots.flatMap((slot) => slot.games.map((game) => [game.gameId, game.lock?.locksAt ?? null] as const)));
   return {
@@ -374,7 +385,7 @@ function locksMovedEvent(event: EventLocks, writes: Omit<LockWrites, 'jobs'>): C
 }
 
 /** Every slot and Game lock of the event that moves at `now`, by the one rule (`nextLock`). */
-function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
+function locksToWrite(event: EventLocks, now: Date): LockWrites {
   const slots: LockWrites['slots'][number][] = [];
   const games: LockWrites['games'][number][] = [];
   for (const slot of event.slots) {

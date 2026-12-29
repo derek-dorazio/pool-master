@@ -8,7 +8,7 @@
 import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-write';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
-import type { RatingWindowGame } from '@poolmaster/shared/db';
+import type { RatingWindowGame } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, SyncWriteDisposition, SyncWriteSubject, type BackgroundJobRequest, type SportLeagueProviderMapping, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';

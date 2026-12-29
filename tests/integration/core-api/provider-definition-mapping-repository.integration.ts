@@ -1,3 +1,4 @@
+import { recordStatements } from '../statement-log';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
@@ -309,6 +310,30 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
     await expect(repository().namesPosition(mine.league.id, providerLeagueId)).resolves.toBe(true);
     await expect(repository().namesPosition(mine.league.id, randomUUID())).resolves.toBe(false);
     await expect(repository().namesPosition(other.league.id, providerLeagueId)).resolves.toBe(false);
+  });
+
+  it('PrismaProviderDefinitionMappingRepository.findPlacedByWindow and isPlacedByConfirmedGames answer for the mapping asked alone, each by its own kind of placement, and read nothing for no definitions', async () => {
+    const prisma = getPrisma();
+    const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
+    const asked = { mapping: mine.sportLeagueProviderMappingId, slot: mine.slot.id };
+    const answers = async () => [
+      [...await repository().findPlacedByWindow(asked.mapping, [asked.slot, other.slot.id])],
+      await repository().isPlacedByConfirmedGames(asked.mapping, asked.slot),
+      [...await repository().findPlacedByWindow(other.sportLeagueProviderMappingId, [asked.slot])],
+      await repository().isPlacedByConfirmedGames(other.sportLeagueProviderMappingId, asked.slot),
+    ];
+    const place = (matchType: 'DATE_WINDOW' | 'REST_OF_PHASE') => prisma.sportLeagueCompetitionSlotProviderMapping.create({
+      data: { sportLeagueId: mine.league.id, sportLeagueProviderMappingId: asked.mapping, sportLeagueCompetitionSlotId: asked.slot, matchType }, select: { id: true },
+    });
+    await expect(answers()).resolves.toEqual([[], false, [], false]);
+
+    const byWindow = await place('DATE_WINDOW');
+    await expect(answers()).resolves.toEqual([[asked.slot], false, [], false]);
+    await prisma.sportLeagueCompetitionSlotProviderMapping.delete({ where: { id: byWindow.id } });
+    await place('REST_OF_PHASE');
+    await expect(answers()).resolves.toEqual([[], true, [], false]);
+
+    expect((await recordStatements(() => repository().findPlacedByWindow(asked.mapping, []))).statements).toHaveLength(0);
   });
 
   it('PrismaProviderDefinitionMappingRepository.findSlotPlacements says how the mapping places each slot definition, by place, window, confirmed games or calendar week, leaving out one placed by name alone and another mapping\'s', async () => {

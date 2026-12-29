@@ -7,10 +7,10 @@
  */
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, SlotKind, StartPrecision, type PlayInLink } from '@poolmaster/shared/domain';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { testDomainEvents } from '../../support/domain-events';
+import { integrationAdapters, asJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationSeasonSlotDates, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -134,7 +134,7 @@ describe('a new NBA Season slot copies the play-in links (10h.2h)', () => {
     // The provider mapping the NBA's slot codes are read for.
     const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, matchType: 'SEASON_PLACE', providerSeasonType: 'PLAY_IN' }, select: { sportLeagueProviderMappingId: true } });
     const definitions = await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId: NBA }, select: { id: true, key: true } });
-    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const repository = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
     for (const keys of batches) {
       await repository.linkNameMatchedSlots({
         sportLeagueId: NBA,
@@ -190,7 +190,7 @@ describe('a test event\'s play-in slot links its own main-round seats (#3693)', 
       const definitions = await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId: NBA, key: { in: ['PLAY_IN', 'ROUND_OF_16'] } }, select: { id: true, key: true } });
       const definitionOf = (key: string) => definitions.find((definition) => definition.key === key)?.id ?? '';
       const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, matchType: 'SEASON_PLACE', providerSeasonType: 'PLAY_IN' }, select: { sportLeagueProviderMappingId: true } });
-      const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+      const repository = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
       await repository.linkNameMatchedSlots({
         sportLeagueId: NBA,
         sportLeagueSeasonId,
@@ -215,7 +215,7 @@ describe('a test event\'s play-in slot links its own main-round seats (#3693)', 
       await createEventOnSlots(prisma, { sportLeagueId: NBA, sportLeagueSeasonId, name: 'Test A', seasonSlotIds: [aPlayIn, aMain] });
       const eventB = await createEventOnSlots(prisma, { sportLeagueId: NBA, sportLeagueSeasonId, name: 'Test B', seasonSlotIds: [bPlayIn] });
       expect(await prisma.sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: bPlayIn, toSeasonSeatId: { not: null } } })).toBe(0);
-      await repository.recordSyncedSlots({ eventSlots: [{ sportEventId: eventB.id, sportLeagueSeasonId, seasonSlotId: bMain }], slotDates: [], confirmedWindows: [], startFills: { effects: [], at: startsAt }, jobs: [] });
+      await asJobUnit(() => integrationSeasonSlotDates(getAppPrisma(), testDomainEvents()).record({ eventSlots: [{ sportEventId: eventB.id, sportLeagueSeasonId, seasonSlotId: bMain }], slotDates: [], confirmedWindows: [], startFills: { effects: [], at: startsAt } }));
       const links = await prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
         where: { seasonSlot: { sportLeagueSeasonId }, toSeasonSeatId: { not: null } },
         select: { seasonSlotId: true, seasonSlot: { select: { isTestData: true } }, toSeat: { select: { sportLeagueSeasonCompetitionSlotId: true, isTestData: true } } },
