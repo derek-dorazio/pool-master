@@ -4,7 +4,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestCatalogEntry, ContestConfigTemplateRepository, ContestConfigTemplateEdit, SlotDefinitionReader } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, SlotDefinitionReader } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
@@ -197,7 +197,7 @@ function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestT
  */
 export class ContestConfigTemplateService {
   constructor(
-    private readonly repository: ContestConfigTemplateRepository,
+    private readonly repository: ContestSetupRepository,
     /** The slot definitions an edit asks a setup to list (#2010): the sport catalog owner's. */
     private readonly slotDefinitions: Pick<SlotDefinitionReader, 'findOfSportLeague'>,
     /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */
@@ -218,7 +218,7 @@ export class ContestConfigTemplateService {
    * on an event (`listChoices`).
    */
   async contestTypeCatalog(): Promise<ContestTypeCatalogSport[]> {
-    const entries = await this.repository.findCatalogEntries();
+    const entries = await this.repository.findSetupCatalogEntries();
     const offered = offeredTemplates(entries, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(entries)));
     const catalog = contestTypeCatalogOf(offered);
     this.logger.debug({ setupCount: offered.length, sportCount: catalog.length }, 'contest types catalog read');
@@ -231,7 +231,7 @@ export class ContestConfigTemplateService {
    * (`listChoices`, active ones only).
    */
   async listSportLeagueTemplates(sportLeagueId: string): Promise<ContestConfigTemplateDto[]> {
-    return this.toDtos(await this.repository.findOfLeague(sportLeagueId), { sportLeagueId });
+    return this.toDtos(await this.repository.findSetupsOfSportLeague(sportLeagueId), { sportLeagueId });
   }
 
   /**
@@ -242,7 +242,7 @@ export class ContestConfigTemplateService {
    * (`listSportLeagueTemplates`).
    */
   async listChoices(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplateChoiceDto[]> {
-    const offered = await this.offeredOf(await this.repository.findActiveCoveringSlotDefinitions(sportLeagueId, slotDefinitionIds), { sportLeagueId, slotDefinitionCount: slotDefinitionIds.length });
+    const offered = await this.offeredOf(await this.repository.findSetupChoicesCovering(sportLeagueId, slotDefinitionIds), { sportLeagueId, slotDefinitionCount: slotDefinitionIds.length });
     const pollRankCounts = await this.pollSizes.ofLeagues([...new Set(offered.map((template) => template.sportLeagueId))]);
     return offered.map((template) => mapContestTemplateChoiceDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
   }
@@ -274,7 +274,7 @@ export class ContestConfigTemplateService {
       keys: Object.keys(input),
     }, 'contest template admin update start');
 
-    const existing = await this.repository.findById(templateId);
+    const existing = await this.repository.findSetupById(templateId);
     if (!existing) {
       throw new ContestConfigTemplateNotFoundError(templateId);
     }
@@ -319,7 +319,7 @@ export class ContestConfigTemplateService {
       ? input.isDefault ?? existing.isDefault
       : false;
 
-    const updates: ContestConfigTemplateEdit = {
+    const updates: ContestSetupEdit = {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.description !== undefined && { description: input.description }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
@@ -331,7 +331,7 @@ export class ContestConfigTemplateService {
       isDefault: nextIsDefault,
     };
 
-    const updated = await this.repository.edit(templateId, updates);
+    const updated = await this.repository.editSetup(templateId, updates);
 
     this.logger.info({
       templateId,
@@ -367,7 +367,7 @@ export class ContestConfigTemplateService {
     }
     // A contest reads its coverage through its template (`ContestConfiguration.coverageMode`), so a template a
     // contest was made from keeps its mode (#2971).
-    if (input.coverageMode !== undefined && input.coverageMode !== existing.coverageMode && await this.repository.hasContests(existing.id)) {
+    if (input.coverageMode !== undefined && input.coverageMode !== existing.coverageMode && await this.repository.setupHasContests(existing.id)) {
       this.logger.warn({ templateId: existing.id, coverageMode: existing.coverageMode, requested: input.coverageMode }, 'contest template admin update refused: a contest was made from it, so its coverage mode is fixed');
       throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE', 'A contest was made from this template, so its coverage mode cannot change.');
     }
@@ -379,6 +379,6 @@ export class ContestConfigTemplateService {
  * A request's rules as the template stores them (#2120): its rules, with a survivor's defaults
  * written in, and its entries-per-team limit, which is its own column (absent means no limit).
  */
-function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestConfigTemplateEdit, 'rules' | 'maxEntriesPerSquad'> {
+function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestSetupEdit, 'rules' | 'maxEntriesPerSquad'> {
   return { rules: storedContestRules(rules), maxEntriesPerSquad };
 }

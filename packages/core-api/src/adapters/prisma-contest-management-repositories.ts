@@ -6,8 +6,8 @@ import { SPORT_LEAGUE_URL_SELECT } from './sport-of';
 import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
   ContestCatalogEntry,
-  ContestConfigTemplateRepository,
-  ContestConfigTemplateEdit,
+  ContestSetupRepository,
+  ContestSetupEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryLimit,
@@ -232,16 +232,16 @@ export class PrismaContestConfigurationRepository
   }
 }
 
-export class PrismaContestConfigTemplateRepository
-  implements ContestConfigTemplateRepository
+export class PrismaContestSetupRepository
+  implements ContestSetupRepository
 {
   constructor(private readonly prisma: ClientFor<'contests'>) {}
 
-  async countOfSportLeague(sportLeagueId: string): Promise<number> {
+  async countSetupsOfSportLeague(sportLeagueId: string): Promise<number> {
     return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
   }
 
-  async findById(id: string): Promise<ContestConfigTemplate | null> {
+  async findSetupById(id: string): Promise<ContestConfigTemplate | null> {
     const row = await this.prisma.contestConfigTemplate.findUnique({
       where: { id },
       include: TEMPLATE_INCLUDE,
@@ -250,12 +250,12 @@ export class PrismaContestConfigTemplateRepository
     return row ? mapContestConfigTemplate(row) : null;
   }
 
-  async findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
+  async findSetupsByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (ids.length === 0) return [];
     return this.findTemplates({ id: { in: [...new Set(ids)] } });
   }
 
-  async findListedSlotDefinitionIds(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
+  async findSlotDefinitionIdsOfSetups(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
     if (slotDefinitionIds.length === 0) return new Set();
     const rows = await this.prisma.contestConfigTemplateSlot.findMany({
       where: { sportLeagueId, sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] }, template: { active: true } },
@@ -265,7 +265,7 @@ export class PrismaContestConfigTemplateRepository
     return new Set(rows.map((row) => row.sportLeagueCompetitionSlotId));
   }
 
-  async offersPlayerPicks(sportLeagueId: string): Promise<boolean> {
+  async hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean> {
     const row = await this.prisma.contestConfigTemplate.findFirst({
       where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
       select: { id: true },
@@ -273,7 +273,7 @@ export class PrismaContestConfigTemplateRepository
     return row !== null;
   }
 
-  async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
+  async findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
     if (sportLeagueIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true },
@@ -291,11 +291,11 @@ export class PrismaContestConfigTemplateRepository
     return offered;
   }
 
-  async findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
+  async findSetupsOfSportLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
     return this.findTemplates({ sportLeagueId });
   }
 
-  async findCatalogEntries(): Promise<ContestCatalogEntry[]> {
+  async findSetupCatalogEntries(): Promise<ContestCatalogEntry[]> {
     const rows = await this.prisma.contestConfigTemplate.findMany({
       // A switched-off sport league's setups are in no catalog (#1812).
       where: { active: true, sportLeague: { isActive: true } },
@@ -325,12 +325,12 @@ export class PrismaContestConfigTemplateRepository
     }));
   }
 
-  async findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+  async findActiveSetupsOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (sportLeagueIds.length === 0) return [];
     return this.findTemplates({ sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true });
   }
 
-  async findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]> {
+  async findDefaultSetupsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]> {
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { active: true, isDefault: true, slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } } },
@@ -342,7 +342,7 @@ export class PrismaContestConfigTemplateRepository
     return rows.map(mapOfferedTemplate);
   }
 
-  async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]> {
+  async findSetupChoicesCovering(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]> {
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: {
@@ -372,7 +372,7 @@ export class PrismaContestConfigTemplateRepository
     return rows.map(mapContestConfigTemplate);
   }
 
-  async edit(id: string, updates: ContestConfigTemplateEdit): Promise<ContestConfigTemplate> {
+  async editSetup(id: string, updates: ContestSetupEdit): Promise<ContestConfigTemplate> {
     return this.prisma.$transaction(async (tx) => {
       const { sportLeagueId, contestType } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { sportLeagueId: true, contestType: true } });
       if (updates.isDefault === true) {
@@ -416,7 +416,7 @@ export class PrismaContestConfigTemplateRepository
     });
   }
 
-  async hasContests(id: string): Promise<boolean> {
+  async setupHasContests(id: string): Promise<boolean> {
     return (await this.prisma.contestConfiguration.findFirst({ where: { templateId: id }, select: { id: true } })) !== null;
   }
 }

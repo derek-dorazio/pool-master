@@ -494,7 +494,7 @@ function buildAdminOverridePlaces(owners: Owners): AdminOverridePlaces {
 
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
 function buildEventPageReader(owners: Owners): EventPageReader {
-  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: owners.sportCatalog.sportLeagues, templates: owners.contests.contestConfigTemplates });
+  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: owners.sportCatalog.sportLeagues, templates: owners.contests.contestSetups });
 }
 
 /** Which contests a league's cups count (#3998): joined from the contests', the sport catalog's, the events' and the cups' owners. */
@@ -549,7 +549,7 @@ function buildSyncSlots(owners: Owners): SyncSlotsReader {
     slotPlays: owners.events.slotPlays,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     participantMappings: owners.participants.participantProviderMappings,
-    templates: owners.contests.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
   });
 }
 

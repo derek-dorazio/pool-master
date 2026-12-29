@@ -12,8 +12,8 @@ export type {
 } from './account-access-ports';
 export type {
   ContestCatalogEntry,
-  ContestConfigTemplateRepository,
-  ContestConfigTemplateEdit,
+  ContestSetupRepository,
+  ContestSetupEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryLimit,

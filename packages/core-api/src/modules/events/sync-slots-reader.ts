@@ -6,7 +6,7 @@
  */
 
 import type {
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   DatedSlot,
   ProviderDefinitionMappingRepository,
   SlotPlayReader,
@@ -30,7 +30,7 @@ export interface SyncSlotsReaderDeps {
   slotPlays: Pick<SlotPlayReader, 'findSlotsDatedByGames'>;
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findSlotPlacements'>;
   participantMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findEveryTeamFeedId'>;
-  templates: Pick<ContestConfigTemplateRepository, 'findListedSlotDefinitionIds'>;
+  templates: Pick<ContestSetupRepository, 'findSlotDefinitionIdsOfSetups'>;
 }
 
 /** What a slot's event and the contest setups say of it, whichever kind of slot it is. */
@@ -144,7 +144,7 @@ export class SyncSlotsReader {
     const [first] = rows;
     const [dated, listed] = await Promise.all([
       this.deps.slotPlays.findSlotsDatedByGames(rows.map((row) => row.seasonSlotId)),
-      first === undefined ? new Set<string>() : this.deps.templates.findListedSlotDefinitionIds(first.sportLeagueId, rows.map((row) => row.slotDefinitionId)),
+      first === undefined ? new Set<string>() : this.deps.templates.findSlotDefinitionIdsOfSetups(first.sportLeagueId, rows.map((row) => row.slotDefinitionId)),
     ]);
     return (row) => ({ ...eventOn(dated.get(row.seasonSlotId)), coveredByTemplate: listed.has(row.slotDefinitionId) });
   }

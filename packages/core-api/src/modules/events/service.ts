@@ -20,7 +20,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
   AdminOverrideRepository,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestRepository,
   SportEventAtProviderId,
   SportEventCreate,
@@ -495,7 +495,7 @@ export interface SportEventServiceDeps {
   derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
   sportLeagues: Pick<SportLeagueRepository, 'findEventDefaults' | 'findReleaseSettings'>;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
-  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
+  templates: Pick<ContestSetupRepository, 'findContestTypesOfSetups'>;
   /** The Season slot a test event is made on (#2004). */
   /** Which sessions a league plays as Rounds (#2045). */
   playedSessions: Pick<PlayedSessionsReads, 'ofMapping'>;
@@ -1644,7 +1644,7 @@ export class SportEventService {
     }));
     await this.deps.rounds.createSchedules(schedules);
     const tiersByEvent = await this.deps.tiers.createDefaultTiers(sportLeague, events.map((event) => event.id));
-    const offeredContestTypes = (await this.deps.templates.findOfferedContestTypes([sportLeague.id])).get(sportLeague.id) ?? [];
+    const offeredContestTypes = (await this.deps.templates.findContestTypesOfSetups([sportLeague.id])).get(sportLeague.id) ?? [];
     return events.map((event, index): CreatedEventSummary => {
       const made = tiersByEvent.get(event.id);
       const tiers = made?.tiers ?? [];
@@ -1713,7 +1713,7 @@ export class SportEventService {
       this.deps.sportEvents.countParticipants(ids),
       this.deps.sportEvents.findSlots(ids),
       this.deps.tiers.holdingSlots(ids),
-      this.deps.templates.findOfferedContestTypes(events.map((event) => event.sportLeagueId)),
+      this.deps.templates.findContestTypesOfSetups(events.map((event) => event.sportLeagueId)),
     ]);
     const tierSetSlots = new Map(events.flatMap((event): Array<[string, SportEventTierSlot]> => {
       const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id)?.field ?? []);

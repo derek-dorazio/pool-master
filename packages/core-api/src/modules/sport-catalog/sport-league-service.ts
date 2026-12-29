@@ -10,7 +10,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRanking,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   SportLeagueParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
@@ -144,7 +144,7 @@ export interface SportLeagueServiceDeps {
   sportEvents: SportEventRepository;
   participants: SportLeagueParticipantRepository;
   /** Which contest types each sport league's active templates offer (#2020), and whether one picks players (#3288). */
-  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes' | 'offersPlayerPicks' | 'countOfSportLeague'>;
+  templates: Pick<ContestSetupRepository, 'findContestTypesOfSetups' | 'hasSetupPickingPlayers' | 'countSetupsOfSportLeague'>;
   /** The event pages and the leagues' cups on a sport league, which keep it from being deleted (#1400). */
   eventPages: Pick<EventPageRepository, 'countOfSportLeague'>;
   cups: Pick<CupRepository, 'countOfSportLeague'>;
@@ -547,7 +547,7 @@ export class SportLeagueService {
       candidate = await this.assertEventSyncFits(sportLeague, providerLeagueId);
       const [namesPositions, offersPlayerPicks] = await Promise.all([
         this.deps.definitionMappings.namesPosition(sportLeague.id, providerLeagueId),
-        this.deps.templates.offersPlayerPicks(sportLeague.id),
+        this.deps.templates.hasSetupPickingPlayers(sportLeague.id),
       ]);
       const offered = syncKindsOffered({ namesPositions, offersPlayerPicks });
       const notOffered = (asked ?? []).filter((kind) => !offered.includes(kind));
@@ -750,7 +750,7 @@ export class SportLeagueService {
   private async usesOf(sportLeagueId: string): Promise<SportLeagueUses> {
     const [events, contestTemplateCount, eventPageCount, cupCount, participants] = await Promise.all([
       this.deps.sportEvents.countBySportLeagues([sportLeagueId]),
-      this.deps.templates.countOfSportLeague(sportLeagueId),
+      this.deps.templates.countSetupsOfSportLeague(sportLeagueId),
       this.deps.eventPages.countOfSportLeague(sportLeagueId),
       this.deps.cups.countOfSportLeague(sportLeagueId),
       this.deps.participants.countBySportLeagues([sportLeagueId]),
@@ -881,7 +881,7 @@ export class SportLeagueService {
       this.deps.sportLeagueSyncs.findSyncProviders(ids),
       this.deps.participants.countBySportLeagues(ids),
       this.deps.sportEvents.countBySportLeagues(ids),
-      this.deps.templates.findOfferedContestTypes(ids),
+      this.deps.templates.findContestTypesOfSetups(ids),
     ]);
     const sportsById = new Map(sportRows.map((sportRow) => [sportRow.id, sportRow]));
     const syncProvidersOf = new Map(synced.map((league) => [league.id, league.syncProviders]));

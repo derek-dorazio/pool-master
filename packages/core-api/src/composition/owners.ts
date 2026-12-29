@@ -11,7 +11,7 @@ import type {
   ChampionshipYearRepository,
   ClosedYearReader,
   ClutchCardLeagueRepository,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestConfigurationRepository,
   ContestDeletes,
   ContestRepository,
@@ -98,7 +98,7 @@ import { PrismaChampionshipSeasonReader } from '../adapters/prisma-championship-
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaClutchCardLeagueRepository } from '../adapters/prisma-clutch-card-league-repository';
-import { PrismaContestConfigTemplateRepository, PrismaContestConfigurationRepository } from '../adapters/prisma-contest-management-repositories';
+import { PrismaContestSetupRepository, PrismaContestConfigurationRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
 import { PrismaContestRepository, type ContestRepositoryDeps } from '../adapters/prisma-contest-repository';
 import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
@@ -432,7 +432,7 @@ export interface ContestsOwnerDeps {
  * by the rest of #3995.
  */
 function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
-  const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(client);
+  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(client);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client);
   const contests: ContestRepository = new PrismaContestRepository(client, { locks, jobQueue, seasons });
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
@@ -452,7 +452,7 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, ex
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(client);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(client, locks, jobQueue);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
-  return { contests, contestConfigurations, contestConfigTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { contests, contestConfigurations, contestSetups, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */

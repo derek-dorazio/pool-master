@@ -7,7 +7,7 @@
  */
 import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
+import type { ContestSetupRepository } from '@poolmaster/shared/db';
 import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import { eventLevelOfferingsOf, offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, withTeams, type ContestOffering, type EventLevelOffering, type OfferingEvent } from './offerings';
@@ -16,7 +16,7 @@ import type { SeasonPoolRequest, SeasonPoolValue } from '../events/sport-event-t
 import type { EventGames } from './event-games';
 
 export interface ContestOfferingsReaderDeps extends OfferingStepDeps {
-  templates: Pick<ContestConfigTemplateRepository, 'findActiveOfLeagues'>;
+  templates: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues'>;
   seasons: Pick<SeasonSlotEventsReads, 'findCurrentSeasonSlots'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots' | 'findMatchStructures' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
   now: Clock;
@@ -111,7 +111,7 @@ export class ContestOfferingsReader {
    * start (`listContestStarts` checks by Set Coverage's own checks and builds no offering).
    */
   async ofEvent(event: ContestCreateSportEventState, now: Date = this.now()): Promise<ContestOfferingsRead> {
-    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveOfLeagues([event.sportLeagueId]));
+    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveSetupsOfLeagues([event.sportLeagueId]));
     return this.checked(await this.eventLevelOf(templates, () => Promise.resolve(new Map([[event.id, event]])), now), null, now);
   }
 
@@ -170,7 +170,7 @@ export class ContestOfferingsReader {
 
   /** One sport league's offered templates, their current Season slots and those slots' events, and the offerings by the event-level step. */
   private async eventLevel(sportLeagueId: string, now: Date): Promise<EventLevelRead> {
-    const active = await this.deps.templates.findActiveOfLeagues([sportLeagueId]);
+    const active = await this.deps.templates.findActiveSetupsOfLeagues([sportLeagueId]);
     return this.eventLevelOf(await offeredOf(this.deps, active), (seasonSlots) => this.eventsOf(seasonSlots), now);
   }
 

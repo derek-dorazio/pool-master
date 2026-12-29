@@ -9,13 +9,13 @@
  *
  * Don't use for: the Season slot an offer is shown with (`SportEventRepository.findSlotsNotOver`).
  */
-import type { ContestConfigTemplateRepository, EventPageRepository, EventPageRow, SportLeagueAddress, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { ContestSetupRepository, EventPageRepository, EventPageRow, SportLeagueAddress, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { EventPage, EventPageAddress, EventPageLookup, EventPageOffer, Sport } from '@poolmaster/shared/domain';
 
 export interface EventPageReaderDeps {
   pages: EventPageRepository;
   sportLeagues: Pick<SportLeagueRepository, 'findAddresses'>;
-  templates: Pick<ContestConfigTemplateRepository, 'findByIds'>;
+  templates: Pick<ContestSetupRepository, 'findSetupsByIds'>;
 }
 
 export class EventPageReader {
@@ -61,7 +61,7 @@ export class EventPageReader {
    */
   async findOffers(eventPageIds: readonly string[]): Promise<EventPageOffer[]> {
     const offers = await this.deps.pages.findOffers(eventPageIds);
-    const templates = new Map((await this.deps.templates.findByIds(offers.map((offer) => offer.templateId))).map((template) => [template.id, template]));
+    const templates = new Map((await this.deps.templates.findSetupsByIds(offers.map((offer) => offer.templateId))).map((template) => [template.id, template]));
     return offers.map(({ templateId, ...offer }) => ({ ...offer, template: byId(templates, templateId, 'contest setup') }));
   }
 

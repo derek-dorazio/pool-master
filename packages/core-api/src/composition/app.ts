@@ -1210,7 +1210,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     prefix: '/api/v1/contest-config-templates',
     cdn,
     contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(publicReadTtlMs), catalog: contestTypesCatalogCache },
-    contestConfigTemplateService: new ContestConfigTemplateService(ports.contestConfigTemplates, ports.slotDefinitions, ports.clutchCardOfferings, leaguePollSizes, app.log),
+    contestConfigTemplateService: new ContestConfigTemplateService(ports.contestSetups, ports.slotDefinitions, ports.clutchCardOfferings, leaguePollSizes, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
   const sportLeaguePageService = buildSportLeaguePageService(ports, { now, webhooks: providerWebhooks, findings: syncFindings, logger: app.log });

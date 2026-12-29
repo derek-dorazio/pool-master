@@ -35,4 +35,14 @@ export class SquadsYetToEnterReader {
       return held?.hasEntered === true ? [] : [{ squadId: id, name, hasUnsubmittedEntry: held !== undefined }];
     });
   }
+
+  /**
+   * The teams yet to enter a contest in the answer to its opening: every active team of its league,
+   * since a contest takes no entry while it is in Set up. One read, on a request at its limit of
+   * database calls.
+   * Don't use for: a contest opened before now (`ofContest`).
+   */
+  async ofContestJustOpened(leagueId: string): Promise<ContestSquadYetToEnter[]> {
+    return (await this.deps.squads.findActiveNames(leagueId)).map(({ id, name }) => ({ squadId: id, name, hasUnsubmittedEntry: false }));
+  }
 }

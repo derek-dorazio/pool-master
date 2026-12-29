@@ -195,47 +195,47 @@ export interface ContestConfigurationRepository {
   editSettings(id: string, edit: ContestConfigurationEdit): Promise<ContestConfiguration>;
 }
 
-export interface ContestConfigTemplateRepository {
+export interface ContestSetupRepository {
   /**
    * How many contest setups the sport league has. One count.
    * Called by: `SportLeagueService.deleteSportLeague`, which refuses while there is any.
-   * Don't use for: what they offer (`findOfferedContestTypes`).
+   * Don't use for: what they offer (`findContestTypesOfSetups`).
    */
-  countOfSportLeague(sportLeagueId: string): Promise<number>;
+  countSetupsOfSportLeague(sportLeagueId: string): Promise<number>;
   /**
    * One contest setup (template) with its settings, for creating a contest from it, an event page's
    * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
    * against it, and the root admin's template edit.
-   * Don't use for: what a sport league or league offers (`findOfferedContestTypes`, `findActiveOfLeagues`), or the contest types pages (`findCatalogEntries`).
+   * Don't use for: what a sport league or league offers (`findContestTypesOfSetups`, `findActiveSetupsOfLeagues`), or the contest types pages (`findSetupCatalogEntries`).
    */
-  findById(id: string): Promise<ContestConfigTemplate | null>;
+  findSetupById(id: string): Promise<ContestConfigTemplate | null>;
   /**
    * The contest setups with these ids, each with its settings, in no particular order: the setups
    * an event page's offers start as. An unknown id is left out; none for no ids. One read, however many.
    * Called by: `EventPageReader.findOffers`.
-   * Don't use for: one setup (`findById`), or what a league offers (`findActiveOfLeagues`).
+   * Don't use for: one setup (`findSetupById`), or what a league offers (`findActiveSetupsOfLeagues`).
    */
-  findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]>;
+  findSetupsByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * The contest types each sport league offers (#2020): those of its active templates, in the
    * league's own order (each type where its first template sits: defaults first, then by sort
    * order, then name), the order its templates are listed in (#3140). A league with no
    * active template has no entry. One read, however many leagues.
    */
-  findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
+  findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
   /**
    * Which of these slot definitions of the sport league an active template lists: the slots worth an event of their own,
    * since a contest can cover them (#2005). One read. Called by: `SyncSlotsReader`.
-   * Don't use for: the templates that list them (`findActiveCoveringSlotDefinitions`).
+   * Don't use for: the templates that list them (`findSetupChoicesCovering`).
    */
-  findListedSlotDefinitionIds(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>>;
+  findSlotDefinitionIdsOfSetups(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>>;
   /**
    * Whether the sport league offers a contest picking players: an active template of one, so its box
    * scores are worth syncing (`syncKindsOffered`, #3288). One read.
    * Called by: `SportLeagueService.selectSyncProviders`.
-   * Don't use for: which contest types it offers (`findOfferedContestTypes`).
+   * Don't use for: which contest types it offers (`findContestTypesOfSetups`).
    */
-  offersPlayerPicks(sportLeagueId: string): Promise<boolean>;
+  hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean>;
   /*
    * The template reads below are one per question a caller asks (#2984); each lists in the same
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league
@@ -244,48 +244,48 @@ export interface ContestConfigTemplateRepository {
   /**
    * One sport league's own templates, switched on or off: the root admin League page.
    * Don't use for: what a league can offer, which lists only active templates
-   * (`findActiveOfLeagues`).
+   * (`findActiveSetupsOfLeagues`).
    */
-  findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
+  findSetupsOfSportLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]>;
   /**
    * The contest types pages' entries (#3977): every active setup of every switched-on sport league,
    * in the catalog order, with only what a catalog shows (`ContestCatalogEntry`). One read.
    * Called by: `ContestConfigTemplateService.contestTypeCatalog`.
-   * Don't use for: what a contest is made from (`findById`), one league's offerings
-   * (`findActiveOfLeagues`), or Create contest's choices for one event (`findActiveCoveringSlotDefinitions`).
+   * Don't use for: what a contest is made from (`findSetupById`), one league's offerings
+   * (`findActiveSetupsOfLeagues`), or Create contest's choices for one event (`findSetupChoicesCovering`).
    */
-  findCatalogEntries(): Promise<ContestCatalogEntry[]>;
+  findSetupCatalogEntries(): Promise<ContestCatalogEntry[]>;
   /**
    * These sport leagues' active templates: one sport's offerings, or one league's (#3953). None for no leagues.
-   * Don't use for: the contest types pages (`findCatalogEntries`), the root admin's list with switched-off
-   * templates (`findOfLeague`), one event's choices (`findActiveCoveringSlotDefinitions`), or the
-   * commissioner notices' setups (`findActiveDefaultsListing`).
+   * Don't use for: the contest types pages (`findSetupCatalogEntries`), the root admin's list with switched-off
+   * templates (`findSetupsOfSportLeague`), one event's choices (`findSetupChoicesCovering`), or the
+   * commissioner notices' setups (`findDefaultSetupsListing`).
    */
-  findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
+  findActiveSetupsOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
    * The active default templates listing any of these slot definitions (#3955): the setups the
    * commissioner notices tell of, on the slots coming up or on one notice's slot set. None for no
    * definitions. Don't use for: Create contest's choices on an event
-   * (`findActiveCoveringSlotDefinitions`, every active template), or How to Play's catalog
-   * (`findCatalogEntries`). Answers each without its rules, which no offering reads.
+   * (`findSetupChoicesCovering`, every active template), or How to Play's catalog
+   * (`findSetupCatalogEntries`). Answers each without its rules, which no offering reads.
    */
-  findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]>;
+  findDefaultSetupsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]>;
   /**
    * Create contest's choices: the sport league's active templates covering one of the event's
    * slot definitions (#2010). Another league's template is never listed, whatever it covers.
    * Answers each without its slots (`TemplateChoice`), which Set up never reads.
-   * Don't use for: a league's whole offering (`findActiveOfLeagues`), the contest types pages
-   * (`findCatalogEntries`), the root admin's list with each setup's slots (`findOfLeague`), or one
-   * template (`findById`).
+   * Don't use for: a league's whole offering (`findActiveSetupsOfLeagues`), the contest types pages
+   * (`findSetupCatalogEntries`), the root admin's list with each setup's slots (`findSetupsOfSportLeague`), or one
+   * template (`findSetupById`).
    */
-  findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]>;
+  findSetupChoicesCovering(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]>;
   /**
    * Updates the template in one transaction. `slotDefinitionIds` replaces the slots it covers;
    * `isDefault: true` first unsets the default of its sport league and contest type (#2010).
    */
-  edit(id: string, edit: ContestConfigTemplateEdit): Promise<ContestConfigTemplate>;
+  editSetup(id: string, edit: ContestSetupEdit): Promise<ContestConfigTemplate>;
   /** Whether a contest was made from the template (#2971): its coverage mode is then fixed, since each such contest reads its coverage through it. */
-  hasContests(id: string): Promise<boolean>;
+  setupHasContests(id: string): Promise<boolean>;
 }
 
 /** The participant a pick points at, as a contest entry shows it. */
@@ -780,7 +780,7 @@ export interface SettledSlot {
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */
-export interface ContestConfigTemplateEdit {
+export interface ContestSetupEdit {
   name?: string;
   description?: string;
   sortOrder?: number;
