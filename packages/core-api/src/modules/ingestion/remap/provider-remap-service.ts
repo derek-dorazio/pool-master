@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideLockScope, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
+import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, SportLeagueRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
+import { AdminOverrideFact, AdminOverrideLockScope, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -19,7 +19,7 @@ import type { FailedJobPart, JobPart, JobParts } from '../../background-jobs/bac
 export interface ProviderRemapServiceDeps {
   /** The switch, not the re-map, reads the newest re-map's status. */
   remap: Omit<ProviderRemapRepository, 'findLatestRemap'>;
-  sportLeagues: { findById(id: string): Promise<SportLeague | null> };
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagueOfProviderNotSeenSince'>;
   /** Maps the league to the provider league a re-map targets when it is not yet, refused as the switch is (#3288). */
@@ -156,7 +156,7 @@ export class ProviderRemapService {
    * 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND. A refusal maps nothing.
    */
   async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string; syncKinds?: readonly ProviderSyncKind[] }): Promise<BackgroundJobRequest> {
-    const league = await this.deps.sportLeagues.findById(input.sportLeagueId);
+    const league = await this.deps.sportLeagues.findSyncProvidersOf(input.sportLeagueId);
     if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     const syncKinds = Object.values(ProviderSyncKind).filter((kind) => (input.syncKinds === undefined ? syncProviderOf(league, kind) !== null : input.syncKinds.includes(kind)));
     const current = this.currentMappingOf(league, syncKinds);
@@ -179,7 +179,7 @@ export class ProviderRemapService {
    * The one mapping `syncKinds` all read now (#3288); null when one of them reads none, and DIFFER
    * when they read different mappings.
    */
-  private currentMappingOf(league: SportLeague, syncKinds: readonly ProviderSyncKind[]): SportLeagueProviderMapping | null | 'DIFFER' {
+  private currentMappingOf(league: SportLeagueSyncProviders, syncKinds: readonly ProviderSyncKind[]): SportLeagueProviderMapping | null | 'DIFFER' {
     const mappings = syncKinds.map((kind) => syncProviderOf(league, kind));
     if (mappings.some((mapping) => mapping === null)) return null;
     const ids = new Set(mappings.map((mapping) => mapping?.id));
@@ -283,7 +283,7 @@ export class ProviderRemapService {
 
   /** The mapping re-mapped from and the one onto, or null when there is no other mapping to re-map onto. */
   private async mappingsOf(payload: RemapProviderJobPayload): Promise<{ from: RemapProviderMapping; to: RemapProviderMapping } | null> {
-    const league = await this.deps.sportLeagues.findById(payload.sportLeagueId);
+    const league = await this.deps.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     // The mapping re-mapped from, while some sync still reads it: they may have switched since it was queued.
     const stillRead = league !== null && syncMappingsOf(league).some((mapping) => mapping.id === payload.fromSportLeagueProviderMappingId);
     const fromId = stillRead ? payload.fromSportLeagueProviderMappingId : null;

@@ -82,8 +82,6 @@ function serviceDeps(cups: InMemoryCups, squads: Squad[] = [EAGLES, BIRDIES, BOG
       findById: jest.fn().mockImplementation(async (id: string) => squads.find((candidate) => candidate.id === id) ?? null),
     }),
     sportLeagues: fakeSportLeagueRepo({
-      findById: jest.fn().mockImplementation(async (id: string) => ({ id, name: id === PGA ? 'PGA Tour' : 'NFL' })),
-      findByIds: jest.fn().mockImplementation(async (ids: string[]) => ids.map((id) => ({ id, name: id === PGA ? 'PGA Tour' : 'NFL' }))),
       findNames: jest.fn().mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, id === PGA ? 'PGA Tour' : 'NFL']))),
     }),
     now: () => CROWNED_AT,

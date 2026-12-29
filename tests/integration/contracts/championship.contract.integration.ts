@@ -383,5 +383,24 @@ describeRepositoryContract<ChampionshipWorld>(
         expect((await runs([])).at(0)).toEqual([closed, 2024, [bo]]);
       });
     });
+
+    describe('ChampionshipRepository.findOpenSquadTrophyRuns', () => {
+      it('answers each trophy\'s runs in the order they settled with the one squad\'s finish and the entries ranked, none in a run it missed or nobody placed in, and no run of a closed year, a live contest, one that earns no trophy or another league', async () => {
+        const w = world();
+        const [ann, bo, cy] = [await w.squad(), await w.squad(), await w.squad()];
+        const second = await w.contest({ championshipYear: 2026, settledAt: at('2026-08-01'), trophyPlaces: [[bo, 1], [ann, 2], [cy, 3]] });
+        const missed = await w.contest({ championshipYear: 2025, settledAt: at('2025-04-01'), trophyPlaces: [[bo, 1], [cy, 2], [await w.squad(), 3]] });
+        const unplaced = await w.contest({ championshipYear: 2026, settledAt: at('2026-05-01'), trophyPlaces: [] });
+        const closed = await w.contest({ championshipYear: 2024, settledAt: at('2024-04-01'), trophyPlaces: [[ann, 1], [bo, 2], [cy, 3]] });
+        await w.contest({ championshipYear: 2026, settledAt: at('2026-03-01') });
+        await w.contest({ championshipYear: 2026, status: ContestStatus.ACTIVE, endsAt: null, trophyPlaces: [] });
+        await w.contest({ championshipYear: 2026, settledAt: at('2026-06-01'), inOtherLeague: true, trophyPlaces: [] });
+        const runs = async (closedYears: number[]) => (await w.championship.findOpenSquadTrophyRuns(w.leagueId, ann, closedYears))
+          .map((run) => [run.id, run.contestId, run.season.championshipYear, run.rankedEntryCount, run.squadFinish]);
+
+        expect(await runs([2024])).toEqual([[missed, missed, 2025, 3, null], [unplaced, unplaced, 2026, 0, null], [second, second, 2026, 3, { place: 2, tiedCount: 1 }]]);
+        expect((await runs([])).at(0)).toEqual([closed, closed, 2024, 3, { place: 1, tiedCount: 1 }]);
+      });
+    });
   },
 );

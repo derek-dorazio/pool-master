@@ -1,5 +1,5 @@
 import type { BackgroundJobRequest, ChampionshipCalendarInput, CurrentChampionshipYearInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, SquadStatus, TemplateCoverageMode } from '../domain';
-import type { FinishedContest, HistoryContest, TrophyRun } from './history-contest';
+import type { FinishedContest, HistoryContest, SquadTrophyRun, TrophyRun } from './history-contest';
 import type { ProfileDeletion } from './sport-catalog-ports';
 
 /** A contest of an open year that went final, as a contest list names it (#837). */
@@ -134,19 +134,30 @@ export interface ChampionshipRepository {
   /**
    * The league's completed contests of every championship year but the closed ones named, each with
    * its perpetual trophy and its squads' finishes, squares aside, in the order they settled: the
-   * open part of what the record book and a squad's recurring contests are worked out from. The
-   * closed part is `ClosedYearReader.findHistoryContests`.
-   * Don't use for: who won each trophy (`findOpenTrophyRuns`), a contest list
-   * (`findFinalContestsOfYear`), or a year's standings (`findByLeagueYear`).
+   * open part of what the record book, alone, is worked out from. The closed part is
+   * `ClosedYearReader.findHistoryContests`.
+   * Don't use for: who won each trophy (`findOpenTrophyRuns`), one squad's recurring contests
+   * (`findOpenSquadTrophyRuns`), a contest list (`findFinalContestsOfYear`), or a year's standings
+   * (`findByLeagueYear`).
    */
   findOpenHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]>;
   /**
    * The league's completed contests of every championship year but the closed ones named that are a
    * run of a perpetual trophy, each with who won it, in the order they settled: the open part of
    * the trophies page and of a team's plates. The closed part is `ClosedYearReader.findTrophyRuns`.
-   * Don't use for: the record book, which reads every squad's finish (`findOpenHistoryContests`).
+   * Don't use for: the record book, which reads every squad's finish (`findOpenHistoryContests`),
+   * or one squad's place in each run (`findOpenSquadTrophyRuns`).
    */
   findOpenTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]>;
+  /**
+   * The league's completed contests of every championship year but the closed ones named that are a
+   * run of a perpetual trophy, each with the squad's finish in it and how many entries were ranked,
+   * in the order they settled: the open part of a squad's recurring contests. The closed part is
+   * `ClosedYearReader.findSquadTrophyRuns`.
+   * Don't use for: who won each trophy (`findOpenTrophyRuns`), or every squad's finish
+   * (`findOpenHistoryContests`).
+   */
+  findOpenSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]>;
 }
 
 /** What still holds a league's championship year open (#2021), as the year close reads it. */

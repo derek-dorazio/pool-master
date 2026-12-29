@@ -5,15 +5,15 @@
  */
 import { ContestType, TemplateCoverageMode, trophyKeyOf, type TrophyKeySource } from '@poolmaster/shared/domain';
 import type { HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
-import { buildPerpetualTrophies as buildFrom, firstPlacesOf } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
+import { buildPerpetualTrophies, plateWinnersOf } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { buildHistoryContest as contest } from '../../support/in-memory-championship';
 
-/** The trophies of contests read with every finish: their winners are the 1st places. */
-const buildPerpetualTrophies = (contests: readonly HistoryContest[]) => buildFrom(contests, firstPlacesOf);
+/** A contest's 1st places, read with every finish. */
+const winnersOf = (row: HistoryContest) => row.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId);
 
 /** A trophy as `[name, [seasonName, contest ids, winners][]]`. */
-function shape(trophies: ReturnType<typeof buildPerpetualTrophies>) {
-  return trophies.map((trophy) => [trophy.name, trophy.plates.map((plate) => [plate.seasonName, plate.contests.map((row) => row.id), plate.winnerSquadIds])]);
+function shape(trophies: ReturnType<typeof buildPerpetualTrophies<HistoryContest>>) {
+  return trophies.map((trophy) => [trophy.name, trophy.plates.map((plate) => [plate.seasonName, plate.contests.map((row) => row.id), plateWinnersOf(plate, winnersOf)])]);
 }
 
 /** A one-slot tiered contest on the Masters slot, which awards a trophy, as its key is read. */

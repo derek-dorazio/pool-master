@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { type BackgroundJobOutcome, JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
+import { type BackgroundJobOutcome, JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -15,6 +15,7 @@ import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import type { WholeSportLeague } from '../../support/sport-league-reads';
 
 // A sport league's roster sync (#2025): which players its current Season's roster rows name, with
 // their team and position, read by the Season's provider id. That the rows land, one per Season and
@@ -44,7 +45,7 @@ function player(externalId: string, overrides: Partial<ProviderRosterPlayer> = {
 }
 
 /** The Provider row the league's events mapping joins: what its roster findings and mappings name (#3421). */
-function providerRowOfLeague(league: SportLeague): ProviderRowRef {
+function providerRowOfLeague(league: WholeSportLeague): ProviderRowRef {
   const mapping = eventsMappingOf(league);
   if (mapping === null) throw new Error(`${league.name} has no events mapping`);
   return providerRowOf(mapping);
@@ -66,7 +67,7 @@ function build(options: {
   years?: typeof OPEN_CHAMPIONSHIP_YEARS;
 }) {
   const seasons = options.seasons ?? [season()];
-  const league: SportLeague = buildSportLeague({
+  const league = buildSportLeague({
     id: randomUUID(),
     name: 'NFL',
     currentSeasonId: options.current === 'none' ? null : seasons[0].id,
@@ -102,7 +103,7 @@ function build(options: {
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
     years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
-    sportLeagues: { findById: jest.fn(async () => league) },
+    sportLeagues: { findSyncProvidersOf: jest.fn(async () => league) },
     seasons: { findSeasonForSync: jest.fn(async (at: { sportLeagueSeasonId: string }) => seasons.find((each) => each.id === at.sportLeagueSeasonId) ?? null) },
     rosterSource: { listSeasonRoster },
     rosters,

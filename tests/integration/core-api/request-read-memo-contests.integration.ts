@@ -89,13 +89,13 @@ describe('request read memo over contests, teams and events (#1200)', () => {
         contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
         event: firstEvent,
-        sportLeague: await sportLeagues.findById(firstEvent.sportLeagueId),
+        sportLeague: await sportLeagues.findSettings(firstEvent.sportLeagueId),
       };
       const again = {
         contest: await contests.findWithDrawById(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
         event: (await sportEvents.findContestEvents([event.id])).at(0),
-        sportLeague: await sportLeagues.findById(firstEvent.sportLeagueId),
+        sportLeague: await sportLeagues.findSettings(firstEvent.sportLeagueId),
       };
       return { first, again };
     });
@@ -181,14 +181,14 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     const after = await runWithReadMemo(async () => {
       const before = expectDefined((await sportEvents.findContestEvents([event.id])).at(0));
       await contests.findWithDrawById(contest.id);
-      await sportLeagues.findById(before.sportLeagueId);
+      await sportLeagues.findSettings(before.sportLeagueId);
       await asWriteRoute(() => contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() }));
       await asWriteRoute(() => sportEvents.edit(event.id, { name: renamed }));
       await asWriteRoute(() => sportLeagues.setActive(before.sportLeagueId, false));
       return {
         contest: await contests.findWithDrawById(contest.id),
         event: (await sportEvents.findContestEvents([event.id])).at(0),
-        sportLeague: await sportLeagues.findById(before.sportLeagueId),
+        sportLeague: await sportLeagues.findSettings(before.sportLeagueId),
       };
     });
 

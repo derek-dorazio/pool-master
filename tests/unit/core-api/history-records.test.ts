@@ -127,9 +127,9 @@ describe('rankRecords', () => {
       sportLeagueId: 'pga',
       sportLeagueName: 'PGA Tour',
       contestType: ContestType.TIERED,
-      plates: plates.map(([year, contestId, winnerSquadIds]) => {
+      plates: plates.map(([year, contestId, winners]) => {
         const previousYear = year in previous ? previous[year] ?? null : year - 1;
-        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, contests: [buildHistoryContest(contestId, year, [], { previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}` })], winnerSquadIds };
+        return { seasonId: `s-${String(year)}`, seasonName: String(year), year, contests: [buildHistoryContest(contestId, year, winners.map((squadId): [string, number] => [squadId, 1]), { previousSeasonId: previousYear === null ? null : `s-${String(previousYear)}` })] };
       }),
     });
     const repeat = (trophies: PerpetualTrophy<HistoryContest>[]) => record(rankRecords([], [], trophies, { hallOfLame: false }), RecordType.REPEAT_WINNER);
