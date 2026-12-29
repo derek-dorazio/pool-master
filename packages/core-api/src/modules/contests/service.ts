@@ -70,7 +70,8 @@ import {
   contestRoundCoverage,
   isActiveAccount,
   isMatchDecided,
-  membersPick,
+  enteredBy,
+  EnteredBy,
   isPredictionContestType,
   isSportEventStatusFinished,
   contestSetChoice,
@@ -831,21 +832,19 @@ export class ContestService {
   }
 
   /**
-   * The entries the contest's page lists to a viewer's squad, and whether each has entered. Where
-   * the members pick, another squad's entry is listed once it has been submitted for one of the
-   * contest's slots: a draft shows only to its own squad (#1739). Where they do not (a random
-   * draw), joining is entering, so every entry is listed (#4108). A squares entry is submitted only
-   * at the draw, so holding a box is entering there, as the entry reminder goes by. The one place
-   * that choice is made.
+   * The entries the contest's page lists to a viewer's squad, and whether each has entered, by
+   * what enters a contest of its type (`enteredBy`): another squad's entry is listed once it has
+   * entered, so a draft shows only to its own squad (#1739).
    */
   private async findListedEntries(contest: ContestRow, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
-    if (contest.contestType === ContestType.SQUARES) {
-      return this.deps.entries.findSummariesOnGrid(contest.id, viewerSquadId);
+    switch (enteredBy(contest.contestType)) {
+      case EnteredBy.SUBMITTING:
+        return this.deps.entries.findSummariesListedTo(contest.id, viewerSquadId);
+      case EnteredBy.HOLDING_A_BOX:
+        return this.deps.entries.findSummariesOnGrid(contest.id, viewerSquadId);
+      case EnteredBy.JOINING:
+        return (await this.deps.entries.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
     }
-    if (membersPick(contest.contestType)) {
-      return this.deps.entries.findSummariesListedTo(contest.id, viewerSquadId);
-    }
-    return (await this.deps.entries.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
   }
 
   /**

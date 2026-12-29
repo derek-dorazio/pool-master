@@ -1116,7 +1116,7 @@ describe('ContestManagementService', () => {
       jest.mocked(contestCoreRepo.findSquadsYetToEnter).mockResolvedValue(waiting);
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting });
-      expect(contestCoreRepo.findSquadsYetToEnter).toHaveBeenCalledWith('contest-1');
+      expect(contestCoreRepo.findSquadsYetToEnter).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }));
     });
 
     it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest, where nobody can enter, and reads none', async (status) => {
