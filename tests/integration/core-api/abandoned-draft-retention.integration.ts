@@ -9,20 +9,18 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { AbandonedDraftRetention } from '../../../packages/core-api/src/modules/contests/abandoned-draft-retention';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { moveEventStart } from '../../support/clock-passes';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -96,7 +94,7 @@ async function seasonLongEvent(firstDaysAgo: number, secondInDays: number | null
 }
 
 function retention() {
-  return new AbandonedDraftRetention(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), fakeLogger());
+  return new AbandonedDraftRetention(integrationAdapters().contests, fakeLogger());
 }
 
 async function remainingContestIds(): Promise<string[]> {
@@ -257,7 +255,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     for (let index = 0; index < 5; index += 1) {
       await seedContest(leagues[index % 2].id, ContestStatus.DRAFT, [event.id]);
     }
-    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const contests = integrationAdapters().contests;
     const cutoff = new Date(Date.now() - 90 * DAY);
 
     const first = await contests.deleteAbandonedDraftsBatch(cutoff, 2);

@@ -34,7 +34,6 @@ import { LeagueStatus,
   type ContestWithDraw,
   type SettledSurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -46,7 +45,6 @@ import { seedContest, seedEvent } from './postgres-rows';
 import { seasonTeamIdOf } from '../../support/season-team';
 import type { EntriesWithSquads } from '../../../packages/core-api/src/modules/contest-entries';
 import type { RosterPicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
-import { rowLocksOver } from '../../support/lock-code';
 
 interface EntriesWorld {
   contests: Pick<ContestRepository, 'findCurrentEnteredBySquad'>;
@@ -91,7 +89,7 @@ const byId = <Row extends { id: string }>(rows: readonly Row[]) => [...rows].sor
 async function postgresWorld(): Promise<EntriesWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
+  const contests = asWriteRouteCalls(integrationAdapters().contests);
   return {
     contests,
     entries: asWriteRouteCalls(integrationAdapters(app).contestEntries),

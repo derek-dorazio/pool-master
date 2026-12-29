@@ -4,7 +4,6 @@ import { testDomainEvents } from '../../support/domain-events';
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
@@ -25,7 +24,6 @@ import {
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
-import { rowLocksOver } from '../../support/lock-code';
 
 /** `call`'s result and how many statements it sent to the league memberships table. */
 async function countMembershipReads<T>(call: () => Promise<T>): Promise<{ count: number; result: T }> {
@@ -233,7 +231,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       leagues: integrationAdapters().leagues,
       squads: integrationAdapters().squads, squadMemberships: integrationAdapters().squadMemberships,
       users: integrationAdapters().users,
-      contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      contests: integrationAdapters().contests,
       domainEvents: testDomainEvents(),
       email: emailServiceInto(),
     }), viaMemberRequest);

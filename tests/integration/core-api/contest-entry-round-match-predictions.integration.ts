@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { Contest, SettledPickResult, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
-  PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -24,7 +23,6 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { rowLocksOver } from '../../support/lock-code';
 import { seedSquaresContest } from '../squares-fixture';
 import { feedWrite } from '../../support/feed-bracket-load';
 
@@ -42,7 +40,7 @@ beforeEach(() => cleanupTestData());
 
 function repos() {
   return {
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    contests: integrationAdapters().contests,
     entries: integrationAdapters().contestEntries,
     entriesWithSquads: integrationAdapters().entriesWithSquads,
     predictions: asWriteRouteCalls(integrationAdapters().contestEntryRoundMatchPredictions),

@@ -21,7 +21,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
-  PrismaContestRepository,
+  
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -49,7 +49,6 @@ import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { singleGameResult } from '../../support/match-rows';
 import { PICK_EM_SCORING } from '../../support/scoring-fixtures';
-import { rowLocksOver } from '../../support/lock-code';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 // The pick'em season leaderboard's reads against real Postgres (#762): however many weeks the
@@ -155,7 +154,7 @@ async function createPickEmContest(sportEventIds: string[]) {
     data: { leagueId: league.id, userId: owner.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() },
   });
   const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Pickers ${suffix}` } });
-  const contest = await createContestRow(getPrisma(), new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  const contest = await createContestRow(getPrisma(), integrationAdapters().contests, {
     leagueId: league.id,
     sportEventIds,
     name: `Season ${suffix}`,

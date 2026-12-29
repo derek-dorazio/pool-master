@@ -29,7 +29,7 @@ import {
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import {
-  PrismaContestRepository,
+  
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundMatchRepository,
@@ -48,7 +48,6 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
-import { rowLocksOver } from '../../support/lock-code';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 interface Week {
@@ -98,7 +97,7 @@ function entryOf(contest: ContestWithDraw, entryId: string): Entry {
 async function postgresWorld(): Promise<PicksWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
+  const contests = asWriteRouteCalls(integrationAdapters().contests);
   const entries = asWriteRouteCalls(integrationAdapters(app).contestEntries);
   const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(app));
   const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(app));

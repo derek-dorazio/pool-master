@@ -9,13 +9,11 @@ import { randomUUID } from 'node:crypto';
 import { SportEventResponseSchema, type SetSlotStatusResponse, type SlotStatusMoveConsequenceDto, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { BackgroundJobType, CONTEST_GOES_LIVE_FROM, CONTEST_SETTLES_FROM, ContestStatus, ContestType, EmailTemplateKey, SeasonSlotStatus, SportEventStatus, type AdminSlotStatusTarget } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { integrationAdapters, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectFixedQueries } from '../query-scaling';
 import { seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -191,7 +189,7 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
 });
 
 describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () => {
-  const contests = () => new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const contests = () => integrationAdapters().contests;
 
   /**
    * Week 1 is covered by the season's own two-week OPEN contest, a one-week OPEN contest and a

@@ -41,7 +41,6 @@ import { newRulesConfigurationId, testRules } from '../../support/rules-configur
 import { createEventOnSlots, createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
-import { PrismaContestConfigTemplateRepository } from '../../../packages/core-api/src/adapters';
 import { eventsMappingOf } from '../../support/selected-mapping';
 import { eventOnNoSlot } from '../../support/unreachable-states';
 
@@ -749,7 +748,7 @@ describe('PrismaSportLeagueRepository.findAll', () => {
     const ours = (found: readonly string[]) => found.filter((id, at) => ids.includes(id) && found.indexOf(id) === at);
 
     const leagueOrder = ours((await repository().findAll({ sportId: golf.id })).map((row) => row.id));
-    const templateOrder = ours((await new PrismaContestConfigTemplateRepository(getAppPrisma()).findCatalogEntries()).map((row) => row.sportLeagueId));
+    const templateOrder = ours((await integrationAdapters().contestConfigTemplates.findCatalogEntries()).map((row) => row.sportLeagueId));
 
     // A template, or a place among its sport's leagues, keeps a league from the cleanup: this test's go.
     await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: ids } } });

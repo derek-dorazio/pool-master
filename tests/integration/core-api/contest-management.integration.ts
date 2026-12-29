@@ -1,11 +1,11 @@
 import { expect } from '@jest/globals';
-import {
+import { integrationAdapters,
   buildContestEligibleEventTiming,
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
   getApp,
-  getAppPrisma,
+  
   drainBackgroundJobs,
   getPrisma,
   setupIntegrationTests,
@@ -33,7 +33,6 @@ import { randomUUID } from 'node:crypto';
 import { eventLocksAt } from '../../support/lock-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters/prisma-contest-repository';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -45,7 +44,6 @@ import { moveEventStart } from '../../support/clock-passes';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, storedRulesOf } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 
 // No api-routes manifest entry for the new template list (the manifest is not extended without
 // approval); the literal is the published path.
@@ -78,7 +76,7 @@ describe('Contest management integration', () => {
    * the same event: a test that makes one starts with the league's earlier contests deleted.
    */
   async function withoutEarlierContests(): Promise<void> {
-    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const contests = integrationAdapters().contests;
     for (const { id } of await getPrisma().contest.findMany({ where: { leagueId }, select: { id: true } })) {
       await contests.delete(id);
     }
@@ -724,7 +722,7 @@ describe('Contest management integration', () => {
       // The copy is the league's only contest on its slots, so it is refused for its configuration alone.
       await withoutEarlierContests();
       const contestCount = await prisma.contest.count({ where: { leagueId } });
-      const repo = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+      const repo = integrationAdapters().contests;
 
       await expect(repo.create({
         leagueId,

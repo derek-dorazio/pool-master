@@ -5,9 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
 import { RosterPickPool, type ContestCreate, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
-  PrismaContestConfigTemplateRepository,
-  PrismaContestConfigurationRepository,
-  PrismaContestRepository,
+  
   type PrismaEmailMessageRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
@@ -72,7 +70,6 @@ import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/sl
 import { createMatchRow, rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
-import { rowLocksOver } from '../../support/lock-code';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
@@ -90,7 +87,7 @@ beforeEach(async () => {
 
 function repos() {
   return {
-    contests: asWriteRouteCalls(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
+    contests: asWriteRouteCalls(integrationAdapters().contests),
     entries: asWriteRouteCalls(integrationAdapters().contestEntries),
     entriesWithSquads: integrationAdapters().entriesWithSquads,
     picks: asWriteRouteCalls(integrationAdapters().contestEntryPicks),
@@ -1226,7 +1223,7 @@ describe('ContestConfigurationRepository', () => {
       },
     });
 
-    const rules = await asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma())).findRulesByContest(contest.id);
+    const rules = await asWriteRouteCalls(integrationAdapters().contestConfigurations).findRulesByContest(contest.id);
 
     expect(rules).toEqual({
       contestType: ContestType.BUDGET_PICK,
@@ -1250,7 +1247,7 @@ describe('ContestConfigurationRepository', () => {
         data: { scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)), contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rulesConfigurationId: await newRulesConfigurationId(getPrisma(), rules) },
       });
     }
-    const repository = asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigurations);
 
     const asked = [tiered.id, pickEm.id, noRules.id];
     const [rules, scoringSetups, limits] = [await repository.findRulesByContests(asked), await repository.findScoringSetupByContests(asked), await repository.findEntryLimitsByContests(asked)];
@@ -1274,7 +1271,7 @@ describe('ContestConfigurationRepository', () => {
     const whole = await writeFixtureConfiguration(getPrisma(), {
       contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules, maxEntriesPerSquad: 3, scoring: TEST_SCORING,
     }, tiebreaker);
-    const repository = asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigurations);
 
     await expect(repository.findRulesByContest(contest.id)).resolves.toEqual(rules);
     await expect(repository.findRosterRulesByContest(contest.id)).resolves.toEqual({ rules, coverageMode: whole.coverageMode });
@@ -1389,7 +1386,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
 
   it('writes a configuration\'s scoring as its definition and settings rows, and reads them back typed, place points in place order', async () => {
     const { contest, templateId } = await draftContest('Typed scoring');
-    const repository = asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigurations);
 
     const created = await writeFixtureConfiguration(getPrisma(), {
       contestId: contest.id,
@@ -1407,7 +1404,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
 
   it('replaces the settings rows when a configuration\'s scoring changes, leaving none of the old definition\'s behind', async () => {
     const { contest, templateId } = await draftContest('Replaced scoring');
-    const repository = asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigurations);
     const created = await writeFixtureConfiguration(getPrisma(), {
       contestId: contest.id,
       templateId,
@@ -1430,7 +1427,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
 
   it('replaces a configuration\'s rules when they change, keeping its scoring', async () => {
     const { contest, templateId } = await draftContest('Replaced rules');
-    const repository = asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigurations);
     const created = await writeFixtureConfiguration(getPrisma(), {
       contestId: contest.id,
       templateId,
@@ -1451,7 +1448,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
     const created = await writeFixtureConfiguration(getPrisma(), { contestId: contest.id, templateId, rules, maxEntriesPerSquad: null, scoring: FINISH }, null);
     const before = expectDefined(await repos().contests.findRowById(contest.id));
 
-    await asWriteRouteCalls(new PrismaContestConfigurationRepository(getAppPrisma())).editSettings(created.id, { rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }, maxEntriesPerSquad: null });
+    await asWriteRouteCalls(integrationAdapters().contestConfigurations).editSettings(created.id, { rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }, maxEntriesPerSquad: null });
 
     const after = expectDefined(await repos().contests.findRowById(contest.id));
     expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
@@ -1530,7 +1527,7 @@ describe('ContestConfigTemplateRepository', () => {
 
   /** Switches a template off, as the root admin does. */
   async function switchOff(templateId: string) {
-    await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).edit(templateId, { active: false });
+    await asWriteRouteCalls(integrationAdapters().contestConfigTemplates).edit(templateId, { active: false });
   }
 
   it('findActiveCoveringSlotDefinitions returns Create contest\'s choices without their slots: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
@@ -1545,7 +1542,7 @@ describe('ContestConfigTemplateRepository', () => {
     await switchOff((await createTemplate('retired', [masters], 4, pga.id)).id);
     await createTemplate('lpga-major', [lpgaMajor], 0, lpga.id);
 
-    const templates = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveCoveringSlotDefinitions(pga.id, [masters, lpgaMajor]);
+    const templates = await asWriteRouteCalls(integrationAdapters().contestConfigTemplates).findActiveCoveringSlotDefinitions(pga.id, [masters, lpgaMajor]);
 
     expect(ours(templates).map((template) => template.templateKey)).toEqual([`${prefix}masters`, `${prefix}both`]);
     // Set up reads no setup's slots, so the read answers none.
@@ -1556,7 +1553,7 @@ describe('ContestConfigTemplateRepository', () => {
     const { pga } = await createGolfLeagues();
     await createTemplate('none', [], 0, pga.id);
 
-    await expect(asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findActiveCoveringSlotDefinitions(pga.id, [])).resolves.toEqual([]);
+    await expect(asWriteRouteCalls(integrationAdapters().contestConfigTemplates).findActiveCoveringSlotDefinitions(pga.id, [])).resolves.toEqual([]);
   });
 
   it("findOfLeague returns a sport league's own templates, switched-off ones too, never another league's copy of the same setup", async () => {
@@ -1565,7 +1562,7 @@ describe('ContestConfigTemplateRepository', () => {
     await switchOff((await createTemplate('lpga-retired', [], 2, lpga.id)).id);
     await createTemplate('pga', [], 2, pga.id);
 
-    const forLpga = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findOfLeague(lpga.id);
+    const forLpga = await asWriteRouteCalls(integrationAdapters().contestConfigTemplates).findOfLeague(lpga.id);
 
     expect(ours(forLpga).map((template) => [template.templateKey, template.sportLeagueId, template.active])).toEqual([
       [`${prefix}lpga`, lpga.id, true],
@@ -1579,7 +1576,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('pick-em-default', [], 7, pga.id, { isDefault: true, pickEm: true });
     await createTemplate('tiered-default', [], 5, pga.id, { isDefault: true });
 
-    const listed = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findOfLeague(pga.id);
+    const listed = await asWriteRouteCalls(integrationAdapters().contestConfigTemplates).findOfLeague(pga.id);
 
     expect(ours(listed).map((template) => template.templateKey)).toEqual([`${prefix}tiered-default`, `${prefix}pick-em-default`, `${prefix}variation`]);
   });
@@ -1591,7 +1588,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('tiered-default', [], 5, pga.id, { isDefault: true });
     await switchOff((await createTemplate('lpga-retired', [], 1, lpga.id)).id);
 
-    const offered = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findOfferedContestTypes([pga.id, lpga.id]);
+    const offered = await asWriteRouteCalls(integrationAdapters().contestConfigTemplates).findOfferedContestTypes([pga.id, lpga.id]);
 
     expect(offered.get(pga.id)).toEqual([ContestType.PICK_EM, ContestType.TIERED]);
     expect(offered.has(lpga.id)).toBe(false);
@@ -1599,7 +1596,7 @@ describe('ContestConfigTemplateRepository', () => {
 
   it('PrismaContestConfigTemplateRepository.offersPlayerPicks is yes only for a league with an active template of a contest picking players', async () => {
     const { pga, lpga } = await createGolfLeagues();
-    const repository = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
     await createTemplate('tiered-only', [], 1, lpga.id);
     const cardId = await playerPickTemplate(getPrisma(), pga.id);
 
@@ -1616,7 +1613,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('lists-one', [masters], 1, pga.id);
     await createTemplate('lists-both', [masters, open], 2, pga.id);
     await switchOff((await createTemplate('lists-retired', [retired], 3, pga.id)).id);
-    const repository = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const repository = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
 
     await expect(repository.findListedSlotDefinitionIds(pga.id, [masters, retired, free])).resolves.toEqual(new Set([masters]));
     await expect(repository.findListedSlotDefinitionIds(pga.id, [masters, open])).resolves.toEqual(new Set([masters, open]));
@@ -1631,7 +1628,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('lpga', [], 1, lpga.id);
     await getPrisma().sportLeague.update({ where: { id: lpga.id }, data: { isActive: false } });
 
-    const entries = await asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma())).findCatalogEntries();
+    const entries = await asWriteRouteCalls(integrationAdapters().contestConfigTemplates).findCatalogEntries();
 
     expect(ours(entries).map((entry) => entry.templateKey)).toEqual([`${prefix}pga-default`, `${prefix}pga-second`]);
     const { id, sportUrlSegment, ...named } = ours(entries)[0];
@@ -1647,7 +1644,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('lpga', [], 1, lpga.id);
     await createTemplate('pga', [], 2, pga.id);
     await switchOff((await createTemplate('pga-retired', [], 0, pga.id)).id);
-    const templates = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const templates = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
 
     expect(ours(await templates.findActiveOfLeagues([pga.id])).map((template) => template.templateKey)).toEqual([`${prefix}pga`]);
     expect(ours(await templates.findActiveOfLeagues([pga.id, lpga.id])).map((template) => template.templateKey).sort()).toEqual([`${prefix}lpga`, `${prefix}pga`]);
@@ -1661,7 +1658,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('masters-default', [masters], 0, pga.id, { isDefault: true });
     await createTemplate('open-default', [open], 1, pga.id, { isDefault: true, pickEm: true });
     await createTemplate('masters-other', [masters], 2, pga.id);
-    const templates = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const templates = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
 
     expect(ours(await templates.findActiveDefaultsListing([masters])).map((template) => template.templateKey)).toEqual([`${prefix}masters-default`]);
     expect(await templates.findActiveDefaultsListing([])).toEqual([]);
@@ -1768,7 +1765,7 @@ describe('ContestConfigTemplateRepository', () => {
   it('updates only the fields given, and a switched-off template leaves the active templates', async () => {
     const kept = await createTemplate('kept', [], 0);
     const retired = await createTemplate('retired', [], 1);
-    const repo = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const repo = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
 
     const updated = await repo.edit(retired.id, { name: 'Retired Template', active: false });
 
@@ -1785,7 +1782,7 @@ describe('ContestConfigTemplateRepository', () => {
 
   it('reads a template by id with its rules and slots, and null for no template', async () => {
     const template = await createTemplate('by-id', [], 4);
-    const repo = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const repo = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
 
     await expect(repo.findById(template.id)).resolves.toMatchObject({ id: template.id, templateKey: `${prefix}by-id`, sortOrder: 4, rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } });
     await expect(repo.findById(randomUUID())).resolves.toBeNull();
@@ -1793,7 +1790,7 @@ describe('ContestConfigTemplateRepository', () => {
 
   it('[leaves-others] PrismaContestConfigTemplateRepository.edit replaces a template\'s scoring settings (replaceScoring), leaving another template\'s as they were', async () => {
     const [changed, other] = [await createTemplate('rescored', [], 0), await createTemplate('unchanged', [], 1)];
-    const repo = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const repo = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
     const before = await repo.findById(other.id);
     const finish: ContestScoring = {
       scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS,
@@ -1815,7 +1812,7 @@ describe('ContestConfigTemplateRepository', () => {
     const next = await createTemplate('next', [masters], 1, pga.id);
     const elsewhere = await createTemplate('elsewhere', [], 2, lpga.id);
     await getPrisma().contestConfigTemplate.update({ where: { id: elsewhere.id }, data: { isDefault: true } });
-    const repo = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const repo = asWriteRouteCalls(integrationAdapters().contestConfigTemplates);
     const elsewhereBefore = await repo.findById(elsewhere.id);
 
     const updated = await repo.edit(next.id, {
@@ -1840,16 +1837,16 @@ describe('ContestConfigTemplateRepository', () => {
     expect(elsewhereBefore).toMatchObject({ isDefault: true });
   });
 
-  it('finds only the league\'s own slot definitions asked for, and none for an empty ask without reading', async () => {
+  it('SlotDefinitionReader.findOfSportLeague finds only the league\'s own slot definitions asked for, and none for an empty ask without reading', async () => {
     const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const lpgaMajor = await keyedSlotDefinitionId(getPrisma(), lpga.id, 'MAJOR');
-    const repo = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    const { slotDefinitions } = integrationAdapters();
 
-    const found = await repo.findSlotDefinitions(pga.id, [masters, lpgaMajor]);
+    const found = await slotDefinitions.findOfSportLeague(pga.id, [masters, lpgaMajor]);
 
     expect(found.map((slot) => [slot.id, slot.key])).toEqual([[masters, 'MASTERS']]);
-    await expect(repo.findSlotDefinitions(pga.id, [])).resolves.toEqual([]);
+    await expect(slotDefinitions.findOfSportLeague(pga.id, [])).resolves.toEqual([]);
   });
 });
 

@@ -26,7 +26,6 @@ import {
   StartWatchHorizon,
   StartWatchState, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderSyncFindingListResponseSchema, UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { get } from '../list-route-seeds';
@@ -41,7 +40,6 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -112,7 +110,7 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `US${suffix.toUpperCase()}`, name: `Upcoming ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  return createContestRow(prisma, integrationAdapters().contests, {
     leagueId: league.id, sportEventIds, name: `Watch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
