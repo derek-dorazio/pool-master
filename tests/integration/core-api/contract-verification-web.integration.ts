@@ -21,7 +21,7 @@ import {
   ContestManagementResponseSchema,
   ContestResponseSchema,
   ContestStatusResponseSchema,
-  MyContestEntriesResponseSchema,
+  MyContestEntryListResponseSchema,
   SelectionStateResponseSchema,
   GamePicksResponseSchema,
   SportEventResponseSchema,
@@ -58,7 +58,7 @@ import { participantLeagueId, participantLeagueIdForSport } from '../../support/
 import { sportRowKeys } from '../../support/sport-rows';
 import { makeSlotTiebreaker } from '../../support/slot-tiebreaker-rows';
 import { createMatchRow } from '../../support/match-rows';
-import { contestTemplateId, coverEvents, entrySlotIdsOfRow, entrySlotOfEventRow, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
+import { contestTemplateId, coverEvents, entrySlotIdsOfRow, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
@@ -641,10 +641,11 @@ describe('Contract verification (web)', () => {
       headers: withoutJsonBodyHeaders(owner.headers),
     });
     expect(myEntriesRes.statusCode).toBe(200);
-    expect(MyContestEntriesResponseSchema.safeParse(myEntriesRes.json()).success).toBe(true);
+    expect(MyContestEntryListResponseSchema.safeParse(myEntriesRes.json()).success).toBe(true);
     expect(openParsed.data?.contest.status).toBe('OPEN');
 
-    // The league's contest list carries each contest's event name and start (#577).
+    // The league's contest list answers each contest's own row with its close and start (#3980):
+    // no events, no covered slots and no count of entries, which are the contest's own page's.
     const listRes = await getApp().inject({
       method: 'GET',
       url: API_ROUTES.leagues.contests(leagueId),
@@ -653,20 +654,12 @@ describe('Contract verification (web)', () => {
     expect(listRes.statusCode).toBe(200);
     const listParsed = ContestListResponseSchema.safeParse(listRes.json());
     expect(listParsed.success).toBe(true);
-    expect(listParsed.data?.contests.find((contest) => contest.id === contestId)?.sportEvents).toEqual([{
-      sportEventId: sportEvent.id,
-      name: sportEvent.name,
-      weekName: null,
-      startDate: sportEvent.startDate.toISOString(),
-      // The contest carries each event's end, so its schedule reads no event (#1198).
-      endDate: sportEvent.endDate?.toISOString(),
-      status: sportEvent.status,
-      participantType: 'INDIVIDUAL',
-      scoringFamily: 'STROKE_PLAY',
-    }]);
-    // The entry slot the event's picks are made on is named on its covered slot (#2016, 18.A0).
-    expect(listParsed.data?.contests.find((contest) => contest.id === contestId)?.coveredSlots.map((slot) => slot.entrySlotId))
-      .toEqual([await entrySlotOfEventRow(getPrisma(), contestId, sportEvent.id)]);
+    const listed = listParsed.data?.contests.find((contest) => contest.id === contestId);
+    expect(listed).toEqual(expect.objectContaining({ id: contestId, status: 'OPEN', entriesOpen: true, startsAt: sportEvent.startDate.toISOString() }));
+    // A contest list row carries no covered slots, events, counts or viewer answers: read from the body as sent.
+    for (const key of ['coveredSlots', 'sportEvents', 'entryCount', 'allEntryCount', 'isFull', 'canEnter', 'progress', 'myEntryIds']) {
+      expect(listRes.body).not.toContain(`"${key}"`);
+    }
 
     // Once it is final, it leaves the current list for its championship year's (#1161, #2021):
     // its Season's year, however late it went final.

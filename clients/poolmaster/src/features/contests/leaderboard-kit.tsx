@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { ContestFormat, ContestStatus } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { Chip, DataGrid, DetailsPeek, PeekCard, SectionCard, Text, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences, type DataGridDetailRow } from '@/features/shared/ui';
 import { ContestPageFrame } from './contest-header';
 import { ContestStatusBadge } from './contest-status-badge';
@@ -115,7 +115,7 @@ export function LeaderboardFrame({
   summary,
 }: {
   children: ReactNode;
-  contest: ContestDto;
+  contest: ContestDetailDto;
   /** The board's entries as the winners banner reads them; squares, with a winner per quarter, has none. */
   finalRows?: readonly FinalRow[];
   /** Whether nothing has been scored yet: the board lists every entry level at 0. */

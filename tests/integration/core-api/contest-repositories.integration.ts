@@ -275,7 +275,11 @@ describe('ContestRepository', () => {
       const withDraw = { ...covered, leagueStatus: LeagueStatus.ACTIVE, drawnAt: undefined, squaresGame: undefined };
       await expect(contests.findWithCoverageById(id)).resolves.toEqual(covered);
       await expect(contests.findWithDrawById(id)).resolves.toEqual(withDraw);
-      await expect(contests.findWithSportById(id)).resolves.toEqual({ ...withDraw, sport: Sport.GOLF, sportUrlSegment: 'golf' });
+      // Its Season's and sport league's names ride on the same read; with no configuration it has no coverage mode (#3980).
+      const withSport = await contests.findWithSportById(id);
+      const { seasonName, sportLeagueName, ...rest } = withSport ?? { seasonName: '', sportLeagueName: '' };
+      expect(rest).toEqual({ ...withDraw, sport: Sport.GOLF, sportUrlSegment: 'golf', coverageMode: null });
+      expect([seasonName.length > 0, sportLeagueName.length > 0]).toEqual([true, true]);
     });
 
     it('reads a contest\'s row in one statement on contests alone, and its page in one joined statement', async () => {
@@ -711,7 +715,7 @@ describe('ContestRepository', () => {
     expect(window).toEqual(expect.objectContaining({ id: withGame.id, drawnAt, squaresGame: withGame.squaresGame }));
   });
 
-  it("lists only the open and live contests a team has an entry in, newest first and once each, reading no lock, draw or Season (#3978)", async () => {
+  it("lists only the open and live contests a team has an entry in, newest first and once each, each as its pick windows read it, reading no entry's name, pick or Season (#3978, #3980)", async () => {
     const { league, event, squads } = await createLeagueAndEvent();
     const [mine, theirs] = [expectDefined(squads[0]), expectDefined(squads[1])];
     const inContest = async (name: string, status: ContestStatus, squadId: string) => {
@@ -729,8 +733,8 @@ describe('ContestRepository', () => {
     const { result, sql } = await selectsOf(() => repos().contests.findCurrentEnteredBySquad(mine.id));
 
     expect(result.map((contest) => contest.id)).toEqual([live.id, open.id]);
-    expect(result[1]).toEqual({ id: open.id, status: ContestStatus.OPEN, contestType: open.contestType, coveredSlots: open.coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })) });
-    expect(sql.join()).not.toMatch(/"locks_at"|"contest_draws"|"contest_squares_draws"|"sport_league_seasons"/);
+    expect(result[1]).toEqual(await repos().contests.findWithDrawById(open.id));
+    expect(sql.join()).not.toMatch(/"contest_entries"\."name"|"contest_entry_picks"|"sport_league_seasons"/);
   });
 
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
@@ -2175,26 +2179,6 @@ describe('ContestEntryRepository', () => {
     expect(entries.map((entry) => entry.id)).toEqual(byContest.flatMap((contestId) => (contestId === one.id ? [oneFirst.id, oneSecond.id] : contestId === two.id ? [twoFirst.id] : [])));
     expect(counts).toEqual(new Map([[one.id, 2], [two.id, 1], [empty.id, 0]]));
     await expect(repos().entries.findByContestsWithSquad([])).resolves.toEqual([]);
-  });
-
-  it('counts each contest\'s entries that submitted at least one event in one read, with zero for a contest with none (#1161)', async () => {
-    const { league, squads, event, suffix } = await createLeagueAndEvent();
-    const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Counted', ContestStatus.ACTIVE, ContestType.PICK_EM);
-    const empty = await createContest(league.id, event.id, 'Nobody Submitted');
-    const both = await createEntry(contest.id, squads[0].id, 1, 'Both Events');
-    const one = await createEntry(contest.id, squads[1].id, 1, 'Later Event');
-    await createEntry(contest.id, squads[1].id, 2, 'Draft');
-    await createEntry(empty.id, squads[0].id, 1, 'Draft Elsewhere');
-    await submitEntryEvent(both.id, event.id, new Date());
-    await submitEntryEvent(both.id, later.event.id, new Date());
-    await submitEntryEvent(one.id, later.event.id, new Date());
-
-    await expect(repos().entries.countSubmittedByContests([contest.id, empty.id])).resolves.toEqual(new Map([
-      [contest.id, 2],
-      [empty.id, 0],
-    ]));
-    await expect(repos().entries.countSubmittedByContests([])).resolves.toEqual(new Map());
   });
 
   it("finds a squad's entries in one contest only, drafts included, by entry number, leaving out its entries in other contests and other squads' (#1167)", async () => {

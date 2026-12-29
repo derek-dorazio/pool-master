@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { describeSquaresRules } from '@poolmaster/contract';
-import type { ContestDto, SquaresBoardResponse } from '@/lib/api';
+import type { ContestDetailDto, SquaresBoardResponse } from '@/lib/api';
 import { LeaderboardFrame } from './leaderboard-kit';
 import { SquaresBoardView } from './squares-board-view';
 import { useSquaresBoardQuery } from './use-squares-board';
@@ -17,7 +17,7 @@ function squaresRules(board: SquaresBoardResponse | undefined) {
  * every entry shows by its boxes, so there is no list of entries below it. A link naming an entry
  * (`?entry=`, #1762) shades its boxes as the viewer's own are and scrolls to the board.
  */
-export function SquaresLeaderboard({ contest }: { contest: ContestDto }) {
+export function SquaresLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const boardQuery = useSquaresBoardQuery(contest);
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const linkedEntry = useLinkedEntry();
@@ -35,7 +35,7 @@ export function SquaresLeaderboard({ contest }: { contest: ContestDto }) {
         canManage={viewer.managesLeague}
         contest={contest}
         linkedEntryId={linkedEntry.entryId}
-        myEntryIds={contest.myEntryIds ?? []}
+        myEntryIds={contest.myEntryIds}
       />
     </LeaderboardFrame>
   );

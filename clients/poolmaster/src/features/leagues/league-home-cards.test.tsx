@@ -3,26 +3,25 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
+import type { ContestDetailDto, ContestResultSummaryDto } from '@/lib/api';
 import { buildContestResult } from '@/features/championships/test/fixtures';
 import { buildContest } from '@/features/contests/test/contest-admin-fixtures';
 import { MoreContestsCard } from './league-home-cards';
 
 const open = buildContest({ id: 'contest-open', name: 'PGA Championship Budget', status: ContestStatus.OPEN });
 
-function drawCard({ contests = [open], finals = [], hasHeroes }: { contests?: ContestDto[]; finals?: ContestResultSummaryDto[]; hasHeroes: boolean }) {
+function drawCard({ contests = [open], finals = [], hasHeroes }: { contests?: ContestDetailDto[]; finals?: ContestResultSummaryDto[]; hasHeroes: boolean }) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <MoreContestsCard
-          canExpand={false}
           contests={contests}
           finals={finals}
           focusContestId={null}
           hasHeroes={hasHeroes}
           hasTeam
           leagueCode="BIGDAWGS"
-          myEntries={{ contests: [], isError: false, isLoading: false, state: 'ready' }}
+          myEntries={{ entries: [], isError: false, isLoading: false, state: 'ready' }}
         />
       </MemoryRouter>
     </QueryClientProvider>,

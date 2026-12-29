@@ -12,7 +12,7 @@ import {
   getHowToPlayCatalog,
   listContestConfigTemplates,
   listMyContestEntries,
-  listContests,
+  listCurrentContests,
   listSportLeagues,
   openContest,
   updateContestEntry,
@@ -445,7 +445,7 @@ describe('SDK Functional: Contests and Entries', () => {
       status: 'DRAFT',
     });
 
-    const listResponse = await listContests({
+    const listResponse = await listCurrentContests({
       client: commissioner.client,
       path: {
         id: league.id,
@@ -457,7 +457,9 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(listedContest).toBeDefined();
     expect(listedContest?.name).toBe('Functional Contest');
     expect(listedContest?.status).toBe('DRAFT');
-    expect(listedContest?.sportEvents).toEqual([]);
+    // A contest list row names no event or covered slot (#3980): those are the contest's own read's.
+    expect(listedContest).not.toHaveProperty('sportEvents');
+    expect(listedContest).not.toHaveProperty('coveredSlots');
 
     const detailResponse = await getContest({
       client: commissioner.client,
@@ -508,12 +510,11 @@ describe('SDK Functional: Contests and Entries', () => {
       contestType: ContestType.BUDGET_PICK,
     });
 
-    // A team with no entry yet can enter, on the single read and the league's list alike (#2633).
-    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.canEnter).toBe(true);
-    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(true);
+    // A team with no entry yet can enter, as the contest's own read says, with no reason against (#2633, #3980).
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest).toMatchObject({ canEnter: true, entryRefusal: null });
     // And it takes entries, on both reads (#2881).
     expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.entriesOpen).toBe(true);
-    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
+    expect((await listCurrentContests({ client: commissioner.client, path: { id: league.id } })).data.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
 
     const enterResponse = await enterContest({
       client: commissioner.client,
@@ -557,21 +558,26 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(contestWithEntry.data.contest).toMatchObject({
       myEntryIds: [enterResponse.data.entry.id],
       canEnter: false,
+      entryRefusal: 'TEAM_ENTRIES_USED',
     });
     expect(contestWithEntry.data.contest).not.toHaveProperty('entryCount');
     // The league-wide read lists it among the viewer's entries in current contests (#1197).
     const myEntriesWithEntry = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
-    expect(myEntriesWithEntry.data.contests.map(({ contestId, entries, bestPlace }) => ({ contestId, entryIds: entries.map(({ entry }) => entry.id), bestPlace })))
-      .toEqual([{ contestId: enterResponse.data.contestId, entryIds: [enterResponse.data.entry.id], bestPlace: null }]);
+    expect(myEntriesWithEntry.data.entries).toEqual([{
+      id: enterResponse.data.entry.id, name: enterResponse.data.entry.name, contestId: enterResponse.data.contestId,
+      status: 'DRAFT', openPickSlot: null, canAddEntry: false, place: null, isContestBest: false,
+    }]);
 
-    // The league's contest list counts submitted entries only (#481): this one is still an
-    // unsubmitted draft with no picks, so it is listed above but not counted.
-    const listedWithEntry = await listContests({
+    // The league's contest list counts no entries and says nothing of this viewer (#3980): the row
+    // still says the contest takes entries, and the viewer's entry row says the team may add no more.
+    const listedWithEntry = await listCurrentContests({
       client: commissioner.client,
       path: { id: league.id },
     });
-    expect(listedWithEntry.data.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
-    expect(listedWithEntry.data.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(false);
+    const listedRow = listedWithEntry.data.contests.find((contest) => contest.id === contestId);
+    expect(listedRow?.entriesOpen).toBe(true);
+    expect(listedRow).not.toHaveProperty('entryCount');
+    expect(listedRow).not.toHaveProperty('canEnter');
 
     const leaveResponse = await withdrawContestEntry({
       client: commissioner.client,
@@ -598,13 +604,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId } });
     expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [] });
     const myEntriesAfterLeave = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
-    expect(myEntriesAfterLeave.data.contests).toEqual([]);
-
-    const listedAfterLeave = await listContests({
-      client: commissioner.client,
-      path: { id: league.id },
-    });
-    expect(listedAfterLeave.data.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
+    expect(myEntriesAfterLeave.data.entries).toEqual([]);
 
     const reenterResponse = await enterContest({
       client: commissioner.client,

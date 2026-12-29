@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { ContestStatus } from '@poolmaster/contract';
-import { getContestOptions, getContestQueryKey, getContestStatusOptions, type ContestDto, type ContestStatusDto } from '@/lib/api';
+import { getContestOptions, getContestQueryKey, getContestStatusOptions, type ContestDetailDto, type ContestStatusDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { refreshOnContestStatusChange } from './contest-status';
 
@@ -34,7 +34,7 @@ export function nextCheckIn(check: Pick<ContestStatusDto, 'answeredAt' | 'checkA
 }
 
 /** What the status check answers of a contest that the contest read answers too: one of these differing is a change. */
-const CHECKED_FIELDS = ['status', 'updatedAt', 'locksAt', 'startsAt', 'drawnAt'] as const satisfies ReadonlyArray<keyof ContestStatusDto & keyof ContestDto>;
+const CHECKED_FIELDS = ['status', 'updatedAt', 'locksAt', 'startsAt', 'drawnAt'] as const satisfies ReadonlyArray<keyof ContestStatusDto & keyof ContestDetailDto>;
 
 /**
  * Reads the contest again when `isChanged` says an answer (`receivedAt`, when this client got it)
@@ -42,7 +42,7 @@ const CHECKED_FIELDS = ['status', 'updatedAt', 'locksAt', 'startsAt', 'drawnAt']
  * before go-live can arrive after the check that says it is live, which asks for no more checks.
  * So an answer costs one more contest read at most.
  */
-function useContestReadAgain(contestId: string, receivedAt: number, isChanged: (contest: ContestDto) => boolean) {
+function useContestReadAgain(contestId: string, receivedAt: number, isChanged: (contest: ContestDetailDto) => boolean) {
   const queryClient = useQueryClient();
   const handled = useRef(0);
   useEffect(() => {
@@ -110,7 +110,7 @@ export function useContestOnceSettled(contestId: string, standing: { checkAgainA
  * that read, which is then read again at once: its own poll starts at go-live and reads the final
  * standings at settlement.
  */
-export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDto) => readonly QueryKey[]) {
+export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDetailDto) => readonly QueryKey[]) {
   const queryClient = useQueryClient();
   const query = useContestQuery(contestId);
   useContestStatusCheck(contestId);

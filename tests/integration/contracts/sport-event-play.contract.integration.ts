@@ -290,19 +290,6 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.countPlayedInSeasonSlots', () => {
-      it('counts each asked event\'s matches in the named Season slots and those with a result, by event then slot, and nothing for a slot the event does not play, for no events or for no slots', async () => {
-        const { w, mine, theirs, mySlot, theirSlot } = await playedWorld();
-        const [ours, other] = [{ sportEventId: mine.event, seasonSlotId: mySlot, games: 3, played: 1 }, { sportEventId: theirs.event, seasonSlotId: theirSlot, games: 1, played: 0 }];
-
-        expect(await w.matches.countPlayedInSeasonSlots([theirs.event, mine.event, mine.event], [theirSlot, mySlot])).toEqual([ours, other].sort((left, right) => byText(left.sportEventId, right.sportEventId)));
-        expect(await w.matches.countPlayedInSeasonSlots([mine.event], [mySlot, theirSlot])).toEqual([ours]);
-        expect(await w.matches.countPlayedInSeasonSlots([mine.event], [theirSlot])).toEqual([]);
-        expect(await w.matches.countPlayedInSeasonSlots([], [mySlot])).toEqual([]);
-        expect(await w.matches.countPlayedInSeasonSlots([mine.event], [])).toEqual([]);
-      });
-    });
-
     describe('SportEventRoundMatchRepository.findSlotsWithMatchupsKnown', () => {
       it('answers the named slots of the asked events whose every match not cancelled has both teams, and leaves out a slot with a side still to be decided, one with every match cancelled, one with no match, another event\'s, and everything for no events or no slots', async () => {
         const { w, mine, theirs, mySlot, theirSlot } = await playedWorld();

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { EntryReminderBlock, PlanFeature } from '@poolmaster/contract';
 import { useState } from 'react';
-import { sendContestEntryReminder, type ContestDto } from '@/lib/api';
+import { sendContestEntryReminder, type ContestDetailDto } from '@/lib/api';
 import { PlanNote } from '@/features/plans/plan-note';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -15,9 +15,9 @@ import { contestReads } from './use-contest-query';
  * next may go. The API answers how many people it went to, and a refusal shows inside the dialog.
  */
 export function SendReminderAction({ contest, leagueCode, offer }: {
-  contest: Pick<ContestDto, 'id' | 'leagueId'>;
+  contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
   leagueCode: string;
-  offer: NonNullable<ContestDto['entryReminder']>;
+  offer: NonNullable<ContestDetailDto['entryReminder']>;
 }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const send = useInvalidatingMutation({

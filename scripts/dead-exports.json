@@ -49,7 +49,7 @@
   "own:packages/core-api/src/core/session-cookies.ts": 1,
   "own:packages/core-api/src/core/task-role.ts": 2,
   "own:packages/core-api/src/core/version-info.ts": 3,
-  "own:packages/core-api/src/mappers/contests.mapper.ts": 2,
+  "own:packages/core-api/src/mappers/contests.mapper.ts": 1,
   "own:packages/core-api/src/mappers/event-pages.mapper.ts": 1,
   "own:packages/core-api/src/mappers/ingestion.mapper.ts": 1,
   "own:packages/core-api/src/mappers/platform-settings.mapper.ts": 1,

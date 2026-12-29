@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { selectionStateAsked, useSelectionStateQuery } from './use-selection-state';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type ContestDto, type ContestEntryDetailDto, type SelectionStateResponse } from '@/lib/api';
+import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type ContestDetailDto, type ContestEntryDetailDto, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
@@ -39,7 +39,7 @@ import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks
 type SelectionState = SelectionStateResponse;
 
 /** A roster contest's entry: its lineup, picked in the selection room for each of its events. */
-export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest: ContestDto; entry: ContestEntryDetailDto }) {
+export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
   const logger = getLogger().child({
     feature: 'contest-entry-page',
   });
@@ -357,7 +357,7 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
   // Whether the entry's name and tiebreaker can still change is the API's answer (#2881).
-  const detailsEditable = contest.entriesOpen === true;
+  const detailsEditable = contest.entriesOpen;
   // The shown event's picks are its own (#713): open while the API's selection state says they
   // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes). The API
   // locks at the contest's covered slot, not the event's first (#3129), so the room trusts it alone.
@@ -494,7 +494,7 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
           help: isBudget
             ? displayString('page.contests.rosterBudgetHelp', { participants: participantNoun.many })
             : displayString('page.contests.rosterTieredHelp', { participants: participantNoun.many }),
-          link: { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) },
+          link: { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
         } : null}
         isBudget={isBudget}
         isBusy={pickChangeMutation.isPending}
@@ -506,7 +506,7 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
         pickError={pickChangeMutation.isError ? errorText(pickChangeMutation.error, displayString('page.contests.rosterSaveFailed')) : null}
         pickedAtById={buildPickedAtById(selectionState, entryId)}
         selectionGroups={selectionGroups}
-        sport={contest.sport ?? null}
+        sport={contest.sport}
       />
 
       {showFinish ? (

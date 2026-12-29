@@ -7,7 +7,7 @@ import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { Button, Notice } from '@/features/shared/ui';
 import type { StartEntryAction } from './start-entry-action';
 import { entryWriteReads } from './use-contest-entries';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 
 function refusal(error: Error | null) {
   return extractErrorMessage(error, { fallback: displayString('page.contests.startEntryFailed') });
@@ -29,7 +29,7 @@ export function StartEntryButton({
 }: {
   action: StartEntryAction;
   /** The contest the entry is started in, and its league (whose My entries it changes). */
-  contest: Pick<ContestDto, 'id' | 'leagueId'>;
+  contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
   label: string;
   leagueCode: string;
   size?: 'sm';

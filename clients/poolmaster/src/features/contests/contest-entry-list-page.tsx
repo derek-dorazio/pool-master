@@ -3,7 +3,7 @@ import { ContestEntryStatus, ContestFormat, ContestStatus, ContestType, formatDo
 import { Pencil } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
-import type { ContestDto, ContestEntryDetailDto, ContestEntrySpendDto, ContestEntrySummaryDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, ContestEntrySpendDto, ContestEntrySummaryDto } from '@/lib/api';
 import {
   buildLeagueAdminContestPath,
   buildLeagueContestEntryPath,
@@ -62,7 +62,7 @@ const BracketIcon = CONTEST_TYPE_ICONS[ContestType.BRACKET];
  * status line (#1757), and bracket and squares rows are still in design (#1739), so the viewer's
  * own open their pick screen through ✎ instead.
  */
-function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'contestType'>) {
+function opensToPicks(contest: Pick<ContestDetailDto, 'contestFormat' | 'contestType'>) {
   return contest.contestFormat === ContestFormat.ROSTER || contest.contestType === ContestType.PICK_EM;
 }
 
@@ -115,7 +115,7 @@ function EntryRow({
 }: {
   /** Whether the API says the viewer can withdraw or rename their entries now (#2673, #2873): Withdraw and ✎ on their own rows. */
   canWithdraw: boolean;
-  contest: ContestDto;
+  contest: ContestDetailDto;
   currentEventId: string | undefined;
   /** The covered slot the page shows: a pick'em or survivor week is its own (18.A0). */
   currentSlot: ContestCoveredSlot | null;
@@ -255,7 +255,7 @@ function NoEntriesYet({
   membersPick: boolean;
   /** When entries close, the contest's lock (#3079); null once they have, or for a contest with no lock yet. */
   closesAt: string | null;
-  contest: Pick<ContestDto, 'id' | 'leagueId'>;
+  contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
   leagueCode: string;
 }) {
   const now = useMinuteClock();
@@ -322,15 +322,15 @@ export function ContestEntryListPage() {
   const schedule = contestSchedule(contest);
   const entries = contestEntriesQuery.data?.entries ?? [];
   // Whether the contest takes entries now is the API's answer (#2881).
-  const entriesOpen = contest.entriesOpen === true;
+  const entriesOpen = contest.entriesOpen;
   const entryList = contestEntriesQuery.data;
   const entryCap = contest.entriesPerContest;
   // Whether the contest is full is the API's answer (#3133), by the cap rule the entry create applies.
-  const isFull = contest.isFull === true;
+  const isFull = contest.isFull;
   // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
-  const canCreateEntry = contest.canEnter === true;
+  const canCreateEntry = contest.canEnter;
   // And who can withdraw one, or change it on its pick screen (#2673, #2873): until the entry cutoff, for every contest type.
-  const canWithdraw = contest.canWithdraw === true;
+  const canWithdraw = contest.canWithdraw;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
@@ -342,7 +342,7 @@ export function ContestEntryListPage() {
   });
   const isSetUp = contest.status === ContestStatus.DRAFT;
   // Whether the viewer manages the contest is the API's answer (#2873): its commissioners and root admins.
-  const canManage = contest.canManage === true;
+  const canManage = contest.canManage;
   const listedCount = formatNumber(entries.length, locale);
   const countFigure = entryCap === null
     ? listedCount
@@ -373,7 +373,7 @@ export function ContestEntryListPage() {
             <HelpTip
               className="-my-2"
               label={displayString('page.contests.listHowFormatWorks', { format: formatContestTypeName(contest.contestType) })}
-              learnMore={{ label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) }}
+              learnMore={{ label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) }}
               testId="contest-how-to-play"
             >
               {displayString('page.contests.listHowFormatPlayed', { format: formatContestTypeName(contest.contestType) })}
@@ -399,6 +399,11 @@ export function ContestEntryListPage() {
     >
       {isSetUp ? (
         <Notice data-testid="contest-draft-note">{displayString('page.contests.listCommissionersOnly')}</Notice>
+      ) : null}
+
+      {/* Why this viewer cannot start another entry is the API's answer (#3980), shown before any pick screen. */}
+      {contest.entryRefusal === 'TEAM_ENTRIES_USED' ? (
+        <Notice data-testid="contest-board-entries-used">{displayString('page.contests.listTeamEntriesUsed')}</Notice>
       ) : null}
 
       {entriesOpen && isFull ? (
@@ -451,7 +456,7 @@ export function ContestEntryListPage() {
             // Before lock a member's link opens only their own entry; a commissioner's opens any
             // entry, which they then claim boxes for.
             linkedEntryId={canManage ? linkedEntry.entryId : linkedMineId}
-            myEntryIds={contest.myEntryIds ?? []}
+            myEntryIds={contest.myEntryIds}
           />
         </>
       ) : (

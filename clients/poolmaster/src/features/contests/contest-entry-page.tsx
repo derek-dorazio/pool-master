@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { ContestFormat, ContestType, SlotKind, SportEventStatus } from '@poolmaster/contract';
 import { buildLeagueContestEntryLinkPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
-import type { ContestDto, ContestEntryDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import { ErrorState, LinkButton, LoadingState } from '@/features/shared/ui';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { BracketEntryPage } from './bracket-entry-page';
@@ -61,7 +61,7 @@ function EntryNotRead({ contestId, error, onRetry }: { contestId: string; error:
 }
 
 /** The entry on one of its slots: the one the API opens it on until the viewer turns to another. */
-function EntryOnSlot({ contest, entry }: { contest: ContestDto; entry: ContestEntryDetailDto }) {
+function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
   const [requestedSlotId, setRequestedSlotId] = useState<string | null>(null);
   const shownSlotId = requestedSlotId ?? entry.shownSlotId;
   const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === shownSlotId) ?? null;
@@ -90,7 +90,7 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDto; entry: ContestEn
 }
 
 /** The weeks (or a playoff's rounds, #785) of a contest picked week by week: each covered slot an event plays, with the entry's status in it. */
-function WeekSwitcher({ contest, entry, onChange, slot }: { contest: ContestDto; entry: ContestEntryDetailDto; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
+function WeekSwitcher({ contest, entry, onChange, slot }: { contest: ContestDetailDto; entry: ContestEntryDetailDto; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
   return (
     <ContestSlotSwitcher
       describe={(week) => enumLabel('ContestEntryStatus', entrySlotStatus(entry, week))}
@@ -105,7 +105,7 @@ function WeekSwitcher({ contest, entry, onChange, slot }: { contest: ContestDto;
 }
 
 /** The events of a lineup's contest there are results to turn to: those under way or over, and the one shown. */
-function PlayedEventSwitcher({ contest, onChange, slot }: { contest: ContestDto; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
+function PlayedEventSwitcher({ contest, onChange, slot }: { contest: ContestDetailDto; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
   const shownEventId = slot?.sportEventId ?? null;
   return (
     <ContestEventSwitcher

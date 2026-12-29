@@ -1,7 +1,7 @@
 import { ContestEntryStatus, ContestType, PickEmMode } from '@poolmaster/contract';
-import { withCoverage } from './covered-slots';
+import { buildContest } from './contest-admin-fixtures';
 import type {
-  ContestDto,
+  ContestDetailDto,
   ContestEntryDetailResponse,
   GamePicksResponse,
   PickEmLeaderboardResponse,
@@ -142,24 +142,19 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
 }
 
 /** A two-week NFL pick'em contest, open and not started unless told otherwise. */
-export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
-  return withCoverage({
-    membersPick: true,
-    picksPlayers: false,
+export function pickEmContestFixture(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
+  return buildContest({
     id: 'contest-1',
     leagueId: 'league-1',
-    entriesPerContest: null,
     sport: 'FOOTBALL',
     name: 'Big Dawgs Pick’em',
     status: 'OPEN',
     contestFormat: 'PREDICTION',
     contestType: 'PICK_EM',
     myEntryIds: ['entry-1'],
-    // The API's answer (#2881) for an Open contest still to start: it takes entries.
-    entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN' && !overrides.drawnAt,
     sportEvents: [
-      { sportEventId: 'week-1', name: 'Week 1', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
-      { sportEventId: 'week-2', name: 'Week 2', weekName: null, startDate: WEEK_2_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
+      { tierSetSeasonSlotId: null, sportEventId: 'week-1', name: 'Week 1', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
+      { tierSetSeasonSlotId: null, sportEventId: 'week-2', name: 'Week 2', weekName: null, startDate: WEEK_2_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
     ],
     ...overrides,
   });
@@ -169,7 +164,7 @@ export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): Conte
  * The pick'em contest as its boards read it (18.A0): each week a covered slot named as the board
  * names its weeks (`slot-week-N`), played in the Season slot its games are (`weekSlot(N)`).
  */
-export function pickEmBoardContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
+export function pickEmBoardContestFixture(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
   const contest = pickEmContestFixture(overrides);
   const coveredSlots = contest.coveredSlots.map((slot, index) => ({
     ...slot,
@@ -180,7 +175,7 @@ export function pickEmBoardContestFixture(overrides: Partial<ContestDto> = {}): 
   return { ...contest, coveredSlots, currentSlotId: coveredSlots.find((slot) => slot.sportEventId === eventOfCurrent(contest))?.seasonSlotId ?? null };
 }
 
-function eventOfCurrent(contest: ContestDto): string | null {
+function eventOfCurrent(contest: ContestDetailDto): string | null {
   return contest.coveredSlots.find((slot) => slot.seasonSlotId === contest.currentSlotId)?.sportEventId ?? null;
 }
 
@@ -371,16 +366,17 @@ export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {
 }
 
 /** A survivor contest on one playoff event (#785). */
-export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
+export function playoffSurvivorContestFixture(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
   return pickEmContestFixture({
     contestType: 'SURVIVOR',
     status: 'ACTIVE',
-    sportEvents: [{ sportEventId: 'playoffs', name: 'Playoffs', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
+    sportEvents: [{ tierSetSeasonSlotId: null, sportEventId: 'playoffs', name: 'Playoffs', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     // Each round of the playoff is a covered slot of its own, in play order (#2016).
     coveredSlots: PLAYOFF_ROUND_SLOTS.map((slot, index) => ({
       contestSeasonSlotId: `slot-round-${String(index + 1)}`, seasonSlotId: slot.seasonSlotId, slotDefinitionId: `def-${slot.slotKind}`,
       key: slot.slotKind, name: slot.name, slotKind: slot.slotKind, weekNumber: null, status: index === 0 ? 'COMPLETED' as const : 'SCHEDULED' as const,
       startsAt: null, endsAt: null, sportEventId: 'playoffs', entrySlotId: `slot-round-${String(index + 1)}`, competitionCode: 'POST',
+      closesAt: null, isOpen: index !== 0, isRevealed: index === 0,
     })),
     // Round 1 is played: the API opens the contest's pages on round 2.
     currentSlotId: PLAYOFF_ROUND_SLOTS[1].seasonSlotId,
