@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -34,7 +34,7 @@ import { rulesConfigurationCreate } from './contest-rules-rows';
 import { scoringConfigurationCreate } from './contest-scoring-rows';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT } from './sport-of';
-import { createEntrySlots, SUBMITTED_ENTRY_WHERE } from './contest-entry-slot-status';
+import { createEntrySlots, ENTERED_ENTRY_WHERE } from './contest-entry-slot-status';
 import type { WithoutStatus } from './without-status';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -418,14 +418,14 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(toContestWithDraw);
   }
 
-  async findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]> {
-    // One read: the league's active teams with no submitted entry in the contest, each with at
-    // most one of its unsubmitted entries there, so a draft says "started" without a second read.
+  async findSquadsYetToEnter({ id: contestId, contestType }: Pick<ContestRow, 'id' | 'contestType'>): Promise<ContestSquadYetToEnter[]> {
+    // One read: the league's active teams with no entry that has entered the contest, each with at
+    // most one of its other entries there, so a draft says "started" without a second read.
     const rows = await this.prisma.squad.findMany({
       where: {
         status: SquadStatus.ACTIVE,
         league: { contests: { some: { id: contestId } } },
-        entries: { none: { contestId, ...SUBMITTED_ENTRY_WHERE } },
+        entries: { none: { contestId, ...ENTERED_ENTRY_WHERE[enteredBy(contestType)] } },
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true, entries: { where: { contestId }, select: { id: true }, take: 1 } },

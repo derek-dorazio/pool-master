@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, entrySlotIdsOf, type ContestWithDraw } from '@poolmaster/shared/domain';
 import { asWriteRoute, cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
+import { seedSquaresContest } from '../squares-fixture';
 import { expectDefined } from '../../support/expect-defined';
 
 beforeAll(() => setupIntegrationTests());
@@ -24,9 +25,9 @@ async function squad(leagueId: string, name: string, options: { isActive?: boole
   return id;
 }
 
-async function openContest(leagueId: string): Promise<ContestWithDraw> {
+async function openContest(leagueId: string, contestType: ContestType = ContestType.PICK_EM): Promise<ContestWithDraw> {
   const eventId = await seedEvent();
-  const contestId = await seedContest(leagueId, [eventId], { contestType: ContestType.PICK_EM, status: ContestStatus.OPEN });
+  const contestId = await seedContest(leagueId, [eventId], { contestType, status: ContestStatus.OPEN });
   return expectDefined(await integrationAdapters().contests.findWithDrawById(contestId) ?? undefined);
 }
 
@@ -58,7 +59,7 @@ describe('ContestRepository', () => {
       // An entry submitted in another contest of the league does not enter this one.
       await enter(await openContest(leagueId), untouched, { submitted: true });
 
-      await expect(integrationAdapters().contests.findSquadsYetToEnter(contest.id)).resolves.toEqual([
+      await expect(integrationAdapters().contests.findSquadsYetToEnter(contest)).resolves.toEqual([
         { squadId: untouched, name: 'Absent Ants', hasUnsubmittedEntry: false },
         { squadId: started, name: 'Started Sharks', hasUnsubmittedEntry: true },
       ]);
@@ -69,8 +70,30 @@ describe('ContestRepository', () => {
       const contest = await openContest(leagueId);
       await enter(contest, await squad(leagueId, 'Only Team'), { submitted: true });
 
-      await expect(integrationAdapters().contests.findSquadsYetToEnter(contest.id)).resolves.toEqual([]);
-      await expect(integrationAdapters().contests.findSquadsYetToEnter(randomUUID())).resolves.toEqual([]);
+      await expect(integrationAdapters().contests.findSquadsYetToEnter(contest)).resolves.toEqual([]);
+      await expect(integrationAdapters().contests.findSquadsYetToEnter({ id: randomUUID(), contestType: ContestType.PICK_EM })).resolves.toEqual([]);
+    });
+
+    it('leaves out a squares team holding a box, which submits nothing until the draw, and names one with an entry and no box as started', async () => {
+      const fixture = await seedSquaresContest();
+      const [holding, empty] = await Promise.all(fixture.entryIds.map((id) => getPrisma().contestEntry.findUniqueOrThrow({ where: { id }, select: { squad: true } })));
+      await getPrisma().contestEntrySquare.create({ data: { contestId: fixture.contestId, contestEntryId: fixture.entryIds[0], rowIndex: 4, columnIndex: 4, claimedByUserId: fixture.userId } });
+
+      const waiting = await integrationAdapters().contests.findSquadsYetToEnter({ id: fixture.contestId, contestType: ContestType.SQUARES });
+
+      expect(waiting).toContainEqual({ squadId: empty.squad.id, name: empty.squad.name, hasUnsubmittedEntry: true });
+      expect(waiting.map((team) => team.squadId)).not.toContain(holding.squad.id);
+    });
+
+    it('leaves out a team that joined a random draw, where nobody submits a pick, and names one that has not', async () => {
+      const { leagueId } = await seedLeague('Draw League');
+      const contest = await openContest(leagueId, ContestType.RANDOM_DRAW);
+      await enter(contest, await squad(leagueId, 'Joined Jays'), { submitted: false });
+      const absent = await squad(leagueId, 'Absent Ants');
+
+      await expect(integrationAdapters().contests.findSquadsYetToEnter(contest)).resolves.toEqual([
+        { squadId: absent, name: 'Absent Ants', hasUnsubmittedEntry: false },
+      ]);
     });
   });
 });
