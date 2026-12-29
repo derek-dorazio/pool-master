@@ -87,6 +87,7 @@ import {
   withDrawOf,
   statusSourceOf,
   openWindowOf,
+  listedOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -576,7 +577,7 @@ export class InMemoryContestWorld {
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
-          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst),
+          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst).map(listedOf),
       findRunningShapesByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED

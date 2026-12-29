@@ -48,6 +48,7 @@ import type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
+  ListedContest,
   ContestEntryWindow,
   ContestPickSetup,
   ContestEntry,
@@ -498,7 +499,7 @@ export class ContestService {
    * The league's current contests the viewer can see (#1161). DRAFT contests only for its
    * commissioners (#117). A finished contest is the history module's, a championship year at a time.
    */
-  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<ContestWithSport[]> {
+  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<ListedContest[]> {
     const contests = await this.deps.contests.findCurrentByLeague(leagueId, this.now());
     if (await this.canManageContests(leagueId, viewer)) {
       return contests;
@@ -2496,7 +2497,7 @@ export function leaderboardScoringRefusal(contestId: string, reason: ContestScor
  * across many (a survivor from week 5), and so does a contest with no configuration: several unless
  * one event plays every covered slot, where a slot no event plays yet is not that event's.
  */
-function coversSeveralEvents(contest: Pick<ContestWithSport, 'coveredSlots' | 'coverageMode'>): boolean {
+function coversSeveralEvents(contest: Pick<ListedContest, 'coveredSlots' | 'coverageMode'>): boolean {
   if (contest.coverageMode === TemplateCoverageMode.SEASON) return true;
   if (contest.coverageMode === TemplateCoverageMode.ONE_SLOT || contest.coverageMode === TemplateCoverageMode.ALL_LISTED) return false;
   const first = contest.coveredSlots.at(0)?.sportEventId ?? null;
@@ -2510,7 +2511,7 @@ function coversSeveralEvents(contest: Pick<ContestWithSport, 'coveredSlots' | 'c
  * contest with no event yet, or whose first event was not given.
  */
 function contestEventName(
-  contest: Pick<ContestWithSport, 'sportEventIds' | 'coveredSlots' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>,
+  contest: Pick<ListedContest, 'sportEventIds' | 'coveredSlots' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>,
   eventsById: ReadonlyMap<string, { id: string; name: string | null }>,
 ): EventName | null {
   const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
@@ -2525,7 +2526,7 @@ function contestEventName(
  * contest's cutoff. Both null for a contest with no event, or whose first event was not given.
  */
 function contestTimesOf(
-  contest: Pick<ContestWithCoverage, 'sportEventIds' | 'coveredSlots'>,
+  contest: Pick<ListedContest, 'sportEventIds' | 'coveredSlots'>,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, Pick<EventTiming, 'startDate'> & { id: string }>,
   gameTimes: readonly GameTimes[],
@@ -2743,7 +2744,7 @@ export type MyLeagueEntry = MyContestEntrySummaryDto;
 
 /** A current contest as the league's lists show it (`ContestService.listCurrentContests`): `ContestSummaryDto`'s inputs. */
 export interface CurrentContest extends ContestTimes {
-  contest: ContestWithSport;
+  contest: ListedContest;
   /** What it is played on, as one name (`contestEventName`). */
   eventName: EventName | null;
   /** Whether it takes entries now (`areContestEntriesOpen`). */
