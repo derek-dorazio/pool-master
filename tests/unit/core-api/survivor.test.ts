@@ -59,7 +59,6 @@ import { weekRoundSlot } from '../../support/round-slots';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
-import { flatMyEntries } from '../../support/my-entries';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const HOUR = 60 * 60 * 1000;
@@ -783,16 +782,14 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     expect((await context.standings()).entries.map((entry) => entry.entryName).sort()).toEqual(['Alice', 'Bob', 'Cara', 'Dan']);
   });
 
-  it('tells each viewer in their entries\' places whether their entry is out, as the board has it, so a later week asks only entries still in for picks', async () => {
+  it('asks an entry still in for week 3\'s picks, and names no week for one out in an earlier week or one whose losing game has just ended, before the week settles', async () => {
     const context = setup();
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    const placeOf = async (name: string) => flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).places;
+    const asked = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).map((entry) => entry.openPickSlot !== null);
 
-    expect(await placeOf('Alice')).toEqual([{ entryId: 'entry-alice', position: 1, tied: false, displayPosition: '1', isOut: false }]);
-    expect(await placeOf('Bob')).toEqual([{ entryId: 'entry-bob', position: 2, tied: true, displayPosition: 'T2', isOut: true }]);
-    expect(await placeOf('Cara')).toEqual([{ entryId: 'entry-cara', position: 4, tied: false, displayPosition: '4', isOut: true }]);
+    expect({ alice: await asked('Alice'), bob: await asked('Bob'), cara: await asked('Cara') }).toEqual({ alice: [true], bob: [false], cara: [false] });
   });
 
   it('shows a picked team from its game\'s kickoff and each week\'s outcome, nothing for a week after the entry went out', async () => {

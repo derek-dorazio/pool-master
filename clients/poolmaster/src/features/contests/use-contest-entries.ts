@@ -66,9 +66,8 @@ export type MyContestEntries = {
 };
 
 /**
- * The viewer's team's entries across the league's open and live contests, with each live entry's
- * place and the slot waiting for its picks, in one read however many there are (#1197,
- * #1565, #3317). The server answers for the viewer's own team, never another's: `enabled` only
+ * The viewer's team's entries across the league's open and live contests, each with the slot
+ * waiting for its picks, in one read however many there are (#1197, #3317). The server answers for the viewer's own team, never another's: `enabled` only
  * says whether to read, false for a viewer without a team, who has nothing to read.
  */
 export function useMyContestEntries(leagueId: string, enabled: boolean): MyContestEntries {

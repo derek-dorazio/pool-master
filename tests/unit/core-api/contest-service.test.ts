@@ -83,7 +83,6 @@ import { stubInstance } from '../../support/stub-instance';
 import { EmailService } from '../../../packages/core-api/src/modules/email';
 import { z } from 'zod';
 import { sportEventRowOf } from '../../support/sport-event-reads';
-import { flatMyEntries } from '../../support/my-entries';
 import { scoreOfText } from '../../support/score-text';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
@@ -2897,24 +2896,15 @@ describe('ContestService boards read for emails and my entries', () => {
     await expect(read(buildService(), activeContest({ contestType: ContestType.TIERED }))).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 
-  describe('my entries\' places', () => {
-    const myEntriesService = (deps: Partial<ContestServiceDeps>) => buildService({
-      squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
-      entries: createMockEntryRepo({ findBySquadAndContests: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]) }),
-      ...deps,
-    });
-
+  describe('live places for a cup\'s projection', () => {
     it('gives no place in a live contest whose picks are not revealed yet', async () => {
       const notStarted = { ...STARTED_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
-      const service = myEntriesService({
-        contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
+      const service = buildService({
+        contests: createMockContestRepo({ findRowsByIds: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockResolvedValue([notStarted]) }),
       });
 
-      const { entries, places } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
-
-      expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
-      expect(places).toEqual([]);
+      expect(await service.livePositionsOfMany(['contest-1'])).toEqual(new Map([['contest-1', []]]));
     });
 
     /** A configuration whose scoring scores no participant, so its board is refused (CONTEST_LEADERBOARD_SCORING_MISMATCH). */
@@ -2923,8 +2913,8 @@ describe('ContestService boards read for emails and my entries', () => {
     it('gives no place, and logs a warning naming the contest and its refusal, in a live contest whose revealed board cannot be ranked (#3706)', async () => {
       const logger = fakeLogger();
       const live = activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] });
-      const service = myEntriesService({
-        contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([live]), findWithSportById: jest.fn().mockResolvedValue(live) }),
+      const service = buildService({
+        contests: createMockContestRepo({ findRowsByIds: jest.fn().mockResolvedValue([live]), findWithSportById: jest.fn().mockResolvedValue(live) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
         configurations: createMockContestConfigurationRepo({
           findForEditByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
@@ -2932,20 +2922,17 @@ describe('ContestService boards read for emails and my entries', () => {
         logger,
       });
 
-      const { entries, places } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
-
-      expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
-      expect(places).toEqual([]);
+      expect(await service.livePositionsOfMany(['contest-1'])).toEqual(new Map([['contest-1', []]]));
       expect(logger.warn).toHaveBeenCalledWith({ contestId: 'contest-1', code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' }, expect.any(String));
     });
 
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
-      const service = myEntriesService({
-        contests: createMockContestRepo({ findCurrentEnteredBySquad: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
+      const service = buildService({
+        contests: createMockContestRepo({ findRowsByIds: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockRejectedValue(new Error('connection reset')) }),
       });
 
-      await expect(service.listMyLeagueEntries('league-1', 'user-1')).rejects.toThrow('connection reset');
+      await expect(service.livePositionsOfMany(['contest-1'])).rejects.toThrow('connection reset');
     });
   });
 
@@ -3034,7 +3021,7 @@ describe('ContestService list reads', () => {
       }),
     });
 
-    const { entries } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
+    const entries = await service.listMyLeagueEntries('league-1', 'user-1');
 
     expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
   });
