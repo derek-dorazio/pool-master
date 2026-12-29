@@ -122,7 +122,7 @@ describe('SeasonSlotSeatsReader', () => {
 
     expect(scopedTo).toEqual(['event-1']);
     expect(found).toMatchObject({
-      seasonSlotId: 'slot-1', event: { id: 'event-1', sportLeagueSeasonId: 'season', isDraft: true }, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', provider,
+      seasonSlotId: 'slot-1', event: { id: 'event-1', isDraft: true }, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', provider,
       teams: [{ participantId: 'team-a', name: 'TEAM-A', conferenceId: null, feedId: 'feed-team-a' }, { participantId: 'team-b', name: 'TEAM-B', conferenceId: 'east', feedId: 'feed-team-b' }],
     });
     expect(found?.providerGroupValues).toEqual(new Map([['A', 'group-1']]));
