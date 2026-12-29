@@ -348,7 +348,7 @@ describe('My team › Your entries', () => {
     primeTeam();
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] })], [{ entryId: 'entry-live', position: 3, displayPosition: '3' }])));
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', canEdit: false }] })], [{ entryId: 'entry-live', position: 3, displayPosition: '3' }])));
 
     renderTeamRoutes();
 
@@ -361,7 +361,7 @@ describe('My team › Your entries', () => {
     primeTeam();
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
-    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const }];
+    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, canEdit: false }];
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
         buildContestEntry({ id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', slots: draft }),
         buildContestEntry({ id: 'entry-out', contestId: 'contest-live', name: 'Sharks 2', slots: draft }),
@@ -382,7 +382,7 @@ describe('My team › Your entries', () => {
     // In the API's order: Open, then Live.
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
-        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] }),
+        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', canEdit: false }] }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 2' }),
       ])));
 

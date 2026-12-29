@@ -8,9 +8,12 @@
  *
  * #3990 — a submit's statements stay the same however many entries the contest holds, which its
  * route's query ceiling rests on.
+ *
+ * #4119 — a submit whose caller's membership has left its cache stays within that ceiling.
  */
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { SelectionStateResponseSchema } from '@poolmaster/shared/dto';
+import { RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { expectDefined } from '../../support/expect-defined';
 import {
   authHeaders,
@@ -18,6 +21,7 @@ import {
   deliverQueuedEmailAlone,
   getApp,
   getPrisma,
+  leagueMembershipCache,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
@@ -86,7 +90,7 @@ async function seedFullEntry(status: ContestEntryStatus, entries = 1) {
   }
   // The roster entry's one row sits on the contest's entry slot (#2016).
   const [entrySlotId] = await entrySlotIdsOfRow(prisma, contest.id);
-  return { contest, entry, event, entrySlotId, field, headers: authHeaders(owner.id, owner.email) };
+  return { contest, entry, event, entrySlotId, field, owner, headers: authHeaders(owner.id, owner.email) };
 }
 
 /** The roster entry's status: its one slot row's (#2016). */
@@ -170,5 +174,29 @@ describe('a submit costs the same however many entries the contest holds (#3990)
         return room.entries.length;
       },
     });
+  });
+});
+
+describe('a submit whose caller\'s membership is not cached (#4119)', () => {
+  it('reads the membership too and stays within the query ceiling its route declares', async () => {
+    const { contest, entry, entrySlotId, owner, headers } = await seedFullEntry(ContestEntryStatus.DRAFT);
+    leagueMembershipCache.forget(contest.leagueId, owner.id);
+    // The budget check asks each finished request's usage whether it went over: the asked one is the submit's.
+    const asked = jest.spyOn(RequestQueryUsage.prototype, 'overBudget', 'get');
+    try {
+      const response = await getApp().inject({
+        method: 'POST',
+        url: `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${entrySlotId}/submit`,
+        headers: withoutJsonBodyHeaders(headers),
+      });
+
+      expect(response.statusCode).toBe(200);
+      const usage = asked.mock.contexts.find((each) => each instanceof RequestQueryUsage);
+      expect(usage?.limit).toBe(28);
+      expect(usage?.queryCount).toBe(28);
+      expect(asked).toHaveLastReturnedWith(false);
+    } finally {
+      asked.mockRestore();
+    }
   });
 });

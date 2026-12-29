@@ -136,7 +136,8 @@ export interface ContestConfigurationRepository {
   findScoringDefinitionByContest(contestId: string): Promise<ScoringDefinition | null>;
   /**
    * The tiebreaker the contest's entries guess, with its lowest and highest guess: for checking one
-   * entry's guess. Null when the contest has none.
+   * entry's guess, and for whether a ranked pick'em's week still takes one once its slate has
+   * locked (`slotsTakingPicks`). Null when the contest has none.
    * Don't use for: ranking by the guesses (a board's scoring read), or a room that shows the
    * tiebreaker beside the picks (`findPickSetupByContest`).
    */
