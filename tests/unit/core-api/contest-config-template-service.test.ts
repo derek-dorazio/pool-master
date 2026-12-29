@@ -107,9 +107,10 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
       store.set(id, updated);
       return updated;
     },
-    findSlotDefinitions: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   };
   return { store, templatesWithContests, service: new ContestConfigTemplateService(repository, {
+    findOfSportLeague: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
+  }, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
   }, leaguePollSizesOf(pollRankCounts)) };
 }

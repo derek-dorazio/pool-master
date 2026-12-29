@@ -315,6 +315,7 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findNames: jest.fn().mockResolvedValue(new Map()),
     findAllOfLeague: many(),
     findNameWithOwners: one(),
+    findActiveNames: many(),
     findWithSeatsById: one(),
     findAllWithSeatsOfLeague: many(),
     countCreatedBy: jest.fn().mockResolvedValue(0),
@@ -653,7 +654,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findWithSportById: one(),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
     hasAnyInLeague: jest.fn().mockResolvedValue(false),
-    findSquadsYetToEnter: many(),
+    findSquadsHoldingEntries: jest.fn().mockResolvedValue(new Map()),
     // Each contest asked about, with results newer on every read: a fake service computes every
     // board it reads, as the in-memory world's does (#3114).
     findLeaderboardInputVersions: jest.fn(async (contestIds: readonly string[]) => contestIds.map((contestId) => ({
@@ -973,7 +974,6 @@ export function fakeContestConfigTemplateRepo(
     findActiveCoveringSlotDefinitions: many(),
     edit: echoUpdate(),
     hasContests: async () => false,
-    findSlotDefinitions: many(),
     ...overrides,
   };
 }

@@ -1,3 +1,4 @@
+import type { SquadsYetToEnterReader } from '../../../packages/core-api/src/modules/contest-management/squads-yet-to-enter';
 import type { ClutchCardOfferingReader } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { countWeekGames, gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
@@ -154,6 +155,10 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}): LeaguePo
   return leaguePollSizesOf(counts);
 }
 
+/** No team yet to enter a contest. */
+function noneYetToEnter(): { ofContest: jest.MockedFunction<SquadsYetToEnterReader['ofContest']> } {
+  return { ofContest: jest.fn<ReturnType<SquadsYetToEnterReader['ofContest']>, Parameters<SquadsYetToEnterReader['ofContest']>>().mockResolvedValue([]) };
+}
 
 /** No championship year of the league is closed (#2021). */
 const noClosedYears = { findYearNumbers: jest.fn().mockResolvedValue([]) };
@@ -378,7 +383,6 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
       ...updates,
       updatedAt: new Date('2026-04-07T12:00:01.000Z'),
     })),
-    findSlotDefinitions: jest.fn().mockResolvedValue([]),
     hasContests: jest.fn().mockResolvedValue(false),
   };
 }
@@ -529,6 +533,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
@@ -592,6 +597,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -637,6 +643,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -684,6 +691,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -721,6 +729,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -780,6 +789,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -813,6 +823,7 @@ describe('ContestManagementService', () => {
         now: () => new Date(),
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
         contests: contestCoreRepo,
         configTemplates: templateRepo,
@@ -893,9 +904,11 @@ describe('ContestManagementService', () => {
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
       const configurations = options?.configuration === undefined ? createContestConfigurationRepo() : createContestConfigurationRepo(options.configuration.scoring, options.configuration.rules);
       const polls = seasonPollSizeOf(options?.seasonPollRankCount ?? null);
+      const squadsYetToEnter = noneYetToEnter();
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter,
       pollSizes: polls.pollSizes,
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
@@ -911,7 +924,7 @@ describe('ContestManagementService', () => {
         leagues: leaguesOf(),
         eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
-      return { service, contestCoreRepo, configurations, tiers, polls };
+      return { squadsYetToEnter, service, contestCoreRepo, configurations, tiers, polls };
     }
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
@@ -1110,23 +1123,23 @@ describe('ContestManagementService', () => {
       expect(tiered.polls.seasonRead).not.toHaveBeenCalled();
     });
 
-    it('names the teams an Open contest is still waiting on, as its repository reads them, so the manage page shows who is yet to enter (#3437)', async () => {
+    it('names the teams an Open contest is still waiting on, as its reader answers them, so the manage page shows who is yet to enter (#3437)', async () => {
       const waiting = [
         { squadId: 'squad-a', name: 'Absent Ants', hasUnsubmittedEntry: false },
         { squadId: 'squad-s', name: 'Started Sharks', hasUnsubmittedEntry: true },
       ];
-      const { service, contestCoreRepo } = buildService({ status: ContestStatus.OPEN });
-      jest.mocked(contestCoreRepo.findSquadsYetToEnter).mockResolvedValue(waiting);
+      const { service, squadsYetToEnter } = buildService({ status: ContestStatus.OPEN });
+      squadsYetToEnter.ofContest.mockResolvedValue(waiting);
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting });
-      expect(contestCoreRepo.findSquadsYetToEnter).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }));
+      expect(squadsYetToEnter.ofContest).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1', leagueId: 'league-1' }));
     });
 
     it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest, where nobody can enter, and reads none', async (status) => {
-      const { service, contestCoreRepo } = buildService({ status });
+      const { service, squadsYetToEnter } = buildService({ status });
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: [] });
-      expect(contestCoreRepo.findSquadsYetToEnter).not.toHaveBeenCalled();
+      expect(squadsYetToEnter.ofContest).not.toHaveBeenCalled();
     });
 
     it('tells the manage page its rules can be edited only in Set up, by the rule updateContestConfiguration applies (#2873)', async () => {
@@ -1271,6 +1284,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1317,6 +1331,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1354,6 +1369,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1390,6 +1406,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1425,6 +1442,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1458,6 +1476,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1521,6 +1540,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
       configTemplates: createContestConfigTemplateRepo(),
@@ -1556,6 +1576,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
@@ -1607,6 +1628,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 }),
@@ -1640,6 +1662,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: contestConfigTemplateRepo,
@@ -1685,6 +1708,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -1727,6 +1751,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
@@ -1766,6 +1791,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: contestConfigTemplateRepo,
@@ -1807,6 +1833,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -1839,6 +1866,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -1895,6 +1923,7 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -1932,6 +1961,7 @@ describe('ContestManagementService', () => {
     const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -1996,6 +2026,7 @@ describe('ContestManagementService', () => {
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
@@ -2041,6 +2072,7 @@ describe('ContestManagementService', () => {
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
         clutchCardOffering: offeringLeagues(),
+        squadsYetToEnter: noneYetToEnter(),
         pollSizes: pollRankCounts(),
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
@@ -2090,6 +2122,7 @@ describe('ContestManagementService', () => {
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
         contests: contestRepo,
         configTemplates: options.templateRepo ?? createContestConfigTemplateRepo(),
@@ -2246,6 +2279,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
       configTemplates: templates,
@@ -2326,6 +2360,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -2506,6 +2541,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -2596,6 +2632,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: templateRepo,
@@ -2664,6 +2701,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 })),
@@ -2896,6 +2934,7 @@ describe('ContestManagementService — a contest of several events', () => {
     const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: options.clutchCardOffering ?? offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestRepo,
       configTemplates: options.configTemplates ?? allListedTemplates(),
@@ -3236,6 +3275,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(options.pollRankCount === undefined ? {} : { [PGA_TOUR_LEAGUE_ID]: options.pollRankCount }),
       contests: contestCoreRepo,
       configTemplates: templateRepo,
@@ -3541,6 +3581,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
@@ -3630,6 +3671,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: world.contestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
@@ -3732,6 +3774,7 @@ describe('ContestManagementService squares rules (#711)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates,
@@ -3952,6 +3995,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
       configTemplates: createContestConfigTemplateRepo(),
@@ -4045,6 +4089,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
       configTemplates: createContestConfigTemplateRepo(),

@@ -1,3 +1,4 @@
+import { asOwnerTransaction } from './prisma-double';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ContestType, PickEmMode, storedContestRules, type ContestRules } from '@poolmaster/shared/domain';
 import {
@@ -45,7 +46,7 @@ export async function storedRulesOf(prisma: RulesConfigurationDb, rulesConfigura
 /** Replaces a contest's stored rules in place (#2120), as a Set up rules change does. */
 export async function replaceContestRules(prisma: Prisma.TransactionClient, contestId: string, rules: ContestRules): Promise<void> {
   const { rulesConfigurationId } = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId }, select: { rulesConfigurationId: true } });
-  await replaceRules(prisma, rulesConfigurationId, storedContestRules(rules));
+  await replaceRules(asOwnerTransaction<'contests'>(prisma), rulesConfigurationId, storedContestRules(rules));
 }
 
 /**
@@ -54,7 +55,7 @@ export async function replaceContestRules(prisma: Prisma.TransactionClient, cont
  */
 export async function restoreTemplateRules(prisma: Prisma.TransactionClient, templateId: string, { maxEntriesPerSquad, ...rules }: TemplateRules): Promise<void> {
   const { rulesConfigurationId } = await prisma.contestConfigTemplate.update({ where: { id: templateId }, data: { maxEntriesPerSquad: maxEntriesPerSquad ?? null }, select: { rulesConfigurationId: true } });
-  await replaceRules(prisma, rulesConfigurationId, storedContestRules(rules));
+  await replaceRules(asOwnerTransaction<'contests'>(prisma), rulesConfigurationId, storedContestRules(rules));
 }
 
 /** The smallest valid rules of each contest type, for a template or configuration whose rules a test does not read. */

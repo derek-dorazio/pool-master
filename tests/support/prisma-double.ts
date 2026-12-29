@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { Owner } from '@poolmaster/shared/db';
-import type { ClientFor } from '../../packages/core-api/src/composition/model-owners';
+import type { ClientFor, TransactionClientFor } from '../../packages/core-api/src/composition/model-owners';
+import type { RepositoryTransactionClient } from '../../packages/core-api/src/core/repository-client';
 import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 
 /**
@@ -50,4 +51,12 @@ export function asAppClient(double: { [K in keyof PrismaClient]?: unknown }): Ap
  */
 export function asOwnerClient<O extends Owner>(double: { [K in keyof ClientFor<O>]?: unknown }): ClientFor<O> {
   return double as ClientFor<O>;
+}
+
+/**
+ * A test's own transaction as one owner's adapter code takes it: the narrowing `clientFor` makes in
+ * the composition root, for a test that calls a helper of an adapter on rows it set up itself.
+ */
+export function asOwnerTransaction<O extends Owner>(tx: RepositoryTransactionClient): TransactionClientFor<O> {
+  return tx as TransactionClientFor<O>;
 }
