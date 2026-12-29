@@ -29,8 +29,8 @@ import type {
   LeagueRepository,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
-  SquadDetails,
   SquadRepository,
+  SquadWithSeats,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
@@ -230,14 +230,17 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     lockForSessionChange: unexercised('UserRepository.lockForSessionChange'),
     lockActiveRootAdmins: unexercised('UserRepository.lockActiveRootAdmins'),
     holdForDelete: unexercised('UserRepository.holdForDelete'),
-    deleteUserCascade: unexercised('UserRepository.deleteUserCascade'),
+    deleteHeld: unexercised('UserRepository.deleteHeld'),
+    findAllForCustomers: unexercised('UserRepository.findAllForCustomers'),
   };
 
   const leagueRepo: LeagueRepository = {
     findById: async (id) => leagues.get(id),
     lockForYearClose: async (id) => leagues.get(id) !== null,
     findByIds: unexercised('LeagueRepository.findByIds'),
-    deleteLeagueCascade: unexercised('LeagueRepository.deleteLeagueCascade'),
+    holdForDelete: unexercised('LeagueRepository.holdForDelete'),
+    deleteHeld: unexercised('LeagueRepository.deleteHeld'),
+    findAllForCustomers: unexercised('LeagueRepository.findAllForCustomers'),
     findByCode: async (code) => one(leagues.where((row) => row.leagueCode === code)),
     findPage: unexercised('LeagueRepository.findPage'),
     findByUser: async (userId) => {
@@ -324,6 +327,10 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByLeague: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
+    findByLeagueAndUsers: async (leagueId, userIds) => memberships.where((row) => row.leagueId === leagueId && userIds.includes(row.userId)),
+    findCommissionersOfLeagues: unexercised('LeagueMembershipRepository.findCommissionersOfLeagues'),
+    findLeaguesOfActiveMembers: unexercised('LeagueMembershipRepository.findLeaguesOfActiveMembers'),
+    countOfUser: unexercised('LeagueMembershipRepository.countOfUser'),
     findCommissioners: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && row.role === LeagueRole.COMMISSIONER && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
@@ -363,16 +370,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       : null,
   };
 
-  const squadDetails = (squad: Squad): SquadDetails => ({
+  const withSeats = (squad: Squad): SquadWithSeats => ({
     ...squad,
-    members: squadMemberships.where((row) => row.squadId === squad.id)
-      .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime())
-      .flatMap((membership) => {
-        const user = users.get(membership.userId);
-        const seat = memberships
-          .where((row) => row.leagueId === squad.leagueId && row.userId === membership.userId).at(0);
-        return user ? [{ membership, user, leagueRole: seat?.role ?? null, leagueMembershipStatus: seat?.status ?? null }] : [];
-      }),
+    seats: squadMemberships.where((row) => row.squadId === squad.id).sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime()),
   });
 
   // The adapter's citext name column: a name in another case is the same name (#3183).
@@ -382,11 +382,12 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findById: async (id) => squads.get(id),
     findByIds: async (ids) => squads.where((row) => ids.includes(row.id)),
     findAllOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId),
-    findDetailsById: async (id) => {
+    findWithSeatsById: async (id) => {
       const squad = squads.get(id);
-      return squad ? squadDetails(squad) : null;
+      return squad ? withSeats(squad) : null;
     },
-    findDetailsByLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId).map(squadDetails),
+    findAllWithSeatsOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId).map(withSeats),
+    countCreatedBy: unexercised('SquadRepository.countCreatedBy'),
     countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
     // The adapter's @@unique([leagueId, name]), inactive teams included: a taken name is a taken key.
     create: async (row) => {
@@ -410,9 +411,10 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       squads.patch(id, { status: SquadStatus.INACTIVE });
       return true;
     },
-    // The world holds no contests, so there is no contest row to lock.
-    lockEnteredContests: async () => undefined,
-    deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
+    holdForDelete: unexercised('SquadRepository.holdForDelete'),
+    deleteHeld: unexercised('SquadRepository.deleteHeld'),
+    lockAllOfLeagueForDelete: unexercised('SquadRepository.lockAllOfLeagueForDelete'),
+    deleteAllOfLeague: unexercised('SquadRepository.deleteAllOfLeague'),
   };
 
   const squadMembershipRepo: SquadMembershipRepository = {
@@ -420,6 +422,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       squadMemberships.where((row) => row.squadId === squadId && isActiveSquadMembership(row))
         .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime()),
     findBySquads: unexercised('SquadMembershipRepository.findBySquads'),
+    countOfUser: unexercised('SquadMembershipRepository.countOfUser'),
     findBySquadAndUser: async (squadId, userId) =>
       one(squadMemberships.where((row) => row.squadId === squadId && row.userId === userId)),
     findByLeagueAndUser: async (leagueId, userId) =>

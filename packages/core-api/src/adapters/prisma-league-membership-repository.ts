@@ -3,14 +3,13 @@
  */
 
 import type { LeagueMembership as PrismaLeagueMembership, Prisma } from '@prisma/client';
-import type { LeagueMembershipRepository, MembershipInLeague, MembershipReadOptions } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, LeagueMembershipRepository, LeagueUser, MemberLeague, MembershipInLeague, MembershipReadOptions } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, LeagueMembership, LeagueMembershipStatusMove } from '@poolmaster/shared/domain';
 import { LEAGUE_MEMBERSHIP_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgetReads, forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /** A join that lost to the same person's join sent at the same moment names the membership (#2869). */
@@ -21,9 +20,10 @@ const ACTIVE_MEMBER = { role: LeagueRole.MEMBER, status: MembershipStatus.ACTIVE
 
 export class PrismaLeagueMembershipRepository implements LeagueMembershipRepository {
   constructor(
-    private readonly prisma: RepositoryClient | RepositoryTransactionClient,
+    private readonly prisma: ClientFor<'leagues'>,
     private readonly cache: LeagueMembershipCache,
-    private readonly locks: RowLocks,
+    private readonly locks: Pick<RowLocks, 'leagueForMembership'>,
+    private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
   ) {}
 
   async findByLeague(leagueId: string): Promise<LeagueMembership[]> {
@@ -89,6 +89,36 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       this.cache.read(leagueId, userId, load));
   }
 
+  async findByLeagueAndUsers(leagueId: string, userIds: readonly string[]): Promise<LeagueMembership[]> {
+    if (userIds.length === 0) return [];
+    const rows = await this.prisma.leagueMembership.findMany({ where: { leagueId, userId: { in: [...new Set(userIds)] } } });
+    return rows.map(mapToMembership);
+  }
+
+  async countOfUser(userId: string): Promise<number> {
+    return this.prisma.leagueMembership.count({ where: { userId } });
+  }
+
+  async findCommissionersOfLeagues(leagueIds: readonly string[]): Promise<LeagueUser[]> {
+    if (leagueIds.length === 0) return [];
+    // Names are never null, so an account with no name (shown by its username or email) has empty
+    // names and sorts first.
+    return this.prisma.leagueMembership.findMany({
+      where: { leagueId: { in: [...leagueIds] }, role: LeagueRole.COMMISSIONER, status: MembershipStatus.ACTIVE },
+      select: { leagueId: true, userId: true },
+      orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }, { userId: 'asc' }],
+    });
+  }
+
+  async findLeaguesOfActiveMembers(userIds: readonly string[]): Promise<MemberLeague[]> {
+    if (userIds.length === 0) return [];
+    return this.prisma.leagueMembership.findMany({
+      where: { userId: { in: [...userIds] }, status: MembershipStatus.ACTIVE },
+      select: { userId: true, league: { select: { id: true, leagueCode: true, name: true } } },
+      orderBy: { league: { name: 'asc' } },
+    });
+  }
+
   async findMembersJoinedBetween({ from, to }: { from: Date; to: Date }): Promise<LeagueMembership[]> {
     const rows = await this.prisma.leagueMembership.findMany({
       where: { ...ACTIVE_MEMBER, joinedAt: { gte: from, lt: to } },
@@ -126,7 +156,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       },
     }))));
     this.cache.forget(row.leagueId, row.userId);
-    await insertBackgroundJobs(this.prisma, jobs);
+    await this.jobQueue.enqueueAll(jobs);
     return mapToMembership(row);
   }
 
@@ -139,7 +169,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
 
   async rejoinAsMember(membership: MembershipInLeague, joinedAt: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<LeagueMembership | null> {
     const rejoined = await this.moveStatus(membership, { from: [MembershipStatus.INACTIVE], to: MembershipStatus.ACTIVE }, { role: LeagueRole.MEMBER, joinedAt });
-    if (rejoined) await insertBackgroundJobs(this.prisma, jobs);
+    if (rejoined) await this.jobQueue.enqueueAll(jobs);
     return rejoined;
   }
 

@@ -122,8 +122,8 @@ export interface SelectionServiceDeps {
   configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
   entries: ContestEntryRepository;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
-  memberships: LeagueMembershipRepository;
-  squadMemberships: SquadMembershipRepository;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   /** Read for the one team a submit's receipt names, once the entry has been submitted (#3990). */
   squads: Pick<SquadRepository, 'findById'>;
   field: SportEventParticipantRepository;

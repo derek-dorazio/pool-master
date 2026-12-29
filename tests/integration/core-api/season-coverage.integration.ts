@@ -4,11 +4,12 @@
  * take them, the reads the draw and the template rule make, and the template refusals at the API;
  * and a survivor or pick'em's weeks and board key as a later event appears (slice E).
  */
+import { buildLeagueDelete } from '../../../packages/core-api/src/composition/services';
 import { randomUUID } from 'node:crypto';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestType, ParticipantType, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { PrismaContestEntryRepository, PrismaContestRepository, PrismaLeagueRepository, PrismaSquadRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, withFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -324,25 +325,22 @@ describe('removals take an entry\'s Season-team picks (#2971)', () => {
     expect((await seasonPicksOf(fixture.contestId)).map((pick) => pick.entryId)).toEqual([second]);
   });
 
-  it('[leaves-others] PrismaSquadRepository.deleteSquadCascade deletes a team with its entries\' Season-team picks, leaving another team\'s entry and pick in the same contest', async () => {
+  it('[leaves-others] ContestDeletes.deleteEntriesOfSquad deletes a team\'s entries with their Season-team picks, leaving another team\'s entry and pick in the same contest', async () => {
     const fixture = await seedSeasonContest();
     await drawSeasonTeams(fixture);
     const [gone, kept] = fixture.squadIds;
-    // Only an inactive team is deleted.
-    await getPrisma().squad.update({ where: { id: gone }, data: { status: 'INACTIVE' } });
 
-    const deleted = await asWriteRoute(() => new PrismaSquadRepository(getAppPrisma(), locks()).deleteSquadCascade(gone));
+    await asWriteRoute(() => integrationAdapters().contestDeletes.deleteEntriesOfSquad(gone));
 
-    expect(deleted).toBe(true);
     expect((await seasonPicksOf(fixture.contestId)).map((pick) => pick.entryId)).toEqual([fixture.entryIds[1]]);
     await expect(getPrisma().squad.findUnique({ where: { id: kept }, select: { id: true } })).resolves.toEqual({ id: kept });
   });
 
-  it('[leaves-others] PrismaLeagueRepository.deleteLeagueCascade deletes an inactive league with its contests\' Season-team picks, leaving another league\'s', async () => {
+  it('[leaves-others] LeagueDelete.deleteInactive deletes an inactive league with its contests\' Season-team picks, leaving another league\'s', async () => {
     const { target, other } = await drawnPair();
     await getPrisma().league.update({ where: { id: target.leagueId }, data: { status: 'INACTIVE' } });
 
-    const deleted = await asWriteRoute(() => new PrismaLeagueRepository(getAppPrisma(), locks()).deleteLeagueCascade(target.leagueId));
+    const deleted = await asWriteRoute(() => buildLeagueDelete(integrationAdapters()).deleteInactive(target.leagueId));
 
     expect(deleted).toBe(true);
     await expect(getPrisma().contestEntrySeasonTeamPick.count({ where: { entryId: { in: target.entryIds } } })).resolves.toBe(0);

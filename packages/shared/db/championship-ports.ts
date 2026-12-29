@@ -93,6 +93,12 @@ export interface LeagueChampionshipYearRepository {
    * (`ContestEntryStandingRepository.countFinishedPlacesOfSquad`), or a squad's history page.
    */
   countSavedHistoryOfSquad(squadId: string): Promise<number>;
+  /**
+   * Deletes every closed year of a league under delete, with everything its close saved, before the
+   * league's squads: a saved standing or finish keeps its squad (#4017). The caller holds the league
+   * (`LeagueRepository.holdForDelete`).
+   */
+  deleteAllOfLeague(leagueId: string): Promise<void>;
 }
 
 /** One squad's final place in a closed year with its tallies, as the close writes it (#2666, #3971). */

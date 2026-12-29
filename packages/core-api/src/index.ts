@@ -64,9 +64,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once and handed out as its port (#3004).
-  const adapters = buildAdapters(prisma, { leagueMembershipCache });
+  const adapters = buildAdapters(prisma);
   // Each kind of data that has its one owner (#3975): the owner's named readers and writers, and nothing of its adapters.
-  const owners = buildOwners(prisma);
+  const owners = buildOwners(prisma, { leagueMembershipCache });
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));

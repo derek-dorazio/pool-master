@@ -71,11 +71,11 @@ interface ReplaceOwnerInput extends InviteOwnerInput {
 
 export interface SquadOwnerInvitationServiceDeps {
   now: Clock;
-  leagueMemberships: LeagueMembershipRepository;
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  squadOwnerInvitations: SquadOwnerInvitationRepository;
-  users: UserRepository;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'findCommissioners' | 'lockLeague' | 'findByLeagueAndUser' | 'create' | 'rejoinAsMember' | 'inactivate'>;
+  squads: Pick<SquadRepository, 'findById' | 'findByIds' | 'activate' | 'inactivateIfOwnerless'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser' | 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat' | 'inactivate'>;
+  squadOwnerInvitations: Pick<SquadOwnerInvitationRepository, 'findById' | 'findByLeague' | 'findBySquad' | 'findByCode' | 'findPendingByLeagueAndEmail' | 'create' | 'revokePending' | 'acceptPending'>;
+  users: Pick<UserRepository, 'findById' | 'findByEmail'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Sends the co-owner invitation (#845 B4) and "you were added as a co-owner" (B5). */
   email: Pick<EmailService, 'send'>;
@@ -89,11 +89,11 @@ export interface SquadOwnerInvitationServiceDeps {
  * accepting.
  */
 export class SquadOwnerInvitationService {
-  private readonly invitationRepo: SquadOwnerInvitationRepository;
-  private readonly membershipRepo: LeagueMembershipRepository;
-  private readonly squadRepo: SquadRepository;
-  private readonly squadMembershipRepo: SquadMembershipRepository;
-  private readonly users: UserRepository;
+  private readonly invitationRepo: Pick<SquadOwnerInvitationRepository, 'findById' | 'findByLeague' | 'findBySquad' | 'findByCode' | 'findPendingByLeagueAndEmail' | 'create' | 'revokePending' | 'acceptPending'>;
+  private readonly membershipRepo: Pick<LeagueMembershipRepository, 'findCommissioners' | 'lockLeague' | 'findByLeagueAndUser' | 'create' | 'rejoinAsMember' | 'inactivate'>;
+  private readonly squadRepo: Pick<SquadRepository, 'findById' | 'findByIds' | 'activate' | 'inactivateIfOwnerless'>;
+  private readonly squadMembershipRepo: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser' | 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat' | 'inactivate'>;
+  private readonly users: Pick<UserRepository, 'findById' | 'findByEmail'>;
   private readonly leagues: Pick<LeagueRepository, 'findById'>;
   private readonly email: Pick<EmailService, 'send'>;
   private readonly domainEvents: Pick<DomainEvents, 'collectEach'>;
@@ -685,7 +685,7 @@ function alreadyMember(): never {
 
 /** Accepts the invitation this unit of work just wrote PENDING, which nothing else can have moved yet. */
 async function acceptJustCreated(
-  invitations: SquadOwnerInvitationRepository,
+  invitations: Pick<SquadOwnerInvitationRepository, 'acceptPending'>,
   invitationId: string,
   acceptedBy: string,
   acceptedAt: Date,

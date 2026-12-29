@@ -1,3 +1,4 @@
+import { seedContest as seedContestRow, seedEvent as seedEventRow, seedLeague as seedLeagueRow } from '../contracts/postgres-rows';
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
@@ -1026,6 +1027,16 @@ describe('ContestRepository.findSportLeagueIdsByYear (#947)', () => {
     } finally {
       await second.remove();
     }
+  });
+});
+
+describe('ContestRepository.hasAnyInLeague (#3997)', () => {
+  it('answers true once the league has a contest, a Set up draft included, and false for a league with none, whatever another league holds', async () => {
+    const [{ leagueId: drafting }, { leagueId: empty }] = [await seedLeagueRow(), await seedLeagueRow()];
+    await seedContestRow(drafting, [await seedEventRow()], { status: ContestStatus.DRAFT });
+    const { contests } = repos();
+
+    expect(await Promise.all([contests.hasAnyInLeague(drafting), contests.hasAnyInLeague(empty)])).toEqual([true, false]);
   });
 });
 

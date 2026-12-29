@@ -1,44 +1,25 @@
 import type { Prisma, Squad as PrismaSquad } from '@prisma/client';
-import type { SquadDetails, SquadDetailsEdit, SquadRepository } from '@poolmaster/shared/db';
+import type { SquadDetailsEdit, SquadRepository, SquadWithSeats } from '@poolmaster/shared/db';
 import { SQUAD_INITIAL_STATUS, SquadMembershipStatus, SquadStatus, type Squad, type SquadStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
-import { mapToUser } from './prisma-user-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /** A team created or renamed at the same moment as another of its name names the name it lost (#2869, #3131). */
 const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
 
 /**
- * A squad's owners, in join order, each with their user and their role in the squad's league
- * (#1165, #1202). Prisma reads the relation in one statement per level for however many squads
- * match, so a league's whole team list is four statements rather than four per team.
- * `passwordHash` is never read for an embedded user.
- *
- * `leagueMembership` picks the owner's one membership in the squad's league
- * (`@@unique([leagueId, userId])`); a team page names a commissioner owner from it rather than
- * reading the league's whole roster.
+ * A squad's seats, any status, in join order (#1165). Prisma reads the relation in one statement
+ * for however many squads match, so a league's whole team list is two statements here.
  */
-function squadDetailsInclude(leagueMembership: Prisma.LeagueMembershipWhereInput) {
-  return {
-    memberships: {
-      orderBy: { joinedAt: 'asc' },
-      include: {
-        user: {
-          omit: { passwordHash: true },
-          include: { memberships: { where: leagueMembership, select: { role: true, status: true } } },
-        },
-      },
-    },
-  } satisfies Prisma.SquadInclude;
-}
+const WITH_SEATS = { memberships: { orderBy: { joinedAt: 'asc' } } } as const satisfies Prisma.SquadInclude;
 
-type SquadDetailsRow = Prisma.SquadGetPayload<{ include: ReturnType<typeof squadDetailsInclude> }>;
+type SquadWithSeatsRow = Prisma.SquadGetPayload<{ include: typeof WITH_SEATS }>;
 
 export class PrismaSquadRepository implements SquadRepository {
-  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'squads'>, private readonly locks: RowLocks) {}
 
   /** Remembered for the request (#1355): the gate, the service and the reply each ask for the team. */
   async findById(id: string): Promise<Squad | null> {
@@ -59,21 +40,14 @@ export class PrismaSquadRepository implements SquadRepository {
     return rows.map(mapToSquad);
   }
 
-  async findDetailsById(id: string): Promise<SquadDetails | null> {
-    const row = await this.prisma.squad.findUnique({
-      where: { id },
-      include: squadDetailsInclude({ league: { squads: { some: { id } } } }),
-    });
-    return row ? mapToSquadDetails(row) : null;
+  async findWithSeatsById(id: string): Promise<SquadWithSeats | null> {
+    const row = await this.prisma.squad.findUnique({ where: { id }, include: WITH_SEATS });
+    return row ? mapToSquadWithSeats(row) : null;
   }
 
-  async findDetailsByLeague(leagueId: string): Promise<SquadDetails[]> {
-    const rows = await this.prisma.squad.findMany({
-      where: { leagueId },
-      orderBy: { createdAt: 'asc' },
-      include: squadDetailsInclude({ leagueId }),
-    });
-    return rows.map(mapToSquadDetails);
+  async findAllWithSeatsOfLeague(leagueId: string): Promise<SquadWithSeats[]> {
+    const rows = await this.prisma.squad.findMany({ where: { leagueId }, orderBy: { createdAt: 'asc' }, include: WITH_SEATS });
+    return rows.map(mapToSquadWithSeats);
   }
 
   async countActiveByLeague(leagueId: string): Promise<number> {
@@ -102,24 +76,32 @@ export class PrismaSquadRepository implements SquadRepository {
     }));
   }
 
-  async lockEnteredContests(squadId: string): Promise<void> {
-    // The team before its contests, the one lock order (architecture-rules §5): a seat write
-    // holds the team's row, so this waits for it rather than holding a contest it might need.
-    await this.locks.squadForDelete(squadId);
-    const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
-    await this.locks.contests(entries.map((entry) => entry.contestId));
+  async countCreatedBy(userId: string): Promise<number> {
+    return this.prisma.squad.count({ where: { createdBy: userId } });
   }
 
-  async deleteSquadCascade(squadId: string): Promise<boolean> {
-    // Behind the team's row lock: an owner seated since the caller's read made it ACTIVE (#3024).
-    if (await this.locks.squadForDelete(squadId) !== SquadStatus.INACTIVE) return false;
-    await this.prisma.contestEntryPick.deleteMany({ where: { entry: { squadId } } });
-    await this.prisma.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { squadId } } });
-    await this.prisma.contestEntry.deleteMany({ where: { squadId } });
-    await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId } });
-    await this.prisma.squadMembership.deleteMany({ where: { squadId } });
-    await this.prisma.squad.delete({ where: { id: squadId }, select: { id: true } });
-    return true;
+  async holdForDelete(id: string): Promise<boolean> {
+    return await this.locks.squadForDelete(id) === SquadStatus.INACTIVE;
+  }
+
+  async deleteHeld(id: string): Promise<void> {
+    await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId: id } });
+    await this.prisma.squadMembership.deleteMany({ where: { squadId: id } });
+    await forgettingReads([ReadMemoKey.squad, ReadMemoKey.squadMembership], () =>
+      this.prisma.squad.delete({ where: { id, status: SquadStatus.INACTIVE }, select: { id: true } }));
+  }
+
+  async lockAllOfLeagueForDelete(leagueId: string): Promise<void> {
+    const squads = await this.prisma.squad.findMany({ where: { leagueId }, select: { id: true }, orderBy: { id: 'asc' } });
+    for (const squad of squads) {
+      await this.locks.squadForDelete(squad.id);
+    }
+  }
+
+  async deleteAllOfLeague(leagueId: string): Promise<void> {
+    await this.prisma.squadOwnerInvitation.deleteMany({ where: { leagueId } });
+    await this.prisma.squadMembership.deleteMany({ where: { leagueId } });
+    await forgettingReads([ReadMemoKey.squad, ReadMemoKey.squadMembership], () => this.prisma.squad.deleteMany({ where: { leagueId } }));
   }
 
   async activate(id: string): Promise<boolean> {
@@ -173,14 +155,6 @@ function mapToSquad(row: PrismaSquad): Squad {
   };
 }
 
-function mapToSquadDetails(row: SquadDetailsRow): SquadDetails {
-  return {
-    ...mapToSquad(row),
-    members: row.memberships.map((membership) => ({
-      membership: mapToSquadMembership(membership),
-      user: mapToUser(membership.user),
-      leagueRole: membership.user.memberships[0]?.role ?? null,
-      leagueMembershipStatus: membership.user.memberships[0]?.status ?? null,
-    })),
-  };
+function mapToSquadWithSeats(row: SquadWithSeatsRow): SquadWithSeats {
+  return { ...mapToSquad(row), seats: row.memberships.map(mapToSquadMembership) };
 }

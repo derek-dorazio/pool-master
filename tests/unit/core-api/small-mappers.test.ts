@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import type { LeaguePaymentRecord, PayerPaymentRecord } from '@poolmaster/shared/db';
+import type { LeaguePaymentRecord, PayerPaymentRecord } from '../../../packages/core-api/src/modules/billing/payment-history-service';
 import {
   compareByEnumOrder,
   ContestStatus,

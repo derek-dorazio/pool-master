@@ -62,7 +62,7 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
 });
 
 /** The live score writers' ports over a stubbed client, built as the composition root builds them (#3004). */
-const portsOver = (prisma: ReturnType<typeof asAppClient>) => modulePorts(buildAdapters(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), buildOwners(prisma));
+const portsOver = (prisma: ReturnType<typeof asAppClient>) => modulePorts(buildAdapters(prisma), buildOwners(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
 
 describe('stroke play', () => {
   it('accepts GOLF live scores, the category its golf round rows are written from', () => {

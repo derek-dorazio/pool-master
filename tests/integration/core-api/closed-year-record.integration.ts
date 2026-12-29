@@ -3,6 +3,7 @@
  * the year close and the crowning write, once, so that History, trophies, cups and records never
  * read a contest, an entry, a Season or an event of a year that is over.
  */
+import { buildLeagueDelete } from '../../../packages/core-api/src/composition/services';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ClosedYearContestRecord, CrownedCupContestRecord, LeagueChampionshipYearRecord } from '@poolmaster/shared/db';
@@ -16,6 +17,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { writeSquadFinishes } from '../../support/settled-standings';
 import { createSlottedEvent } from '../../support/slotted-events';
 import {
+  asWriteRoute,
   asWriteRouteCalls,
   cleanupTestData,
   createTestUser,
@@ -466,7 +468,7 @@ describe('a team or a league the saved history names (#4017)', () => {
     const before = await rowsOf(other);
     await getPrisma().league.update({ where: { id: doomed }, data: { status: 'INACTIVE' } });
 
-    await expect(asWriteRouteCalls(integrationAdapters().leagues).deleteLeagueCascade(doomed)).resolves.toBe(true);
+    await expect(asWriteRoute(() => buildLeagueDelete(integrationAdapters()).deleteInactive(doomed))).resolves.toBe(true);
 
     expect(await rowsOf(doomed)).toEqual({ years: 0, standings: 0, contests: 0, trophySlots: 0, finishes: 0, cups: 0, cupStandings: 0, squads: 0 });
     expect(before).toMatchObject({ years: 1, standings: 1, cups: 1, cupStandings: 1, squads: 1 });
