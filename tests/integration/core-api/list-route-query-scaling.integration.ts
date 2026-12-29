@@ -28,6 +28,7 @@ import {
   SportEventParticipantListResponseSchema,
   SquadAllTimeHistoryResponseSchema,
   SquadListResponseSchema,
+  SquadNameListResponseSchema,
   SquadYearHistoryResponseSchema,
   type ReleaseEventResponse,
   SportLeagueSeasonListResponseSchema,
@@ -286,6 +287,15 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       seed: seedLeagueWithTeams,
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/squads/`, commissioner),
       rowsShown: (response) => okBody(response, SquadListResponseSchema).squads.length,
+    });
+  });
+
+  it("GET a league's teams by name, for the team picker: the same statements for 2 teams as for 20 (#4122)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/squads/names',
+      seed: seedLeagueWithTeams,
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/squads/names`, commissioner),
+      rowsShown: (response) => okBody(response, SquadNameListResponseSchema).squads.length,
     });
   });
 

@@ -36,11 +36,12 @@ const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const getSquadAllTimeHistoryMock = vi.fn();
 const getSquadYearHistoryMock = vi.fn();
+const listLeagueSquadNamesMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
 const listRecordsMock = vi.fn();
 const listSquadCountedContestsMock = vi.fn();
 const refreshTokenMock = vi.fn();
-const mocks = [getChampionshipCalendarMock, getCurrentChampionshipYearMock, getCurrentUserMock, getLeagueByCodeMock, getSquadAllTimeHistoryMock, getSquadYearHistoryMock, listLeagueSquadsMock, listRecordsMock, listSquadCountedContestsMock, refreshTokenMock];
+const mocks = [getChampionshipCalendarMock, getCurrentChampionshipYearMock, getCurrentUserMock, getLeagueByCodeMock, getSquadAllTimeHistoryMock, getSquadYearHistoryMock, listLeagueSquadNamesMock, listLeagueSquadsMock, listRecordsMock, listSquadCountedContestsMock, refreshTokenMock];
 
 bindApiMocks({
   getChampionshipCalendar: getChampionshipCalendarMock,
@@ -49,6 +50,7 @@ bindApiMocks({
   getSquadAllTimeHistory: getSquadAllTimeHistoryMock,
   getSquadYearHistory: getSquadYearHistoryMock,
   getUser: getCurrentUserMock,
+  listLeagueSquadNames: listLeagueSquadNamesMock,
   listLeagueSquads: listLeagueSquadsMock,
   listRecords: listRecordsMock,
   listSquadCountedContests: listSquadCountedContestsMock,
@@ -104,7 +106,7 @@ function prime({ features = Object.values(PlanFeature), mySquadId = 'team-1', sw
   )));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
-  listLeagueSquadsMock.mockResolvedValue(apiSuccess({ squads: teams }));
+  listLeagueSquadNamesMock.mockResolvedValue(apiSuccess({ squads: teams.map(({ id, name }) => ({ id, name })) }));
   getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory() }));
   getSquadAllTimeHistoryMock.mockResolvedValue(apiSuccess({ squadAllTimeHistory: buildSquadAllTimeHistory() }));
   listSquadCountedContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
@@ -131,6 +133,9 @@ describe('Team history › one year', () => {
     expectYearsRead(['team-1', 2026]);
     expect(getSquadAllTimeHistoryMock).not.toHaveBeenCalled();
     expect(listSquadCountedContestsMock).not.toHaveBeenCalled();
+    // The team picker reads the teams' names, never the Teams page's list with every owner.
+    expect(listLeagueSquadNamesMock).toHaveBeenCalledTimes(1);
+    expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('team-history-view-all-time')).toHaveAttribute('href', MY_ALL_TIME);
   });
 
@@ -148,7 +153,7 @@ describe('Team history › one year', () => {
 
   it('says the teams could not load, with a retry, for a viewer with no team', async () => {
     prime({ mySquadId: null });
-    listLeagueSquadsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listLeagueSquadNamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
     renderHistory(`${LEAGUE}/championships/2026/teams`);
     expect(await screen.findByTestId('team-history-teams-error')).toBeInTheDocument();
   });
@@ -183,6 +188,16 @@ describe('Team history › one year', () => {
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveAttribute('href', `${LEAGUE}/championships/2026/race/cups/cup-1/squads/team-1`);
     expect(screen.getByTestId('team-year-contests-heading')).toHaveTextContent('Contests Casey Crushers played in 2026');
     expect(screen.getByTestId('team-year-contest-contest-1')).toHaveTextContent('2 · 80 pts');
+  });
+
+  it('says no cup has counted a contest, in a year whose cups hold no place yet', async () => {
+    prime();
+    getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory({ cups: { lockedBy: null, places: [] } }) }));
+
+    renderHistory(MY_YEAR);
+
+    expect(await screen.findByTestId('team-year-cups-none')).toHaveTextContent('No cup has counted a contest this year.');
+    expect(screen.queryByTestId('team-year-cups')).not.toBeInTheDocument();
   });
 
   it('shows "3rd of 14" and no movement in a closed year', async () => {
@@ -307,6 +322,8 @@ describe('Team history › All time', () => {
     await waitFor(() => expect(screen.getByTestId('team-history-view-year')).toHaveAttribute('href', MY_YEAR));
     expect(getSquadYearHistoryMock).not.toHaveBeenCalled();
     expect(listRecordsMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(listLeagueSquadNamesMock).toHaveBeenCalledTimes(1));
+    expect(listLeagueSquadsMock).not.toHaveBeenCalled();
   });
 
   it('opens another team\'s All time from the picker, reading that team', async () => {

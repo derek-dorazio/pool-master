@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate } from 'react-router';
 import { buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
 import { ErrorState, LoadingState, SectionCard, SectionEmpty } from '@/features/shared/ui';
-import { useLeagueSquadsQuery } from '@/features/teams/use-league-squads-query';
+import { useLeagueSquadNamesQuery } from '@/features/teams/use-league-squads-query';
 import { useChampionshipsRoute } from './use-championships-route';
 
 /**
@@ -11,7 +11,7 @@ import { useChampionshipsRoute } from './use-championships-route';
  */
 export function TeamYearRedirect() {
   const { leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
-  const teamsQuery = useLeagueSquadsQuery(viewer.mySquadId === null ? leagueId : '');
+  const teamsQuery = useLeagueSquadNamesQuery(viewer.mySquadId === null ? leagueId : '');
   const teamId = viewer.mySquadId ?? teamsQuery.data?.at(0)?.id;
   if (teamId !== undefined) {
     return <Navigate replace to={buildLeagueTeamYearPath(leagueCode, year, teamId)} />;

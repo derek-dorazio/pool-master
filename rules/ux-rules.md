@@ -503,7 +503,9 @@ administration area (root admin included), reusing the same shared components.
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
    the records it holds, its years). The Teams tab opens on the viewer's own team, a team
-   picker changes the address, and each page makes its one read. Every section always
+   picker changes the address. Each page makes one read of its own; the picker reads the
+   teams' names (`listLeagueSquadNames`), and the year page reads the contests of a place
+   once one is picked. Every section always
    shows: one the league's plan or a switch keeps off shows the locked or switched-off
    note its read names (`lockedBy`). A team's own page and My team carry none of it, only
    the "Trophies and history" row that opens All time (`TeamHistoryLink`). An entry page opens on its picks: the entry's status

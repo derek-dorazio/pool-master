@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { buildLeagueTeamAllTimePath, buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
 import { FilterPicker, PageTabs, SectionCard } from '@/features/shared/ui';
-import { useLeagueSquadsQuery } from '@/features/teams/use-league-squads-query';
+import { useLeagueSquadNamesQuery } from '@/features/teams/use-league-squads-query';
 
 /**
  * What a team's two history pages share (#4122): the team's name, the picker of the league's
@@ -30,7 +30,7 @@ export function TeamHistorySection({
   year: number | null;
 }) {
   const navigate = useNavigate();
-  const teams = useLeagueSquadsQuery(leagueId).data ?? [];
+  const teams = useLeagueSquadNamesQuery(leagueId).data ?? [];
   const listed = new Set(teams.map((team) => team.id));
   const name = teamName ?? displayString('page.championships.teamHistoryTitle');
   const pathOf = (squadId: string) => (view === 'year' && year !== null
