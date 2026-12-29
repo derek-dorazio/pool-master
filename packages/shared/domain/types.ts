@@ -404,6 +404,17 @@ export type ContestStatusSource = Pick<Contest, 'contestType' | 'sportEventIds' 
 export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' | 'leagueStatus' | 'drawnAt' | 'squaresGame' | 'sportEventIds'>
   & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'locksAt'>[] };
 
+/**
+ * A contest as the league's contest list reads it (#4146): what the row shows of the contest and
+ * its Season, and what its close, its start, whether it takes entries and what it is played on are
+ * worked out from: every slot it covers, in play order, each with only what those four read.
+ * Don't use for: one contest whole (`ContestWithSport`), or a slot as a screen names it
+ * (`ContestCoveredSlot`).
+ */
+export type ListedContest = Omit<ContestEntryWindow, 'coveredSlots'>
+  & Pick<Contest, 'name' | 'leagueId' | 'championshipYear' | 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>
+  & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'slotKind' | 'weekNumber'>[] };
+
 /** An open contest as the plan usage names it (#3978): its entry window and its name. */
 export type OpenContestWindow = ContestEntryWindow & Pick<Contest, 'name'>;
 

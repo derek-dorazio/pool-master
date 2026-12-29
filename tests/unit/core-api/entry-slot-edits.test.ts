@@ -1,11 +1,11 @@
 /**
- * Which slots of an entry its team may still change the picks of (#4110), for a contest picked
- * once (a roster, a bracket), one picked game by game (pick'em) and one that holds no picks
- * (squares), against the in-memory world. A survivor entry's are in survivor.test.ts.
+ * Which slots of an entry its team may still change the picks of (#4110), why not the others, and
+ * which its page has results for (#4153): for a contest picked once (a roster, a bracket), one
+ * picked game by game (pick'em) and one that holds no picks (squares), against the in-memory world.
+ * A survivor entry's reasons are in survivor.test.ts.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, entrySlotOfCoveredSlot, type ContestEntry, type ContestRules, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import { editableEntrySlots, entryPageSlot } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
-import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestEntryStatus, ContestStatus, ContestType, LeagueStatus, PickEmMode, SlotPicksRefusal, type ContestEntry, type ContestRules, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { entryPageSlot, entryResultSlots, entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -37,6 +37,7 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
   const readers = games.gameReaders();
   const locksRead = jest.spyOn(readers.eventGames, 'slotsStillToLock');
   const sportEvents = world.sportEventRepo();
+  const events = await sportEvents.findContestEvents(read.sportEventIds);
   const eventsRead = jest.spyOn(sportEvents, 'findContestEvents');
   // Each polled week's poll ranks the home team of its first game alone.
   const findForEvents = jest.fn().mockResolvedValue(polledWeeks.map((week) => {
@@ -45,52 +46,38 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
   }));
   const schedulesRead = jest.spyOn(readers.eventGames, 'slotSchedules');
   const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...readers }), sportEvents, eventGames: readers.eventGames, polls: { findForEvents } };
-  const editable = async (hours: number, own = true) => {
-    const slots = await editableEntrySlots(deps, read, entry, own, at(hours));
-    return slotIds.flatMap((id, index) => (slots.has(id) ? [index + 1] : []));
+  /** Why each week's picks cannot change, null for one whose can. `changes` are to the contest as read, `undated` the weeks (by number) with no time yet. */
+  const refusals = async (hours: number, { own = true, changes = {}, undated = [] }: Asked = {}) => {
+    const asked = await entrySlotRefusals(deps, contestAs(changes, undated), events, entry, own, at(hours));
+    return slotIds.map((id) => asked.get(id));
   };
-  /** The week `MyContestEntrySummaryDto.openPickSlot` names at that hour (#3980), as a week number, or null. */
-  const openPickWeek = async (hours: number) => {
-    const service = new ContestService({ ...deps, now: () => at(hours) });
-    const open = (await service.findOpenPickSlots([read], await service.findEventsForContests([read]))).get(read.id);
-    if (open === undefined) return null;
-    return slotIds.indexOf(entrySlotOfCoveredSlot(read, open) ?? open) + 1;
-  };
+  const editable = async (hours: number, own = true) => (await refusals(hours, { own })).flatMap((refusal, index) => (refusal === null ? [index + 1] : []));
+  const contestAs = (changes: Partial<ContestWithDraw>, undated: readonly number[]): ContestWithDraw => ({
+    ...read, coveredSlots: read.coveredSlots.map((slot, index) => (undated.includes(index + 1) ? { ...slot, startsAt: null, locksAt: null } : slot)), ...changes,
+  });
+  const weekOf = (contestSeasonSlotId: string | undefined) => read.coveredSlots.findIndex((covered) => covered.contestSeasonSlotId === contestSeasonSlotId) + 1;
   /** The week its page opens on, by number. */
-  const opensOn = async (hours: number, own = true) => {
-    const slot = entryPageSlot(read, await editableEntrySlots(deps, read, entry, own, at(hours)), at(hours));
-    return read.coveredSlots.findIndex((covered) => covered.contestSeasonSlotId === slot?.contestSeasonSlotId) + 1;
-  };
-  return { editable, openPickWeek, opensOn, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
+  const opensOn = async (hours: number, own = true) => weekOf(entryPageSlot(read, await entrySlotRefusals(deps, read, events, entry, own, at(hours)), at(hours))?.contestSeasonSlotId);
+  /** The weeks its page has results for, by number. */
+  const results = (hours: number, { own = true, changes = {}, undated = [] }: Asked = {}) => entryResultSlots(contestAs(changes, undated), events, own, at(hours)).map(weekOf);
+  return { refusals, editable, opensOn, results, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
+}
+
+interface Asked {
+  own?: boolean;
+  changes?: Partial<ContestWithDraw>;
+  undated?: readonly number[];
 }
 
 const PICK_EM = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
 
-describe('editableEntrySlots', () => {
+describe('entrySlotRefusals — which weeks a team may still change, and why not the others', () => {
   it('keeps a submitted pick\'em week until its last game locks, and a later week from the start', async () => {
     const { editable } = await setup(ContestType.PICK_EM, PICK_EM);
 
     expect(await editable(-1)).toEqual([1, 2]);
     expect(await editable(1)).toEqual([1, 2]);
     expect(await editable(24)).toEqual([2]);
-  });
-
-  it('names as a live pick\'em\'s open pick slot only a week the entry can still change: before each week\'s first lock that week, and never a week past its first lock (#3980, #4148)', async () => {
-    const { editable, openPickWeek } = await setup(ContestType.PICK_EM, PICK_EM);
-
-    for (const hours of [-1, 1, 23, 25, 167, 169, 191, 193]) {
-      const open = await openPickWeek(hours);
-      if (open !== null) expect(await editable(hours)).toContain(open);
-    }
-    expect([await openPickWeek(-1), await openPickWeek(1), await openPickWeek(169)]).toEqual([1, 2, null]);
-  });
-
-  it('stops naming a pick\'em week as the open pick slot at its first lock, while the entry\'s own read still takes changes to its later games until the last locks (#4148)', async () => {
-    const { editable, openPickWeek } = await setup(ContestType.PICK_EM, PICK_EM);
-
-    expect(await editable(1)).toContain(1);
-    expect(await openPickWeek(1)).not.toBe(1);
-    expect(await editable(24)).not.toContain(1);
   });
 
   it('drops a pick\'em week left in draft at its first lock, though its last game is still to lock, and reads no lock for it', async () => {
@@ -156,6 +143,87 @@ describe('editableEntrySlots', () => {
 
     expect(await editable(-1)).toEqual([]);
     expect(locksRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('entrySlotRefusals — the reason each week gives (#4153)', () => {
+  const { NOT_OWN_ENTRY, LEAGUE_READ_ONLY, CONTEST_NOT_PICKING, DRAWN, NO_LOCK_YET, NOT_SUBMITTED_IN_TIME, LOCKED } = SlotPicksRefusal;
+
+  it.each([ContestType.PICK_EM, ContestType.SURVIVOR, ContestType.BRACKET, ContestType.TIERED, ContestType.SQUARES])(
+    'says another team\'s %s entry is not the viewer\'s, on every slot', async (contestType) => {
+      const { refusals } = await setup(contestType, undefined);
+
+      expect(new Set(await refusals(-1, { own: false }))).toEqual(new Set([NOT_OWN_ENTRY]));
+    },
+  );
+
+  it('says of each pick\'em week whether it has locked, was never submitted, or has no time yet', async () => {
+    const { refusals } = await setup(ContestType.PICK_EM, PICK_EM);
+
+    expect(await refusals(24)).toEqual([LOCKED, null]);
+    expect(await refusals(200)).toEqual([LOCKED, NOT_SUBMITTED_IN_TIME]);
+  });
+
+  it('says a week with no time and no game to lock has no lock yet, rather than that it has locked', async () => {
+    const { refusals, locksRead } = await setup(ContestType.PICK_EM, PICK_EM);
+    locksRead.mockResolvedValue(new Set());
+
+    expect(await refusals(24, { undated: [2] })).toEqual([LOCKED, NO_LOCK_YET]);
+  });
+
+  it('says a lineup has no lock yet while one of its events has none, though another has locked, and that it is locked once each has', async () => {
+    const { refusals } = await setup(ContestType.TIERED, undefined);
+
+    expect((await refusals(1, { undated: [2] }))[0]).toBe(NO_LOCK_YET);
+    expect((await refusals(169))[0]).toBe(LOCKED);
+  });
+
+  it('says a drawn lineup is drawn, a contest in Set up or final takes no picks, and an inactive league is read-only', async () => {
+    const { refusals } = await setup(ContestType.RANDOM_DRAW, undefined);
+
+    expect((await refusals(-1, { changes: { drawnAt: at(-2) } }))[0]).toBe(DRAWN);
+    expect((await refusals(-1, { changes: { status: ContestStatus.DRAFT } }))[0]).toBe(CONTEST_NOT_PICKING);
+    expect((await refusals(-1, { changes: { status: ContestStatus.COMPLETED } }))[0]).toBe(CONTEST_NOT_PICKING);
+    expect((await refusals(-1, { changes: { leagueStatus: LeagueStatus.INACTIVE } }))[0]).toBe(LEAGUE_READ_ONLY);
+  });
+
+  it('says the viewer\'s own squares entry takes no picks', async () => {
+    const { refusals } = await setup(ContestType.SQUARES, undefined);
+
+    expect(new Set(await refusals(-1))).toEqual(new Set([CONTEST_NOT_PICKING]));
+  });
+});
+
+describe('entryResultSlots — the weeks an entry\'s page has results for (#4153)', () => {
+  const { OPEN, ACTIVE, COMPLETED } = ContestStatus;
+
+  it.each<[string, ContestType, ContestStatus, number, boolean, number[]]>([
+    ['another team\'s pick\'em weeks, each once it has locked', ContestType.PICK_EM, ACTIVE, 1, false, [1]],
+    ['the viewer\'s own pick\'em weeks, every one of a live contest', ContestType.PICK_EM, ACTIVE, 1, true, [1, 2]],
+    ['the viewer\'s own survivor weeks, every one of a live contest', ContestType.SURVIVOR, ACTIVE, 1, true, [1, 2]],
+    ['no week of an open contest, the viewer\'s own or not', ContestType.PICK_EM, OPEN, -1, true, []],
+    ['every week of a final contest', ContestType.PICK_EM, COMPLETED, 1, false, [1, 2]],
+    ['a lineup\'s events, each once it has locked, the viewer\'s own too', ContestType.TIERED, ACTIVE, 1, true, [1]],
+    ['nothing of a bracket before its first lock, the viewer\'s own too', ContestType.BRACKET, ACTIVE, -1, true, []],
+    ['nothing of a squares entry, whose board is its contest\'s', ContestType.SQUARES, COMPLETED, 200, true, []],
+  ])('offers %s', async (_state, contestType, status, hours, own, weeks) => {
+    const { results } = await setup(contestType, undefined, status);
+
+    expect(results(hours, { own })).toEqual(weeks);
+  });
+
+  it('offers a drawn lineup\'s events before any has locked, the draw having revealed them', async () => {
+    const { results } = await setup(ContestType.RANDOM_DRAW, undefined, OPEN);
+
+    expect(results(-1, { own: false })).toEqual([]);
+    expect(results(-1, { own: false, changes: { drawnAt: at(-2) } })).toEqual([1, 2]);
+  });
+
+  it('leaves out the viewer\'s own week with no time while the contest is live, and offers it once the contest is final, as a week cancelled before it was dated', async () => {
+    const { results } = await setup(ContestType.PICK_EM, PICK_EM);
+
+    expect(results(1, { undated: [2] })).toEqual([1]);
+    expect(results(1, { undated: [2], changes: { status: COMPLETED } })).toEqual([1, 2]);
   });
 });
 

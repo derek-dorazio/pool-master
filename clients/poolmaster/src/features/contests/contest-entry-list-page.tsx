@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestEntryStatus, ContestFormat, ContestStatus, ContestType, formatDollars, formatContestTypeName } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { ContestEntryRefusal, ContestEntryStatus, ContestFormat, ContestStatus, ContestType, formatDollars, formatContestTypeName } from '@poolmaster/contract';
 import { Pencil } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
@@ -328,7 +328,7 @@ export function ContestEntryListPage() {
   // Whether the contest is full is the API's answer (#3133), by the cap rule the entry create applies.
   const isFull = contest.isFull;
   // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
-  const canCreateEntry = contest.canEnter;
+  const canCreateEntry = contest.entryRefusal === null;
   // And who can withdraw one, or change it on its pick screen (#2673, #2873): until the entry cutoff, for every contest type.
   const canWithdraw = contest.canWithdraw;
   const hasMine = myEntryIds.length > 0;
@@ -402,8 +402,8 @@ export function ContestEntryListPage() {
       ) : null}
 
       {/* Why this viewer cannot start another entry is the API's answer (#3980), shown before any pick screen. */}
-      {contest.entryRefusal === 'TEAM_ENTRIES_USED' ? (
-        <Notice data-testid="contest-board-entries-used">{displayString('page.contests.listTeamEntriesUsed')}</Notice>
+      {contest.entryRefusal === ContestEntryRefusal.TEAM_ENTRIES_USED ? (
+        <Notice data-testid="contest-board-entries-used">{enumLabel('ContestEntryRefusal', contest.entryRefusal)}</Notice>
       ) : null}
 
       {entriesOpen && isFull ? (

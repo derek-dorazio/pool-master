@@ -756,7 +756,10 @@
     "findToSettleSlot": "epic #3975: #3995: ContestEntryRepository.findSubmittedOfSlot",
     "findToSettleWeeks": "epic #3975: #3995: ContestEntryRepository.findSubmitted",
     "findByContestWithSquad": "epic #3975: #3995: EntriesWithSquads.findOnRosterBoard, and findSubmittedWithSquad for a draw's receipts",
-    "findByContestsWithSquad": "epic #3975: #3995: EntriesWithSquads.findOnRosterBoards"
+    "findByContestsWithSquad": "epic #3975: #3995: EntriesWithSquads.findOnRosterBoards",
+    "canEnter": "epic #4085: #4148: ContestDetailDto.entryRefusal, null when the viewer can enter",
+    "findOpenPickSlots": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
+    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1512,5 +1515,8 @@
   "findToSettleSlot": 0,
   "findToSettleWeeks": 0,
   "findByContestWithSquad": 0,
-  "findByContestsWithSquad": 0
+  "findByContestsWithSquad": 0,
+  "canEnter": 0,
+  "findOpenPickSlots": 0,
+  "openPickSlotOf": 0
 }

@@ -67,7 +67,7 @@ function ports() {
       findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
     picks: { ...world.rosterPickReads(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
-    predictions: { findByEntriesAndEvent: async () => [] },
+    predictions: { findByEntriesAndEvent: async () => [], findPicksInSeasonSlots: async () => [] },
     gamePicks: { findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
       findMissedInSettledSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestEntryId: `entry-of-${contestId}`, seasonSlotId: 'season-week-1', participantId: 'team' }))),

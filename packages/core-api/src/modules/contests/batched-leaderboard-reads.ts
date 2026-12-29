@@ -123,9 +123,9 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       // By event, as the port's read orders them.
       findFieldRounds: (sportEventIds) => loadEach(fieldRounds, [...sportEventIds].sort()),
     },
-    predictions: {
+    predictions: withReads(deps.predictions, {
       findByEntriesAndEvent: (entryIds, sportEventId) => predictions.load({ entryIds, sportEventIds: [sportEventId] }),
-    },
+    }),
     gamePicks: {
       findByEntriesAndEvents: (entryIds, sportEventIds) => predictions.load({ entryIds, sportEventIds }),
       findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),

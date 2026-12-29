@@ -69,9 +69,10 @@ export interface ContestConfigurationRepository {
   findRulesByContest(contestId: string): Promise<ContestRules | null>;
   /**
    * Several contests' rules in one read, by contest id, for a job or list that works out when each
-   * one's picks close, and for survivor boards built side by side; a contest with no configuration
-   * is left out.
-   * Don't use for: one contest, whose read a request remembers (`findRulesByContest`).
+   * one's picks close, for survivor boards built side by side, and for which slots of a contest or
+   * several still take picks (`slotsTakingPicks`); a contest with no configuration is left out.
+   * Don't use for: one contest, whose read a request remembers (`findRulesByContest`), unless one
+   * function answers for one and for several.
    */
   findRulesByContests(contestIds: readonly string[]): Promise<Map<string, ContestRules>>;
   /**
@@ -145,12 +146,19 @@ export interface ContestConfigurationRepository {
   findScoringDefinitionByContest(contestId: string): Promise<ScoringDefinition | null>;
   /**
    * The tiebreaker the contest's entries guess, with its lowest and highest guess: for checking one
-   * entry's guess, and for whether a ranked pick'em's week still takes one once its slate has
-   * locked (`slotsTakingPicks`). Null when the contest has none.
-   * Don't use for: ranking by the guesses (a board's scoring read), or a room that shows the
+   * entry's guess. Null when the contest has none.
+   * Don't use for: several contests (`findTiebreakersByContests`), ranking by the guesses (a board's scoring read), or a room that shows the
    * tiebreaker beside the picks (`findPickSetupByContest`).
    */
   findTiebreakerByContest(contestId: string): Promise<ContestTiebreaker | null>;
+  /**
+   * The tiebreaker of each of the contests, by contest id, in one read; a contest with none, and one
+   * with no configuration, is left out. For whether a ranked pick'em's week still takes a guess once
+   * its slate has locked (`slotsTakingPicks`).
+   * Don't use for: checking one entry's guess (`findTiebreakerByContest`), or ranking by the guesses
+   * (a board's scoring read).
+   */
+  findTiebreakersByContests(contestIds: readonly string[]): Promise<Map<string, ContestTiebreaker>>;
   /**
    * How many entries one team may have in the contest, null for no limit: for the check before an
    * entry is made. The answer itself is null when the contest has no configuration.

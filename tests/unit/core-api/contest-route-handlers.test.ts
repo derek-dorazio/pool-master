@@ -166,7 +166,7 @@ describe('contest read handlers', () => {
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), currentSlotId: 'slot-1',
       isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
       myEntryIds: ['entry-1'], picksPlayers: false, entryReminder: null,
-      entriesOpen: true, isFull: false, canEnter: true, entryRefusal: null, canWithdraw: true, canManage: false,
+      entriesOpen: true, isFull: false, entryRefusal: null, canWithdraw: true, canManage: false,
     } } });
   });
 
@@ -175,12 +175,12 @@ describe('contest read handlers', () => {
     ['TEAM_ENTRIES_USED', false],
     ['NO_TEAM', false],
     ['ENTRIES_CLOSED', false],
-  ] as const)('answers a contest this viewer cannot enter with canEnter false and the reason %s, so the page says why before any pick screen', async (entryRefusal, isFull) => {
+  ] as const)('answers a contest this viewer cannot enter with the reason %s, so the page says why before any pick screen', async (entryRefusal, isFull) => {
     const fake = contestService({ getContestDetail: () => Promise.resolve(contestDetail({ entryRefusal, isFull, entriesOpen: entryRefusal !== 'ENTRIES_CLOSED' })) });
 
     const reply = await callHandler(handlersOver(fake).getContest, stubRequest({ params: contestParams, authUser: me }));
 
-    expect(reply.body).toMatchObject({ contest: { canEnter: false, entryRefusal, isFull } });
+    expect(reply.body).toMatchObject({ contest: { entryRefusal, isFull } });
   });
 
   it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {

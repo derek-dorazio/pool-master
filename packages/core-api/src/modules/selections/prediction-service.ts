@@ -31,7 +31,8 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
-import { LeagueStatus,
+import {
+  SlotPicksRefusal, LeagueStatus,
   ContestEntryStatus,
   contestEntryStatusMoveTo,
   type ContestEntryStatusMove,
@@ -106,7 +107,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
-import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
+import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { holderIdOf, holderOf, PickHolderKind, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';

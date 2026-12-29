@@ -48,6 +48,7 @@ import type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
+  ListedContest,
   ContestEntryWindow,
   ContestPickSetup,
   ContestEntry,
@@ -61,6 +62,7 @@ import type {
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
+  SlotPicksRefusal,
   LeaderboardKind,
   isActiveSquadMembership,
   isActiveMembership,
@@ -80,6 +82,7 @@ import {
   ContestStatus,
   ContestType,
   TemplateCoverageMode,
+  ContestEntryRefusal,
   ContestEntryStatus,
   contestEntrySlotStatus,
   contestEntrySlotSubmittedAt,
@@ -110,10 +113,11 @@ import {
   eventNameOf,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
-import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntryRefusal, type MyContestEntrySummaryDto, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type ContestEntryPlaceDto, type MyContestEntrySummaryDto, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
   toContestEntryDetail,
   type ContestEntryListView,
+  type EntrySlotsShown,
   type ContestEntryEventResultRow,
   type ContestEntryStandingRow,
   type ContestLeaderboardEntryRow,
@@ -143,7 +147,8 @@ import { slotTiebreakerGame, weeklyTeamPicks } from '../scoring-families/head-to
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
-import { editableEntrySlots, entryPageSlot } from './entry-slot-edits';
+import { entryPageSlot, entryResultSlots, entrySlotRefusals } from './entry-slot-edits';
+import { openPickSlots } from './open-pick-slots';
 import { slotsTakingPicks } from './slots-taking-picks';
 import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorSeasonPick, type SurvivorSeasonWeek } from './survivor-standings';
@@ -189,7 +194,6 @@ import {
   type EventTiming,
   isContestPickingOver,
   slotPicksClosed,
-  SlotPicksRefusal,
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';
@@ -275,7 +279,7 @@ export interface ContestServiceDeps {
   /** The contest's entries with their teams' names (#3995). */
   entriesWithSquads: EntryWithSquadReads;
   picks: Pick<RosterPickReads, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant'>;
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findPicksInSeasonSlots'>;
   gamePicks: GamePickReads;
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
   seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
@@ -504,7 +508,7 @@ export class ContestService {
    * The league's current contests the viewer can see (#1161). DRAFT contests only for its
    * commissioners (#117). A finished contest is the history module's, a championship year at a time.
    */
-  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<ContestWithSport[]> {
+  async listByLeague(leagueId: string, viewer: ContestViewer): Promise<ListedContest[]> {
     const contests = await this.deps.contests.findCurrentByLeague(leagueId, this.now());
     if (await this.canManageContests(leagueId, viewer)) {
       return contests;
@@ -650,9 +654,9 @@ export class ContestService {
   }
 
   /** The ids of the contest's events whose picks everyone may see as of now (#713). */
-  private async findRevealedEventIds(contest: ContestWithDraw): Promise<Set<string>> {
+  private async findRevealedEventIds(contest: ContestWithDraw, events: readonly SportEvent[]): Promise<Set<string>> {
     const now = this.now();
-    const windows = await this.findContestWindows(contest, await this.findContestEvents(contest));
+    const windows = await this.findContestWindows(contest, events);
     return new Set(windows.filter(({ window }) => areEventPicksRevealed(contest, window, now)).map(({ event }) => event.id));
   }
 
@@ -753,39 +757,13 @@ export class ContestService {
     }));
     const underWay = !gameByGame ? [] : slots.flatMap(({ slot, sportEvent, window }) => (
       window?.hasClosed === true && sportEvent !== undefined && !isSportEventStatusFinished(sportEvent.status) ? [{ sportEventId: sportEvent.id, seasonSlotId: slot.seasonSlotId }] : []));
-    const toLock = await slotsTakingPicks(this.deps, contest, underWay, now);
+    const toLock = (await slotsTakingPicks(this.deps, [{ contest, slots: underWay }], now)).get(contest.id) ?? new Set<string>();
     return slots.map(({ slot, sportEvent, window }) => ({
       allLocked: window?.hasClosed === true && (!gameByGame || sportEvent === undefined || slotPicksClosed(
         { status: sportEvent.status, startDate: window.closesAt },
         { pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock: toLock.has(slot.seasonSlotId) },
         now,
       ) === SlotPicksRefusal.LOCKED),
-    }));
-  }
-
-  /**
-   * For each live contest picked slot by slot (pick'em, survivor), the covered slot taking picks
-   * now (#2641), by contest id, as `contestSeasonSlotId`: its first covered slot whose own pick
-   * window (`slotPickWindow`, the rule the one-contest read's `isOpen` uses) is open. Other
-   * contests, and one with no slot open, are left out. One ask of which matchups are known for every such
-   * contest, however many are listed: of the slots whose picks have not closed (`slotWindowNeedsMatchups`).
-   */
-  async findOpenPickSlots(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
-    const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
-    if (weekly.length === 0) return new Map();
-    const now = this.now();
-    // A contest picked slot by slot is never squares, so its windows need no rules (`findCutoffs`)
-    // and no Game's lock.
-    const cutoffs = weekly.map((contest) => ({ contest, cutoff: contestCutoff(undefined, contest) }));
-    const matchupsKnown = await this.findMatchupsKnown(cutoffs.flatMap(({ contest, cutoff }) => (
-      this.slotsNeedingMatchups(contest, cutoff, contest.coveredSlots, eventsById, [], now, PickWindowScope.SLOT))));
-    return new Map(cutoffs.flatMap(({ contest, cutoff }) => {
-      const windows = new Map(contest.coveredSlots.map((slot) => {
-        const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
-        return [slot.contestSeasonSlotId, slotPickWindow(contest, cutoff, slot, sportEvent, matchupsKnown, [], now, PickWindowScope.SLOT)] as const;
-      }));
-      const open = this.openPickSlotOf(contest, windows);
-      return open === null ? [] : [[contest.id, open] as const];
     }));
   }
 
@@ -810,16 +788,6 @@ export class ContestService {
   private async findMatchupsKnown(slots: readonly EventSeasonSlot[]): Promise<ReadonlySet<string>> {
     if (slots.length === 0) return new Set();
     return this.deps.eventGames.slotsWithMatchupsKnown([...new Set(slots.map((slot) => slot.sportEventId))], [...new Set(slots.map((slot) => slot.seasonSlotId))]);
-  }
-
-  /**
-   * The covered slot taking picks now in a live contest picked slot by slot (#2641), the one rule
-   * the list and the one-contest read share: its first covered slot whose window (`pickWindows`, by
-   * `contestSeasonSlotId`) is open. Null for any other contest, and while no slot is open.
-   */
-  openPickSlotOf(contest: ContestWithCoverage, pickWindows: ReadonlyMap<string, Pick<SlotPickWindow, 'isOpen'>>): string | null {
-    if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest)) return null;
-    return contest.coveredSlots.find((slot) => pickWindows.get(slot.contestSeasonSlotId)?.isOpen === true)?.contestSeasonSlotId ?? null;
   }
 
   /** Deletes a contest. Only allowed when status is DRAFT. */
@@ -894,8 +862,8 @@ export class ContestService {
    * its place on its live contest's board; contests newest first, then entry-number order. No picks,
    * and nothing else of the contest.
    * Loads: for the live contests among them only, their kept boards, and for those picked slot by
-   * slot their events and the matchups of the slots still taking picks; for the open ones, their
-   * entry limits. Each is bounded by the contests the viewer's team is in, never the league's whole
+   * slot their events and what `openPickSlots` reads of the slots still taking picks; for the open
+   * ones, their entry limits. Each is bounded by the contests the viewer's team is in, never the league's whole
    * list (#3980).
    * Don't use for: a contest's rows on a list (`listCurrentContests`), or one entry's picks (`getEntryDetail`).
    */
@@ -909,13 +877,16 @@ export class ContestService {
     const enteredLive = contests.filter((contest) => contest.status === ContestStatus.ACTIVE);
     const weekly = enteredLive.filter((contest) => picksSlotBySlot(contest));
     const enteredOpen = contests.filter((contest) => contest.status === ContestStatus.OPEN).map((contest) => contest.id);
-    const [places, openPickSlots, limitOf] = await Promise.all([
+    const [places, eventsById, limitOf] = await Promise.all([
       this.placesOfEntries(enteredLive, new Set(rows.map((row) => row.id))),
-      weekly.length === 0 ? new Map<string, string>() : this.findEventsForContests(weekly).then((eventsById) => this.findOpenPickSlots(weekly, eventsById)),
+      weekly.length === 0 ? new Map<string, SportEvent>() : this.findEventsForContests(weekly),
       enteredOpen.length === 0 ? new Map<string, never>() : this.deps.configurations.findEntryLimitsByContests(enteredOpen),
     ]);
     const placeOf = new Map(places.map((place) => [place.entryId, place]));
     const now = this.now();
+    const openSlotOf = await openPickSlots(
+      this.deps, weekly.map((contest) => ({ contest, entries: rows.filter((row) => row.contestId === contest.id) })), eventsById, (entryId) => placeOf.get(entryId)?.isOut === true, now,
+    );
     return contests.flatMap((contest) => {
       const mine = rows.filter((row) => row.contestId === contest.id);
       // The contest's row shows one place (#3317): the lowest position, the first in entry order where two share it.
@@ -928,16 +899,15 @@ export class ContestService {
         return row.slots.find((slot) => slot.contestSeasonSlotId === entrySlotId)?.status ?? ContestEntryStatus.DRAFT;
       };
       const current = currentCoveredSlot(contest.coveredSlots, now);
-      const open = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === openPickSlots.get(contest.id));
       return mine.map((row): MyLeagueEntry => {
         const place = placeOf.get(row.id) ?? null;
+        const open = openSlotOf.get(row.id);
         return {
           id: row.id,
           name: row.name,
           contestId: contest.id,
           status: statusOn(row, current?.contestSeasonSlotId),
-          // An entry its board has out picks no later week (#2641), so it is asked for none.
-          openPickSlot: open === undefined || place?.isOut === true ? null : { contestSeasonSlotId: open.contestSeasonSlotId, weekNumber: open.weekNumber, status: statusOn(row, open.contestSeasonSlotId) },
+          openPickSlot: open === undefined ? null : { contestSeasonSlotId: open.contestSeasonSlotId, weekNumber: open.weekNumber, status: statusOn(row, open.contestSeasonSlotId) },
           canAddEntry: contest.status === ContestStatus.OPEN && squadHasEntryRoom(mine.length, limitOf.get(contest.id)?.maxEntriesPerSquad ?? null),
           place,
           isContestBest: place !== null && place.entryId === best?.entryId,
@@ -1002,11 +972,11 @@ export class ContestService {
     squadId: string | null,
     facts: { entriesOpen: boolean; allEntryCount: number; entriesPerContest: number | null; myEntryCount: number },
   ): Promise<ContestEntryRefusal | null> {
-    if (!facts.entriesOpen) return 'ENTRIES_CLOSED';
-    if (squadId === null) return 'NO_TEAM';
+    if (!facts.entriesOpen) return ContestEntryRefusal.ENTRIES_CLOSED;
+    if (squadId === null) return ContestEntryRefusal.NO_TEAM;
     const limit = (await this.deps.configurations.findEntryLimitsByContests([contest.id])).get(contest.id)?.maxEntriesPerSquad ?? null;
-    if (!squadHasEntryRoom(facts.myEntryCount, limit)) return 'TEAM_ENTRIES_USED';
-    return contestHasEntryRoom(facts.allEntryCount, facts.entriesPerContest) ? null : 'CONTEST_FULL';
+    if (!squadHasEntryRoom(facts.myEntryCount, limit)) return ContestEntryRefusal.TEAM_ENTRIES_USED;
+    return contestHasEntryRoom(facts.allEntryCount, facts.entriesPerContest) ? null : ContestEntryRefusal.CONTEST_FULL;
   }
 
   /**
@@ -1046,13 +1016,14 @@ export class ContestService {
     // their own picks regardless of contest status.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
     const picks = await this.deps.picks.findByEntriesWithParticipant([row.id], context.contest.sportEventIds);
-    const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest);
+    const events = await this.findEntryEvents(context.contest, isOwner);
+    const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest, events);
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
 
     const entry = toContestEntryDetail(
       { ...withContestSlotOrder(row, context.contest), picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
-      await this.entrySlotsShown(context.contest, row, isOwner),
+      await this.entrySlotsShown(context.contest, events, row, isOwner),
     );
 
     return { entry };
@@ -2401,15 +2372,29 @@ export class ContestService {
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
-      await this.entrySlotsShown(contest, row, true),
+      await this.entrySlotsShown(contest, await this.findEntryEvents(contest, true), row, true),
     );
   }
 
-  /** Which of the entry's slots the viewer may still change, and the one its page opens on for them. */
-  private async entrySlotsShown(contest: ContestWithDraw, entry: ContestEntry, own: boolean): Promise<{ editableSlotIds: ReadonlySet<string>; shownSlotId: string | null }> {
+  /**
+   * The contest's events, as one entry's answer needs them: for what may be done on its slots, and
+   * for another team's entry which of its picks are revealed. A squares entry answers its own team
+   * without them, so none is read.
+   * Don't use for: a contest's events for any other answer. Use `findContestEvents`.
+   */
+  private async findEntryEvents(contest: ContestWithDraw, own: boolean): Promise<SportEvent[]> {
+    return own && contest.contestType === ContestType.SQUARES ? [] : this.findContestEvents(contest);
+  }
+
+  /** What the viewer may do on each of the entry's slots, the one its page opens on for them, and those it has results for. `events` are the contest's. */
+  private async entrySlotsShown(contest: ContestWithDraw, events: readonly SportEvent[], entry: ContestEntry, own: boolean): Promise<EntrySlotsShown> {
     const now = this.now();
-    const editableSlotIds = await editableEntrySlots(this.deps, contest, entry, own, now);
-    return { editableSlotIds, shownSlotId: entryPageSlot(contest, editableSlotIds, now)?.contestSeasonSlotId ?? null };
+    const refusals = await entrySlotRefusals(this.deps, contest, events, entry, own, now);
+    return {
+      refusals,
+      shownSlotId: entryPageSlot(contest, refusals, now)?.contestSeasonSlotId ?? null,
+      resultSlotIds: entryResultSlots(contest, events, own, now),
+    };
   }
 
   /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */
@@ -2501,7 +2486,7 @@ export function leaderboardScoringRefusal(contestId: string, reason: ContestScor
  * across many (a survivor from week 5), and so does a contest with no configuration: several unless
  * one event plays every covered slot, where a slot no event plays yet is not that event's.
  */
-function coversSeveralEvents(contest: Pick<ContestWithSport, 'coveredSlots' | 'coverageMode'>): boolean {
+function coversSeveralEvents(contest: Pick<ListedContest, 'coveredSlots' | 'coverageMode'>): boolean {
   if (contest.coverageMode === TemplateCoverageMode.SEASON) return true;
   if (contest.coverageMode === TemplateCoverageMode.ONE_SLOT || contest.coverageMode === TemplateCoverageMode.ALL_LISTED) return false;
   const first = contest.coveredSlots.at(0)?.sportEventId ?? null;
@@ -2515,7 +2500,7 @@ function coversSeveralEvents(contest: Pick<ContestWithSport, 'coveredSlots' | 'c
  * contest with no event yet, or whose first event was not given.
  */
 function contestEventName(
-  contest: Pick<ContestWithSport, 'sportEventIds' | 'coveredSlots' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>,
+  contest: Pick<ListedContest, 'sportEventIds' | 'coveredSlots' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>,
   eventsById: ReadonlyMap<string, { id: string; name: string | null }>,
 ): EventName | null {
   const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
@@ -2530,7 +2515,7 @@ function contestEventName(
  * contest's cutoff. Both null for a contest with no event, or whose first event was not given.
  */
 function contestTimesOf(
-  contest: Pick<ContestWithCoverage, 'sportEventIds' | 'coveredSlots'>,
+  contest: Pick<ListedContest, 'sportEventIds' | 'coveredSlots'>,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, Pick<EventTiming, 'startDate'> & { id: string }>,
   gameTimes: readonly GameTimes[],
@@ -2748,7 +2733,7 @@ export type MyLeagueEntry = MyContestEntrySummaryDto;
 
 /** A current contest as the league's lists show it (`ContestService.listCurrentContests`): `ContestSummaryDto`'s inputs. */
 export interface CurrentContest extends ContestTimes {
-  contest: ContestWithSport;
+  contest: ListedContest;
   /** What it is played on, as one name (`contestEventName`). */
   eventName: EventName | null;
   /** Whether it takes entries now (`areContestEntriesOpen`). */

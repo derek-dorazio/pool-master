@@ -116,6 +116,54 @@ export interface SurvivorSeasonStandings<Game extends SportEventRoundMatchStruct
 }
 
 /**
+ * The contest's weeks, in play order (#2016), as their slots and events have them: whether each has
+ * started, was cancelled and has settled (`settledSlotIds`). A covered slot no event plays yet is
+ * not a week so far. It reads nothing, and holds no game.
+ */
+function survivorCalendarOf(
+  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  eventsById: ReadonlyMap<string, SportEvent>,
+  settledSlotIds: ReadonlySet<string>,
+  now: Date,
+): Omit<SurvivorSeasonWeek, 'games'>[] {
+  return contestWeeksOf(contest, eventsById).map(({ slot, event, roundOfEvent, name, startDate }, index) => ({
+    contestSeasonSlotId: slot.contestSeasonSlotId,
+    seasonSlotId: slot.seasonSlotId,
+    event,
+    entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId),
+    roundOfEvent,
+    name,
+    startDate,
+    weekNumber: index + 1,
+    // A week starts at its slot's lock (#3078): the stored lock, never the feed's start or status.
+    // A slot with no lock yet has not started; a finished event's weeks all have.
+    started: isSportEventStatusFinished(event.status) || isLocked(slot, now),
+    // A cancelled slot counts for nothing (#743), decided on the slot (18.A).
+    cancelled: slot.status === SeasonSlotStatus.CANCELLED,
+    settled: settledSlotIds.has(slot.contestSeasonSlotId),
+    locksAt: slot.locksAt,
+  }));
+}
+
+/**
+ * The run of an entry that has submitted no week (#4148): it picked nothing, so which weeks have
+ * started says all of it, and no pick, saved week or game is read. Its contest's board ranks only
+ * entries that submitted one, so it says nothing of this one.
+ *
+ * Don't use for: an entry that has submitted a week (`survivorRunOf`).
+ */
+export function survivorRunWithNoWeekSubmitted(
+  entry: Pick<ContestEntry, 'id'> & EntrySlotStatuses,
+  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  eventsById: ReadonlyMap<string, SportEvent>,
+  lives: number,
+  now: Date,
+): SurvivorRun {
+  const weeks = survivorCalendarOf(contest, eventsById, new Set(), now).map((week) => ({ ...week, games: [] }));
+  return survivorRunOf(entry, { weeks, predictions: [], picksByEntry: new Map(), savedByEntry: new Map() }, lives);
+}
+
+/**
  * The contest's weeks, in play order (#2016): each covered slot an event plays, whether it has
  * settled, and the games of those still open, by `readOpenGames`. A covered slot no event plays yet
  * is not a week so far. `settledSlotIds` are the covered slots whose saved results are read; a
@@ -133,23 +181,7 @@ async function loadSurvivorWeeks<Game extends SportEventRoundMatchStructure>(
   const otherEvents = otherIds.length === 0 ? [] : await deps.sportEvents.findContestEvents(otherIds);
   // A loaded event the contest does not cover is read by no week: each week reads its own event's games.
   const eventsById = new Map((loadedEvent ? [...otherEvents, loadedEvent] : otherEvents).map((event) => [event.id, event]));
-  const weeks = contestWeeksOf(contest, eventsById).map(({ slot, event, roundOfEvent, name, startDate }, index) => ({
-    contestSeasonSlotId: slot.contestSeasonSlotId,
-    seasonSlotId: slot.seasonSlotId,
-    event,
-    entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId),
-    roundOfEvent,
-    name,
-    startDate,
-    weekNumber: index + 1,
-    // A week starts at its slot's lock (#3078): the stored lock, never the feed's start or status.
-    // A slot with no lock yet has not started; a finished event's weeks all have.
-    started: isSportEventStatusFinished(event.status) || isLocked(slot, now),
-    // A cancelled slot counts for nothing (#743), decided on the slot (18.A).
-    cancelled: slot.status === SeasonSlotStatus.CANCELLED,
-    settled: settledSlotIds.has(slot.contestSeasonSlotId),
-    locksAt: slot.locksAt,
-  }));
+  const weeks = survivorCalendarOf(contest, eventsById, settledSlotIds, now);
   const open = weeks.filter((week) => week.started && !week.settled && !week.cancelled)
     .map((week) => ({ sportEventId: week.event.id, seasonSlotId: week.seasonSlotId }));
   const games = open.length === 0 ? [] : await readOpenGames(open);
@@ -221,7 +253,7 @@ export interface SurvivorRecords<Game extends SportEventRoundMatchStructure = Sp
 /**
  * What the named entries' runs are read from (#4052): the contest's weeks, the entries' picks, and
  * what their settled weeks saved. For the pick sheet, the reminders and the entry's page
- * (`editableEntrySlots`), and for the season the board and settlement rank (`loadSurvivorSeason`). `savedSlotIds`, given by settlement alone,
+ * (`entrySlotRefusals`), and for the season the board and settlement rank (`loadSurvivorSeason`). `savedSlotIds`, given by settlement alone,
  * names the weeks to read as saved in place of every settled one, so the weeks it settles again are
  * worked out again.
  *

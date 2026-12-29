@@ -376,6 +376,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> =
     name: 'Entry 1',
     slots: [],
     shownSlotId: null,
+    resultSlotIds: [],
     tiebreakerValue: null,
     picksCount: 0,
     participants: [],
@@ -389,7 +390,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> =
 
 /** An entry's DRAFT status on one covered slot. */
 export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDetailDto['slots'][number] {
-  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, canEdit: false };
+  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, editRefusal: 'LOCKED' as const };
 }
 
 /** A golf contest's kept leaderboard before any entry submits. */

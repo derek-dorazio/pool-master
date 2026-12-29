@@ -4,7 +4,7 @@
  * contest's pages open on.
  */
 import { squaresGameOf } from '../../support/match-sides';
-import { LeagueStatus, ContestStatus, MatchFormat, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, PickWindowScope } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestStatus, MatchFormat, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, PickWindowScope, SlotPicksRefusal } from '@poolmaster/shared/domain';
 import {
   ContestCutoffKind,
   PickWindow,
@@ -20,8 +20,9 @@ import {
   lockedOnlyPick,
   slotPicksClosed,
   slotPicksRefusal,
-  SlotPicksRefusal,
+  slotPicksRefusalOverWindows,
   slotPickWindow,
+  type EventTiming,
 } from '../../../packages/core-api/src/modules/contests/entry-window';
 
 const NOW = new Date('2026-05-10T12:00:00.000Z');
@@ -447,6 +448,28 @@ describe('slotPicksRefusal — why an entry\'s picks on a slot cannot change (#4
     expect(slotPicksRefusal(contest, teedOffLate, together, entry, NOW)).toBe(SlotPicksRefusal.LOCKED);
     expect(slotPicksRefusal(contest, teedOffLate, gameByGame(false), entry, NOW)).toBe(SlotPicksRefusal.LOCKED);
     expect(slotPicksRefusal(contest, undated, together, null, NOW)).toBe(SlotPicksRefusal.NO_LOCK_YET);
+  });
+
+  it.each([
+    ['another team\'s entry before the league being inactive', SlotPicksRefusal.NOT_OWN_ENTRY, { leagueStatus: LeagueStatus.INACTIVE }, upcoming, { ...entry, own: false }],
+    ['an inactive league before the contest being final', SlotPicksRefusal.LEAGUE_READ_ONLY, { leagueStatus: LeagueStatus.INACTIVE, status: ContestStatus.COMPLETED }, upcoming, entry],
+    ['a final contest before its draw', SlotPicksRefusal.CONTEST_NOT_PICKING, { status: ContestStatus.COMPLETED, drawnAt: NOW }, upcoming, entry],
+    ['a draw before the entry being out', SlotPicksRefusal.DRAWN, { drawnAt: NOW }, upcoming, { ...entry, out: true }],
+    ['an entry that is out before the slot having no lock yet', SlotPicksRefusal.ENTRY_OUT, {}, undated, { ...entry, out: true }],
+    ['an entry that is out before its never having submitted the slot', SlotPicksRefusal.ENTRY_OUT, {}, teedOffLate, { ...entry, out: true, submitted: false }],
+    ['a slot with no lock yet, not one left unsubmitted', SlotPicksRefusal.NO_LOCK_YET, {}, undated, { ...entry, submitted: false }],
+    ['a slot left unsubmitted before its lock', SlotPicksRefusal.NOT_SUBMITTED_IN_TIME, {}, teedOffLate, { ...entry, submitted: false }],
+    ['a slot\'s lock before its one pick\'s', SlotPicksRefusal.LOCKED, {}, teedOffLate, { ...entry, onlyPickLocked: true }],
+  ])('gives %s, where both hold (#4153)', (_state, refusal, changes, window, asked) => {
+    expect(slotPicksRefusal({ ...contest, ...changes }, window, together, asked, NOW)).toBe(refusal);
+  });
+
+  it('answers a slot picked on several events by all of them: open while one is, then no lock yet before one that has locked, whichever comes first (#4153)', () => {
+    const over = (...windows: EventTiming[]) => slotPicksRefusalOverWindows(contest, windows, together, entry, NOW);
+    expect([over(teedOffLate, upcoming), over(upcoming, teedOffLate)]).toEqual([null, null]);
+    expect([over(teedOffLate, undated), over(undated, teedOffLate)]).toEqual([SlotPicksRefusal.NO_LOCK_YET, SlotPicksRefusal.NO_LOCK_YET]);
+    expect(over(teedOffLate, played)).toBe(SlotPicksRefusal.LOCKED);
+    expect(over()).toBe(SlotPicksRefusal.NO_LOCK_YET);
   });
 
   it('closes a slot whose games lock one by one when its event is finished, and when it has locked with no game left to play, and calls one with no game timed not yet open', () => {

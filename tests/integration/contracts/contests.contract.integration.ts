@@ -187,6 +187,31 @@ describeRepositoryContract<ContestsWorld>(
         await w.contest(await w.league(), [ahead.id]);
         expect(ids(await w.contests.findCurrentByLeague(league, new Date()))).toEqual([draft, open]);
       });
+
+      it('answers each contest with every slot it covers, as the one-contest read answers them, and nothing of a slot a list row does not read', async () => {
+        const w = world();
+        const league = await w.league();
+        const first = await w.event({ startDate: at(48) });
+        const second = await w.event({ startDate: at(96) });
+        const both = await w.contest(league, [second.id, first.id]);
+        const one = await w.contest(league, [second.id], { status: ContestStatus.ACTIVE });
+        const wholes = await Promise.all([one, both].map(async (id) => expectDefined(await w.contests.findWithDrawById(id))));
+
+        const listed = await w.contests.findCurrentByLeague(league, new Date());
+
+        expect(listed.map(({ id, name, status, sportEventIds, coveredSlots }) => ({ id, name, status, sportEventIds, coveredSlots }))).toEqual(wholes.map((whole) => ({
+          id: whole.id,
+          name: whole.name,
+          status: whole.status,
+          sportEventIds: whole.sportEventIds,
+          coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, slotKind, weekNumber }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, slotKind, weekNumber })),
+        })));
+        expect(listed.map(({ coveredSlots }) => coveredSlots.length)).toEqual([1, 2]);
+        expect(Object.keys(expectDefined(listed[0])).sort()).toEqual([
+          'championshipYear', 'contestType', 'coverageMode', 'coveredSlots', 'drawnAt', 'id', 'leagueId', 'leagueStatus', 'name',
+          'seasonName', 'sport', 'sportEventIds', 'sportLeagueName', 'sportUrlSegment', 'squaresGame', 'status',
+        ]);
+      });
     });
 
     describe('ContestRepository.findRunningShapesByLeague', () => {
@@ -710,6 +735,20 @@ describeRepositoryContract<ContestsWorld>(
 
         expect(read).toEqual(new Map([[first, await w.configurations.findRulesByContest(first)], [second, await w.configurations.findRulesByContest(second)]]));
         expect(await w.configurations.findRulesByContests([])).toEqual(new Map());
+      });
+    });
+
+    describe('ContestConfigurationRepository.findTiebreakersByContests', () => {
+      it('leaves out a contest whose configuration has no tiebreaker and one with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+
+        expect(await w.configurations.findTiebreakersByContests([configured, bare])).toEqual(new Map());
+        expect(await w.configurations.findTiebreakersByContests([])).toEqual(new Map());
       });
     });
 

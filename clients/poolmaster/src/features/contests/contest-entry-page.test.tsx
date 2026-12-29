@@ -186,7 +186,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
 /** A listed entry's status in each contest event: a draft in the one event unless told otherwise. */
 /** The entry's row on the event's entry slot (#2016). */
 function entryEvents(status: 'DRAFT' | 'SUBMITTED' = 'DRAFT', sportEventId = 'event-1') {
-  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status, canEdit: true }];
+  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status, editRefusal: null }];
 }
 
 function primeCommonMocks(overrides?: {
