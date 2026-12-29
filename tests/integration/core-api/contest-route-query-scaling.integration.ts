@@ -65,6 +65,7 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
+import { homePicks, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { expectCountsWithin, recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -1432,6 +1433,63 @@ describe('squares actions read what each one checks (#3989)', () => {
       },
       rowsShown: (entries) => entries,
     });
+  });
+});
+
+describe('game pick actions read what each one checks (#3989)', () => {
+  /** An open pick'em week of two games, with the owner of its one entry. */
+  async function seedWeek() {
+    const { week1: { input, games } } = await seedSeasonOfTwoWeeks();
+    const owner = await getPrisma().user.findUniqueOrThrow({ where: { id: input.actorUserId } });
+    const url = `/api/v1/selections/${input.contestId}/entries/${input.entryId}/slots/${input.contestSeasonSlotId}/game-picks`;
+    const headers = authHeaders(owner.id, owner.email);
+    const save = async () => okBody(await getApp().inject({ method: 'PUT', url, headers, payload: { picks: homePicks(games), tiebreakerValue: 37 } }), GamePicksResponseSchema);
+    const submit = async () => okBody(await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: withoutJsonBodyHeaders(headers) }), GamePicksResponseSchema);
+    return { save, submit };
+  }
+
+  it("saves a week's picks reading the viewer's own seat on the team, and the entry's picks once more only under its lock", async () => {
+    const { save } = await seedWeek();
+
+    const { result: week, statements } = await recordStatements(save);
+
+    expect(week).toMatchObject({ pickedCount: 2, canSubmit: true });
+    expectCountsWithin(statementCounts(statements), [
+      // The entry by its address, then its lock; its picks as the screen shows them, then under the lock.
+      ['DELETE contest_entry_round_match_predictions', 1],
+      ['INSERT contest_entry_round_match_predictions', 1],
+      ['INSERT contest_entry_slots', 1],
+      ['SELECT contest_configurations', 1],
+      ['SELECT contest_entries', 2],
+      ['SELECT contest_entry_round_match_predictions', 2],
+      ['SELECT contest_entry_slots', 2],
+      ['SELECT contests', 2],
+      ['SELECT league_memberships', 1],
+      ['SELECT leagues', 1],
+      ['SELECT sport_event_participants', 1],
+      ['SELECT sport_event_round_match_sides', 1],
+      ['SELECT sport_event_round_matches', 2],
+      ['SELECT sport_event_rounds', 1],
+      ['SELECT sport_events', 1],
+      ['SELECT sport_league_participants', 1],
+      ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
+      ['SELECT squad_memberships', 1],
+      ['SELECT squads', 1],
+      ['SELECT users', 1],
+      ['UPDATE contest_entries', 1],
+    ]);
+  });
+
+  it("submits a week reading the team's owners once, for the check and the receipt", async () => {
+    const { save, submit } = await seedWeek();
+    await save();
+
+    const { result: week, statements } = await recordStatements(submit);
+
+    expect(week.status).toBe(ContestEntryStatus.SUBMITTED);
+    // Not every statement: the outbox's sender wakes on the receipt and reads it at its own time.
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(1);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contests')).toHaveLength(2);
   });
 });
 

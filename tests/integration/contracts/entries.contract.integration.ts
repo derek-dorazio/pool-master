@@ -61,7 +61,7 @@ interface EntriesWorld {
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
-  squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findBySquadAndUser' | 'findByLeagueAndUser'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquads' | 'findBySquadAndUser' | 'findByLeagueAndUser'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
   users: Pick<UserRepository, 'findByIds' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
@@ -861,6 +861,19 @@ describeRepositoryContract<EntriesWorld>(
         const removed = await w.member(league, user, { status: LeagueMembershipStatus.INACTIVE });
         expect((await w.memberships.findByLeagueAndUser(league, user))?.id).toBe(removed);
         expect(await w.memberships.findByLeagueAndUser(await w.league(), user)).toBeNull();
+      });
+    });
+
+    describe('SquadMembershipRepository.findBySquad', () => {
+      it('answers the one squad\'s active seats by join date, not a left seat or another squad\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        const squad = await w.squad(league);
+        const later = await w.seat(squad, league, await w.user(), { joinedAt: day(2) });
+        const first = await w.seat(squad, league, await w.user(), { joinedAt: day(1) });
+        await w.seat(squad, league, await w.user(), { status: SquadMembershipStatus.INACTIVE });
+        await w.seat(await w.squad(league), league, await w.user());
+        expect(ids(await w.squadMemberships.findBySquad(squad))).toEqual([first, later]);
       });
     });
 

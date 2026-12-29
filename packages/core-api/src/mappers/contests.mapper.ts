@@ -248,7 +248,7 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntryFactsRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntryFactsRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
@@ -278,7 +278,6 @@ export function toContestDto(
     ...(opts.entriesOpen === undefined ? {} : { entriesOpen: opts.entriesOpen }),
     ...(opts.canEnter === undefined ? {} : { canEnter: opts.canEnter }),
     ...(opts.canWithdraw === undefined ? {} : { canWithdraw: opts.canWithdraw }),
-    ...(opts.canEditPicks === undefined ? {} : { canEditPicks: opts.canEditPicks }),
     ...(opts.canManage === undefined ? {} : { canManage: opts.canManage }),
     ...(opts.detail?.isPickingOver === undefined ? {} : { isPickingOver: opts.detail.isPickingOver }),
     ...(opts.progress === undefined ? {} : { progress: opts.progress }),
@@ -327,7 +326,7 @@ export interface ContestEntryFactsRow {
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
+  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canManage?: boolean },
   detail?: ContestEntryFactsRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };

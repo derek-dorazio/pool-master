@@ -266,7 +266,7 @@ describe('ContestService entries — leaving a contest', () => {
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
   });
 
-  it('offers withdrawing only to a team holding an entry, and only until the entry cutoff', async () => {
+  it('offers withdrawing and renaming only to a team holding an entry, and only until the entry cutoff, the rule the entry update applies (#2873)', async () => {
     const { world, owner, contest, service } = setup();
     const dto = await service.createEntry(contest.id, owner.id);
 
@@ -278,6 +278,7 @@ describe('ContestService entries — leaving a contest', () => {
 
     expect(before).toEqual([true, false]);
     expect(after).toBe(false);
+    await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
   it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started (#2881)', async () => {
@@ -293,21 +294,6 @@ describe('ContestService entries — leaving a contest', () => {
     const started = await entriesOpen();
 
     expect([whileOpen, inactiveLeague, started]).toEqual([true, false, false]);
-  });
-
-  it('offers changing picks only to a team holding an entry, and only until the entry cutoff, the rule the entry update applies (#2873)', async () => {
-    const { world, owner, contest, service } = setup();
-    const dto = await service.createEntry(contest.id, owner.id);
-
-    const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
-    const choices = async (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds, await service.findEventsForContests([contest]));
-    const before = [(await choices([dto.id])).canEditPicks, (await choices([])).canEditPicks];
-    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
-    const after = (await choices([dto.id])).canEditPicks;
-
-    expect(before).toEqual([true, false]);
-    expect(after).toBe(false);
-    await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
 

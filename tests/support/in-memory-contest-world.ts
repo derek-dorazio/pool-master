@@ -977,11 +977,11 @@ export class InMemoryContestWorld {
 
   squadMembershipRepo(): SquadMembershipRepository {
     const active = (row: SquadMembership) => row.status === SquadMembershipStatus.ACTIVE;
+    const activeOf = (squadIds: readonly string[]) => [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row))
+      .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id));
     return {
-      findBySquad: unexercised('SquadMembershipRepository.findBySquad'),
-      findBySquads: async (squadIds) =>
-        [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row))
-          .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id)),
+      findBySquad: async (squadId) => activeOf([squadId]),
+      findBySquads: async (squadIds) => activeOf(squadIds),
       findBySquadAndUser: async (squadId, userId) =>
         [...this.squadMemberships.values()].find((row) => row.squadId === squadId && row.userId === userId) ?? null,
       // The adapter prefers the ACTIVE row when a user has several in a league.
