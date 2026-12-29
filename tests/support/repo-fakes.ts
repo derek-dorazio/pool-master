@@ -694,7 +694,7 @@ export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
   const { id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds, coveredSlots } = contest;
   return {
     id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds,
-    coveredSlots: coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt })),
+    coveredSlots: coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, locksAt })),
   };
 }
 

@@ -671,7 +671,7 @@ describe('ContestRepository', () => {
     expect(result).toEqual([{
       id: open.id, name: 'Open', status: ContestStatus.OPEN, contestType: whole.contestType,
       leagueStatus: whole.leagueStatus, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id],
-      coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })),
+      coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, locksAt }) => ({ seasonSlotId, sportEventId, status, locksAt })),
     }]);
     expect(sql.join()).not.toMatch(/"sport_league_competition_slots"|"sport_league_seasons"|"contest_configurations"/);
   });

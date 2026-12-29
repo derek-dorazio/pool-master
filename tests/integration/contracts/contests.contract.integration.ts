@@ -148,7 +148,7 @@ describeRepositoryContract<ContestsWorld>(
         const window = expectDefined(answered[1]);
         expect(Object.keys(window).sort()).toEqual(['contestType', 'coveredSlots', 'drawnAt', 'id', 'leagueStatus', 'name', 'sportEventIds', 'squaresGame', 'status']);
         expect(window).toEqual(expect.objectContaining({ status: ContestStatus.OPEN, leagueStatus: LeagueStatus.ACTIVE, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id] }));
-        expect(window.coveredSlots).toEqual([{ seasonSlotId: covered.seasonSlotId, sportEventId: event.id, status: SeasonSlotStatus.SCHEDULED, startsAt: covered.startsAt, locksAt: covered.locksAt }]);
+        expect(window.coveredSlots).toEqual([{ seasonSlotId: covered.seasonSlotId, sportEventId: event.id, status: SeasonSlotStatus.SCHEDULED, locksAt: covered.locksAt }]);
       });
     });
 

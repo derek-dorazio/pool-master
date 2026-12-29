@@ -382,7 +382,7 @@ export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportU
  * Don't use for: its picks or its pages (`ContestWithDraw`).
  */
 export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' | 'leagueStatus' | 'drawnAt' | 'squaresGame' | 'sportEventIds'>
-  & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt'>[] };
+  & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'locksAt'>[] };
 
 /** An open contest as the plan usage names it (#3978): its entry window and its name. */
 export type OpenContestWindow = ContestEntryWindow & Pick<Contest, 'name'>;

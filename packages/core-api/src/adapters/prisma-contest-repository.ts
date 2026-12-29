@@ -189,7 +189,6 @@ const OPEN_CONTEST_WINDOW_SELECT = {
         select: {
           id: true,
           status: true,
-          startsAt: true,
           locksAt: true,
           eventSlot: COVERED_SLOT_PLAY_ORDER_SELECT.eventSlot,
         },
@@ -1029,7 +1028,6 @@ function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN
     seasonSlotId: seasonSlot.id,
     sportEventId: seasonSlot.eventSlot?.sportEventId ?? null,
     status: seasonSlot.status,
-    startsAt: seasonSlot.startsAt,
     locksAt: seasonSlot.locksAt,
   }));
   return {
