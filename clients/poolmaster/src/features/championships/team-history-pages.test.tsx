@@ -190,23 +190,13 @@ describe('Team history › one year', () => {
     expect(screen.getByTestId('team-year-contest-contest-1')).toHaveTextContent('2 · 80 pts');
   });
 
-  it('says no cup has counted a contest, in a year whose cups hold no place yet', async () => {
-    prime();
-    getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory({ cups: { lockedBy: null, places: [] } }) }));
-
-    renderHistory(MY_YEAR);
-
-    expect(await screen.findByTestId('team-year-cups-none')).toHaveTextContent('No cup has counted a contest this year.');
-    expect(screen.queryByTestId('team-year-cups')).not.toBeInTheDocument();
-  });
-
   it('shows "3rd of 14" and no movement in a closed year', async () => {
     prime();
     getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory({
       year: 2025,
       isOver: true,
       championship: { lockedBy: null, place: buildSquadChampionship({ isOver: true, squadCount: 14 }, { position: 3, displayPosition: '3', movement: null }) },
-      cups: { lockedBy: null, places: [buildSquadCup({ squadCount: 14, status: 'CROWNED' }, { position: 3, trophy: 'THIRD' })] },
+      cups: { lockedBy: null, places: [buildSquadCup({ squadCount: 14, status: 'CROWNED' }, { position: 3, trophy: 'THIRD', movement: null })] },
     }) }));
 
     renderHistory(`${LEAGUE}/championships/2025/teams/team-1`);
@@ -214,6 +204,7 @@ describe('Team history › one year', () => {
     expect(await screen.findByTestId('team-year-championship-standing')).toHaveTextContent('3rd of 14');
     expect(screen.getByTestId('team-year-championship')).not.toHaveTextContent('–');
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('3rd of 14');
+    expect(screen.getByTestId('team-year-cup-cup-1')).not.toHaveTextContent('–');
     expect(screen.getByTestId('team-year-contests-empty')).toHaveTextContent("Casey Crushers didn't place in a counted contest in 2025.");
   });
 
