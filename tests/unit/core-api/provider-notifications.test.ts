@@ -57,7 +57,7 @@ const MAPPED_GAME: ProviderMappedGame = {
 };
 
 /** The league whose scores each BALLDONTLIE league sends, by its code there. */
-const SCORED_LEAGUES: Readonly<Record<string, string>> = { nfl: 'league-nfl', nba: 'league-nba' };
+const SCORED_LEAGUES: ReadonlyMap<string, string> = new Map([['nfl', 'league-nfl'], ['nba', 'league-nba']]);
 
 function setup(
   live: ProviderNotifiedEvent[],
@@ -76,7 +76,10 @@ function setup(
     sportEvents: { findNotifiedEventsByProviderId, findNotifiedEventsOfGames },
     games: { findNotifiedGames, recordProviderNotification: recordGameNotification, recordEventNotification },
     sportLeagues: {
-      findScoredFromProviderLeague: async (code, providerLeagueCode) => (SCORED_LEAGUES[providerLeagueCode] === undefined ? null : { provider: { id: 'provider-bdl', code }, sportLeagueIds: [SCORED_LEAGUES[providerLeagueCode]] }),
+      findScoredFromProviderLeague: async (code, providerLeagueCode) => {
+        const sportLeagueId = SCORED_LEAGUES.get(providerLeagueCode);
+        return sportLeagueId === undefined ? null : { provider: { id: 'provider-bdl', code }, sportLeagueIds: [sportLeagueId] };
+      },
     },
     findings: { raiseOfProvider },
     jobs: queue,
