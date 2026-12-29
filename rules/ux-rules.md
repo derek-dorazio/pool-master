@@ -388,7 +388,15 @@ administration area (root admin included), reusing the same shared components.
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.
 5. **One edit for all properties.** An entity's editable properties are edited
-   together on one form with one Save, never a dialog per property.
+   together on one form with one Save, never a dialog per property. That Save is
+   one request, so it cannot half apply. **And each setting is changed in one
+   place.** One page holds the control, and one group of settings has one such
+   page (the championship and the cups are configured on the Championship
+   settings page and nowhere else, #4123). Everywhere else that needs it links
+   there: a settings row, a setup guide step, a "switched off" note. A second
+   switch, or a second form that writes the same setting, is not added for
+   convenience. The one exception is an email's "Stop these emails" link, which
+   mail clients require.
 6. **Danger zone.** Destructive actions sit in their own marked section at the
    bottom of the settings page (a `SectionCard` with `tone="danger"` whose
    `SectionRow`s name each action, say what it does in `facts` and hold its
@@ -610,6 +618,21 @@ administration area (root admin included), reusing the same shared components.
     to the league's plan page. It is never hidden, and never a sentence on why
     the plan leaves it out.
 
+    The same holds for anything smaller (the owner, 2026-12-28 and 12-29):
+    **what the plan leaves out is shown greyed with the plan note, never
+    hidden.** One setting inside a form is its usual control, disabled, with the
+    note beside it. One row stays in its list with the note as its fact. One
+    choice in a picker stays in the picker, and choosing it shows the note in
+    place of the content: a year picker lists every year of the league's, the
+    ones the plan can't show included (#4114). A commissioner's note names the
+    lowest plan that includes the thing and links to the plan page; a member's
+    says only that it isn't available. The page reads what is locked from the
+    API (the league's plan entitlements, or the read's own answer), holds no
+    rule of its own about which plan has what, and never asks for the locked
+    content. The API still refuses the locked read or write; the greying is not
+    the guard. Create contest is the one screen that greys nothing up front and
+    answers with the upgrade prompt instead (item 19).
+
     Data is never a raw `ul`/`li`/`ol` (#1590). Anything that is a row (a
     name, maybe a fact line, a figure or an action: a contest's events, a
     setting with its checkbox, a contest over a limit) is a `SectionRow` in a
@@ -748,6 +771,26 @@ administration area (root admin included), reusing the same shared components.
     "I'm sorry, you've used your [n] sports leagues with your Pro tier, you can
     create this contest by upgrading to Premium", linking the Plan page, and on
     the top plan stops at the cap.
+20. **Cups, trophies and championships appear only on the Championships pages**
+    (the owner, 2026-12-29): the pages under the league menu's Championships
+    (Championship, Trophy case, Points race, a team's history there) and All
+    years. League Home, My team, a team's page, Members, the contest pages and
+    lists, and the entry pages show no cup, trophy, medal, record or
+    championship standing, and make no read for one. Outside those pages only
+    these stay:
+    - the menu item itself, and one row on a team's page that opens that team's
+      history;
+    - for commissioners, the one Championships row in League settings with the
+      Championship settings page it opens, and the setup guide's step that opens
+      the same page;
+    - the names of these features in a plan's feature list;
+    - the Year in review email.
+
+    A contest's own winner (the final results email's trophy band, the winner
+    on its leaderboard) is that contest's result and is not one of these. Any
+    other place needs the owner's yes, asked for by naming the page and what it
+    would show, before it is built. What still breaks this goes with #4121
+    (League Home), #4122 (team pages) and #4123 (League settings).
 
 ## 13. Event Pages
 
@@ -908,7 +951,15 @@ extra text answers:
 8. **A count shows where its list shows.** "14 entries" is printed above the entries, by the grid
    or the list's heading, and not on a card, row or menu that leads there
    (`architecture-rules.md` §5 *Every data call says what it is for*, **A list's count belongs to
-   the page that lists it**).
+   the page that lists it**). A place in a contest or championship still running follows it: a page
+   that does not list the entries says "3rd", never "3rd of 12".
+9. **A contest over several weeks or slots opens on its totals and one week.** The page shows
+   each entry's running total and the current week or slot; an earlier one is loaded by the click
+   that opens it (a tab, a switcher, an expand), one at a time. The API holds the same line: the
+   answer carries the totals and the one slot asked for by id, never an array of weeks on each
+   entry, and its read touches no other slot's picks or games (`architecture-rules.md` §2 *A list
+   answers summaries; an id answers the detail*). It is one rule for every contest type and every
+   league. The boards that still send every week move with #4098; nothing new is built that way.
 
 The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 `InfoPopover` or sets a `title=` attribute on a DOM element.

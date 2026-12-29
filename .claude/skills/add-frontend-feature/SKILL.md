@@ -36,7 +36,7 @@ extend it when it is almost right. A second hand-built copy is what the rule of 
 
 ## Self-check before review
 
-Walk the changed surface against these. Each maps to a section of `rules/react-uirules.md`, and
+Walk the changed surface against these. Each maps to a section of `rules/react-ui-rules.md`, and
 several are scanner-enforced, so a miss fails CI rather than review.
 
 - **State ownership** — TanStack Query owns server state; local state owns local UI state;
@@ -50,6 +50,12 @@ several are scanner-enforced, so a miss fails CI rather than review.
 - **One list read, detail on open** — a list page calls its list read once. A row's detail is
   read when the row is opened, for that one id, never for every row
   (`rules/react-ui-rules.md` §4 *A list page reads its list once*).
+- **No timer of your own** — a read repeats only at the time its answer gives
+  (`rules/architecture-rules.md` §2 *The server says when to check again*).
+- **In its place** — cups, trophies and championships stay on the Championships pages, a setting
+  is changed on one page and linked from the rest, and what the plan leaves out is greyed, not
+  hidden (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* items 20, 5 and 13). A
+  contest over several weeks opens on its totals and one week (§15 *Showing More* item 9).
 - **Component reuse** — repeated markup and helpers get extracted or routed to shared UI
   primitives. No bare `<button>`/`<input>`/`<textarea>` where a shared primitive exists.
 - **Theme discipline** — semantic theme tokens and CSS variables. No inline theme styles,

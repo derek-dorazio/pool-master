@@ -173,6 +173,36 @@ the same shapes by hand and review holds the rest.
 
 There is no lint rule, check script or list of excused routes for this, and none is added.
 
+### The server says when to check again
+
+Most reads have no timer: a page reads on load, after the viewer's own write, and when something is
+opened. Where an open page must notice a change by itself, the API decides when it asks again
+(the owner, 2026-12-28).
+
+- **The answer carries the time.** A read that is repeated answers `checkAgainAt`, and null when
+  there is nothing left to watch for. The page sets one timer from it and stops on null. It holds
+  no interval, no threshold and no test of a status or a date to decide
+  (`domain-model-conventions-rules.md` §17 *The web app holds no domain values*). The answer also
+  carries the server's own time, so the wait does not depend on the device's clock.
+- **The time is worked out for each request, never cached.** A cache shared between viewers keeps
+  facts (the status, the lock time). `checkAgainAt`, the access check and anything about the viewer
+  are worked out after it: a kept "30 seconds from now" reaches the next reader already due.
+- **The repeated question is a small one about the page's own subject.** A contest page asks for the
+  contest's status (`getContestStatus`), not for the whole contest, and reads the contest again only
+  when that answer shows a change.
+- **A page never polls something else to learn about its subject.** A contest page does not re-read
+  an event, its field or its games to find out how the contest stands. A fact the page needs while
+  it repeats is a field of the read it repeats; a change that read does not carry shows at the next
+  load (telling open pages is #4083).
+- **One repeating read does the work.** Before a contest is live that is its status; once live, its
+  board, which also says when the contest is final. A page repeats a second read only for something
+  it shows that the first cannot carry, such as the boxes other members claim on an open squares
+  board.
+
+The fixed intervals still in the web app are not a pattern to copy, and no new one is added: the
+contest page's goes with #4095, the live boards' with #4097, the Points race's with #4112. The root
+admin counts (findings, starts, activity) keep theirs until those reads are next changed.
+
 ### OpenAPI Rules
 
 - The live Fastify app is the source for exported OpenAPI, not a hand-written YAML file.
