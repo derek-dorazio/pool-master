@@ -1,6 +1,6 @@
 import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-write';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '../../../packages/shared/domain';
+import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '../../../packages/shared/domain';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -10,6 +10,7 @@ import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
 import { buildProviderMapping, buildSportLeague, buildProviderSyncRun } from '../../factories';
 import { syncedBy } from '../../support/selected-mapping';
 import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import type { WholeSportLeague } from '../../support/sport-league-reads';
 
 /** A read that rewrote one Game's stat rows (#3283). */
 const ONE_GAME_WRITTEN = summarizeSyncWriteRows([{ entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED, internalId: 'game-1', before: { statRows: 1 }, after: { statRows: 2 } }]);
@@ -26,7 +27,7 @@ const EVENT_ID = '00000000-0000-4000-8000-000000000002';
 const GAME_ID = '00000000-0000-4000-8000-000000000003';
 const NOW = new Date('2027-01-11T20:00:00.000Z');
 
-function harness(options: { league?: SportLeague | null; result?: () => Promise<GameBoxScoreSyncResult> } = {}) {
+function harness(options: { league?: WholeSportLeague | null; result?: () => Promise<GameBoxScoreSyncResult> } = {}) {
   const league = options.league === undefined
     ? buildSportLeague({ id: LEAGUE_ID, syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl' }))})
     : options.league;
@@ -69,7 +70,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
   });
   const interruptedRuns = jest.spyOn(runLedger, 'failInterruptedRunsOfJob').mockImplementation(async (_jobId: string) => { asked.push(['interrupted runs failed']); return 1; });
   const sync = new EventBoxScoreSync({
-    sportLeagues: { findById: () => Promise.resolve(league) },
+    sportLeagues: { findSyncProvidersOf: () => Promise.resolve(league) },
     boxScores: boxScoresAnswering((_sportLeagueId, _sportEventId, gameIds) => {
       asked.push(gameIds);
       return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });

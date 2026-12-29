@@ -14,7 +14,7 @@ import {
   sportLeagueSetupChecksOf,
   syncProviderOf,
   type SetupCheckSeason,
-  type SportLeague,
+  type SportLeagueSyncProviders,
   type SportLeagueSeasonDetail,
   type SportLeagueSetupCheck,
 } from '@poolmaster/shared/domain';
@@ -22,7 +22,7 @@ import type { Clock } from '../../core/clock';
 import type { IngestionConfigService } from '../platform/ingestion-config-service';
 
 export interface SportLeagueSetupChecksServiceDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   /** Its Seasons with their provider ids and slots, as the Structure tab reads them: read only before switch-on. */
   seasons: Pick<SportLeaguePageReader, 'readSeasons'>;
   /** Its open findings needing action of the checks' homes: read only once it is switched on. */
@@ -37,7 +37,7 @@ export class SportLeagueSetupChecksService {
 
   /** The league's setup checks in check order; null when the league does not exist. */
   async listSetupChecks(sportLeagueId: string): Promise<SportLeagueSetupCheck[] | null> {
-    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
+    const sportLeague = await this.deps.sportLeagues.findSyncProvidersOf(sportLeagueId);
     if (sportLeague === null) return null;
     const [seasons, openFindings, config] = await Promise.all([
       sportLeague.isActive ? [] : this.deps.seasons.readSeasons(sportLeagueId),
@@ -55,7 +55,7 @@ export class SportLeagueSetupChecksService {
 }
 
 /** Each Season as the checks judge it: the events provider's id for it, and its slots. */
-function setupSeasonsOf(sportLeague: SportLeague, seasons: readonly SportLeagueSeasonDetail[]): SetupCheckSeason[] {
+function setupSeasonsOf(sportLeague: SportLeagueSyncProviders, seasons: readonly SportLeagueSeasonDetail[]): SetupCheckSeason[] {
   const events = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
   return seasons.map((season) => ({
     startsAt: season.startsAt,

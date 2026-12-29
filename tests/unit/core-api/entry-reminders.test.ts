@@ -154,9 +154,9 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
         salaryCaps: async () => new Map(),
       },
       sportLeagues: {
-        findById: async (id) => {
-          reads.push(`sportLeague:${id}`);
-          return world.sportLeagueRepo().findById(id);
+        findNames: async (ids) => {
+          reads.push(...ids.map((id) => `sportLeague:${id}`));
+          return world.sportLeagueRepo().findNames(ids);
         },
       },
       squares: { findSquares: async (contestId) => boxes.filter((box) => box.contestId === contestId) },

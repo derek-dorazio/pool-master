@@ -29,7 +29,7 @@ const SEASONS = [
 
 function scopesOver(overrides: { league?: unknown; event?: unknown; loaded?: unknown[] } = {}) {
   const deps = {
-    sportLeagues: { findById: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
+    sportLeagues: { findSyncProvidersOf: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
     seasons: { findSeasonForSync: jest.fn((at: { sportLeagueId: string; sportLeagueSeasonId: string }, _mappingId: string) => Promise.resolve(SEASONS.find((each) => each.sportLeagueId === at.sportLeagueId && each.id === at.sportLeagueSeasonId) ?? null)) },
     sportEvents: { findFeedReference: jest.fn().mockResolvedValue(overrides.event === undefined ? EVENT : overrides.event), findFeedScope: jest.fn().mockResolvedValue(null) },
     documents: { findLoadedScopes: jest.fn().mockResolvedValue(overrides.loaded ?? []) },
@@ -135,7 +135,7 @@ describe('ProviderDocumentScopes.downloadsOf', () => {
     const { deps, scopes } = scopesOver();
 
     expect((await scopes.downloadsOf({ sportLeagueId: LEAGUE.id, sportEventId: null, kinds: [] })).size).toBe(0);
-    expect(deps.sportLeagues.findById).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.findSyncProvidersOf).not.toHaveBeenCalled();
     expect(deps.documents.findLoadedScopes).not.toHaveBeenCalled();
   });
 });
