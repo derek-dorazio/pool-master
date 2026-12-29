@@ -27,14 +27,14 @@ export type ActivityReading = { span: DateGridFilter['span'] | null; window: Act
  * admin asking, so the window read is kept and nothing is read again. A calendar span ("Today")
  * is another window only once its day has turned.
  */
-export function activityReading(current: ActivityReading | null, filters: ColumnFiltersState): ActivityReading {
+export function activityReading(current: ActivityReading | null, filters: ColumnFiltersState, now: number = Date.now()): ActivityReading {
   const span = startedFilter(filters)?.span ?? null;
   if (current !== null && current.span === span && span?.kind !== 'calendar') return current;
-  return { span, window: activityWindow(filters) };
+  return { span, window: activityWindow(filters, now) };
 }
 
 /** The window a grid's filters call for: its Started filter's span (open-ended for Past N), else every job kept. */
-export function activityWindow(filters: ColumnFiltersState, now: number = Date.now()): ActivityWindow {
+function activityWindow(filters: ColumnFiltersState, now: number): ActivityWindow {
   const span = startedFilter(filters);
   // A Past span reads up to now each time, so it asks for no end.
   const to = span === null || isSpanToNow(span.span) ? null : span.to;

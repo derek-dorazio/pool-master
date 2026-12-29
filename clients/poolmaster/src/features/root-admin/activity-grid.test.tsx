@@ -7,7 +7,7 @@ import type { ActivityJobDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ActivityGrid } from './activity-grid';
 import { RootAdminActivityPage } from './root-admin-activity-page';
-import { activityReading, activityWindow } from './activity-window';
+import { activityReading } from './activity-window';
 import { activityCountLine, useActivity, type ActivityScope } from './use-activity';
 import { z } from 'zod';
 
@@ -444,11 +444,11 @@ describe('activityReading', () => {
   });
 });
 
-describe('activityWindow', () => {
+describe('activityReading window', () => {
   const NOW = Date.parse('2026-11-19T12:00:00.000Z');
 
   it('reads every job kept, the past 30 days, when the Started filter is cleared', () => {
-    expect(activityWindow([], NOW)).toEqual({ from: '2026-10-20T12:00:00.000Z', to: null });
+    expect(activityReading(null, [], NOW).window).toEqual({ from: '2026-10-20T12:00:00.000Z', to: null });
   });
 
   it('reads from the Started filter\'s first instant, and to its last when it has one', () => {
@@ -456,16 +456,16 @@ describe('activityWindow', () => {
     const from = Date.parse('2026-11-18T00:00:00.000Z');
     const to = Date.parse('2026-11-18T23:59:59.999Z');
 
-    expect(activityWindow([{ id: 'started', value: { kind: 'date', span, from, to, timeZone: 'UTC', match: 'overlaps' } }], NOW))
+    expect(activityReading(null, [{ id: 'started', value: { kind: 'date', span, from, to, timeZone: 'UTC', match: 'overlaps' } }], NOW).window)
       .toEqual({ from: '2026-11-18T00:00:00.000Z', to: '2026-11-18T23:59:59.999Z' });
-    expect(activityWindow([{ id: 'started', value: { kind: 'date', span, from: null, to, timeZone: 'UTC', match: 'overlaps' } }], NOW).from)
+    expect(activityReading(null, [{ id: 'started', value: { kind: 'date', span, from: null, to, timeZone: 'UTC', match: 'overlaps' } }], NOW).window.from)
       .toBe('2026-10-20T12:00:00.000Z');
   });
 
   it('leaves a Past span\'s end open, so a job queued after the filter was applied is still read', () => {
     const span = { kind: 'relative', toward: 'past', amount: 1, unit: 'd' } as const;
 
-    expect(activityWindow([{ id: 'started', value: { kind: 'date', span, from: NOW - 24 * 60 * 60_000, to: NOW, timeZone: 'UTC', match: 'overlaps' } }], NOW))
+    expect(activityReading(null, [{ id: 'started', value: { kind: 'date', span, from: NOW - 24 * 60 * 60_000, to: NOW, timeZone: 'UTC', match: 'overlaps' } }], NOW).window)
       .toEqual({ from: '2026-11-18T12:00:00.000Z', to: null });
   });
 });
