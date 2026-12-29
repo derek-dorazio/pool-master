@@ -3,7 +3,7 @@
  * slice and a settled slot's saved rows are both shaped here, by the same functions, so an entry
  * reads the same before and after its slot settles.
  */
-import type { LineupValue, LeaderboardKind, MatchStatus, PickOutcome, SportEventParticipantStatus, ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import type { LeaderboardKind, MatchStatus, PickOutcome, SportEventParticipantStatus, ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, PickedFieldRow } from '@poolmaster/shared/db';
 import type {
   ContestEntryBracketGameDto,
@@ -13,6 +13,7 @@ import type {
   PickEmBoardGameDto,
   SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
+import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
 import type { LeaderboardPickDto } from './contests.mapper';
 import type { PickEmBoardGameRow } from './pick-em-leaderboard.mapper';
@@ -25,8 +26,17 @@ export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 
 /** The entry in the slot shown. */
 export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;
 
-export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail): ContestEntryStandingDetailDto {
-  return { id: entry.id, name: entry.name, squad: { id: entry.squadId, name: entry.squadName }, ...row, contestSeasonSlotId, ...shown };
+export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, { answeredAt, checkAgainAt }: BoardCheckTimes): ContestEntryStandingDetailDto {
+  return {
+    id: entry.id,
+    name: entry.name,
+    squad: { id: entry.squadId, name: entry.squadName },
+    ...row,
+    contestSeasonSlotId,
+    ...shown,
+    answeredAt: answeredAt.toISOString(),
+    checkAgainAt: checkAgainAt?.toISOString() ?? null,
+  };
 }
 
 /** What an opened row shows of a picked participant beside its score: who it is, and its own result lines. */
@@ -121,7 +131,13 @@ export type PickEmPicks = PicksOf<typeof LeaderboardKind.PICK_EM>;
 export type SurvivorPicks = PicksOf<typeof LeaderboardKind.SURVIVOR>;
 
 /** What a lineup's opened row shows beside its picks. */
-export type LineupTotals = { lineupValue: LineupValue | null; spend: RosterPicks['spend'] };
+export type LineupTotals = Pick<RosterPicks, 'lineupValue' | 'spend' | 'roundNumbers'>;
+
+/** The rounds the picks have a score in, and those they are scored for without playing, in round order. */
+export function shownRoundNumbers(picks: readonly Pick<ContestEntryStandingPickDto, 'golf'>[]): number[] {
+  const roundNumbers = picks.flatMap(({ golf }) => (golf === null ? [] : [...golf.rounds.map((round) => round.roundNumber), ...golf.unplayedRoundNumbers]));
+  return [...new Set(roundNumbers)].sort((left, right) => left - right);
+}
 
 /** A pick'em game as its board shows it. */
 function toPickEmBoardGame(game: PickEmBoardGameRow): PickEmBoardGameDto {

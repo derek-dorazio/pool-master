@@ -16,7 +16,7 @@ import {
 import { readsOf } from '@/lib/api-reads';
 import { leaderboardRefusalOf } from './contest-leaderboard';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
-import { nextCheckIn, useContestStatusOfBoard } from './use-contest-query';
+import { nextCheckIn, useContestOnceSettled, useContestStatusOfBoard } from './use-contest-query';
 
 /**
  * A contest's standings reads, whichever board its type has (the roster board on every event, a
@@ -36,20 +36,22 @@ export function leaderboardReads(contestId: string) {
 }
 
 /**
- * One entry's opened leaderboard row (#4096): its place and total in the contest, and its picks in
- * one covered slot as the viewer may see them, on its board's cadence. Reads nothing until the
- * slot is known.
+ * One entry's opened leaderboard row (#4096), or its own page: its place and total in the contest,
+ * and its picks in one covered slot as the viewer may see them. Read again when the API says to,
+ * and never once that slot has settled.
  */
-export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, entryId, status }: {
+export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, entryId }: {
   contestId: string;
-  contestSeasonSlotId: string | null;
+  contestSeasonSlotId: string;
   entryId: string;
-  status: ContestStatus | null | undefined;
 }) {
-  return useQuery({
-    ...getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId: contestSeasonSlotId ?? '' } }),
-    ...leaderboardCadence(contestId, status, contestSeasonSlotId !== null),
+  const standing = useQuery({
+    ...getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } }),
+    retry: false,
+    refetchInterval: (read) => nextCheckIn(read.state.data),
   });
+  useContestOnceSettled(contestId, standing.data);
+  return standing;
 }
 
 /**

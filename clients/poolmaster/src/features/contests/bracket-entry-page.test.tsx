@@ -338,34 +338,6 @@ describe('Bracket contest entry page', () => {
     expect(screen.queryByTestId('bracket-submit-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
   });
-
-  it('keeps another member\'s bracket hidden until the contest\'s lock, under its entry name only', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ entryId: 'entry-2', entryName: 'Chalk All The Way', ownEntry: false, games: emptyBracketGames(), points: null, maxPossiblePoints: null }) });
-    renderBracketEntry('entry-2');
-
-    expect(await screen.findByTestId('bracket-picks-hidden')).toHaveTextContent('This bracket stays hidden until 3/19/2099, 3:55 PM UTC.');
-    expect(screen.getByTestId('contest-entry-header-name')).toHaveTextContent('Chalk All The Way');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Hidden until the event starts$/);
-    expect(screen.queryByTestId('bracket-board')).not.toBeInTheDocument();
-  });
-
-  it('opens another member\'s filled bracket read-only once its games are revealed, its champion named as theirs, not yours', async () => {
-    setDeviceWidth(1280);
-    const revealed = filledBracketGames().map((game) => ({ ...game, locked: true, revealed: true }));
-    primeMocks({
-      contest: bracketContestFixture({ status: 'ACTIVE' }),
-      gamePicks: gamePicksFixture({ entryId: 'entry-2', entryName: 'Chalk All The Way', ownEntry: false, status: 'SUBMITTED', games: revealed, points: 0, maxPossiblePoints: 11 }),
-    });
-    renderBracketEntry('entry-2');
-
-    expect(await screen.findByTestId('contest-entry-header-name')).toHaveTextContent('Chalk All The Way');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Submitted$/);
-    expect(team(3, 1, TEAMS.duke.sportEventParticipantId)).not.toHaveRole('button');
-    expect(screen.getByTestId('bracket-champion')).toHaveTextContent('Champion');
-    expect(screen.getByTestId('bracket-champion')).not.toHaveTextContent('Your champion');
-    expect(screen.queryByTestId('bracket-finish')).not.toBeInTheDocument();
-    expect(saveGamePicksMock).not.toHaveBeenCalled();
-  });
 });
 
 describe('Bracket contest entry page › a second-chance bracket', () => {
@@ -414,14 +386,5 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
     expect(screen.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Open until 3/28/2099, 9:55 PM UTC');
     expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by 3/28/2099, 9:55 PM UTC');
     expect(screen.queryByText(/3\/19\/2099/)).not.toBeInTheDocument();
-  });
-
-  it('keeps another member\'s second-chance bracket hidden until the contest\'s lock on the round it starts in', async () => {
-    primeMocks({ contest: bracketContestFixture({ locksAt: ELITE_EIGHT_LOCK }), gamePicks: gamePicksFixture({ entryId: 'entry-2', ownEntry: false, games: secondChanceBracketGames(), points: null, maxPossiblePoints: null }) });
-    renderBracketEntry('entry-2');
-
-    expect(await screen.findByTestId('bracket-picks-hidden'))
-      .toHaveTextContent('This bracket stays hidden until 3/28/2099, 9:55 PM UTC.');
-    expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Hidden until the event starts');
   });
 });

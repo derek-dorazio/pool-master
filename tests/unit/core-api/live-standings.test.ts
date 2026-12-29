@@ -439,9 +439,9 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     await standings().queueDue(after(ROUND_1_DONE, 31));
 
     const [toAna] = emailsTo(ana.user.id);
-    expect(toAna.textBody).toContain(`1. Entry e1, yours, -6 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e1>`);
-    expect(toAna.htmlBody).toContain(`href="https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e1"`);
-    expect(toAna.htmlBody).not.toContain('?entry=e2');
+    expect(toAna.textBody).toContain(`1. Entry e1, yours, -6 <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e1>`);
+    expect(toAna.htmlBody).toContain(`href="https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e1"`);
+    expect(toAna.htmlBody).not.toContain('/entries/e2');
   });
 
   it('queues each round\'s standings once however many checks run in its hour, and none more than an hour late', async () => {
@@ -566,7 +566,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
 
     const [toAna] = emailsTo(ana.user.id);
     expect(toAna.subject).toBe('After round 2: Masters Pick 6');
-    expect(toAna.textBody).toContain(`Missed the cut from Entry e1: Golfer g2. <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e1>`);
+    expect(toAna.textBody).toContain(`Missed the cut from Entry e1: Golfer g2. <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e1>`);
   });
 
   it('sends a season contest\'s result for an event once it settles, with each entry\'s result in it and the next event, but not after the last event', async () => {
@@ -761,8 +761,8 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(toBen.subject).toBe('After Week 1: NFL Pick\'em');
     expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotOf(world, contest.id, week1.id) });
     expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won Week 1.');
-    expect(toBen.textBody).toContain(`Week 1, everyone:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n`);
-    expect(toBen.textBody).toContain(`Season standings, by points:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n3. Entry e3, yours, 0`);
+    expect(toBen.textBody).toContain(`Week 1, everyone:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e2>\n`);
+    expect(toBen.textBody).toContain(`Season standings, by points:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e2>\n3. Entry e3, yours, 0`);
     expect(toBen.textBody).toContain('Next week: Week 2, first kickoff');
     expect(toBen.textBody).toContain(`Make picks for next week: https://app.example.test/league/OFFICE24/contests/${contest.id}\n`);
     const [toCasey] = emailsTo(casey.user.id);
@@ -860,7 +860,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
 
     const [toBen] = emailsTo(ben.user.id);
     expect(toBen.subject).toBe('After Wild Card Round: Playoff Survivor');
-    expect(toBen.textBody).toContain(`Entry e2 is out: Chicago Bears didn't win in Wild Card Round. <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>`);
+    expect(toBen.textBody).toContain(`Entry e2 is out: Chicago Bears didn't win in Wild Card Round. <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e2>`);
     expect(toBen.textBody).toContain('Next week: Divisional Round, first kickoff');
     expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotIds[0] });
   });
@@ -1037,7 +1037,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const [toBen] = emailsTo(ben.user.id);
     expect(toBen.subject).toBe('After Week 1: Last One Standing');
     expect(toBen.textBody).toContain('Week 1 is done. 1 of 3 entries is still in Last One Standing.');
-    expect(toBen.textBody).toContain(`Entry e2 is out: Chicago Bears didn't win in Week 1. <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>`);
+    expect(toBen.textBody).toContain(`Entry e2 is out: Chicago Bears didn't win in Week 1. <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e2>`);
     expect(toBen.textBody).toContain('Entry e3 is out: it had no pick in Week 1.');
     expect(toBen.textBody).toContain('Standings, by weeks survived:\n1. Entry e1, 1\nT2. Entry e2, yours, 0, out');
     expect(toBen.textBody).not.toContain('Make picks for next week');
@@ -1179,7 +1179,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(toBen.subject).toBe('After First Round: March Madness');
     expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(tournament.id, 1) });
     expect(toBen.textBody).toContain('First Round of NCAA Tournament is done.');
-    expect(toBen.textBody).toContain(`Entry e2: your champion, Kansas, is out, with 120 points possible. <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>`);
+    expect(toBen.textBody).toContain(`Entry e2: your champion, Kansas, is out, with 120 points possible. <https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/e2>`);
     expect(toBen.textBody).not.toContain('Duke');
     expect(toBen.textBody).toContain('Standings, by points:\n1. Entry e1, 30\n2. Entry e2, yours, 20');
     expect(toBen.textBody).toContain('Next round: Second Round, Sat, Mar 21, 2026');

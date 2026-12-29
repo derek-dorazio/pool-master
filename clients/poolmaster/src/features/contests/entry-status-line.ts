@@ -17,12 +17,8 @@ export function entryStatusLine({
   locks?: string;
   /** The entry's own, and its picks can still change. */
   isOpen: boolean;
-  /** Null while another team's entry is hidden. */
-  status: ContestEntryStatus | null;
+  status: ContestEntryStatus;
 }): string {
-  if (status === null) {
-    return displayString('page.contests.statusHidden');
-  }
   if (!isOpen) {
     return enumLabel('ContestEntryStatus', status);
   }

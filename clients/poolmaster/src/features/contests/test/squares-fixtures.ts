@@ -16,6 +16,7 @@ export const SQUARES_KICKOFF = '2099-02-07T23:30:00.000Z';
 export function squaresContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
     membersPick: true,
+    picksPlayers: false,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,

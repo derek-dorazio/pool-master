@@ -58,7 +58,6 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
-        canSelect
         group={buildGroup(["sep-1"])}
         isBusy={false}
         isExpanded
@@ -95,7 +94,6 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     render(
       <EditableSelectionGroup
         noun={sportVocabulary(Sport.BASKETBALL).participant} sport="BASKETBALL"
-        canSelect
         group={group}
         isBusy={false}
         isExpanded
@@ -113,7 +111,6 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
-        canSelect
         group={buildGroup(["sep-1", "sep-2"])}
         isBusy={false}
         isExpanded
@@ -142,7 +139,6 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     const { unmount } = render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
-        canSelect
         group={buildGroup(["sep-1"])}
         isBusy={false}
         isExpanded={false}
@@ -209,7 +205,6 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
-        canSelect
         group={group}
         isBusy={false}
         isExpanded
@@ -247,7 +242,6 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
       <EditableSelectionGroup
         noun={{ one: "horse", many: "horses" }}
         sport="HORSE_RACING"
-        canSelect
         group={groupWithWithdrawn(["sep-1"])}
         isBusy={false}
         isExpanded
@@ -263,27 +257,12 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     expect(scratched).not.toHaveTextContent("Withdrawn");
   });
 
-  it("disables every golfer while a pick is saving or when the viewer cannot pick", () => {
-    const { rerender } = render(
+  it("disables every golfer while a pick is saving", () => {
+    render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
-        canSelect
         group={buildGroup(["sep-1"])}
         isBusy
-        isExpanded
-        onParticipantSelect={vi.fn()}
-        onToggle={vi.fn()}
-        setToggleRef={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId("contest-entry-participant-sep-3")).toBeDisabled();
-
-    rerender(
-      <EditableSelectionGroup
-        noun={GOLFER} sport="GOLF"
-        canSelect={false}
-        group={buildGroup(["sep-1"])}
-        isBusy={false}
         isExpanded
         onParticipantSelect={vi.fn()}
         onToggle={vi.fn()}

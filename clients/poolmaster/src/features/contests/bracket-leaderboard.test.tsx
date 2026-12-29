@@ -84,8 +84,7 @@ function renderLeaderboard(search = '') {
       <MemoryRouter initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1/leaderboard', search }]}>
         <Routes>
           <Route element={<><ContestLeaderboardPage /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId/leaderboard" />
-          <Route element={<><Destination testId="bracket-destination" /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId/leaderboard/:entryId" />
-          <Route element={<Destination testId="entry-destination" />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
+          <Route element={<><Destination testId="entry-destination" /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -163,16 +162,16 @@ describe('Bracket contest leaderboard', () => {
     await screen.findByText('Yours');
     fireEvent.click(screen.getByRole('link', { name: 'View bracket: Chalk All The Way' }));
 
-    expect(await screen.findByTestId('bracket-destination')).toHaveTextContent('entry-2');
+    expect(await screen.findByTestId('entry-destination')).toHaveTextContent('entry-2');
     expect(getGamePicksMock).not.toHaveBeenCalled();
   });
 
-  it('goes on to the bracket page of the entry a link names (?entry=), by replace, so Back leaves the contest', async () => {
+  it('goes on to the page of the entry a link names (?entry=), by replace, so Back leaves the contest', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
     renderLeaderboard('?entry=entry-2');
 
-    expect(await screen.findByTestId('bracket-destination')).toHaveTextContent('entry-2');
+    expect(await screen.findByTestId('entry-destination')).toHaveTextContent('entry-2');
     expect(screen.getByTestId('address')).toHaveTextContent(/^\|REPLACE$/);
   });
 
@@ -189,7 +188,7 @@ describe('Bracket contest leaderboard', () => {
     expect(await screen.findByTestId('bracket-leaderboard-row-entry-1')).toBeInTheDocument();
     expect(screen.queryByTestId('bracket-leaderboard-row-entry-2')).not.toBeInTheDocument();
     expect(JSON.stringify(getBracketLeaderboardMock.mock.calls)).toContain('"mine":"true"');
-    expect(screen.queryByTestId('bracket-destination')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('entry-destination')).not.toBeInTheDocument();
     expect(getGamePicksMock).not.toHaveBeenCalled();
   });
 

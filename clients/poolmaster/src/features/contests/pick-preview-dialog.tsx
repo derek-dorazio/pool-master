@@ -82,7 +82,6 @@ function RosterPickPreview({
       isBudget={isBudget}
       isBusy={previewQuery.isFetching}
       isEditable
-      isMyEntry
       isPreview
       lineupSummary={preview.lineupSummary}
       noun={noun}
@@ -99,7 +98,6 @@ function RosterPickPreview({
       }}
       pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: previewError() }) : null}
       pickedAtById={trialPickedAtById(trialIds)}
-      picksHidden={false}
       selectionGroups={selectionGroups}
       sport={sport}
     />

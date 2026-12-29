@@ -156,8 +156,7 @@ export function ContestEntryFrame({
   phaseLabel: string;
   /** The contest's rules as the page names them, such as a pick'em's mode; in the status callout. */
   rules?: string[];
-  /** The entry's status, or null while another team's entry is hidden. */
-  status: ContestEntryStatus | null;
+  status: ContestEntryStatus;
   /** The page's own lines in the status peek, after the contest's phase. */
   statusFacts?: EntryStatusFact[];
   /** Where the entry stands, in one short line under its name. */

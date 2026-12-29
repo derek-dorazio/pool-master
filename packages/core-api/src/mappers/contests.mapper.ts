@@ -41,6 +41,7 @@ import {
   formatParticipantScore,
   markSharedPlaces,
   membersPick,
+  picksPlayers,
   ScoringDefinition,
 } from '@poolmaster/shared/domain';
 import {
@@ -264,6 +265,7 @@ export function toContestDto(
     contestFormat: contestFormatForContestType(contest.contestType),
     contestType: contest.contestType,
     membersPick: membersPick(contest.contestType),
+    picksPlayers: picksPlayers(contest.contestType),
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
@@ -402,13 +404,14 @@ function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySumma
 /**
  * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
  * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup), and
- * which slots' picks the viewer may still change (`editableEntrySlots`).
+ * which slots' picks the viewer may still change (`editableEntrySlots`) and which slot its page
+ * opens on (`entryPageSlot`).
  * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
   entry: ContestEntryRow & { squadName: string },
   lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
-  editableSlotIds: ReadonlySet<string>,
+  { editableSlotIds, shownSlotId }: { editableSlotIds: ReadonlySet<string>; shownSlotId: string | null },
 ): ContestEntryDetailDto {
   return {
     ...toContestEntrySummary(entry),
@@ -418,6 +421,7 @@ export function toContestEntryDetail(
       status: slot.status,
       canEdit: editableSlotIds.has(slot.contestSeasonSlotId),
     })),
+    shownSlotId,
     tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),

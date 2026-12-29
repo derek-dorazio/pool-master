@@ -247,6 +247,7 @@ function primeMocks(opts?: {
         contestFormat: opts?.contestType === 'PICK_EM' || opts?.contestType === 'BRACKET' || opts?.contestType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
         contestType: opts?.contestType ?? 'TIERED',
         membersPick: opts?.contestType !== 'RANDOM_DRAW',
+        picksPlayers: false,
         leagueId: 'league-1',
         sport: 'GOLF',
         sportUrlSegment: 'golf',

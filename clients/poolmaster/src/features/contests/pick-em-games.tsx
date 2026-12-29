@@ -114,11 +114,9 @@ function PickEmGameCard({
   const displayPreferences = useDisplayPreferences();
   // A game outside a ranked pick'em's slate takes no pick and counts for nothing (#2165).
   const choosable = canChange && !game.locked && game.inSlate;
-  // Another entry's pick stays hidden until the game kicks off.
-  const isHidden = !gamePicks.ownEntry && !game.revealed;
   const pickedId = game.pick?.sportEventParticipantId ?? null;
   // A pick is only marked against the result once its game is under way.
-  const outcome = game.pick && (game.locked || game.revealed) ? pickOutcome(gamePicks, game.pick) : null;
+  const outcome = game.pick && game.locked ? pickOutcome(gamePicks, game.pick) : null;
   const isTiebreakerGame = game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId;
   const tiebreakerShown = gamePicks.tiebreakerValue !== null;
   return (
@@ -151,7 +149,7 @@ function PickEmGameCard({
           if (!team) {
             return <EmptyPickSlot key={index}>{displayString('page.contests.gamesToBeDecided')}</EmptyPickSlot>;
           }
-          const isPicked = !isHidden && team.sportEventParticipantId === pickedId;
+          const isPicked = team.sportEventParticipantId === pickedId;
           const spread = teamSpread(gamePicks, game, team);
           const testId = `pick-em-game-${game.roundNumber}-${game.matchNumber}-team-${team.sportEventParticipantId}`;
           return choosable ? (
@@ -172,16 +170,11 @@ function PickEmGameCard({
           );
         })}
       </div>
-      {isHidden ? (
-        <Text as="p" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-hidden`} variant="meta">
-          {displayString('page.contests.gamesShownAtKickoff')}
-        </Text>
-      ) : null}
-      {gamePicks.mode === PickEmMode.CONFIDENCE && !isHidden && game.inSlate ? (
+      {gamePicks.mode === PickEmMode.CONFIDENCE && game.inSlate ? (
         <ConfidenceValue canChange={choosable} game={game} gamePicks={gamePicks} isBusy={isBusy} onChange={onConfidence} />
       ) : null}
       {/* While the game can be picked, its tiebreaker is typed in the Name and submit card (#1769). */}
-      {isTiebreakerGame && !choosable && (gamePicks.ownEntry || tiebreakerShown) ? (
+      {isTiebreakerGame && !choosable ? (
         <Text as="p" data-testid="pick-em-tiebreaker-summary">
           {tiebreakerShown ? displayString('page.contests.gamesTiebreakerSaved', { n: gamePicks.tiebreakerValue ?? '' }) : displayString('page.contests.entryNoTiebreaker')}
         </Text>
@@ -195,7 +188,7 @@ function PickEmGameCard({
  * ranks each pick, and the tiebreaker game is marked (its number is typed in the Name and submit card). A pool that takes tie picks (#792)
  * offers the tie between the two teams. In a survivor week (#719) the tap
  * replaces the entry's one pick, and a team it used in another week can't be tapped. A game that has kicked off is locked
- * and marked against its result; on another entry each pick shows from its game's kickoff.
+ * and marked against its result.
  */
 export function PickEmGames({
   canChange,

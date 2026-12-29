@@ -87,6 +87,24 @@ export function useContestStatusOfBoard(contestId: string, board: { data: { cont
 }
 
 /**
+ * Reads the contest again when an entry being watched has just settled (its read asked for more
+ * checks and now asks for none): how the entry's own page, with no board under it, learns its
+ * contest is final. An entry settled when it was opened reads nothing more.
+ */
+export function useContestOnceSettled(contestId: string, standing: { checkAgainAt: string | null } | undefined) {
+  const queryClient = useQueryClient();
+  const isWatched = useRef(false);
+  const checkAgainAt = standing?.checkAgainAt;
+  useEffect(() => {
+    if (checkAgainAt === undefined) return;
+    if (checkAgainAt === null && isWatched.current) {
+      void queryClient.invalidateQueries({ queryKey: readsOf(getContestQueryKey, { path: { contestId } }) });
+    }
+    isWatched.current = checkAgainAt !== null;
+  }, [checkAgainAt, contestId, queryClient]);
+}
+
+/**
  * One contest by id, for a page that shows a live read under it: read on load, and again when the
  * status check says it changed (#4095). When the contest's status changes, `dependentReads` names
  * that read, which is then read again at once: its own poll starts at go-live and reads the final

@@ -341,7 +341,7 @@ export interface StandingsLine {
   /** Whether a squad the reader owns holds the entry. */
   isYours: boolean;
   /**
-   * On the reader's own line, the entry opened on the contest page (buildContestEntryUrl, #1762):
+   * On the reader's own line, the entry's own page (buildEntryUrl, #4105):
    * its name links there. Absent on everyone else's.
    */
   entryUrl?: string;
@@ -354,7 +354,7 @@ export interface StandingsLine {
 /** One of the reader's bracket entries' pick to win it all, and what the entry can still reach (E4). */
 export interface StandingsChampion {
   entryName: string;
-  /** The entry opened on the contest page (buildContestEntryUrl): its name links there. */
+  /** The entry's own page (buildEntryUrl): its name links there. */
   entryUrl: string;
   team: string;
   /** Whether the team is still playing. */
@@ -365,7 +365,7 @@ export interface StandingsChampion {
 /** One of the reader's survivor entries that went out in the week (E5). */
 export interface StandingsElimination {
   entryName: string;
-  /** The entry opened on the contest page (buildContestEntryUrl): its name links there. */
+  /** The entry's own page (buildEntryUrl): its name links there. */
   entryUrl: string;
   /** The team it picked; null when it had no pick. */
   team: string | null;
@@ -376,7 +376,7 @@ export interface StandingsElimination {
 /** Which of an entry's picks went out in the round: golfers who missed the cut. */
 export interface StandingsCutNews {
   entryName: string;
-  /** The entry opened on the contest page (buildContestEntryUrl): its name links there. */
+  /** The entry's own page (buildEntryUrl): its name links there. */
   entryUrl: string;
   names: string[];
 }
@@ -423,7 +423,7 @@ export type ContestResultsOutcome =
     /** The reader's entries placed below the leaders. */
     yours: StandingsLine[];
     entryCount: number;
-    /** The reader's entries among the winners (F3), each with its entry opened on the contest page. */
+    /** The reader's entries among the winners (F3), each linked to its entry's own page. */
     yourWins: Array<StandingsEntryName & { entryUrl: string }>;
   }
   | {

@@ -48,7 +48,7 @@ import {
   buildContestUrl,
   buildEmailContestFormat,
   buildEmailEventHeader,
-  buildContestEntryUrl,
+  buildEntryUrl,
   type ContestEmailEvent,
   type ContestEventChange,
   type ContestResultsOutcome,
@@ -304,7 +304,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       squadsByOwner.set(owner.userId, (squadsByOwner.get(owner.userId) ?? new Set<string>()).add(owner.squadId));
     }
     const leaders = leaderCount(final.entries);
-    const entryUrlOf = (entryId: string): string => buildContestEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
+    const entryUrlOf = (entryId: string): string => buildEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
     const winners = final.entries.filter((entry) => entry.position === 1);
     return this.queueEach('CONTEST_RESULTS', members, (user) => {
       const squadIds = squadsByOwner.get(user.id) ?? new Set<string>();

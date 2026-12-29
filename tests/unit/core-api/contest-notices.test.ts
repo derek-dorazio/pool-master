@@ -534,14 +534,14 @@ describe('ContestNotices', () => {
       expect(toDana).toContain('1. Green Jackets, -14');
       expect(toDana).not.toContain('Long Shots');
       const contestUrl = `https://app.example.test/league/OFFICE24/contests/${contest.id}`;
-      expect(toDana).toContain(`Your entry:\n11. Dana 10, yours, E <${contestUrl}?entry=entry-Dana%2010>`);
+      expect(toDana).toContain(`Your entry:\n11. Dana 10, yours, E <${contestUrl}/entries/entry-Dana%2010>`);
       expect(toDana).not.toContain('Congratulations');
       expect(toDana).toContain(`Final leaderboard: https://app.example.test/league/OFFICE24/contests/${contest.id}`);
       const toNora = textTo(nora.user.id);
-      expect(toNora).toContain(`Congratulations, Nora's Squad won Masters Pick 6 with Green Jackets! <${contestUrl}?entry=entry-Green%20Jackets>`);
+      expect(toNora).toContain(`Congratulations, Nora's Squad won Masters Pick 6 with Green Jackets! <${contestUrl}/entries/entry-Green%20Jackets>`);
       expect(toNora).toContain('Your entry:');
-      expect(toNora).toContain(`12. Long Shots, yours, +3 <${contestUrl}?entry=entry-Long%20Shots>`);
-      expect(toNora).not.toContain('?entry=entry-Dana');
+      expect(toNora).toContain(`12. Long Shots, yours, +3 <${contestUrl}/entries/entry-Long%20Shots>`);
+      expect(toNora).not.toContain('/entries/entry-Dana');
       expect(textTo(onlooker.user.id)).not.toContain('Your entr');
     });
 
