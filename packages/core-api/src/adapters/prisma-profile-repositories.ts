@@ -12,19 +12,24 @@ import type {
   ProfileDeletion,
   ProfileTaken,
 } from '@poolmaster/shared/db';
-import { TierProfileType, type FieldOrderBasis, type PlatformPricingProfile, type PlatformTierProfile } from '@poolmaster/shared/domain';
+import { TierProfileType, type FieldOrderBasis, type PlatformPricingProfile, type PlatformTierProfile, type TierLayout, type TierProfileLayout } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import type { ClientFor } from '../composition/model-owners';
 
 /** A profile's sources in list order, and a tier profile's ranges by tier: every read loads them with the profile. */
 const SOURCES_IN_ORDER = { orderBy: { orderIndex: 'asc' }, select: { basis: true } } as const;
+const RANGES_IN_ORDER = { orderBy: { tierNumber: 'asc' }, select: { tierNumber: true, fromValue: true, toValue: true } } as const;
+const TIER_LAYOUT_SELECT = {
+  id: true, type: true, tierCount: true, tierSize: true, lastTier: true, lastTierMax: true, ranges: RANGES_IN_ORDER,
+} as const satisfies Prisma.PlatformTierProfileSelect;
 const TIER_PROFILE_INCLUDE = {
   sources: SOURCES_IN_ORDER,
-  ranges: { orderBy: { tierNumber: 'asc' }, select: { tierNumber: true, fromValue: true, toValue: true } },
+  ranges: RANGES_IN_ORDER,
 } as const satisfies Prisma.PlatformTierProfileInclude;
 const PRICING_PROFILE_INCLUDE = { sources: SOURCES_IN_ORDER } as const satisfies Prisma.PlatformPricingProfileInclude;
 
+type TierLayoutRow = Prisma.PlatformTierProfileGetPayload<{ select: typeof TIER_LAYOUT_SELECT }>;
 type PlatformTierProfileRow = Prisma.PlatformTierProfileGetPayload<{ include: typeof TIER_PROFILE_INCLUDE }>;
 type PlatformPricingProfileRow = Prisma.PlatformPricingProfileGetPayload<{ include: typeof PRICING_PROFILE_INCLUDE }>;
 
@@ -42,20 +47,18 @@ function toPlatformTierProfile(row: PlatformTierProfileRow): PlatformTierProfile
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+  return { ...identity, ...tierLayoutOf(row) };
+}
+
+/** A tier profile row's layout. */
+function tierLayoutOf(row: TierLayoutRow): TierLayout {
   if (row.type === TierProfileType.RANGES) {
-    return { ...identity, type: TierProfileType.RANGES, ranges: row.ranges };
+    return { type: TierProfileType.RANGES, ranges: row.ranges };
   }
   if (row.tierCount === null || row.tierSize === null || row.lastTier === null) {
     throw new Error(`Tier profile ${row.id} is EQUAL_GROUPS without its tier count, size or last tier.`);
   }
-  return {
-    ...identity,
-    type: TierProfileType.EQUAL_GROUPS,
-    tierCount: row.tierCount,
-    tierSize: row.tierSize,
-    lastTier: row.lastTier,
-    lastTierMax: row.lastTierMax,
-  };
+  return { type: TierProfileType.EQUAL_GROUPS, tierCount: row.tierCount, tierSize: row.tierSize, lastTier: row.lastTier, lastTierMax: row.lastTierMax };
 }
 
 function toPlatformPricingProfile(row: PlatformPricingProfileRow): PlatformPricingProfile {
@@ -126,11 +129,11 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
     return row ? toPlatformTierProfile(row) : null;
   }
 
-  async findByIds(ids: readonly string[]): Promise<PlatformTierProfile[]> {
+  async findLayoutsByIds(ids: readonly string[]): Promise<TierProfileLayout[]> {
     if (ids.length === 0) return [];
     // Remembered with the event slots tiered with them, which each read of a slot's layout asks for.
     return memoizedReadMany(this.prisma, ReadMemoKey.sportEventTierProfiles, [...new Set(ids)], async (missing) => (
-      await this.prisma.platformTierProfile.findMany({ where: { id: { in: [...missing] } }, include: TIER_PROFILE_INCLUDE })).map(toPlatformTierProfile));
+      await this.prisma.platformTierProfile.findMany({ where: { id: { in: [...missing] } }, select: TIER_LAYOUT_SELECT })).map((row) => ({ id: row.id, ...tierLayoutOf(row) })));
   }
 
   async findBySportLeague(sportLeagueId: string): Promise<PlatformTierProfile | null> {

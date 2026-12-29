@@ -1,5 +1,6 @@
 import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { AdminOverrideFact, AdminOverrideKind, ContestType, FieldOrderBasis, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind, type SportEventParticipant } from '@poolmaster/shared/domain';
+import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import { pickSheetTierGroups, seasonPoolValues, SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
@@ -1368,7 +1369,7 @@ describe('SportEventTierService slot route reads (#3988)', () => {
     const slot = store.tierSetSlotOf(event.id);
     const tiers = store.tierRepo();
     const setSlots = store.setSlots();
-    const listReads = [jest.spyOn(setSlots, 'findTierSlots'), jest.spyOn(setSlots, 'findPickSetSlots'), jest.spyOn(setSlots, 'findContestSetSlots')];
+    const listReads = [jest.spyOn(setSlots, 'findTierSlots'), jest.spyOn(setSlots, 'findSetSlotOfEach'), jest.spyOn(setSlots, 'findContestSetSlots')];
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const notPlayed = { code: 'SPORT_EVENT_SLOT_NOT_FOUND', statusCode: 404 };
@@ -1381,27 +1382,25 @@ describe('SportEventTierService slot route reads (#3988)', () => {
 });
 
 describe('seasonPoolValues (#3075)', () => {
-  const tierSlot = (id: string, slotDefinitionId: string, sportEventId = 'event-1') => ({
-    id, sportEventId, seasonSlotId: `season-${id}`, slotDefinitionId,
-    holdsTierSet: true, isTierSetSlot: slotDefinitionId === 'matchday-1', holdsPlayerSet: false, pricing: null,
-  });
+  const setSlot = (id: string) => ({ id, sportEventId: 'event-1', seasonSlotId: `season-${id}`, pricing: null });
   const valuedTeams = [{ participantId: 'team-a', tiered: true, priced: true }, { participantId: 'team-b', tiered: true, priced: false }];
 
-  function readsOver(slots: ReturnType<typeof tierSlot>[], rows: typeof valuedTeams = valuedTeams) {
-    const findPickSetSlots = jest.fn(async (eventIds: readonly string[]) => new Map(eventIds.map((eventId) => [eventId, slots.filter((slot) => slot.sportEventId === eventId)])));
+  function readsOver(chosen: ReturnType<typeof setSlot> | undefined, rows: typeof valuedTeams = valuedTeams) {
+    const findSetSlotOfEach = jest.fn(async (asks: readonly ContestSetAsk[]) => asks.map(() => chosen));
     const findSeasonPoolRows = jest.fn(async (slotIds: readonly string[]) => new Map(slotIds.map((slotId) => [slotId, { sportLeagueSeasonId: 'season-1', rows }])));
     const findSeasonTeamParticipantIds = jest.fn(async (seasonIds: readonly string[]) => new Map(seasonIds.map((seasonId) => [seasonId, rows.map((row) => row.participantId)])));
-    return { reads: { setSlots: { findPickSetSlots }, valuations: { findSeasonPoolRows }, seasonTeams: { findSeasonTeamParticipantIds } }, findPickSetSlots, findSeasonPoolRows, findSeasonTeamParticipantIds };
+    return { reads: { setSlots: { findSetSlotOfEach }, valuations: { findSeasonPoolRows }, seasonTeams: { findSeasonTeamParticipantIds } }, findSetSlotOfEach, findSeasonPoolRows, findSeasonTeamParticipantIds };
   }
 
-  it('reads the values of the first covered slot holding a set, never a later one, and answers each request with its own: valued for tiered, not for budget where a team holds no price', async () => {
-    const { reads, findPickSetSlots, findSeasonPoolRows, findSeasonTeamParticipantIds } = readsOver([tierSlot('slot-1', 'matchday-1'), tierSlot('slot-2', 'matchday-2')]);
+  it('asks which slot holds the set each request picks from, by what it covers, reads the one slot named, and answers each request with its own: valued for tiered, not for budget where a team holds no price', async () => {
+    const { reads, findSetSlotOfEach, findSeasonPoolRows, findSeasonTeamParticipantIds } = readsOver(setSlot('slot-1'));
     const tiered = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], contestType: ContestType.TIERED };
     const budget = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], contestType: ContestType.BUDGET_PICK };
 
     const answers = await seasonPoolValues(reads, [tiered, budget]);
 
-    expect(findPickSetSlots).toHaveBeenCalledTimes(1);
+    const ask = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], setKind: TierSetKind.FIELD };
+    expect(findSetSlotOfEach.mock.calls).toEqual([[[ask, ask]]]);
     expect(findSeasonPoolRows.mock.calls).toEqual([[['slot-1']]]);
     expect(findSeasonTeamParticipantIds.mock.calls).toEqual([[['season-1']]]);
     expect(answers).toEqual([
@@ -1411,16 +1410,16 @@ describe('seasonPoolValues (#3075)', () => {
   });
 
   it('answers not valued for an event holding no set to pick from, and reads nothing for no request', async () => {
-    const { reads, findPickSetSlots } = readsOver([]);
+    const { reads, findSetSlotOfEach } = readsOver(undefined);
     const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], contestType: ContestType.TIERED };
 
     await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);
     await expect(seasonPoolValues(reads, [])).resolves.toEqual([]);
-    expect(findPickSetSlots).toHaveBeenCalledTimes(1);
+    expect(findSetSlotOfEach).toHaveBeenCalledTimes(1);
   });
 
   it('answers not valued for a Season holding no teams, a league of players, whose pool would be empty', async () => {
-    const { reads } = readsOver([tierSlot('slot-1', 'matchday-1')], []);
+    const { reads } = readsOver(setSlot('slot-1'), []);
     const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], contestType: ContestType.TIERED };
 
     await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);

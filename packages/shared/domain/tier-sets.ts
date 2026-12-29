@@ -185,8 +185,9 @@ interface EventSlotSets<Slot> {
 }
 
 /**
- * One event's slots, in play order (`compareInPlayOrder`), each with the sets it holds (`chooseTierSetSlots`, `chooseTierSetSlot`, `choosePlayerSetSlots`): the one
- * place those rules are asked of an event's slots, by every reader of them.
+ * One event's slots, in play order (`compareInPlayOrder`), each with the sets it holds
+ * (`chooseTierSetSlots`, `chooseTierSetSlot`, `choosePlayerSetSlots`): the one place those rules
+ * are asked of an event's slots, by every reader of them.
  */
 export function eventSlotSets<Slot extends EventSlotSetFacts>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): EventSlotSets<Slot>[] {
   const listingsOf = (slot: Slot, kind: TierSetKind) => slot.templates.filter((template) => tierSetKindOf(template.contestType) === kind);

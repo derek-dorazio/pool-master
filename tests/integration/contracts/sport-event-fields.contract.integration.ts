@@ -385,19 +385,22 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('EventSetSlotReader.findPickSetSlots', () => {
-      it('answers the same slots, sets held and pricing as the tier slots, in the same order, with nothing of how they were tiered or lock', async () => {
+    describe('EventSetSlotReader.findSetSlotOfEach', () => {
+      it('answers each ask with the slot its contest picks from and that slot\'s pricing, an event of one slot and one of two alike, and undefined for an unknown event', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
+        const [one, two] = [await w.event(league, { startsAt: at(5) }), await w.event(league, { startsAt: at(20), laterSlotsAt: [at(27)] })];
         const pricing = await leaguePricing(w, league);
-        await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: await setSlotOf(w, event), pricing, assignments: [] });
-        const unknown = randomUUID();
-        const slots = await w.setSlots.findPickSetSlots([event, unknown]);
-        const tierSlots = (await w.setSlots.findTierSlots([event])).get(event) ?? [];
-        expect(slots.get(event)).toEqual(tierSlots.map(({ id, sportEventId, seasonSlotId, slotDefinitionId, holdsTierSet, isTierSetSlot, holdsPlayerSet, pricing: priced }) => ({ id, sportEventId, seasonSlotId, slotDefinitionId, holdsTierSet, isTierSetSlot, holdsPlayerSet, pricing: priced })));
-        expect(slots.get(event)?.map((slot) => [slot.isTierSetSlot, slot.pricing])).toEqual([[true, pricing], [false, null]]);
-        expect(slots.get(unknown)).toEqual([]);
+        for (const event of [one, two]) await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: await setSlotOf(w, event), pricing, assignments: [] });
+        const ask = (sportEventId: string) => ({ sportEventId, coveredSlotDefinitionIds: [], setKind: TierSetKind.FIELD });
+
+        const chosen = await w.setSlots.findSetSlotOfEach([ask(two), ask(one), ask(randomUUID())]);
+
+        const expected = async (event: string) => {
+          const { id, sportEventId, seasonSlotId } = await setSlotOf(w, event);
+          return { id, sportEventId, seasonSlotId, pricing };
+        };
+        expect(chosen).toEqual([await expected(two), await expected(one), undefined]);
       });
     });
 

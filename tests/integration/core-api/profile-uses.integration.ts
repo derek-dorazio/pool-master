@@ -3,6 +3,7 @@
  * profile of a kind (the sport catalog's) and how many event slots were tiered or priced with one
  * (the events'). The leagues and profiles are the test's own, against Postgres.
  */
+import { expectDefined } from '../../support/expect-defined';
 import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
 import { FieldOrderBasis, PlatformTierProfileLastTier, Sport, SportEventStatus, TierProfileType } from '@poolmaster/shared/domain';
@@ -127,16 +128,23 @@ describe('PrismaSportLeagueRepository.findAddresses', () => {
   });
 });
 
-describe('PrismaPlatformTierProfileRepository.findByIds (#3993)', () => {
-  it('answers each profile whole as a read of one does, once however often it is named, in the same statements for one as for several, leaving out an unknown id and reading nothing for none', async () => {
+describe('PrismaPlatformTierProfileRepository.findLayoutsByIds (#3993)', () => {
+  it('answers each profile\'s layout as a read of the whole profile has it, with none of its name or sources, once however often it is named, in the same statements for one as for several, leaving out an unknown id and reading nothing for none', async () => {
     const [first, second] = [await tierProfile(), await tierProfile()];
     const { platformTierProfiles } = integrationOwners().profiles;
 
-    const one = await recordStatements(() => platformTierProfiles.findByIds([first.id]));
-    const several = await recordStatements(() => platformTierProfiles.findByIds([first.id, second.id, first.id, randomUUID()]));
-    const none = await recordStatements(() => platformTierProfiles.findByIds([]));
+    const one = await recordStatements(() => platformTierProfiles.findLayoutsByIds([first.id]));
+    const several = await recordStatements(() => platformTierProfiles.findLayoutsByIds([first.id, second.id, first.id, randomUUID()]));
+    const none = await recordStatements(() => platformTierProfiles.findLayoutsByIds([]));
 
-    expect(new Map(several.result.map((profile) => [profile.id, profile]))).toEqual(new Map([[first.id, await platformTierProfiles.findById(first.id)], [second.id, await platformTierProfiles.findById(second.id)]]));
+    expect(new Set(several.result.map(({ id }) => id))).toEqual(new Set([first.id, second.id]));
+    for (const layout of several.result) {
+      const { sources, ...rest } = expectDefined(await platformTierProfiles.findById(layout.id));
+      expect(sources.length).toBeGreaterThan(0);
+      expect(rest).toMatchObject(layout);
+      for (const left of ['name', 'sources']) expect(layout).not.toHaveProperty(left);
+    }
+    expect(several.statements.some(({ sql }) => sql.includes('sources'))).toBe(false);
     expect([several.result.length, several.statements.length]).toEqual([2, one.statements.length]);
     expect(none).toMatchObject({ result: [], statements: [] });
   });

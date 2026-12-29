@@ -218,6 +218,15 @@ export interface SportEventReleaseResult {
 /** A new event's summary, built from what was written: its sync detail is not read for it. */
 type CreatedEventSummary = Omit<SportEventAdminSummary, 'sync'>;
 
+/** Who an event's tier-set slot's set leaves out, and its empty tiers. */
+type TierSetGaps = Omit<SportEventAdminCounts, 'contestCount'>;
+
+/** What a release of an event is judged from (`releaseSubjectOf`). A root admin's summary, which has read it all, is one too. */
+type ReleaseSubject = Pick<SportEventSummary, 'event' | 'sync' | 'slots' | 'participantCount'> & {
+  tierSetSlot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt' | 'pricing'> | null;
+  adminCounts: TierSetGaps;
+};
+
 /** An event summary with the root admin's counts filled in. */
 export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
 
@@ -1345,8 +1354,7 @@ export class SportEventService {
    */
   async releaseEvent(sportEventId: string): Promise<SportEventReleaseResult> {
     await requireYearOpen(this.deps.years, { sportEventId });
-    const summary = await this.requireAdminSummary(sportEventId);
-    const { event } = summary;
+    const event = await this.requireSummaryEvent(sportEventId, { released: false });
     if (event.status !== SportEventStatus.DRAFT) {
       this.deps.logger?.warn({ sportEventId, status: event.status }, 'Refused to release a sport event that is not a draft');
       throw new SportEventError(
@@ -1356,8 +1364,9 @@ export class SportEventService {
       );
     }
     // The checks only the automatic release waits for, and warnings, leave the root admin's judgement alone.
-    const checks = await this.releaseChecksFor(summary);
-    const consequence = this.releaseConsequenceOf(summary, checks);
+    const subject = await this.releaseSubjectOf(event);
+    const checks = await this.releaseChecksFor(subject);
+    const consequence = this.releaseConsequenceOf(subject, checks);
     if (consequence === null) {
       const failed = manualReleaseBlockers(checks);
       this.deps.logger?.warn(
@@ -1386,8 +1395,8 @@ export class SportEventService {
    * release's own derivation, #3117). No route takes an event back to DRAFT, so it cannot be
    * undone.
    */
-  private releaseConsequenceOf(summary: SportEventAdminSummary, checks: readonly ReleaseCheck[]): EventReleaseConsequence | null {
-    const { event, sync, slots, tierSetSlot } = summary;
+  private releaseConsequenceOf(subject: ReleaseSubject, checks: readonly ReleaseCheck[]): EventReleaseConsequence | null {
+    const { event, sync, slots, tierSetSlot } = subject;
     if (event.status !== SportEventStatus.DRAFT || manualReleaseBlockers(checks).length > 0) return null;
     const now = this.now();
     const released = { ...event, status: SportEventStatus.SCHEDULED };
@@ -1422,7 +1431,7 @@ export class SportEventService {
       return { outcome: ReleaseAttemptOutcome.SKIPPED, reason: skipReason };
     }
     const [checks, before] = await Promise.all([
-      this.requireAdminSummary(sportEventId).then((summary) => this.releaseChecksFor(summary)),
+      this.requireReleaseSubject(sportEventId).then((subject) => this.releaseChecksFor(subject)),
       this.deps.sportEvents.findAutoReleaseCheck(sportEventId),
     ]);
     const failed = failedReleaseChecks(checks);
@@ -1505,13 +1514,49 @@ export class SportEventService {
    * lists them.
    */
   async releaseBlockersOf(sportEventId: string): Promise<string[]> {
-    const summary = await this.requireAdminSummary(sportEventId);
-    return this.describeFailed(summary.event, failedReleaseChecks(await this.releaseChecksFor(summary)));
+    const subject = await this.requireReleaseSubject(sportEventId);
+    return this.describeFailed(subject.event, failedReleaseChecks(await this.releaseChecksFor(subject)));
+  }
+
+  /** What a release of the event is judged from (`releaseSubjectOf`); 404 for an event that does not exist. */
+  private async requireReleaseSubject(sportEventId: string): Promise<ReleaseSubject> {
+    return this.releaseSubjectOf(await this.requireSummaryEvent(sportEventId, { released: false }));
+  }
+
+  /**
+   * What a release of the event is judged from, and no more (#3993): its feed, its field's size, its
+   * Season slots, its tier-set slot and how many of its field that set leaves out.
+   * Don't use for: showing the event (`requireAdminSummary`), whose tier sets, layouts, contest types
+   * and contests no check reads.
+   */
+  private async releaseSubjectOf(event: SportEventWithRoundCount): Promise<ReleaseSubject> {
+    const [sync, participants, { slots, tierSetSlot }] = await Promise.all([
+      this.deps.sportEvents.findSyncDetail(event.id),
+      this.deps.sportEvents.countParticipants([event.id]),
+      this.deps.sportEvents.findSlots([event.id]).then(async (found) => {
+        const seasonSlots = found.get(event.id) ?? [];
+        return { slots: seasonSlots, tierSetSlot: await this.deps.tiers.releaseSetSlot(event.id, seasonSlots) };
+      }),
+    ]);
+    // Deleted since the event was read.
+    if (sync === null) throw eventNotFound(event.id);
+    return { event, sync, slots, tierSetSlot, participantCount: participants.get(event.id) ?? 0, adminCounts: await this.setGapsOf(tierSetSlot) };
+  }
+
+  /** Who the tier-set slot's set leaves out, and its empty tiers. An event covering no slot has no set: its counts are the empty set's. */
+  private async setGapsOf(slot: Pick<SportEventTierSlot, 'id' | 'sportEventId'> | null): Promise<TierSetGaps> {
+    if (slot === null) return { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [] };
+    const [untieredParticipantCount, unpricedParticipantCount, emptyTierNumbers] = await Promise.all([
+      this.deps.sportEvents.countUntieredActiveParticipants(slot),
+      this.deps.sportEvents.countUnpricedActiveParticipants(slot),
+      this.deps.sportEvents.findEmptyTierNumbers(slot.id),
+    ]);
+    return { untieredParticipantCount, unpricedParticipantCount, emptyTierNumbers };
   }
 
   /** The event's ready checks as it stands now (#1823): its admin counts, its release facts and its bracket. */
-  private async releaseChecksFor(summary: SportEventAdminSummary): Promise<ReleaseCheck[]> {
-    const { event, sync, slots } = summary;
+  private async releaseChecksFor(subject: ReleaseSubject): Promise<ReleaseCheck[]> {
+    const { event, sync, slots } = subject;
     const [facts, bracketBlockers, sportLeague] = await Promise.all([
       this.deps.sportEvents.findReleaseFacts({
         id: event.id,
@@ -1529,11 +1574,11 @@ export class SportEventService {
       emptySeatCount: facts.emptySeatCount,
       unnamedSeedGroups: facts.unnamedSeedGroups,
       scheduledRoundCount: event.roundCount,
-      participantCount: summary.participantCount,
-      untieredParticipantCount: summary.adminCounts.untieredParticipantCount,
-      emptyTierNumbers: summary.adminCounts.emptyTierNumbers,
-      isPriced: (summary.tierSetSlot?.pricing ?? null) !== null,
-      unpricedParticipantCount: summary.adminCounts.unpricedParticipantCount,
+      participantCount: subject.participantCount,
+      untieredParticipantCount: subject.adminCounts.untieredParticipantCount,
+      emptyTierNumbers: subject.adminCounts.emptyTierNumbers,
+      isPriced: (subject.tierSetSlot?.pricing ?? null) !== null,
+      unpricedParticipantCount: subject.adminCounts.unpricedParticipantCount,
       bracketBlockers,
       contestSetupCount: facts.contestSetupCount,
       rosterSetupCount: facts.rosterSetupCount,
@@ -1771,23 +1816,9 @@ export class SportEventService {
       this.summarize([event]).then((summaries) => onlyOne(summaries, 'event summary')),
       this.deps.sportEvents.countContests([event.id]),
     ]);
-    // An event covering no slot has no set: its counts are the empty set's.
-    const slot = summary.tierSetSlot;
-    const [untiered, unpriced, emptyTierNumbers]: [number, number, number[]] = slot === null
-      ? [0, 0, []]
-      : await Promise.all([
-        this.deps.sportEvents.countUntieredActiveParticipants(slot),
-        this.deps.sportEvents.countUnpricedActiveParticipants(slot),
-        this.deps.sportEvents.findEmptyTierNumbers(slot.id),
-      ]);
     return {
       ...summary,
-      adminCounts: {
-        untieredParticipantCount: untiered,
-        unpricedParticipantCount: unpriced,
-        emptyTierNumbers,
-        contestCount: contests.get(event.id) ?? 0,
-      },
+      adminCounts: { ...await this.setGapsOf(summary.tierSetSlot), contestCount: contests.get(event.id) ?? 0 },
     };
   }
 }

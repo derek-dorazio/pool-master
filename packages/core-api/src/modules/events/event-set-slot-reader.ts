@@ -9,10 +9,13 @@ import type { PlatformTierProfileRepository, SetChoiceSeasonSlot, SetTemplateRea
 import { compareInPlayOrder, contestPlayerSetSlot, type ContestSetSlot, contestTierSetSlot, eventSlotSets, slotTierLayoutOf, soleItem, TierSetKind, type SportEventPickSetSlot, type SportEventShownTierSlot, type SportEventTierSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 
 /** What a reader of an event's set slots takes. */
-export type EventSetSlotReads = Pick<EventSetSlotReader, 'findTierSlots' | 'findShownTierSlots' | 'findPickSetSlots' | 'findContestSetSlots'>;
+export type EventSetSlotReads = Pick<EventSetSlotReader, 'findTierSlots' | 'findShownTierSlots' | 'findReleaseTierSlots' | 'findContestSetSlots' | 'findSetSlotOfEach'>;
 
 /** The set a contest picks from by what it covers (`contestSetChoice`): `contestTierSetSlot`'s or `contestPlayerSetSlot`'s slot. */
 export interface ContestSetChoice { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind }
+
+/** A contest asking which slot's set it picks from: its event, and what it chooses by. */
+export interface ContestSetAsk extends ContestSetChoice { sportEventId: string }
 
 /** The event's own team set, its tier-set slot's, before any contest covers a slot. */
 export const OWN_TEAM_SET: ContestSetChoice = { coveredSlotDefinitionIds: [], setKind: TierSetKind.FIELD };
@@ -21,7 +24,7 @@ export interface EventSetSlotReaderDeps {
   slots: Pick<SportEventSlotTierRepository, 'findSetSlots'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSetChoiceSlots'>;
   templates: SetTemplateReader;
-  tierProfiles: Pick<PlatformTierProfileRepository, 'findByIds'>;
+  tierProfiles: Pick<PlatformTierProfileRepository, 'findLayoutsByIds'>;
 }
 
 /** An event slot beside its Season slot. */
@@ -43,74 +46,85 @@ export class EventSetSlotReader {
    * tier-set slot marked, for each id asked about (empty where none), in three reads however many
    * events. For tiering, pricing and locking a set.
    * Don't use for: showing the layout a set was tiered with (`findShownTierSlots`), choosing the
-   * set a contest picks from (`findPickSetSlots`), one Season slot's event slot
+   * set a contest picks from (`findContestSetSlots`), one Season slot's event slot
    * (`SportEventSlotTierRepository.findSlotId`), or finding the slots due a player set
    * (`SportEventRepository.findPlayerSetDue`).
    */
   async findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>> {
     const slotsByEvent = await this.read(sportEventIds);
-    return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, slots.map(({ row, seasonSlot, pickSet }) => ({
-      ...pickSet, seasonSlotStatus: seasonSlot.status, locksAt: seasonSlot.locksAt, tierSettings: row.tierSettings,
-    }))]));
+    return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, slots.map(tierSlotOf)]));
   }
 
   /**
    * Each event's slots as its summary shows their sets, each with the layout it was tiered with.
    * Takes the events' Season slots, in play order, which the summary has read, so they are not
    * read again: three reads however many events.
-   * Don't use for: a write to a set or its lock (`findTierSlots`).
+   * Don't use for: a write to a set or its lock (`findTierSlots`), or a release, which shows no
+   * layout (`findReleaseTierSlots`).
    */
   async findShownTierSlots(seasonSlotsByEvent: ReadonlyMap<string, readonly SportLeagueSeasonSlot[]>): Promise<Map<string, SportEventShownTierSlot[]>> {
-    const rowsByEvent = await this.deps.slots.findSetSlots([...seasonSlotsByEvent.keys()]);
-    const slotsByEvent = await this.withSets(new Map([...seasonSlotsByEvent].map(([sportEventId, seasonSlots]) => {
-      const rowOfSeasonSlot = new Map((rowsByEvent.get(sportEventId) ?? []).map((row) => [row.seasonSlotId, row]));
-      return [sportEventId, seasonSlots.map((seasonSlot) => ({ seasonSlot, row: requireOf(rowOfSeasonSlot, seasonSlot.id, 'event slot of Season slot') }))];
-    })));
+    const slotsByEvent = await this.readOver(seasonSlotsByEvent);
     const profileIds = [...slotsByEvent.values()].flat().flatMap(({ row }) => (row.tierSettings === null ? [] : [row.tierSettings.platformTierProfileId]));
-    const profileById = new Map((await this.deps.tierProfiles.findByIds([...new Set(profileIds)])).map((profile) => [profile.id, profile]));
+    const layoutById = new Map((await this.deps.tierProfiles.findLayoutsByIds([...new Set(profileIds)])).map((layout) => [layout.id, layout]));
     return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, slots.map(({ row, seasonSlot, pickSet }) => ({
       ...pickSet,
       seasonSlotStatus: seasonSlot.status,
       locksAt: seasonSlot.locksAt,
       tierLayout: row.tierSettings === null
         ? null
-        : slotTierLayoutOf(requireOf(profileById, row.tierSettings.platformTierProfileId, 'tier profile'), row.tierSettings.tierSize, row.tierSettings.spread),
+        : slotTierLayoutOf(requireOf(layoutById, row.tierSettings.platformTierProfileId, 'tier profile'), row.tierSettings.tierSize, row.tierSettings.spread),
     }))]));
   }
 
   /**
-   * Each event's slots as the choice of the sets several contests pick from reads them (#3988):
-   * which sets each holds and its pricing, in play order, for each id asked about (empty where
-   * none), in three reads however many events. For the whole-Season pools, whose contests on one
-   * event may cover different slots.
-   * Don't use for: one contest's set (`findContestSetSlots`), a write to a set or its lock
-   * (`findTierSlots`), or the layout it was tiered with (`findShownTierSlots`).
+   * One event's slots as its release checks read their sets: which slot is the tier-set slot,
+   * what it was priced with and its lock. Takes the event's Season slots, in play order, which the
+   * release has read: two reads.
+   * Don't use for: an event's summary, which shows each layout (`findShownTierSlots`), or a write
+   * to a set (`findTierSlots`).
    */
-  async findPickSetSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetSlot[]>> {
-    return new Map([...await this.read(sportEventIds)].map(([sportEventId, slots]) => [sportEventId, slots.map(({ pickSet }) => pickSet)]));
+  async findReleaseTierSlots(sportEventId: string, seasonSlots: readonly SportLeagueSeasonSlot[]): Promise<SportEventTierSlot[]> {
+    return ((await this.readOver(new Map([[sportEventId, seasonSlots]]))).get(sportEventId) ?? []).map(tierSlotOf);
   }
 
   /**
    * Each event's slot whose set a contest picks from (#2044), as `choice` names it; an event with
-   * no such slot is left out. An event played in one slot has its team set there whatever lists it
-   * (`contestTierSetSlot`), so its Season slot and templates are not asked for: one read when every
-   * event is, three otherwise, however many events.
-   * Don't use for: several contests' choices on one event (`findPickSetSlots`).
+   * no such slot is left out. The reads are `findSetSlotOfEach`'s.
+   * Don't use for: contests that choose differently (`findSetSlotOfEach`).
    */
   async findContestSetSlots(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, ContestSetSlot>> {
-    const rowsByEvent = await this.deps.slots.findSetSlots(sportEventIds);
-    const decided = new Map([...rowsByEvent].flatMap(([sportEventId, rows]) => {
-      const sole = choice.setKind === TierSetKind.FIELD ? soleItem(rows) : undefined;
-      return sole === undefined ? [] : [[sportEventId, sole] as const];
-    }));
-    const slotsByEvent = await this.setsOf(new Map([...rowsByEvent].filter(([sportEventId, rows]) => rows.length > 0 && !decided.has(sportEventId))));
-    return new Map(sportEventIds.flatMap((sportEventId): Array<[string, ContestSetSlot]> => {
-      const slots = (slotsByEvent.get(sportEventId) ?? []).map(({ pickSet }) => pickSet);
-      const chosen = decided.get(sportEventId) ?? (choice.setKind === TierSetKind.PLAYER
-        ? contestPlayerSetSlot(slots, choice.coveredSlotDefinitionIds)
-        : contestTierSetSlot(slots, choice.coveredSlotDefinitionIds));
-      return chosen === undefined ? [] : [[sportEventId, { id: chosen.id, sportEventId, seasonSlotId: chosen.seasonSlotId, pricing: chosen.pricing }]];
-    }));
+    const chosen = await this.findSetSlotOfEach(sportEventIds.map((sportEventId) => ({ sportEventId, ...choice })));
+    return new Map(chosen.flatMap((slot): Array<[string, ContestSetSlot]> => (slot === undefined ? [] : [[slot.sportEventId, slot]])));
+  }
+
+  /**
+   * The slot whose set each contest asked about picks from (#2044), in the order asked, undefined
+   * where its event has no such slot. An event played in one slot has its team set there whatever
+   * lists it (`contestTierSetSlot`), so its Season slot and templates are not asked for: one read
+   * when that decides every ask, three otherwise, however many asks.
+   * Don't use for: one choice made on several events (`findContestSetSlots`).
+   */
+  async findSetSlotOfEach(asks: readonly ContestSetAsk[]): Promise<Array<ContestSetSlot | undefined>> {
+    const rowsByEvent = await this.deps.slots.findSetSlots([...new Set(asks.map((ask) => ask.sportEventId))]);
+    const soleSetOf = (ask: ContestSetAsk) => (ask.setKind === TierSetKind.FIELD ? soleItem(rowsByEvent.get(ask.sportEventId) ?? []) : undefined);
+    const undecided = new Set(asks.filter((ask) => soleSetOf(ask) === undefined).map((ask) => ask.sportEventId));
+    const slotsByEvent = await this.setsOf(new Map([...rowsByEvent].filter(([sportEventId]) => undecided.has(sportEventId))));
+    return asks.map((ask) => {
+      const slots = (slotsByEvent.get(ask.sportEventId) ?? []).map(({ pickSet }) => pickSet);
+      const chosen = soleSetOf(ask) ?? (ask.setKind === TierSetKind.PLAYER
+        ? contestPlayerSetSlot(slots, ask.coveredSlotDefinitionIds)
+        : contestTierSetSlot(slots, ask.coveredSlotDefinitionIds));
+      return chosen === undefined ? undefined : { id: chosen.id, sportEventId: ask.sportEventId, seasonSlotId: chosen.seasonSlotId, pricing: chosen.pricing };
+    });
+  }
+
+  /** The events' slots with the sets they hold, on the Season slots the caller has read. */
+  private async readOver(seasonSlotsByEvent: ReadonlyMap<string, readonly SportLeagueSeasonSlot[]>) {
+    const rowsByEvent = await this.deps.slots.findSetSlots([...seasonSlotsByEvent.keys()]);
+    return this.withSets(new Map([...seasonSlotsByEvent].map(([sportEventId, seasonSlots]) => {
+      const rowOfSeasonSlot = new Map((rowsByEvent.get(sportEventId) ?? []).map((row) => [row.seasonSlotId, row]));
+      return [sportEventId, seasonSlots.map((seasonSlot) => ({ seasonSlot, row: requireOf(rowOfSeasonSlot, seasonSlot.id, 'event slot of Season slot') }))];
+    })));
   }
 
   /** The events' slots with the sets they hold, their Season slots read here. */
@@ -141,6 +155,11 @@ export class EventSetSlotReader {
       }))];
     }));
   }
+}
+
+/** An event slot as a write to its set, or a release, reads it. */
+function tierSlotOf({ row, seasonSlot, pickSet }: ReadSetSlot): SportEventTierSlot {
+  return { ...pickSet, seasonSlotStatus: seasonSlot.status, locksAt: seasonSlot.locksAt, tierSettings: row.tierSettings };
 }
 
 /** A row the event slot's own key names, so it is always there: its absence is a broken read, not a slot with no set. */

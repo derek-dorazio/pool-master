@@ -155,10 +155,14 @@ describe('a submit and a pick change on one entry wait on its row lock (#1300)',
 });
 
 describe('a submit costs the same however many entries the contest holds (#3990)', () => {
-  it('sends the same statements to submit one entry of 2 as one of 20, its receipt included', async () => {
+  it('sends the same statements to submit one entry of 2 as one of 20 on an event of two slots, its receipt included', async () => {
     await expectSameStatementCount({
       route: 'POST /api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/submit',
-      seed: (entries) => seedFullEntry(ContestEntryStatus.DRAFT, entries),
+      seed: async (entries) => {
+        const seeded = await seedFullEntry(ContestEntryStatus.DRAFT, entries);
+        await linkTestSlot(getPrisma(), { ...seeded.event, startDate: new Date(seeded.event.startDate.getTime() + 7 * 24 * 60 * 60 * 1000) });
+        return seeded;
+      },
       // The receipt goes out inside each run's count, not in one and after the other.
       call: async ({ contest, entry, entrySlotId, headers }) => {
         const response = await getApp().inject({

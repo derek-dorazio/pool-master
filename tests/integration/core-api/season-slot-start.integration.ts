@@ -508,7 +508,7 @@ describe('PrismaSportLeagueSeasonRepository.findSetChoiceSlots (#3993)', () => {
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: locked.seasonSlotId }, data: { locksAt: DAY, lockSource: 'WINDOW' } });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { locksAt: null, lockSource: null } });
     const rows = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [locked.seasonSlotId, open.seasonSlotId] } }, include: { definition: { include: { competition: { include: { phase: true } } } } } });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const found = await recordStatements(() => seasons.findSetChoiceSlots([locked.seasonSlotId, open.seasonSlotId, locked.seasonSlotId, randomUUID()]));
     const none = await recordStatements(() => seasons.findSetChoiceSlots([]));

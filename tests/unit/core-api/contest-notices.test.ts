@@ -23,7 +23,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestFinalStandings } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import { ContestEmailJobs, ContestNotices, type ContestNoticeDeps, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
+import { ContestEmailJobs, ContestNotices, type ContestNoticeDeps, type OpeningFacts, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
@@ -194,6 +194,14 @@ describe('ContestNotices', () => {
     return outbox.rows.find((row) => row.recipientUserId === userId)?.textBody ?? '';
   }
 
+  /** What opening the contest hands its email: its rules, scoring and entry limit, and its events' tiers. */
+  async function openingOf(contest: { id: string; sportEventIds: readonly string[] }): Promise<OpeningFacts> {
+    return {
+      settings: expectDefined(await world.configurationRepo().findSummarySettingsByContest(contest.id)),
+      tierSizes: new Map(contest.sportEventIds.map((sportEventId) => [sportEventId, Array.from({ length: tierCount }, () => 10)])),
+    };
+  }
+
   function recipientIds(): string[] {
     return outbox.rows.map((row) => row.recipientUserId ?? '').sort();
   }
@@ -211,9 +219,11 @@ describe('ContestNotices', () => {
       const elsewhere = world.addLeague();
       member(elsewhere.id, 'Other');
 
-      await notices().contestOpened(contest.id);
-      await notices().contestOpened(contest.id);
+      await notices().contestOpened(contest.id, await openingOf(contest));
+      await notices().contestOpened(contest.id, await openingOf(contest));
 
+      // The opening hands over its rules and tiers, so the email counts no tiers itself (#3993).
+      expect(eventReads.filter((read) => read.startsWith('tiers:'))).toEqual([]);
       expect(recipientIds()).toEqual([nora.user.id, dana.user.id].sort());
       expect(outbox.rows.every((row) => row.templateKey === 'CONTEST_OPENED' && row.fromName === 'Office League')).toBe(true);
       const text = textTo(nora.user.id);
@@ -235,7 +245,7 @@ describe('ContestNotices', () => {
       const nora = member(league.id, 'Nora');
       const lockReads = () => eventReads.filter((read) => read.startsWith('gameLocks:'));
 
-      await notices().contestOpened(contest.id);
+      await notices().contestOpened(contest.id, await openingOf(contest));
 
       expect(textTo(nora.user.id)).toContain('Apr 10, 2026, 7:40 AM EDT');
       expect(lockReads()).toEqual(['gameLocks:big-game-g1']);
@@ -258,19 +268,21 @@ describe('ContestNotices', () => {
       });
       const nora = member(league.id, 'Nora');
 
-      await notices().contestOpened(contest.id);
+      await notices().contestOpened(contest.id, await openingOf(contest));
 
       expect(textTo(nora.user.id)).toContain(rules);
       expect(eventReads).toContain(`salaryCap:${masters.id}`);
     });
 
-    it('sends nothing, and says why, for a contest whose rules are gone', async () => {
+    it('sends nothing, and says why, for a contest whose events are gone', async () => {
       const league = world.addLeague();
       const event = world.addSportEvent({ startDate: STARTS_AT });
       const contest = world.addContest(league.id, { sportEventIds: [event.id] });
+      world.addConfiguration(contest.id);
       member(league.id, 'Nora');
+      world.sportEvents.delete(event.id);
 
-      await notices().contestOpened(contest.id);
+      await notices().contestOpened(contest.id, await openingOf(contest));
 
       expect(outbox.rows).toHaveLength(0);
       expect(logger.warn).toHaveBeenCalledWith(
@@ -287,7 +299,7 @@ describe('ContestNotices', () => {
       const members = ['Nora', 'Dana', 'Sam'].map((name) => member(league.id, name));
       const recordMany = jest.spyOn(outbox, 'recordMany');
 
-      await notices().contestOpened(contest.id);
+      await notices().contestOpened(contest.id, await openingOf(contest));
 
       // Members come in name order, as the user read answers them.
       const byName = [...members].sort((left, right) => left.user.lastName.localeCompare(right.user.lastName) || left.user.firstName.localeCompare(right.user.firstName));
@@ -304,7 +316,7 @@ describe('ContestNotices', () => {
       member(league.id, 'Dana');
       outbox.recordMany = () => Promise.reject(new Error('database unavailable'));
 
-      await expect(notices().contestOpened(contest.id)).resolves.toBeUndefined();
+      await expect(notices().contestOpened(contest.id, await openingOf(contest))).resolves.toBeUndefined();
 
       expect(recipientIds()).toEqual([]);
       expect(logger.error).toHaveBeenCalledWith(

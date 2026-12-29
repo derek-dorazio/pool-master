@@ -74,6 +74,7 @@ import type {
   SportLeagueSyncProviders,
   TierProfileValues,
   PlatformTierProfile,
+  TierProfileLayout,
   ValuationSource,
   SportLeagueSyncProvider,
   SportLeagueSyncKindProvider,
@@ -2515,13 +2516,13 @@ export interface ProfileRepository<TProfile, TWrite> {
 
 export interface PlatformTierProfileRepository extends ProfileRepository<PlatformTierProfile, PlatformTierProfileWrite> {
   /**
-   * These tier profiles whole, in no order, in one read however many; an unknown id is left out,
+   * These tier profiles' layouts, in no order, in one read however many; an unknown id is left out,
    * and no ids read nothing. Remembered for the request.
-   * Returns: each profile with its tiers, which a slot's layout is worked out from.
-   * Called by: `EventSetSlotReader.findTierSlots`, for the profiles its slots were tiered with.
+   * Returns: each profile's id, its type, its sizes or ranges; not its name or what it orders a field by.
+   * Called by: `EventSetSlotReader.findShownTierSlots`, for the profiles its slots were tiered with.
    * Don't use for: one profile (`findById`), or a league's own (`findBySportLeague`).
    */
-  findByIds(ids: readonly string[]): Promise<PlatformTierProfile[]>;
+  findLayoutsByIds(ids: readonly string[]): Promise<TierProfileLayout[]>;
 }
 export interface PlatformPricingProfileRepository extends ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite> {
   /**

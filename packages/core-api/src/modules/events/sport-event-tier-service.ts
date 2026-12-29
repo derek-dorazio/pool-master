@@ -48,7 +48,6 @@ import {
   priceOnBudgetCurve,
   type BudgetPricingValues,
   tierSetSlotOf,
-  contestTierSetSlot,
   seasonPoolOf,
   type SeasonPool,
   isTierSetEditable,
@@ -233,7 +232,7 @@ export type SeasonPoolValue = SeasonPool;
 
 /** What a whole-Season pool is checked from (`seasonPoolValues`). */
 export interface SeasonPoolReads {
-  setSlots: Pick<EventSetSlotReads, 'findPickSetSlots'>;
+  setSlots: Pick<EventSetSlotReads, 'findSetSlotOfEach'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonPoolRows'>;
   seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds'>;
 }
@@ -251,8 +250,8 @@ export async function seasonPoolValues<Request extends SeasonPoolRequest>(
   requests: readonly Request[],
 ): Promise<Array<SeasonPoolValue & { request: Request }>> {
   if (requests.length === 0) return [];
-  const slotsByEvent = await reads.setSlots.findPickSetSlots([...new Set(requests.map((request) => request.sportEventId))]);
-  const chosen = requests.map((request) => ({ request, slot: contestTierSetSlot(slotsByEvent.get(request.sportEventId) ?? [], request.coveredSlotDefinitionIds) }));
+  const slots = await reads.setSlots.findSetSlotOfEach(requests.map(({ sportEventId, coveredSlotDefinitionIds }) => ({ sportEventId, coveredSlotDefinitionIds, setKind: TierSetKind.FIELD })));
+  const chosen = requests.map((request, index) => ({ request, slot: slots[index] }));
   const sets = await reads.valuations.findSeasonPoolRows([...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))]);
   const teamsBySeason = await reads.seasonTeams.findSeasonTeamParticipantIds([...new Set([...sets.values()].map((set) => set.sportLeagueSeasonId))]);
   return chosen.map(({ request, slot }) => {
@@ -338,6 +337,11 @@ export class SportEventTierService {
       field: slots.filter((slot) => slot.holdsTierSet),
       player: slots.filter((slot) => slot.holdsPlayerSet),
     }]));
+  }
+
+  /** The event's tier-set slot (#2044) as its release checks read it (`EventSetSlotReader.findReleaseTierSlots`), null for one covering no slot. */
+  async releaseSetSlot(sportEventId: string, seasonSlots: readonly SportLeagueSeasonSlot[]): Promise<SportEventTierSlot | null> {
+    return tierSetSlotOf(await this.deps.setSlots.findReleaseTierSlots(sportEventId, seasonSlots)) ?? null;
   }
 
   /**

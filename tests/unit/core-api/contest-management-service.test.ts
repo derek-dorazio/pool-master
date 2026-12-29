@@ -1042,8 +1042,11 @@ describe('ContestManagementService', () => {
 
     it('asks for the new contest email once the contest is open, and not when another press already opened it (#845)', async () => {
       const contestOpened = { contestOpened: jest.fn().mockResolvedValue(undefined) };
-      await buildService({ contestOpened }).service.openContest('league-1', 'contest-1');
-      expect(contestOpened.contestOpened).toHaveBeenCalledWith('contest-1');
+      const opening = buildService({ contestOpened });
+      await opening.service.openContest('league-1', 'contest-1');
+      // Handed what the opening read to judge the contest: its configuration and its event's tiers.
+      const { rules, scoring, maxEntriesPerSquad = null } = expectDefined(await opening.configurations.findForEditByContest('contest-1'));
+      expect(contestOpened.contestOpened.mock.calls).toEqual([['contest-1', { settings: { rules, scoring, maxEntriesPerSquad }, tierSizes: new Map([['11111111-1111-1111-1111-111111111111', []]]) }]]);
 
       const raced = { contestOpened: jest.fn().mockResolvedValue(undefined) };
       await expect(buildService({ transitioned: false, contestOpened: raced }).service.openContest('league-1', 'contest-1'))

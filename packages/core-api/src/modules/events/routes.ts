@@ -149,11 +149,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/:eventId/release', {
     ...write,
-    queryCeiling: {
-      statements: 28,
-      why: 'A release checks the event\'s field, sets, prices, bracket and seeds, each its owner\'s own read (the slots\' sets are three: the event slots, their Season slots and the setups that list them, #3993), before the one write and its queued follow-ups: '
-        + 'a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a bracket event of several slots.',
-    },
     schema: {
       tags: TAGS,
       summary: 'Release a draft sport event for contests',
