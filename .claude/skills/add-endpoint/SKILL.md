@@ -30,6 +30,9 @@ ticket; if it is not there, stop and ask, and build the click meanwhile. The cou
 not one to ask for: the page that lists the rows prints it, and no route returns it
 (`rules/architecture-rules.md` §5 *Every data call says what it is for*).
 
+A read that an open page repeats answers when to ask again, worked out for each request and never
+cached (`rules/architecture-rules.md` §2 *The server says when to check again*).
+
 ## The chain
 
 1. **DTO** — define or update the Zod schema in `packages/shared/dto/`, and `registerSchema()` it.

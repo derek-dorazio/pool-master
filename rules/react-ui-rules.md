@@ -232,7 +232,8 @@ A list route answers summary rows; what a row leaves out is the by-id read
   read). Never for every row: no `useQueries` over the rows, no read in a row component that runs
   on mount, no prefetch of rows nobody opened.
 - **Children of the opened thing are their own list read**, asked for when they are shown. A tab
-  or a week that is not open is not read.
+  or a week that is not open is not read (`ux-rules.md` §15 *Showing More* item 9 for a contest
+  over several weeks).
 - **Pick the call by its description.** The generated SDK comment says what each returns, which
   operation gives the detail and what it is not for.
 - **A row that needs a fact the summary does not carry** is a question for the plan, not a second
@@ -258,6 +259,9 @@ A list route answers summary rows; what a row leaves out is the by-id read
   confusing UX.
 - If a query intentionally deviates from the local default behavior in a
   non-obvious way, leave a short explanation in code.
+- A read repeats only at the time its own answer gives, never on an interval
+  written in the web app (`architecture-rules.md` §2 *The server says when to
+  check again*).
 
 ### Mutation Cache Behavior Must Be Explicit
 
