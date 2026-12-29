@@ -33,7 +33,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, EventSyncedLeague, LiveEventView, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, EventSyncedLeague, LiveEventView, UnitOfWork } from '@poolmaster/shared/db';
+import type { SyncDueWorkReads } from './sync-due-work-reader';
 import {
   BackgroundJobType,
   fieldWindowEventIds,
@@ -86,7 +87,7 @@ const HOUR_MS = 60 * 60_000;
 
 export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueSyncReads, 'findEventSynced'>;
-  dueWork: SyncDueWorkReader;
+  dueWork: SyncDueWorkReads;
   jobHistory: Pick<BackgroundJobRepository, 'findLatestRunAt'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;

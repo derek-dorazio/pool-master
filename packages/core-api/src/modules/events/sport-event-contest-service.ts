@@ -9,7 +9,7 @@ import type { SportEventService } from './service';
 export interface SportEventContestServiceDeps {
   sportEvents: Pick<SportEventService, 'requireEvent'>;
   /** The contests on the event, each naming its league by id. */
-  reader: SportEventContestReader;
+  reader: Pick<SportEventContestReader, 'findContests'>;
   /** What those leagues are called. */
   leagues: Pick<LeagueRepository, 'findNames'>;
 }

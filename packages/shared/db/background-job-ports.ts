@@ -70,6 +70,13 @@ export interface BackgroundJobRepository {
    */
   hasDueProviderSync(now: Date): Promise<boolean>;
   /**
+   * The league's newest re-map onto one of its provider mappings (#2032): its status and what it
+   * answered, null until it SUCCEEDED; null when none was queued. One read.
+   * Called by: `ProviderRemapRows`, for a provider change that waits on it.
+   * Don't use for: what runs or waits now (`findActivity`).
+   */
+  findLatestRemap(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<{ status: BackgroundJobStatus; result: unknown } | null>;
+  /**
    * Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read.
    * Due: a queued job's run time has come: a sweep queues no second job while one runs or is due.
    */

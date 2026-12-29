@@ -107,7 +107,7 @@ export interface SlotTierSettings {
  * The layout a slot was tiered with: its profile's own, with the slot's tier size where one was
  * sent, and the spread the placement recorded. An evenly spread field has no tier size.
  */
-export function slotTierLayoutOf(profile: PlatformTierProfile, tierSize: number | null, spread: TierSpread | null): SlotTierLayout {
+export function slotTierLayoutOf(profile: TierProfileLayout, tierSize: number | null, spread: TierSpread | null): SlotTierLayout {
   const of = { platformTierProfileId: profile.id };
   return profile.type === TierProfileType.RANGES
     ? { type: TierProfileType.RANGES, ...of, ranges: profile.ranges.map(({ tierNumber, fromValue, toValue }) => ({ tierNumber, fromValue, toValue })) }
@@ -122,6 +122,8 @@ export function slotTierLayoutOf(profile: PlatformTierProfile, tierSize: number 
     };
 }
 
+/** A tier profile's layout alone, by its id: what a slot tiered with it is shown by. */
+export type TierProfileLayout = TierLayout & { id: string };
 
 /** A named tier layout, defined once for the platform; each sport league names one (`SportLeague.platformTierProfileId`). */
 export type PlatformTierProfile = DomainEntity & TierLayout & {

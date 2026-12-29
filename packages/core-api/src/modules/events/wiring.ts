@@ -7,6 +7,7 @@
 import { ScoringFamily, type ProviderCode } from '@poolmaster/shared/domain';
 
 import type { EventBracketSeatsReads } from './event-bracket-seats-reader';
+import type { EventSetSlotReads } from './event-set-slot-reader';
 import type { SeasonSlotSeatsReads } from './season-slot-seats-reader';
 import { systemClock, type Clock } from '../../core/clock';
 import { SlotTiebreakerReader } from './slot-tiebreaker-reader';
@@ -27,6 +28,7 @@ import { BoxScoreStatEntry } from './box-score-stat-entry';
 import { FieldRowPlaceEntry } from './field-row-place-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { ProviderRemapRows } from '../ingestion/remap/provider-remap-rows';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { RescheduleNoticeGap } from './reschedule-notice-gap';
@@ -90,7 +92,6 @@ import type {
   WeekPollReader,
   WeekPollWriter,
   ProviderDefinitionMappingRepository,
-  ProviderRemapRepository,
   ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   SeatPickVoidWriter,
@@ -128,6 +129,7 @@ export interface EventPorts {
   readonly backgroundJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   readonly bracketSeats: BracketSeatRepository;
   readonly eventBracketSeats: EventBracketSeatsReads;
+  readonly eventSetSlots: EventSetSlotReads;
   readonly seasonSlotSeats: SeasonSlotSeatsReads;
   /** The Season's slots the events sync places games in. */
   readonly syncSlots: SyncSlotsReads;
@@ -176,7 +178,7 @@ export interface EventPorts {
   readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts' | 'findBoxScoreWaits'>;
   /** What a league's mapping to a provider league names: a position, for the syncs offered there, and tournaments, for the events sync. */
   readonly providerDefinitionMappings: Pick<ProviderDefinitionMappingRepository, 'namesPosition' | 'findSlotNamePatterns'>;
-  readonly providerRemap: ProviderRemapRepository;
+  readonly providerRemap: ProviderRemapRows;
   readonly providerSyncFindings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   readonly slotStatuses: SlotStatusRepository;
   readonly slotTiebreakers: SlotTiebreakerRepository;
@@ -439,7 +441,7 @@ export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventPartic
 
 /** The event's field as the event screens read it and the root admin writes it. */
 export function createSportEventParticipantService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'championshipYears' | 'contests' | 'participants' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'championshipYears' | 'contests' | 'eventSetSlots' | 'participants' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   /** The event's derived facts (#3111): a field write's new results version (#3113). */
   derivations: SportEventParticipantServiceDeps['derivations'],
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
@@ -461,6 +463,7 @@ export function createSportEventParticipantService(
     participants: ports.participants,
     eventGames: createEventGamesReader(ports),
     tiers: ports.sportEventSlotTiers,
+    setSlots: ports.eventSetSlots,
     valuations: ports.sportEventSlotParticipantValuations,
     contests: ports.contests,
     derivations,
@@ -476,7 +479,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'playedSessions' | 'slotStartTargets' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'eventLocks' | 'lockRules' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'syncSlots' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'slotPlays' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports' | 'playerPickContests' | 'leagues' | 'fieldRatings'>,
+  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'playedSessions' | 'slotStartTargets' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'eventSetSlots' | 'eventLocks' | 'lockRules' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'fieldRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'syncSlots' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'slotPlays' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports' | 'playerPickContests' | 'leagues'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,

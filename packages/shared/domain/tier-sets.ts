@@ -37,6 +37,9 @@ export function tierSetContestTypes(kind: TierSetKind): ContestType[] {
   return Object.values(ContestType).filter((contestType) => TIER_SET_KIND_BY_CONTEST_TYPE[contestType] === kind);
 }
 
+/** The contest types whose templates give a slot a set, of either kind (#2044, #2030). */
+export const SET_READING_CONTEST_TYPES: readonly ContestType[] = [...tierSetContestTypes(TierSetKind.FIELD), ...tierSetContestTypes(TierSetKind.PLAYER)];
+
 /**
  * Whether a contest of a template with each coverage may start at any slot the template lists
  * (#2044): ONE_SLOT covers the one slot the commissioner picks, FROM_SLOT a starting slot the
@@ -61,7 +64,7 @@ export interface TierSetTemplateListing {
  * A slot as the tier-set rule reads it: the active tiered or budget templates that list it, and
  * whether a set was built for it, its tiers or prices made from a profile (#2226).
  */
-export interface TierSetSlotChoice {
+interface TierSetSlotChoice {
   tierSetTemplates: readonly TierSetTemplateListing[];
   storesSet: boolean;
 }
@@ -90,7 +93,7 @@ function listedTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: re
 }
 
 /** A slot as the player-set rule reads it (#2030): the active templates that pick players from a tier set and list it. */
-export interface PlayerSetSlotChoice {
+interface PlayerSetSlotChoice {
   playerSetTemplates: readonly TierSetTemplateListing[];
 }
 
@@ -143,7 +146,7 @@ function tierSetChoice<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonl
  * None for an event covering no slot. The one rule for which slots hold a set; `event` is the
  * slots' event, whose status the kept rule reads (`tierSetChoice`).
  */
-export function chooseTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): Slot[] {
+function chooseTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): Slot[] {
   const { slot: tierSetSlot, kept, listed } = tierSetChoice(slotsInPlayOrder, event);
   if (tierSetSlot === undefined) return [];
   if (!kept) return listed.length > 0 ? listed : [tierSetSlot];
@@ -157,8 +160,47 @@ export function chooseTierSetSlots<Slot extends TierSetSlotChoice>(slotsInPlayOr
  * passed over; or a kept built slot (`tierSetChoice`, #2226, #2248). Undefined for an event
  * covering no slot.
  */
-export function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): Slot | undefined {
+function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): Slot | undefined {
   return tierSetChoice(slotsInPlayOrder, event).slot;
+}
+
+/** An active template that lists a slot, with its contest type, which says the kind of set it picks from. */
+export interface SetTemplateListing extends TierSetTemplateListing {
+  contestType: ContestType;
+}
+
+/** An event slot as the rules for its sets read it (`eventSlotSets`): the templates that list it, and whether a set was built for it. */
+interface EventSlotSetFacts {
+  /** The active templates that list the slot and pick from a set, of either kind (`SET_READING_CONTEST_TYPES`). */
+  templates: readonly SetTemplateListing[];
+  storesSet: boolean;
+}
+
+/** An event slot with the sets it holds. */
+interface EventSlotSets<Slot> {
+  slot: Slot;
+  holdsTierSet: boolean;
+  isTierSetSlot: boolean;
+  holdsPlayerSet: boolean;
+}
+
+/**
+ * One event's slots, in play order (`compareInPlayOrder`), each with the sets it holds
+ * (`chooseTierSetSlots`, `chooseTierSetSlot`, `choosePlayerSetSlots`): the one place those rules
+ * are asked of an event's slots, by every reader of them.
+ */
+export function eventSlotSets<Slot extends EventSlotSetFacts>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): EventSlotSets<Slot>[] {
+  const listingsOf = (slot: Slot, kind: TierSetKind) => slot.templates.filter((template) => tierSetKindOf(template.contestType) === kind);
+  const ordered = slotsInPlayOrder.map((slot) => ({ slot, storesSet: slot.storesSet, tierSetTemplates: listingsOf(slot, TierSetKind.FIELD), playerSetTemplates: listingsOf(slot, TierSetKind.PLAYER) }));
+  const holding = chooseTierSetSlots(ordered, event);
+  const tierSetSlot = chooseTierSetSlot(ordered, event);
+  const holdingPlayers = choosePlayerSetSlots(ordered);
+  return ordered.map((entry) => ({
+    slot: entry.slot,
+    holdsTierSet: holding.includes(entry),
+    isTierSetSlot: entry === tierSetSlot,
+    holdsPlayerSet: holdingPlayers.includes(entry),
+  }));
 }
 
 /**
@@ -255,14 +297,14 @@ export interface TeamSetValue {
 }
 
 /**
- * One slot's team set as a whole-Season pool reads it (#3075): every team of the slot's Season with
- * its value there, and every field row of the set that holds a value, by its team, whether or not
- * the team is one of the Season's (a team whose conference is unmapped has a field row but no
- * Season-team row).
+ * One slot's team set as a whole-Season pool reads it (#3075): every team of the slot's Season,
+ * and every field row the set has, by its team, whether or not the team is one of the Season's (a
+ * team whose conference is unmapped has a field row but no Season-team row).
  */
-export interface SeasonPoolSet {
-  seasonTeams: TeamSetValue[];
-  rows: TeamSetValue[];
+interface SeasonPoolSet {
+  /** The Season's teams, by participant; a team with no row in `rows` holds neither a tier nor a price. */
+  seasonTeamIds: readonly string[];
+  rows: readonly TeamSetValue[];
 }
 
 /** Whether a whole-Season pool can be picked from (`seasonPoolOf`), and the teams that stop it. */
@@ -286,11 +328,12 @@ export interface SeasonPool {
 export function seasonPoolOf(set: SeasonPoolSet, contestType: ContestType): SeasonPool {
   const picksByTier = contestType === ContestType.TIERED;
   const holdsValue = (team: TeamSetValue) => (picksByTier ? team.tiered : team.priced);
-  const seasonTeamIds = new Set(set.seasonTeams.map((team) => team.participantId));
-  const unvaluedParticipantIds = set.seasonTeams.filter((team) => !holdsValue(team)).map((team) => team.participantId);
+  const seasonTeamIds = new Set(set.seasonTeamIds);
+  const valuedIds = new Set(set.rows.filter(holdsValue).map((row) => row.participantId));
+  const unvaluedParticipantIds = set.seasonTeamIds.filter((participantId) => !valuedIds.has(participantId));
   const outsideSeasonParticipantIds = set.rows.filter((row) => holdsValue(row) && !seasonTeamIds.has(row.participantId)).map((row) => row.participantId);
   return {
-    valued: set.seasonTeams.length > 0 && unvaluedParticipantIds.length === 0 && outsideSeasonParticipantIds.length === 0,
+    valued: set.seasonTeamIds.length > 0 && unvaluedParticipantIds.length === 0 && outsideSeasonParticipantIds.length === 0,
     unvaluedParticipantIds,
     outsideSeasonParticipantIds,
   };

@@ -10,7 +10,7 @@ import { SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { PrismaPlayerTierSetRepository } from '../../../packages/core-api/src/adapters/prisma-player-tier-set-repository';
 import { asOwnerClient } from '../../support/prisma-double';
 
-const SLOT = { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-slot-1', slotDefinitionId: 'definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, tierLayout: null, pricing: null };
+const SLOT = { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-slot-1', slotDefinitionId: 'definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, tierSettings: null, pricing: null };
 
 /** No write here starts a job. */
 const NO_JOBS = { enqueueAll: jest.fn().mockResolvedValue([]) };

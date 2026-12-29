@@ -90,6 +90,11 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
   });
 
   routes.post('/', {
+    queryCeiling: {
+      statements: 29,
+      why: 'A create reads the slot set from three owners (the event slots, their Season slots, and the setups that list them, #3993), once to judge the setup before the write and once for the contest it answers with, and the caller\'s membership when it was not read lately (#1438): '
+        + 'a fixed number of statements however many events the contest covers, held by the scaling case; this number is a whole-Season roster contest on an event of several slots with the membership read.',
+    },
     schema: {
       tags: ['Contests'],
       summary: 'Create a new contest in a league',

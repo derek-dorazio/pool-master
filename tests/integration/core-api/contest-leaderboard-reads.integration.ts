@@ -287,14 +287,15 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     ]);
   });
 
-  it('answers a COMPLETED contest from its frozen totals, reading the picks of the shown major alone', async () => {
+  it('answers a COMPLETED contest from its frozen totals, reading no pick, field row, round or game of any major (#4159)', async () => {
     const season = await fourMajors(ContestStatus.COMPLETED, true);
 
     const { result: { board: leaderboard }, statements } = await recordStatements(
       () => serviceOn(getAppPrisma()).getLeaderboard(season.contest.id, season.viewerId, season.majors[1]?.event.id),
     );
 
-    expect(pickReadsOf(statements, majorIds(season))).toEqual([[season.majors[1]?.event.id]]);
+    expect(pickReadsOf(statements, majorIds(season))).toEqual([]);
+    for (const table of ['sport_event_participants', 'sport_event_rounds', 'sport_event_round_matches']) expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     expect(leaderboard.sportEventId).toBe(season.majors[1]?.event.id);
     expect(leaderboard.entries.map((entry) => [entry.name, scoreOfText(entry.totalText), entry.position])).toEqual([
       ['Entry 1', -12, 1],

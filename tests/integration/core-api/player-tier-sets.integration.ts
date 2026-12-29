@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventSlotParticipantValuationRepository, PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
@@ -22,7 +22,6 @@ import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements, statementShape } from '../statement-log';
 import { integrationOwners, asJobUnit, asRootAdminRequest, cleanupTestData, createTestUser, endJobAnswer, getAppPrisma, getPrisma, integrationAdapters, integrationEventLifecycle, integrationSettlementWiring, integrationSportEventServices, integrationTiers, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
-import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { BuildPlayerTierSetsJobPayloadSchema, buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -234,7 +233,7 @@ describe('Player tier sets (#2030)', () => {
 
     expect(await getPrisma().sportEventSlotTier.groupBy({ by: ['setKind'], where: { sportEventSlotId: playoff.semifinalSlotId, tierNumber: 1 }, _count: { _all: true } }))
       .toEqual(expect.arrayContaining([{ setKind: TierSetKind.FIELD, _count: { _all: 1 } }, { setKind: TierSetKind.PLAYER, _count: { _all: 1 } }]));
-    const [tiers, valuations] = [new PrismaSportEventSlotTierRepository(getAppPrisma()), new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma())];
+    const [tiers, valuations] = [integrationAdapters().sportEventSlotTiers, integrationAdapters().sportEventSlotParticipantValuations];
     const [teamTiers, teamValuations, playerTiers, playerValuations] = await Promise.all([
       tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
       valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
@@ -318,7 +317,7 @@ describe('Player tier sets (#2030)', () => {
   it('gives each player row its tier in the named slot\'s player set on the player field read, and no tier without a slot or in a slot with no set built yet (#2054)', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
     await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
-    const reader = new PrismaSportLeaguePageReader(getAppPrisma());
+    const reader = integrationAdapters().sportLeaguePages;
     const finalSeasonSlot = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const set = await playerSetOf(playoff.semifinalSlotId);
 

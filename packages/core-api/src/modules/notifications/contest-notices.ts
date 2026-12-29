@@ -26,6 +26,7 @@ import {
   type BackgroundJobRequest,
   type ContestRow,
   type ContestWithCoverage,
+  type ContestSummarySettings,
   type ContestWithDraw,
   type League,
   type SportEvent,
@@ -92,7 +93,14 @@ export interface ContestNoticeDeps extends ContestSummaryDeps {
 
 /** The contest-opened seam ContestManagementService calls. */
 export interface ContestOpenedNotice {
-  contestOpened(contestId: string): Promise<void>;
+  contestOpened(contestId: string, opening: OpeningFacts): Promise<void>;
+}
+
+/** What the opening has read of its contest to judge it (#3993), so its email reads neither again. */
+export interface OpeningFacts {
+  settings: ContestSummarySettings;
+  /** How many of the field each tier holds, by event, in the set a contest that picks by tier picks from; empty for another type. */
+  tierSizes: ReadonlyMap<string, readonly number[]>;
 }
 
 function toEmailEvent(sportEvent: SportEvent): ContestEmailEvent {
@@ -184,12 +192,19 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   constructor(private readonly deps: ContestNoticeDeps) {}
 
   /** D1: tells every active member the contest is open, with its rules and when picks close. */
-  async contestOpened(contestId: string): Promise<void> {
+  async contestOpened(contestId: string, opening: OpeningFacts): Promise<void> {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) return;
     const [league, summary] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
-      summarizeContest(this.deps, contest),
+      summarizeContest({
+        ...this.deps,
+        configurations: { findSummarySettingsByContest: () => Promise.resolve(opening.settings) },
+        tiers: {
+          countTiersOfSet: (sportEventId) => Promise.resolve(opening.tierSizes.get(sportEventId)?.length ?? 0),
+          salaryCaps: (sportEventIds, choice) => this.deps.tiers.salaryCaps(sportEventIds, choice),
+        },
+      }, contest),
     ]);
     if (!league || !summary) {
       this.skipped('email.contestOpened.skipped', contest, 'Skipped the new contest email because its league, rules or events are gone');

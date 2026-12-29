@@ -242,7 +242,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
   const reader = createContestSportEventReader({
     sportEvents: store.sportEventRepo(),
     field: store.fieldRepo(),
-    tiers: store.tierRepo(),
+    tiers: store.tierRepo(), setSlots: store.setSlots(),
     valuations: store.valuationRepo(),
     playerSets: { findBuiltSlotIds: async () => new Set<string>() },
     eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),

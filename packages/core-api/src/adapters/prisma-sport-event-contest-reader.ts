@@ -5,6 +5,7 @@
  * contests' entries; a nested `_count` would group every entry in the table.
  */
 import type { SportEventContestReader, SportEventContestRow } from '@poolmaster/shared/db';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { coversEventWhere } from './prisma-contest-repository';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -38,5 +39,26 @@ export class PrismaSportEventContestReader implements SportEventContestReader {
       entryCount: entryCounts.get(contest.id) ?? 0,
       createdAt: contest.createdAt,
     }));
+  }
+
+  async findSlotsUnderContest(seasonSlotIds: readonly string[]): Promise<ReadonlySet<string>> {
+    if (seasonSlotIds.length === 0) return new Set();
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      // Through the Season slot, whose key gives the Season its foreign key's index leads on.
+      where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } }, contest: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } } },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      distinct: ['sportLeagueSeasonCompetitionSlotId'],
+    });
+    return new Set(rows.map((row) => row.sportLeagueSeasonCompetitionSlotId));
+  }
+
+  async findSlotsOfContestsCovering(seasonSlotIds: readonly string[]): Promise<Array<{ contestId: string; seasonSlotIds: string[] }>> {
+    if (seasonSlotIds.length === 0) return [];
+    const contests = await this.prisma.contest.findMany({
+      where: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] }, seasonSlots: { some: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } } } },
+      select: { id: true, seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return contests.map((contest) => ({ contestId: contest.id, seasonSlotIds: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) }));
   }
 }
