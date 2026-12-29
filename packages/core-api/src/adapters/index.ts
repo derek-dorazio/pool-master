@@ -12,7 +12,7 @@ export { PrismaLeagueInvitationRepository } from './prisma-league-invitation-rep
 export { PrismaSquadRepository } from './prisma-squad-repository';
 export { PrismaSquadMembershipRepository } from './prisma-squad-membership-repository';
 export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invitation-repository';
-export { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, PrismaContestRepository, coversEventWhere, inPlayOrder } from './prisma-contest-repository';
+export { PrismaContestRepository, coversEventWhere } from './prisma-contest-repository';
 export { PrismaEmailMessageRepository } from './prisma-email-message-repository';
 export { PrismaBackgroundJobRepository, insertBackgroundJobs } from './prisma-background-job-repository';
 export { PrismaEmailOptOutRepository } from './prisma-email-opt-out-repository';

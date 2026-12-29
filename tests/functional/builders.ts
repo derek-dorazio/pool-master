@@ -12,7 +12,7 @@ import {
   getSdkClient,
 } from './setup';
 import { insertTestSportLeague } from '../support/test-sport-league';
-import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/prisma-contest-repository';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-order';
 import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
 import { copiedRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
 
