@@ -845,35 +845,35 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    /** Four picks from the pool, three settled in one slot (counted, dropped and not scored) and one in another, read back by slot. */
-    async function expectSettledPicksOfSlot(pool: RosterPickPool): Promise<void> {
+    /** An entry's four picks from the pool, three settled in one slot (counted, dropped and not scored) and one in another, beside another entry's, read back for the entry by slot. */
+    async function expectSettledPicksOfEntry(pool: RosterPickPool): Promise<void> {
       const w = world();
       const league = await w.league();
       const { contest, eventIds: [event] } = await w.contest(league);
-      const entry = await enter(w, contest, await w.squad(league));
+      const squad = await w.squad(league);
+      const [entry, other] = [await enter(w, contest, squad), await enter(w, contest, squad)];
       const [slot, otherSlot] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
-      const newPick = () => (pool === RosterPickPool.EVENT_FIELD ? w.pick(entry, event) : w.seasonPick(entry, event));
+      const newPick = (of = entry) => (pool === RosterPickPool.EVENT_FIELD ? w.pick(of, event) : w.seasonPick(of, event));
       const [counted, dropped, unscored, elsewhere] = [await newPick(), await newPick(), await newPick(), await newPick()];
-      const row = (slotId: string, picks: NonNullable<ContestEntrySlotStandingWrite['rosterPicks']>['picks']) => ({ ...slotStanding(contest.id, entry, 1, slotId), rosterPicks: { pool, picks } });
+      const row = (slotId: string, picks: NonNullable<ContestEntrySlotStandingWrite['rosterPicks']>['picks'], of = entry) => ({ ...slotStanding(contest.id, of, 1, slotId), rosterPicks: { pool, picks } });
       const saved = [
         { pickId: counted, result: RosterPickResult.COUNTED, scoredValue: -7 },
         { pickId: dropped, result: RosterPickResult.DROPPED, scoredValue: 3 },
         { pickId: unscored, result: RosterPickResult.NOT_SCORED, scoredValue: null },
       ];
-      await w.slotStandings.upsertMany(contest.id, [slot, otherSlot], [row(slot, saved), row(otherSlot, [{ pickId: elsewhere, result: RosterPickResult.COUNTED, scoredValue: 1 }])], []);
-      const read = (slotIds: string[], of: RosterPickPool) => (of === RosterPickPool.EVENT_FIELD ? w.slotStandings.findSettledPicks(slotIds) : w.slotStandings.findSettledSeasonTeamPicks(slotIds));
+      await w.slotStandings.upsertMany(contest.id, [slot, otherSlot], [row(slot, saved), row(otherSlot, [{ pickId: elsewhere, result: RosterPickResult.COUNTED, scoredValue: 1 }]), row(slot, [{ pickId: await newPick(other), result: RosterPickResult.COUNTED, scoredValue: 2 }], other)], []);
+      const read = (of: RosterPickPool) => (of === RosterPickPool.EVENT_FIELD ? w.slotStandings.findSettledPicksOfEntry(entry, slot) : w.slotStandings.findSettledSeasonTeamPicksOfEntry(entry, slot));
 
-      expect(await read([slot], pool)).toEqual([...saved].sort((left, right) => byText(left.pickId, right.pickId)).map((pick) => ({ contestSeasonSlotId: slot, ...pick })));
-      expect(await read([slot], pool === RosterPickPool.EVENT_FIELD ? RosterPickPool.SEASON_TEAMS : RosterPickPool.EVENT_FIELD)).toEqual([]);
-      expect(await read([], pool)).toEqual([]);
+      expect(await read(pool)).toEqual([...saved].sort((left, right) => byText(left.pickId, right.pickId)).map((pick) => ({ contestSeasonSlotId: slot, ...pick })));
+      expect(await read(pool === RosterPickPool.EVENT_FIELD ? RosterPickPool.SEASON_TEAMS : RosterPickPool.EVENT_FIELD)).toEqual([]);
     }
 
-    it('ContestEntrySlotStandingRepository.findSettledPicks answers how each event-field pick of the named slots settled, by pick id, and nothing for a slot not named or a Season-team pick', async () => {
-      await expectSettledPicksOfSlot(RosterPickPool.EVENT_FIELD);
+    it('ContestEntrySlotStandingRepository.findSettledPicksOfEntry answers how each of the entry\'s event-field picks settled in the slot, by pick id, and nothing of another slot, another entry or a Season-team pick', async () => {
+      await expectSettledPicksOfEntry(RosterPickPool.EVENT_FIELD);
     });
 
-    it('ContestEntrySlotStandingRepository.findSettledSeasonTeamPicks answers how each Season-team pick of the named slots settled, by pick id, and nothing for a slot not named or an event-field pick', async () => {
-      await expectSettledPicksOfSlot(RosterPickPool.SEASON_TEAMS);
+    it('ContestEntrySlotStandingRepository.findSettledSeasonTeamPicksOfEntry answers how each of the entry\'s Season-team picks settled in the slot, by pick id, and nothing of another slot, another entry or an event-field pick', async () => {
+      await expectSettledPicksOfEntry(RosterPickPool.SEASON_TEAMS);
     });
 
     describe('LeagueMembershipRepository.findByLeagueAndUser', () => {
@@ -1098,26 +1098,5 @@ describe('one entry\'s settled standings', () => {
     expect(await w.slotStandings.findOfEntryInSlot(mine, first)).toMatchObject({ contestEntryId: mine, contestSeasonSlotId: first, position: 2 });
     expect(await w.slotStandings.findOfEntryInSlot(mine, second)).toMatchObject({ contestSeasonSlotId: second, position: 1 });
     expect(await w.slotStandings.findOfEntryInSlot(unsettled, first)).toBeNull();
-  });
-
-  it.each([
-    ['ContestEntrySlotStandingRepository.findSettledPicksOfEntry', 'event-field', RosterPickPool.EVENT_FIELD],
-    ['ContestEntrySlotStandingRepository.findSettledSeasonTeamPicksOfEntry', 'Season-team', RosterPickPool.SEASON_TEAMS],
-  ])('%s answers how each %s pick of the entry settled in the asked slot, by pick id, not its other slot\'s, another entry\'s or the other pool\'s', async (_read, _kind, pool) => {
-    const { w, contest, event, mine, other, slots, first, second } = await twoEntries();
-    const ofField = pool === RosterPickPool.EVENT_FIELD;
-    const newPick = (entry: string) => (ofField ? w.pick(entry, event) : w.seasonPick(entry, event));
-    const [counted, dropped, elsewhere, others] = [await newPick(mine), await newPick(mine), await newPick(mine), await newPick(other)];
-    const row = (entry: string, slotId: string, picks: NonNullable<ContestEntrySlotStandingWrite['rosterPicks']>['picks']) => ({ ...slotStanding(contest.id, entry, 1, slotId), rosterPicks: { pool, picks } });
-    const saved = [{ pickId: counted, result: RosterPickResult.COUNTED, scoredValue: -7 }, { pickId: dropped, result: RosterPickResult.DROPPED, scoredValue: 3 }];
-    await w.slotStandings.upsertMany(contest.id, slots, [
-      row(mine, first, saved), row(mine, second, [{ pickId: elsewhere, result: RosterPickResult.COUNTED, scoredValue: 1 }]), row(other, first, [{ pickId: others, result: RosterPickResult.COUNTED, scoredValue: 2 }]),
-    ], []);
-    const [asked, otherPool] = ofField
-      ? [await w.slotStandings.findSettledPicksOfEntry(mine, first), await w.slotStandings.findSettledSeasonTeamPicksOfEntry(mine, first)]
-      : [await w.slotStandings.findSettledSeasonTeamPicksOfEntry(mine, first), await w.slotStandings.findSettledPicksOfEntry(mine, first)];
-
-    expect(asked).toEqual([...saved].sort((left, right) => byText(left.pickId, right.pickId)).map((pick) => ({ contestSeasonSlotId: first, ...pick })));
-    expect(otherPool).toEqual([]);
   });
 });

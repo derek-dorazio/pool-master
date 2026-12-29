@@ -312,7 +312,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
             participants: fields.get(sportEventId ?? '') ?? [],
             entries: boards.get(contest.id) ?? [],
             standsLevel: false,
-            asOf: null,
           };
         },
         pickEmLeaderboardOf: async (contest: Contest) => {
