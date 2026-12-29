@@ -7,7 +7,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
-import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { CupCrowningService } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
@@ -18,10 +17,9 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { enqueueOne } from '../../support/enqueue-one';
 import { recordStatements } from '../statement-log';
-import { asJobUnit, asWriteRouteCalls, cleanupTestData, createTestUser, drainBackgroundJobs, ensureSeasonCupDefinition, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, endJobAnswer, getApp, integrationAdapters } from '../helpers';
+import { asJobUnit, asWriteRouteCalls, cleanupTestData, createTestUser, drainBackgroundJobs, ensureSeasonCupDefinition, getPrisma, integrationOwners, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, endJobAnswer, getApp, integrationAdapters } from '../helpers';
 import { zErrorEnvelope, zSetSlotStatusResponse, zSlotStatusMovesResponse } from '@poolmaster/contract/sdk/schemas';
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
-import { rowLocksOver } from '../../support/lock-code';
 
 const YEAR = 2026;
 /** When the cups' one real slot starts. */
@@ -51,12 +49,12 @@ async function finishedSlotWithCups(leagues: number, { scheduleStated = true }: 
   // The slot finished, as a root admin's move completes it.
   await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
-  const cups = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
+  const cups = asWriteRouteCalls(integrationOwners().cups.cups);
   const cupIds: string[] = [];
   for (let index = 0; index < leagues; index += 1) {
     const suffix = randomUUID().slice(0, 6).toUpperCase();
     const league = await prisma.league.create({ data: { cupName: 'Crown Cup', leagueCode: `CR${suffix}`, name: `Crown League ${suffix}` } });
-    cupIds.push((await cups.ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId })).id);
+    cupIds.push((await cups.ensure({ leagueId: league.id, sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, cupDefinitionId })).id);
   }
   return { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, seasonSlotId, cupIds };
 }
@@ -121,7 +119,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
 
   it('reads the covering cups and queues their jobs in the same statements for one league\'s cup as for three', async () => {
     // The slot's run only reads the covering cups and queues their jobs: nothing it does crowns or raises.
-    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const cups = integrationOwners().cups.cups;
     const notOnTheSlotRun = () => Promise.reject(new Error('the slot\'s run neither crowns a cup nor raises a finding'));
     const service = new CupCrowningService({
       now: () => new Date(),

@@ -58,7 +58,6 @@ const {
   getEventMock,
   getLeagueByCodeMock,
   getLeaguePlanUsageMock,
-  getSportLeagueMock,
   listContestConfigTemplatesMock,
   listContestOfferingsMock,
   listEventFieldTeamsMock,
@@ -84,7 +83,6 @@ const {
     getEventMock: vi.fn(),
     getLeagueByCodeMock: vi.fn(),
     getLeaguePlanUsageMock: vi.fn(),
-    getSportLeagueMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
     listContestOfferingsMock: vi.fn(),
     listEventFieldTeamsMock: vi.fn(),
@@ -101,7 +99,6 @@ bindApiMocks({
   getEventBracket: getEventBracketMock,
   getLeagueByCode: getLeagueByCodeMock,
   getLeaguePlanUsage: getLeaguePlanUsageMock,
-  getSportLeague: getSportLeagueMock,
   listContestConfigTemplateChoices: listContestConfigTemplatesMock,
   listContestOfferings: listContestOfferingsMock,
   listEventFieldTeams: listEventFieldTeamsMock,
@@ -419,7 +416,6 @@ function primeBasketballMocks(
   templates: Array<Record<string, unknown>> = basketballPresets(),
 ) {
   primeCommonMocks();
-  getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'ncaa-men', name: 'NCAA Men' } } });
   listEventRoundsMock.mockImplementation((options: { path: { eventId: string } }) => Promise.resolve(eventRoundsResponse(options.path.eventId, roundSlots)));
   const golfEvents = listEventsMock.getMockImplementation() as ((options: unknown) => Promise<unknown>) | undefined;
   listEventsMock.mockImplementation((options: { query?: { sport?: string } }): Promise<unknown> => (options.query?.sport === 'BASKETBALL'
@@ -457,7 +453,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
   afterEach(() => {
     createContestMock.mockReset();
     getLeagueByCodeMock.mockReset();
-    getSportLeagueMock.mockReset();
     listContestConfigTemplatesMock.mockReset();
     listEventRoundsMock.mockReset();
     listEventsMock.mockReset();
@@ -1700,7 +1695,6 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   function primeFootballMocks() {
     primeCommonMocks();
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'nfl', name: 'NFL' } } });
     // The playoff's rounds are named by their slots.
     listEventRoundsMock.mockResolvedValue(eventRoundsResponse('nfl-playoffs', [
       roundSlot(SlotKind.ROUND_OF_16, 'Wild Card'), roundSlot(SlotKind.QUARTERFINAL, 'Divisional'),
@@ -1738,7 +1732,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   afterEach(() => {
     for (const mock of [
-      createContestMock, getEventBracketMock, getLeagueByCodeMock, getSportLeagueMock,
+      createContestMock, getEventBracketMock, getLeagueByCodeMock,
       listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventRoundsMock, listEventSquaresGamesMock, listEventsMock,
     ]) {
       mock.mockReset();
@@ -1980,7 +1974,6 @@ describe('Commissioner tools › Contests › Create contest › templates by na
   /** One NFL week to set a contest up on; the template list answers by the kind of event asked for. */
   function primeNflWeekMocks() {
     primeCommonMocks();
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'nfl', name: 'NFL' } } });
     const golfEvents = listEventsMock.getMockImplementation() as ((options: unknown) => Promise<unknown>) | undefined;
     listEventsMock.mockImplementation((options: { query?: { sport?: string } }): Promise<unknown> => (options.query?.sport === 'FOOTBALL'
       ? Promise.resolve({ data: { events: [NFL_WEEK] } })
@@ -1996,7 +1989,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
 
   afterEach(() => {
     for (const mock of [
-      createContestMock, getEventBracketMock, getLeagueByCodeMock, getSportLeagueMock,
+      createContestMock, getEventBracketMock, getLeagueByCodeMock,
       listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventsMock,
     ]) {
       mock.mockReset();

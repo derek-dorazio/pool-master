@@ -224,7 +224,7 @@ describe('Provider switch (#2032)', () => {
 
     expect(await openFindings(league.id)).toEqual([]);
     await asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    expect(eventsMappingOf(expectDefined(await settings.getSportLeague(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(expectDefined(await adaptersOver(getAppPrisma()).sportLeagues.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, keeping the old provider\'s open warnings and notices while a sync the new league does not offer still reads the old one, and closing them, waived ones left, once none does', async () => {
@@ -301,7 +301,7 @@ describe('Provider switch (#2032)', () => {
     await expect(asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }))).rejects.toThrow(/Bowl Week Top 10/);
     await getPrisma().$transaction((tx) => replaceContestRules(tx, setUp.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }));
     await asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    expect(eventsMappingOf(expectDefined(await settings.getSportLeague(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(expectDefined(await adaptersOver(getAppPrisma()).sportLeagues.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('raises an ERROR for a Season the new provider league has no id for and refuses the switch with 409, and allows it once a root admin sets that id (#2596)', async () => {
@@ -342,7 +342,7 @@ describe('Provider switch (#2032)', () => {
 
     expect(await openFindings(league.id)).toEqual([]);
     await asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    expect(eventsMappingOf(expectDefined(await settings.getSportLeague(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(expectDefined(await adaptersOver(getAppPrisma()).sportLeagues.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('compares each standing kickoff override with the new feed\'s kickoff for its Game, Game 1\'s read from its match and a later game of a series from its own row, keeps the comparison on the re-map\'s answer, and the switch preview shows it against each override (#3288)', async () => {

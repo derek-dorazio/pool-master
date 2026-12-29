@@ -393,9 +393,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
-  const lockTimes = buildLockTimeService(adapters, { domainEvents, toldOfLockMove: contestNotices, logger: app.log, now });
+  const lockTimes = buildLockTimeService(ports, { domainEvents, toldOfLockMove: contestNotices, logger: app.log, now });
   const slotTiebreakers = new SlotTiebreakerService({
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
     now: now,
     slots: adapters.slotTiebreakers,
     scopeLocks: adapters.scopeLocks,
@@ -418,7 +418,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const championshipService = buildChampionshipService(ports, {
     logger: app.log,
   });
-  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, logger: app.log });
+  const championshipCalendarService = new ChampionshipCalendarService({ now: now, closedYears: ports.closedYears, contestYears: ports.contestYears, seasons: ports.championshipSeasons, settleSeasons: ports.settleSeasons, logger: app.log });
   const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
   const eventLifecycleService = createEventLifecycleService(ports, {
     now: now,
@@ -457,7 +457,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     unitOfWork: jobUnitOfWork,
   });
   // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).
-  const adminSlotStatuses = buildAdminSlotStatusService(adapters, {
+  const adminSlotStatuses = buildAdminSlotStatusService(ports, {
     now,
     domainEvents,
     derivations: eventDerivations,
@@ -484,7 +484,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ now: now, years: adapters.leagueChampionshipYears, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: adapters.championships, domainEvents, logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ now: now, years: ports.leagueChampionshipYears, contestYears: ports.contestYears, cups: ports.cups, contests: ports.trophyContests, squads: adapters.squads, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: ports.cupContests, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
   const cupService = buildCupService(ports, { now, liveContests: contestService, logger: app.log });
   // A league's past (#837), for its routes and the year's review.
@@ -514,7 +514,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
   const cupCrowning = new CupCrowningService({
     now: now,
-    cups: adapters.cups,
+    cups: ports.cups,
     standings: cupService,
     findings: syncFindings,
     jobs: backgroundJobs,
@@ -691,7 +691,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
     users: adapters.users,
     standings: adapters.contestEntryStandings,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: ports.leagueChampionshipYears,
+    cups: ports.cups,
     squadOwnerInvitations: adapters.squadOwnerInvitations,
     logger: app.log,
   });
@@ -779,7 +780,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: now,
         ports,
-        years: adapters.championshipYears,
+        years: ports.championshipYears,
         providerCode,
         providerRowId,
         domainEvents,
@@ -807,7 +808,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
     now: now,
     unitOfWork: jobUnitOfWork,
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
+    settleSeasons: ports.settleSeasons,
     jobs: backgroundJobs,
     jobLock,
     sweeps,
@@ -815,7 +817,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   const championshipYearCheck = new ChampionshipYearCheck({
     now: now,
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
+    settleSeasons: ports.settleSeasons,
+    contestYears: ports.contestYears,
     jobs: backgroundJobs,
     findings: syncFindings,
     logger: app.log.child({ module: 'championship.yearCheck' }),
@@ -835,11 +839,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // The one owner of whether a Season's schedule is complete (#2644): its admin entry, its override's actions and the events sync's feed write through it.
   const seasonScheduleStates = new SeasonScheduleStateService({
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
     seasons: adapters.sportLeagueSeasons,
-    cups: adapters.cups,
+    cups: ports.cups,
     overrides: ports.adminOverrides,
-    entries: new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }),
+    entries: new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: adapters.scopeLocks, years: ports.championshipYears }),
     unitOfWork: jobUnitOfWork,
     domainEvents,
     now,
@@ -847,13 +851,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const leagueEventsSync = new LeagueEventsSync({
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
     now: now,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
     seasonSchedule,
     seasonScheduleStates,
-    firstGames: new SeasonFirstGameRead({ now: now, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
+    firstGames: new SeasonFirstGameRead({ now: now, years: ports.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
@@ -881,7 +885,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The started and failed marks of a run whose job fetches, then writes (#3005).
   const fetchingJobRunMarks = new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork);
   const leagueRosterSync = new LeagueRosterSync({
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
     now: now,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
@@ -897,7 +901,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A league's box score read for some of its Games: the BOX_SCORES sync's and the rating backfill's (#2026, #2029).
   const gameBoxScoreSync = new GameBoxScoreSync({
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
     now: now,
     sportLeagues: adapters.sportLeagues,
     sportEvents: adapters.sportEvents,
@@ -953,7 +957,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   const ingestionService = new IngestionService({
-    years: adapters.championshipYears,
+    years: ports.championshipYears,
     now: now,
     registry,
     sportEvents: adapters.sportEvents,
@@ -1156,16 +1160,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: adapters.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: adapters.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: adapters.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: adapters.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,
-    closedYears: adapters.leagueChampionshipYears,
+    closedYears: ports.leagueChampionshipYears,
     championshipService,
     championshipCalendarService,
     leagueMemberships: adapters.leagueMemberships,
   });
-  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: adapters.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
+  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
   // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
   // league save clears it, since it lists only switched-on leagues.
   const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
@@ -1190,7 +1194,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     }),
     unplacedGames: buildUnplacedGamesRead(adapters, { registry, providerGames: sportEventServices.providerGames }),
     lockTimes,
-    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
+    seasonSlotWindowService: buildSeasonSlotWindowService(ports, {
       domainEvents,
       derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),
@@ -1222,7 +1226,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(platformLockProfilesModule, { prefix: '/api/v1/lock-profiles', platformLockProfiles: profiles.platformLockProfiles });
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: adapters.championshipYears }) });
+  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: adapters.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<EventPageView[]>(publicReadTtlMs), pages: new ReadCache<EventPageReadView>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });

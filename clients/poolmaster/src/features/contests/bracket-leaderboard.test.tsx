@@ -17,7 +17,6 @@ const {
   getEventMock,
   getGamePicksMock,
   getLeagueMock,
-  getSportLeagueMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
@@ -29,7 +28,6 @@ const {
     getEventMock: vi.fn(),
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
-    getSportLeagueMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -41,7 +39,6 @@ bindApiMocks({
   getEvent: getEventMock,
   getGamePicks: getGamePicksMock,
   getLeague: getLeagueMock,
-  getSportLeague: getSportLeagueMock,
 });
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -99,12 +96,11 @@ function primeMocks() {
   getContestMock.mockResolvedValue({ data: { contest: bracketContestFixture({ status: 'ACTIVE' }) } });
   getLeagueMock.mockResolvedValue({ data: bracketLeagueContextFixture() });
   getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', sport: 'BASKETBALL', sportLeagueId: 'sport-league-1', startDate: '2099-03-19T16:00:00.000Z' } } });
-  getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'sport-league-1', name: 'NCAA Men' } } });
 }
 
 describe('Bracket contest leaderboard', () => {
   afterEach(() => {
-    for (const mock of [getBracketLeaderboardMock, getContestLeaderboardMock, getContestMock, getEventMock, getGamePicksMock, getLeagueMock, getSportLeagueMock]) {
+    for (const mock of [getBracketLeaderboardMock, getContestLeaderboardMock, getContestMock, getEventMock, getGamePicksMock, getLeagueMock]) {
       mock.mockReset();
     }
   });

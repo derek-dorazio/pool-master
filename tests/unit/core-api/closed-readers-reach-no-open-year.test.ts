@@ -4,14 +4,14 @@
  * their dependency types: each `@ts-expect-error` below is a type error today, and the type check of
  * these tests fails on one that stops being an error.
  */
-import type { ChampionshipRepository, ClosedYearReader, ContestRepository, CrownedCupReader, CupRepository, PointsProfileRepository, SportEventRepository } from '@poolmaster/shared/db';
+import type { ClosedYearReader, ContestFinishRepository, ContestRepository, CrownedCupReader, CupRepository, PointsProfileRepository, SportEventRepository } from '@poolmaster/shared/db';
 import { ClosedChampionshipReader, type ClosedChampionshipReaderDeps } from '../../../packages/core-api/src/modules/championship/closed-championship-reader';
 import { CrownedCupHistory, type CrownedCupHistoryDeps } from '../../../packages/core-api/src/modules/cups/crowned-cup-history';
 import { ClosedHistoryReader, type ClosedHistoryReaderDeps } from '../../../packages/core-api/src/modules/history/closed-history-reader';
 
 declare const closedYears: ClosedYearReader;
 declare const crownedCups: CrownedCupReader;
-declare const finishes: ChampionshipRepository;
+declare const finishes: ContestFinishRepository;
 declare const contests: ContestRepository;
 declare const cups: CupRepository;
 declare const pointsProfiles: PointsProfileRepository;

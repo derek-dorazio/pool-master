@@ -147,5 +147,5 @@ export const CLOSED_YEAR_ROW = { ...CLOSED_ON_DEFAULTS, cupName: 'Closed Year Cu
 
 /** A year's close record with nothing in it, scored on the given profile ids (the league defaults unless told): a close that only closes. */
 export function emptyYearRecord(profiles: { platformPointsProfileId: string; platformChampionshipProfileId: string } = CLOSED_ON_DEFAULTS): LeagueChampionshipYearRecord {
-  return { ...profiles, standings: [], contests: [] };
+  return { ...profiles, cupName: CLOSED_YEAR_ROW.cupName, standings: [], contests: [] };
 }

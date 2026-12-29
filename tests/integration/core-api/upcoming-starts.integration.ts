@@ -120,8 +120,9 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
 const reader = () => new PrismaUpcomingStartsReader(getAppPrisma());
 
 describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upcoming starts reads (#3065)', () => {
-  it('[in-window] reads a synced slot starting in the window with its Games kicking off in it, earliest first, and whether an open or live contest covers it', async () => {
+  it('[in-window] reads a synced slot starting in the window with its Games kicking off in it, earliest first, its league\'s time zone, and whether an open or live contest covers it', async () => {
     const sportLeagueId = await syncedLeague();
+    await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { timeZone: 'America/Denver' } });
     const later = await eventStarting(sportLeagueId, at(30 * HOUR));
     const soon = await eventStarting(sportLeagueId, at(-2 * HOUR));
     await contestOver([soon.id]);
@@ -132,6 +133,7 @@ describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upc
     const slots = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId);
 
     expect(slots.map((slot) => [slot.seasonSlotId, slot.covered])).toEqual([[soon.seasonSlotId, true], [later.seasonSlotId, false]]);
+    expect(slots[0]?.sportLeague.timeZone).toBe('America/Denver');
     expect(slots[0]?.games.map((game) => [game.id, game.kickoff])).toEqual([[earlyGame.id, at(-2 * HOUR)], [lateGame.id, at(3 * HOUR)]]);
     expect(slots[0]?.event).toEqual({ id: soon.id, name: { name: 'Starts Open', weekName: null }, status: expect.any(String) });
   });

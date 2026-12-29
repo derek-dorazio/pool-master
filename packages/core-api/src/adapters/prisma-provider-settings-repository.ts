@@ -187,4 +187,13 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     });
     return new Map(leagues.flatMap((league) => (league.pollRankCount === null ? [] : [[league.id, league.pollRankCount] as const])));
   }
+
+  async findStatCorrectionHours(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const leagues = await this.prisma.providerLeague.findMany({
+      where: { id: { in: [...new Set(providerLeagueIds)] } },
+      select: { id: true, statCorrectionHours: true },
+    });
+    return new Map(leagues.map((league) => [league.id, league.statCorrectionHours] as const));
+  }
 }
