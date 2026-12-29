@@ -64,6 +64,7 @@ export function LeagueContestTemplatesTab() {
             columns={leagueContestTemplateColumns}
             data={templates}
             emptyMessage="No contest templates for this league."
+            rowNoun="page.shared.gridRowTemplate"
             filterTestIdPrefix="root-admin-league-contest-templates-filter"
             getRowId={(template) => template.id}
             openRowDialog={(template) => setOpenTemplateId(template.id)}

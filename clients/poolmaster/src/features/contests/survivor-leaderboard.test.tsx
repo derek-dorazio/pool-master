@@ -126,13 +126,14 @@ describe('Survivor contest leaderboard', () => {
     }
   });
 
-  it('reads one entry\'s pick when its row is opened, in the week under way, and in the earlier week the viewer turns to', async () => {
+  it('reads one entry\'s pick when its row is opened, in the week under way with a link to the entry\'s own page, and in the earlier week the viewer turns to', async () => {
     primeMocks();
     renderLeaderboard();
 
     fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2'));
 
     expect(await screen.findByTestId('entry-standing-survivor')).toHaveTextContent('KC at BUF✗ Lost 20–⁠24 · Life lost');
+    expect(screen.getByTestId('contest-leaderboard-entry-page-entry-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-2');
     expect(getContestEntryStandingMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' }, query: { contestSeasonSlotId: 'slot-week-2' } }));
 
     fireEvent.change(screen.getByTestId('survivor-leaderboard-week-switcher'), { target: { value: 'slot-week-1' } });

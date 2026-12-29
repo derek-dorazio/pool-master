@@ -7,7 +7,7 @@ import { syncFindingColumns, syncFindingLeagueOptions } from './sync-finding-col
 import { SyncFindingDialog } from './sync-finding-dialog';
 import { SyncFindingRowActions } from './sync-finding-row-actions';
 import { FINDINGS_SHOW_ALL, FINDINGS_SHOW_PARAM, SYNC_FINDINGS_GRID_KEY } from './sync-findings-links';
-import { useSyncFindingCountsQuery, useSyncFindingsQuery } from './use-sync-findings';
+import { useSyncFindingsQuery } from './use-sync-findings';
 import { ManagePageHeader } from './manage-page-header';
 
 const NEEDS_ACTION_VIEW = 'needs-action';
@@ -21,7 +21,6 @@ const NEEDS_ACTION_VIEW = 'needs-action';
  */
 export function RootAdminSyncFindingsPage() {
   const findingsQuery = useSyncFindingsQuery();
-  const countsQuery = useSyncFindingCountsQuery();
   const [searchParams, setSearchParams] = useSearchParams();
   const showAll = searchParams.get(FINDINGS_SHOW_PARAM) === FINDINGS_SHOW_ALL;
   const [openFindingId, setOpenFindingId] = useState<string | null>(null);
@@ -66,6 +65,7 @@ export function RootAdminSyncFindingsPage() {
               columns={columns}
               data={showAll ? findings : findings.filter((finding) => finding.needsAction)}
               emptyMessage={showAll ? 'The sync has found nothing that needs a look.' : 'Nothing needs an action now.'}
+              rowNoun="page.shared.gridRowFinding"
               filterTestIdPrefix="root-admin-sync-findings-filter"
               getRowId={(finding) => finding.id}
               openRowDialog={(finding) => setOpenFindingId(finding.id)}
@@ -81,7 +81,6 @@ export function RootAdminSyncFindingsPage() {
                     value: NEEDS_ACTION_VIEW,
                     label: 'Needs action',
                     testId: 'root-admin-sync-findings-view-needs-action',
-                    ...(countsQuery.data === undefined ? {} : { count: countsQuery.data }),
                   },
                   { value: FINDINGS_SHOW_ALL, label: 'Show everything', testId: 'root-admin-sync-findings-view-all' },
                 ],

@@ -22,7 +22,7 @@ const COLUMNS: ColumnDef<League>[] = [
 ];
 
 function FilteredLeagues() {
-  return <DataGrid columns={COLUMNS} data={LEAGUES} emptyMessage="No sport leagues match." getRowId={(league) => league.id} />;
+  return <DataGrid columns={COLUMNS} data={LEAGUES} emptyMessage="No sport leagues match." rowNoun="page.shared.gridRowSportLeague" getRowId={(league) => league.id} />;
 }
 
 const meta = {
@@ -33,5 +33,5 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The line over a filtered `DataGrid`: each filter in force, rows shown of all, and Clear all filters. */
+/** The line over a filtered `DataGrid`: rows shown of all, each filter in force, and Clear all filters. */
 export const StartsFiltered: Story = {};

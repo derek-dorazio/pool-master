@@ -94,6 +94,7 @@ export function RootAdminChampionshipYearsPage() {
               columns={columns}
               data={years}
               emptyMessage="No championship years yet."
+              rowNoun="page.shared.gridRowYear"
               filterTestIdPrefix="root-admin-championship-years-filter"
               getRowId={(year) => String(year.year)}
               openRowDialog={(year) => setViewing(year)}

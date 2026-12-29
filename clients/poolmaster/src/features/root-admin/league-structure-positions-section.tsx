@@ -38,6 +38,7 @@ export function LeagueStructurePositionsSection({ positions }: { positions: read
         columns={positionColumns}
         data={[...positions]}
         emptyMessage="No positions for this league."
+        rowNoun="page.shared.gridRowPosition"
         filterTestIdPrefix="root-admin-league-structure-positions-filter"
         getRowId={(position) => position.id}
         openRowDialog={(position) => setOpenPositionId(position.id)}

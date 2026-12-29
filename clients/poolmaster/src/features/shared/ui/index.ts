@@ -66,6 +66,7 @@ export {
   type InitialsEntry,
   type PlaceRow,
 } from "./format";
+export { rowCountText } from "./row-count-text";
 export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";

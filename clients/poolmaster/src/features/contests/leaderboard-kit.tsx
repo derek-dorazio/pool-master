@@ -78,6 +78,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
         columns={columns}
         data={data}
         emptyMessage={emptyMessage}
+        rowNoun="page.shared.gridRowEntry"
         getRowId={(row) => row.entryId}
         landOnRowId={linkedEntry.entryId}
         rowTestId={(row) => `${rowTestIdPrefix}-${row.entryId}`}

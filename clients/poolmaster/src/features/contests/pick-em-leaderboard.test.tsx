@@ -127,7 +127,7 @@ describe('Pick\'em contest leaderboard', () => {
     expect(await screen.findByTestId('contest-leaderboard-note-entry-2')).toHaveTextContent(/^3 right$/);
   });
 
-  it('reads one entry\'s picks when its row is opened, in the week under way, and shows them by game until it is closed', async () => {
+  it('reads one entry\'s picks when its row is opened, in the week under way, and shows them by game with a link to the entry\'s own page until it is closed', async () => {
     primeMocks();
     renderLeaderboard();
     const toggle = await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2');
@@ -137,6 +137,7 @@ describe('Pick\'em contest leaderboard', () => {
     expect(await screen.findByTestId('entry-standing-game-week2-game-1-pick-entry-2')).toHaveTextContent('KC');
     expect(screen.getByTestId('entry-standing-game-week2-game-2-pick-entry-2')).toHaveTextContent('DAL');
     expect(screen.getByTestId('leaderboard-row-slot-entry-2')).toHaveTextContent('Week 2: T1 · 1');
+    expect(screen.getByTestId('contest-leaderboard-entry-page-entry-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-2');
     expect(getContestEntryStandingMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' }, query: { contestSeasonSlotId: 'slot-week-2' } }));
 
     fireEvent.click(toggle);
@@ -224,6 +225,7 @@ describe('Pick\'em contest leaderboard', () => {
 
     expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
     await waitFor(() => expect(shownEntryIds()).toEqual(['entry-1']));
+    expect(screen.getByTestId('contest-leaderboard-entries-row-count')).toHaveTextContent(`1 of ${board.entries.length} entries`);
     expect(getPickEmLeaderboardMock).toHaveBeenCalledWith(expect.objectContaining({ query: expect.objectContaining({ mine: 'true' }) as unknown }));
 
     fireEvent.change(screen.getByTestId('contest-leaderboard-search'), { target: { value: 'nobody' } });
@@ -253,5 +255,14 @@ describe('Pick\'em contest leaderboard', () => {
 
     expect(await screen.findByTestId('contest-leaderboard-entries')).toHaveTextContent('No entry has submitted a week yet.');
     expect(screen.queryByTestId('contest-leaderboard-search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-leaderboard-entries-row-count')).not.toBeInTheDocument();
+  });
+
+  it('prints how many entries the board lists, above them', async () => {
+    const board = pickEmLeaderboardFixture();
+    primeMocks(board);
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-leaderboard-entries-row-count')).toHaveTextContent(new RegExp(`^${board.entries.length} entries$`));
   });
 });

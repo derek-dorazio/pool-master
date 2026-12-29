@@ -30,6 +30,7 @@ export function ProvidersSection() {
             columns={providerColumns}
             data={providers}
             emptyMessage="No provider is configured."
+            rowNoun="page.shared.gridRowProvider"
             filterTestIdPrefix="root-admin-providers-filter"
             getRowId={(provider) => provider.providerCode}
             openRowDialog={(provider) => setOpenProviderCode(provider.providerCode)}

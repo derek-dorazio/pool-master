@@ -38,6 +38,7 @@ function renderAt(search: string, grids: { key?: string; testId: string }[] = [{
           columns={COLUMNS}
           data={ROWS}
           emptyMessage="None"
+          rowNoun="page.shared.gridRowUser"
           filterTestIdPrefix={`${grid.testId}-filter`}
           getRowId={(row) => row.id}
           key={grid.testId}
@@ -108,6 +109,7 @@ describe("DataGrid filters and sort in the page link", () => {
           columns={COLUMNS}
           data={ROWS}
           emptyMessage="None"
+          rowNoun="page.shared.gridRowUser"
           getRowId={(row) => row.id}
           rowTestId={(row) => `grid-row-${row.id}`}
           showColumnFilters={false}

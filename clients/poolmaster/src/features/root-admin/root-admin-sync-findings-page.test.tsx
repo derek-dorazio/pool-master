@@ -187,11 +187,12 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(order).toEqual(['finding-2', 'finding-1']);
   });
 
-  it('shows the API\'s count on Needs action and on the Open tab, and shows the information-only finding once everything is shown, keeping it in the link', async () => {
+  it('shows the API\'s count on the Open tab and the grid\'s own rows over it, and shows the information-only finding once everything is shown, keeping it in the link', async () => {
     renderPage();
 
-    await waitFor(() => expect(screen.getByTestId('root-admin-sync-findings-view-needs-action')).toHaveTextContent('2'));
-    expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('2');
+    await waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('2'));
+    expect(screen.getByTestId('root-admin-sync-findings-view-needs-action')).toHaveTextContent(/^Needs action$/);
+    expect(await screen.findByTestId('root-admin-sync-findings-table-row-count')).toHaveTextContent(/^2 findings$/);
     expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('root-admin-findings-tab-starting-soon')).toHaveAttribute('href', '/manage/findings/starting-soon');
     fireEvent.click(screen.getByTestId('root-admin-sync-findings-view-all'));

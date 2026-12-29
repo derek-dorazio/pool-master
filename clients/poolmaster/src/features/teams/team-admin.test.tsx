@@ -180,13 +180,15 @@ describe('Commissioner tools › Teams', () => {
     renderAdmin('/league/BIGDAWGS/admin/teams');
     await within(await screen.findByTestId('admin-team-team-1')).findByText('Commissioner');
 
-    expect(screen.getByRole('radio', { name: 'All 3' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'With a commissioner 1' }));
+    expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
+    expect(screen.getByTestId('admin-teams-table-row-count')).toHaveTextContent(/^3 teams$/);
+    fireEvent.click(screen.getByRole('radio', { name: 'With a commissioner' }));
+    expect(screen.getByTestId('admin-teams-table-row-count')).toHaveTextContent(/^1 team$/);
     expect(screen.getByTestId('admin-team-team-1')).toBeInTheDocument();
     expect(screen.queryByTestId('admin-team-team-2')).not.toBeInTheDocument();
     expect(screen.queryByTestId('admin-team-team-3')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Inactive 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Inactive' }));
     expect(screen.getByTestId('admin-team-team-3')).toBeInTheDocument();
     expect(screen.queryByTestId('admin-team-team-1')).not.toBeInTheDocument();
   });

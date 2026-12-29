@@ -50,6 +50,7 @@ export function RootAdminSportsPage() {
             columns={columns}
             data={loaded}
             emptyMessage="No sport leagues yet."
+            rowNoun="page.shared.gridRowSportLeague"
             filterTestIdPrefix="root-admin-sports-filter"
             getRowId={(overview) => overview.id}
             getRowLink={(overview) => buildSportLeaguePath(overview.sportUrlSegment, overview.id)}
