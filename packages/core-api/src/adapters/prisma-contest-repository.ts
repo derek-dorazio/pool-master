@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach, coveredSlotsInPlayOrder } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -80,31 +80,12 @@ type PlayOrderRow = {
   };
 };
 
-/** What a covered slot is ordered with: its event, or itself while no event plays it. */
-function playGroupOf(seasonSlot: PlayOrderRow['seasonSlot']): string {
-  if (seasonSlot.eventSlot === null) return seasonSlot.id;
-  return seasonSlot.eventSlot.sportEventId;
-}
-
-/**
- * Covered slots put in the order they are played (#2016, #2287, #2971), whatever order they were
- * read in: an event's slots together, in the one play order (`compareInPlayOrder`: phase,
- * competition, then the slot within it), and the events, with each slot no event plays yet, in
- * the play order of their first slots. So a contest crossing from one competition to the next
- * reads its group stage before its knockout though both events are given one start, and its first
- * covered slot, where its entries' rows sit, never moves with a date.
- */
+/** A contest's covered slots, as `COVERED_SLOT_PLAY_ORDER_SELECT` reads them, in the order they are played (`coveredSlotsInPlayOrder`). */
 export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
-  const keyed = rows.map((row) => {
-    const { id, startsAt, isTestData, definition } = row.seasonSlot;
-    return { row, group: playGroupOf(row.seasonSlot), place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) } };
-  }).sort((a, b) => compareInPlayOrder(a.place, b.place));
-  // Sorted, so a group is first met at its first slot in play order: a set keeps that order.
-  const rank = new Map([...new Set(keyed.map(({ group }) => group))].map((group, index) => [group, index]));
-  // A stable sort: within a group the play order stands.
-  return keyed
-    .sort((a, b) => Number(rank.get(a.group)) - Number(rank.get(b.group)))
-    .map(({ row }) => row);
+  return coveredSlotsInPlayOrder(rows, ({ seasonSlot: { id, startsAt, isTestData, definition, eventSlot } }) => ({
+    place: { id, startsAt, isTestData, ...definition, ...slotPlaceOf(definition) },
+    sportEventId: eventSlot?.sportEventId ?? null,
+  }));
 }
 
 /** A contest that covers some slot of the event: the where that replaced "is linked to the event" (#2014). */

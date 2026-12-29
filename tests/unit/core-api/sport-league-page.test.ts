@@ -25,7 +25,8 @@ import {
   type SportLeagueSyncProvider,
   SportLeagueSyncOffReason,
   syncProviderOf, ProviderCode, StartPrecision, type SportLeagueSeasonDetail, type SportLeagueSeasonCompetitionSlot, LeaguePhase, SeasonCompetitionStatus, SeriesFormat, SlotKind, SlotPairing } from '@poolmaster/shared/domain';
-import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
+import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageRun } from '@poolmaster/shared/db';
+import type { SportLeaguePageReads } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page-reader';
 import {
   SportEventOverviewDtoSchema,
   SportLeagueEventOverviewDtoSchema,
@@ -58,7 +59,7 @@ function league(overrides: Partial<SportLeaguePageLeague> = {}): SportLeaguePage
   return {
     id: 'mlb', sport: Sport.BASEBALL, isActive: true, timeZone: 'America/New_York',
     syncProviders: pageSyncProviders(CALLED_PROVIDER), autoReleaseDaysBeforeStart: 7,
-    tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], ...overrides,
+    ...overrides,
   };
 }
 
@@ -87,7 +88,7 @@ function fieldRow(overrides: Partial<SportEventPageFieldRow> = {}): SportEventPa
 }
 
 function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEventPageFacts {
-  return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
+  return { league: league(), tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
 const context = { scoresByWebhook: false, syncsRoster: false, readsBoxScores: false, rowsOf: 'LEAGUE' as const, now: NOW, documentDownloads: new Map<ProviderSyncKind, readonly ProviderDocumentDownload[]>() };
@@ -334,7 +335,7 @@ describe('buildSportEventOverview', () => {
   it('orders by the league tier profile\'s own first source, seed, though every participant has odds, and says the sources', () => {
     const sources = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING];
     const overview = buildSportEventOverview(eventPageFacts({
-      league: league({ tierSources: sources }),
+      tierSources: sources,
       field: [fieldRow({ oddsToWin: 5, seedNumber: 2 }), fieldRow({ id: 'sep2', oddsToWin: 12, seedNumber: 1 })],
     }), context);
 
@@ -533,7 +534,7 @@ describe('SportLeaguePageService', () => {
 });
 
 /** A reader that knows every sport league when `participants` is a list, and none when it is null. */
-function makeReader(participants: SportLeaguePageParticipant[] | null): SportLeaguePageReader {
+function makeReader(participants: SportLeaguePageParticipant[] | null): SportLeaguePageReads {
   const exists = participants !== null;
   return {
     readSyncFacts: () => Promise.resolve(exists ? { league: league(), latestRuns: [], syncsRoster: false, readsBoxScores: false } : null),

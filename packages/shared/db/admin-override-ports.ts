@@ -129,6 +129,13 @@ export interface AdminOverrideRepository {
    */
   standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
+   * The standing kickoff overrides on Games of these Seasons of the league (#3288), each with its
+   * Game's id, oldest entry first, in one read; none for no Seasons.
+   * Called by: `ProviderRemapRows`, which compares each with the next provider's kickoff.
+   * Don't use for: a league's overrides of any other fact (`standingOverridesOfLeague`).
+   */
+  standingKickoffsOfSeasons(sportLeagueId: string, sportLeagueSeasonIds: readonly string[]): Promise<Array<{ id: string; gameId: string }>>;
+  /**
    * Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry
    * first (#3283): what a root admin holds by hand, each located by id, with who entered it and
    * the run and open finding about it. One read, however many.

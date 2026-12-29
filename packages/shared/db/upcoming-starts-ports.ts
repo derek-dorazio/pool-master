@@ -1,7 +1,7 @@
 /**
  * What the root admin's Upcoming starts read takes from the model (#3065, epic #3063): the synced
  * Season slots and Games whose posted start falls in the watch window, and every one holding an
- * open start finding at any age. One read, a fixed few statements however many rows there are.
+ * open start finding at any age. `UpcomingStartsReader` (the ingestion module) joins the owners' answers.
  */
 
 import type { EventName, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, LockTime } from '../domain';
@@ -82,30 +82,83 @@ export interface StartFindingGameView extends StartFindingGame {
   eventStatus: SportEventStatus;
 }
 
-export interface UpcomingStartsReader {
+/** A start finding as it is open now. */
+export interface OpenStartFinding extends StartFindingSubject {
+  status: ProviderSyncFindingStatus;
+}
+
+/** A Game as a start finding names it (#3064, #3288): a provider mapping's id for it, on its event. */
+export interface NamedStartGame {
+  sportEventId: string;
+  sportLeagueProviderMappingId: string;
+  externalId: string;
+}
+
+/** What the watch over posted starts reads of a placed Game. */
+interface StartGame extends StartFindingGame {
+  sportEventId: string;
+  /** The feed's status. */
+  status: MatchStatus;
+  /** Each provider mapping's id for it. */
+  namedBy: ReadonlyArray<Omit<NamedStartGame, 'sportEventId'>>;
+}
+
+/** A placed Game a start finding may name, with the Season slot and the status of its event. */
+export interface StartGameRow extends StartGame {
+  seasonSlotId: string;
+  eventStatus: SportEventStatus;
+}
+
+/** A Game on Upcoming starts, its sides by the participant on each. */
+export interface WatchedGame extends StartGame {
+  lock: LockTime | null;
+  /** In side order; null while a side's seat is not filled. */
+  sides: ReadonlyArray<{ sideNumber: number; participantId: string | null }>;
+}
+
+/** The event on a Season slot, with its Games on Upcoming starts. */
+export interface WatchedSlotEvent {
+  id: string;
+  /** Its stored name; null for a week event, named by its week (`EventNameReader.namesOf`). */
+  name: string | null;
+  status: SportEventStatus;
+  games: WatchedGame[];
+}
+
+/** A synced Season slot on Upcoming starts, as the sport catalog holds it. */
+export interface WatchedSeasonSlot extends Pick<UpcomingStartSlotView, 'sportLeague' | 'name' | 'slotKind' | 'weekNumber' | 'startsAt' | 'startsAtPrecision' | 'status' | 'lock'> {
+  id: string;
+  slotDefinitionId: string;
+}
+
+/**
+ * The events and Games the watch over posted starts reads (#3065, #3497). Only a Game an event of
+ * a synced league places is watched: one moved to another Game and a test event's are left out.
+ */
+export interface StartWatchGameReader {
   /**
-   * Every synced slot whose posted start is in [from, to], or that holds an open start finding, or
-   * one of whose Games' kickoff is in [from, to] or holds one; by posted start, undated last.
-   *
-   * Due: a root admin watches each posted start from 12 hours ago to 48 hours ahead, before and as picks lock.
-   * Whether a row has started is never decided here: its state is the domain's (`startWatchStateOf`).
-   *
-   * Cases:
-   * - in-window: a slot whose posted start, or one of whose Games' kickoff, is in the window, with those Games
-   * - finding-held: a slot or Game holding an open start finding, whatever its start
+   * The Season slots these named Games are in, each once. One read; none for none named.
+   * Called by: `UpcomingStartsReader`, so a slot of a Game holding a finding shows at any age.
+   * Don't use for: the Games themselves (`findNamedGames`).
    */
-  findUpcomingStarts(input: { from: Date; to: Date }): Promise<UpcomingStartSlotView[]>;
+  findSlotsOfNamedGames(named: readonly NamedStartGame[]): Promise<string[]>;
   /**
-   * The placed Games each start finding may fill a kickoff for (#3497), by finding id, in a fixed
-   * few statements however many findings: a GAME_KICKOFF_MISSING finding's own Game, found by its
-   * league's events provider's id for it on its event, and every Game a START_TIME_MISSING slot's
-   * event places in it. Which one the entry fills, and whether it can be filled now, is the
-   * domain's (`kickoffGameOfStartFinding`, `gameKickoffEnterable`). A Game moved to another is left out.
-   *
-   * Cases:
-   * - game-finding: the Game the finding's provider id names on its event, none when no Game holds it
-   * - slot-finding: every Game placed in the slot, none while no event plays it or none is placed
-   * - other-kind: a finding of any other kind is not answered
+   * The event on each of these Season slots, by slot id, with its Games kicking off in the window
+   * or named here; a slot with no event is left out. One read; none for no slots.
+   * Called by: `UpcomingStartsReader`, for the slots Upcoming starts lists.
+   * Don't use for: every Game a slot holds (`findPlacedGames`).
    */
-  findStartFindingGames(findings: readonly StartFindingSubject[]): Promise<ReadonlyMap<string, StartFindingGameView[]>>;
+  findWatchedEvents(seasonSlotIds: readonly string[], window: { from: Date; to: Date }, named: readonly NamedStartGame[]): Promise<ReadonlyMap<string, WatchedSlotEvent>>;
+  /**
+   * The Games these names name; a name no Game holds has none. One read; none for none named.
+   * Called by: `UpcomingStartsReader`, for the Game a missing kickoff's entry may fill.
+   * Don't use for: a slot's Games (`findPlacedGames`).
+   */
+  findNamedGames(named: readonly NamedStartGame[]): Promise<StartGameRow[]>;
+  /**
+   * Every Game placed in these Season slots. One read; none for no slots.
+   * Called by: `UpcomingStartsReader`, for the Games a slot's missing start may be filled from.
+   * Don't use for: the Games Upcoming starts lists (`findWatchedEvents`).
+   */
+  findPlacedGames(seasonSlotIds: readonly string[]): Promise<StartGameRow[]>;
 }

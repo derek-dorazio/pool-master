@@ -72,7 +72,8 @@
  */
 
 import type { Clock } from '../../../core/clock';
-import type { BackgroundJobRepository, CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, UndatedGameView } from '@poolmaster/shared/db';
+import type { SyncDueWorkReads } from '../sync-due-work-reader';
 import {
   BackgroundJobSubjectKind,
   BackgroundJobType,
@@ -112,7 +113,7 @@ import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync
 
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueSyncReads, 'findEventSynced'>;
-  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents' | 'findSeasonsWithNoSlotToStart' | 'findSlotsNoEventPlays'>;
+  dueWork: Pick<SyncDueWorkReads, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents' | 'findSeasonsWithNoSlotToStart' | 'findSlotsNoEventPlays'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;

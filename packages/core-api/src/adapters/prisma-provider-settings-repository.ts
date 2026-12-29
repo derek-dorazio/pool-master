@@ -3,8 +3,8 @@
  * and the Providers page's edits.
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
-import type { PacedProviderLeague, PlayoffSeedSource, ProviderLeaguePlayerData, ProviderOfLeague, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository, BoxScoreWaitSettings } from '@poolmaster/shared/db';
-import type { MappedProviderLeague, ProviderCode, ProviderLeagueWithProvider, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
+import type { PacedProviderLeague, SyncsCardProviderLeague, PlayoffSeedSource, ProviderLeaguePlayerData, ProviderOfLeague, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository, BoxScoreWaitSettings } from '@poolmaster/shared/db';
+import { ProviderSyncStart, type MappedProviderLeague, type ProviderCode, type ProviderLeagueWithProvider, type ProviderLeagueSettings, type ProviderLeagueSettingsUpdate, type ProviderRow, type ProviderSettings, type ProviderSettingsCreate, type ProviderSettingsEdit } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -27,6 +27,13 @@ const PROVIDER_INCLUDE = {
 
 /** A provider league as a sport league's mapping to it is read. */
 const MAPPED_LEAGUE_SELECT = SELECTED_MAPPING_SELECT.providerLeague.select;
+
+/** `MAPPED_LEAGUE_SELECT` with what a Syncs card shows of the provider league (#3282, #3383). */
+const SYNCS_CARD_LEAGUE_SELECT = {
+  ...MAPPED_LEAGUE_SELECT,
+  provider: { select: { ...MAPPED_LEAGUE_SELECT.provider.select, webhooksEnabled: true } },
+  ...LOAD_EXPECTATIONS_SELECT,
+} satisfies Prisma.ProviderLeagueSelect;
 
 /** `MAPPED_LEAGUE_SELECT` with what the provider league paces (#3384). */
 const PACED_LEAGUE_SELECT = {
@@ -106,6 +113,26 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
       select: MAPPED_LEAGUE_SELECT,
     }));
     return new Map(rows.map((row) => [row.id, toMappedProviderLeague(row)]));
+  }
+
+  async findSyncsCardLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, SyncsCardProviderLeague>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.providerLeague.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(providerLeagueIds)] } }, select: SYNCS_CARD_LEAGUE_SELECT });
+    return new Map(rows.map((row) => {
+      const { provider } = row;
+      return [row.id, {
+        ...toMappedProviderLeague(row),
+        syncProvider: {
+          providerId: provider.id,
+          providerLeagueId: row.id,
+          name: provider.name,
+          startsOnLoad: provider.syncStart === ProviderSyncStart.ON_LOAD,
+          namesOurKeys: provider.namesOurKeys,
+          loadExpectations: row.syncExpectations,
+        },
+        syncProviderSwitch: { code: provider.code, isEnabled: provider.isEnabled, webhooksEnabled: provider.webhooksEnabled },
+      }] as const;
+    }));
   }
 
   async findPacedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, PacedProviderLeague>> {

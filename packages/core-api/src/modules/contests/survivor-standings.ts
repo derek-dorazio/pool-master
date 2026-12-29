@@ -117,6 +117,14 @@ export interface SurvivorSeasonStandings<Game extends SportEventRoundMatchStruct
 }
 
 /**
+ * Whether a week has started: at its slot's lock (#3078), the stored lock, never the feed's start
+ * or status. A slot with no lock yet has not started; a finished event's weeks all have.
+ */
+export function survivorWeekStarted(slot: Parameters<typeof isLocked>[0], event: Pick<SportEvent, 'status'>, now: Date): boolean {
+  return isSportEventStatusFinished(event.status) || isLocked(slot, now);
+}
+
+/**
  * The contest's weeks, in play order (#2016), as their slots and events have them: whether each has
  * started, was cancelled and has settled (`settledSlotIds`). A covered slot no event plays yet is
  * not a week so far. It reads nothing, and holds no game.
@@ -136,9 +144,7 @@ function survivorCalendarOf(
     name,
     startDate,
     weekNumber: index + 1,
-    // A week starts at its slot's lock (#3078): the stored lock, never the feed's start or status.
-    // A slot with no lock yet has not started; a finished event's weeks all have.
-    started: isSportEventStatusFinished(event.status) || isLocked(slot, now),
+    started: survivorWeekStarted(slot, event, now),
     // A cancelled slot counts for nothing (#743), decided on the slot (18.A).
     cancelled: slot.status === SeasonSlotStatus.CANCELLED,
     settled: settledSlotIds.has(slot.contestSeasonSlotId),

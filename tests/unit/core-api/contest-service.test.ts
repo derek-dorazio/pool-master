@@ -230,6 +230,17 @@ function watchedGames(matches: readonly SportEventRoundMatchResults[]) {
   return { readers, gameLocks: jest.spyOn(readers.eventGames, 'gameLocks'), gameTimes: jest.spyOn(readers.eventGames, 'gameTimes'), slotsWithMatchupsKnown: jest.spyOn(readers.eventGames, 'slotsWithMatchupsKnown') };
 }
 
+/** A contest's tier set reads, of an event with no set, but for the reads a test sends. */
+function tierReads(overrides: Partial<ContestServiceDeps['tiers']> = {}): ContestServiceDeps['tiers'] {
+  return {
+    countTiersOfSet: async () => 0,
+    countTiersOfSets: async (asks) => asks.map(() => 0),
+    tierSetSlots: async () => new Map(),
+    pickValuesForSportEvents: async () => new Map(),
+    ...overrides,
+  };
+}
+
 /**
  * A ContestService on port fakes. The defaults stand in for an event with a loaded field, a
  * user who can be emailed, and a league; a test passes the ports its behaviour depends on.
@@ -269,7 +280,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
       countParticipants: jest.fn().mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 1]))),
     }),
     eventField: fieldReads(jest.fn().mockResolvedValue([])),
-    tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) },
+    tiers: tierReads(),
     // A fake key read reports newer results each time (repo-fakes), so with no late board sent every read computes.
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(100),
     leaderboardCacheMaxStaleMs: 0,
@@ -462,7 +473,7 @@ function buildGolfFieldView(input: {
 async function shownWithLineups(service: ContestService, sportEventId?: string) {
   const { board } = await service.getLeaderboard('contest-1', 'user-1', sportEventId);
   const { detail } = await service.keptBoardOf('contest-1', LeaderboardKind.ROSTER, sportEventId === undefined ? DEFAULT_BOARD : `slot-of-${sportEventId}`);
-  return { board, detail, lineupOf: (entryId: string) => expectDefined(detail.lineupsByEntry.get(entryId)) };
+  return { board, detail, lineupOf: (entryId: string) => expectDefined(detail?.lineupsByEntry.get(entryId)) };
 }
 
 function buildGolfLeaderboardPick(id: string, entryId: string, sportEventParticipantId: string) {
@@ -614,7 +625,7 @@ describe('ContestService', () => {
   describe('findTierSetSeasonSlots', () => {
     it('gives a tiered contest\'s events the Season slot of the first slot it covers holding a set, read from the contest\'s covered slots, and reads nothing for a pick\'em contest (#2044)', async () => {
       const tierSetSlots = jest.fn().mockResolvedValue(new Map([['event-1', { seasonSlotId: 'season-slot-r32' }]]));
-      const service = buildService({ tiers: { tierSetSlots, pickValuesForSportEvents: jest.fn().mockResolvedValue(new Map()) } });
+      const service = buildService({ tiers: tierReads({ tierSetSlots }) });
 
       const tiered = await service.findTierSetSeasonSlots(buildContest({ id: 'c-1', contestType: SharedDomainEnums.ContestType.TIERED, sportEventIds: ['event-1'], coveredSlotDefinitionIds: ['def-r32'] }));
       const pickEm = await service.findTierSetSeasonSlots(buildContest({ id: 'c-2', contestType: SharedDomainEnums.ContestType.PICK_EM, sportEventIds: ['event-1'] }));
@@ -1559,7 +1570,7 @@ describe('ContestService', () => {
         { pickId: 'pick-6', isDropped: true },
       ]);
       // The field's rounds are kept with the lineups, for a row's opening: strokes once complete, to par while in progress.
-      expect(detail.field.get('sep-1')?.rounds.map((round) => round.golf?.scoreText)).toEqual(['69', '-2']);
+      expect(detail?.field.get('sep-1')?.rounds.map((round) => round.golf?.scoreText)).toEqual(['69', '-2']);
       // The board is computed from the field as read now, not a copy kept for 30 seconds (#1435).
       expect(leaderboardField).toHaveBeenCalledWith('event-1');
     });
@@ -2215,7 +2226,7 @@ describe('ContestService', () => {
             buildReceiptPick('pick-2', 'sep-2', 'participant-2', 'Scottie Scheffler', '2026-05-01T00:00:00.000Z'),
           ]),
         }),
-        tiers: { tierSetSlots: jest.fn().mockResolvedValue(new Map()), pickValuesForSportEvents },
+        tiers: tierReads({ pickValuesForSportEvents }),
       });
     }
 
@@ -2489,6 +2500,33 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     ]);
   });
 
+  it('reads no field, pick or game of a settled event for its lineup board, and says how many picks a full entry holds from its tier set (#4159)', async () => {
+    const field = jest.fn().mockResolvedValue([buildGolfFieldView({ id: 'sep-1', participantName: 'Rory McIlroy', eventScoreToPar: -4, eventStrokes: 140, status: 'COMPLETE' })]);
+    const findByEntriesAndEvents = mockFn<ContestServiceDeps['picks']['findByEntriesAndEvents']>(async () => []);
+    const countTiersOfSet = mockFn<ContestServiceDeps['tiers']['countTiersOfSet']>(async () => 3);
+    const settledAt = new Date('2026-05-31T22:00:00.000Z');
+    const saved = { id: 'standing-1', contestId: 'contest-1', contestEntryId: 'entry-1', position: 1, displayPosition: '1', scoredPickCount: 4, correctPickCount: null, asOf: settledAt, settledAt, totalScore: -9 };
+    const service = buildService({
+      contests: contestRepoFor({ status: ContestStatus.COMPLETED, contestType: ContestType.TIERED, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status: SeasonSlotStatus.COMPLETED }] }),
+      memberships: member(),
+      configurations: configuration({ rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 } }),
+      entries: createMockEntryRepo({ findByContestWithSquad: jest.fn().mockResolvedValue([{ ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1' }]) }),
+      standings: fakeContestEntryStandingRepo({ findByContest: jest.fn().mockResolvedValue([saved]) }),
+      slotStandings: fakeContestEntrySlotStandingRepo({ findByContest: jest.fn().mockResolvedValue([{ ...saved, contestSeasonSlotId: 'slot-of-event-1' }]) }),
+      picks: fakeContestEntryPickRepo({ findByEntriesAndEvents }),
+      eventField: fieldReads(field),
+      tiers: tierReads({ countTiersOfSet }),
+    });
+
+    const { board, detail } = await shownWithLineups(service);
+
+    expect(board.entries.map((entry) => [entry.id, entry.position, scoreOfText(entry.totalText)])).toEqual([['entry-1', 1, -9]]);
+    expect([board.countingRule.pickCount, board.currentRound, detail]).toEqual([6, null, null]);
+    expect(field).not.toHaveBeenCalled();
+    expect(findByEntriesAndEvents.mock.calls.flatMap(([, sportEventIds]) => sportEventIds)).toEqual([]);
+    expect(countTiersOfSet).toHaveBeenCalledWith('event-1', expect.objectContaining({ setKind: TierSetKind.FIELD }));
+  });
+
   describe('a contest of several events', () => {
     const event = (id: string, status: SportEventStatus, startDate: string) => ({ ...STARTED_EVENT, id, status, startDate: new Date(startDate) });
     const SETTLED = event('event-1', SportEventStatus.COMPLETED, '2026-01-01T12:00:00.000Z');
@@ -2600,11 +2638,11 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
         slotStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
       });
 
-      const { board, lineupOf } = await shownWithLineups(service, 'event-1');
+      const { board, detail } = await shownWithLineups(service, 'event-1');
 
       expect(board.sportEventId).toBe('event-1');
-      // Entry 3 played only the live event: it has no row on the settled one, so no picks or score there.
-      expect(lineupOf('entry-3')).toMatchObject({ slotResult: null, picks: [] });
+      // An opened row reads its own saved picks, so the settled event's board keeps no lineups (#4159).
+      expect(detail).toBeNull();
       expect((await resultsByEntry(service, [SETTLED, CANCELLED, LIVE], 'event-1'))['entry-3']).toEqual(['event-3']);
     });
 

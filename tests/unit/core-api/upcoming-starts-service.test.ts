@@ -4,7 +4,8 @@
  */
 
 import { expect } from '@jest/globals';
-import type { UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { UpcomingStartSlotView } from '@poolmaster/shared/db';
+import type { UpcomingStartsReader } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-reader';
 import { LockSource, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchHorizon, StartWatchState } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { toUpcomingStartsResponse } from '../../../packages/core-api/src/mappers/upcoming-starts.mapper';
@@ -38,7 +39,7 @@ const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotV
 function serviceReading(views: UpcomingStartSlotView[], entered: readonly string[] = []) {
   const calls: Array<{ from: Date; to: Date }> = [];
   const asked: string[][] = [];
-  const reader: UpcomingStartsReader = { findUpcomingStarts: async (input) => { calls.push(input); return views; }, findStartFindingGames: async () => new Map() };
+  const reader: Pick<UpcomingStartsReader, 'findUpcomingStarts'> = { findUpcomingStarts: async (input) => { calls.push(input); return views; } };
   const overrides = {
     standingOverridesForGames: async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => {
       asked.push([...gameIds]);

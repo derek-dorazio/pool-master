@@ -234,10 +234,23 @@ export interface ContestConfigTemplateRepository {
   /**
    * Whether the sport league offers a contest picking players: an active template of one, so its box
    * scores are worth syncing (`syncKindsOffered`, #3288). One read.
-   * Called by: `SportLeagueService.selectSyncProviders`.
+   * Called by: `SportLeagueService.selectSyncProviders`; `SportLeaguePageReader`, for the Syncs card's box score sync.
    * Don't use for: which contest types it offers (`findOfferedContestTypes`).
    */
   offersPlayerPicks(sportLeagueId: string): Promise<boolean>;
+  /**
+   * Every sport league that offers a contest picking players, as `offersPlayerPicks` asks it of
+   * one: its box score sync runs (#2026, #3478). One read.
+   * Called by: `SportLeagueOverviewReader`.
+   * Don't use for: one league (`offersPlayerPicks`).
+   */
+  findPlayerPickLeagueIds(): Promise<Set<string>>;
+  /**
+   * Which of these sport leagues offer a contest picking players. One read; none for no leagues.
+   * Called by: `SyncDueWorkReader`.
+   * Don't use for: every league (`findPlayerPickLeagueIds`), or one (`offersPlayerPicks`).
+   */
+  findPlayerPickLeagueIdsOf(sportLeagueIds: readonly string[]): Promise<Set<string>>;
   /*
    * The template reads below are one per question a caller asks (#2984); each lists in the same
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league
@@ -672,7 +685,7 @@ export interface SettledRosterPicks {
  * A settled slot standing as settlement writes it, with what only some formats have saved in rows
  * of their own beside it: survivor's week outputs, and a roster contest's pick results. Each is
  * null in every other format. No slot standings read returns them: each has a named read of its own
- * (`findSettledSurvivorWeeks`, `findSettledPicks`, `findSettledSeasonTeamPicks`).
+ * (`findSettledSurvivorWeeks`, `findSettledPicksOfEntry`, `findSettledSeasonTeamPicksOfEntry`).
  */
 export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & {
   survivor: SurvivorSettledWeek | null;
@@ -746,24 +759,11 @@ export interface ContestEntrySlotStandingRepository {
    */
   findSettledSurvivorOutcomeOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSurvivorWeekOutcome | null>;
   /**
-   * How each roster pick settled in the named covered slots (#3970, #4052): counted, dropped or not
-   * scored, and its score. For the settled event a roster board shows, of a contest whose pool is
-   * EVENT_FIELD (`rosterPickPoolOf`). One statement however many slots.
-   * Don't use for: a whole-Season contest's teams (`findSettledSeasonTeamPicks`); an event still
-   * being played; the picks themselves (the entry pick repository's reads).
-   */
-  findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]>;
-  /**
-   * `findSettledPicks` for a contest that picks teams for a whole Season (pool SEASON_TEAMS), whose
-   * same picks settle again in each event it covers.
-   * Don't use for: a contest picking from one event's field (`findSettledPicks`).
-   */
-  findSettledSeasonTeamPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]>;
-  /**
-   * `findSettledPicks` for one entry in one covered slot (#4096): how each of its picks settled there,
-   * for its opened row on a roster leaderboard.
-   * Don't use for: the slot's entries together (`findSettledPicks`); a whole-Season contest's teams
-   * (`findSettledSeasonTeamPicksOfEntry`).
+   * How each of one entry's roster picks settled in one covered slot (#3970, #4096): counted, dropped
+   * or not scored, and its score. For its opened row on the leaderboard of a contest whose pool is
+   * EVENT_FIELD (`rosterPickPoolOf`).
+   * Don't use for: a whole-Season contest's teams (`findSettledSeasonTeamPicksOfEntry`); an event
+   * still being played; the picks themselves (the entry pick repository's reads).
    */
   findSettledPicksOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSlotPick[]>;
   /**

@@ -151,7 +151,9 @@ export interface SlotPlayReader {
   findEventIdOnSlot(seasonSlotId: string): Promise<string | null>;
   /**
    * The event that plays each of these Season slots, by the slot's id; a free slot is not in the
-   * answer. One read however many. Called by: `SeasonSlotEventsReader`, whose slots a contest covers.
+   * answer. One read however many. Called by: `SeasonSlotEventsReader`, whose slots a contest covers;
+   * `SportLeaguePageReader`, for the event on each slot of the League page's Seasons; `SyncDueWorkReader`,
+   * for the event on each slot of a contest whose play order it works out.
    * Don't use for: one slot (`findEventIdOnSlot`).
    */
   findEventIdsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
@@ -170,6 +172,14 @@ export interface SlotPlayReader {
    * entry (`findSlotStartPlays`).
    */
   findPlacedSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, PlacedSlot>>;
+  /**
+   * The test Season slots whose event is still to start at `now` and not cancelled (#2977), by
+   * the slot's id: a test slot goes by its event's timing. One read.
+   * Called by: `SportLeagueOverviewReader`, for each league's next start.
+   * Don't use for: a synced slot, which goes by its own posted start
+   * (`SportLeagueSeasonRepository.findNextSlotStarts`).
+   */
+  findTestSlotsToStart(now: Date): Promise<string[]>;
   /**
    * The COMPLETED Games placed in these Season slots, each with its Match's kickoff and the
    * participants on its sides, in no particular order. One read however many slots; none for none.

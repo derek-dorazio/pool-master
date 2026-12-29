@@ -120,15 +120,20 @@ export interface ParticipantScore {
   asOf: Date | null;
 }
 
+/** How many tiers an event's field is placed in: its set's, since a released event has no empty tier. */
+export function tiersInPlay(field: readonly Pick<SportEventParticipantView, 'valuation'>[]): number {
+  return new Set(field.flatMap((row) => (row.valuation?.sportEventSlotTierId ? [row.valuation.sportEventSlotTierId] : []))).size;
+}
+
 /**
  * How many picks a full entry holds under the contest's rules (#1740), so the leaderboard can say
- * "best 4 of 6" once: a budget roster's size, a draw's picks per entry, or a tiered entry's tiers
- * in play times its picks per tier. A released event has no empty tier, so its tier count is the
- * tiers its field is placed in. Null for a contest with no lineup, or a tiered event not yet tiered.
+ * "best 4 of 6" once: a budget roster's size, a draw's picks per entry, or a tiered entry's
+ * `tierCount` tiers times its picks per tier. Null for a contest with no lineup, or a tiered event
+ * not yet tiered.
  */
 export function resolveLineupSize(
   rules: ContestRules | null | undefined,
-  field: readonly Pick<SportEventParticipantView, 'valuation'>[],
+  tierCount: number,
 ): number | null {
   switch (rules?.contestType) {
     case ContestType.BUDGET_PICK:
@@ -136,10 +141,8 @@ export function resolveLineupSize(
     case ContestType.RANDOM_DRAW:
       return rules.picksPerEntry;
     case ContestType.TIERED:
-    case ContestType.CLUTCH_CARD: {
-      const tierCount = new Set(field.flatMap((row) => (row.valuation?.sportEventSlotTierId ? [row.valuation.sportEventSlotTierId] : []))).size;
+    case ContestType.CLUTCH_CARD:
       return tierCount === 0 ? null : getTieredRosterSize(tierCount, rules.picksPerTier);
-    }
     // Game-pick contests hold no lineup, so there is no "of M" to state.
     case ContestType.PICK_EM:
     case ContestType.BRACKET:

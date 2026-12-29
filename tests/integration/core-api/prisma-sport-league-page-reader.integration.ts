@@ -7,8 +7,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AutoReleaseCheckOutcome, ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, ReleaseCheckKey, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
-import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
@@ -38,7 +37,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const reader = () => new PrismaSportLeaguePageReader(getAppPrisma());
+const reader = () => integrationAdapters().sportLeaguePages;
 const at = (iso: string) => new Date(iso);
 
 /** A league of `sportCode` (golf unless given); `synced` maps it to BALLDONTLIE's league of that sport and selects that mapping. */
@@ -70,7 +69,7 @@ async function participant(sportLeagueId: string, name: string, overrides: { par
   return getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId, name, participantType: overrides.participantType ?? ParticipantType.INDIVIDUAL } });
 }
 
-describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
+describe('SportLeaguePageReader.readSyncFacts', () => {
   it('returns the league\'s latest run of each kind and whether it syncs a roster and reads box scores, leaving out an older run and another league\'s', async () => {
     const prisma = getPrisma();
     const league = await sportLeague({ synced: true, sportCode: Sport.BASKETBALL });
@@ -108,7 +107,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
   });
 });
 
-describe('PrismaSportLeaguePageReader.readEventFacts', () => {
+describe('SportLeaguePageReader.readEventFacts', () => {
   it('returns the league\'s events in start order with their field sizes and each event\'s latest run of each kind, leaving out another league\'s event and an older run', async () => {
     const prisma = getPrisma();
     const league = await sportLeague();
@@ -164,7 +163,7 @@ describe('PrismaSportLeaguePageReader.readEventFacts', () => {
   });
 });
 
-describe('PrismaSportLeaguePageReader.readStructure', () => {
+describe('SportLeaguePageReader.readStructure', () => {
   it('returns the league\'s phases with their competitions and slot definitions, leaving out another league\'s', async () => {
     const league = await sportLeague();
     const other = await sportLeague();
@@ -180,7 +179,7 @@ describe('PrismaSportLeaguePageReader.readStructure', () => {
   });
 });
 
-describe('PrismaSportLeaguePageReader.readParticipants', () => {
+describe('SportLeaguePageReader.readParticipants', () => {
   it('returns the league\'s roster in name order with each one\'s feed id and current Season roster row, leaving out another league\'s', async () => {
     const prisma = getPrisma();
     const league = await sportLeague();
@@ -210,7 +209,7 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
   });
 });
 
-describe('PrismaSportLeaguePageReader.readPositions', () => {
+describe('SportLeaguePageReader.readPositions', () => {
   it('returns the league\'s positions in display order, leaving out another league\'s', async () => {
     const prisma = getPrisma();
     const league = await sportLeague();
@@ -230,7 +229,7 @@ describe('PrismaSportLeaguePageReader.readPositions', () => {
   });
 });
 
-describe('PrismaSportLeaguePageReader.readConferences', () => {
+describe('SportLeaguePageReader.readConferences', () => {
   it('returns the league\'s conferences in display order with their divisions, leaving out another league\'s', async () => {
     const prisma = getPrisma();
     const league = await sportLeague();
@@ -250,7 +249,7 @@ describe('PrismaSportLeaguePageReader.readConferences', () => {
   });
 });
 
-describe('PrismaSportLeaguePageReader.readEventPageFacts', () => {
+describe('SportLeaguePageReader.readEventPageFacts', () => {
   it('returns the event with its latest runs, its field with each one\'s feed id, and the active page of its slot, leaving out another event\'s rows and an inactive page', async () => {
     const prisma = getPrisma();
     const league = await sportLeague();

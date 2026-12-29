@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
 import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import { mockFn } from './mock-fn';
+import { unexercised } from './unexercised';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs } from './in-memory-background-jobs';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SeededSyncRun } from './sync-run-fixtures';
@@ -92,6 +93,9 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       const row = rows.find((candidate) => candidate.id === id);
       return Promise.resolve(row ? { ...row, details: {} } : null);
     }),
+    findScoresLastChanged: mockFn<ProviderSyncRunRepository['findScoresLastChanged']>(unexercised('ProviderSyncRunRepository.findScoresLastChanged')),
+    findLatestOfLeague: mockFn<ProviderSyncRunRepository['findLatestOfLeague']>(unexercised('ProviderSyncRunRepository.findLatestOfLeague')),
+    findLatestOfEvents: mockFn<ProviderSyncRunRepository['findLatestOfEvents']>(unexercised('ProviderSyncRunRepository.findLatestOfEvents')),
     findManyByIds: mockFn<ProviderSyncRunRepository['findManyByIds']>((ids) =>
       Promise.resolve(rows.filter((row) => ids.includes(row.id)).map((run) => ({ ...run })))),
     findSubmittedOfJob: mockFn<ProviderSyncRunRepository['findSubmittedOfJob']>((jobId, kind) => {

@@ -3,7 +3,7 @@
  * within its competition, then id. FROM_SLOT coverage, a contest's covered slots and the
  * championship year's last slots all read it.
  */
-import { LeaguePhase, SlotKind, compareInPlayOrder, type PlayOrderSlot } from '@poolmaster/shared/domain';
+import { LeaguePhase, SlotKind, compareInPlayOrder, coveredSlotsInPlayOrder, type PlayOrderSlot } from '@poolmaster/shared/domain';
 
 const slot = (overrides: Partial<PlayOrderSlot>): PlayOrderSlot => ({
   id: 'slot',
@@ -51,5 +51,17 @@ describe('the one play order of Season slots', () => {
   it('orders two slots alike in every place by id, so the order never rests on the order rows were read in', () => {
     expect(compareInPlayOrder(slot({ id: 'b' }), slot({ id: 'a' }))).toBeGreaterThan(0);
     expect(compareInPlayOrder(slot({ id: 'a' }), slot({ id: 'a' }))).toBe(0);
+  });
+});
+
+describe('a contest\'s covered slots in play order', () => {
+  it('keeps an event\'s slots together at the place of its first, and a slot no event plays at its own', () => {
+    const covered = [
+      { sportEventId: 'late', place: slot({ id: 'week-4', key: 'WEEK_4', weekNumber: 4 }) },
+      { sportEventId: 'early', place: slot({ id: 'week-3', key: 'WEEK_3', weekNumber: 3 }) },
+      { sportEventId: null, place: slot({ id: 'week-2', key: 'WEEK_2', weekNumber: 2 }) },
+      { sportEventId: 'early', place: slot({ id: 'week-1' }) },
+    ];
+    expect(coveredSlotsInPlayOrder(covered, (row) => row).map(({ place }) => place.id)).toEqual(['week-1', 'week-3', 'week-2', 'week-4']);
   });
 });

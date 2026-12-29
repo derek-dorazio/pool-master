@@ -3,7 +3,7 @@
  * world. Every case also asks the entry's own page (`entrySlotRefusals`): a week named here is
  * one the entry can change there, which is the rule the pick saves refuse by.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, entrySlotOfCoveredSlot, MatchStatus, PickEmMode, Sport, SportEventStatus, type ContestEntry, type ContestRules, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, entrySlotOfCoveredSlot, MatchStatus, PickEmMode, Sport, SportEventStatus, SurvivorWeekCause, SurvivorWeekOutcome, type ContestEntry, type ContestRules, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { openPickSlots } from '../../../packages/core-api/src/modules/contests/open-pick-slots';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -118,6 +118,18 @@ function setup() {
     },
     /** Ends a game against the team every pick here is on, its first side. */
     lose: (week: number, game: 0 | 1) => games.putMatches([withHomeAway(expectDefined(games.matches.get(gameOf(week, game).id)), { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 20, awayScore: 10 })]),
+    /** Settles a contest's week 1 as each entry's saved outcome, its games kept as they are, and ends its event. */
+    settleFirstWeek: async (outcomes: Record<string, typeof SurvivorWeekOutcome.SURVIVED | typeof SurvivorWeekOutcome.ELIMINATED>) => {
+      const { contest, weekSlots: [first] } = expectDefined(asked[0]);
+      const contestSeasonSlotId = expectDefined(first);
+      await world.slotStandingRepo().upsertMany(contest.id, [contestSeasonSlotId], Object.entries(outcomes).map(([contestEntryId, outcome], index) => ({
+        contestId: contest.id, contestEntryId, contestSeasonSlotId, position: index + 1, displayPosition: String(index + 1), scoredPickCount: 1, correctPickCount: null,
+        totalScore: 0, asOf: at(30), settledAt: at(30), rosterPicks: null,
+        survivor: { outcome, cause: SurvivorWeekCause.PICK, livesLost: outcome === SurvivorWeekOutcome.SURVIVED ? 0 : 1 },
+      })), []);
+      await world.slotStandingRepo().saveSettledSlots(contest.id, [{ contestSeasonSlotId, tiebreakerActual: null, countedGameCount: 2 }]);
+      world.setEventStatus(expectDefined(weeks[0]).event.id, SportEventStatus.COMPLETED);
+    },
     setGame: (week: number, game: 0 | 1, status: MatchStatus) => games.putMatches([{ ...expectDefined(games.matches.get(gameOf(week, game).id)), status }]),
   };
 }
@@ -218,6 +230,20 @@ describe('openPickSlots', () => {
     lose(1, 0);
     expect(await openWeeks(3)).toEqual({ lost: null, still: 1 });
     expect(await openWeeks(24)).toEqual({ lost: null, still: 2 });
+  });
+
+  it('names no week for a survivor entry its settled week saved as eliminated, and the next for one saved as survived, from what the week saved and not its games (#4166)', async () => {
+    const { add, openWeeks, settleFirstWeek, calls } = setup();
+    await add(survivor(1), [
+      { name: 'eliminated', submitted: [1], picks: [{ week: 1, game: 0 }] },
+      { name: 'survived', submitted: [1], picks: [{ week: 1, game: 1 }] },
+    ]);
+
+    await settleFirstWeek({ eliminated: SurvivorWeekOutcome.ELIMINATED, survived: SurvivorWeekOutcome.SURVIVED });
+
+    expect(await openWeeks(48)).toEqual({ eliminated: null, survived: 2 });
+    expect(calls()).toMatchObject({ savedWeeks: 1 });
+    expect(calls()).not.toHaveProperty('schedules');
   });
 
   it('keeps a survivor entry that lost with a life left asked for its next week', async () => {

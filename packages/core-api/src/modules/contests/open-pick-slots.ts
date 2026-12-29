@@ -11,7 +11,6 @@ import {
   ContestStatus,
   ContestType,
   entrySlotScope,
-  isLocked,
   isPredictionContestType,
   isSportEventStatusFinished,
   picksSlotBySlot,
@@ -29,7 +28,7 @@ import { contestPickedGames, getPredictionEngine } from '../selections/predictio
 import type { PredictionEngine } from '../selections/prediction-engines/prediction-engine';
 import { contestCutoff, lockedOnlyPick, PickWindow, slotPicksRefusal, slotPickWindow, slotWindowNeedsMatchups, type EventTiming, type SlotPicksEntry } from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
-import { loadSurvivorRecordsByContests, outAheadOf, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
+import { loadSurvivorRecordsByContests, outAheadOf, survivorRunOf, survivorWeekStarted, type SurvivorRecordsReadDeps } from './survivor-standings';
 
 export interface OpenPickSlotsDeps extends SlotsTakingPicksDeps {
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContests' | 'findTiebreakersByContests'>;
@@ -139,7 +138,7 @@ async function askedContests(deps: OpenPickSlotsDeps, asked: readonly OpenPickSl
  * counts a decided game before its week settles; or holding its one pick there on a game that has
  * locked. Any other entry is still in. Four statements however many contests (their rules, and
  * what `loadSurvivorRecordsByContests` reads), and none unless one has both a slot taking picks and
- * a week locked: before the first lock nobody is out and no pick is on a locked game.
+ * a week started (`survivorWeekStarted`): before the first nobody is out and no pick is on a locked game.
  */
 async function survivorStandings(
   deps: OpenPickSlotsDeps,
@@ -148,7 +147,10 @@ async function survivorStandings(
   now: Date,
 ): Promise<(entryId: string, contestSeasonSlotId: string) => Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>> {
   const asked = taking.filter(({ contest, engine, slots }) => engine.readsEarlierWeeks && slots.length > 0
-    && contest.coveredSlots.some((slot) => isLocked(slot, now)));
+    && contest.coveredSlots.some((slot) => {
+      const event = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
+      return event !== undefined && survivorWeekStarted(slot, event, now);
+    }));
   if (asked.length === 0) return () => STILL_IN;
   const [rules, recordsOf] = await Promise.all([
     deps.configurations.findRulesByContests(asked.map(({ contest }) => contest.id)),
