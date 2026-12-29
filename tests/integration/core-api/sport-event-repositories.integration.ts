@@ -968,7 +968,7 @@ describe('FIELD Game repository (#2008)', () => {
   it('keeps a golf round\'s FIELD match out of the event\'s head-to-head matches, so a golfer with a round is no bracket\'s and leaves the field with it', async () => {
     const { event, entry } = await createPopulatedEvent();
 
-    await expect(new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id)).resolves.toEqual([]);
+    await expect(new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id)).resolves.toEqual([]);
     await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents()).removeParticipant(event.id, entry.id));
 
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);

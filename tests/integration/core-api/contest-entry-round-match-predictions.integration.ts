@@ -102,7 +102,7 @@ async function createWeek(label: string, startDate: Date) {
     loserAdvancesToSideNumber: null,
     seedGroupId: null, gameOneLock: null,
   }))));
-  const games = await matchRepo.findBySportEvent(event.id);
+  const games = await matchRepo.findResultsBySportEvent(event.id);
   const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber));
   return { event, game };
 }

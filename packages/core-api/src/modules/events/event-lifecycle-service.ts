@@ -43,7 +43,8 @@ import {
   SPORT_EVENT_STATUS_MOVES,
   hasSportEventStarted,
 } from '@poolmaster/shared/domain';
-import { ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { type ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { readCutoffLocks } from '../contests/cutoff-locks';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
@@ -492,10 +493,9 @@ export class EventLifecycleService {
     const dueByStart = new Map<number, Array<{ contest: ContestRow; cutoff: ContestCutoffKind }>>();
     const cutoffs = candidates.map((contest) => ({ contest, cutoff: contestCutoff(contest.contestType === ContestType.SQUARES ? rulesByContest.get(contest.id) : undefined, contest) }));
     // The lock of each Game a contest closes at, asked once by the Games the contests name.
-    const lockGameIds = cutoffs.flatMap(({ cutoff }) => (cutoff.kind === ContestCutoffKind.GAME_START ? [cutoff.sportEventRoundMatchGameId] : []));
-    const locks = lockGameIds.length === 0 ? [] : await this.contestDeps.eventGames.gameLocks(lockGameIds);
+    const locks = await readCutoffLocks(this.contestDeps.eventGames, cutoffs.map(({ cutoff }) => cutoff));
     for (const { contest, cutoff } of cutoffs) {
-      const window: EventTiming = cutoffTiming(cutoff, sportEvent, [{ games: locks }]);
+      const window: EventTiming = cutoffTiming(cutoff, sportEvent, locks);
       if (!hasSportEventStarted(window, now)) {
         const startsAt = window.startDate?.getTime();
         if (startsAt !== undefined && startsAt > now.getTime()) nextCutoff = Math.min(nextCutoff ?? startsAt, startsAt);

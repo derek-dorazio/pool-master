@@ -95,7 +95,6 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
     contests: ports.contests,
     sportEvents: ports.sportEvents,
     configurations: ports.contestConfigurations,
-    matches: ports.sportEventRoundMatches,
     eventGames: createEventGamesReader(ports),
     slotStandings: ports.contestEntrySlotStandings,
     entries: ports.contestEntries,
@@ -124,7 +123,6 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
     configurations: ports.contestConfigurations,
     sportEvents: ports.sportEvents,
     sportLeagues: ports.sportLeagues,
-    matches: ports.sportEventRoundMatches,
     eventGames: createEventGamesReader(ports),
     entries: ports.contestEntries,
     leagues: ports.leagues,
@@ -135,7 +133,7 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
 }
 
 /** The handlers of the contest email jobs (#1387, #1458), over `notices`. */
-export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
+export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
   /** EMAIL_CONFIG as it stands, for the reschedule notice gap a moved lock waits out (#3440). */
@@ -150,14 +148,14 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
       standings: ports.contestEntryStandings,
       entries: ports.contestEntries,
     },
-    matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     slots: ports.slotTiebreakers,
     messages: ports.emailMessages,
     ...options,
   });
 }
 
-export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'users'>, options: {
+export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'users'>, options: {
   email: EmailService;
   /** Where a league's job queues one job per notice due (#3069). */
   jobs: JobRequests;
@@ -173,7 +171,7 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contes
     sportEvents: ports.sportEvents,
     contests: ports.contests,
     configurations: ports.contestConfigurations,
-    matches: ports.sportEventRoundMatches,
+    eventGames: createEventGamesReader(ports),
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
     users: ports.users,
@@ -298,7 +296,7 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagues
  * due and queues the jobs that act on it, so each is built from its due reads and the job starter
  * alone: no email sender and no writer. Each kind's job handler is built apart, for the runner.
  */
-export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues'>, options: {
+export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues'>, options: {
   /** The told checks only: the sweeps send nothing. */
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   /** The sweeps' timers start each job (#3152). */
@@ -317,7 +315,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'cont
         sportEvents: ports.sportEvents,
         contests: ports.contests,
         configurations: ports.contestConfigurations,
-        matches: ports.sportEventRoundMatches,
+        eventGames: createEventGamesReader(ports),
         leagues: ports.leagues,
         favorites: ports.leagueFavoriteSportLeagues,
         offerings: options.offerings,

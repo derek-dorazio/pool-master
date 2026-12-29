@@ -10,13 +10,11 @@
  */
 import { gameReadersOver, inMemoryMatchReads, type InMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
-import { movedToSlotsOf } from './moved-to-slots';
 import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
   SportLeagueParticipantRepository,
-  SportEventRoundMatchRepository,
   SportEventParticipantRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -162,17 +160,10 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> & InMemoryMatchReads {
+  matchRepo(): InMemoryMatchReads {
     // Read as the stored rows are once each slot's rule has run (#2048).
-    const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
-      .filter((match) => sportEventIds.includes(match.sportEventId))
-      .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right)));
-    return {
-      ...inMemoryMatchReads(async () => findBySportEvents([...new Set([...this.matches.values()].map((match) => match.sportEventId))])),
-      findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
-      findBySportEvents,
-      findMovedToSlots: async (ids) => movedToSlotsOf([...this.matches.values()], ids),
-    };
+    return inMemoryMatchReads(async () => withSlotTiebreakers([...this.matches.values()]
+      .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right))));
   }
 
   /** The readers ContestService, the pick sheet, settlement and the reminders ask about these games, over `matchRepo`. */

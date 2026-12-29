@@ -11,7 +11,7 @@ import { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRep
 import { seedUnit } from '../../support/adapters-over';
 import { expectDefined } from '../../support/expect-defined';
 import { FED_FACTS } from '../../support/fed-facts';
-import { createMatchRow, rowSideTeam } from '../../support/match-rows';
+import { createMatchRow, resultsOfEvents, rowSideTeam } from '../../support/match-rows';
 import { writeGolfRounds } from '../golf-rounds';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedEventWithField, seedFootballWeek } from '../list-route-seeds';
@@ -62,7 +62,7 @@ describe('PrismaSportEventRoundMatchRepository.findStructuresBySportEvents', () 
       await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 14 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true }),
     ];
     const eventIds = [week.event.id, knockout.event.id];
-    const whole = await repository().findBySportEvents(eventIds);
+    const whole = await resultsOfEvents(repository(), eventIds);
 
     const { result, statements } = await recordStatements(() => repository().findStructuresBySportEvents(eventIds));
 
@@ -204,7 +204,7 @@ describe('PrismaSportEventRoundMatchRepository.findResultsInSeasonSlot and Prism
   it('read one slot\'s results, or ten slots\' in the same number of statements, and leave out a golf round\'s FIELD match', async () => {
     const { eventIds } = await seedWeeks(10);
     const golf = await seedGolfRound();
-    const every = await repository().findBySportEvents(eventIds);
+    const every = await resultsOfEvents(repository(), eventIds);
     const slots = [...new Map(every.map((match) => [match.slot.seasonSlotId, { sportEventId: match.sportEventId, seasonSlotId: match.slot.seasonSlotId }])).values()];
     const golfSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: golf }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const batch = integrationAdapters(getAppPrisma()).slotResultsBatch;
@@ -262,13 +262,13 @@ describe('PrismaSportEventRoundMatchGameRepository provider ids', () => {
 });
 
 describe('PrismaSportEventRoundMatchRepository.findResultsBySportEvent', () => {
-  it('reads one event\'s matches as the whole-game read has them, period scores included, and leaves out a golf round\'s FIELD match', async () => {
+  it('reads one event\'s matches with their results, period scores included, and leaves out a golf round\'s FIELD match', async () => {
     const { eventIds } = await seedWeeks(2);
     const golf = await seedGolfRound();
 
     const { result, statements } = await recordStatements(() => repository().findResultsBySportEvent(expectDefined(eventIds[0])));
 
-    expect(result).toEqual(await repository().findBySportEvents(eventIds.slice(0, 1)));
+    expect(result.map((match) => match.sportEventId)).toEqual([eventIds[0], eventIds[0]]);
     expect(result).toHaveLength(2);
     expect(tablesRead(statements)).toContain('SELECT sport_event_round_match_game_side_result_period_scores');
     expect(await repository().findResultsBySportEvent(golf)).toEqual([]);
@@ -408,6 +408,31 @@ describe('PrismaSportEventRoundMatchRepository.findShapesBySportEvents', () => {
     expect(ten.statements).toHaveLength(1);
     expect(statementCounts(ten.statements)).toEqual(statementCounts(one.statements));
     expect(tablesRead(ten.statements)).not.toContain('SELECT sport_event_round_match_games');
+  });
+});
+
+describe('PrismaSportEventRoundMatchRepository.findGameTimes', () => {
+  it('reads the named Games\' locks and kickoffs in one statement of the Games and their matches, the same for two ids as for twenty', async () => {
+    const { gameIds } = await seedWeeks(10);
+
+    const two = await recordStatements(() => repository().findGameTimes(gameIds.slice(0, 2)));
+    const twenty = await recordStatements(() => repository().findGameTimes(gameIds));
+
+    expect(two.result.map((game) => game.id)).toEqual(gameIds.slice(0, 2));
+    const rows = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: gameIds } }, select: { id: true, sportEventId: true, locksAt: true, match: { select: { scheduledDate: true } } }, orderBy: { id: 'asc' } });
+    expect(twenty.result).toEqual(rows.map(({ match, ...game }) => ({ ...game, startsAt: match.scheduledDate })));
+    expect(twenty.statements).toHaveLength(1);
+    expect(statementCounts(twenty.statements)).toEqual(statementCounts(two.statements));
+    expect(statementsNamingScores(twenty.statements)).toEqual([]);
+  });
+
+  it('answers a series\' Game 2 with its own kickoff, not its match\'s', async () => {
+    const { gameIds } = await seedWeeks(1);
+    const later = new Date('2030-01-05T20:00:00.000Z');
+    const gameId = expectDefined(gameIds[0]);
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { gameNumber: 2, scheduledDate: later } });
+
+    expect((await repository().findGameTimes([gameId])).map((game) => game.startsAt)).toEqual([later]);
   });
 });
 

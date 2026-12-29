@@ -1180,8 +1180,9 @@ picked the read that was nearest, nothing on the read said what it was for, and 
      event) is not this.
   2. **It loads levels it does not read.** The call joins down to child records the caller
      never uses. It has to call one that stops at the lowest level the caller reads. Example:
-     `SportEventRoundMatchRepository.findBySportEvent`, which loads each match with its sides, Games, side results and
-     period scores, to read a kickoff or count the games; or an event read with its rounds,
+     `SportEventRoundMatchRepository.findResultsBySportEvent`, which loads each match with its sides, Games, side
+     results and period scores, to read a kickoff or count the games, where `findSchedulesBySportEvents` and
+     `countBySportEvents` stop there; or an event read with its rounds,
      games and scores to show the event's name and start date, where a read that stops at the
      event is the right one.
 

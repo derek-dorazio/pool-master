@@ -112,7 +112,6 @@ function setup(options: {
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
-    matches: games.matchRepo(),
     ...games.gameReaders(),
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),

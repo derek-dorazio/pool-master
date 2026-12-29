@@ -57,7 +57,7 @@ import {
   type StandingsLine,
   type SystemEmailTemplateKey,
 } from '../email';
-import { describeEventFormat, shareSummaryReads, summarizeContest, type ContestSummaryDeps } from './contest-summary';
+import { contestClosesAt, describeEventFormat, shareSummaryReads, summarizeContest, type ContestSummaryDeps } from './contest-summary';
 import { activeLeagueMembers } from './league-members';
 import {
   contestEventChangedEmailsJob,
@@ -71,8 +71,8 @@ import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps {
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById' | 'findRowsByIds' | 'findNames'>;
-  /** How many games an event has, for the email that says how it plays. */
-  eventGames: Pick<EventGamesReads, 'gameCounts'>;
+  /** How many games an event has, for the email that says how it plays, and the lock of the Game a squares contest closes at. */
+  eventGames: Pick<EventGamesReads, 'gameCounts' | 'gameLocks'>;
   /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'> & ContestSummaryDeps['configurations'];
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent' | 'findCoveringEvent'>;
@@ -195,6 +195,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       this.skipped('email.contestOpened.skipped', contest, 'Skipped the new contest email because its league, rules or events are gone');
       return;
     }
+    const closesAt = await contestClosesAt(this.deps, summary);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     await this.sendEach('CONTEST_OPENED', contest, league, await activeLeagueMembers(this.deps.users, league.id), (user) => ({
       to: emailRecipientOf(user),
@@ -209,7 +210,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         format: buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType),
         rules: summary.rules(user.locale),
         entriesPerMember: summary.entriesPerMember(user.locale),
-        closesAt: summary.closesAt,
+        closesAt,
         contestUrl,
       },
     }));
@@ -406,7 +407,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       },
       rulesOf.get(contest.id),
       [sportEvent],
-      [{ sportEventId: moved.sportEventId, games: moved.gameLocks.map((lock) => ({ id: lock.gameId, gameNumber: 1, locksAt: lock[which] })) }],
+      moved.gameLocks.map((lock) => ({ id: lock.gameId, sportEventId: moved.sportEventId, locksAt: lock[which] })),
     );
     return contests.flatMap((contest) => {
       const before = atLocks(contest, 'previousLocksAt');

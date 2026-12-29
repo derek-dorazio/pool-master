@@ -222,8 +222,13 @@ export function singleGameResult(match: Pick<SportEventRoundMatchResults, 'id' |
  * One head-to-head match as its event's read answers it, found by id: the repository reads matches
  * by event, never one by id, so a test that holds a match id reads its event's matches.
  */
-export async function readMatchById(prisma: PrismaClient, matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>, id: string): Promise<SportEventRoundMatchResults | null> {
+export async function readMatchById(prisma: PrismaClient, matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent'>, id: string): Promise<SportEventRoundMatchResults | null> {
   const row = await prisma.sportEventRoundMatch.findUnique({ where: { id }, select: { sportEventId: true } });
   if (row === null) return null;
-  return (await matches.findBySportEvent(row.sportEventId)).find((match) => match.id === id) ?? null;
+  return (await matches.findResultsBySportEvent(row.sportEventId)).find((match) => match.id === id) ?? null;
+}
+
+/** Several events' matches with their results, by event id then in the read's order. No repository read answers several events' scores, so each event is asked for its own. */
+export async function resultsOfEvents(matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent'>, sportEventIds: readonly string[]): Promise<SportEventRoundMatchResults[]> {
+  return (await Promise.all([...sportEventIds].sort().map((sportEventId) => matches.findResultsBySportEvent(sportEventId)))).flat();
 }

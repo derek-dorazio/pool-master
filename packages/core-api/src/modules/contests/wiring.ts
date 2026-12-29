@@ -123,7 +123,6 @@ export function createContestService(
     ...createContestLeaderboardReadDeps(ports),
     entries: ports.contestEntries,
     contests: ports.contests,
-    matches: ports.sportEventRoundMatches,
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
     memberships: ports.leagueMemberships,

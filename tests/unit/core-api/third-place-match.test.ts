@@ -73,7 +73,7 @@ async function setup() {
     },
   }), viaAdmin());
   await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad(knockout({ a, b, c, d })));
-  const loaded = await store.matchRepo().findBySportEvent(event.id);
+  const loaded = await store.matchRepo().findResultsBySportEvent(event.id);
   event.status = SportEventStatus.IN_PROGRESS;
   const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {

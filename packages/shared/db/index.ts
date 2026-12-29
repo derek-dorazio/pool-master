@@ -174,6 +174,7 @@ export type {
   EventGames,
   GameProviderId,
   GameLock,
+  GameTimes,
   SlotGameCounts,
   SlotGamesPlayed,
   PostponedOrMovedMatch,

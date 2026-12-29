@@ -39,7 +39,6 @@ import {
   type ContestRepository,
   type ContestSquaresRepository,
   type LeagueRepository,
-  type SportEventRoundMatchRepository,
   type SportEventRepository,
   type SportLeagueRepository,
   type SquadMembershipRepository,
@@ -63,7 +62,6 @@ import {
   type ContestRules,
   type League,
   type SportEvent,
-  type SportEventRoundMatchResults,
   type User,
   hasSportEventStarted,
   contestSetChoice,
@@ -75,7 +73,6 @@ import {
   areContestEntriesOpen,
   contestCutoff,
   contestPickWindows,
-  pickWindowsReadMatches,
   slotPickWindow,
   type ContestCutoff,
 } from '../contests/entry-window';
@@ -95,7 +92,8 @@ import {
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
-import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
+import { readCutoffLocks } from '../contests/cutoff-locks';
+import { readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest, type ContestSummaryDeps } from './contest-summary';
 import { activeLeagueMembers } from './league-members';
 import { errorMessage } from '../../core/error-message';
@@ -135,10 +133,12 @@ export interface EntryReminderDeps {
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** What the contest's entries pick by: its cutoff, a draft's roster size and which table its picks are in; and what its summary reads. */
   configurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest'> & ContestSummaryDeps['configurations'];
-  /** By event, for cutoffs and a week's games. */
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  /** The games of a survivor season's open weeks, for who is out: who won, and no score (#4052). */
-  eventGames: Pick<EventGamesReads, 'slotShapes' | 'slotSchedules'>;
+  /**
+   * The lock of the Game a squares contest closes at, the matchups of the slots a contest picked
+   * slot by slot may take picks on, and the games of a survivor season's open weeks, for who is out:
+   * who won, and no score (#4052).
+   */
+  eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes' | 'slotSchedules'>;
   /** What a survivor season's settled weeks saved, for who is out (#4052). */
   slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   entries: Pick<ContestEntryRepository, 'findToRemind'>;
@@ -246,7 +246,7 @@ export class EntryReminders {
 
   /**
    * One contest's reads, shared by its windows: its rules, the events it already holds, and each
-   * event's matches, sport league and tiers, each read once.
+   * event's sport league and tiers, each read once.
    */
   private contestReads(sportEvents: SportEvent[]): EntryReminderDeps {
     return {
@@ -256,7 +256,6 @@ export class EntryReminders {
         findSummarySettingsByContest: readOncePerKey((contestId) => this.deps.configurations.findSummarySettingsByContest(contestId)),
       },
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
-      matches: readEventMatchesOnce(this.deps.matches),
       sportLeagues: { findById: readOncePerKey((id) => this.deps.sportLeagues.findById(id)) },
       tiers: readTiersOnce(this.deps.tiers),
     };
@@ -280,11 +279,8 @@ export class EntryReminders {
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
     // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
-    // event. A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
-    const games: SportEventRoundMatchResults[] = pickWindowsReadMatches(contest, rules)
-      ? await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id))
-      : [];
-    const windows = contestPickWindows(contest, rules, contestEvents, games);
+    // event.
+    const windows = contestPickWindows(contest, rules, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
     const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
     // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
     const open = windows.flatMap(({ window, ...scope }) => (
@@ -297,7 +293,8 @@ export class EntryReminders {
     // The opened notice comes before the countdown: once a slot's first reminder is due, the
     // reminders tell of it instead.
     const firstReminderMs = Math.max(...reminderHours) * HOUR_MS;
-    const openedSlot = openedWindow(contest, cutoff, eventsById, games, now);
+    const someClosed = windows.some(({ window }) => hasSportEventStarted(window, now));
+    const openedSlot = someClosed ? await openedWindow(deps, contest, cutoff, eventsById, open.flatMap(({ coveredSlot }) => (coveredSlot === null ? [] : [coveredSlot])), now) : null;
     const opened = (openedSlot === null || openedSlot.closesAt.getTime() - now.getTime() <= firstReminderMs ? [] : [openedSlot])
       .flatMap(({ slot, closesAt }) => open
         .filter((scope) => scope.contestSeasonSlotId === slot.contestSeasonSlotId)
@@ -522,27 +519,31 @@ function checkAgainAt(contest: ContestWithDraw, now: Date): Date | null | undefi
 }
 
 /**
- * The covered slot of a contest picked slot by slot whose opened notice is due (18.C): the open
- * window that closes soonest (`slotPickWindow`: its matchups known, its picks not yet closed), once
- * some covered slot's picks have closed. Before then the "New contest open" email has told everyone
- * of the first slot. Only the soonest is told, so a season whose games are all known from the start
- * (a regular season) sends each week's notice as the week before it closes, not every week at once.
+ * The covered slot of a contest picked slot by slot whose opened notice is due (18.C): of
+ * `slotsAhead`, its covered slots not closed yet, the one that takes picks (`slotPickWindow`: its
+ * matchups known) and closes soonest; null when there is none, as for a contest picked once. Asked
+ * once some covered slot's picks have closed: before then the "New contest open" email has told
+ * everyone of the first slot. Only the soonest is told, so a season whose games are all known from
+ * the start (a regular season) sends each week's notice as the week before it closes, not every
+ * week at once.
  */
-function openedWindow(
+async function openedWindow(
+  deps: { eventGames: Pick<EventGamesReads, 'slotShapes'> },
   contest: ContestWithDraw,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, SportEvent>,
-  games: readonly SportEventRoundMatchResults[],
+  slotsAhead: readonly ContestCoveredSlot[],
   now: Date,
-): { slot: ContestCoveredSlot; closesAt: Date } | null {
-  if (!picksSlotBySlot(contest)) return null;
-  const windows = contest.coveredSlots.map((slot) => {
+): Promise<{ slot: ContestCoveredSlot; closesAt: Date } | null> {
+  if (slotsAhead.length === 0) return null;
+  const eventIds = [...new Set(slotsAhead.flatMap((slot) => slot.sportEventId ?? []))];
+  const matchups = await deps.eventGames.slotShapes(eventIds, slotsAhead.map((slot) => slot.seasonSlotId));
+  const open = slotsAhead.flatMap((slot) => {
     const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
-    const ofEvent = sportEvent === undefined ? [] : games.filter((game) => game.sportEventId === sportEvent.id);
-    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, ofEvent.flatMap((match) => match.games), now, PickWindowScope.SLOT) };
+    // A contest picked slot by slot closes at its slots' own locks, so no Game's lock is read.
+    const window = slotPickWindow(contest, cutoff, slot, sportEvent, matchups, [], now, PickWindowScope.SLOT);
+    return window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : [];
   });
-  if (!windows.some(({ window }) => window.hasClosed)) return null;
-  const open = windows.flatMap(({ slot, window }) => (window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : []));
   return open.reduce<{ slot: ContestCoveredSlot; closesAt: Date } | null>(
     (soonest, candidate) => (soonest === null || candidate.closesAt < soonest.closesAt ? candidate : soonest),
     null,
