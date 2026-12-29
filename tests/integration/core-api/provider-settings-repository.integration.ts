@@ -214,6 +214,20 @@ describe('PrismaProviderSettingsRepository reads of the rows as they are now (#3
     });
   });
 
+  it('findPlayerDataOfLeagues answers whether each league named lists players and its provider sends player stats, findPlayoffSeedSource one league\'s playoff seeds and provider, and neither anything for an id no row has', async () => {
+    const seeded = await seededProvider();
+    const [first, second] = seeded.leagues;
+    const { playoffSeeds } = await getPrisma().providerLeague.findUniqueOrThrow({ where: { id: first.id }, select: { playoffSeeds: true } });
+
+    expect(await repository().findPlayerDataOfLeagues([first.id, second.id, first.id, randomUUID()])).toEqual(new Map([
+      [first.id, { listsPlayers: first.listsPlayers, hasPlayerStats: seeded.hasPlayerStats }],
+      [second.id, { listsPlayers: second.listsPlayers, hasPlayerStats: seeded.hasPlayerStats }],
+    ]));
+    expect(await repository().findPlayerDataOfLeagues([])).toEqual(new Map());
+    expect(await repository().findPlayoffSeedSource(first.id)).toEqual({ playoffSeeds, provider: { id: seeded.id, code: ProviderCode.BALLDONTLIE } });
+    await expect(repository().findPlayoffSeedSource(randomUUID())).resolves.toBeNull();
+  });
+
   it('findLeagueByCode answers the league of that code under that provider with its provider, and null under another provider or for a code it has none of', async () => {
     await withLeague(async ({ providerId, id, code }) => {
       await expect(repository().findLeagueByCode(ProviderCode.POOLMASTER, code)).resolves.toMatchObject({ provider: { id: providerId }, league: { id, code } });

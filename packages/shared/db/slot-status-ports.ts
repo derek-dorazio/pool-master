@@ -1,13 +1,11 @@
 /**
- * The port for Season slot status (#2013): what the slot status refresh reads of each slot of an
- * event and its Matches, and its one guarded write.
+ * The port for Season slot status (#2013): where each slot stands, and its one guarded write. What
+ * the event that plays a slot has done in it is the events owner's (`SlotPlayReader`).
  */
-import type { BackgroundJobRequest, MatchStatus, SeasonScheduleState, SeasonSlotStatus, SeasonSlotStatusMove } from '../domain';
+import type { BackgroundJobRequest, SeasonScheduleState, SeasonSlotStatus, SeasonSlotStatusMove } from '../domain';
 
-/** One slot of an event with its status, and none of the play in it. */
-export interface EventSlotState {
-  /** The event that plays the slot. */
-  sportEventId: string;
+/** Where one Season slot stands. */
+export interface SeasonSlotState {
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`), whose status this is. */
   seasonSlotId: string;
   /** The slot's Season, which its contests' slot rows are found by with it. */
@@ -19,26 +17,16 @@ export interface EventSlotState {
   status: SeasonSlotStatus;
   /** A test slot (#2096). */
   isTestData: boolean;
-  /** The provider's feed called the slot's play final. */
-  feedFinal: boolean;
 }
 
-/** One slot of an event as its status is computed from it. */
-export interface SlotStatusState extends EventSlotState {
-  /** The status of each Match played in the slot. */
-  matchStatuses: MatchStatus[];
+/** One slot of an event with its status, and none of the play in it. */
+export interface EventSlotState extends SeasonSlotState {
+  /** The event that plays the slot. */
+  sportEventId: string;
 }
 
-/** A Season slot as a root admin's move from its Season reads it (#2644): no Matches, as no event need play it. */
-export interface SeasonSlotStatusState {
-  seasonSlotId: string;
-  sportLeagueId: string;
-  sportLeagueSeasonId: string;
-  seasonCompetitionId: string;
-  status: SeasonSlotStatus;
-  isTestData: boolean;
-  /** The event that plays it; null while none does. */
-  sportEventId: string | null;
+/** A Season slot as a root admin's move from its Season reads it (#2644). */
+export interface SeasonSlotStatusState extends SeasonSlotState {
   /** Its Season's schedule state (#2644, `isSeasonScheduleComplete`): whether an event may still be made for a slot none plays (#3505). */
   seasonScheduleState: SeasonScheduleState | null;
 }
@@ -63,62 +51,54 @@ export interface EventSlotKey {
 
 export interface SlotStatusRepository {
   /**
-   * Every slot of the events with its Matches' statuses, each naming its event, in one read however
-   * many events; empty for events that cover no slot, and for no events. For a caller that weighs
-   * the events' slots together, as an event's own status is.
-   * Don't use for: slots the caller can name (`findSlots`), or an event's slots as they stand, with
-   * no Match weighed (`findEventSlots`).
+   * These Season slots as they stand, in one read however many; none for no slots. Called by: the
+   * slot status refresh (`SlotStatusService`), for the slots the events owner says its events play.
+   * Don't use for: slots named with the event that plays them (`findSlots`, `findEventSlots`).
    */
-  findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]>;
+  findStates(seasonSlotIds: readonly string[]): Promise<SeasonSlotState[]>;
   /**
-   * Every slot of one event as it stands, with none of the play in it; empty for an event that
-   * covers no slot. Called by: a root admin's move of one of its slots (`AdminSlotStatusService`),
-   * whose event takes the status all its slots then give it.
-   * Don't use for: working out a slot's status, which needs its Matches (`findBySportEvents`), or
-   * slots the caller can name (`findSlots`).
+   * Every slot of one event as it stands, in the order the event was given them; empty for an event
+   * that covers no slot. Called by: a root admin's move of one of its slots
+   * (`AdminSlotStatusService`), whose event takes the status all its slots then give it.
+   * Don't use for: slots the caller can name (`findSlots`), or the play in them (`SlotPlayReader`).
    */
   findEventSlots(sportEventId: string): Promise<EventSlotState[]>;
-  /**
-   * The status of each Match played in one slot of one event; empty when it has none, or the event
-   * does not cover it. Called by: what completing the slot by hand will do
-   * (`AdminSlotStatusService`), for a slot it has read already.
-   * Don't use for: the slot itself with them (`findSlotWithMatchStatuses`).
-   */
-  findMatchStatuses(slot: EventSlotKey): Promise<MatchStatus[]>;
   /**
    * These slots of these events, in one read however many: what a settle job, a Re-settle and a
    * change to settled results read of the slots they name. A slot its event does not cover is left
    * out; none for no slots.
-   * Don't use for: whether a slot's play still completes it (`findSlotWithMatchStatuses`), every
-   * slot of an event (`findBySportEvents`), or a slot no event plays (`findSeasonSlot`).
+   * Don't use for: whether a slot's play still completes it (`SlotPlayReader.findOfSlot`), every
+   * slot of an event (`findEventSlots`), or a slot no event plays (`findSeasonSlot`, `findStatus`).
    */
   findSlots(slots: readonly EventSlotKey[]): Promise<EventSlotState[]>;
   /**
-   * One slot of one event with its Matches' statuses: what the Re-settle job weighs whether a
-   * completed slot is being played again on. Null when the event does not cover it.
-   * Don't use for: a slot's status alone (`findSlots`), or the Matches of a slot already read
-   * (`findMatchStatuses`).
-   */
-  findSlotWithMatchStatuses(slot: EventSlotKey): Promise<SlotStatusState | null>;
-  /**
-   * One Season slot by its own id (#2644), as a root admin's move from its Season and the settle job
-   * of a slot no event plays read it: its league, Season, status, whether it is a test slot, and the
-   * event that plays it, null when none does. Null for no such slot. One read.
+   * One Season slot by its own id (#2644), with its Season's schedule state, whether or not an event
+   * plays it; null for no such slot. Called by: a root admin's move from its Season
+   * (`AdminSlotStatusService`).
+   * Don't use for: its status alone (`findStatus`), or the event that plays it
+   * (`SlotPlayReader.findEventIdOnSlot`).
    */
   findSeasonSlot(seasonSlotId: string): Promise<SeasonSlotStatusState | null>;
+  /**
+   * One Season slot's status, or null for no such slot. Called by: the settle job of a slot no event
+   * plays (`EventLifecycleService`).
+   * Don't use for: anything else of the slot (`findSeasonSlot`).
+   */
+  findStatus(seasonSlotId: string): Promise<SeasonSlotStatus | null>;
   /**
    * The one move of a Season slot's status the services make (#3160): a declared move of
    * `SEASON_SLOT_STATUS_MOVES`, with the jobs that follow it, only while the slot is still in one of
    * the move's `from` statuses; answers whether it moved. A root admin's move records `setBy`; a
    * move its Matches made clears whoever set it last. With `startsNow`, a test slot a root admin
-   * starts begins then (#3078): its posted start and its Games' kickoffs still ahead of it move to
-   * it, in the same write; a real slot's starts are the feed's and never move here. A move to
-   * COMPLETED or CANCELLED resolves the slot's open SLOT_NOT_SETTLED finding in the same write (#3301).
+   * starts begins then (#3078): its posted start still ahead of it moves to it with the status; its
+   * Games' kickoffs are the events owner's (`SlotPlayWriter.startPlayNow`), and a real slot's starts
+   * are the feed's and never move here. A move to COMPLETED or CANCELLED resolves the slot's open
+   * SLOT_NOT_SETTLED finding in the caller's unit of work (#3301).
    */
   moveStatus(seasonSlotId: string, move: SeasonSlotStatusMoveWrite, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   /**
    * A real Season slot still SCHEDULED that no event plays and no contest covers (26.4c), with
-   * what its cancellation names; null for any other. One read.
+   * what its cancellation names; null for any other. One read. Called by: `SlotStatusService`.
    */
   findUnplayedCandidate(seasonSlotId: string): Promise<UnplayedSlotCandidate | null>;
   /**

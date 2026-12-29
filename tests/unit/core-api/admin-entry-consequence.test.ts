@@ -1,6 +1,6 @@
 import { AdminEntryReach } from '@poolmaster/shared/domain';
-import type { SlotStatusState, SportEventRow } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import type { EventSlotState, SportEventRow } from '@poolmaster/shared/db';
+import { ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { buildSportEvent } from '../../factories';
 import { AdminEntryConsequences } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { sportEventRowOf } from '../../support/sport-event-reads';
@@ -13,8 +13,8 @@ const EVENT_ID = 'event-1';
 const SLOT_ID = 'season-slot-1';
 const DUE = new Date('2027-01-10T12:30:00.000Z');
 
-function slot(status: SeasonSlotStatus): SlotStatusState {
-  return { sportEventId: EVENT_ID, seasonSlotId: SLOT_ID, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: true, matchStatuses: [MatchStatus.COMPLETED] };
+function slot(status: SeasonSlotStatus): EventSlotState {
+  return { sportEventId: EVENT_ID, seasonSlotId: SLOT_ID, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false };
 }
 
 const AUTOMATIC = { seasonSlotId: SLOT_ID, resettles: { contests: 2, leagues: 1 } };

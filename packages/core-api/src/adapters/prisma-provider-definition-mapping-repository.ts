@@ -3,10 +3,11 @@
  * division and seed group. Each table's unique keys decide what is missing, so a write
  * never reads before it inserts, and writing the same rows again adds none.
  */
-import { PrismaSlotProviderMatchType } from '@prisma/client';
-import type { ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, RosterPositionCode } from '@poolmaster/shared/db';
-import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
+import type { ConferenceCodeRows, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, RosterPositionCode, SeedGroupValueRow, SlotNamePatternRow } from '@poolmaster/shared/db';
+import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderCode, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { mayFailOnConstraint } from '../core/unit-of-work';
 
 /** A slot mapping's match columns for a place: a vendor id, or a season type and the vendor's place in it. */
 function placeColumns(place: ProviderPlace) {
@@ -56,5 +57,47 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       if (row.sportLeaguePositionId === null) throw new Error(`Position code ${row.providerCode} names a position but has none.`);
       return { providerCode: row.providerCode, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: row.sportLeaguePositionId };
     });
+  }
+
+  async findConferenceCodes(sportLeagueId: string, providerCode: ProviderCode): Promise<ConferenceCodeRows> {
+    const atProvider = { sportLeagueId, sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } };
+    const [conferences, divisions] = await Promise.all([
+      this.prisma.sportLeagueConferenceProviderMapping.findMany({ where: atProvider, select: { conferenceId: true, providerCode: true, sportLeagueProviderMappingId: true } }),
+      this.prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: atProvider, select: { divisionId: true, providerCode: true, sportLeagueProviderMappingId: true } }),
+    ]);
+    return { conferences, divisions };
+  }
+
+  async findSeedGroupValues(sportLeagueProviderMappingId: string): Promise<SeedGroupValueRow[]> {
+    return this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueProviderMappingId }, select: { providerValue: true, seedGroupId: true, sportLeagueCompetitionId: true } });
+  }
+
+  async findSlotNamePatterns(sportLeagueProviderMappingId: string): Promise<SlotNamePatternRow[]> {
+    const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
+      where: { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.NAME_PATTERN, providerValue: { not: null } },
+      select: { sportLeagueCompetitionSlotId: true, providerValue: true },
+      orderBy: { providerValue: 'asc' },
+    });
+    return rows.flatMap((row) => (row.providerValue === null ? [] : [{ slotDefinitionId: row.sportLeagueCompetitionSlotId, pattern: row.providerValue }]));
+  }
+
+  async addSlotNamePattern(input: { sportLeagueId: string; sportLeagueProviderMappingId: string; slotDefinitionId: string; pattern: string }): Promise<'ADDED' | 'TAKEN'> {
+    try {
+      await mayFailOnConstraint(() => this.prisma.sportLeagueCompetitionSlotProviderMapping.create({
+        data: {
+          sportLeagueId: input.sportLeagueId,
+          sportLeagueCompetitionSlotId: input.slotDefinitionId,
+          sportLeagueProviderMappingId: input.sportLeagueProviderMappingId,
+          matchType: PrismaSlotProviderMatchType.NAME_PATTERN,
+          providerValue: input.pattern,
+        },
+        select: { id: true },
+      }));
+      return 'ADDED';
+    } catch (error) {
+      // The mappings' unique key on provider mapping, match type and value.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return 'TAKEN';
+      throw error;
+    }
   }
 }

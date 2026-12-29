@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import type { SeasonSlotStartTarget, SlotStatusState, StartFindingGameView } from '@poolmaster/shared/db';
+import type { SeasonSlotStartTarget, EventSlotState, StartFindingGameView } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
@@ -78,9 +78,9 @@ async function actionsOf(offers: AdminOverrideOffers, findings: readonly Finding
 }
 
 /** The settled slot a change to a value leaves behind, for the closed-year cases. */
-const SETTLED_SLOT: SlotStatusState = {
+const SETTLED_SLOT: EventSlotState = {
   sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1',
-  status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [],
+  status: SeasonSlotStatus.COMPLETED, isTestData: false,
 };
 
 /**

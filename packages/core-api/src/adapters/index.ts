@@ -46,7 +46,11 @@ export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-
 export { PrismaPlatformLockProfileRepository } from './prisma-platform-lock-profile-repository';
 export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
 export { PrismaPlayerTierSetRepository } from './prisma-player-tier-set-repository';
-export { PrismaClutchCardOfferingReader } from './prisma-clutch-card-offering-reader';
+export { PrismaClutchCardLeagueRepository } from './prisma-clutch-card-league-repository';
+export { PrismaPlayerPickContestReader } from './prisma-player-pick-contest-reader';
+export { PrismaSeatPickVoidWriter } from './prisma-seat-pick-void-writer';
+export { PrismaSlotDefinitionReader } from './prisma-slot-definition-reader';
+export { PrismaSlotPlayReader, PrismaSlotPlayWriter } from './prisma-slot-play-reader';
 export { PrismaWeekPollReader } from './prisma-week-poll-reader';
 export { PrismaWeekPollWriter } from './prisma-week-poll-writer';
 export { PrismaPlatformScoringProfileRepository } from './prisma-platform-scoring-profile-repository';

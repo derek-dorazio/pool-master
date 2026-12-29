@@ -80,12 +80,21 @@ export interface CupSeason {
 export interface ChampionshipSeasonReader {
   /**
    * What each of these Seasons is called, with its year and sports league, by Season id: what names
-   * a cup, a final contest's sports league and a trophy's runs. An id with no Season is left out,
-   * and no ids read nothing.
+   * a cup, a final contest's sports league, a trophy's runs and an unfinished Clutch Card's league.
+   * An id with no Season is left out, and no ids read nothing.
    * Returns: each Season's own columns and its sports league's name.
-   * Don't use for: a Season's name alone (`SportLeagueSeasonRepository.findSeasonNames`).
+   * Don't use for: a Season's name alone (`SportLeagueSeasonRepository.findSeasonNames`), or its
+   * sports league's id alone (`findSportLeagueIds`).
    */
   findIdentities(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonIdentity>>;
+  /**
+   * The sports league each of these Seasons is one of, by Season id: what counts by Season are
+   * summed by league with. An id with no Season is left out, and no ids read nothing. One read.
+   * Called by: `ClutchCardOfferingReader`, for the leagues a provider's player stats edit would stop.
+   * Returns: one sports league id a Season.
+   * Don't use for: naming the league (`findIdentities`).
+   */
+  findSportLeagueIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
    * The Season before each of these in its sports league's order, by Season id: the next lower
    * championship year, so a skipped Season is no gap, and no entry for a league's first. What a

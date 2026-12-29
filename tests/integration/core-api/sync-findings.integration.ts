@@ -41,7 +41,6 @@ import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adap
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { syncRunOutcome } from '../../support/sync-run-payload';
-import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderRateLimitWatch } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nightly-cleanup';
@@ -652,7 +651,8 @@ describe('the startup webhook check', () => {
       queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
+      slotDefinitions: integrationAdapters().slotDefinitions,
+      slotNamePatterns: integrationAdapters().providerDefinitionMappings,
       now: () => NOW,
     });
     const syncedLeagues = synced.map(({ id }) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
@@ -682,7 +682,8 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
+      slotDefinitions: integrationAdapters().slotDefinitions,
+      slotNamePatterns: integrationAdapters().providerDefinitionMappings,
       now: () => NOW,
     });
     const synced = (ids: string[]) => ids.map((id) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
@@ -719,7 +720,8 @@ describe('the rate-limit finding', () => {
         queuedJobs: integrationAdapters(app).backgroundJobs,
         providers,
         participants: integrationParticipantService(app, testDomainEvents()),
-        slotNamePatterns: new PrismaSlotNamePatternRepository(app),
+        slotDefinitions: integrationAdapters(app).slotDefinitions,
+        slotNamePatterns: integrationAdapters(app).providerDefinitionMappings,
         now: () => new Date(clock),
       }),
       providers,
@@ -1026,7 +1028,8 @@ describe('the failed sync finding (#2092)', () => {
       queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
+      slotDefinitions: integrationAdapters().slotDefinitions,
+      slotNamePatterns: integrationAdapters().providerDefinitionMappings,
       now: () => NOW,
     });
     // Each mark of a run commits alone, as a fetching job's marks do (#3697).
@@ -1081,7 +1084,8 @@ describe('the failed sync finding (#2092)', () => {
       queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
+      slotDefinitions: integrationAdapters().slotDefinitions,
+      slotNamePatterns: integrationAdapters().providerDefinitionMappings,
       now: () => NOW,
     }));
     // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.

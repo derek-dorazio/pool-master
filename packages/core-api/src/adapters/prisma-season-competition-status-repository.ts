@@ -12,13 +12,13 @@ import type {
 } from '@poolmaster/shared/db';
 import { SlotKind, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from './season-competition-status';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 const REAL_SLOT = { isTestData: false } as const;
 
 export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitionStatusRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'sportCatalog'>, private readonly locks: RowLocks) {}
 
   async findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null> {
     const row = await this.prisma.sportLeagueSeasonCompetition.findUnique({
@@ -35,19 +35,6 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
             id: true,
             status: true,
             definition: { select: { slotKind: true } },
-            eventSlot: {
-              select: {
-                sportEventId: true,
-                rounds: {
-                  select: {
-                    matches: {
-                      select: { sides: { select: { outcome: true, sportEventParticipant: { select: { participantId: true } } }, orderBy: { sideNumber: 'asc' } } },
-                      orderBy: { id: 'asc' },
-                    },
-                  },
-                },
-              },
-            },
           },
           orderBy: { id: 'asc' },
         },
@@ -61,13 +48,7 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
       status: row.status,
       championParticipantId: row.championParticipantId,
       realSlotStatuses: row.slots.map((slot) => slot.status),
-      finalSlots: row.slots.filter((slot) => slot.definition.slotKind === SlotKind.FINAL).map((slot) => ({
-        seasonSlotId: slot.id,
-        sportEventId: slot.eventSlot?.sportEventId ?? null,
-        matches: (slot.eventSlot?.rounds ?? []).flatMap((round) => round.matches).map((match) => ({
-          sides: match.sides.map((side) => ({ outcome: side.outcome, participantId: side.sportEventParticipant?.participantId ?? null })),
-        })),
-      })),
+      finalSlotIds: row.slots.filter((slot) => slot.definition.slotKind === SlotKind.FINAL).map((slot) => slot.id),
     };
   }
 

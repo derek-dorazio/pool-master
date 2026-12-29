@@ -172,7 +172,7 @@ export const NO_PICKS_ON_EVENT: Pick<SportEventBracketServiceDeps, 'predictions'
 
 /** An event with no Season seats: no team enters a reseeded round on a bye (#2749). */
 export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
-  seats: { findSeatsForEvent: async () => null },
+  seats: { findSlotSeats: async () => [] },
 };
 
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
@@ -851,6 +851,7 @@ export class InMemorySportEvents {
       countBySportLeagues: unexercised('SportLeagueParticipantRepository.countBySportLeagues'),
       edit: async () => { throw new Error('not used'); },
       findIdsInLeague: unexercised('SportLeagueParticipantRepository.findIdsInLeague'),
+      findNamesInOrder: unexercised('SportLeagueParticipantRepository.findNamesInOrder'),
       lockForDelete: unexercised('SportLeagueParticipantRepository.lockForDelete'),
       delete: unexercised('SportLeagueParticipantRepository.delete'),
       lockForFacts: unexercised('SportLeagueParticipantRepository.lockForFacts'),
@@ -876,6 +877,7 @@ export class InMemorySportEvents {
       findByExternalIdsInLeague: async (sportLeagueId, providerCode, externalIds) => this.participantsNamed(sportLeagueId, providerCode, externalIds),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       hasMapping: unexercised('SportLeagueParticipantProviderMappingRepository.hasMapping'),
+      findTeamFeedIds: unexercised('SportLeagueParticipantProviderMappingRepository.findTeamFeedIds'),
       bind: async (mapping) => {
         const provider = Object.values(TEST_PROVIDER_ROWS).find((candidate) => candidate.id === mapping.providerId);
         if (!provider) return null;
@@ -1172,7 +1174,7 @@ export class InMemorySportEvents {
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),
       findRowLinks: unexercised('SportEventParticipantRepository.findRowLinks'),
       writePlayerRows: unexercised('SportEventParticipantRepository.writePlayerRows'),
-      findTeamRows: unexercised('SportEventParticipantRepository.findTeamRows'),
+      findTeamRows: async (sportEventId) => bySeed(sportEventId).map(({ id, participantId, status, ranking, oddsToWin, seedNumber }) => ({ id, participantId, status, ranking: ranking ?? null, oddsToWin: oddsToWin ?? null, seedNumber: seedNumber ?? null })),
       findTeamRowsWithFeedIds: unexercised('SportEventParticipantRepository.findTeamRowsWithFeedIds'),
       findRowsOfParticipants: unexercised('SportEventParticipantRepository.findRowsOfParticipants'),
       writeFedField: unexercised('SportEventParticipantRepository.writeFedField'),
@@ -1184,6 +1186,7 @@ export class InMemorySportEvents {
       findPlayersBySportEvents: async () => [],
       findPlayerFieldForEvent: async () => [],
       findBySportEvents: async (sportEventIds) => [...new Set(sportEventIds)].sort(compareText).flatMap((sportEventId) => bySeed(sportEventId)),
+      hasField: async (sportEventId) => this.field.some((row) => row.sportEventId === sportEventId),
       isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
       findSeatedTeams: async (sportEventId) => this.seatedTeamsOf(sportEventId),
       findScoringPlayers: async () => [],
