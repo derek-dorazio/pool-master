@@ -176,7 +176,10 @@ function harness(options: {
       },
     },
     eventGames: { slotShapes: (_eventIds, seasonSlotIds) => Promise.resolve((options.matches ?? []).filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))) },
-    field: { findBySportEvent: jest.fn(() => {
+    field: { hasField: () => {
+      reads.push('field');
+      return Promise.resolve((options.field ?? FIELD).length > 0);
+    }, findBySportEvent: jest.fn(() => {
       reads.push('field');
       return Promise.resolve((options.field ?? FIELD).map((row) => buildSportEventParticipant({
         id: row.id, participantId: row.participantId, status: row.status, sportEventId: EVENT_ID, ...(row.seedNumber == null ? {} : { seedNumber: row.seedNumber }),

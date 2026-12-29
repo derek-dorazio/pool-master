@@ -28,11 +28,11 @@ export interface EventBracketSeats {
 }
 
 /** What a reader of an event's bracket seats takes. */
-export type EventBracketSeatsReads = Pick<EventBracketSeatsReader, 'findForEvent' | 'findForEvents' | 'findSeatsForEvent'>;
+export type EventBracketSeatsReads = Pick<EventBracketSeatsReader, 'findForEvent' | 'findForEvents'>;
 
 export interface EventBracketSeatsReaderDeps {
   slotPlays: Pick<SlotPlayReader, 'findRounds'>;
-  bracketSeats: Pick<BracketSeatRepository, 'findSlotSeats' | 'findSlotBrackets'>;
+  bracketSeats: Pick<BracketSeatRepository, 'findSlotBrackets'>;
 }
 
 export class EventBracketSeatsReader {
@@ -42,8 +42,8 @@ export class EventBracketSeatsReader {
    * What the event's bracket is built from; null for an event none of whose slots has a seat (a
    * regular-season one). Called by: the bracket's build and seat findings (`BracketSeatService`),
    * and a bracket contest's picks and standings.
-   * Don't use for: the rounds and seats alone (`findSeatsForEvent`); whether its seats give its
-   * field (`BracketSeatRepository.isEventSeatsFed`).
+   * Don't use for: the seats of slots the caller names (`BracketSeatRepository.findSlotSeats`); whether its
+   * seats give its field (`BracketSeatRepository.isEventSeatsFed`).
    */
   async findForEvent(sportEventId: string): Promise<EventBracketSeats | null> {
     return (await this.findForEvents([sportEventId])).get(sportEventId) ?? null;
@@ -72,17 +72,6 @@ export class EventBracketSeatsReader {
         playInLinks: playInLinks.filter((link) => slotIds.has(link.slotId)),
       }] as const];
     }));
-  }
-
-  /**
-   * The event's rounds and its slots' seats; null when none of its slots has a seat. Called by: the
-   * bracket's reseeded rounds (`SportEventBracketService`), whose byes the seats give (#2749).
-   * Don't use for: the seed groups, the play-in links or the field source (`findForEvent`).
-   */
-  async findSeatsForEvent(sportEventId: string): Promise<Pick<EventBracketSeats, 'rounds' | 'seats'> | null> {
-    const rounds = await this.deps.slotPlays.findRounds([sportEventId]);
-    const slots = await this.deps.bracketSeats.findSlotSeats(rounds.map((round) => round.seasonSlotId));
-    return roundsAndSeats(rounds, new Map(slots.map((slot) => [slot.seasonSlotId, slot])));
   }
 }
 

@@ -2175,6 +2175,10 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return rows.map(toSportEventParticipant);
   }
 
+  async hasField(sportEventId: string): Promise<boolean> {
+    return (await this.prisma.sportEventParticipant.findFirst({ where: { sportEventId }, select: { id: true } })) !== null;
+  }
+
   async isSeated(sportEventId: string): Promise<boolean> {
     // The field read's own seat read, remembered for the request, answers it.
     return (await readSeatSeeds(this.prisma, [sportEventId])).has(sportEventId);

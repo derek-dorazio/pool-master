@@ -539,6 +539,7 @@ export function fakeSportEventParticipantRepo(
     findPlayersBySportEvents: many(),
     findPlayerFieldForEvent: many(),
     findBySportEvents: many(),
+    hasField: jest.fn().mockResolvedValue(false),
     isSeated: jest.fn().mockResolvedValue(false),
     findSeatedTeams: jest.fn().mockResolvedValue(null),
     findFieldForEvent: many(),

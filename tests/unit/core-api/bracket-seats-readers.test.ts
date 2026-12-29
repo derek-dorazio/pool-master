@@ -29,7 +29,6 @@ describe('EventBracketSeatsReader', () => {
       reads: new EventBracketSeatsReader({
         slotPlays: { findRounds: async (events) => rounds.filter(([event]) => events.includes(event)).map(([sportEventId, roundNumber, seasonSlotId]) => ({ sportEventId, roundNumber, seasonSlotId })) },
         bracketSeats: {
-          findSlotSeats: async (ids) => held(ids),
           findSlotBrackets: async (ids) => ({ slots: held(ids), seedGroups: [group('group-a', 'comp-a'), group('group-b', 'comp-b')], playInLinks: [link] }),
         },
       }),
@@ -62,16 +61,10 @@ describe('EventBracketSeatsReader', () => {
   it('gives a slot played over several rounds its seats once, and each round of it', async () => {
     const { reads } = reader([['event-a', 1, 'a-1'], ['event-a', 2, 'a-1']], [slot('a-1', 'comp-a')]);
 
-    const found = await reads.findSeatsForEvent('event-a');
+    const found = await reads.findForEvent('event-a');
 
     expect(found?.rounds.map((round) => [round.roundNumber, round.seasonSlotId])).toEqual([[1, 'a-1'], [2, 'a-1']]);
     expect(found?.seats).toEqual([seat('a-1', 1), seat('a-1', 2)]);
-  });
-
-  it('answers null for the seats of an event with rounds and no seat', async () => {
-    const { reads } = reader([['event-a', 1, 'a-1']], [slot('a-1', 'comp-a', { seats: [] })]);
-
-    await expect(reads.findSeatsForEvent('event-a')).resolves.toBeNull();
   });
 });
 

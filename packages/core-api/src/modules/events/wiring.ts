@@ -262,7 +262,7 @@ export function createRaceResultService(
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
 export function createSportEventBracketService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'eventBracketSeats' | 'championshipYears' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'slotResultsBatch' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'slotResultsBatch' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   derivations: SportEventBracketServiceDeps['derivations'],
   logger?: FastifyBaseLogger,
@@ -277,7 +277,7 @@ export function createSportEventBracketService(
     eventGames: createEventGamesReader(ports),
     gameResults: createGameResultsReader(ports),
     scopeLocks: ports.scopeLocks,
-    seats: ports.eventBracketSeats,
+    seats: ports.bracketSeats,
     predictions: ports.contestEntryRoundMatchPredictions,
     contests: ports.contests,
     domainEvents,

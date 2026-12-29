@@ -131,8 +131,8 @@ export interface ConferencePlace {
 export interface BracketSeatRepository {
   /**
    * These Season slots' seats, with how each slot is played, in one read however many; a slot with no
-   * seat has none. Called by: `EventBracketSeatsReader`, for what a reseeded round's byes are read
-   * from (#2749).
+   * seat has none. Called by: `SportEventBracketService`, with the slots of the bracket it holds, for
+   * the teams entering a reseeded round on a bye (#2749).
    * Don't use for: the seed groups, play-in links or field source (`findSlotBrackets`).
    */
   findSlotSeats(seasonSlotIds: readonly string[]): Promise<SlotSeats[]>;

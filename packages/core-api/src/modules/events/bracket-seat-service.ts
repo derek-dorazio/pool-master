@@ -60,7 +60,7 @@ export interface BracketSeatServiceDeps {
   slotPlayWriter: Pick<SlotPlayWriter, 'setPlayInAdvances'>;
   /** The picks a link correction voids (10h.2f.2). */
   seatPickVoids: SeatPickVoidWriter;
-  field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
+  field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'hasField'>;
   /** The matches a play-in link comes from and goes to, as their shape: a link correction re-applies to them (10h.2f.2). */
   eventGames: Pick<EventGamesReads, 'slotShapes'>;
   /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
@@ -376,8 +376,7 @@ export class BracketSeatService {
     if (event !== null && voided > 0) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }]);
     this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length, repointedSeatIds: refed }, 'A root admin set Season play-in links');
     if (event !== null && eventSeats !== null) {
-      const field = await this.deps.field.findBySportEvent(event.id);
-      await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? emptySeatCount({ ...eventSeats, playInLinks: eventSeats.playInLinks.filter((link) => link.slotId !== seasonSlotId).concat(links) }) : 0);
+      await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, (await this.deps.field.hasField(event.id)) ? emptySeatCount({ ...eventSeats, playInLinks: eventSeats.playInLinks.filter((link) => link.slotId !== seasonSlotId).concat(links) }) : 0);
     }
     return seasonViewOf({ ...data, playInLinks });
   }
@@ -435,9 +434,8 @@ export class BracketSeatService {
       } else if (eventSeats !== null) {
         await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats), FEED_KEEPS_ITS_TEAMS);
       }
-      const field = await this.deps.field.findBySportEvent(event.id);
       const empty = eventSeats === null ? 0 : emptySeatCount(eventSeats);
-      await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? empty : 0);
+      await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, (await this.deps.field.hasField(event.id)) ? empty : 0);
     }
     return seasonViewOf({ ...data, seats });
   }

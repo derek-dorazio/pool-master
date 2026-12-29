@@ -18,10 +18,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { EventBracketSeatsReads } from './event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   MatchSideWrite,
@@ -265,8 +265,8 @@ export interface SportEventBracketServiceDeps {
   gameResults: Pick<GameResultsReads, 'eventResults' | 'matchResults' | 'roundHoldsPeriodScore'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
-  /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
-  seats: Pick<EventBracketSeatsReads, 'findSeatsForEvent'>;
+  /** The seats of the bracket's Season slots, read for the byes a reseeded round's teams include (#2749). */
+  seats: Pick<BracketSeatRepository, 'findSlotSeats'>;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   /** A game's new time can move its contests' entry reminders (#1170). */
@@ -592,7 +592,7 @@ export class SportEventBracketService {
     }
     const [bracket, field] = await Promise.all([
       this.deps.eventGames.eventShapes([event.id]),
-      this.deps.field.findBySportEvent(event.id),
+      this.deps.field.findTeamRows(event.id),
     ]);
     if (bracket.length === 0) {
       return ['its bracket is not loaded'];
@@ -602,7 +602,7 @@ export class SportEventBracketService {
     const placedLater = reseededRounds(bracket);
     const reseeds = placedLater.size > 0;
     // A bye waits out its round's pairing on its seat (#2749): it is in the bracket, though no side names it yet.
-    const byes = reseeds ? await this.reseedByes(event.id, field) : [];
+    const byes = reseeds ? await this.reseedByes(bracket, field) : [];
     const named = new Set<string>(byes.map((bye) => bye.sportEventParticipantId));
     let emptySides = 0;
     for (const match of bracket) {
@@ -736,12 +736,14 @@ export class SportEventBracketService {
     if (!reseededRounds(bracket).has(roundNumber)) {
       throw new SportEventError(`Round ${roundNumber} of sport event ${sportEventId} is not reseeded: its teams come from the links of the round before.`, 'BRACKET_NOT_RESEEDED', 422);
     }
-    return { bracket, blocker: roundPlacementBlocker(bracket, roundNumber, holdsPeriodScore), seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(sportEventId, field) };
+    return { bracket, blocker: roundPlacementBlocker(bracket, roundNumber, holdsPeriodScore), seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(bracket, field) };
   }
 
-  /** The teams entering a reseeded round on a bye, from the event's Season seats (#2749); none for an event with no seats. */
-  private async reseedByes(sportEventId: string, field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
-    return reseedByesOf(await this.deps.seats.findSeatsForEvent(sportEventId), field);
+  /** The teams entering a reseeded round on a bye, from the seats of the slots the bracket's matches are played in (#2749); none where no slot has a seat. */
+  private async reseedByes(bracket: readonly SportEventRoundMatchStructure[], field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
+    const rounds = [...new Map(bracket.map(({ roundNumber, slot }) => [roundNumber, { roundNumber, seasonSlotId: slot.seasonSlotId, slotKind: slot.slotKind, pairing: slot.pairing }])).values()];
+    const slots = await this.deps.seats.findSlotSeats(rounds.map((round) => round.seasonSlotId));
+    return reseedByesOf({ rounds, seats: slots.flatMap((slot) => slot.seats) }, field);
   }
 
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */

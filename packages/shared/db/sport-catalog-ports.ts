@@ -1591,6 +1591,12 @@ export interface SportEventParticipantRepository {
    * Don't use for: one event (`findPlayersBySportEvent`).
    */
   findPlayersBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
+  /**
+   * Whether the event has any field row: a bracket's empty seats are reported only once its field is
+   * loaded. Reads one id. Called by: `BracketSeatService`, following a change of seats or play-in links.
+   * Don't use for: the rows (`findBySportEvent`).
+   */
+  hasField(sportEventId: string): Promise<boolean>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
   /**
@@ -1766,8 +1772,10 @@ export interface SportEventParticipantRepository {
    */
   writePlayerRows(write: PlayerRowsWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * The event's team rows (#2025: no player row), in one read: a field that withdraws a team the feed left out reads them all.
-   * Don't use for: reporting the teams the feed left out by name and feed id
+   * The event's team rows (#2025: no player row), in one read. Called by: a field sync that
+   * withdraws a team the feed left out; and a bracket's release checks (`SportEventBracketService`),
+   * for which rows are in the field and in no match.
+   * Don't use for: a seated event's seeds, which are its seats' (`findBySportEvent`); reporting the teams the feed left out by name and feed id
    * (`findTeamRowsWithFeedIds`), or only named participants' rows (`findRowsOfParticipants`).
    */
   findTeamRows(sportEventId: string): Promise<FedFieldRow[]>;

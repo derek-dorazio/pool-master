@@ -35,7 +35,7 @@ function seatsOver(prisma = getAppPrisma()) {
   return {
     findForEvent: (sportEventId: string) => eventBracketSeats.findForEvent(sportEventId),
     findForEvents: (sportEventIds: readonly string[]) => eventBracketSeats.findForEvents(sportEventIds),
-    findSeatsForEvent: (sportEventId: string) => eventBracketSeats.findSeatsForEvent(sportEventId),
+    findSlotSeats: (seasonSlotIds: readonly string[]) => bracketSeats.findSlotSeats(seasonSlotIds),
     findForSeasonSlot: (seasonSlotId: string) => seasonSlotSeats.findForSeasonSlot(seasonSlotId),
     findMatchHolders: (...input: Parameters<typeof seasonSlotSeats.findMatchHolders>) => seasonSlotSeats.findMatchHolders(...input),
     setTeams: (...input: Parameters<typeof bracketSeats.setTeams>) => bracketSeats.setTeams(...input),
@@ -152,17 +152,20 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
     expect(statements).toHaveLength(0);
   });
 
-  it('reads only the rounds and seats, the same as the whole read gives, in one Prisma read for twice the seats (#2749)', async () => {
+  it('PrismaBracketSeatRepository.findSlotSeats reads only the seats of the slots asked for, the same as the whole read gives, in one Prisma read for twice the seats, and nothing for no slots (#2749)', async () => {
     const repository = seatsOver(getAppPrisma());
     const [small, large] = [await seatedPlayoff(2), await seatedPlayoff(4)];
     const whole = await repository.findForEvent(large.eventId);
-    const { statements: smallStatements } = await recordStatements(() => repository.findSeatsForEvent(small.eventId));
-    const { result, statements: largeStatements } = await recordStatements(() => repository.findSeatsForEvent(large.eventId));
+    const slotIds = (rounds: readonly { seasonSlotId: string }[] | undefined) => (rounds ?? []).map((round) => round.seasonSlotId);
+    const smallSlotIds = slotIds((await repository.findForEvent(small.eventId))?.rounds);
+    const { statements: smallStatements } = await recordStatements(() => repository.findSlotSeats(smallSlotIds));
+    const { result, statements: largeStatements } = await recordStatements(() => repository.findSlotSeats(slotIds(whole?.rounds)));
 
-    expect(result).toEqual({ rounds: whole?.rounds, seats: whole?.seats });
+    const byId = (left: { seatId: string }, right: { seatId: string }) => (left.seatId < right.seatId ? -1 : 1);
+    expect(result.flatMap((slot) => slot.seats).sort(byId)).toEqual([...(whole?.seats ?? [])].sort(byId));
     expect(largeStatements).toHaveLength(smallStatements.length);
-    // The whole read's statements less the competition's seed groups.
-    expect(largeStatements).toHaveLength(2);
+    expect(largeStatements).toHaveLength(1);
+    await expect(repository.findSlotSeats([])).resolves.toEqual([]);
   });
 
   it('reads nothing for an event none of whose slots has a seat', async () => {
@@ -282,6 +285,15 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
 
       // The field rows and their seeds are both remembered for the request (#2371), so the second read costs nothing.
       expect(seen).toMatchObject({ first: 1, again: 1, secondReadQueries: 0, seated: true, afterWrite: 1 });
+    });
+
+    it('PrismaSportEventParticipantRepository.hasField is yes for an event with a field row and no for one with none', async () => {
+      const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+      const [fielded, bare] = [await seatedPlayoff(1), await seatedPlayoff(1)];
+      await getPrisma().sportEventParticipant.deleteMany({ where: { sportEventId: bare.eventId } });
+
+      await expect(field.hasField(fielded.eventId)).resolves.toBe(true);
+      await expect(field.hasField(bare.eventId)).resolves.toBe(false);
     });
 
     it('answers a seated event\'s seated teams, the teams its filled seats hold and no other field row, null for an event with no seats, and with no read beyond the field\'s own in a request (#2971)', async () => {

@@ -4445,6 +4445,12 @@
       "key": "resolveSlotFinishFindingsIn",
       "now": 0,
       "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSeatsForEvent",
+      "now": 0,
+      "reason": "retired by #3994"
     }
   ]
 }
