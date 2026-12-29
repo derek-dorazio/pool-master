@@ -1,22 +1,19 @@
 import type { ReactNode } from 'react';
 import { ContestStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto, ContestEntryPlaceDto } from '@/lib/api';
-import { buildLeagueAdminContestPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
+import type { ContestEntryPlaceDto, ContestSummaryDto } from '@/lib/api';
+import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
   DateDisplay,
   LinkButton,
   SectionEmpty,
   SectionRow,
   SectionRows,
-  StatusBadge,
   formatNumber,
   formatPlace,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { EventScheduleChip } from './event-schedule-chip';
 import { describeContestNextStep, type ContestNextStep } from './my-contest-entry';
-import { contestScheduleChipStatus } from './schedule-changes';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import { myContestEntriesOf, type MyContestEntries } from './use-contest-entries';
@@ -25,11 +22,10 @@ import { myContestEntriesOf, type MyContestEntries } from './use-contest-entries
  * League Home's More contests (#1763): current contests, entered or not, one row shape for every
  * state, in the order given (Open, Live, then Set up for commissioners). Each row is the contest's
  * name, a muted status line, and the viewer's next step as a button: Make your picks, Edit picks
- * and Add entry, or Full. A tap anywhere else on the row opens the contest page. Drawn as a
+ * and Add entry. A tap anywhere else on the row opens the contest page. Drawn as a
  * section card's body; `focusContestId` tints and scrolls to the contest the viewer came from.
  */
 export function CurrentContestList({
-  canExpand,
   contests,
   emptyBody,
   focusContestId = null,
@@ -38,15 +34,13 @@ export function CurrentContestList({
   myEntries,
   testIdPrefix,
 }: {
-  /** Whether the viewer commissions the league, so a full contest offers Expand. */
-  canExpand: boolean;
   /** The contests in the order they show, as `splitHomeContests` lists them. */
-  contests: readonly ContestDto[];
+  contests: readonly ContestSummaryDto[];
   emptyBody: string;
   focusContestId?: string | null;
   hasTeam: boolean;
   leagueCode: string;
-  myEntries: Pick<MyContestEntries, 'contests' | 'state'>;
+  myEntries: Pick<MyContestEntries, 'entries' | 'state'>;
   testIdPrefix: string;
 }) {
   if (!contests.length) {
@@ -57,7 +51,7 @@ export function CurrentContestList({
     <SectionRows testId={`${testIdPrefix}-list`}>
       {contests.map((contest) => {
         const testId = `${testIdPrefix}-${contest.id}`;
-        const mine = myContestEntriesOf(myEntries.contests, contest.id);
+        const mine = myContestEntriesOf(myEntries.entries, contest.id);
         const step = describeContestNextStep({
           contest,
           entriesState: myEntries.state,
@@ -67,8 +61,8 @@ export function CurrentContestList({
         });
         return (
           <SectionRow
-            actions={renderActions(step, contest, leagueCode, canExpand, testId)}
-            facts={<ContestStatusLine contest={contest} myEntryCount={mine?.entries.length ?? 0} step={step} testId={`${testId}-status`} />}
+            actions={renderActions(step, contest, leagueCode, testId)}
+            facts={<ContestStatusLine contest={contest} myEntryCount={mine.length} step={step} testId={`${testId}-status`} />}
             isHighlighted={contest.id === focusContestId}
             key={contest.id}
             name={contest.name}
@@ -83,7 +77,7 @@ export function CurrentContestList({
 }
 
 /** The row's buttons for its next step, or nothing when the row itself is the way in. */
-function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: string, canExpand: boolean, testId: string) {
+function renderActions(step: ContestNextStep, contest: ContestSummaryDto, leagueCode: string, testId: string) {
   switch (step.kind) {
     case 'start':
       return <StartEntryButton action={firstEntryAction(contest.membersPick)} contest={contest} label={contest.membersPick ? displayString('page.contests.currentMakePicks') : displayString('page.contests.currentJoinTheDraw')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
@@ -93,18 +87,6 @@ function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: s
           <LinkButton data-action="edit-picks" data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
           {step.canAddEntry ? (
             <StartEntryButton action="add-entry" contest={contest} label={displayString('page.contests.currentAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="secondary" />
-          ) : null}
-        </>
-      );
-    case 'full':
-      return (
-        <>
-          <StatusBadge data-testid={`${testId}-full`} tone="neutral">{displayString('page.contests.currentFull')}</StatusBadge>
-          {/* Members never see expansions or prices; its commissioners can expand it. */}
-          {canExpand ? (
-            <LinkButton data-testid={`${testId}-expand`} size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)} variant="secondary">
-              {displayString('page.contests.currentExpand')}
-            </LinkButton>
           ) : null}
         </>
       );
@@ -119,10 +101,9 @@ function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: s
 
 /**
  * The muted line under a contest's name: its status, then what matters at that status. Open:
- * when it closes and how many have entered. Live: the viewer's place of how many, or how many
- * entries when they are not in it. Set up: when it starts. "Your 2 entries" when they have more
- * than one. The shared Postponed or Cancelled chip follows the status when the contest is off
- * schedule (#1768).
+ * when it closes. Live: the viewer's place when they are in it. Set up: when it starts. "Your 2
+ * entries" when they have more than one. How many have entered is on the contest's own page,
+ * which lists them (#3980).
  */
 function ContestStatusLine({
   contest,
@@ -130,27 +111,21 @@ function ContestStatusLine({
   step,
   testId,
 }: {
-  contest: ContestDto;
+  contest: ContestSummaryDto;
   myEntryCount: number;
   step: ContestNextStep;
   testId: string;
 }) {
   const { locale } = useDisplayPreferences();
-  const entryCount = contest.entryCount ?? 0;
   const parts: { key: string; node: ReactNode }[] = [{ key: 'status', node: enumLabel('ContestStatus', contest.status) }];
-  const scheduleChip = contestScheduleChipStatus(contest.sportEvents);
-  if (scheduleChip) {
-    parts.push({ key: 'schedule', node: <EventScheduleChip status={scheduleChip} testId={`${testId}-schedule`} /> });
-  }
   if (contest.status === ContestStatus.OPEN) {
     if (contest.locksAt && step.kind !== 'none') {
       parts.push({ key: 'closes', node: <>{displayString('page.contests.currentCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></> });
     }
-    parts.push({ key: 'entries', node: displayString('page.contests.currentEntries', { count: entryCount, n: formatNumber(entryCount, locale) }) });
   } else if (contest.status === ContestStatus.ACTIVE) {
-    parts.push(step.kind === 'standing' && step.place
-      ? { key: 'place', node: describePlaceOf(step.place, entryCount, locale) }
-      : { key: 'entries', node: displayString('page.contests.currentEntries', { count: entryCount, n: formatNumber(entryCount, locale) }) });
+    if (step.kind === 'standing' && step.place) {
+      parts.push({ key: 'place', node: describePlace(step.place) });
+    }
   } else if (contest.startsAt) {
     parts.push({ key: 'starts', node: <>{displayString('page.contests.currentStarts')} <DateDisplay timeStyle={null} tone="inherit" value={contest.startsAt} /></> });
   }
@@ -170,7 +145,7 @@ function ContestStatusLine({
   );
 }
 
-/** "you're 3rd of 14": the viewer's best entry's place among the contest's entries. */
-function describePlaceOf(place: ContestEntryPlaceDto, entryCount: number, locale: string): string {
-  return displayString('page.contests.currentPlaceOf', { place: formatPlace(place), n: formatNumber(entryCount, locale) });
+/** "you're 3rd": the place of the viewer's best entry, as the contest's leaderboard stands. */
+function describePlace(place: ContestEntryPlaceDto): string {
+  return displayString('page.contests.currentPlace', { place: formatPlace(place) });
 }

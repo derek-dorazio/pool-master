@@ -67,7 +67,7 @@ const MANIFEST = {
     byCode: 'getLeagueByCode',
     leave: 'leaveLeague',
     inviteLink: 'generateInviteLink',
-    contests: 'listContests',
+    contests: 'listCurrentContests',
   },
   plans: {
     list: 'listLeaguePlans',

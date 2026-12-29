@@ -106,10 +106,6 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`slotSchedules:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId)).map(scheduleOf);
       },
-      countPlayedInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
-        reads.push(`played:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
-        return stored.countPlayedInSeasonSlots(sportEventIds, seasonSlotIds);
-      },
       findPostponedOrMoved: async (sportEventId) => {
         reads.push(`outOfSlot:${sportEventId}`);
         return stored.findPostponedOrMoved(sportEventId);
@@ -289,17 +285,6 @@ describe('EventGamesReader', () => {
 
     expect(await games.slotsWithMatchupsKnown(['event-1'], [WILD_CARD.seasonSlotId, DIVISIONAL.seasonSlotId])).toEqual(new Set([WILD_CARD.seasonSlotId]));
     expect(reads).toEqual([`matchupsKnown:event-1:${WILD_CARD.seasonSlotId},${DIVISIONAL.seasonSlotId}`]);
-  });
-
-  it('counts the games of the named slots and how many are played, a cancelled one in neither, from one count', async () => {
-    const cancelled = legacyMatch({ id: 'wild-card-3', sportEventId: 'event-1', roundNumber: 1, matchNumber: 3, status: MatchStatus.CANCELLED, slot: WILD_CARD });
-    const { games, reads } = reader([...STORED, cancelled]);
-
-    expect(await games.slotGamesPlayed(['event-1', 'event-2'], [WILD_CARD.seasonSlotId])).toEqual([
-      { sportEventId: 'event-1', seasonSlotId: WILD_CARD.seasonSlotId, games: 2, played: 1 },
-      { sportEventId: 'event-2', seasonSlotId: WILD_CARD.seasonSlotId, games: 1, played: 0 },
-    ]);
-    expect(reads).toEqual(['played:event-1,event-2:season-wild-card']);
   });
 
   it('names a postponed game and one moved to another slot, each with its slot and why its picks are void, and not a match with a Game still to play in its slot', async () => {

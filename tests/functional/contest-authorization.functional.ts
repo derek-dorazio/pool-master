@@ -21,7 +21,7 @@ import {
   getContestLeaderboard,
   withdrawContestEntry,
   listContestEntries,
-  listContests,
+  listCurrentContests,
   listMyContestEntries,
   leaveLeague,
   updateContestEntry,
@@ -140,7 +140,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
       getContestEntry: await getContestEntry({ throwOnError: false, client: outsider.client, path: { contestId, entryId } }),
       getContestLeaderboard: await getContestLeaderboard({ throwOnError: false, client: outsider.client, path: { contestId } }),
       getSelectionState: await getSelectionState({ throwOnError: false, client: outsider.client, path: { contestId } }),
-      listContests: await listContests({ throwOnError: false, client: outsider.client, path: { id: league.id } }),
+      listCurrentContests: await listCurrentContests({ throwOnError: false, client: outsider.client, path: { id: league.id } }),
       listMyContestEntries: await listMyContestEntries({ throwOnError: false, client: outsider.client, path: { id: league.id } }),
     };
     // All six at once, so a failure names every read that let the outsider through.
@@ -150,7 +150,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
         getContestEntry: 403,
         getContestLeaderboard: 403,
         getSelectionState: 403,
-        listContests: 403,
+        listCurrentContests: 403,
         listMyContestEntries: 403,
       });
     for (const response of Object.values(reads)) {
@@ -165,7 +165,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
 
     expect((await listContestEntries({ throwOnError: false, client: member.client, path: { contestId } })).response?.status).toBe(200);
     expect((await getContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId } })).response?.status).toBe(200);
-    expect((await listContests({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(200);
+    expect((await listCurrentContests({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(200);
     expect((await listMyContestEntries({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(200);
     // Past the gate, the contest leaderboard refuses a DRAFT contest on its own terms: 400, not 403.
     expectFunctionalError(

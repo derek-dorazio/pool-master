@@ -34,7 +34,7 @@ import {
   ContestResponseSchema,
   GamePicksResponseSchema,
   LeaguePlanUsageResponseSchema,
-  MyContestEntriesResponseSchema,
+  MyContestEntryListResponseSchema,
   PickEmLeaderboardResponseSchema,
   SelectionStateResponseSchema,
   CreateContestMenuResponseSchema,
@@ -239,13 +239,14 @@ async function seedOpenContestAwaitingTeams(teams: number) {
 }
 
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
-async function seedMyEntries({ contests, events, contestType = ContestType.TIERED }: { contests: number; events: number; contestType?: ContestType }) {
+async function seedMyEntries({ contests, events, contestType = ContestType.TIERED, notEntered = 0 }: { contests: number; events: number; contestType?: ContestType; notEntered?: number }) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(0);
   const viewer = seeded.commissioner;
   const squad = await prisma.squad.create({ data: { leagueId: seeded.league.id, createdBy: viewer.user.id, name: `Team ${seeded.suffix}` } });
   await prisma.squadMembership.create({ data: { squadId: squad.id, leagueId: seeded.league.id, userId: viewer.user.id } });
-  for (let index = 0; index < contests; index += 1) {
+  const entered: string[] = [];
+  for (let index = 0; index < contests + notEntered; index += 1) {
     const majors = [];
     // One Season holds a contest's events (#2014), whichever calendar years their weeks fall in.
     const championshipYear = new Date(Date.now() + 30 * DAY).getUTCFullYear();
@@ -259,11 +260,14 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
         contestType,
       },
     });
+    // The contests past `contests` are open in the league and the viewer's team is in none of them.
+    if (index >= contests) continue;
+    entered.push(contest.id);
     await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
   }
-  return { ...seeded, viewer };
+  return { ...seeded, viewer, entered };
 }
 
 /**
@@ -878,8 +882,40 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyEntries({ contests, events: 1 }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries).length,
+      rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.length,
     });
+  });
+
+  it("GET my entries in a league's current contests: reads the entry limits of the open contests my team is in and of no other, the same statements with 18 more open contests in the league (#3980)", async () => {
+    const read = async (notEntered: number) => {
+      const { league, viewer, entered } = await seedMyEntries({ contests: 2, events: 1, notEntered });
+      const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer));
+      const limits = statementsOn(statements, StatementVerb.SELECT, 'contest_configurations');
+      return {
+        entered,
+        rowContests: okBody(result, MyContestEntryListResponseSchema).entries.map((entry) => entry.contestId),
+        counts: statementCounts(statements),
+        limitReads: limits.length,
+        limitsAsked: limits.flatMap((statement) => statementParams(statement)).filter((param): param is string => typeof param === 'string'),
+      };
+    };
+
+    const alone = await read(0);
+    const among = await read(18);
+
+    expect(among.counts).toEqual(alone.counts);
+    expect(among.limitReads).toBe(1);
+    expect([...among.limitsAsked].sort()).toEqual([...among.entered].sort());
+    expect([...among.rowContests].sort()).toEqual([...among.entered].sort());
+  });
+
+  it("GET my entries in a league's current contests: reads no entry limit for a team in no open contest (#3980)", async () => {
+    const { league, viewer } = await seedMyEntries({ contests: 0, events: 1, notEntered: 2 });
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer));
+
+    expect(okBody(result, MyContestEntryListResponseSchema).entries).toEqual([]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_configurations')).toEqual([]);
   });
 
   it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards computed (#1565)", async () => {
@@ -887,7 +923,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyLiveEntries({ contests, boards: 'computed' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
+      rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.filter(({ place }) => place !== null).length,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
@@ -896,7 +932,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyLiveEntries({ contests, boards: 'kept' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
+      rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.filter(({ place }) => place !== null).length,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
@@ -904,9 +940,14 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       // A pick'em entry keeps a row per covered slot, so its rows grow with the weeks.
-      seed: (events) => seedMyEntries({ contests: 1, events, contestType: ContestType.PICK_EM }),
-      call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => expectDefined(okBody(response, MyContestEntriesResponseSchema).contests[0]?.entries[0]).entry.slots.length,
+      seed: async (events) => ({ ...(await seedMyEntries({ contests: 1, events, contestType: ContestType.PICK_EM })), slotRows: events }),
+      call: async ({ league, viewer, slotRows }) => ({ response: await get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer), slotRows }),
+      // The answer says one status for the entry whatever its slot rows (#3980), so the rows the
+      // read had to cover are the seed's own count; the answer must still be the one entry.
+      rowsShown: ({ response, slotRows }) => {
+        expect(okBody(response, MyContestEntryListResponseSchema).entries).toHaveLength(1);
+        return slotRows;
+      },
     });
   });
 
@@ -986,6 +1027,26 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(okBody(page.result, ContestResponseSchema).contest.entriesOpen).toBe(true);
     expect(datedEventReads(list.statements)).toHaveLength(1);
     expect(datedEventReads(page.statements)).toHaveLength(1);
+  });
+
+  it("GET a league's current contests: the same statements for an open contest covering 1 slot as for one covering 18, each row's close and start the ones GET that contest answers (#3980)", async () => {
+    const read = async (events: number) => {
+      const { league, viewer } = await seedMyEntries({ contests: 1, events });
+      const list = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, viewer));
+      const row = expectDefined(okBody(list.result, ContestListResponseSchema).contests.at(0));
+      const whole = okBody(await get(`/api/v1/contests/${row.id}`, viewer), ContestResponseSchema).contest;
+      return { row, whole, statements: list.statements.map(({ sql }) => sql) };
+    };
+
+    const [one, eighteen] = [await read(1), await read(18)];
+
+    expect(eighteen.whole.coveredSlots).toHaveLength(18);
+    expect(eighteen.statements).toHaveLength(one.statements.length);
+    for (const { row, whole } of [one, eighteen]) {
+      expect(row.locksAt).not.toBeNull();
+      expect({ locksAt: row.locksAt, startsAt: row.startsAt, entriesOpen: row.entriesOpen, eventName: row.eventName })
+        .toEqual({ locksAt: whole.locksAt, startsAt: whole.startsAt, entriesOpen: whole.entriesOpen, eventName: whole.eventName });
+    }
   });
 
   it("GET a league's plan usage: the same statements for 2 open contests in 2 sports leagues as for 20 in 20", async () => {

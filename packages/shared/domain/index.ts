@@ -175,7 +175,6 @@ export type {
   ContestWithSport,
   ContestStatusSource,
   ContestEntryWindow,
-  EnteredContest,
   OpenContestWindow,
   ContestCoveredSlot,
   ContestSquaresGame,

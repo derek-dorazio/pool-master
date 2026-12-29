@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { bracketContestFixture, bracketEntryFixture, bracketLeagueContextFixture, bracketStandingFixture } from './test/bracket-fixtures';
@@ -37,8 +37,8 @@ function ContestDestination() {
 }
 
 const REVEALED = { status: 'IN_PROGRESS' as const, startDate: '2026-01-10T18:00:00.000Z' };
-const event = (sportEventId: string, overrides: Partial<ContestDto['sportEvents'][number]> = {}): ContestDto['sportEvents'][number] => ({
-  sportEventId, name: sportEventId, weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', ...overrides,
+const event = (sportEventId: string, overrides: Partial<ContestDetailDto['sportEvents'][number]> = {}): ContestDetailDto['sportEvents'][number] => ({
+  sportEventId, name: sportEventId, weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', tierSetSeasonSlotId: null, ...overrides,
 });
 
 /** entry-2, another member's, closed on its one slot unless `overrides` say otherwise. */
@@ -47,7 +47,7 @@ function entryDetail(overrides: Partial<ContestEntryDetailDto> = {}): ContestEnt
   return { ...entry, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }], ...overrides };
 }
 
-function renderEntry({ contest, entry = entryDetail(), standing }: { contest: ContestDto; entry?: ContestEntryDetailDto; standing?: ContestEntryStandingDetailDto }) {
+function renderEntry({ contest, entry = entryDetail(), standing }: { contest: ContestDetailDto; entry?: ContestEntryDetailDto; standing?: ContestEntryStandingDetailDto }) {
   mocks.getContest.mockResolvedValue({ data: { contest } });
   mocks.getContestEntry.mockResolvedValue({ data: { contestId: 'contest-1', entry } });
   if (standing) mocks.getContestEntryStanding.mockResolvedValue({ data: standing });
@@ -77,7 +77,7 @@ afterEach(() => {
 });
 
 describe('An entry\'s page once its picks have closed', () => {
-  const liveLineup = (overrides: Partial<ContestDto> = {}) => bracketContestFixture({
+  const liveLineup = (overrides: Partial<ContestDetailDto> = {}) => bracketContestFixture({
     sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER',
     sportEvents: [event('event-1', { ...REVEALED, participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' })],
     ...overrides,
@@ -255,7 +255,7 @@ describe('An entry\'s page once its picks have closed', () => {
 });
 
 describe('An entry\'s page before its picks are revealed', () => {
-  const closedLineup = (overrides: Partial<ContestDto> = {}) => bracketContestFixture({ sport: 'GOLF', status: 'OPEN', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1')], ...overrides });
+  const closedLineup = (overrides: Partial<ContestDetailDto> = {}) => bracketContestFixture({ sport: 'GOLF', status: 'OPEN', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1')], ...overrides });
 
   it('shows another member\'s entry as its name and team alone, and asks for no picks', async () => {
     renderEntry({ contest: closedLineup() });

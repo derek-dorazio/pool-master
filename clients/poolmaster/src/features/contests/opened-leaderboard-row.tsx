@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { ErrorState, LoadingState, Text } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import type { ContestCoveredSlot } from './contest-events';
@@ -14,7 +14,7 @@ import { useContestEntryStandingQuery } from './use-contest-leaderboard';
  * the row's are the contest's.
  */
 export function OpenedLeaderboardRow({ contest, entryId, isMine, slot }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   entryId: string;
   isMine: boolean;
   slot: ContestCoveredSlot;

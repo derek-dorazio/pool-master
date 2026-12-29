@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { withdrawContestEntry, type ContestDto } from '@/lib/api';
+import { withdrawContestEntry, type ContestDetailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { Button, ConfirmDialog, showToast } from '@/features/shared/ui';
@@ -12,7 +12,7 @@ import { entryWriteReads } from './use-contest-entries';
  * read's `canWithdraw` says so, which is until the entry cutoff; a refusal shows inside the
  * dialog and keeps it open.
  */
-export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: Pick<ContestDto, 'id' | 'leagueId'>; entryId: string; entryName: string }) {
+export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: Pick<ContestDetailDto, 'id' | 'leagueId'>; entryId: string; entryName: string }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const withdraw = useInvalidatingMutation({
     mutationFn: async () => {

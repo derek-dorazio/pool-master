@@ -33,7 +33,8 @@ import {
   type ReleaseEventResponse,
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { expectConstantQueries, expectFixedQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite, SMALL_SEED } from '../query-scaling';
+import { recordStatements, statementShape } from '../statement-log';
 import { competitionFor } from '../../support/competitions';
 import { crownAndCloseYears } from '../closed-league-years';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
@@ -66,7 +67,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 /** `contests` open roster contests in one league, each on an upcoming event of its own, so a read per event scales too. */
-async function seedLeagueWithContests(contests: number) {
+async function seedLeagueWithContests(contests: number, status: ContestStatus = ContestStatus.OPEN) {
   const seeded = await seedLeagueWithTeams(1);
   const contestRows = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   for (let index = 0; index < contests; index += 1) {
@@ -75,7 +76,7 @@ async function seedLeagueWithContests(contests: number) {
       leagueId: seeded.league.id,
       sportEventIds: [event.id],
       name: `Contest ${seeded.suffix} ${index}`,
-      status: ContestStatus.OPEN,
+      status,
       contestType: ContestType.TIERED,
     });
   }
@@ -317,29 +318,39 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a league's live one-week pick'ems: the same statements for 2 as for 20, each with its games played (#1782)", async () => {
+  it("GET a league's current contests: a row saying it takes entries costs no statement a row saying it does not is read without (#3980)", async () => {
+    const statementsFor = async (status: ContestStatus) => {
+      const { league, commissioner } = await seedLeagueWithContests(SMALL_SEED, status);
+      const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, commissioner));
+      return {
+        entriesOpen: okBody(result, ContestListResponseSchema).contests.map((contest) => contest.entriesOpen),
+        shapes: statements.map((statement) => statementShape(statement.sql)),
+      };
+    };
+
+    const open = await statementsFor(ContestStatus.OPEN);
+    const setUp = await statementsFor(ContestStatus.DRAFT);
+
+    expect(open.entriesOpen).toEqual([true, true]);
+    expect(setUp.entriesOpen).toEqual([false, false]);
+    expect(open.shapes).toEqual(setUp.shapes);
+  });
+
+  it("GET a league's live one-week pick'ems: the same statements for 2 as for 20, counting no games played for a row (#1782, #3980)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/',
       seed: seedLeagueWithLivePickEms,
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contests/`, commissioner),
-      rowsShown: (response) => {
-        const { contests } = okBody(response, ContestListResponseSchema);
-        expect(contests.map((contest) => contest.progress)).toEqual(contests.map(() => ({ played: 1, total: 3, unit: 'GAMES' })));
-        return contests.length;
-      },
+      rowsShown: (response) => okBody(response, ContestListResponseSchema).contests.length,
     });
   });
 
-  it("GET a league's live contests of two slots: the same statements for 2 as for 20, each counting its covered slots played from their status (#2515)", async () => {
+  it("GET a league's live contests of two slots: the same statements for 2 as for 20 (#2515)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/',
       seed: seedLeagueWithLiveTwoSlotContests,
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contests/`, commissioner),
-      rowsShown: (response) => {
-        const { contests } = okBody(response, ContestListResponseSchema);
-        expect(contests.map((contest) => contest.progress)).toEqual(contests.map(() => ({ played: 1, total: 2, unit: 'EVENTS' })));
-        return contests.length;
-      },
+      rowsShown: (response) => okBody(response, ContestListResponseSchema).contests.length,
     });
   });
 

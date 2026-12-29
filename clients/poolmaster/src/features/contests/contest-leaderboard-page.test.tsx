@@ -126,6 +126,7 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
     weekName: null,
     startDate: '2026-04-09T12:00:00.000Z',
     endDate: null,
+    tierSetSeasonSlotId: null,
     ...sportPlay(Sport.GOLF),
     status: status === 'OPEN' ? 'SCHEDULED' as const : status === 'ACTIVE' ? 'IN_PROGRESS' as const : 'COMPLETED' as const,
   }];
@@ -909,8 +910,8 @@ describe('ContestLeaderboardPage', () => {
 });
 
 describe('ContestLeaderboardPage — a contest of two events', () => {
-  const MASTERS = { sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'COMPLETED' as const };
-  const PGA = { sportEventId: 'event-2', name: 'PGA Championship', weekName: null, startDate: '2026-05-14T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'IN_PROGRESS' as const };
+  const MASTERS = { sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'COMPLETED' as const, tierSetSeasonSlotId: null };
+  const PGA = { sportEventId: 'event-2', name: 'PGA Championship', weekName: null, startDate: '2026-05-14T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'IN_PROGRESS' as const, tierSetSeasonSlotId: null };
 
   function primeTwoEventMocks() {
     const leaderboard = { ...leaderboardResponse('-3').data, sportEventId: 'event-2', events: [boardEvent(MASTERS), boardEvent(PGA)] };

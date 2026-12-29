@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto, ContestEntryDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import { Notice, SectionCard } from '@/features/shared/ui';
 import { errorCodeMessage } from '@/lib/errors';
 import type { ContestCoveredSlot } from './contest-events';
@@ -17,7 +17,7 @@ import { useContestLeagueCode } from './use-contest-league';
  * no standing is answered for a lineup or a bracket, but a contest picked slot by slot answers its
  * viewer their own week at any time once it is live.
  */
-function isReadFromStanding(contest: ContestDto, slot: ContestCoveredSlot, isMine: boolean): boolean {
+function isReadFromStanding(contest: ContestDetailDto, slot: ContestCoveredSlot, isMine: boolean): boolean {
   if (slot.isRevealed) return true;
   const isPickedByWeek = contest.contestType === ContestType.PICK_EM || contest.contestType === ContestType.SURVIVOR;
   return isMine && isPickedByWeek && contest.status === ContestStatus.ACTIVE;
@@ -30,14 +30,14 @@ function isReadFromStanding(contest: ContestDto, slot: ContestCoveredSlot, isMin
  * revealed, another member's shows its name and team alone, with nothing read for it.
  */
 export function EntryResultPage({ contest, entry, slot, switcher }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   entry: ContestEntryDetailDto;
   /** The slot shown; null only for a contest that covers none. */
   slot: ContestCoveredSlot | null;
   /** What turns the page to another of the contest's weeks or events. */
   switcher: ReactNode;
 }) {
-  const isMine = contest.myEntryIds?.includes(entry.id) ?? false;
+  const isMine = contest.myEntryIds.includes(entry.id);
   // The picks the entry's own read holds in the slot's event: a lineup's, dealt or picked.
   const savedPicks = entry.participants.filter((pick) => pick.sportEventId === slot?.sportEventId);
   // The API gives a slot no lock until its game times are set (`closesAt` null): with nothing picked, it has yet to open.

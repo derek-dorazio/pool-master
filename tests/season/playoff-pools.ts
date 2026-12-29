@@ -48,7 +48,7 @@ import {
   GamePicksResponseSchema,
   SportEventBracketResponseSchema,
   SurvivorLeaderboardResponseSchema,
-  type ContestDto,
+  type ContestDetailDto,
   type GamePicksResponse,
   type SportEventRoundMatchDto,
 } from '@poolmaster/shared/dto';
@@ -246,7 +246,7 @@ async function expectSettled(contestId: string, client: Client, totals: Array<[s
  * knockout scoring, for a bracket: most leagues' default bracket adds an upset bonus, so a bracket
  * pool settles the scoring commissioners keep (#3864).
  */
-async function openPool(commissioner: Member, leagueId: string, sportLeagueId: string, eventId: string, contestType: PoolType | typeof ContestType.RANDOM_DRAW, name: string, dealsEach?: number): Promise<{ contest: ContestDto; knockout: KnockoutRoundPointsSettings | null; byeCountsAsWin: boolean }> {
+async function openPool(commissioner: Member, leagueId: string, sportLeagueId: string, eventId: string, contestType: PoolType | typeof ContestType.RANDOM_DRAW, name: string, dealsEach?: number): Promise<{ contest: ContestDetailDto; knockout: KnockoutRoundPointsSettings | null; byeCountsAsWin: boolean }> {
   const { event } = await must(getEvent({ client: commissioner.client, path: { eventId } }), 'Read the event');
   const { templates } = await must(listContestConfigTemplateChoices({ client: commissioner.client, query: { sportLeagueId, slotDefinitionIds: event.slotDefinitionIds } }), 'List the setups');
   const ofType = templates.filter((each) => each.contestType === contestType);

@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { Sport } from '@poolmaster/contract';
 import {
   contestMatchNoun,
+  contestParticipantNoun,
   contestRosterParticipantNoun,
   contestScoreUnit,
   selectionParticipantLabel,
 } from './contest-sport';
 
 describe('the words a contest reads from its sport', () => {
-  it('calls a pick by its sport\'s word, by the generic word with no sport, and a player wherever the contest picks players', () => {
+  it('calls a pick by its sport\'s word, not the generic word, and a player wherever the contest picks players', () => {
     expect(contestRosterParticipantNoun({ sport: Sport.GOLF, picksPlayers: false }).one).toBe('golfer');
-    expect(contestRosterParticipantNoun({ sport: null, picksPlayers: false }).one).not.toBe('golfer');
+    expect(contestRosterParticipantNoun({ sport: Sport.GOLF, picksPlayers: false }).one).not.toBe(contestParticipantNoun(null).one);
     expect(contestRosterParticipantNoun({ sport: Sport.BASKETBALL, picksPlayers: true })).toEqual({ one: 'player', many: 'players' });
   });
 

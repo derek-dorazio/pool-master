@@ -3,7 +3,6 @@
  */
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { inCurrentContestOrder } from './current-contest-order';
 import {
   CONTEST_CONFIGURATION_REQUIRED,
   CreateContestRequestSchema,
@@ -12,7 +11,7 @@ import {
   type ContestEntryStandingQuery,
   type ContestLeaderboardQuery,
   type PredictionLeaderboardQuery,
-  type MyContestEntriesResponse,
+  type MyContestEntryListResponse,
   type LeaguePlanUsageResponse,
 } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
@@ -23,7 +22,7 @@ import {
   toContestEntryResponse,
   toContestResponse,
   toContestStatusResponse,
-  toMyContestEntriesResponse,
+  toMyContestEntryListResponse,
 } from '../../mappers/contests.mapper';
 import { sendLeaderboard } from './leaderboard-etag';
 import { toBoardReadResponse } from '../../mappers/contest-board.mapper';
@@ -36,8 +35,8 @@ import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestEntryStandingService } from './entry-standing';
-import type { ContestService, ContestViewer } from './service';
-import type { EntryReminderSends } from '../notifications/entry-reminder-sends';
+import type { ContestDetail, ContestService, ContestViewer } from './service';
+import type { EntryReminderOffer, EntryReminderSends } from '../notifications/entry-reminder-sends';
 import {
   type ContestManagementService,
 } from '../contest-management/service';
@@ -83,10 +82,15 @@ export function createGetContestEntryStandingHandler(entryStandings: ContestEntr
   };
 }
 
+/** A commissioner's offer of the contest's entry reminder (#4109); null for a viewer who does not manage it, for whom nothing is read. */
+function entryReminderOfferOf(entryReminderSends: Pick<EntryReminderSends, 'offerOf'>, detail: ContestDetail): Promise<EntryReminderOffer | null> {
+  return detail.canManage ? entryReminderSends.offerOf(detail.contest, detail.entriesOpen) : Promise.resolve(null);
+}
+
 /** The contest route handlers; each calls `ContestService`, and the contest page `EntryReminderSends` for its commissioner's offer, and holds no rule of its own. */
 export function createContestHandlers(contestService: ContestService, entryReminderSends: Pick<EntryReminderSends, 'offerOf'>) {
   return {
-    listContests,
+    listCurrentContests,
     listMyEntries,
     getContest,
     getContestStatus,
@@ -102,50 +106,27 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     deleteContest,
   };
 
-  async function listContests(
+  async function listCurrentContests(
     request: FastifyRequest<{ Params: { id: string } }>,
     _reply: FastifyReply,
   ): Promise<ContestListResponse> {
     const logger = createRequestContextLogger(request);
     logger.debug({ leagueId: request.params.id }, 'contest list route start');
-    const contests = await contestService.listByLeague(request.params.id, readContestViewer(request));
-    const contestIds = contests.map((contest) => contest.id);
-    const eventsRead = contestService.findEventsForContests(contests);
-    const [entryCounts, allEntryCounts, eventsById, entryCaps, progress] = await Promise.all([
-      contestService.countEntriesByContest(contestIds),
-      contestService.countAllEntriesByContest(contestIds),
-      eventsRead,
-      contestService.findEntryCaps(contests),
-      contestService.findLiveProgress(contests),
-    ]);
-    logger.info({
-      leagueId: request.params.id,
-      contestCount: contests.length,
-      entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
-    }, 'contest list route completed');
-    const currentSlotIds = contestService.findCurrentSlotIds(contests);
-    // Which contests take entries now (#2881), read once: each contest says so, and canEnter starts from it.
-    const open = await contestService.filterEntriesOpen(contests, eventsById);
-    const [times, openPickSlotIds, canEnter] = await Promise.all([
-      contestService.findContestTimes(contests, eventsById),
-      contestService.findOpenPickSlots(contests, eventsById),
-      contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }, open),
-    ]);
-    const entriesOpen = new Set(open.map((contest) => contest.id));
-    // The one order every screen lists them.
-    return toContestListResponse(inCurrentContestOrder(contests, times), { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, times, canEnter, entriesOpen }, eventsById);
+    const contests = await contestService.listCurrentContests(request.params.id, readContestViewer(request));
+    logger.info({ leagueId: request.params.id, contestCount: contests.length }, 'contest list route completed');
+    return toContestListResponse(contests);
   }
 
   async function listMyEntries(
     request: FastifyRequest<{ Params: { id: string } }>,
     _reply: FastifyReply,
-  ): Promise<MyContestEntriesResponse> {
+  ): Promise<MyContestEntryListResponse> {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ leagueId: request.params.id, userId }, 'my contest entries route start');
     const mine = await contestService.listMyLeagueEntries(request.params.id, userId);
-    logger.info({ leagueId: request.params.id, userId, contestCount: mine.contests.length, entryCount: mine.contests.reduce((count, contest) => count + contest.entries.length, 0) }, 'my contest entries route completed');
-    return toMyContestEntriesResponse(mine);
+    logger.info({ leagueId: request.params.id, userId, entryCount: mine.length }, 'my contest entries route completed');
+    return toMyContestEntryListResponse(mine);
   }
 
   async function getContest(
@@ -154,36 +135,17 @@ export function createContestHandlers(contestService: ContestService, entryRemin
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest get route start');
-    const contest = await contestService.getContest(request.params.contestId, readContestViewer(request));
-    if (!contest) {
+    const detail = await contestService.getContestDetail(request.params.contestId, readContestViewer(request));
+    if (!detail) {
       logger.warn({ contestId: request.params.contestId }, 'contest get route missing contest');
       return sendError(reply, 404, 'CONTEST_NOT_FOUND', 'Contest not found');
     }
-    // Every entry, drafts included, is counted only for the cap rule: `isFull` and `canEnter`.
-    const [eventsById, entryCaps, allEntryCounts, myEntryIds, tierSetSeasonSlots] = await Promise.all([
-      contestService.findEventsForContests([contest]),
-      contestService.findEntryCaps([contest]),
-      contestService.countAllEntriesByContest([contest.id]),
-      contestService.findMyEntryIds(contest, request.authUser?.userId as string),
-      contestService.findTierSetSeasonSlots(contest),
-    ]);
     logger.info({
       contestId: request.params.contestId,
-      myEntryCount: myEntryIds.length,
+      myEntryCount: detail.myEntryIds.length,
     }, 'contest get route completed');
-    const currentSlotId = contestService.findCurrentSlotIds([contest]).get(contest.id) ?? null;
-    // The lock and first start are read from the slots and Games, never stored on the contest (#2015, #3079).
-    const [times, picking, { entriesOpen, canEnter, canWithdraw }, canManage] = await Promise.all([
-      contestService.findContestTimes([contest], eventsById),
-      contestService.findSlotPickWindows(contest, eventsById),
-      contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts, entryCaps }, myEntryIds, eventsById),
-      contestService.canManageContests(contest.leagueId, readContestViewer(request)),
-    ]);
     // A commissioner's offer of the entry reminder (#4109): a member's page asks nothing about it.
-    const entryReminder = canManage ? await entryReminderSends.offerOf(contest, entriesOpen) : null;
-    // The slot taking picks now (#2641), by the same windows the covered slots carry.
-    const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, allEntryCount: allEntryCounts.get(contest.id), currentSlotId, openPickSlotId, times: times.get(contest.id) ?? null, entriesOpen, canEnter, canWithdraw, canManage, entryReminder }, { myEntryIds, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(detail, await entryReminderOfferOf(entryReminderSends, detail)));
   }
 
   async function getContestStatus(
@@ -533,6 +495,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
 export function createCreateContestHandler(
   contestService: ContestService,
   contestManagementService: ContestManagementService,
+  entryReminderSends: Pick<EntryReminderSends, 'offerOf'>,
 ) {
   return async function createContest(
     request: FastifyRequest<{ Params: { id: string }; Body: unknown }>,
@@ -560,17 +523,13 @@ export function createCreateContestHandler(
         { leagueId: request.params.id },
         parsed.data,
       );
-      const created = await contestService.getContest(contestId);
+      const created = await contestService.getContestDetail(contestId, readContestViewer(request));
       if (!created) {
         throw new ContestNotFoundError(contestId);
       }
       logger.info({ contestId, leagueId: request.params.id }, 'contest create route completed');
-      const [eventsById, entryCaps] = await Promise.all([
-        contestService.findEventsForContests([created]),
-        contestService.findEntryCaps([created]),
-      ]);
       reply.code(201);
-      return toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created]).get(created.id) ?? null, times: (await contestService.findContestTimes([created], eventsById)).get(created.id) ?? null });
+      return toContestResponse(created, await entryReminderOfferOf(entryReminderSends, created));
     } catch (error) {
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;

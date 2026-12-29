@@ -100,7 +100,11 @@ of them adds nothing this section refuses, and does not have to convert it.
    the same thing for two questions are two routes with two names (`listCurrentContests`,
    `listFinishedContests`), and both answer the same `FooSummaryDto`. A page that needs a
    different row gets a screen answer (item 8), named for the screen, never a second
-   `Foo…Summary`.
+   `Foo…Summary`. The one exception is a list about a different subject: one team's entries
+   across a league's contests, with the viewer's own facts, answers `MyContestEntrySummaryDto`
+   (#3980). Such a second Summary is named for its subject and never for a page, its detail is
+   still the entity's one Detail (`ContestEntryDetailDto`; there is never a second Detail), and
+   each one is named in its ticket and checked at architecture review.
 3. **What a Summary holds.** The row's own simple fields, and the names of the things it points
    at (a team's name beside its id). Never a list of other objects. Never a field that is filled
    for some callers or routes and absent for others: nullable is allowed, optional is not. A list
@@ -814,11 +818,12 @@ family, never by finding guards scattered through the code:
   keep its results with 422 `EVENT_SCORING_FAMILY_MISMATCH`.
   Settings a definition cannot default (a points table) are required on contest setup rather
   than invented.
-  On the web, how a family's results read on the shared contest screens is its entry in
-  `SCORING_FAMILY_UI` (`clients/poolmaster/src/features/contests/scoring-family-ui/`), also a
-  `Record<ScoringFamily, …>`, reached through the response's event's own `scoringFamily` (on a
-  leaderboard and on each of a contest's `sportEvents`, from its sport league), read with its
-  `sport` by `eventSportDefinition`.
+  A family's results reach the shared contest screens as one block of its own on a pick
+  (`ContestEntryStandingPickDto`: `golf`, `race`, `knockout`; a composite total has `composite`),
+  filled by its case in the API's `pickDetailOf` and null on every other family's picks. The web
+  reads which family it shows from the block, in `SCORE_BLOCKS`
+  (`clients/poolmaster/src/features/contests/scoring-family-ui/entry-lineup.ts`), a record of every
+  block the API can send, so a block with no columns there does not compile.
   Manage has no per-family results entry: one set of Manage event, field, tier, participant
   and sport league pages serves every sport under `/manage/sports/:sport/`, and an event's
   results come from its feed, or from the test-data loader on a test event (#2008).

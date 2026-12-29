@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import { PickOutcome, SportEventStatus, formatPickEmRulesName } from '@poolmaster/contract';
-import type { ContestDto, PickEmLeaderboardResponse } from '@/lib/api';
+import type { ContestDetailDto, PickEmLeaderboardResponse } from '@/lib/api';
 import { DetailsPeek, PeekCard, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatPoints } from './bracket-layout';
 import { EventScheduleChip } from './event-schedule-chip';
@@ -57,7 +57,7 @@ function WeekCell({ entry, week }: { entry: PickEmRow; week: PickEmWeek }) {
  * once its game kicks off, and an entry's own picks are its own to see before then. Read on the
  * week's entry slot, its covered slot (18.A0).
  */
-function useOwnWeekPicks(contest: ContestDto, ownEntryIds: readonly string[], weekId: string): ReadonlyMap<string, ReadonlyMap<string, PickEmBoardPick>> {
+function useOwnWeekPicks(contest: ContestDetailDto, ownEntryIds: readonly string[], weekId: string): ReadonlyMap<string, ReadonlyMap<string, PickEmBoardPick>> {
   const reads = useGamePicksQueries(contest, ownEntryIds, weekId);
   return new Map(ownEntryIds.map((entryId, index) => [entryId, new Map((reads[index]?.data?.games ?? []).flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, {
     sportEventRoundMatchId: game.sportEventRoundMatchId,
@@ -74,7 +74,7 @@ function useOwnWeekPicks(contest: ContestDto, ownEntryIds: readonly string[], we
  * kickoff. The Entry column stays put while older weeks scroll sideways. Polled while the
  * contest is live, so counts and places move with the results.
  */
-export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
+export function PickEmLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const contestId = contest.id;
   const displayPreferences = useDisplayPreferences();
   const myEntriesFilter = useMyEntriesFilter();

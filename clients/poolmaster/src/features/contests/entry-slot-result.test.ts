@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { slotResultOf } from './entry-slot-result';
 import { pickEmContestFixture } from './test/pick-em-fixtures';
 
 const [WEEK_1, WEEK_2] = pickEmContestFixture().sportEvents;
 
-function resultIn(contest: ContestDto, slotResult: { displayPosition: string | null; totalText: string | null } | null) {
+function resultIn(contest: ContestDetailDto, slotResult: { displayPosition: string | null; totalText: string | null } | null) {
   const [slot] = contest.coveredSlots;
   return slotResultOf(contest, slot, { slotResult });
 }

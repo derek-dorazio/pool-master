@@ -1,8 +1,8 @@
 import { ParticipantType, SlotKind, SportEventStatus } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 
-type ContestEvents = { sportEvents: readonly ContestDto['sportEvents'][number][] };
-type CoveredSlot = ContestDto['coveredSlots'][number];
+type ContestEvents = { sportEvents: readonly ContestDetailDto['sportEvents'][number][] };
+type CoveredSlot = ContestDetailDto['coveredSlots'][number];
 
 /**
  * The current slot a fixture's contest answers when it names none: its first covered slot, the one
@@ -26,8 +26,11 @@ export function entrySlotIdOf(sportEventId: string): string {
 export function coverageOfEvents(
   { sportEvents }: ContestEvents,
   now: Date = new Date(),
-): Pick<ContestDto, 'coveredSlots' | 'currentSlotId'> {
-  const coveredSlots: ContestDto['coveredSlots'] = sportEvents.map((sportEvent) => ({
+): Pick<ContestDetailDto, 'coveredSlots' | 'currentSlotId'> {
+  const coveredSlots: ContestDetailDto['coveredSlots'] = sportEvents.map((sportEvent) => {
+    // The API reveals a slot's picks from its close (#2633); a fixture's slot closes when its event starts.
+    const isRevealed = sportEvent.status !== SportEventStatus.SCHEDULED || new Date(sportEvent.startDate) <= now;
+    return {
     contestSeasonSlotId: entrySlotIdOf(sportEvent.sportEventId),
     seasonSlotId: `slot-${sportEvent.sportEventId}`,
     slotDefinitionId: `def-${sportEvent.sportEventId}`,
@@ -42,17 +45,19 @@ export function coverageOfEvents(
     // Each event's one slot is its own entry slot: a fixture's entries pick each event on it.
     entrySlotId: entrySlotIdOf(sportEvent.sportEventId),
     competitionCode: 'REGULAR',
-    // The API reveals a slot's picks from its close (#2633); a fixture's slot closes when its event starts.
-    isRevealed: sportEvent.status !== SportEventStatus.SCHEDULED || new Date(sportEvent.startDate) <= now,
-  }));
+    closesAt: sportEvent.startDate,
+    isOpen: !isRevealed,
+    isRevealed,
+  };
+  });
   return { coveredSlots, currentSlotId: firstSlotIdOf(coveredSlots) };
 }
 
 /** `contest` with the coverage its events give it, unless it names its own. */
-export function withCoverage<Contest extends ContestEvents & Partial<Pick<ContestDto, 'coveredSlots' | 'currentSlotId' | 'championshipYear'>>>(
+export function withCoverage<Contest extends ContestEvents & Partial<Pick<ContestDetailDto, 'coveredSlots' | 'currentSlotId' | 'championshipYear'>>>(
   contest: Contest,
   now?: Date,
-): Contest & Pick<ContestDto, 'sportEvents' | 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
+): Contest & Pick<ContestDetailDto, 'sportEvents' | 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
   const derived = coverageOfEvents(contest, now);
   const ownCurrent = contest.coveredSlots === undefined ? derived.currentSlotId : firstSlotIdOf(contest.coveredSlots);
   return {

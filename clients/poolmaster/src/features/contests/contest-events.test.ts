@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  entryCurrentSlotStatus,
   entryEventStatus,
   entrySlotStatus,
   eventOfCurrentSlot,
@@ -88,7 +87,7 @@ describe('entryEventStatus', () => {
   });
 });
 
-describe('entrySlotStatus and entryCurrentSlotStatus', () => {
+describe('entrySlotStatus', () => {
   // A season of two weeks, each its own covered slot picked on its own entry slot (18.A0).
   const { coveredSlots } = coverageOfEvents({ sportEvents: ['week-1', 'week-2'].map((sportEventId) => buildContestSportEvent({ sportEventId })) });
   const [week1, week2] = coveredSlots;
@@ -100,11 +99,5 @@ describe('entrySlotStatus and entryCurrentSlotStatus', () => {
     expect(entrySlotStatus(entry, week1)).toBe('SUBMITTED');
     expect(entrySlotStatus(entry, week2)).toBe('DRAFT');
     expect(entrySlotStatus(entry, null)).toBe('DRAFT');
-  });
-
-  it('reads the entry\'s status for the slot the contest opens on, as the API names it', () => {
-    expect(entryCurrentSlotStatus(entry, { coveredSlots, currentSlotId: week1.seasonSlotId })).toBe('SUBMITTED');
-    expect(entryCurrentSlotStatus(entry, { coveredSlots, currentSlotId: week2.seasonSlotId })).toBe('DRAFT');
-    expect(entryCurrentSlotStatus(entry, { coveredSlots, currentSlotId: null })).toBe('DRAFT');
   });
 });

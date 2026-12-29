@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
+import type { ContestSummaryDto, ContestResultSummaryDto } from '@/lib/api';
 import { CurrentContestList } from '@/features/contests/current-contest-list';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
 import { SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
@@ -13,7 +13,6 @@ import { describeRecentlyFinal } from './recently-final';
  * line, when there are no heroes and nothing else to list.
  */
 export function MoreContestsCard({
-  canExpand,
   contests,
   finals,
   focusContestId,
@@ -22,8 +21,7 @@ export function MoreContestsCard({
   leagueCode,
   myEntries,
 }: {
-  canExpand: boolean;
-  contests: readonly ContestDto[];
+  contests: readonly ContestSummaryDto[];
   /** Contests gone final in the last few days, newest first. */
   finals: readonly ContestResultSummaryDto[];
   focusContestId: string | null;
@@ -37,7 +35,6 @@ export function MoreContestsCard({
     <SectionCard testId="league-home-more-contests" title={hasHeroes ? displayString('page.leagues.homeCardsMoreContests') : displayString('page.leagues.homeCardsContests')}>
       {contests.length || !finals.length ? (
         <CurrentContestList
-        canExpand={canExpand}
         contests={contests}
         emptyBody={displayString('page.leagues.homeCardsNoOpenOr')}
         focusContestId={focusContestId}

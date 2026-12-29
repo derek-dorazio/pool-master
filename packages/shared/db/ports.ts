@@ -44,7 +44,6 @@ import type {
   ContestWithDraw,
   ContestWithSport,
   ContestStatusSource,
-  EnteredContest,
   OpenContestWindow,
   RunningContestShape,
 } from '../domain';
@@ -1369,15 +1368,17 @@ export interface ContestRepository {
    */
   findOpenWindowsByLeague(leagueId: string): Promise<OpenContestWindow[]>;
   /**
-   * The OPEN and ACTIVE contests the team holds an entry in, newest first, each with its covered
-   * slots' own rows in play order (#3978). Called by the viewer's entries
-   * (`ContestService.listMyLeagueEntries`).
-   * Returns: the contest's own type and status; no name, lock, draw or event.
-   * Loads: its covered slots' ids and what puts them in play order, because each entry's slots are
-   * listed in that order.
+   * The OPEN and ACTIVE contests the team holds an entry in, newest first, each as its pick
+   * windows read it (#3978, #3980). Called by the viewer's entries
+   * (`ContestService.listMyLeagueEntries`), which says of each entry whether its picks are in on
+   * the contest's current slot and, in a live contest picked slot by slot, which slot waits for them.
+   * Returns: the contest's own row, its league's status and its draw, which a pick window turns
+   * on; no name is shown from it.
+   * Loads: its covered slots with their statuses, locks and events, because the current slot and
+   * the slot taking picks are worked out from them; a squares contest's Game.
    * Don't use for: the contests a league runs, entered or not (`findCurrentByLeague`).
    */
-  findCurrentEnteredBySquad(squadId: string): Promise<EnteredContest[]>;
+  findCurrentEnteredBySquad(squadId: string): Promise<ContestWithDraw[]>;
   /**
    * How many of each league's contests are in a status a league counts as active
    * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read, for the root admin's Customers grid.
@@ -1395,8 +1396,17 @@ export interface ContestRepository {
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
    * slot whose lock has passed by `now` (#3078). A DRAFT with no events stays, and so does a
-   * squares draft with its game, which closes later. Each as its page shows it, for the league's
-   * contest list. Don't use for: what already runs on a set of slots (`findRunningShapesByLeague`).
+   * squares draft with its game, which closes later. Called by the league's contest list
+   * (`ContestService.listCurrentContests`).
+   * Returns: the contest's own row with its sport, its Season's and sport league's names, its
+   * league's status, its draw and a squares contest's Game.
+   * Loads: every covered slot of each contest with its status, lock, start and event, because a
+   * row's lock is the earliest of the slots on its first event (a cancelled one left out) and an
+   * OPEN contest takes entries only while every event's slots have their lock. A live or set-up
+   * contest's slots past its first event are loaded and not used: a narrower reader is the follow-up
+   * to #3980.
+   * Don't use for: what already runs on a set of slots (`findRunningShapesByLeague`), or one
+   * contest (`findWithSportById`).
    *
    * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */
@@ -2048,17 +2058,10 @@ export interface ContestEntryRepository {
   countAllOfContest(contestId: string): Promise<number>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
-   * Don't use for: the number of entries shown for a contest, which leaves drafts out
-   * (`countSubmittedByContests`), one contest's own number (`countAllOfContest`), or how many teams have entered a contest, which its entry list
-   * answers from its own rows (`findSummariesListedTo`).
+   * Don't use for: one contest's own number (`countAllOfContest`), or how many teams have entered a
+   * contest, which its entry list answers from its own rows (`findSummariesListedTo`).
    */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
-  /**
-   * The entries of each contest that submitted at least one event, by contest id (#1161); 0 for
-   * one with none. A draft is not an entry until its owner submits it (#481).
-   * Don't use for: every entry, drafts included (`countByContests`).
-   */
-  countSubmittedByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * Creates the entry with a DRAFT status row for each slot in `contestSeasonSlotIds` (#2016). The
    * contest's entries are counted under its row lock (#947), so two entries taking the last place

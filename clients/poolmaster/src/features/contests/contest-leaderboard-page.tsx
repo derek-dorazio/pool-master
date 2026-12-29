@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import type { ContestDto, ContestEntryStandingSummaryDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import {
   Chip,
   EmptyState,
@@ -67,7 +67,7 @@ function EntryBlock({
   onToggle,
   slot,
 }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   entry: ContestEntryStandingSummaryDto;
   isMine: boolean;
   isOpen: boolean;

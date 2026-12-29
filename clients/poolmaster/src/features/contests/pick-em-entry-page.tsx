@@ -2,7 +2,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ContestEntryStatus, PickEmMode, type PredictionVoidReason, SlotKind, formatPickEmRulesName, formatContestTypeName } from '@poolmaster/contract';
-import type { ContestDto, ContestEntryDetailDto, SaveGamePicksRequest } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, SaveGamePicksRequest } from '@/lib/api';
 import {
   Notice,
   ErrorState,
@@ -66,7 +66,7 @@ function voidedPickText(
  * season's weeks and a playoff's rounds (#785) are each a week of the switcher.
  */
 export function PickEmEntryPage({ contest, entry, slot, switcher }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   entry: ContestEntryDetailDto;
   /** The week on screen: a covered slot an event plays (18.A0). */
   slot: ContestCoveredSlot;
@@ -162,7 +162,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
     { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
     { tiebreakerOpen: tiebreakerGameOpen },
   ) ?? (canSubmit ? null : submitClosed());
-  const nameEditable = contest.entriesOpen === true;
+  const nameEditable = contest.entriesOpen;
 
   return (
     <ContestEntryFrame
@@ -213,7 +213,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
           : gamePicks.mode === PickEmMode.CONFIDENCE
           ? displayString('page.contests.pickEmConfidenceHelp', { instruction: pickInstruction, n: gamePicks.confidenceCount ?? gamePicks.gameCount })
           : displayString('page.contests.pickEmStraightHelp', { instruction: pickInstruction })) : undefined}
-        helpLink={canChange ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
+        helpLink={canChange ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) } : undefined}
         padded
         testId="pick-em-picks"
         title={canChange ? (isSurvivor ? displayString('page.contests.pickEmPickAWinner') : displayString('page.contests.pickEmPickEachGame')) : displayString('page.contests.pickEmPicks')}

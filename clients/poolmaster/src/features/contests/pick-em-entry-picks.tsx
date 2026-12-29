@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames } from './pick-em-board';
 import { useGamePicksQuery } from './use-game-picks';
@@ -17,7 +17,7 @@ export function PickEmEntryPicks({
   entryId,
   slot,
 }: {
-  contest: Pick<ContestDto, 'id' | 'status'>;
+  contest: Pick<ContestDetailDto, 'id' | 'status'>;
   entryId: string;
   slot: { entrySlotId: string; sportEventId: string };
 }) {

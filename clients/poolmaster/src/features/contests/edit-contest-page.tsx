@@ -2,7 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ContestFormat, ContestStatus, formatContestTypeName, sportVocabulary } from '@poolmaster/contract';
 import type { ContestScoringDto, ContestScoringRequest,
-  ContestDto,
+  ContestDetailDto,
   ContestManagementDetailDto,
   SportEventDto } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -97,7 +97,7 @@ function EditContestForm({
   managedContest,
 }: {
   configuration: ContestManagementDetailDto['configuration'];
-  contest: ContestDto;
+  contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
   leagueId: string;

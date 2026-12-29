@@ -1,34 +1,21 @@
-import { withCoverage } from '@/features/contests/test/covered-slots';
+import { buildContest } from '@/features/contests/test/contest-admin-fixtures';
 import { describe, expect, it } from 'vitest';
-import type { ContestDto, ContestEntryStandingSummaryDto } from '@/lib/api';
-import { buildTopStandings, describeLiveProgress, splitHomeContests } from './league-home';
+import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
+import { buildTopStandings, splitHomeContests } from './league-home';
 import { bracketLeaderboardFixture } from '@/features/contests/test/bracket-fixtures';
 
 type LeaderboardEntry = ContestEntryStandingSummaryDto;
 
-function contestFixture(overrides: Partial<ContestDto> & { id: string }): ContestDto {
-  return withCoverage({
-    membersPick: true,
-    picksPlayers: false,
-    name: `Contest ${overrides.id}`,
-    status: 'OPEN',
-    contestFormat: 'ROSTER',
-    contestType: 'TIERED',
-    leagueId: 'league-1',
-    entriesPerContest: null,
-    sportEvents: [],
-    // The API's answer for an Open contest still to start: it takes entries.
-    entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN',
-    ...overrides,
-  });
+function contestFixture(overrides: Partial<ContestDetailDto> & { id: string }): ContestDetailDto {
+  return buildContest({ name: `Contest ${overrides.id}`, status: 'OPEN', sportEvents: [], ...overrides });
 }
 
 /** A listed contest whose event starts at `startDate`, as the contest list carries it: its computed start (#2015) is that event's. */
-function onEvent(id: string, startDate: string, overrides: Partial<ContestDto> = {}): ContestDto {
+function onEvent(id: string, startDate: string, overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
   return contestFixture({
     id,
     startsAt: startDate,
-    sportEvents: [{ sportEventId: `event-${id}`, name: `Event ${id}`, weekName: null, startDate, endDate: null, status: 'SCHEDULED', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' }],
+    sportEvents: [{ tierSetSeasonSlotId: null, sportEventId: `event-${id}`, name: `Event ${id}`, weekName: null, startDate, endDate: null, status: 'SCHEDULED', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' }],
     ...overrides,
   });
 }
@@ -59,7 +46,6 @@ describe('splitHomeContests', () => {
   const openLater = onEvent('open-later', '2026-05-20T12:00:00.000Z');
   const openSoon = onEvent('open-soon', '2026-04-20T12:00:00.000Z');
   const openThird = onEvent('open-third', '2026-04-25T12:00:00.000Z');
-  const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 4, isFull: true });
   const draft = onEvent('draft', '2026-06-01T12:00:00.000Z', { status: 'DRAFT' });
 
   it('draws live contests first, then open ones in the API\'s soonest-closing order, at most three, and lists the rest under More contests', () => {
@@ -70,19 +56,12 @@ describe('splitHomeContests', () => {
     expect(more.map((contest) => contest.id)).toEqual(['open-later', 'draft']);
   });
 
-  it('leaves a full contest out of the heroes, so it shows as Full in More contests', () => {
+  it('makes a hero of a full open contest like any other taking entries, since a list row does not say a contest is full', () => {
+    const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, isFull: true });
     const { heroes, more } = splitHomeContests([full, openSoon], { showDrafts: false });
 
-    expect(heroes.map((contest) => contest.id)).toEqual(['open-soon']);
-    expect(more.map((contest) => contest.id)).toEqual(['full']);
-  });
-
-  it('treats a contest as full on the API\'s isFull alone, whatever its counts say', () => {
-    const fullOfDrafts = onEvent('drafts', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 1, isFull: true });
-    const { heroes, more } = splitHomeContests([fullOfDrafts, openSoon], { showDrafts: false });
-
-    expect(heroes.map((contest) => contest.id)).toEqual(['open-soon']);
-    expect(more.map((contest) => contest.id)).toEqual(['drafts']);
+    expect(heroes.map((contest) => contest.id)).toEqual(['full', 'open-soon']);
+    expect(more).toEqual([]);
   });
 
   it('makes no hero of an open contest still to start when the API says it takes no entries, as in a league no longer active', () => {
@@ -93,29 +72,6 @@ describe('splitHomeContests', () => {
 
   it('keeps set-up contests out of More contests for a member', () => {
     expect(splitHomeContests([draft], { showDrafts: false }).more).toEqual([]);
-  });
-});
-
-describe('describeLiveProgress', () => {
-  it('words the list\'s progress in its unit: games, weeks, rounds or events played', () => {
-    expect(describeLiveProgress({ progress: { played: 9, total: 14, unit: 'GAMES' } }, 'en-US')).toBe('9 of 14 games played');
-    expect(describeLiveProgress({ progress: { played: 11, total: 18, unit: 'WEEKS' } }, 'en-US')).toBe('11 of 18 weeks played');
-    expect(describeLiveProgress({ progress: { played: 1, total: 2, unit: 'EVENTS' } }, 'en-US')).toBe('1 of 2 events played');
-    expect(describeLiveProgress({ progress: { played: 2, total: 4, unit: 'ROUNDS' } }, 'en-US')).toBe('2 of 4 rounds played');
-  });
-
-  it('words a total of one in the singular from the display strings: 1 of 1 game played, 0 of 1 week played', () => {
-    expect(describeLiveProgress({ progress: { played: 1, total: 1, unit: 'GAMES' } }, 'en-US')).toBe('1 of 1 game played');
-    expect(describeLiveProgress({ progress: { played: 0, total: 1, unit: 'WEEKS' } }, 'en-US')).toBe('0 of 1 week played');
-  });
-
-  it('formats large counts for the reader\'s locale', () => {
-    expect(describeLiveProgress({ progress: { played: 1200, total: 1500, unit: 'GAMES' } }, 'en-US')).toBe('1,200 of 1,500 games played');
-  });
-
-  it('says nothing where the list gives no progress', () => {
-    expect(describeLiveProgress({ progress: null }, 'en-US')).toBeNull();
-    expect(describeLiveProgress({}, 'en-US')).toBeNull();
   });
 });
 

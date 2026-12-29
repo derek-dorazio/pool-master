@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import type { ContestCoveredSlot } from './contest-events';
 import { teamNamesOf } from './pick-em-board';
 import { isSurvivorWeek, shownSeasonWeek, survivorPickTeam } from './pick-em-week';
@@ -13,7 +13,7 @@ import { gamePicksQueryOptions } from './use-game-picks';
  * a pick'em or bracket entry's week, which the pick screen may have cached, names no team.
  */
 export function useSurvivorEntryPick(
-  contest: Pick<ContestDto, 'id' | 'status'>,
+  contest: Pick<ContestDetailDto, 'id' | 'status'>,
   entryId: string,
   /** The week the list shows: its covered slot (18.A0), its entry slot and its event. */
   slot: Pick<ContestCoveredSlot, 'entrySlotId' | 'sportEventId'> | null,
