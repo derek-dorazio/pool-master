@@ -49,6 +49,7 @@ export function PlatformChampionshipProfilesSection() {
             columns={columns}
             data={profiles}
             emptyMessage="No championship profiles yet."
+            rowNoun="page.shared.gridRowProfile"
             filterTestIdPrefix="root-admin-championship-profiles-filter"
             getRowId={(profile) => profile.id}
             openRowDialog={(profile) => setViewing(profile)}

@@ -43,6 +43,7 @@ export function ProviderLeaguesSection() {
             columns={columns}
             data={leagueRowsOf(providers)}
             emptyMessage="No provider has a league."
+            rowNoun="page.shared.gridRowLeague"
             filterTestIdPrefix="root-admin-provider-leagues-filter"
             getRowId={(league) => league.id}
             openRowDialog={(league) => setOpenLeagueId(league.id)}

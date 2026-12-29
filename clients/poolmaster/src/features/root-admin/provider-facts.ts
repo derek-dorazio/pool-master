@@ -1,7 +1,6 @@
 import { ProviderHealthStatus } from '@poolmaster/contract';
 import type { ChipProps } from '@/features/shared/ui';
 import type { ProviderSummaryDto } from '@/lib/api';
-import { plural } from '@/lib/plural';
 
 export type ProviderStatus = NonNullable<ProviderSummaryDto['status']>;
 
@@ -34,8 +33,8 @@ export function webhooksText(provider: Pick<ProviderSummaryDto, 'webhooksEnabled
   return 'Off';
 }
 
-/** The header's count line: how many providers, and how many of them are up. */
+/** The header's line: how many of the providers are up; the grid counts the providers. */
 export function providersCountLine(providers: readonly ProviderSummaryDto[]): string {
   const up = providers.filter((provider) => provider.status === ProviderHealthStatus.HEALTHY).length;
-  return `${plural(providers.length, 'provider')} · ${String(up)} up`;
+  return `${String(up)} up`;
 }

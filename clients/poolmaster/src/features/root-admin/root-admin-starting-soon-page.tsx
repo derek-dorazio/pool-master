@@ -146,6 +146,7 @@ export function RootAdminStartingSoonPage() {
                 columns={columns}
                 data={rows}
                 emptyMessage="Nothing synced starts soon, and no start finding is open."
+                rowNoun="page.shared.gridRowStart"
                 filterTestIdPrefix="root-admin-starting-soon-filter"
                 getRowId={(row) => row.id}
                 rowActions={(row) => (

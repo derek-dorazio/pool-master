@@ -741,7 +741,7 @@ describe('League page', () => {
     const row = await screen.findByTestId('root-admin-league-event-evt-1');
     expect(screen.queryByTestId('root-admin-league-event-evt-old')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-league-events-filter-summary')).toHaveTextContent('Season');
-    expect(screen.getByTestId('root-admin-league-events-count')).toHaveTextContent('2 events');
+    expect(screen.getByTestId('root-admin-league-events-table-row-count')).toHaveTextContent(/^1 of 2 events$/);
     // A test event comes from its loaded documents (#3290), so the grid offers no New test event.
     expect(screen.queryByTestId('root-admin-league-events-new-test-event')).not.toBeInTheDocument();
     expect(columnHeaders('root-admin-league-events-table')).toEqual(

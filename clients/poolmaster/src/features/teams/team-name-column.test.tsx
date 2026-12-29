@@ -11,7 +11,7 @@ function renderNameColumn(isActive: boolean) {
   const rows = buildTeamDirectoryRows([buildLeagueSquad({ id: 'team-7', status: isActive ? SquadStatus.ACTIVE : SquadStatus.INACTIVE, name: 'Late Scratch' })]);
   return render(
     <MemoryRouter>
-      <DataGrid columns={[teamNameColumn('BIGDAWGS')]} data={rows} emptyMessage="No teams yet." getRowId={(row) => row.team.id} />
+      <DataGrid columns={[teamNameColumn('BIGDAWGS')]} data={rows} emptyMessage="No teams yet." rowNoun="page.shared.gridRowUser" getRowId={(row) => row.team.id} />
     </MemoryRouter>,
   );
 }

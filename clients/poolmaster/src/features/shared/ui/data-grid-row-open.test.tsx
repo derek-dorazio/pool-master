@@ -22,7 +22,7 @@ const ROWS: Row[] = [
 
 describe("DataGrid column explanations", () => {
   it("shows an (i) only on columns that explain themselves, sorted or not", () => {
-    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" />);
+    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
 
     expect(screen.getByTestId("data-grid-info-name")).toHaveAccessibleName("About Name");
     expect(screen.getByTestId("data-grid-info-note")).toHaveAccessibleName("About Note");
@@ -30,7 +30,7 @@ describe("DataGrid column explanations", () => {
   });
 
   it("opens the explanation from the keyboard or a click, and leaves the column's sort alone", () => {
-    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" />);
+    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
     const info = screen.getByTestId("data-grid-info-name");
 
     info.focus();
@@ -43,7 +43,7 @@ describe("DataGrid column explanations", () => {
   });
 
   it("keeps the column name as the one sort button a keyboard reaches beside an (i)", () => {
-    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" />);
+    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
     const header = screen.getByRole("columnheader", { name: /Name/ });
 
     expect(within(header).getAllByRole("button").map((button) => button.getAttribute("data-testid"))).toEqual([
@@ -67,6 +67,7 @@ describe("DataGrid row open icons", () => {
                 columns={COLUMNS}
                 data={ROWS}
                 emptyMessage="None"
+                rowNoun="page.shared.gridRowUser"
                 getRowLink={(row) => `/rows/${row.id}`}
                 rowTestId={(row) => `row-${row.id}`}
               />
@@ -91,6 +92,7 @@ describe("DataGrid row open icons", () => {
         columns={COLUMNS}
         data={ROWS}
         emptyMessage="None"
+        rowNoun="page.shared.gridRowUser"
         openRowDialog={openRowDialog}
         rowTestId={(row) => `row-${row.id}`}
       />,
@@ -105,12 +107,12 @@ describe("DataGrid row open icons", () => {
   });
 
   it("gives the icon column no sort or filter, and no icon on rows that open nothing", () => {
-    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" openRowDialog={() => undefined} />);
+    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" rowNoun="page.shared.gridRowUser" openRowDialog={() => undefined} />);
 
     const openHeader = screen.getByRole("columnheader", { name: "Open" });
     expect(within(openHeader).queryByRole("button")).not.toBeInTheDocument();
 
-    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" tableTestId="plain" />);
+    render(<DataGrid columns={COLUMNS} data={ROWS} emptyMessage="None" rowNoun="page.shared.gridRowUser" tableTestId="plain" />);
     expect(within(screen.getByTestId("plain")).queryByRole("columnheader", { name: "Open" })).not.toBeInTheDocument();
   });
 
@@ -121,6 +123,7 @@ describe("DataGrid row open icons", () => {
           columns={COLUMNS}
           data={ROWS.slice(0, 1)}
           emptyMessage="None"
+          rowNoun="page.shared.gridRowUser"
           getRowLink={(row) => `/rows/${row.id}`}
           rowActions={() => <button type="button">More</button>}
         />

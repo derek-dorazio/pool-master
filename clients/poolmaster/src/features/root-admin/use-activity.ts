@@ -3,7 +3,6 @@ import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useState } from 'react';
 import { BackgroundJobStatus, type ActivityView } from '@poolmaster/contract';
 import { listActivityOptions, listActivityQueryKey, type ActivityJobDto } from '@/lib/api';
-import { plural } from '@/lib/plural';
 import { activityReading, type ActivityReading } from './activity-window';
 
 /** What an Activity grid shows: every job, one sport league's, or one event's. */
@@ -59,11 +58,11 @@ export function failedJobCount(jobs: readonly Pick<ActivityJobDto, 'status'>[]):
   return jobs.filter((job) => job.status === BackgroundJobStatus.FAILED).length;
 }
 
-/** The header's count line, such as "412 jobs · 2 failed · 1 running", over the jobs read. */
+/** The header's line, such as "2 failed · 1 running", over the jobs read; the grid counts the jobs. */
 export function activityCountLine(jobs: readonly ActivityJobDto[]): string {
   const failed = failedJobCount(jobs);
   const running = jobs.filter((job) => job.status === BackgroundJobStatus.RUNNING).length;
-  return [plural(jobs.length, 'job'), failed > 0 ? `${String(failed)} failed` : null, running > 0 ? `${String(running)} running` : null]
+  return [failed > 0 ? `${String(failed)} failed` : null, running > 0 ? `${String(running)} running` : null]
     .filter(Boolean)
     .join(' · ');
 }

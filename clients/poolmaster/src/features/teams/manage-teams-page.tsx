@@ -66,12 +66,11 @@ export function ManageTeamsPage() {
   );
   const filterOptions = useMemo(
     () => TEAM_FILTERS.map((value) => ({
-      count: rows.filter((row) => matchesTeamFilter(row, value)).length,
       label: TEAM_FILTER_LABELS[value](),
       testId: `admin-teams-filter-${value}`,
       value,
     })),
-    [rows],
+    [],
   );
   const columns = useMemo<ColumnDef<ManagedTeamRow, string>[]>(
     () => [
@@ -116,6 +115,7 @@ export function ManageTeamsPage() {
           columns={columns}
           data={visibleRows}
           emptyMessage={rows.length ? displayString('page.teams.manageTeamsNoMembersMatch') : displayString('page.teams.manageTeamsNoOneHas')}
+          rowNoun="page.shared.gridRowTeam"
           getRowId={(row) => row.team.id}
           getRowLink={(row) => buildLeagueAdminTeamPath(leagueCode, row.team.id)}
           rowActions={(row) => (

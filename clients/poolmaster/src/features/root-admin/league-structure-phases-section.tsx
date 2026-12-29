@@ -46,6 +46,7 @@ export function LeagueStructurePhasesSection({ phases }: { phases: readonly Spor
         columns={phaseColumns}
         data={[...phases]}
         emptyMessage="No phases for this league."
+        rowNoun="page.shared.gridRowPhase"
         filterTestIdPrefix="root-admin-league-structure-phases-filter"
         getRowId={(phase) => phase.id}
         openRowDialog={(phase) => setOpenPhaseId(phase.id)}

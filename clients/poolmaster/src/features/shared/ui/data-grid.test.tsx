@@ -35,6 +35,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
           { id: "row-2", lifecycle: "Inactive", name: "Beta" },
         ]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `test-row-${row.id}`}
       />,
@@ -63,7 +64,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         cell: ({ getValue }) => getValue(),
       }),
     ];
-    render(<DataGrid columns={drawnHeader} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="No rows." getRowId={(row) => row.id} />);
+    render(<DataGrid columns={drawnHeader} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="No rows." rowNoun="page.shared.gridRowUser" getRowId={(row) => row.id} />);
 
     expect(screen.getByTestId("data-grid-filter-lifecycle")).toHaveAccessibleName("Filter Lifecycle");
     expect(screen.getByTestId("data-grid-filter-name")).toHaveAccessibleName("Filter name");
@@ -72,13 +73,13 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
   it("draws a leaderboard's header row navy with gold column names, and other grids' headers plain", () => {
     const rows = [{ id: "row-1", lifecycle: "Active", name: "Alpha" }];
     const { unmount } = render(
-      <DataGrid columns={columns} data={rows} emptyMessage="None" headerTone="scoreboard" showColumnFilters={false} />,
+      <DataGrid columns={columns} data={rows} emptyMessage="None" rowNoun="page.shared.gridRowUser" headerTone="scoreboard" showColumnFilters={false} />,
     );
 
     expect(screen.getAllByRole("row")[0]).toHaveClass("bg-surface-inverse", "text-primary");
     unmount();
 
-    render(<DataGrid columns={columns} data={rows} emptyMessage="None" showColumnFilters={false} />);
+    render(<DataGrid columns={columns} data={rows} emptyMessage="None" rowNoun="page.shared.gridRowUser" showColumnFilters={false} />);
     expect(screen.getAllByRole("row")[0]).not.toHaveClass("bg-surface-inverse");
   });
 
@@ -91,6 +92,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
           columns={columns}
           data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
           emptyMessage="No rows matched."
+          rowNoun="page.shared.gridRowUser"
           getRowId={(row) => row.id}
           getRowLink={(row) => `/rows/${row.id}`}
           getRowLinkProps={() => ({
@@ -135,6 +137,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
                   columns={linkedColumns}
                   data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
                   emptyMessage="No rows matched."
+                  rowNoun="page.shared.gridRowUser"
                   getRowId={(row) => row.id}
                   getRowLink={(row) => `/rows/${row.id}`}
                   getRowLinkProps={() => ({ onClick: onLinkClick })}
@@ -193,6 +196,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         emptyMessage="None"
+        rowNoun="page.shared.gridRowUser"
         rowActions={(row) => <button type="button">{`Actions for ${row.name}`}</button>}
       />,
     );
@@ -209,6 +213,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         emptyMessage="None"
+        rowNoun="page.shared.gridRowUser"
         rowActions={() => null}
       />,
     );
@@ -222,7 +227,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
       columnHelper.accessor("name", { header: "Name", cell: ({ getValue }) => getValue(), meta: { type: { kind: "text" } } }),
       columnHelper.accessor("lifecycle", { meta: { type: { kind: "text" }, screen: "wide" }, header: "Lifecycle", cell: ({ getValue }) => getValue() }),
     ];
-    render(<DataGrid columns={wideColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" />);
+    render(<DataGrid columns={wideColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
 
     expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveClass("max-sm:hidden");
     expect(screen.getByRole("cell", { name: "Active" })).toHaveClass("max-sm:hidden");
@@ -234,20 +239,20 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
       columnHelper.accessor("name", { header: "Name", cell: ({ getValue }) => getValue(), meta: { type: { kind: "text" } } }),
       columnHelper.accessor("lifecycle", { meta: { type: { kind: "text" }, screen: "phone" }, header: "Lifecycle", cell: ({ getValue }) => getValue() }),
     ];
-    render(<DataGrid columns={phoneColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" />);
+    render(<DataGrid columns={phoneColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
 
     expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveClass("sm:hidden");
     expect(screen.getByRole("cell", { name: "Active" })).toHaveClass("sm:hidden");
   });
 
   it("spans the empty message across the quick actions column too", () => {
-    render(<DataGrid columns={columns} data={[]} emptyMessage="None" rowActions={() => null} />);
+    render(<DataGrid columns={columns} data={[]} emptyMessage="None" rowNoun="page.shared.gridRowUser" rowActions={() => null} />);
 
     expect(screen.getByText("None")).toHaveAttribute("colspan", "3");
   });
 
   it("leaves a row without a link unclickable", () => {
-    render(<DataGrid columns={columns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowTestId={(row) => `row-${row.id}`} />);
+    render(<DataGrid columns={columns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowNoun="page.shared.gridRowUser" rowTestId={(row) => `row-${row.id}`} />);
 
     expect(screen.getByTestId("row-row-1")).not.toHaveClass("cursor-pointer");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -272,6 +277,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={metaColumns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         meta={{ label: "draft" }}
       />,
@@ -289,6 +295,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
           { id: "row-2", lifecycle: "Inactive", name: "Beta" },
         ]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `test-row-${row.id}`}
         search={{ label: "Find a row", testId: "grid-search" }}
@@ -316,6 +323,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={data}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `test-row-${row.id}`}
         search={{ label: "Find a row" }}
@@ -344,6 +352,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={data}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `test-row-${row.id}`}
         searchTerm={searchTerm}
@@ -372,6 +381,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={data}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         search={{ label: "Find a row" }}
       />,
@@ -400,6 +410,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={data}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         jumpToRow={{ rowId, label: "Jump to Name 5", testId: "test-jump" }}
         rowTestId={(row) => `test-row-${row.id}`}
@@ -490,6 +501,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={rows}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         landOnRowId={landOnRowId}
         rowTestId={(row) => `test-row-${row.id}`}
@@ -533,6 +545,32 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     });
   });
 
+  it("always prints how many rows it holds with the page's noun, and how many of them a search leaves", () => {
+    const grid = (rows: Array<{ id: string; lifecycle: string; name: string }>) => (
+      <DataGrid
+        columns={columns}
+        data={rows}
+        emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowEntry"
+        search={{ label: "Find a row", testId: "grid-search" }}
+        showColumnFilters={false}
+        tableTestId="grid-table"
+      />
+    );
+    const row = (index: number) => ({ id: `row-${index}`, lifecycle: "Active", name: index === 0 ? "Alpha" : `Beta ${index}` });
+    const { rerender } = render(grid(Array.from({ length: 1200 }, (_, index) => row(index))));
+    const count = screen.getByTestId("grid-table-row-count");
+    expect(count).toHaveTextContent(/^1,200 entries$/);
+
+    fireEvent.change(screen.getByTestId("grid-search"), { target: { value: "Alpha" } });
+    expect(count).toHaveTextContent(/^1 of 1,200 entries$/);
+
+    rerender(grid([row(0)]));
+    expect(count).toHaveTextContent(/^1 entry$/);
+    rerender(grid([]));
+    expect(count).toHaveTextContent(/^0 entries$/);
+  });
+
   it("puts the views and the search in one header inside the grid's card, above the table", () => {
     const onChange = vi.fn();
     render(
@@ -540,6 +578,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         search={{ label: "Find a row", testId: "grid-search" }}
         showColumnFilters={false}
         tableTestId="grid-table"
@@ -547,7 +586,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
           label: "Rows to show",
           onChange,
           options: [
-            { count: 1, label: "Active", value: "active" },
+            { label: "Active", value: "active" },
             { label: "History", value: "history" },
           ],
           value: "active",
@@ -561,7 +600,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     const grid = screen.getByTestId("grid-table");
     expect(views.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(search.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Active 1" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Active" })).toBeChecked();
 
     fireEvent.click(screen.getByRole("radio", { name: "History" }));
     expect(onChange).toHaveBeenCalledWith("history");
@@ -573,6 +612,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         search={{ label: "Find a row", testId: "grid-search" }}
         showColumnFilters={false}
         toolbarEnd={<button data-testid="grid-toolbar-end" type="button">Mine</button>}
@@ -597,6 +637,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
           { id: "row-2", lifecycle: "Active", name: "Beta" },
         ]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         tableTestId="grid-table"
         views={{
           label: "Rows to show",
@@ -621,6 +662,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
           columns={columns}
           data={rows(view)}
           emptyMessage="No rows matched."
+          rowNoun="page.shared.gridRowUser"
           getRowId={(row) => row.id}
           search={{ label: "Find a row" }}
           views={{
@@ -648,6 +690,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={[{ id: "row-1", lifecycle: "Final", name: "Alpha" }]}
         emptyMessage="No rows matched."
+        rowNoun="page.shared.gridRowUser"
         search={{ label: "Find a row", testId: "grid-search" }}
         showColumnFilters={false}
         tableTestId="grid-table"
@@ -677,6 +720,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={pinnedColumns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         emptyMessage="No rows."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
       />,
     );
@@ -698,6 +742,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }, { id: "row-2", lifecycle: "Inactive", name: "Beta" }]}
         detailRows={(row) => (row.id === "row-1" ? [{ id: "d1", testId: "detail-1", cells: { name: "First game", lifecycle: "Won" } }] : [])}
         emptyMessage="No rows."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `row-${row.id}`}
       />,
@@ -716,6 +761,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         columns={columns}
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }, { id: "row-2", lifecycle: "Inactive", name: "Beta" }]}
         emptyMessage="No rows."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `row-${row.id}`}
         rowTone={(row) => (row.id === "row-1" ? "danger" : undefined)}
@@ -738,6 +784,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
         data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
         detailRows={() => [{ id: "d1", testId: "detail-1", cells: { name: "Week 3" }, span: { fromColumnId: "lifecycle", content: "KC v BUF · Won" } }]}
         emptyMessage="No rows."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowActions={() => <button type="button">More</button>}
       />,

@@ -26,6 +26,7 @@ function MembersGrid(props: { showColumnFilters?: boolean; withSearch?: boolean 
       columns={COLUMNS}
       data={MEMBERS}
       emptyMessage="No members match."
+      rowNoun="page.shared.gridRowUser"
       getRowId={(member) => member.id}
       {...(withSearch ? { search: { label: "Search members" } } : {})}
       {...rest}
@@ -53,6 +54,7 @@ function MembersWithViews() {
       columns={COLUMNS}
       data={view === "owners" ? owners : MEMBERS}
       emptyMessage="No members match."
+      rowNoun="page.shared.gridRowUser"
       getRowId={(member) => member.id}
       search={{ label: "Find a member" }}
       showColumnFilters={false}
@@ -60,8 +62,8 @@ function MembersWithViews() {
         label: "Members to show",
         onChange: setView,
         options: [
-          { count: MEMBERS.length, label: "All", value: "all" },
-          { count: owners.length, label: "Owners", value: "owners" },
+          { label: "All", value: "all" },
+          { label: "Owners", value: "owners" },
         ],
         value: view,
       }}
@@ -110,7 +112,7 @@ const EVENT_COLUMNS: ColumnDef<SportEvent>[] = [
  * values per cell, so its filter offers Match any or Match all.
  */
 export const HeaderFilters: StoryObj = {
-  render: () => <DataGrid columns={EVENT_COLUMNS} data={EVENTS} emptyMessage="No events match." getRowId={(event) => event.id} />,
+  render: () => <DataGrid columns={EVENT_COLUMNS} data={EVENTS} emptyMessage="No events match." rowNoun="page.shared.gridRowEvent" getRowId={(event) => event.id} />,
 };
 
 const EXPLAINED_COLUMNS: ColumnDef<Member>[] = [
@@ -130,6 +132,7 @@ export const ColumnInfoAndRowIcons: StoryObj = {
         columns={EXPLAINED_COLUMNS}
         data={MEMBERS.slice(0, 4)}
         emptyMessage="No members match."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(member) => member.id}
         getRowLink={(member) => `/members/${member.id}`}
       />
@@ -137,6 +140,7 @@ export const ColumnInfoAndRowIcons: StoryObj = {
         columns={EXPLAINED_COLUMNS}
         data={MEMBERS.slice(4, 8)}
         emptyMessage="No members match."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(member) => member.id}
         openRowDialog={() => undefined}
       />
@@ -168,7 +172,7 @@ const QUEUED_JOB_COLUMNS: ColumnDef<QueuedJob>[] = [
  * arrives later still shows.
  */
 export const DateColumnOpensOnSpan: StoryObj = {
-  render: () => <DataGrid columns={QUEUED_JOB_COLUMNS} data={QUEUED_JOBS} emptyMessage="No jobs match." getRowId={(job) => job.id} />,
+  render: () => <DataGrid columns={QUEUED_JOB_COLUMNS} data={QUEUED_JOBS} emptyMessage="No jobs match." rowNoun="page.shared.gridRowJob" getRowId={(job) => job.id} />,
 };
 
 type Start = { id: string; name: string; tone: DataGridRowTone | undefined };
@@ -189,6 +193,7 @@ export const RowTones: StoryObj = {
       columns={[{ accessorKey: "name", header: "Watch", meta: { type: { kind: "text" } } }] satisfies ColumnDef<Start>[]}
       data={TONED_STARTS}
       emptyMessage="Nothing to watch."
+      rowNoun="page.shared.gridRowStart"
       getRowId={(start) => start.id}
       rowTone={(start) => start.tone}
       showColumnFilters={false}
