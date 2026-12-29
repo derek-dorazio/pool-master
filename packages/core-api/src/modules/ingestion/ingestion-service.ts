@@ -8,7 +8,6 @@
  */
 
 import { type ProviderCode,
-  syncMappingsOf,
   eventFeedRef,
   feedEventIdOf,
   eventSyncKindsOf,
@@ -62,7 +61,7 @@ export interface ProviderSummary {
   requestsPerMinute: number | null;
   /** Whether its webhooks are on: switched on for it and its signing secret set. */
   webhooksEnabled: boolean;
-  /** The active sport leagues whose events its sync creates. */
+  /** The active, synced sport leagues any of whose sync kinds reads it (`countSyncedByProvider`). */
   syncedSportLeagueCount: number;
   /** Its jobs that ended on its rate limit, or wait to retry after it, in the last 24 hours (#1881). */
   rateLimitedJobsLast24h: number;
@@ -176,7 +175,7 @@ export interface IngestionServiceDependencies {
   sportEvents: SportEventRepository;
   syncRuns: ProviderSyncRunRepository;
   /** The synced sport leagues, counted per provider on the provider list. */
-  sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
+  sportLeagues: Pick<SportLeagueRepository, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
   /** The Provider rows (#1997). */
   providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Whether each provider's webhooks are on, and its secret set. */
@@ -200,7 +199,7 @@ export class IngestionService {
   private readonly registry: ProviderRegistry;
   private readonly sportEvents: SportEventRepository;
   private readonly syncRuns: ProviderSyncRunRepository;
-  private readonly sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
+  private readonly sportLeagues: Pick<SportLeagueRepository, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
   private readonly providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   private readonly webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   private readonly jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
@@ -238,24 +237,14 @@ export class IngestionService {
     // Each provider is listed from its row, read now (#3383); an adapter built without a row is not a provider here.
     const rows = await this.providerSettings.findAll();
     const providerCodes = rows.map((row) => row.code);
-    const [eventSummaries, syncedLeagues, rateLimited, runCounts] = await Promise.all([
+    const [eventSummaries, syncedLeagueCounts, rateLimited, runCounts] = await Promise.all([
       this.sportEvents.summarizeByProviders(providerCodes),
-      this.sportLeagues.findEventSynced(),
+      this.sportLeagues.countSyncedByProvider(),
       this.jobHistory.countByScope({ errorType: JobErrorType.RATE_LIMITED, since: new Date(this.now().getTime() - DAY_MS) }),
       this.syncRuns.countFinishedByProvider(new Date(this.now().getTime() - HOUR_MS)),
     ]);
     const runCountsByProvider = new Map(runCounts.map((counts) => [counts.providerId, counts]));
-    const syncedLeagueCounts = new Map<ProviderCode, number>();
-    const leagueProviders = new Map<string, ProviderCode>();
-    for (const league of syncedLeagues) {
-      // A league counts once for each provider any of its kinds reads (#3288).
-      for (const { providerCode } of new Map(syncMappingsOf(league).map((mapping) => [mapping.providerCode, mapping])).values()) {
-        syncedLeagueCounts.set(providerCode, (syncedLeagueCounts.get(providerCode) ?? 0) + 1);
-      }
-      // Its rate-limit findings are its events provider's.
-      leagueProviders.set(league.id, league.eventsMapping.providerCode);
-    }
-    const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
+    const rateLimitedCounts = await this.countPerProvider(rateLimited);
     const summaries = rows.map((row): ProviderSummary => {
       const providerCode = row.code;
       const health = providerHealthOfRuns(runCountsByProvider.get(row.id));
@@ -280,15 +269,13 @@ export class IngestionService {
   /**
    * Job counts per provider (#1881): a sport league's own jobs belong to the provider that syncs
    * the league, and an event's jobs to the provider the event is
-   * linked to, read in one more query for all such events. A job on neither, on an unsynced
-   * league or on an event no longer there counts for none.
+   * linked to, each read in one query for all the leagues or events these jobs name. A job on
+   * neither, on an unsynced league or on an event no longer there counts for none.
    */
-  private async countPerProvider(
-    scopes: readonly BackgroundJobScopeCount[],
-    leagueProviders: ReadonlyMap<string, ProviderCode>,
-  ): Promise<Map<ProviderCode, number>> {
+  private async countPerProvider(scopes: readonly BackgroundJobScopeCount[]): Promise<Map<ProviderCode, number>> {
     const eventIds = [...new Set(scopes.flatMap((scope) => (scope.sportEventId ? [scope.sportEventId] : [])))];
-    const links = await this.sportEvents.findLinks(eventIds);
+    const sportLeagueIds = [...new Set(scopes.flatMap((scope) => (scope.sportEventId === null && scope.sportLeagueId !== null ? [scope.sportLeagueId] : [])))];
+    const [links, leagueProviders] = await Promise.all([this.sportEvents.findLinks(eventIds), this.sportLeagues.findEventsProviderCodes(sportLeagueIds)]);
     const eventProviders = new Map(links.map((link) => [link.id, link.providerCode]));
     const counts = new Map<ProviderCode, number>();
     for (const scope of scopes) {

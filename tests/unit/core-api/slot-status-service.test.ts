@@ -40,6 +40,8 @@ function slotStore(slots: SlotStatusState[]) {
   const noEventPlays = new Map<string, SeasonSlotStatusState>();
   const repo: SlotStatusRepository = {
     findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findEventSlots: async (sportEventId) => slots.filter((slot) => slot.sportEventId === sportEventId).map(({ matchStatuses: _matches, ...slot }) => slot),
+    findMatchStatuses: async (key) => [...(slots.find((each) => each.sportEventId === key.sportEventId && each.seasonSlotId === key.seasonSlotId)?.matchStatuses ?? [])],
     findSlots: async (asked) => slots.filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
     findSlotWithMatchStatuses: async (key) => {
       const slot = slots.find((each) => each.sportEventId === key.sportEventId && each.seasonSlotId === key.seasonSlotId);
@@ -89,12 +91,18 @@ function service(slots: SlotStatusState[], event: WholeSportEvent | null = event
     }),
   };
   const findings = { raise: jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined) };
-  const locks = { refreshHeldEventLocks: jest.fn(async (_sportEventIds: readonly string[], _created: readonly string[]) => ({ changedCount: 1 })) };
+  const locks = {
+    refreshHeldEventLocks: jest.fn(async (_sportEventIds: readonly string[], _created: readonly string[]) => ({ changedCount: 1 })),
+    refreshHeldSlotLocks: jest.fn(async (_sportEventId: string, _seasonSlotId: string) => ({ changedCount: 1 })),
+  };
   const competitions = {
     refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<WholeSportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => undefined),
     refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => undefined),
   };
-  const tiebreakers = { refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })) };
+  const tiebreakers = {
+    refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })),
+    refreshHeldSlot: jest.fn(async (_sportEventId: string, _seasonSlotId: string) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })),
+  };
   const contests = {
     countCoveringSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => GOES_LIVE),
     countFinishingWithSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => FINISH),
@@ -406,8 +414,10 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
     expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
-    expect(test.locks.refreshHeldEventLocks).toHaveBeenCalledWith([EVENT_ID], []);
-    expect(test.tiebreakers.refreshHeld).toHaveBeenCalledWith([EVENT_ID], { recordsResults: false });
+    expect(test.locks.refreshHeldSlotLocks).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
+    expect(test.tiebreakers.refreshHeldSlot).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
+    expect(test.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
+    expect(test.tiebreakers.refreshHeld).not.toHaveBeenCalled();
   });
 
   it('never moves a real slot\'s starts or locks when a root admin starts it, nor a test slot\'s when it is cancelled or completed after it started: the feed\'s starts lock a real slot', async () => {
@@ -415,16 +425,19 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     await set(real.admin, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
     expect(real.store.written[0].startsNow).toBeUndefined();
     expect(real.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
+    expect(real.locks.refreshHeldSlotLocks).not.toHaveBeenCalled();
     expect(real.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
 
     const cancelled = service([{ ...slot('slot-1', SeasonSlotStatus.SCHEDULED, []), isTestData: true }], undefined, () => SET_AT);
     await set(cancelled.admin, 'slot-1', SeasonSlotStatus.CANCELLED);
     expect(cancelled.store.written[0].startsNow).toBeUndefined();
+    expect(cancelled.locks.refreshHeldSlotLocks).not.toHaveBeenCalled();
     expect(cancelled.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
 
     const started = service([{ ...slot('slot-1', SeasonSlotStatus.IN_PROGRESS, []), isTestData: true }], undefined, () => SET_AT);
     await set(started.admin, 'slot-1', SeasonSlotStatus.COMPLETED);
     expect(started.store.written[0].startsNow).toBeUndefined();
+    expect(started.locks.refreshHeldSlotLocks).not.toHaveBeenCalled();
     expect(started.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
   });
 

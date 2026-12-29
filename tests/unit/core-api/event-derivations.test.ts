@@ -22,8 +22,10 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
         steps.push(`locks(${JSON.stringify(sportEventIds)}${created.length > 0 ? `, created ${JSON.stringify(created)}` : ''})`);
         return { changedCount: 1 };
       },
+      refreshHeldSlotLocks: async (sportEventId, seasonSlotId) => { steps.push(`slotLocks(${sportEventId}, ${seasonSlotId})`); return { changedCount: 1 }; },
     },
     tiebreakers: {
+      refreshHeldSlot: async (sportEventId, seasonSlotId) => { steps.push(`slotTiebreaker(${sportEventId}, ${seasonSlotId})`); return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged }; },
       refreshHeld: async (sportEventIds, options) => {
         steps.push(`tiebreakers(${JSON.stringify(sportEventIds)}${options?.recordsResults === false ? '' : ', records'})`);
         return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged };
@@ -274,12 +276,12 @@ describe('EventDerivations.afterAdminSlotSet', () => {
     expect(steps).toEqual(['slots(["event-1"], held ["event-1"], set ["slot-1"])', 'event(["event-1"])', 'competitions(["event-1"], ["playoffs"])']);
   });
 
-  it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does, under the event\'s row lock its caller already holds, taken no second time (#3080)', async () => {
+  it('works out the started test slot\'s own locks and tiebreaker game again first, and no other slot of the event, under the event\'s row lock its caller already holds, taken no second time (#3080)', async () => {
     const { service, steps } = derivations();
 
     await service.afterAdminSlotSet(set, sportEventPlayOf(buildSportEvent({ id: 'event-1' })), { startsNow: true });
 
-    expect(steps.slice(0, 3)).toEqual(['locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
-    expect(steps.some((step) => step.startsWith('rowLocks'))).toBe(false);
+    expect(steps.slice(0, 3)).toEqual(['slotLocks(event-1, slot-1)', 'slotTiebreaker(event-1, slot-1)', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
+    expect(steps.some((step) => /^(rowLocks|locks|tiebreakers)\(/.test(step))).toBe(false);
   });
 });

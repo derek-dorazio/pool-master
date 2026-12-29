@@ -349,6 +349,43 @@ describe('Sport and SportLeague repositories', () => {
     expect(rows.filter((row) => row.name.startsWith(tag)).map((row) => row.name)).toEqual([`${tag} Synced`]);
   });
 
+  it('countSyncedByProvider counts a league once for each provider any of its kinds reads, once where two kinds read the same provider, and leaves out an inactive league and one whose events no provider syncs (#4032)', async () => {
+    const sport = await golfSport();
+    const prisma = getPrisma();
+    const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const poolmasterLeague = await prisma.providerLeague.create({ data: { provider: { connect: { code: ProviderCode.POOLMASTER } }, code: `count-${randomUUID().slice(0, 8)}`, name: 'Counted', sport: { connect: { sport: Sport.GOLF } }, webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 41, typicalGameMinutes: 243, statCorrectionHours: 17 } });
+    const pgaTour = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'pga' }, select: { id: true } });
+    const league = async (kinds: ReadonlyArray<{ syncKinds: ProviderSyncKind[]; providerLeagueId: string }>) => {
+      const row = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Counted ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+      for (const each of kinds) await repository.setSyncProviders(row.id, each);
+      return row;
+    };
+    try {
+      const before = await repository.countSyncedByProvider();
+      const added = async () => {
+        const now = await repository.countSyncedByProvider();
+        return [ProviderCode.BALLDONTLIE, ProviderCode.POOLMASTER].map((code) => (now.get(code) ?? 0) - (before.get(code) ?? 0));
+      };
+
+      await league([{ syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: pgaTour.id }]);
+      expect(await added()).toEqual([1, 0]);
+      const twoProviders = await league([{ syncKinds: [ProviderSyncKind.EVENTS], providerLeagueId: pgaTour.id }, { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: poolmasterLeague.id }]);
+      expect(await added()).toEqual([2, 1]);
+
+      const noEvents = await league([{ syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: pgaTour.id }]);
+      const inactive = await league([{ syncKinds: [ProviderSyncKind.EVENTS], providerLeagueId: pgaTour.id }]);
+      await prisma.sportLeague.update({ where: { id: inactive.id }, data: { isActive: false } });
+      expect(await added()).toEqual([2, 1]);
+
+      // Each league's events provider, of the leagues asked about and synced.
+      await expect(repository.findEventsProviderCodes([twoProviders.id, noEvents.id, inactive.id, randomUUID()])).resolves.toEqual(new Map([[twoProviders.id, ProviderCode.BALLDONTLIE]]));
+      await expect(repository.findEventsProviderCodes([])).resolves.toEqual(new Map());
+    } finally {
+      await cleanupTestData();
+      await prisma.providerLeague.delete({ where: { id: poolmasterLeague.id } });
+    }
+  });
+
   it('reads each event-synced league with its own provider league\'s pace and its provider\'s, for a provider league written after the app started (#3384)', async () => {
     const sport = await golfSport();
     const prisma = getPrisma();

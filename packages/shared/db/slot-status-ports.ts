@@ -66,9 +66,25 @@ export interface SlotStatusRepository {
    * Every slot of the events with its Matches' statuses, each naming its event, in one read however
    * many events; empty for events that cover no slot, and for no events. For a caller that weighs
    * the events' slots together, as an event's own status is.
-   * Don't use for: slots the caller can name (`findSlots`).
+   * Don't use for: slots the caller can name (`findSlots`), or an event's slots as they stand, with
+   * no Match weighed (`findEventSlots`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]>;
+  /**
+   * Every slot of one event as it stands, with none of the play in it; empty for an event that
+   * covers no slot. Called by: a root admin's move of one of its slots (`AdminSlotStatusService`),
+   * whose event takes the status all its slots then give it.
+   * Don't use for: working out a slot's status, which needs its Matches (`findBySportEvents`), or
+   * slots the caller can name (`findSlots`).
+   */
+  findEventSlots(sportEventId: string): Promise<EventSlotState[]>;
+  /**
+   * The status of each Match played in one slot of one event; empty when it has none, or the event
+   * does not cover it. Called by: what completing the slot by hand will do
+   * (`AdminSlotStatusService`), for a slot it has read already.
+   * Don't use for: the slot itself with them (`findSlotWithMatchStatuses`).
+   */
+  findMatchStatuses(slot: EventSlotKey): Promise<MatchStatus[]>;
   /**
    * These slots of these events, in one read however many: what a settle job, a Re-settle and a
    * change to settled results read of the slots they name. A slot its event does not cover is left
@@ -80,7 +96,8 @@ export interface SlotStatusRepository {
   /**
    * One slot of one event with its Matches' statuses: what the Re-settle job weighs whether a
    * completed slot is being played again on. Null when the event does not cover it.
-   * Don't use for: a slot's status alone (`findSlots`).
+   * Don't use for: a slot's status alone (`findSlots`), or the Matches of a slot already read
+   * (`findMatchStatuses`).
    */
   findSlotWithMatchStatuses(slot: EventSlotKey): Promise<SlotStatusState | null>;
   /**

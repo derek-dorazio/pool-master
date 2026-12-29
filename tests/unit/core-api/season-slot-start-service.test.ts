@@ -80,7 +80,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
     seasons: {
       findSlotStartTargets: async () => { reads += 1; return slot === null ? [] : [slot]; },
       writeSlotStart: async ({ jobs, ...write }) => { writes.push(write); writtenJobs.push(jobs.map((job) => job.type)); },
-      findEventLocks: async () => [eventLocks()],
+      findSlotLocks: async () => eventLocks(),
     },
     sportEvents: { countContests },
     overrides,

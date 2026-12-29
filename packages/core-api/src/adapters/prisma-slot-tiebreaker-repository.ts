@@ -111,6 +111,11 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
     return slots.map(toSlotTiebreakerState);
   }
 
+  async findRuleSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerState | null> {
+    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: SLOT_TIEBREAKER_SELECT });
+    return slot === null ? null : toSlotTiebreakerState(slot);
+  }
+
   async findChoice(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerChoice | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: SLOT_CHOICE_SELECT });
     return slot === null ? null : toSlotTiebreakerChoice(slot);
