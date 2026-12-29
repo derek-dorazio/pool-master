@@ -67,6 +67,7 @@ import type {
   SportEventStatus,
   SportEventSlotTier,
   SportEventPickSetSlot,
+  SportEventPickSetTierCount,
   SportEventTierSlot,
   SlotPricing,
   SlotTierSettings,
@@ -1199,9 +1200,9 @@ export interface SportEventRepository {
   /**
    * Tiers in each event slot's set of each kind asked (#2044, #2054): by set kind, then slot id,
    * for every kind and slot asked about (0 where none), in one grouped read however many. For an
-   * event's summary, and the tier count of a contest's rules sentence and reminders
-   * (`SportEventTierService.countTiersOfSet`).
-   * Don't use for: how many are placed in each tier (`SportEventSlotTierRepository.countValuations`).
+   * event's summary.
+   * Don't use for: the tiers of the set a contest picks from
+   * (`SportEventSlotTierRepository.findPickSetTierCounts`), or how many are placed in each tier (`SportEventSlotTierRepository.countValuations`).
    */
   countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>>;
   /**
@@ -1953,6 +1954,15 @@ export interface SportEventSlotTierRepository {
    * Don't use for: a write to a set, its lock, or the layout it was tiered with (`findTierSlots`).
    */
   findPickSetSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetSlot[]>>;
+  /**
+   * How many tiers each set of the events' slots has (#4176), with which sets each slot holds, in
+   * play order, for each id asked about (empty where none), in one read however many events.
+   * Called by: `SportEventTierService.countTiersOfSets`, the "best N of M" of a leaderboard and a
+   * contest's rules sentence and reminders.
+   * Don't use for: a set's pricing (`findPickSetSlots`), or slots already in hand
+   * (`SportEventRepository.countTiers`).
+   */
+  findPickSetTierCounts(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetTierCount[]>>;
   /**
    * The event slot the event has in one Season slot (#3988), by the two ids that name it; null when
    * the event is not played in that Season slot. What a slot route checks its Season slot with.

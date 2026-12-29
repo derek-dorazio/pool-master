@@ -131,6 +131,7 @@ import type {
   SportEventSlotParticipantValuation,
   SportEventSlotTier,
   SportEventPickSetSlot,
+  SportEventPickSetTierCount,
   SportEventTierSlot,
   SportLeague,
   SportLeagueSeasonSlot,
@@ -2681,6 +2682,19 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
       return pickSetSlotsOf(missing, rows).map(({ id, slots }) => ({ id, slots: slots.map(({ pickSet }) => pickSet) }));
     });
     return slotsByEventId(sportEventIds, events);
+  }
+
+  async findPickSetTierCounts(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetTierCount[]>> {
+    if (sportEventIds.length === 0) return new Map();
+    // The tiers themselves, a handful a set, not a relation `_count`, which groups the whole table (#2253).
+    const rows = await this.prisma.sportEventSlot.findMany({
+      where: { sportEventId: { in: [...sportEventIds] } },
+      select: { ...PICK_SET_SLOT_SELECT, tiers: { select: { setKind: true } } },
+    });
+    return slotsByEventId(sportEventIds, pickSetSlotsOf(sportEventIds, rows).map(({ id, slots }) => ({ id, slots: slots.map(({ row, pickSet: { pricing: _pricing, ...pickSet } }) => {
+      const countOf = (setKind: TierSetKind) => row.tiers.filter((tier) => tier.setKind === setKind).length;
+      return { ...pickSet, tierCounts: { [TierSetKind.FIELD]: countOf(TierSetKind.FIELD), [TierSetKind.PLAYER]: countOf(TierSetKind.PLAYER) } };
+    }) })));
   }
 
   async findSlotId(sportEventId: string, seasonSlotId: string): Promise<string | null> {

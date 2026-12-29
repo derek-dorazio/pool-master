@@ -401,6 +401,22 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventSlotTierRepository.findPickSetTierCounts', () => {
+      it('answers the pick set slots in the same order, each with its own set\'s tier count and 0 for a slot with none, and an empty list for an unknown event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12), at(19)] });
+        const [first, later] = (await w.tiers.findPickSetSlots([event])).get(event) ?? [];
+        await tiersIn(w, first.id, 2);
+        await tiersIn(w, later.id, 3);
+        const unknown = randomUUID();
+        const counts = await w.tiers.findPickSetTierCounts([event, unknown]);
+        expect(counts.get(event)?.map(({ tierCounts, ...slot }) => [slot, tierCounts[TierSetKind.FIELD], tierCounts[TierSetKind.PLAYER]]))
+          .toEqual((await w.tiers.findPickSetSlots([event])).get(event)?.map(({ pricing: _pricing, ...slot }, index) => [slot, [2, 3, 0][index], 0]));
+        expect(counts.get(unknown)).toEqual([]);
+      });
+    });
+
     describe('SportEventSlotTierRepository.findSlotId', () => {
       it('answers the event\'s slot in the Season slot named, and null for a Season slot of another event and an unknown one', async () => {
         const w = world();

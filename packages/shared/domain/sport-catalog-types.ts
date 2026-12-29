@@ -6,7 +6,7 @@
  */
 
 import { ProviderSyncKind } from '@poolmaster/contract';
-import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
+import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision, TierSetKind } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
@@ -363,6 +363,9 @@ export interface SportEventTierSlot {
  * adds how the set was tiered and what its lock rule reads.
  */
 export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierLayout' | 'seasonSlotStatus' | 'locksAt'>;
+
+/** An event's slot as the count of a contest's tiers reads it (#4176): which sets it holds, and how many tiers its set of each kind has. */
+export type SportEventPickSetTierCount = Omit<SportEventPickSetSlot, 'pricing'> & { tierCounts: Readonly<Record<TierSetKind, number>> };
 
 // --- Matches (#698) -----------------------------------------------------------
 // Core event data, beside the round schedule: one game of one round, two sides and a result.

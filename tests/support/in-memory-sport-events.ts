@@ -1289,6 +1289,12 @@ export class InMemorySportEvents {
       // A tier slot without how it was tiered or locks (#3988), as the adapter's narrower select answers it.
       findPickSetSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, (this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : [])
         .map(({ tierLayout: _tierLayout, seasonSlotStatus: _seasonSlotStatus, locksAt: _locksAt, ...slot }) => slot)])),
+      // The fake keeps team (FIELD) sets only, as its tier reads do.
+      findPickSetTierCounts: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, (this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : [])
+        .map(({ tierLayout: _tierLayout, seasonSlotStatus: _seasonSlotStatus, locksAt: _locksAt, pricing: _pricing, ...slot }) => ({
+          ...slot,
+          tierCounts: { [TierSetKind.FIELD]: this.tierRows.filter((row) => row.sportEventSlotId === slot.id).length, [TierSetKind.PLAYER]: 0 },
+        }))])),
       findSlotId: async (sportEventId, seasonSlotId) => (this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [])
         .find((slot) => slot.seasonSlotId === seasonSlotId)?.id ?? null,
       findBySlot: async (slotId) => findBySlots([slotId]),

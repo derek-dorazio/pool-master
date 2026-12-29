@@ -215,7 +215,7 @@ export function requireTierSetSlot(sportEventId: string, slot: SportEventTierSlo
 export interface SlotSetChoice { seasonSlotId: string; setKind?: TierSetKind }
 
 /** The one of an event's slots whose set a contest picks from as `choice` names it, or undefined when it covers none. */
-function chosenSetSlot<Slot extends SportEventPickSetSlot>(slots: readonly Slot[], choice: ContestSetChoice): Slot | undefined {
+function chosenSetSlot<Slot extends Omit<SportEventPickSetSlot, 'pricing'>>(slots: readonly Slot[], choice: ContestSetChoice): Slot | undefined {
   return choice.setKind === TierSetKind.PLAYER
     ? contestPlayerSetSlot(slots, choice.coveredSlotDefinitionIds)
     : contestTierSetSlot(slots, choice.coveredSlotDefinitionIds);
@@ -393,17 +393,13 @@ export class SportEventTierService {
 
   /**
    * `countTiersOfSet` for several contests' sets at once (#4159), one count per ask in the order
-   * given: the settled lineup boards of a cup's contests, built together. Two statements however
+   * given: the lineup boards of a cup's contests, built together. One read however
    * many asks.
    * Don't use for: one contest's set (`countTiersOfSet`).
    */
   async countTiersOfSets(asks: readonly { sportEventId: string; choice: ContestSetChoice }[]): Promise<number[]> {
-    const slotsByEvent = await this.deps.tiers.findPickSetSlots([...new Set(asks.map((ask) => ask.sportEventId))]);
-    const chosen = asks.map(({ sportEventId, choice }) => ({ setKind: choice.setKind, slot: chosenSetSlot(slotsByEvent.get(sportEventId) ?? [], choice) }));
-    const slotIds = [...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))];
-    if (slotIds.length === 0) return asks.map(() => 0);
-    const counts = await this.deps.sportEvents.countTiers(slotIds, [...new Set(chosen.map(({ setKind }) => setKind))]);
-    return chosen.map(({ setKind, slot }) => (slot === undefined ? 0 : counts.get(setKind)?.get(slot.id) ?? 0));
+    const slotsByEvent = await this.deps.tiers.findPickSetTierCounts([...new Set(asks.map((ask) => ask.sportEventId))]);
+    return asks.map(({ sportEventId, choice }) => chosenSetSlot(slotsByEvent.get(sportEventId) ?? [], choice)?.tierCounts[choice.setKind] ?? 0);
   }
 
   /**
