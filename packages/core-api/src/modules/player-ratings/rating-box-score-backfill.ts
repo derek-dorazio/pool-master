@@ -53,7 +53,7 @@ class RatingBackfillGaveWayError extends Error implements DeferredJobError {
 }
 
 export interface RatingBoxScoreBackfillDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };
@@ -100,7 +100,7 @@ export class RatingBoxScoreBackfill {
 
   private async read(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<() => Promise<RatingBoxScoreBackfillRun>> {
     const nothing = { sportEventId: null, gamesAsked: 0, gamesWritten: 0, continued: false };
-    const sportLeague = await this.deps.sportLeagues.findById(payload.sportLeagueId);
+    const sportLeague = await this.deps.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (mapping === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);

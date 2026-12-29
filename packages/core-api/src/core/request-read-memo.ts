@@ -265,7 +265,12 @@ export const ReadMemoKey = {
   sportEventFieldResults: 'sport-event:field-results:',
   /** A week event's league and week number (#2314), by the event: under the event's prefix too; both are set once, so nothing forgets them sooner. */
   sportEventWeekName: 'sport-event:week-name:',
+  /** Every read of a sport league below sits under this prefix, so a write of the league forgets them all. */
   sportLeague: 'sport-league:',
+  sportLeagueSettings: 'sport-league:settings:',
+  sportLeagueSyncProviders: 'sport-league:sync-providers:',
+  sportLeagueName: 'sport-league:name:',
+  sportLeagueReleaseSettings: 'sport-league:release-settings:',
   user: 'user:',
 } as const;
 

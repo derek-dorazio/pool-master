@@ -105,7 +105,7 @@ async function seedBracketOfTwoRounds() {
 
 /** The game's result corrected by a root admin, the away team now winning 24-20, with no Re-settle run. */
 async function awayWonAfterAll(sportEventId: string, game: GameRow) {
-  const stored = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(sportEventId)).find((match) => match.id === game.id));
+  const stored = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findResultsBySportEvent(sportEventId)).find((match) => match.id === game.id));
   await correctResult(sportEventId, matchPlaceOf(stored), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
 }
 

@@ -66,7 +66,7 @@ interface Entry {
 }
 
 interface PicksWorld {
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
   standings: Pick<ContestEntryStandingRepository, 'findSettledChampions' | 'upsertMany'>;
@@ -149,7 +149,7 @@ async function postgresWorld(): Promise<PicksWorld> {
         loserAdvancesToSideNumber: null,
         seedGroupId: null, gameOneLock: null,
       }))));
-      const games = await matchRepo.findBySportEvent(event.id);
+      const games = await matchRepo.findResultsBySportEvent(event.id);
       return { sportEventId: event.id, game: (matchNumber) => expectDefined(games.find((match) => match.matchNumber === matchNumber)) };
     },
     entry: async (sportEventIds, contestType = ContestType.PICK_EM) => {
@@ -239,27 +239,6 @@ describeRepositoryContract<PicksWorld>(
   'Game picks',
   { postgres: postgresWorld, inMemory: inMemoryWorld },
   (world) => {
-    describe('SportEventRoundMatchRepository.findBySportEvent', () => {
-      it('answers the event\'s games in game order, not another event\'s', async () => {
-        const w = world();
-        const week = await w.week(AT);
-        await w.week(new Date(AT.getTime() + WEEK));
-        expect((await w.matches.findBySportEvent(week.sportEventId)).map((match) => match.matchNumber)).toEqual([1, 2, 3]);
-      });
-    });
-
-    describe('SportEventRoundMatchRepository.findBySportEvents', () => {
-      it('answers the events\' games, event by event in id order, each in game order', async () => {
-        const w = world();
-        const one = await w.week(AT);
-        const two = await w.week(new Date(AT.getTime() + WEEK));
-        await w.week(new Date(AT.getTime() + 2 * WEEK));
-        const [first, second] = [one, two].sort((left, right) => byText(left.sportEventId, right.sportEventId));
-        expect((await w.matches.findBySportEvents([one.sportEventId, two.sportEventId])).map((match) => match.id))
-          .toEqual([1, 2, 3].map((n) => first.game(n).id).concat([1, 2, 3].map((n) => second.game(n).id)));
-      });
-    });
-
     describe('SportEventRoundMatchRepository.findResultsBySportEvent', () => {
       it('answers the one event\'s games in game order with their results, and no other event\'s', async () => {
         const w = world();
@@ -269,7 +248,8 @@ describeRepositoryContract<PicksWorld>(
         const results = await w.matches.findResultsBySportEvent(week.sportEventId);
 
         expect(results.map((match) => match.id)).toEqual([1, 2, 3].map((n) => week.game(n).id));
-        expect(results).toEqual(await w.matches.findBySportEvents([week.sportEventId]));
+        expect(results.map((match) => match.matchNumber)).toEqual([1, 2, 3]);
+        expect(results.every((match) => match.games.every((game) => game.sideResults.length === 2))).toBe(true);
       });
     });
 

@@ -13,9 +13,7 @@ import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/even
 
 import { gameReadersOver, inMemoryMatchReads } from './in-memory-match-reads';
 import { unexercised } from './unexercised';
-import { movedToSlotsOf } from './moved-to-slots';
 import { previousEditionIdsAmong } from './sport-event-rows';
-import type { EventGames, SlotGameCounts } from '@poolmaster/shared/db';
 import type {
   CoveredProviderEvent,
   SportLeagueParticipantProviderMappingRepository,
@@ -56,13 +54,13 @@ import type {
 import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
+import { sportLeagueReadsOf, type WholeSportLeague } from './sport-league-reads';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
 import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
-import { matchSpread, openingRoundNumber } from '@poolmaster/shared/domain';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
 import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
@@ -84,7 +82,6 @@ import type {
   SportEventTierSlot,
   SlotPricing,
   SlotTierSettings,
-  SportLeague,
   BudgetPricingProfile,
   PlatformPricingProfile,
   PlatformTierProfile,
@@ -257,7 +254,7 @@ export const ODDS_FIRST: readonly FieldOrderBasis[] = [FieldOrderBasis.ODDS, Fie
 export class InMemorySportEvents {
   private sequence = 0;
   sports: SportConfig[] = [];
-  sportLeagues: SportLeague[] = [];
+  sportLeagues: WholeSportLeague[] = [];
   /** The profiles sport leagues name (#1844): golf's six tiers of ten, and Standard pricing. */
   platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const, lastTierMax: null })];
   platformPricingProfiles: PlatformPricingProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: [...ODDS_FIRST], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 })];
@@ -315,7 +312,7 @@ export class InMemorySportEvents {
     return { ...slot, competitionOrderIndex: 1, phase };
   }
 
-  addTestSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, startsAt: Date, overrides: Partial<SportLeagueSeasonSlot & { sportLeagueSeasonId: string }> = {}): string {
+  addTestSlot(sportLeague: Pick<WholeSportLeague, 'id' | 'currentSeasonId'>, startsAt: Date, overrides: Partial<SportLeagueSeasonSlot & { sportLeagueSeasonId: string }> = {}): string {
     const id = this.id('season-slot');
     this.seasonSlots.push({
       id, slotDefinitionId: 'slot-definition', key: 'TEST_EVENT', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
@@ -348,7 +345,7 @@ export class InMemorySportEvents {
    * A synced Season slot of the league's current Season (#2005), with no dates yet, mapped by
    * `place` (a string is a vendor id) and listed by a template unless `covered` is false. Answers its id.
    */
-  addSyncSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, place: ProviderPlace | string | null, options: { covered?: boolean } = {}): string {
+  addSyncSlot(sportLeague: Pick<WholeSportLeague, 'id' | 'currentSeasonId'>, place: ProviderPlace | string | null, options: { covered?: boolean } = {}): string {
     const id = this.addTestSlot(sportLeague, new Date(0), { isTestData: false, label: null, startsAt: null });
     if (place !== null) this.slotProviderPlaces.set(id, typeof place === 'string' ? vendorPlace(place) : place);
     if (options.covered ?? true) this.templateCoveredSlotIds.add(id);
@@ -377,7 +374,7 @@ export class InMemorySportEvents {
   placedGameIds = new Map<string, string[]>();
 
   /** A synced slot placed by date window, with `window` or none, listed by a template (#2012). Answers its id. */
-  addWindowSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, key: string, window: SlotWindow | null): string {
+  addWindowSlot(sportLeague: Pick<WholeSportLeague, 'id' | 'currentSeasonId'>, key: string, window: SlotWindow | null): string {
     const id = this.addSyncSlot(sportLeague, null);
     const slot = this.seasonSlots.find((candidate) => candidate.id === id);
     if (slot) Object.assign(slot, { key, window });
@@ -580,7 +577,7 @@ export class InMemorySportEvents {
     return row;
   }
 
-  addSportLeague(sportId: string, name = 'PGA Tour'): SportLeague {
+  addSportLeague(sportId: string, name = 'PGA Tour'): WholeSportLeague {
     const play = sportPlay(this.sports.find((row) => row.id === sportId)?.sport ?? Sport.GOLF);
     const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, platformLockProfileId: IN_MEMORY_PLATFORM_LOCK_PROFILE_ID, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
     this.sportLeagues.push(sportLeague);
@@ -812,9 +809,7 @@ export class InMemorySportEvents {
 
   sportLeagueRepo(): SportLeagueRepository {
     return {
-      findById: async (id) => this.sportLeagues.find((row) => row.id === id) ?? null,
-      findNames: unexercised('SportLeagueRepository.findNames'),
-      findByIds: unexercised('SportLeagueRepository.findByIds'),
+      ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
       edit: unexercised('SportLeagueRepository.edit'),
@@ -834,7 +829,6 @@ export class InMemorySportEvents {
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
       findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
       findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
-      findExistingIds: unexercised('SportLeagueRepository.findExistingIds'),
     };
   }
 
@@ -1351,7 +1345,7 @@ export class InMemorySportEvents {
   addLeagueWithPlatformTierProfile(
     layout: Pick<EqualGroupsLayout, 'tierCount' | 'tierSize'> & Partial<Pick<EqualGroupsLayout, 'lastTier' | 'lastTierMax'>>,
     sources: readonly FieldOrderBasis[] = ODDS_FIRST,
-  ): SportLeague {
+  ): WholeSportLeague {
     const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `TIERS_${layout.tierCount}_OF_${layout.tierSize}`, name: `${layout.tierCount} tiers of ${layout.tierSize}`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.EQUAL_GROUPS, lastTier: 'ALL_REMAINING' as const, lastTierMax: null, ...layout });
     this.platformTierProfiles.push(profile);
     return Object.assign(this.addSportLeague('sport-1', `League ${profile.id}`), { platformTierProfileId: profile.id });
@@ -1361,7 +1355,7 @@ export class InMemorySportEvents {
    * A sport league of its own naming a new RANGES tier profile (#2160) and a pricing profile with
    * Standard's values and the same sources, so the league's two profiles start with one source.
    */
-  addLeagueWithRangesTierProfile(ranges: TierRange[], sources: readonly FieldOrderBasis[]): SportLeague {
+  addLeagueWithRangesTierProfile(ranges: TierRange[], sources: readonly FieldOrderBasis[]): WholeSportLeague {
     const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `RANGES_${ranges.length}`, name: `${ranges.length} ranges`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.RANGES, ranges });
     this.platformTierProfiles.push(profile);
     const pricingId = this.id('pricing-profile');
@@ -1370,7 +1364,7 @@ export class InMemorySportEvents {
   }
 
   /** A sport league of its own naming a new pricing profile with these values (#1844). */
-  addLeagueWithPlatformPricingProfile(values: BudgetPricingProfile, sources: readonly FieldOrderBasis[] = ODDS_FIRST): SportLeague {
+  addLeagueWithPlatformPricingProfile(values: BudgetPricingProfile, sources: readonly FieldOrderBasis[] = ODDS_FIRST): WholeSportLeague {
     const id = this.id('pricing-profile');
     const profile: PlatformPricingProfile = stamp({ id, code: id.toUpperCase().replaceAll('-', '_'), description: 'A pricing profile for this test.', sources: [...sources], ...values });
     this.platformPricingProfiles.push(profile);
@@ -1593,20 +1587,24 @@ export class InMemorySportEvents {
   }
 
   /** Every stored match, whole: what the reads by shape, schedule and result are cut from. */
-  wholeMatches(): Promise<SportEventRoundMatchResults[]> {
-    return this.matchRepo().findBySportEvents([...new Set(this.matchRows.map((row) => row.sportEventId))]);
+  async wholeMatches(): Promise<SportEventRoundMatchResults[]> {
+    return this.matchesOf([...new Set(this.matchRows.map((row) => row.sportEventId))]);
   }
 
   /** The two event-owned readers of the games, the real ones, over this store's matches. */
   gameReaders() {
-    return gameReadersOver(inMemoryMatchReads(() => this.wholeMatches()));
+    return gameReadersOver({ ...inMemoryMatchReads(() => this.wholeMatches()), ...this.matchRepo() });
   }
 
-  matchRepo(): SportEventRoundMatchRepository {
-    const findBySportEvents = async (sportEventIds: readonly string[]) => this.matchRows
+  /** These events' stored matches, by event, then round and match number, each a copy. */
+  private matchesOf(sportEventIds: readonly string[]): SportEventRoundMatchResults[] {
+    return this.matchRows
       .filter((row) => sportEventIds.includes(row.sportEventId))
       .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || compareMatchPlaces(left, right))
       .map(copyMatch);
+  }
+
+  matchRepo(): SportEventRoundMatchRepository {
     const requireRow = (id: string) => {
       const row = this.matchRows.find((match) => match.id === id);
       if (!row) throw new Error('unknown match');
@@ -1656,14 +1654,10 @@ export class InMemorySportEvents {
           });
     };
     return {
-      findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
-      findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
-      findBySportEvents,
       ...inMemoryMatchReads(() => this.wholeMatches()),
       // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
-      countWeekGamesBySportEvents: async (sportEventIds) => countWeekGames(await findBySportEvents(sportEventIds), sportEventIds),
       findStructuresBySportEvents: async (sportEventIds) => {
-        const matches = (await findBySportEvents(sportEventIds)).map(({ games: _games, ...match }) => match);
+        const matches = this.matchesOf(sportEventIds).map(({ games: _games, ...match }) => match);
         // Every match's sides seat their slot's teams, a FIELD round's too (the store keeps those as
         // its side results): in event, round, match and side order, as the adapter reads them.
         const roundNumberOf = (match: { sportEventId: string; slot: { seasonSlotId: string } }) => this.roundRows.find((round) => round.sportEventId === match.sportEventId && round.slot.seasonSlotId === match.slot.seasonSlotId)?.roundNumber ?? 0;
@@ -1858,25 +1852,4 @@ export function slotDatesOver(seasons: Pick<SportLeagueSeasonRepository, 'record
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
     now: () => new Date(),
   });
-}
-
-/**
- * Each event's games as the adapter's `countWeekGamesBySportEvents` counts them in the database
- * (#3956), counted here over matches in memory: head-to-head games not cancelled, by slot
- * definition, those with no spread on either side, and the opening round's with a side still to be
- * decided. The match-structures integration test holds the adapter to the same answer.
- */
-export function countWeekGames(matches: readonly SportEventRoundMatchResults[], sportEventIds: readonly string[]): Map<string, EventGames> {
-  const played = matches.filter((match) => match.status !== MatchStatus.CANCELLED);
-  return new Map(sportEventIds.map((sportEventId) => {
-    const games = played.filter((match) => match.sportEventId === sportEventId);
-    const openingRound = openingRoundNumber(games);
-    const bySlotDefinition = new Map<string, SlotGameCounts>();
-    for (const match of games) {
-      const counts = bySlotDefinition.get(match.slot.slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
-      bySlotDefinition.set(match.slot.slotDefinitionId, { games: counts.games + 1, withoutSpread: counts.withoutSpread + (matchSpread(match) === null ? 1 : 0) });
-    }
-    const undecidedOpeningRound = games.filter((match) => match.roundNumber === openingRound && match.sides.some((side) => side.sportEventParticipantId === null)).length;
-    return [sportEventId, { bySlotDefinition, undecidedOpeningRound }] as const;
-  }));
 }

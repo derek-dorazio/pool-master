@@ -41,14 +41,14 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportLeagueRepository.findById', () => {
+    describe('SportLeagueRepository.findSettings', () => {
       it('answers the sport league by its id, switched off as it is, and null for an id no league has', async () => {
         const w = world();
         const league = await w.sportLeague({ isActive: false });
         await w.sportLeague();
-        const found = await w.sportLeagues.findById(league.id);
+        const found = await w.sportLeagues.findSettings(league.id);
         expect({ id: found?.id, isActive: found?.isActive }).toEqual({ id: league.id, isActive: false });
-        expect(await w.sportLeagues.findById(randomUUID())).toBeNull();
+        expect(await w.sportLeagues.findSettings(randomUUID())).toBeNull();
       });
     });
 
@@ -81,7 +81,7 @@ describeRepositoryContract<SportEventsWorld>(
       it('answers the tier profile the sport league names, and null for a league that does not exist', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const named = (await w.sportLeagues.findById(league.id))?.platformTierProfileId;
+        const named = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId;
         expect((await w.tierProfiles.findBySportLeague(league.id))?.id).toBe(named);
         expect(await w.tierProfiles.findBySportLeague(randomUUID())).toBeNull();
       });
@@ -91,7 +91,7 @@ describeRepositoryContract<SportEventsWorld>(
       it('answers the tier profile by its id, and null for an id no profile has', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const named = (await w.sportLeagues.findById(league.id))?.platformTierProfileId ?? '';
+        const named = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId ?? '';
         expect((await w.tierProfiles.findById(named))?.id).toBe(named);
         expect(await w.tierProfiles.findById(randomUUID())).toBeNull();
       });
@@ -101,7 +101,7 @@ describeRepositoryContract<SportEventsWorld>(
       it('answers the pricing profile the sport league names, and null for a league that does not exist', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const named = (await w.sportLeagues.findById(league.id))?.platformPricingProfileId;
+        const named = (await w.sportLeagues.findSettings(league.id))?.platformPricingProfileId;
         expect((await w.pricingProfiles.findBySportLeague(league.id))?.id).toBe(named);
         expect(await w.pricingProfiles.findBySportLeague(randomUUID())).toBeNull();
       });
@@ -111,7 +111,7 @@ describeRepositoryContract<SportEventsWorld>(
       it('says a stored pricing profile exists, and that an id no profile has does not', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const named = (await w.sportLeagues.findById(league.id))?.platformPricingProfileId ?? '';
+        const named = (await w.sportLeagues.findSettings(league.id))?.platformPricingProfileId ?? '';
         expect(await w.pricingProfiles.exists(named)).toBe(true);
         expect(await w.pricingProfiles.exists(randomUUID())).toBe(false);
       });
@@ -367,7 +367,7 @@ describeRepositoryContract<SportEventsWorld>(
         const asked = [second, first, randomUUID()];
         const found = await w.events.findNoticeEvents(asked);
         expect(ids(found).sort(byText)).toEqual([first, second].sort(byText));
-        const leagueName = (await w.sportLeagues.findById(league.id))?.name;
+        const leagueName = (await w.sportLeagues.findNames([league.id])).get(league.id);
         expect(found.map((event) => event.sportLeagueName)).toEqual([leagueName, leagueName]);
         expect(await w.events.findNoticeEvents([])).toEqual([]);
       });

@@ -97,6 +97,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
   /** The settings the latest `reminders` was built with, which the sweep reads too. */
   let sweepConfig = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
 
+  const games = () => gameReadersOver(inMemoryMatchReads(async () => matches)).eventGames;
+
   function reminders(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): EntryReminders {
     sweepConfig = config;
     const email = new EmailService({ now: () => new Date(),
@@ -128,17 +130,17 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           return world.configurationRepo().findSummarySettingsByContest(contestId);
         },
       },
-      matches: {
-        findBySportEvent: async (sportEventId) => {
-          reads.push(`matches:${sportEventId}`);
-          return matches.filter((match) => match.sportEventId === sportEventId);
+      eventGames: {
+        gameLocks: async (gameIds) => {
+          reads.push(`gameLocks:${gameIds.join(',')}`);
+          return games().gameLocks(gameIds);
         },
-        findBySportEvents: async (sportEventIds) => {
-          reads.push(`matches:${sportEventIds.join(',')}`);
-          return matches.filter((match) => sportEventIds.includes(match.sportEventId));
+        slotShapes: async (sportEventIds, seasonSlotIds) => {
+          reads.push(`slotShapes:${seasonSlotIds.join(',')}`);
+          return games().slotShapes(sportEventIds, seasonSlotIds);
         },
+        slotSchedules: (sportEventIds, seasonSlotIds) => games().slotSchedules(sportEventIds, seasonSlotIds),
       },
-      eventGames: gameReadersOver(inMemoryMatchReads(async () => matches)).eventGames,
       slotStandings: world.slotStandingRepo(),
       entries: world.entryRepo(),
       picks: world.pickRepo(),
@@ -154,9 +156,9 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
         salaryCaps: async () => new Map(),
       },
       sportLeagues: {
-        findById: async (id) => {
-          reads.push(`sportLeague:${id}`);
-          return world.sportLeagueRepo().findById(id);
+        findNames: async (ids) => {
+          reads.push(...ids.map((id) => `sportLeague:${id}`));
+          return world.sportLeagueRepo().findNames(ids);
         },
       },
       squares: { findSquares: async (contestId) => boxes.filter((box) => box.contestId === contestId) },
@@ -399,6 +401,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     await enter(contest.id, submitted.squad.id, week7.id);
 
     await sweep(reminders(), CLOSES_AT);
+    // Only the week still ahead is asked about, and no Game's lock: a week closes at its slot's own.
+    expect(reads.filter((read) => /^(slotShapes|gameLocks):/.test(read))).toEqual([`slotShapes:${expectDefined(contest.coveredSlots.at(1)).seasonSlotId}`]);
     await sweep(reminders(), new Date(CLOSES_AT.getTime() + 10 * 60_000));
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
@@ -417,7 +421,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(abouts()).toEqual([expect.objectContaining({ kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, hoursBefore: 48 })]);
   });
 
-  it('sends no opened notice for a contest\'s first week, which the new contest email told of, nor for a later week while it is still being picked', async () => {
+  it('sends no opened notice for a contest\'s first week, which the new contest email told of, nor for a later week while it is still being picked, and reads no matchups to know it', async () => {
     const league = world.addLeague();
     const week6 = world.addSportEvent({ name: 'Week 6', startDate: new Date(CLOSES_AT.getTime() + 5 * 24 * HOUR) });
     const week7 = world.addSportEvent({ name: 'Week 7', startDate: new Date(CLOSES_AT.getTime() + 12 * 24 * HOUR) });
@@ -427,6 +431,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     await sweep(reminders(), CLOSES_AT);
 
     expect(outbox.rows).toEqual([]);
+    expect(reads.filter((read) => /^(slotShapes|gameLocks):/.test(read))).toEqual([]);
     expect(world.reminderChecks.get(contest.id)).toEqual(before(week6.startDate, 48));
   });
 
@@ -658,6 +663,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(remindedUserIds()).toEqual([nora.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('You haven\'t claimed a box on the Super Bowl Squares grid yet.');
     expect(outbox.rows[0]?.textBody).toContain('Game starts in 1 day: Thu, Apr 9, 2026');
+    expect(reads.filter((read) => /^(slotShapes|gameLocks):/.test(read))).toEqual(['gameLocks:big-game-g1']);
 
     world.contests.set(contest.id, { ...contest, drawnAt: new Date() });
     await sweep(reminders(), before(CLOSES_AT, 3, 1));

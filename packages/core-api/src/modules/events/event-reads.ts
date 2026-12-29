@@ -1,6 +1,6 @@
 /**
  * One fan-out's shared reads (#1199). An event's transition starts, settles or reminds every
- * contest on it, and each contest would otherwise read the same matches, events, sport league and
+ * contest on it, and each contest would otherwise read the same events, sport league and
  * tiers again: hundreds of contests on an NFL week or a major. A fan-out builds these wrappers
  * once, before its loop, so each is read once for all of its contests.
  *
@@ -9,8 +9,8 @@
  * have without the wrapper. Each answer is a fresh array, so no contest can change another's.
  */
 
-import type { SportEventRoundMatchRepository, SportEventRepository } from '@poolmaster/shared/db';
-import type { SportEvent, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import type { SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { SportEvent } from '@poolmaster/shared/domain';
 import type { ContestSetChoice, SportEventTierService } from './sport-event-tier-service';
 
 /** `load`, read once per key: later calls for the key share the first call's answer. */
@@ -41,23 +41,21 @@ export function readEventsOnce(
   };
 }
 
-/**
- * Each event's matches, read once, by event or across events: the events not read yet are read
- * together. Answers as the repository does, by event and then in match-number order.
- */
-export function readEventMatchesOnce(
-  source: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>,
-): Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'> {
-  const answers = new Map<string, Promise<SportEventRoundMatchResults[]>>();
-  const findBySportEvents = async (ids: readonly string[]): Promise<SportEventRoundMatchResults[]> => {
-    const sportEventIds = [...new Set(ids)].sort();
-    const answered = readTogether(answers, sportEventIds, async (missing) => {
-      const matches = await source.findBySportEvents(missing);
-      return (id) => matches.filter((match) => match.sportEventId === id);
-    });
-    return (await Promise.all(answered)).flat();
+/** Sport leagues' names, each read once: the ids not read yet are read together. */
+export function readSportLeagueNamesOnce(source: Pick<SportLeagueRepository, 'findNames'>): Pick<SportLeagueRepository, 'findNames'> {
+  const answers = new Map<string, Promise<string | undefined>>();
+  return {
+    findNames: async (ids) => {
+      const names = await Promise.all(readTogether(answers, ids, async (missing) => {
+        const found = await source.findNames(missing);
+        return (id) => found.get(id);
+      }));
+      return new Map(ids.flatMap((id, index) => {
+        const name = names[index];
+        return name === undefined ? [] : [[id, name] as const];
+      }));
+    },
   };
-  return { findBySportEvent: (sportEventId) => findBySportEvents([sportEventId]), findBySportEvents };
 }
 
 function remember<T>(answers: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {

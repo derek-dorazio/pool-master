@@ -50,7 +50,6 @@ import type {
   ContestEntry,
   League,
   LeagueMembership,
-  SportLeague,
   SportLeagueSeasonSlot,
   Squad,
   SquadMembership,
@@ -1027,9 +1026,8 @@ export class InMemoryContestWorld {
   }
 
   /** Every sport league, named by its id and keeping its calendar in UTC: the emails about an event name its sport league. */
-  sportLeagueRepo(): Pick<SportLeagueRepository, 'findById' | 'findByIds'> {
-    const leagueOf = (id: string) => ({ id, name: this.sportLeagueNameOf(id), timeZone: 'UTC' }) as SportLeague;
-    return { findById: async (id) => leagueOf(id), findByIds: async (ids) => ids.map(leagueOf) };
+  sportLeagueRepo(): Pick<SportLeagueRepository, 'findNames'> {
+    return { findNames: async (ids) => new Map(ids.map((id) => [id, this.sportLeagueNameOf(id)])) };
   }
 
   private sportLeagueNameOf(id: string): string {
@@ -1191,7 +1189,7 @@ export class InMemoryContestWorld {
 
   /**
    * Everything ContestService needs, wired to this world. The world keeps no games, so a test of
-   * game picks passes `predictions`, `matches` and `gameReaders()` from an `InMemoryGamePicks` over it.
+   * game picks passes `predictions` and `gameReaders()` from an `InMemoryGamePicks` over it.
    */
   contestServiceDeps(overrides: Partial<ContestServiceDeps> = {}): ContestServiceDeps {
     return {
@@ -1215,7 +1213,6 @@ export class InMemoryContestWorld {
       },
       participants: { findByIds: async () => [] },
       fieldRows: { findByIds: async () => [] },
-      matches: { findBySportEvent: async () => [], findBySportEvents: async () => [] },
       ...noGames(),
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),

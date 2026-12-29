@@ -94,7 +94,6 @@ import type {
   LockedPredictionWeek,
   SportLeagueParticipantRepository,
   WeekPollReader,
-  SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRow,
@@ -135,14 +134,12 @@ export interface PredictionServiceDeps {
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById'>;
-  /** The slot each moved game now plays in, for a voided pick's words. */
-  matches: Pick<SportEventRoundMatchRepository, 'findMovedToSlots'>;
   /**
    * The games a pick screen lists, with their kickoffs and locks and who won: a week's, a whole
    * bracket's or a preview's; the games of a survivor contest's other open weeks (#4052); and the
-   * games whose picks are void. No score is among them (#4064).
+   * games whose picks are void, each moved one's with the slot it now plays in. No score is among them (#4064).
    */
-  eventGames: Pick<EventGamesReads, 'slotShapes' | 'slotSchedules' | 'gameSchedules' | 'gamesOutOfSlot'>;
+  eventGames: Pick<EventGamesReads, 'slotShapes' | 'slotSchedules' | 'gameSchedules' | 'gamesOutOfSlot' | 'movedToSlots'>;
   /** The scores of a week still being played, for a pool against the spread only. */
   gameResults: Pick<GameResultsReads, 'slotResults'>;
   /** What a survivor contest's settled weeks saved (#4052). */
@@ -1216,7 +1213,7 @@ export class PredictionService {
       againstTheSpread: pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
-      window: cutoffTiming(contestCutoff(rules, { squaresGame: undefined, coveredSlots }), sportEvent, matches),
+      window: cutoffTiming(contestCutoff(rules, { squaresGame: undefined, coveredSlots }), sportEvent, []),
       field,
       seedOf: knockoutSeeds(field),
       withdrawn: withdrawnRowIds(field, matches),
@@ -1269,7 +1266,7 @@ export class PredictionService {
   private async voidedPicksView(context: WeekContext, teams: TeamLookup): Promise<VoidedGamePickView[]> {
     if (!context.ownEntry) return [];
     const moved = context.voidedPredictions.filter((prediction) => prediction.void?.reason === PredictionVoidReason.GAME_MOVED);
-    const movedTo = moved.length === 0 ? new Map<string, SportEventRoundSlot>() : await this.deps.matches.findMovedToSlots(moved.map((prediction) => prediction.sportEventRoundMatchId));
+    const movedTo = moved.length === 0 ? new Map<string, SportEventRoundSlot>() : await this.deps.eventGames.movedToSlots(moved.map((prediction) => prediction.sportEventRoundMatchId));
     return context.voidedPredictions.flatMap((prediction) => {
       if (prediction.void === null) return [];
       const slot = movedTo.get(prediction.sportEventRoundMatchId);

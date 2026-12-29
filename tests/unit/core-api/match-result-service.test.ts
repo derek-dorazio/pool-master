@@ -403,7 +403,7 @@ describe('MatchResultService.recordResult', () => {
 
   it('records when the result came in, and moves it with a correction (#1889)', async () => {
     const { store, event } = await setup();
-    const completedAtOf = async () => matchCompletedAt(expectDefined((await store.matchRepo().findBySportEvent(event.id)).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1'));
+    const completedAtOf = async () => matchCompletedAt(expectDefined((await store.matchRepo().findResultsBySportEvent(event.id)).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1'));
     const corrected = new Date(AS_OF.getTime() + 60_000);
     let now = AS_OF;
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => now });
@@ -455,7 +455,7 @@ describe('MatchResultService.recordResult', () => {
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
 
     expect(findBySportEvent).toHaveBeenCalledTimes(1);
-    expect(bracket).toEqual((await store.matchRepo().findBySportEvent(event.id)).map(homeAwayOf));
+    expect(bracket).toEqual((await store.matchRepo().findResultsBySportEvent(event.id)).map(homeAwayOf));
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))?.homeSportEventParticipantId).toBe(vermont.id);
   });
 
@@ -983,7 +983,7 @@ describe('MatchResultService.enterGameStatus', () => {
     const results = resultService({ ...NO_SETTLED_SLOTS, games: NO_GAME_SCORE_WRITES, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: gameSettlement().domainEvents, now: () => AS_OF });
 
     await expect(results.writeGameStatus(event.id, 'no-such-game', MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
-    expect((await store.matchRepo().findBySportEvent(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
+    expect((await store.matchRepo().findResultsBySportEvent(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
   });
 
   it('takes a root admin\'s game status on a completed event past its correction window, which bounds only the feed (#3798)', async () => {
@@ -1939,7 +1939,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
         },
       },
     });
-    const [match] = await matches.findBySportEvent(event.id);
+    const [match] = await matches.findResultsBySportEvent(event.id);
     const game = expectDefined(match.games.at(0));
     return { store, event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, settlement };
   }
@@ -2009,7 +2009,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     const played = await weekWithSettledSlots();
     const decided = await weekWithSettledSlots();
     await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
-    const decidedMatch = expectDefined((await decided.matches.findBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
+    const decidedMatch = expectDefined((await decided.matches.findResultsBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
 
     expect(sidePeriodScoresChangeOf(played.match, played.game)).toBeNull();
     expect(sidePeriodScoresChangeOf(decidedMatch, expectDefined(decidedMatch.games.at(0)))).toEqual({ sportEventId: decided.event.id, seasonSlotIds: [], changedGames: [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }] });
@@ -2019,7 +2019,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     const played = await weekWithSettledSlots();
     const decided = await weekWithSettledSlots();
     await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
-    const decidedMatch = expectDefined((await decided.matches.findBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
+    const decidedMatch = expectDefined((await decided.matches.findResultsBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
 
     expect(sideFinalChangeOf(played.match, played.game)).toBeNull();
     expect(sideFinalChangeOf(decidedMatch, expectDefined(decidedMatch.games.at(0)))).toEqual({ sportEventId: decided.event.id, seasonSlotIds: [decided.match.slot.seasonSlotId], changedGames: [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }] });

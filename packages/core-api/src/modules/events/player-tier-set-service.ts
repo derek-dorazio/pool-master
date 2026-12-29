@@ -43,7 +43,7 @@ import { SOURCE_BY_BASIS } from './sport-event-tier-service';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 
 export interface PlayerTierSetServiceDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findPlayerTierProfileId'>;
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById'>;
   /** The slots due a set: the one read of the league's events a build makes. */
   sportEvents: Pick<SportEventRepository, 'findPlayerSetDue'>;
@@ -87,8 +87,8 @@ export class PlayerTierSetService {
    * ratings and names once, however many players.
    */
   async buildDue(sportLeagueId: string, ratedAsOfSeasonSlotId: string | null, ratedAt: Date | null = null): Promise<PlayerTierSetsBuilt> {
-    const league = await this.deps.sportLeagues.findById(sportLeagueId);
-    if (league === null || league.playerPlatformTierProfileId === null) return NOTHING_BUILT;
+    const playerTierProfileId = await this.deps.sportLeagues.findPlayerTierProfileId(sportLeagueId);
+    if (playerTierProfileId === null) return NOTHING_BUILT;
     if (ratedAsOfSeasonSlotId !== null) {
       const waiting = await this.deps.finalBoxScores.waitingOn([ratedAsOfSeasonSlotId]);
       if (waiting !== null) {
@@ -102,11 +102,11 @@ export class PlayerTierSetService {
       }
     }
     const [profile, due] = await Promise.all([
-      this.deps.platformTierProfiles.findById(league.playerPlatformTierProfileId),
+      this.deps.platformTierProfiles.findById(playerTierProfileId),
       this.deps.sportEvents.findPlayerSetDue(sportLeagueId, ratedAsOfSeasonSlotId, this.deps.now()),
     ]);
     if (profile === null) {
-      throw new Error(`Player tier profile ${league.playerPlatformTierProfileId} of sport league ${sportLeagueId} was not found.`);
+      throw new Error(`Player tier profile ${playerTierProfileId} of sport league ${sportLeagueId} was not found.`);
     }
     const written: string[] = [];
     for (const slot of due) {
