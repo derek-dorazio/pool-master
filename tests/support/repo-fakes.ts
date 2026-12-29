@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, OpenContestWindow, ContestWithSport, ListedContest, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import type { UserDeleteDependencyCounts } from '../../packages/core-api/src/modules/users/user-lifecycle';
 import type { UserDependents } from '../../packages/core-api/src/modules/users/user-service';
@@ -737,6 +737,15 @@ export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSo
   const { contestType, sportEventIds, drawnAt, squaresGame } = contest;
   const coveredSlots = contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }));
   return { contestType, sportEventIds, drawnAt, squaresGame, coveredSlots };
+}
+
+/** The contest as `findCurrentByLeague` reads it for the league's list: what a row shows, and its slots' own facts. */
+export function listedOf(contest: ContestWithSport): ListedContest {
+  const { leagueId, championshipYear, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
+  return {
+    ...openWindowOf(contest), leagueId, championshipYear, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
+    coveredSlots: contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber })),
+  };
 }
 
 /** The contest as `findOpenWindowsByLeague` reads it: its name, and what decides whether it takes entries now. */

@@ -13,7 +13,7 @@ import {
   type PrismaEmailMessageRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
-import { LOCK_LIMIT, recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
+import { LOCK_LIMIT, recordStatements, statementCounts, statementParams, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
 import { expectSameStatementCount } from '../query-scaling';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -680,6 +680,35 @@ describe('ContestRepository', () => {
     const { result, statements } = await recordStatements(read);
     return { result, sql: statements.map(({ sql }) => sql).filter((sql) => sql.startsWith('SELECT "')) };
   }
+
+  it("lists a league's current contests with each Season slot read once, by id in one statement, however many of the contests cover it, and in play order whatever order its slots were stored in (#4146)", async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const later = await createLaterEvent(suffix);
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    for (const name of ['First', 'Second', 'Third']) await createContest(league.id, [event.id, later.event.id], name, ContestStatus.OPEN);
+    // The fixture stores covered slots by start: stored again latest first, so the order answered is the read's own.
+    const prisma = getPrisma();
+    const stored = await prisma.contestSeasonSlot.findMany({
+      where: { contest: { leagueId: league.id } },
+      orderBy: { seasonSlot: { startsAt: 'desc' } },
+      select: { id: true, contestId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionSlotId: true },
+    });
+    await prisma.contestSeasonSlot.deleteMany({ where: { id: { in: stored.map(({ id }) => id) } } });
+    await prisma.contestSeasonSlot.createMany({ data: stored });
+
+    const { result, statements } = await recordStatements(() => repos().contests.findCurrentByLeague(league.id, now));
+
+    expect(result.map(({ sportEventIds }) => sportEventIds)).toEqual([1, 2, 3].map(() => [event.id, later.event.id]));
+    const slotReads = statementsOn(statements, StatementVerb.SELECT, 'sport_league_season_competition_slots');
+    const slotIds = new Set(result.flatMap(({ coveredSlots }) => coveredSlots.map(({ seasonSlotId }) => seasonSlotId)));
+    expect(slotReads).toHaveLength(1);
+    const asked = statementParams(expectDefined(slotReads.at(0))).filter((param) => typeof param === 'string');
+    expect(asked.sort()).toEqual([...slotIds].sort());
+    // Which slots a contest covers is read as ids alone.
+    const links = statementsOn(statements, StatementVerb.SELECT, 'contest_season_slots');
+    expect(links).toHaveLength(1);
+    expect(expectDefined(links.at(0)).sql).not.toContain('counted_game_count');
+  });
 
   it("lists only a league's open contests with their entry windows, reading no slot definition, Season or configuration (#3978)", async () => {
     const { league, event } = await createLeagueAndEvent();
