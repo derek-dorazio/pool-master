@@ -33,7 +33,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  PickEmLeaderboardResponseSchema,
   SportEventBracketResponseSchema,
   SportEventRoundMatchResponseSchema,
 } from '@poolmaster/shared/dto';
@@ -48,6 +47,7 @@ import { expectDefined } from '../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf } from '../support/match-sides';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { pickEmLeaderboardSchema } from '../support/registered-schema';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 import { dtoSideTeam, homeSpreadRequest, readHomeAway } from '../support/match-requests';
@@ -236,11 +236,11 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     await seedUnit(db, async () => adaptersOver(db).backgroundJobs.enqueueReturning({ ...settleContestJob(systemJobRequests(db), contestId, new Date()), runAt: new Date(Date.now() + 3_000) }));
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
-    const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: bob.client, path: { contestId } })).data);
+    const board = expectMatchesSchema(pickEmLeaderboardSchema, (await getPickEmLeaderboard({ client: bob.client, path: { contestId } })).data);
     expect(board).toMatchObject({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
-    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalPoints])).toEqual([
-      [entries.alice, '1', 2],
-      [entries.bob, '2', 1],
+    expect(board.entries.map((entry) => [entry.id, entry.displayPosition, entry.totalText])).toEqual([
+      [entries.alice, '1', '2'],
+      [entries.bob, '2', '1'],
     ]);
   });
 });

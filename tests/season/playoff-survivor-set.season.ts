@@ -18,7 +18,7 @@
  * six Wild Card games with the 1 seeds on a bye, then four, two, and the Super Bowl alone. Each
  * scores the confidence of every pick that came true, and the pool completes after the Super Bowl.
  */
-import { getContest, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSurvivorLeaderboard, listEventParticipants, releaseEvent, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventBracket, getGamePicks, listEventParticipants, releaseEvent, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
@@ -26,6 +26,8 @@ import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-se
 import { must } from './harness';
 import { contestFromSetup, coveredSlots, enter, joinCastLeague, pickSlot, seasonCast, type Backing, type Member } from './journey';
 import { SeasonRun } from './run';
+import { openedPickEmBoard, openedSurvivorBoard } from '../support/opened-weekly-boards';
+
 
 const SET = 'american-football-2026-nfl-playoffs/nfl';
 const PLAYOFFS = 'nfl-playoffs-2025-season';
@@ -94,13 +96,13 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
     expect((await must(submitGamePicks({ client: players[name].client, path: path(name, roundNumber) }), `${name} submits`)).status).toBe(ContestEntryStatus.SUBMITTED);
   };
   const board = async () => {
-    const leaderboard = await must(getSurvivorLeaderboard({ client: players.eli.client, path: { contestId } }), 'Read the survivor board');
+    const leaderboard = await openedSurvivorBoard(players.eli.client, contestId);
     return {
       // A week per covered slot, each a round: in play order, the contest's covered slots' (#2016).
-      weeks: leaderboard.weeks.map((week) => [week.weekNumber, coveredSlotIds.indexOf(week.contestSeasonSlotId) + 1]),
-      entries: Object.fromEntries(leaderboard.entries.map((entry) => [entry.entryId, [
+      weeks: leaderboard.weeks.map((week) => coveredSlotIds.indexOf(week.contestSeasonSlotId) + 1),
+      entries: Object.fromEntries(leaderboard.entries.map((entry) => [entry.id, [
         // The week that put it out, by its place among the board's weeks (#2634: keyed by slot).
-        entry.displayPosition, entry.alive, weekPlaceOf(leaderboard, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+        entry.displayPosition, entry.alive, weekPlaceOf(leaderboard, entry.eliminatedInSlotId), entry.totalText, entry.weeks.map((week) => week.outcome),
       ]])),
     };
   };
@@ -139,8 +141,8 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event.status).toBe('IN_PROGRESS');
 
   const afterWildCard = await board();
-  expect(afterWildCard.weeks).toEqual([[1, 1], [2, 2], [3, 3], [4, 4]]);
-  expect(afterWildCard.entries[entries.eli]).toEqual(['4', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null, null, null]]);
+  expect(afterWildCard.weeks).toEqual([1, 2, 3, 4]);
+  expect(afterWildCard.entries[entries.eli]).toEqual(['4', false, 1, '0', [SurvivorWeekOutcome.ELIMINATED, null, null, null]]);
 
   // --- The Divisional round, reseeded --------------------------------------------------------------
   expect(refusal(await save('dana', 2, 'Buffalo Bills'))).toEqual([409, 'PREDICTION_TEAM_ALREADY_USED']);
@@ -174,10 +176,10 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   // The settled board: each entry's place and the rounds it survived.
   const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
   expect((await board()).entries).toEqual({
-    [entries.dana]: ['1', true, null, 4, [S, S, S, S]],
-    [entries.hal]: ['2', false, 4, 3, [S, S, S, E]],
-    [entries.fran]: ['3', false, 2, 1, [S, E, null, null]],
-    [entries.eli]: ['4', false, 1, 0, [E, null, null, null]],
+    [entries.dana]: ['1', true, null, '4', [S, S, S, S]],
+    [entries.hal]: ['2', false, 4, '3', [S, S, S, E]],
+    [entries.fran]: ['3', false, 2, '1', [S, E, null, null]],
+    [entries.eli]: ['4', false, 1, '0', [E, null, null, null]],
   });
 
   // The pick'em settled round by round: each entry scores the confidence of every pick whose team won.
@@ -185,10 +187,11 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   const playedGames = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the played bracket')).matches;
   const winnerOf = new Map(playedGames.map((match) => [match.id, match.sides.find((side) => side.outcome === 'WON')?.sportEventParticipantId ?? null]));
   const expectedPoints = (player: Member) => (pickEmPicks.get(player) ?? []).reduce((sum, pick) => sum + (winnerOf.get(pick.sportEventRoundMatchId) === pick.sportEventParticipantId ? pick.confidence ?? 0 : 0), 0);
-  const pickEmBoard = await must(getPickEmLeaderboard({ client: players.eli.client, path: { contestId: pickEm.id } }), 'Read the pick\'em board');
-  expect(pickEmBoard.weeks.map((week) => [week.gameCount, week.settled])).toEqual([[6, true], [4, true], [2, true], [1, true]]);
-  expect(Object.fromEntries(pickEmBoard.entries.map((entry) => [entry.entryId, entry.totalPoints])))
-    .toEqual(Object.fromEntries(pickEmBacking.map(([player]) => [pickEmEntries.get(player), expectedPoints(player)])));
+  const pickEmBoard = await openedPickEmBoard(players.eli.client, pickEm.id);
+  // Every game of every round was picked.
+  expect(pickEmBoard.entries.map((entry) => entry.weeks.map((week) => week.picks.length))).toEqual(pickEmBacking.map(() => [6, 4, 2, 1]));
+  expect(Object.fromEntries(pickEmBoard.entries.map((entry) => [entry.id, entry.totalText])))
+    .toEqual(Object.fromEntries(pickEmBacking.map(([player]) => [pickEmEntries.get(player), String(expectedPoints(player))])));
   // Both backed some winners: the home side and the visitor each won games in these playoffs.
   expect(pickEmBacking.every(([player]) => expectedPoints(player) > 0)).toBe(true);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);

@@ -693,22 +693,15 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       contestId,
       contestStatus: ContestStatus.ACTIVE,
       currentWeekId: weekIds[0] ?? null,
-      currentWeekLive: true,
+      standsLevel: false,
       mode: 'STRAIGHT_UP',
       againstTheSpread: false,
       rankedTopN: null,
       weeks: weekIds.map((sportEventId, index) => ({
         contestSeasonSlotId: slotOf(world, contestId, sportEventId),
-        sportEventId,
         name: `Week ${String(index + 1)}`,
-        roundOfEvent: false,
-        startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
-        settled: index === 0,
-        gameCount: 16,
-        tiebreakerTotalPoints: null,
-        placedEntryCount: index === 0 ? entries.length : 0,
         winnerEntryIds: index === 0 ? entries.filter((entry) => entry.week1?.position === 1).map((entry) => entry.entryId) : [],
       })),
       entries: entries.map((entry) => ({
@@ -720,20 +713,16 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         position: entry.position,
         displayPosition: String(entry.position),
         totalPoints: entry.total,
+        correctPickCount: entry.week1?.points ?? 0,
+        winningInPlayPickCount: null,
         weeks: weekIds.map((sportEventId, index) => ({
           contestSeasonSlotId: slotOf(world, contestId, sportEventId),
-          sportEventId,
-          submitted: index === 0 && entry.week1 !== null,
           points: index === 0 ? entry.week1?.points ?? null : null,
           position: index === 0 ? entry.week1?.position ?? null : null,
           displayPosition: index === 0 && entry.week1 ? entry.week1.display ?? String(entry.week1.position) : null,
-          weeklyWinner: index === 0 && entry.week1?.position === 1,
           correctPickCount: index === 0 ? entry.week1?.points ?? null : null,
-          missedPicks: [],
         })),
-        currentWeekPicks: [],
       })),
-      currentWeekGames: [],
     };
   }
 
@@ -818,12 +807,12 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   }
 
   /** `board` with its weeks moved onto the contest's own slots, in order, all played in `sportEventId`. */
-  function onSlots<Board extends { weeks: Array<{ contestSeasonSlotId: string; sportEventId: string | null }>; entries: Array<{ weeks: Array<{ contestSeasonSlotId: string; sportEventId: string | null }> }> }>(
+  function onSlots<Board extends { weeks: Array<{ contestSeasonSlotId: string }>; entries: Array<{ weeks: Array<{ contestSeasonSlotId: string }> }> }>(
     board: Board,
     slotIds: readonly string[],
     sportEventId: string,
   ): Board {
-    const move = <Week extends { contestSeasonSlotId: string; sportEventId: string | null }>(week: Week, index: number): Week => ({ ...week, contestSeasonSlotId: slotIds[index] ?? week.contestSeasonSlotId, sportEventId });
+    const move = <Week extends { contestSeasonSlotId: string }>(week: Week, index: number): Week => ({ ...week, contestSeasonSlotId: slotIds[index] ?? week.contestSeasonSlotId, ...('sportEventId' in week && { sportEventId }) });
     return { ...board, weeks: board.weeks.map(move), entries: board.entries.map((entry) => ({ ...entry, weeks: entry.weeks.map(move) })) };
   }
 
@@ -979,18 +968,14 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       contestId,
       contestStatus: ContestStatus.ACTIVE,
       rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
+      standsLevel: false,
       currentWeekId: weekIds.length === 0 ? null : slotOf(world, contestId, expectDefined(weekIds[0])),
       currentWeekLive: false,
       weeks: weekIds.map((sportEventId, index) => ({
         contestSeasonSlotId: slotOf(world, contestId, sportEventId),
-        sportEventId,
-        weekNumber: index + 1,
         name: `Week ${String(index + 1)}`,
-        roundOfEvent: false,
-        startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
-        decided: index === 0,
         aliveCount: index === 0 ? entries.filter((entry) => !entry.outInWeek1).length : 0,
       })),
       entries: entries.map((entry) => ({
@@ -1003,13 +988,10 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         eliminatedInSlotId: entry.outInWeek1 ? slotOf(world, contestId, expectDefined(weekIds[0])) : null,
         weeksSurvived: entry.weeksSurvived,
         livesLeft: entry.outInWeek1 ? 0 : 1,
-        livesLost: entry.outInWeek1 || entry.lifeLostInWeek1 ? 1 : 0,
         position: entry.position,
         displayPosition: entry.displayPosition ?? String(entry.position),
         weeks: weekIds.map((sportEventId, index) => ({
           contestSeasonSlotId: slotOf(world, contestId, sportEventId),
-          sportEventId,
-          roundNumber: 1,
           outcome: index === 0
             ? (entry.outInWeek1 ? SurvivorWeekOutcome.ELIMINATED : entry.lifeLostInWeek1 ? SurvivorWeekOutcome.LIFE_LOST : SurvivorWeekOutcome.SURVIVED)
             : null,

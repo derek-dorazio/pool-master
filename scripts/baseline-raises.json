@@ -21,6 +21,54 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "PickEmLeaderboardEntryDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PickEmLeaderboardEntryWeekDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PickEmLeaderboardMissedPickDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SurvivorLeaderboardEntryDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SurvivorLeaderboardEntryWeekDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeasonWeeksGrid",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useGamePicksQueries",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "rowIdentityOf",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "BoardLayout",
       "now": 0,
       "reason": "retired by #4097"

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '@/lib/logger';
-import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf, teamNamesOfGames } from './pick-em-board';
-import { NFL_TEAMS, eventFieldTeamsFixture, pickEmLeaderboardFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf, teamNamesOfGames } from './pick-em-board';
+import { NFL_TEAMS, eventFieldTeamsFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
 
 const teamName = teamNameIn(teamNamesOf(eventFieldTeamsFixture()));
 const kickoff = (startsAt: string) => `kicks off ${startsAt}`;
@@ -51,49 +51,6 @@ describe('pickEmBoardGames', () => {
 describe('teamNamesOfGames', () => {
   it('names each team of the week\'s games by its field row, by its short name, for the picks on them', () => {
     expect(teamNamesOfGames(week2BoardGamesFixture()).get(NFL_TEAMS.packers.sportEventParticipantId)).toBe('GB');
-  });
-});
-
-describe('pickEmShownWeeks', () => {
-  it('gives a column to every week under way or played and to the week the board is on, and none to a week still to come', () => {
-    const board = pickEmLeaderboardFixture();
-    const [week1, week2] = board.weeks;
-    const weeks = [week1, { ...week2, started: false }, { ...week2, contestSeasonSlotId: 'slot-week-3', sportEventId: 'week-3', started: false }];
-
-    expect(pickEmShownWeeks({ currentWeekId: 'slot-week-1', weeks }).map((week) => week.sportEventId)).toEqual(['week-1']);
-    expect(pickEmShownWeeks({ currentWeekId: 'slot-week-2', weeks }).map((week) => week.sportEventId)).toEqual(['week-1', 'week-2']);
-  });
-});
-
-describe('pickEmWeekCell', () => {
-  const board = pickEmLeaderboardFixture();
-  const [week1, week2] = board.weeks;
-  const leader = board.entries[0];
-
-  it('counts a week\'s picks right, with a medal for the top three and a peek with the place among the entries placed and the teams missed', () => {
-    expect(pickEmWeekCell(week1, leader.weeks[0])).toEqual({
-      text: '2',
-      medal: '🥇',
-      peek: { title: 'Week 1', facts: [{ label: 'Right', value: '2 of 3' }, { label: 'Place', value: '1st of 1' }, { label: 'Missed', value: 'BUF' }] },
-    });
-  });
-
-  it('marks a shared place as tied, names the missed picks by team, says when nothing was missed, and gives no medal below third', () => {
-    const cell = { ...leader.weeks[1], position: 4, displayPosition: 'T4', missedPicks: [{ teamName: 'KC' }, { teamName: 'BUF' }] };
-
-    expect(pickEmWeekCell(week2, cell)).toMatchObject({ medal: null, peek: { facts: [{ value: '1 of 3' }, { value: 'T4 of 2' }, { value: 'KC, BUF' }] } });
-    expect(pickEmWeekCell(week2, { ...cell, missedPicks: [] }).peek?.facts.at(-1)).toEqual({ label: 'Missed', value: 'None' });
-  });
-
-  it('leaves the place out of the peek of a week not placed yet', () => {
-    expect(pickEmWeekCell(week2, { ...leader.weeks[1], position: null, displayPosition: null }).peek?.facts.map((fact) => fact.label)).toEqual(['Right', 'Missed']);
-  });
-
-  it('shows a dash, with no medal or peek, for a week the entry did not submit or that has not started', () => {
-    const missed = board.entries[1].weeks[0];
-
-    expect(pickEmWeekCell(week1, missed)).toEqual({ text: '—', medal: null, peek: null });
-    expect(pickEmWeekCell(week1, undefined)).toEqual({ text: '—', medal: null, peek: null });
   });
 });
 

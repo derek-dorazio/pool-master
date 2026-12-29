@@ -14,22 +14,8 @@ export interface LeaderboardNarrowing {
   search?: string;
 }
 
-/** Who a board's row stands for: the entry and its team. */
-interface RowIdentity {
-  entryId: string;
-  entryName: string;
-  squadId: string;
-  squadName: string;
-}
-
-/** A board's row: a summary row (#4097), or a row of a board not moved onto one yet. */
-export type LeaderboardRow = RowIdentity | Pick<ContestEntryStandingSummaryDto, 'id' | 'name' | 'squad'>;
-
-/** Who a row stands for, whichever shape its board's rows have. */
-export function rowIdentityOf(row: LeaderboardRow): RowIdentity {
-  if ('entryId' in row) return row;
-  return { entryId: row.id, entryName: row.name, squadId: row.squad.id, squadName: row.squad.name };
-}
+/** What the narrowing reads of a board's row: the entry and its team. */
+export type LeaderboardRow = Pick<ContestEntryStandingSummaryDto, 'id' | 'name' | 'squad'>;
 
 /**
  * The board's entries a read answers. My entries keeps the viewer's team's entries, or every entry
@@ -37,11 +23,9 @@ export function rowIdentityOf(row: LeaderboardRow): RowIdentity {
  * then keeps the entries whose entry or team name holds its text, ignoring case and outer spaces.
  */
 export function narrowedEntries<Entry extends LeaderboardRow>(entries: readonly Entry[], narrowing: LeaderboardNarrowing): Entry[] {
-  const mine = narrowing.mineOf === undefined ? [] : entries.filter((entry) => rowIdentityOf(entry).squadId === narrowing.mineOf);
+  const mine = narrowing.mineOf === undefined ? [] : entries.filter((entry) => entry.squad.id === narrowing.mineOf);
   const shown = mine.length > 0 ? mine : [...entries];
   const needle = (narrowing.search ?? '').trim().toLowerCase();
   if (needle === '') return shown;
-  return shown.map((entry) => ({ entry, identity: rowIdentityOf(entry) }))
-    .filter(({ identity }) => identity.entryName.toLowerCase().includes(needle) || identity.squadName.toLowerCase().includes(needle))
-    .map(({ entry }) => entry);
+  return shown.filter(({ name, squad }) => name.toLowerCase().includes(needle) || squad.name.toLowerCase().includes(needle));
 }

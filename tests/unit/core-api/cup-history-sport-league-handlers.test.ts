@@ -6,7 +6,7 @@ import { AdminEntryReach } from '@poolmaster/shared/domain';
  */
 import { fakeLogger } from '../../support/fake-logger';
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';

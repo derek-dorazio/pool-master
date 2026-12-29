@@ -73,7 +73,8 @@ import { SeriesFormat, type ProviderCode,
   type StandingAdminOverride,
   type GamePeriodScore,
   soleItem,
-  SyncWriteSubject } from '@poolmaster/shared/domain';
+  SyncWriteSubject,
+  winnerOfSides } from '@poolmaster/shared/domain';
 import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
@@ -101,7 +102,7 @@ import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from 
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
-import { holdsResult, storedResultSides, winnerOfSides, type FedFinalRefusalCode, type MatchResultService } from './match-result-service';
+import { holdsResult, storedResultSides, type FedFinalRefusalCode, type MatchResultService } from './match-result-service';
 import { EventWrite } from '../../events/event-derivations';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 

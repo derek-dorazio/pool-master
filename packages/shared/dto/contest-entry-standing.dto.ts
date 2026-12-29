@@ -19,6 +19,7 @@ import {
   SportStat,
   SurvivorWeekOutcome,
 } from '@poolmaster/contract';
+import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
 import { registerSchema } from './schema-registry';
 import { detailSchema, LoadedKind, namedRef, summarySchema } from './summary-detail';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
@@ -35,10 +36,17 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal(LeaderboardKind.PICK_EM),
     correctPickCount: z.number().int().min(0).describe('How many of the entry\'s picks have come true over the contest\'s weeks so far: games finished and picked right (covered, against the spread).'),
+    winningInPlayPickCount: z.number().int().min(0).nullable().describe('How many of the entry\'s picks would come true if the games being played ended now, by the rule that decides a finished game (covering, against the spread; a level game or a push is not winning). Null while none of its contest\'s games is being played.'),
   }).describe('A pick\'em contest.'),
   z.object({
     kind: z.literal(LeaderboardKind.SURVIVOR),
     alive: z.boolean().describe('Whether the entry is still in.'),
+    eliminatedInSlotId: z.uuid().nullable().describe('The week that put the entry out, by its covered slot (#2634); null while it is in.'),
+    livesLeft: z.number().int().min(0).max(SURVIVOR_LIVES_MAX).nullable().describe('The lives the entry has left: the contest\'s lives less the weeks it lost, 0 once it is out. Null once the contest is COMPLETED, when there is no week left to lose one in.'),
+    currentWeekPick: z.object({
+      team: z.string().describe('The team picked.'),
+      teamShortName: z.string().nullable().describe('The team\'s short name ("KC") where it has one.'),
+    }).nullable().describe('The entry\'s one pick in the week being played, from its game\'s kickoff. Null for every entry before then, the viewer\'s own included, and while no week is being played.'),
   }).describe('A survivor contest.'),
   // Last: a validator tries the arms in order, and this one asks for nothing but `kind` (rules/service-rules.md §4).
   z.object({

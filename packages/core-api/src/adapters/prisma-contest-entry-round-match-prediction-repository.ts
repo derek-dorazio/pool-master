@@ -8,7 +8,6 @@ import type {
   GamePickVoid,
   LockedPredictionSeason,
   LockedPredictionWeek,
-  MissedPick,
   SettledPicksWrite,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
@@ -18,7 +17,6 @@ import {
   type ContestType,
   type ContestEntryRoundMatchPrediction,
   type MatchPlace,
-  PickOutcome,
   type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
@@ -169,27 +167,6 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
       orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
     return rows.map(toSeasonPrediction);
-  }
-
-  async findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]> {
-    if (contestIds.length === 0) return [];
-    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
-      where: { settledResult: PickOutcome.BUSTED, contestEntry: { contestId: { in: [...new Set(contestIds)] } } },
-      select: {
-        contestEntryId: true,
-        contestEntry: { select: { contestId: true } },
-        sportEventParticipant: { select: { participantId: true } },
-        sportEventRoundMatch: { select: SEASON_SLOT_OF_MATCH },
-      },
-      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
-    });
-    // A pick of a play-in-fed seat names no team; only a bracket holds one, and no weekly board reads it.
-    return rows.flatMap(({ contestEntryId, contestEntry, sportEventParticipant, sportEventRoundMatch }) => (sportEventParticipant === null ? [] : [{
-      contestId: contestEntry.contestId,
-      contestEntryId,
-      seasonSlotId: seasonSlotOf(sportEventRoundMatch),
-      participantId: sportEventParticipant.participantId,
-    }]));
   }
 
   async hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean> {

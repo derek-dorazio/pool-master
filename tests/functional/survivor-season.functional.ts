@@ -11,7 +11,6 @@ import {
   getGamePicks,
   getContestEntryStanding,
   getPickEmLeaderboard,
-  getSurvivorLeaderboard,
   listEventParticipants,
   openContest,
   getEvent,
@@ -32,8 +31,6 @@ import {
 import {
   GamePicksResponseSchema,
   SportEventBracketResponseSchema,
-  SurvivorLeaderboardResponseSchema,
-  type SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -45,6 +42,7 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
+import { openedSurvivorBoard } from '../support/opened-weekly-boards';
 import { expectEntryStanding } from '../support/registered-schema';
 import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
@@ -244,17 +242,12 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
     const contestStatus = async () => expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status;
 
-    const leaderboard = async (): Promise<SurvivorLeaderboardResponse> => {
-      const read = await getSurvivorLeaderboard({ throwOnError: false, client: cara.client, path: { contestId } });
-      expect([read.error, read.response?.status]).toEqual([undefined, 200]);
-      return expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
-    };
     /** Each entry's place, whether it is in, the week it went out, its weeks survived and each week's outcome, keyed by entry. */
     const board = async () => {
-      const read = await leaderboard();
-      return Object.fromEntries(read.entries.map((entry) => [entry.entryId, [
+      const read = await openedSurvivorBoard(cara.client, contestId);
+      return Object.fromEntries(read.entries.map((entry) => [entry.id, [
         // The week that put it out, by its place among the board's weeks (#2634: keyed by slot).
-        entry.displayPosition, entry.alive, weekPlaceOf(read, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+        entry.displayPosition, entry.alive, weekPlaceOf(read, entry.eliminatedInSlotId), entry.totalText, entry.weeks.map((week) => week.outcome),
       ]]));
     };
 
@@ -293,9 +286,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     await week1.results([1, 'home'], [2, 'home'], [3, 'home'], [4, 'home']);
     expect(await board()).toEqual({
-      [entries.alice]: ['T1', true, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
-      [entries.cara]: ['T1', true, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
-      [entries.bob]: ['3', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null]],
+      [entries.alice]: ['T1', true, null, '1', [SurvivorWeekOutcome.SURVIVED, null]],
+      [entries.cara]: ['T1', true, null, '1', [SurvivorWeekOutcome.SURVIVED, null]],
+      [entries.bob]: ['3', false, 1, '0', [SurvivorWeekOutcome.ELIMINATED, null]],
     });
     expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
@@ -336,9 +329,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
     expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(await board()).toEqual({
-      [entries.alice]: ['1', true, null, 2, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
-      [entries.cara]: ['2', false, 2, 1, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED]],
-      [entries.bob]: ['3', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null]],
+      [entries.alice]: ['1', true, null, '2', [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
+      [entries.cara]: ['2', false, 2, '1', [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED]],
+      [entries.bob]: ['3', false, 1, '0', [SurvivorWeekOutcome.ELIMINATED, null]],
     });
     // Bob's row opened on the week that put him out, and on the one he had no part in.
     const bobWeek = async (week: { eventId: string }) => {
@@ -412,8 +405,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     // the entry is out.
     await week.result(2, 'home');
     await week.result(4, 'away');
-    const read = await getSurvivorLeaderboard({ client: commissioner.client, path: { contestId } });
-    const entry = expectDefined(expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data).entries[0]);
+    const entry = expectDefined((await openedSurvivorBoard(commissioner.client, contestId)).entries[0]);
     expect([entry.alive, entry.eliminatedInSlotId, entry.weeks.map((w) => w.outcome)]).toEqual([false, entry.weeks.at(0)?.contestSeasonSlotId, [SurvivorWeekOutcome.ELIMINATED]]);
   });
   it('keeps an entry of a two-life contest in after its first loss, shown LIFE_LOST, puts it out at its second, and settles the entries still in by lives left, then weeks survived', async () => {
@@ -460,10 +452,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
     /** Each entry's place, whether it is in, its lives left, the week it went out, its weeks survived and each week's outcome. */
     const board = async () => {
-      const read = await getSurvivorLeaderboard({ client: cara.client, path: { contestId } });
-      const answer = expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
-      return Object.fromEntries(answer.entries.map((entry) => [entry.entryId, [
-        entry.displayPosition, entry.alive, entry.livesLeft, weekPlaceOf(answer, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+      const answer = await openedSurvivorBoard(cara.client, contestId);
+      return Object.fromEntries(answer.entries.map((entry) => [entry.id, [
+        entry.displayPosition, entry.alive, entry.livesLeft, weekPlaceOf(answer, entry.eliminatedInSlotId), entry.totalText, entry.weeks.map((week) => week.outcome),
       ]]));
     };
     const pickAndSubmit = async (client: Client, week: Awaited<ReturnType<typeof releasedWeek>>, entryId: string, pick: ReturnType<typeof week1.pick>) => {
@@ -484,12 +475,12 @@ describe('SDK Functional: a survivor season (#719)', () => {
     await playWeek(week1);
     // The board carries the contest's own rules, the team reuse the request left out written in:
     // a client words the rules from these and assumes neither.
-    expect(expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: cara.client, path: { contestId } })).data).rules)
+    expect((await openedSurvivorBoard(cara.client, contestId)).rules)
       .toEqual({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: true });
     expect(await board()).toEqual({
-      [entries.alice]: ['1', true, 2, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
-      [entries.bob]: ['T2', true, 1, null, 0, [SurvivorWeekOutcome.LIFE_LOST, null]],
-      [entries.cara]: ['T2', true, 1, null, 0, [SurvivorWeekOutcome.LIFE_LOST, null]],
+      [entries.alice]: ['1', true, 2, null, '1', [SurvivorWeekOutcome.SURVIVED, null]],
+      [entries.bob]: ['T2', true, 1, null, '0', [SurvivorWeekOutcome.LIFE_LOST, null]],
+      [entries.cara]: ['T2', true, 1, null, '0', [SurvivorWeekOutcome.LIFE_LOST, null]],
     });
 
     // Week 2: Alice and Bob pick winners; Cara loses again and is out.
@@ -500,9 +491,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     expect(await board()).toEqual({
-      [entries.alice]: ['1', true, 2, null, 2, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
-      [entries.bob]: ['2', true, 1, null, 1, [SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.SURVIVED]],
-      [entries.cara]: ['3', false, 0, 2, 0, [SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.ELIMINATED]],
+      [entries.alice]: ['1', true, null, null, '2', [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
+      [entries.bob]: ['2', true, null, null, '1', [SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.SURVIVED]],
+      [entries.cara]: ['3', false, null, 2, '0', [SurvivorWeekOutcome.LIFE_LOST, SurvivorWeekOutcome.ELIMINATED]],
     });
     const frozen = await db.contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
     expect(frozen.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([

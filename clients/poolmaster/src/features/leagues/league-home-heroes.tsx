@@ -28,8 +28,6 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import {
-  buildPickEmTopStandings,
-  buildSurvivorTopStandings,
   buildTopStandings,
   type StandingRow,
   type TopStandings,
@@ -102,15 +100,15 @@ function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null):
   const board = contestBoardOf(contest.contestType);
   const rosterQuery = useContestLeaderboardQuery(contest.id, { enabled: board === 'lineup' });
   const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === 'bracket' });
-  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, contest.status, { enabled: board === 'pickEm' });
-  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, contest.status, { enabled: board === 'survivor' });
+  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, { enabled: board === 'pickEm' });
+  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, { enabled: board === 'survivor' });
   switch (board) {
     case 'bracket':
       return { standings: bracketQuery.data ? buildTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, refetch: bracketQuery.refetch };
     case 'pickEm':
-      return { standings: pickEmQuery.data ? buildPickEmTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, refetch: pickEmQuery.refetch };
+      return { standings: pickEmQuery.data ? buildTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, refetch: pickEmQuery.refetch };
     case 'survivor':
-      return { standings: survivorQuery.data ? buildSurvivorTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, refetch: survivorQuery.refetch };
+      return { standings: survivorQuery.data ? buildTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, refetch: survivorQuery.refetch };
     case 'squares':
       return null;
     case 'lineup':

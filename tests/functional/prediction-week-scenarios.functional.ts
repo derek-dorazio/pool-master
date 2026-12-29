@@ -20,9 +20,7 @@ import {
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  PickEmLeaderboardResponseSchema,
   SportEventBracketResponseSchema,
-  SurvivorLeaderboardResponseSchema,
   type GamePicksResponse,
   type SportEventRoundMatchDto,
 } from '@poolmaster/shared/dto';
@@ -32,6 +30,7 @@ import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf } from '../support/match-sides';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../support/registered-schema';
 import { type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
@@ -219,10 +218,10 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
 
     await week.playOut();
 
-    const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: week.other.client, path: { contestId: contest.id } })).data);
-    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalPoints])).toEqual([
-      [perfect, '1', played.games.length],
-      [rival, '2', homeWins],
+    const board = expectMatchesSchema(pickEmLeaderboardSchema, (await getPickEmLeaderboard({ client: week.other.client, path: { contestId: contest.id } })).data);
+    expect(board.entries.map((entry) => [entry.id, entry.displayPosition, entry.totalText])).toEqual([
+      [perfect, '1', String(played.games.length)],
+      [rival, '2', String(homeWins)],
     ]);
     await expectSettled(contest.id, week.other.client, [[perfect, played.games.length], [rival, homeWins]]);
   }, 120_000);
@@ -258,12 +257,12 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
 
       await week.playOut();
 
-      const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: week.other.client, path: { contestId: contest.id } })).data);
+      const board = expectMatchesSchema(pickEmLeaderboardSchema, (await getPickEmLeaderboard({ client: week.other.client, path: { contestId: contest.id } })).data);
       const decided = played.games.length - draws;
       expect(homeWins).toBeLessThan(decided);
-      expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalPoints])).toEqual([
-        [perfect, '1', decided],
-        [rival, '2', homeWins],
+      expect(board.entries.map((entry) => [entry.id, entry.displayPosition, entry.totalText])).toEqual([
+        [perfect, '1', String(decided)],
+        [rival, '2', String(homeWins)],
       ]);
       await expectSettled(contest.id, week.other.client, [[perfect, decided], [rival, homeWins]]);
     },
@@ -293,10 +292,10 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
 
     await week.playOut();
 
-    const board = expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: week.other.client, path: { contestId } })).data);
-    expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived])).toEqual([
-      [survivor, true, null, 1],
-      [drew, false, board.weeks.at(0)?.contestSeasonSlotId, 0],
+    const board = expectMatchesSchema(survivorLeaderboardSchema, (await getSurvivorLeaderboard({ client: week.other.client, path: { contestId } })).data);
+    expect(board.entries.map((entry) => [entry.id, entry.totalText, entry.standing])).toEqual([
+      [survivor, '1', expect.objectContaining({ alive: true, eliminatedInSlotId: null })],
+      [drew, '0', expect.objectContaining({ alive: false, eliminatedInSlotId: board.weeks.at(0)?.contestSeasonSlotId })],
     ]);
     await expectSettled(contestId, week.other.client, [[survivor, 1], [drew, 0]]);
   }, 120_000);
