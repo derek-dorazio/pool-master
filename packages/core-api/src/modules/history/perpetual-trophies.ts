@@ -8,7 +8,7 @@
  * its close saved for a closed one. Nothing here works a key out.
  */
 
-import type { HistoryContestTrophy, TrophyRun } from '@poolmaster/shared/db';
+import type { HistoryContest, HistoryContestTrophy, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
 import type { ContestType, TrophyKey } from '@poolmaster/shared/domain';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { inSettledOrder } from './settled-order';
@@ -91,6 +91,24 @@ export function buildPerpetualTrophies<Contest extends RunContest>(contests: rea
       };
     })
     .sort((left, right) => left.sportLeagueName.localeCompare(right.sportLeagueName) || left.name.localeCompare(right.name));
+}
+
+/**
+ * One squad's trophy runs out of the record book's contests, which hold every squad's finish: the
+ * same rows `TrophyContests.readSquadTrophyRuns` and `ClosedYearReader.findSquadTrophyRuns` read
+ * for a page without the record book.
+ */
+export function squadTrophyRunsOf(contests: readonly HistoryContest[], squadId: string): SquadTrophyRun[] {
+  return contests.flatMap(({ previousSeasonId: _previousSeasonId, finishes, trophy, ...run }): SquadTrophyRun[] => {
+    if (trophy === null) return [];
+    const own = finishes.find((finish) => finish.squadId === squadId);
+    return [{
+      ...run,
+      trophy,
+      winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId),
+      squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount },
+    }];
+  });
 }
 
 /** Every squad that won one of the plate's contests, each once, as `winnersOf` reads a contest's 1st places; none when nobody placed. */

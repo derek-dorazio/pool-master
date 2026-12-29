@@ -4,7 +4,7 @@
  */
 import type { FinishedContest, TrophyRun } from '@poolmaster/shared/db';
 import { type ContestResultCount, ContestType, type CupTrophy, type Medals, type PlanFeature, type RecordType, type Squad, type SummaryTile, type TrophyKind } from '@poolmaster/shared/domain';
-import type { SquadChampionshipView } from '../championship/championship-views';
+import type { SquadChampionshipPlaceView, SquadChampionshipView } from '../championship/championship-views';
 import type { CupIdentityView, CupPlaceView } from '../cups/cup-views';
 import type { PerpetualPlate, PerpetualTrophy } from './perpetual-trophies';
 
@@ -79,7 +79,7 @@ export interface SquadYearView {
   year: number;
   /** True once the league's year is closed (#2021), whether or not the squad has a championship row. */
   isOver: boolean;
-  championship: SquadChampionshipView | null;
+  championship: SquadChampionshipPlaceView | null;
   cups: SquadCupView[];
 }
 

@@ -365,7 +365,7 @@ describe('ChampionshipService (#863)', () => {
     ]);
   });
 
-  it('gives one squad its row of every year with a counted contest and of each year asked for, newest first, each exactly as that year reads alone (#1166)', async () => {
+  it('gives one squad its row of every year with a counted contest and of each year asked for, newest first, each as that year reads alone but for how much of it is left (#1166)', async () => {
     const { close, finishes, settle, squadYear, squadYears } = build();
     finishes.unfinishedContests.set(2026, 2);
     await settle('2025-masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
@@ -377,15 +377,15 @@ describe('ChampionshipService (#863)', () => {
     const years = await squadYears(EAGLES, [2024, 2022, 2027]);
 
     // 2023 closed with nothing counted and was not asked for; 2027 is open with nothing in it yet.
-    expect(years.map((year) => [year.year, year.isOver, year.championship?.contestsCounted, year.championship?.contestsToGo])).toEqual([
-      [2027, false, 0, 0],
-      [2026, false, 2, 2],
-      [2025, true, 2, 0],
-      [2024, true, 0, 0],
-      [2022, true, 0, 0],
+    expect(years.map((year) => [year.year, year.isOver, year.championship?.contestsCounted])).toEqual([
+      [2027, false, 0],
+      [2026, false, 2],
+      [2025, true, 2],
+      [2024, true, 0],
+      [2022, true, 0],
     ]);
     for (const year of years) {
-      expect(year).toEqual(await squadYear(EAGLES, year.year));
+      expect(await squadYear(EAGLES, year.year)).toMatchObject(year);
     }
   });
 

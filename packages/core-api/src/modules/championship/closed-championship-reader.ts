@@ -50,7 +50,7 @@ export class ClosedChampionshipReader {
   /**
    * One squad's row of every closed year of the league, played or not: the closed part of its whole
    * history, and which of the league's years are closed.
-   * Don't use for: the open years (`OpenChampionshipReader.readYears`), or one year (`readSquadYear`).
+   * Don't use for: the open years (`openYearsStandings`), or one year (`readSquadYear`).
    */
   async readSquadYears(leagueId: string, squad: Squad): Promise<ClosedSquadYears> {
     const closed = await this.deps.closedYears.findSquadYears(leagueId, squad.id);
