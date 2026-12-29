@@ -1,6 +1,6 @@
 /**
  * Whether a league still takes changes (#2692), read with one of its contests: the leagues owner's
- * one column a contest read joins (#3995), since every pick, entry and edit is refused by it.
+ * one column a contest read joins (#3995), up from the contest to the league it belongs to.
  */
 import type { Prisma } from '@prisma/client';
 

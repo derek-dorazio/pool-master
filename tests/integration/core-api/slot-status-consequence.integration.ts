@@ -221,13 +221,12 @@ describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () 
   });
 
   it('countCoveringSeasonSlot counts the contests findIdsCoveringSeasonSlot lists and the leagues they are in, two contests of one league counting it once, and nothing for an unknown slot', async () => {
-    const { season, week1, week2 } = await reach();
-    const ofSeason = (seasonSlotId: string) => ({ seasonSlotId, sportLeagueSeasonId: season.event.sportLeagueSeasonId });
+    const { week1, week2 } = await reach();
 
-    await expect(contests().countCoveringSeasonSlot(ofSeason(week1), CONTEST_SETTLES_FROM)).resolves.toEqual({ contests: 3, leagues: 2 });
-    await expect(contests().countCoveringSeasonSlot(ofSeason(week1), CONTEST_GOES_LIVE_FROM)).resolves.toEqual({ contests: 2, leagues: 2 });
-    await expect(contests().countCoveringSeasonSlot(ofSeason(week2), CONTEST_SETTLES_FROM)).resolves.toEqual({ contests: 2, leagues: 2 });
-    await expect(contests().countCoveringSeasonSlot(ofSeason(randomUUID()), CONTEST_SETTLES_FROM)).resolves.toEqual(NONE);
+    await expect(contests().countCoveringSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual({ contests: 3, leagues: 2 });
+    await expect(contests().countCoveringSeasonSlot(week1, CONTEST_GOES_LIVE_FROM)).resolves.toEqual({ contests: 2, leagues: 2 });
+    await expect(contests().countCoveringSeasonSlot(week2, CONTEST_SETTLES_FROM)).resolves.toEqual({ contests: 2, leagues: 2 });
+    await expect(contests().countCoveringSeasonSlot(randomUUID(), CONTEST_SETTLES_FROM)).resolves.toEqual(NONE);
   });
 
   it('countOnEvent counts the contests in the named statuses covering a slot played in the event and the leagues they are in, and nothing for an unknown event', async () => {
@@ -242,12 +241,11 @@ describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () 
   it('countFinishingWithSeasonSlot counts as finishing only the contests with no other covered slot still to finish: the one-week contests while the other week is open, and the two-week contest too once it is over', async () => {
     const { season, week1, week2 } = await reach();
     const admin = await createTestUser({ displayName: 'Slot Reach Admin', isRootAdmin: true });
-    const ofSeason = (seasonSlotId: string) => ({ seasonSlotId, sportLeagueSeasonId: season.event.sportLeagueSeasonId });
 
-    await expect(contests().countFinishingWithSeasonSlot(ofSeason(week1), CONTEST_SETTLES_FROM)).resolves.toEqual({ settles: { contests: 3, leagues: 2 }, finishes: { contests: 2, leagues: 1 } });
-    await expect(contests().countFinishingWithSeasonSlot(ofSeason(randomUUID()), CONTEST_SETTLES_FROM)).resolves.toEqual({ settles: NONE, finishes: NONE });
+    await expect(contests().countFinishingWithSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual({ settles: { contests: 3, leagues: 2 }, finishes: { contests: 2, leagues: 1 } });
+    await expect(contests().countFinishingWithSeasonSlot(randomUUID(), CONTEST_SETTLES_FROM)).resolves.toEqual({ settles: NONE, finishes: NONE });
 
     await move(admin, season.event.id, week2, SeasonSlotStatus.CANCELLED);
-    await expect(contests().countFinishingWithSeasonSlot(ofSeason(week1), CONTEST_SETTLES_FROM)).resolves.toEqual({ settles: { contests: 3, leagues: 2 }, finishes: { contests: 3, leagues: 2 } });
+    await expect(contests().countFinishingWithSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual({ settles: { contests: 3, leagues: 2 }, finishes: { contests: 3, leagues: 2 } });
   });
 });

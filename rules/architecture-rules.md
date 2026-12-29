@@ -949,7 +949,10 @@ where the answer is computed from rows or joins reads, never to forward a call. 
 another owner's facts asks that owner by id and joins the answers in a service or reader class
 (`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
 the providers each one's poll size); a return type carries another owner's ids, never its rows. A
-`where` filter on another owner's column is fine. **An adapter writes only its owner's tables: it
+`where` filter on another owner's column is fine. **A reader may read, through a select fragment
+the other owner exports, the ids only of a row linked one-to-one (or zero-or-one) to a row it
+already reads** (`SLOT_EVENT_SELECT`: which event plays a Season slot): no other column, and no
+filter or order on that table; a second column is asked of its owner by the id (#3995). **An adapter writes only its owner's tables: it
 names another owner's row by id, and never creates, connects, updates or deletes it through a
 relation.** `ClientFor` holds that too: in the data of every write of an owned model, a relation
 field that leads to another owner's model is `never`, at any depth, so the nested write does not

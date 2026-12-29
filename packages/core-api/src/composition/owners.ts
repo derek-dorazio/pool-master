@@ -458,7 +458,7 @@ export interface ContestsOwnerDeps {
  * league's or a squad's delete does to them (#3997) and the entry reminders commissioners send by
  * hand (#4109). A setup's reads and writes are named for setups, so none is taken for a contest's own
  * rules. A league, squad, event or competitor these name is asked of its owner by id, or joined
- * through a select that owner exports where a request has no database call to spare.
+ * through a select that owner exports, up from the contest's or setup's own row to its parent's.
  */
 function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
   const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(client);

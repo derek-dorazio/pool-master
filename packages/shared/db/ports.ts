@@ -1561,11 +1561,11 @@ export interface ContestRepository {
   findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
   /**
    * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
-   * leagues they are in: what a root admin is told a slot's start takes live (#3300). The slot is
-   * named with its Season, which the caller read it with. One count, however many cover it.
+   * leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
+   * however many cover it.
    * Don't use for: the boards a field row's change moves (`countOnEvent`).
    */
-  countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * How many contests in one of `statuses` cover a slot the event is played in, and how many
    * leagues they are in: the boards a field row's change moves (#3300, #3114). One count.
@@ -1577,7 +1577,7 @@ export interface ContestRepository {
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
    * covered slot is already over, so they go final with it. Two counts, however many cover it.
    */
-  countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
+  countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
   /**
    * The contests on any of the events, each once with its coverage, oldest first (#1255): for the
    * commissioner notices sweep, which leagues already run a contest on a set of slots.

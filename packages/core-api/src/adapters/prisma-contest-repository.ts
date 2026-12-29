@@ -20,14 +20,13 @@ import type {
   DrawOwingReceipts,
   ReminderCheck,
   RunningContestNamed,
-  SeasonSlotOfSeason,
   SquaresContestOnGame,
   ListedSeasonSlot,
   SportLeagueSeasonRepository,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
 import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
-import { COVERED_SLOT_ORDER, inPlayOrder, type PlayOrderRow } from './covered-slot-order';
+import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -90,7 +89,6 @@ const CONTEST_WITH_COVERAGE_SELECT = {
       countedGameCount: true,
       seasonSlot: { select: COVERED_SEASON_SLOT_SELECT },
     },
-    orderBy: COVERED_SLOT_ORDER,
   },
 } as const satisfies Prisma.ContestSelect;
 
@@ -530,20 +528,20 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => row.id);
   }
 
-  async countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<ContestReach> {
-    return this.reachOf(contestsRunBySeasonSlotWhere(slot.seasonSlotId, statuses));
+  async countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
+    return this.reachOf(contestsRunBySeasonSlotWhere(seasonSlotId, statuses));
   }
 
   async countOnEvent(sportEventId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
     return this.reachOf({ status: { in: [...statuses] }, seasonSlots: { some: { seasonSlot: { eventSlot: { sportEventId } } } } });
   }
 
-  async countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {
-    const settled = contestsRunBySeasonSlotWhere(slot.seasonSlotId, statuses);
+  async countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {
+    const settled = contestsRunBySeasonSlotWhere(seasonSlotId, statuses);
     // Of them, those with no other covered slot still to finish.
     const finished: Prisma.ContestWhereInput = {
       AND: [settled, {
-        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: slot.seasonSlotId }, seasonSlot: { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } } },
+        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: seasonSlotId }, seasonSlot: { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } } },
       }],
     };
     const [settles, finishes] = await Promise.all([this.reachOf(settled), this.reachOf(finished)]);
@@ -775,7 +773,6 @@ export class PrismaContestRepository implements ContestRepository {
       const covered = inPlayOrder(await tx.contestSeasonSlot.findMany({
         where: { contestId: id },
         select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } },
-        orderBy: COVERED_SLOT_ORDER,
       }));
       // The events the contest no longer covers: an entry's picks there go with them.
       const events = new Set(eventIdsInPlayOrder(covered));
@@ -1073,8 +1070,8 @@ function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTE
 
 /**
  * The different sports leagues of the league's contests (#947), drafts included, by championship
- * year, oldest year first. A contest's Season names its sport league (#2014): joined, since a contest
- * create counts them under the league's lock and has no database call to spare.
+ * year, oldest year first. A contest's Season names its sport league (#2014): joined up
+ * from the contest to the Season it belongs to.
  */
 async function sportLeagueIdsOfYears(db: Pick<TransactionClientFor<'contests'>, 'contest'>, where: { leagueId: string; championshipYear?: number }): Promise<ReadonlyMap<number, string[]>> {
   const rows = await db.contest.findMany({

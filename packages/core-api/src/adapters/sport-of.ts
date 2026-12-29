@@ -13,8 +13,8 @@ export const SPORT_EVENT_SPORT_SELECT = {
 } as const;
 
 /**
- * A Season's name with its sport league's name and sport, for a contest shown with them: joined to
- * the contest (#3995), since every contest list and page asks it.
+ * A Season's name with its sport league's name and sport, for a contest shown with them: joined
+ * up from the contest to the Season it belongs to (#3995).
  */
 export const SEASON_WITH_SPORT_SELECT = { name: true, sportLeague: { select: { name: true, ...SPORT_LEAGUE_SPORT_SELECT } } } as const;
 

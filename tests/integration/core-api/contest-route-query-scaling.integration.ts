@@ -917,7 +917,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     const { result, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}${path}`, commissioner));
 
     expect(result.statusCode).toBe(200);
-    expect(statements.map(({ sql }) => sql).filter((sql) => sql.includes('"sport_events"'))).not.toEqual([]);
+    expect(statements.map(({ sql }) => sql).filter((sql) => sql.includes('"sport_event_slots"'))).not.toEqual([]);
     expect(statements.map(({ sql }) => sql).filter((sql) => /"(?:sport_event_provider_mappings|sport_league_sync_providers|sport_league_provider_mappings)"/.test(sql))).toEqual([]);
   });
 

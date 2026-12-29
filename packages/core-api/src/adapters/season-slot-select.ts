@@ -94,7 +94,11 @@ export const UNDECIDED_FIELD_ROUND_WHERE = {
   NOT: { matches: { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } } },
 } satisfies Prisma.SportEventRoundWhereInput;
 
-/** Which event plays a Season slot, as the events owner's row of it says: null while none does. */
+/**
+ * Which event plays a Season slot, as the events owner's row of it says: null while none does. A
+ * reader of a Season slot joins it because it is the link alone: the id of the one row tied to the slot.
+ * Don't use for: any other fact of the event or its slot, which the events owner is asked by this id.
+ */
 export const SLOT_EVENT_SELECT = { eventSlot: { select: { sportEventId: true } } } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 /**
@@ -112,9 +116,8 @@ export const COVERED_SLOT_PLAY_ORDER_SELECT = {
 
 /**
  * What a contest read shows of each covered Season slot (#2014): its definition, competition and
- * event. The contests owner joins it to a contest (#3995): nearly every request reads a contest, and
- * asking the slots and their events apart would cost each two more database calls, over the limit of
- * the requests that already sit on it.
+ * event. The contests owner joins it to a contest (#3995): up from the covered slot to its Season
+ * slot, definition and competition, and the event by its id alone (`SLOT_EVENT_SELECT`).
  */
 export const COVERED_SEASON_SLOT_SELECT = {
   id: true,

@@ -3,7 +3,7 @@ import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
 import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestConfiguration, type ContestConfigurationWrite, type ContestEntryStatus, type ContestTiebreaker, type ContestType, type ContestWithSport } from '@poolmaster/shared/domain';
 import { rulesConfigurationCreate } from '../../packages/core-api/src/adapters/contest-rules-rows';
 import { scoringConfigurationCreate } from '../../packages/core-api/src/adapters/contest-scoring-rows';
-import { COVERED_SLOT_ORDER, inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-order';
+import { inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-order';
 import { COVERED_SLOT_PLAY_ORDER_SELECT } from '../../packages/core-api/src/adapters/season-slot-select';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot, RUN_SEASON_YEAR } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
@@ -157,7 +157,7 @@ export async function coverEvents(prisma: Db, contestId: string, sportEventIds: 
 export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<string[]> {
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER } },
+    select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
   });
   return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot) => ({ contestSeasonSlotId: slot.id })) });
 }
@@ -170,7 +170,7 @@ export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<
 export async function firstCoveredSeasonSlotIdRow(prisma: Db, contestId: string): Promise<string> {
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER } },
+    select: { seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
   });
   const first = inPlayOrder(contest.seasonSlots).at(0);
   if (first === undefined) throw new Error(`fixture: contest ${contestId} covers no slot`);
