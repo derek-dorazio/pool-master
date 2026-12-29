@@ -17,7 +17,7 @@ const live: ChampionshipYearUnfinishedContest = {
 };
 /** A contest of a league deleted between the two reads. */
 const gone: ChampionshipYearUnfinishedContest = { ...live, id: 'pool-2', leagueId: 'league-gone' };
-const leagues: ChampionshipYearAdminServiceDeps['leagues'] = { findByIds: async (ids) => ids.filter((id) => id === 'league-1').map((id) => buildLeague({ id, name: 'Office League' })) };
+const leagues: ChampionshipYearAdminServiceDeps['leagues'] = { findNames: async (ids) => ids.filter((id) => id === 'league-1').map((id) => buildLeague({ id, name: 'Office League' })) };
 
 describe('ChampionshipYearAdminService (#2666)', () => {
   it('lists every year newest first, a year not SETTLED, CLOSING included, with its settle date and the contests holding it, a settled one with when, an undated year with no settle date, and no contest of a league deleted meanwhile', async () => {
