@@ -294,7 +294,6 @@ function toContestDetail(detail: ContestDetail): ContestDetailDto {
     canEnter: detail.entryRefusal === null,
     entryRefusal: detail.entryRefusal,
     canWithdraw: detail.canWithdraw,
-    canEditPicks: detail.canEditPicks,
     canManage: detail.canManage,
     isPickingOver: detail.isPickingOver,
     myEntryIds: detail.myEntryIds,

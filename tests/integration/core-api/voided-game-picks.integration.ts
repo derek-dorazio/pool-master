@@ -419,6 +419,63 @@ describe('REOPEN_VOIDED_ENTRY_WEEKS job', () => {
     expect(await expectDefined(second).weekStatus(week1)).toBe(ContestEntryStatus.DRAFT);
   });
 
+  /** What a reopen reads of any pool's week, and the two rows it writes. */
+  const REOPEN_CEILINGS = [
+    ['SELECT contest_configurations', 1],
+    ['SELECT contest_entries', 2],
+    ['SELECT contest_entry_slots', 2],
+    ['SELECT contests', 1],
+    ['SELECT sport_league_competition_slots', 1],
+    ['SELECT sport_league_competitions', 1],
+    ['SELECT sport_league_phases', 1],
+    ['SELECT sport_league_season_competition_slots', 1],
+    ['UPDATE contest_entries', 1],
+    ['UPDATE contest_entry_slots', 1],
+  ] as const;
+
+  it.each([
+    [ContestType.PICK_EM, [
+      ['SELECT contest_entry_round_match_predictions', 2],
+      ['SELECT contest_season_slots', 1],
+      ['SELECT sport_event_participants', 1],
+      ['SELECT sport_event_round_matches', 3],
+      ['SELECT sport_event_rounds', 1],
+      ['SELECT sport_event_slots', 2],
+      ['SELECT sport_events', 1],
+    ]],
+    // A survivor's check also reads its other weeks, and the field its used teams are told by.
+    [ContestType.SURVIVOR, [
+      ['SELECT contest_entry_round_match_predictions', 3],
+      ['SELECT contest_season_slots', 2],
+      ['SELECT sport_event_participants', 4],
+      ['SELECT sport_event_round_matches', 4],
+      ['SELECT sport_event_rounds', 2],
+      ['SELECT sport_event_slots', 3],
+      ['SELECT sport_events', 2],
+      ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
+    ]],
+  ] as const)('reopens a %s week reading only what its check does: the entry once, its picks under the lock, and no team name, member or scoring (#3989)', async (contestType, ceilings) => {
+    const week1 = await providerWeek(WEEK_1);
+    const week2 = await providerWeek(WEEK_2);
+    const pool = await enteredContest(contestType, [week1, week2]);
+    if (contestType === ContestType.PICK_EM) {
+      // A week with its other game unpicked is short whatever the void does, so the reopen writes.
+      await getPrisma().contestEntryRoundMatchPrediction.deleteMany({ where: { sportEventRoundMatchId: expectDefined(week1.games[1]).id } });
+    }
+    await postpone(week1, expectDefined(week1.games[0]));
+    const predictions = predictionsOnApp();
+    await predictions.voidUnplayedGamePicks(week1.event.id);
+
+    const { result, statements } = await recordStatements(() => predictions.reopenVoidedEntryWeeks(week1.event.id, pool.contestId));
+
+    expect(result).toEqual({ reopenedCount: 1 });
+    expectCountsWithin(statementCounts(statements), [...REOPEN_CEILINGS, ...ceilings]);
+    // No scoring is joined to the rules, and a pick'em's event is its own row, with no sport league.
+    const sql = statements.map((statement) => statement.sql).join('\n');
+    expect(sql).not.toContain('contest_scoring_finish_points');
+    if (contestType === ContestType.PICK_EM) expect(sql).not.toContain('"sport_leagues"');
+  });
+
   it('[run-twice] a second run after the pool\'s week went back to draft reopens nothing and writes nothing', async () => {
     const week1 = await providerWeek(WEEK_1);
     const week2 = await providerWeek(WEEK_2);

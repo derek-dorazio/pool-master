@@ -50,7 +50,6 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     entriesOpen: true,
     entryRefusal: null,
     canWithdraw: false,
-    canEditPicks: false,
     canManage: false,
     ...overrides,
   };

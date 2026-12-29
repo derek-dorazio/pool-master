@@ -3,8 +3,9 @@
  * once (a roster, a bracket), one picked game by game (pick'em) and one that holds no picks
  * (squares), against the in-memory world. A survivor entry's are in survivor.test.ts.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, type ContestEntry, type ContestRules, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, entrySlotOfCoveredSlot, type ContestEntry, type ContestRules, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { editableEntrySlots } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -48,7 +49,14 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
     const slots = await editableEntrySlots(deps, read, entry, own, at(hours));
     return slotIds.flatMap((id, index) => (slots.has(id) ? [index + 1] : []));
   };
-  return { editable, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
+  /** The week `MyContestEntrySummaryDto.openPickSlot` names at that hour (#3980), as a week number, or null. */
+  const openPickWeek = async (hours: number) => {
+    const service = new ContestService({ ...deps, now: () => at(hours) });
+    const open = (await service.findOpenPickSlots([read], await service.findEventsForContests([read]))).get(read.id);
+    if (open === undefined) return null;
+    return slotIds.indexOf(entrySlotOfCoveredSlot(read, open) ?? open) + 1;
+  };
+  return { editable, openPickWeek, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
 }
 
 const PICK_EM = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
@@ -60,6 +68,24 @@ describe('editableEntrySlots', () => {
     expect(await editable(-1)).toEqual([1, 2]);
     expect(await editable(1)).toEqual([1, 2]);
     expect(await editable(24)).toEqual([2]);
+  });
+
+  it('names as a live pick\'em\'s open pick slot only a week the entry can still change: before each week\'s first lock that week, and never a week past its first lock (#3980, #4148)', async () => {
+    const { editable, openPickWeek } = await setup(ContestType.PICK_EM, PICK_EM);
+
+    for (const hours of [-1, 1, 23, 25, 167, 169, 191, 193]) {
+      const open = await openPickWeek(hours);
+      if (open !== null) expect(await editable(hours)).toContain(open);
+    }
+    expect([await openPickWeek(-1), await openPickWeek(1), await openPickWeek(169)]).toEqual([1, 2, null]);
+  });
+
+  it('stops naming a pick\'em week as the open pick slot at its first lock, while the entry\'s own read still takes changes to its later games until the last locks (#4148)', async () => {
+    const { editable, openPickWeek } = await setup(ContestType.PICK_EM, PICK_EM);
+
+    expect(await editable(1)).toContain(1);
+    expect(await openPickWeek(1)).not.toBe(1);
+    expect(await editable(24)).not.toContain(1);
   });
 
   it('drops a pick\'em week left in draft at its first lock, though its last game is still to lock, and reads no lock for it', async () => {

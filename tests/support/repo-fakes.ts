@@ -759,6 +759,7 @@ export function fakeContestEntryRepo(
     findToSettleSlot: many(),
     findToSettleWeeks: many(),
     findNamesByContest: many(),
+    findNameInContest: one(),
     findNamesByContestWithSquad: many(),
     findByContestsWithSquad: many(),
     findSubmittedByContestsWithSquad: many(),
@@ -895,6 +896,7 @@ export function configurationPartsOf(
       const configuration = await whole(contestId);
       return configuration === null ? null : { rules: configuration.rules, coverageMode: configuration.coverageMode, tiebreaker: configuration.tiebreaker };
     },
+    findGamePickRulesByContest: partOf(({ rules, tiebreaker }) => ({ rules, tiebreaker })).one,
     findRosterRulesByContest: partOf(({ rules, coverageMode }) => ({ rules, coverageMode })).one,
     findScoringSetupByContest: scoringSetup.one,
     findScoringSetupByContests: scoringSetup.several,
@@ -939,6 +941,8 @@ export function fakeContestConfigTemplateRepo(
 export function fakeSquaresRepo(overrides: Partial<ContestSquaresRepository> = {}): ContestSquaresRepository {
   return {
     findSquares: many(),
+    countSquares: async () => 0,
+    findSquareAt: one(),
     claim: jest.fn().mockResolvedValue('claimed'),
     clear: jest.fn().mockResolvedValue('cleared'),
     findDraw: one(),

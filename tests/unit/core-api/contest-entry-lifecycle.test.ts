@@ -269,9 +269,9 @@ describe('ContestService entries — leaving a contest', () => {
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
   });
 
-  it('offers withdrawing only to a team holding an entry, and only until the entry cutoff', async () => {
+  it('offers withdrawing and renaming only to a team holding an entry, and only until the entry cutoff, the rule the entry update applies (#2873)', async () => {
     const { world, owner, rival, contest, service } = setup();
-    await service.createEntry(contest.id, owner.id);
+    const dto = await service.createEntry(contest.id, owner.id);
     const canWithdraw = async (userId: string) => expectDefined(await service.getContestDetail(contest.id, { userId, isRootAdmin: false }), 'contest').canWithdraw;
 
     const before = [await canWithdraw(owner.id), await canWithdraw(rival.id)];
@@ -280,6 +280,7 @@ describe('ContestService entries — leaving a contest', () => {
 
     expect(before).toEqual([true, false]);
     expect(after).toBe(false);
+    await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
   it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started, on the contest read and on its list row alike (#2881, #3980)', async () => {
@@ -298,20 +299,6 @@ describe('ContestService entries — leaving a contest', () => {
     const started = await entriesOpen();
 
     expect([whileOpen, inactiveLeague, started]).toEqual([[true, true], [false, false], [false, false]]);
-  });
-
-  it('offers changing picks only to a team holding an entry, and only until the entry cutoff, the rule the entry update applies (#2873)', async () => {
-    const { world, owner, rival, contest, service } = setup();
-    const dto = await service.createEntry(contest.id, owner.id);
-
-    const canEditPicks = async (userId: string) => expectDefined(await service.getContestDetail(contest.id, { userId, isRootAdmin: false }), 'contest').canEditPicks;
-    const before = [await canEditPicks(owner.id), await canEditPicks(rival.id)];
-    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
-    const after = await canEditPicks(owner.id);
-
-    expect(before).toEqual([true, false]);
-    expect(after).toBe(false);
-    await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
 
@@ -908,7 +895,7 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     expect(nameOf(none.id)).toBeNull();
   });
 
-  it('names a contest by how its template covers the Season, not by the events made so far: a whole-Season contest with one event made by its Season, and one covering several slots of one event by that event (#3980)', async () => {
+  it('names a contest by how its template covers the Season, not by the events made so far: a whole-Season contest with one event made by its Season, one covering several slots of one event by that event, and one running from a week on by its Season before and after its later weeks have events (#3980)', async () => {
     const { world, league, commissioner, service } = setup();
     const event = world.addSportEvent({ startDate: inDays(1), name: 'Week 1' });
     const rounds = world.addSportEvent({ startDate: inDays(2), name: 'The Playoffs' });
@@ -923,7 +910,13 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     const later = buildCoveredSlot({ seasonSlotId: 'season-slot-later', sportEventId: null, startsAt: null });
     world.contests.set(onward.id, { ...onward, coveredSlots: [...onward.coveredSlots, later] });
 
-    const rows = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+    const viewer = { userId: commissioner.id, isRootAdmin: false };
+    const rows = await service.listCurrentContests(league.id, viewer);
+    // Once its later week's event is made, it is named the same.
+    const week2 = world.addSportEvent({ startDate: inDays(8), name: 'Week 2' });
+    world.contests.set(onward.id, { ...onward, ...world.coverageOfEvents([event.id, week2.id]) });
+    const afterWeek2 = expectDefined((await service.listCurrentContests(league.id, viewer)).find((row) => row.contest.id === onward.id), 'row');
+    expect(afterWeek2.eventName).toEqual({ name: '2026-27', weekName: null });
 
     const nameOf = (contestId: string) => expectDefined(rows.find((row) => row.contest.id === contestId), 'row').eventName?.name;
     expect([season, oneWeek, allRounds, fromRound, onward].map((contest) => nameOf(contest.id))).toEqual(['2026-27', 'Week 1', 'The Playoffs', 'The Playoffs', '2026-27']);

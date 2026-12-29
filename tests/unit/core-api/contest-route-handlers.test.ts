@@ -73,7 +73,6 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
     entriesOpen: true,
     entryRefusal: null,
     canWithdraw: true,
-    canEditPicks: true,
     canManage: false,
     ...overrides,
   };
@@ -166,7 +165,7 @@ describe('contest read handlers', () => {
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), currentSlotId: 'slot-1',
       isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
       entryCount: 2, enteredSquadCount: 2, allEntryCount: 3, myEntryIds: ['entry-1'],
-      entriesOpen: true, isFull: false, canEnter: true, entryRefusal: null, canWithdraw: true, canEditPicks: true, canManage: false,
+      entriesOpen: true, isFull: false, canEnter: true, entryRefusal: null, canWithdraw: true, canManage: false,
     } } });
   });
 

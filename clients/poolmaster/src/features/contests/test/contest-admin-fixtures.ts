@@ -224,7 +224,6 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     allEntryCount: 0,
     isFull: false,
     canWithdraw: false,
-    canEditPicks: false,
     canManage: false,
     isPickingOver: false,
     myEntryIds: [],

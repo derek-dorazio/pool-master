@@ -41,6 +41,7 @@ import {
   squaresScoreLines,
   squaresScoringMoments,
   squaresWinners,
+  isActiveSquadMembership,
   isLocked,
   type ContestRow,
   type ContestWithDraw,
@@ -67,18 +68,12 @@ const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
 /** How a board's automatic draw went: drawn now, drawn already (by hand or a race), not yet due, or past drawing. */
 export type SquaresAutoDrawOutcome = 'drawn' | 'alreadyDrawn' | 'notDue' | 'closed';
 
-/** Who the board is read for: a signed-in user, or the automatic draw, which acts for no one. */
-type SquaresReader = SquaresActor | typeof AUTOMATIC_DRAW;
-
-/** The automatic draw: it reads a board as its commissioner would, and records the draw as nobody's. */
-const AUTOMATIC_DRAW = Symbol('automatic squares draw');
-
 export interface SquaresServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
-  entries: Pick<ContestEntryRepository, 'findNamesByContest' | 'findNamesByContestWithSquad'>;
+  entries: Pick<ContestEntryRepository, 'findNameInContest' | 'findNamesByContest' | 'findNamesByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
-  squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser'>;
   gameResults: Pick<GameResultsReads, 'gameResult'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
@@ -152,18 +147,26 @@ export interface SquaresBoard {
   entries: SquaresBoardEntry[];
 }
 
-/** Everything one squares operation reads about its contest. */
-interface SquaresContext {
+/** A squares contest and the one Game it is played on: what the draw reads (`drawContextOf`), and what every board is drawn from. */
+interface SquaresGameContext {
   contest: ContestWithDraw;
   maxSquaresPerEntry: number;
   sportEventId: string;
   match: SportEventRoundMatchStructure;
   game: SportEventRoundMatchGame;
   periods: SlotPeriods;
+}
+
+/** What claiming or clearing a box reads before its write: the Game's contest, and whether the caller may act for any entry. */
+interface SquaresClaimContext extends SquaresGameContext {
+  isCommissioner: boolean;
+}
+
+/** What the grid shows on top of its Game: who may hold a box, the boxes held, and the digits. */
+interface SquaresBoardContext extends SquaresGameContext {
   entries: EntryName[];
   squares: ContestEntrySquare[];
   draw: ContestSquaresDraw | null;
-  isCommissioner: boolean;
 }
 
 const squaresErrors = {
@@ -195,14 +198,13 @@ export class SquaresService {
 
   /** The grid. A draft is its commissioners' alone: anyone else is told it does not exist (#117). */
   async getBoard(contestId: string, actor: SquaresActor): Promise<SquaresBoard> {
-    const context = await this.loadContext(contestId, actor);
-    return this.buildBoard(context);
+    return this.buildBoard(await this.boardContextOf(contestId, actor));
   }
 
   /** Claims an empty box for an entry: the caller's own, or any entry for the commissioner. */
   async claim(contestId: string, rowIndex: number, columnIndex: number, contestEntryId: string, actor: SquaresActor): Promise<SquaresBoard> {
-    const context = await this.loadContext(contestId, actor);
-    const entry = context.entries.find((candidate) => candidate.id === contestEntryId);
+    const context = await this.claimContextOf(contestId, actor);
+    const entry = await this.deps.entries.findNameInContest(contestId, contestEntryId);
     if (!entry) throw selectionErrors.entryNotFound(contestEntryId, contestId);
     if (!context.isCommissioner && !(await this.ownsEntry(entry, actor))) {
       this.deps.logger?.warn({ action: 'squares.claim.denied', data: { contestId, contestEntryId, userId: actor.userId } }, 'Refused a box claim for another squad\'s entry');
@@ -231,9 +233,9 @@ export class SquaresService {
       { action: 'squares.claim.claimed', data: { contestId, contestEntryId, rowIndex, columnIndex, userId: actor.userId, forOthers: context.isCommissioner } },
       'Claimed a squares box',
     );
-    const claimed = await this.withBoxesReread(context);
+    const claimed = await this.undrawnBoardOf(context);
     // The claim that fills the board draws the numbers (#1760).
-    if (isBoardFull(claimed) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed);
+    if (isBoardFull(claimed.squares.length) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed);
     return this.buildBoard(claimed);
   }
 
@@ -242,7 +244,7 @@ export class SquaresService {
    * does not fail it: the failure is logged and the board answered as it stands, drawn if the draw
    * was recorded before the failure; an undrawn full board is drawn by the next sweep.
    */
-  private async drawFilledBoard(claimed: SquaresContext): Promise<SquaresBoard> {
+  private async drawFilledBoard(claimed: SquaresBoardContext): Promise<SquaresBoard> {
     try {
       return (await this.recordDraw(claimed, null)).board;
     } catch (error) {
@@ -257,11 +259,10 @@ export class SquaresService {
 
   /** Clears a claimed box: its holder's own, or any box for the commissioner. */
   async clear(contestId: string, rowIndex: number, columnIndex: number, actor: SquaresActor): Promise<SquaresBoard> {
-    const context = await this.loadContext(contestId, actor);
-    const box = context.squares.find((square) => square.rowIndex === rowIndex && square.columnIndex === columnIndex);
+    const context = await this.claimContextOf(contestId, actor);
+    const box = await this.deps.squares.findSquareAt(contestId, rowIndex, columnIndex);
     if (!box) throw squaresErrors.boxNotClaimed();
-    const entry = context.entries.find((candidate) => candidate.id === box.contestEntryId);
-    if (!context.isCommissioner && !(entry && await this.ownsEntry(entry, actor))) {
+    if (!context.isCommissioner && !(await this.ownsBox(box, actor))) {
       this.deps.logger?.warn({ action: 'squares.clear.denied', data: { contestId, rowIndex, columnIndex, userId: actor.userId } }, 'Refused clearing another squad\'s box');
       throw squaresErrors.notYourBox();
     }
@@ -273,7 +274,7 @@ export class SquaresService {
       { action: 'squares.clear.cleared', data: { contestId, contestEntryId: box.contestEntryId, rowIndex, columnIndex, userId: actor.userId } },
       'Cleared a squares box',
     );
-    return this.buildBoard(await this.withBoxesReread(context));
+    return this.buildBoard(await this.undrawnBoardOf(context));
   }
 
   /**
@@ -282,8 +283,8 @@ export class SquaresService {
    * (design Q3.6). The route lets only the commissioner draw by hand. Final: no redraw.
    */
   async draw(contestId: string, actor: SquaresActor): Promise<SquaresBoard> {
-    const context = await this.loadContext(contestId, actor);
-    if (context.draw) throw squaresErrors.alreadyDrawn();
+    const context = await this.drawContextOf(contestId);
+    if (context.contest.drawnAt !== undefined) throw squaresErrors.alreadyDrawn();
     if (!isDrawOpen(context)) throw squaresErrors.drawClosed();
     const { outcome, board } = await this.recordDraw(context, actor.userId);
     if (outcome === 'alreadyDrawn') throw squaresErrors.alreadyDrawn();
@@ -297,11 +298,11 @@ export class SquaresService {
    * first quarter already scored draws nothing.
    */
   async drawWhenDue(contestId: string): Promise<SquaresAutoDrawOutcome> {
-    const context = await this.loadContext(contestId, AUTOMATIC_DRAW);
-    if (context.draw) return 'alreadyDrawn';
+    const context = await this.drawContextOf(contestId);
+    if (context.contest.drawnAt !== undefined) return 'alreadyDrawn';
     if (!isDrawOpen(context)) return 'closed';
     // The numbers draw at the Game's lock (#3078), the moment claims close.
-    if (!isLocked(context.game, this.now()) && !isBoardFull(context)) return 'notDue';
+    if (!isLocked(context.game, this.now()) && !isBoardFull(await this.deps.squares.countSquares(contestId))) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }
 
@@ -310,7 +311,7 @@ export class SquaresService {
    * recorded first by another caller wins: this one answers alreadyDrawn with that draw's board and
    * sends nothing, so the receipts go out once per board however it was drawn.
    */
-  private async recordDraw(context: SquaresContext, drawnByUserId: string | null): Promise<{ outcome: 'drawn' | 'alreadyDrawn'; board: SquaresBoard }> {
+  private async recordDraw(context: SquaresGameContext, drawnByUserId: string | null): Promise<{ outcome: 'drawn' | 'alreadyDrawn'; board: SquaresBoard }> {
     const contestId = context.contest.id;
     const seed = this.deps.drawSeed?.() ?? randomBytes(16).toString('hex');
     const digits = Array.from({ length: SQUARES_GRID_SIZE }, (_, digit) => String(digit));
@@ -324,15 +325,15 @@ export class SquaresService {
     };
     const drawnBoxes = await this.deps.squares.recordDraw(draw);
     if (drawnBoxes === 'alreadyDrawn') {
-      const [reread, stored] = await Promise.all([this.withBoxesReread(context), this.deps.squares.findDraw(contestId)]);
-      return { outcome: 'alreadyDrawn', board: await this.buildBoard({ ...reread, draw: stored }) };
+      const [grid, stored] = await Promise.all([this.gridOf(contestId), this.deps.squares.findDraw(contestId)]);
+      return { outcome: 'alreadyDrawn', board: await this.buildBoard({ ...context, ...grid, draw: stored }) };
     }
     this.deps.logger?.info(
-      { action: 'squares.draw.drawn', data: { contestId, boxCount: context.squares.length, userId: drawnByUserId, automatic: drawnByUserId === null } },
+      { action: 'squares.draw.drawn', data: { contestId, boxCount: drawnBoxes.length, userId: drawnByUserId, automatic: drawnByUserId === null } },
       'Drew a squares contest\'s numbers',
     );
-    // The draw read the boxes under the contest lock, so a box claimed or cleared since the load
-    // is in them; the entries are read again with their teams' names, which the receipts carry. The
+    // The draw read the boxes under the contest lock, so every box claimed or cleared before it is
+    // in them; the entries are read after it, with their teams' names, which the receipts carry. The
     // rest is as loaded (#1201).
     const entries = await this.deps.entries.findNamesByContestWithSquad(contestId);
     const board = await this.buildBoard({ ...context, squares: drawnBoxes, entries, draw });
@@ -340,21 +341,58 @@ export class SquaresService {
     return { outcome: 'drawn', board };
   }
 
-  private async loadContext(contestId: string, actor: SquaresReader): Promise<SquaresContext> {
+  /**
+   * What the grid reads: the contest and its Game, the entries, the boxes and the digits. A draft
+   * is its commissioners' alone (#117).
+   * Don't use for: an action on the board (`claimContextOf`, `drawContextOf`).
+   */
+  private async boardContextOf(contestId: string, actor: SquaresActor): Promise<SquaresBoardContext> {
+    const contest = await this.squaresContestOf(contestId);
+    if (contest.status === ContestStatus.DRAFT && !(await this.isCommissioner(contest, actor))) throw selectionErrors.contestNotFound(contestId);
+    const [played, grid, draw] = await Promise.all([this.gameContextOf(contest), this.gridOf(contestId), this.deps.squares.findDraw(contestId)]);
+    return { ...played, ...grid, draw };
+  }
+
+  /**
+   * What claiming or clearing a box checks before its write: the contest and its Game, and whether
+   * the caller may act for any entry. A draft is its commissioners' alone (#117). No other entry's
+   * box is read.
+   * Don't use for: showing the board (`boardContextOf`).
+   */
+  private async claimContextOf(contestId: string, actor: SquaresActor): Promise<SquaresClaimContext> {
+    const contest = await this.squaresContestOf(contestId);
+    const isCommissioner = await this.isCommissioner(contest, actor);
+    if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
+    return { ...await this.gameContextOf(contest), isCommissioner };
+  }
+
+  /**
+   * What drawing the numbers checks: the contest, whether it is drawn, and its Game. It asks no
+   * one's rights: the draw's route admits the league's commissioners alone, and the automatic draw
+   * acts for no one.
+   * Don't use for: a member's action (`claimContextOf`).
+   */
+  private async drawContextOf(contestId: string): Promise<SquaresGameContext> {
+    return this.gameContextOf(await this.squaresContestOf(contestId));
+  }
+
+  /** The contest, refused when there is none or it is not squares. */
+  private async squaresContestOf(contestId: string): Promise<ContestWithDraw> {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType !== ContestType.SQUARES) throw squaresErrors.notSquares(contestId);
-    const isCommissioner = await this.isCommissioner(contest, actor);
-    if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
+    return contest;
+  }
+
+  /** The contest with its box limit, its one Game and the periods it is played in, a 500 when any is missing. */
+  private async gameContextOf(contest: ContestWithDraw): Promise<SquaresGameContext> {
+    const contestId = contest.id;
     const sportEventId = contest.sportEventIds.at(0);
     if (sportEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
-    const [rules, matched, entries, squares, draw] = await Promise.all([
+    const [rules, matched] = await Promise.all([
       this.deps.configurations.findRulesByContest(contestId),
       // The grid's one Game and its match's shape, not its event's every match (#1201, #2019).
       contest.squaresGame === undefined ? Promise.resolve(null) : this.deps.gameResults.gameResult(contest.squaresGame.sportEventRoundMatchGameId),
-      this.deps.entries.findNamesByContest(contestId),
-      this.deps.squares.findSquares(contestId),
-      this.deps.squares.findDraw(contestId),
     ]);
     const played = matched?.match.sportEventId === sportEventId ? matched : null;
     const periods = played?.match.slot.periods ?? null;
@@ -362,10 +400,10 @@ export class SquaresService {
       this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: played !== null, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');
       throw selectionErrors.selectionConfigBroken(contestId);
     }
-    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEventId, match: played.match, game: played.game, periods, entries, squares, draw, isCommissioner };
+    return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEventId, match: played.match, game: played.game, periods };
   }
 
-  private async buildBoard(context: SquaresContext): Promise<SquaresBoard> {
+  private async buildBoard(context: SquaresBoardContext): Promise<SquaresBoard> {
     const { contest, match, game, entries, squares, draw } = context;
     const nameOf = new Map(entries.map((entry) => [entry.id, entry.name]));
     const settled = contest.status === ContestStatus.COMPLETED;
@@ -400,7 +438,7 @@ export class SquaresService {
       liveBox: squaresLiveBox(draw, scoreLines),
       rowTeamName: teams.row,
       columnTeamName: teams.column,
-      claimsOpen: this.areClaimsOpen(context),
+      claimsOpen: this.areClaimsOpen(context, draw !== null),
       drawOpen: draw === null && isDrawOpen(context),
       boxes: squares.map((square) => ({
         rowIndex: square.rowIndex,
@@ -433,45 +471,50 @@ export class SquaresService {
     return { row: nameOf(row?.participantId), column: nameOf(column?.participantId) };
   }
 
-  /**
-   * The context after a write to the boxes: the boxes, and the entries that may hold them, read
-   * again; the contest, its rules, event and game as loaded.
-   */
-  private async withBoxesReread(context: SquaresContext): Promise<SquaresContext> {
-    const [squares, entries] = await Promise.all([
-      this.deps.squares.findSquares(context.contest.id),
-      this.deps.entries.findNamesByContest(context.contest.id),
-    ]);
-    return { ...context, squares, entries };
+  /** The board after a claim or a clear, which the lock makes only before the draw: the grid as it now stands, over the contest and Game as loaded. */
+  private async undrawnBoardOf(context: SquaresGameContext): Promise<SquaresBoardContext> {
+    return { ...context, ...await this.gridOf(context.contest.id), draw: null };
   }
 
-  private areClaimsOpen(context: SquaresContext): boolean {
+  /** The contest's claimed boxes, and the entries that may hold them. */
+  private async gridOf(contestId: string): Promise<Pick<SquaresBoardContext, 'squares' | 'entries'>> {
+    const [squares, entries] = await Promise.all([this.deps.squares.findSquares(contestId), this.deps.entries.findNamesByContest(contestId)]);
+    return { squares, entries };
+  }
+
+  private areClaimsOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>, isDrawn: boolean): boolean {
     const now = this.now();
     // An inactive league's board takes no claims (#2692).
     return context.contest.status === ContestStatus.OPEN
       && !isLeagueReadOnly({ status: context.contest.leagueStatus })
-      && context.draw === null
+      && !isDrawn
       // Claims close at the Game's lock (#3078); a Game with no lock yet takes none.
       && context.game.locksAt !== null
       && !isLocked(context.game, now);
   }
 
-  private assertClaimsOpen(context: SquaresContext): void {
-    if (!this.areClaimsOpen(context)) {
-      this.deps.logger?.warn({ action: 'squares.claims.closed', data: { contestId: context.contest.id, status: context.contest.status, drawn: context.draw !== null } }, 'Refused a box change once claiming closed');
+  private assertClaimsOpen(context: SquaresClaimContext): void {
+    const isDrawn = context.contest.drawnAt !== undefined;
+    if (!this.areClaimsOpen(context, isDrawn)) {
+      this.deps.logger?.warn({ action: 'squares.claims.closed', data: { contestId: context.contest.id, status: context.contest.status, drawn: isDrawn } }, 'Refused a box change once claiming closed');
       throw squaresErrors.claimingClosed();
     }
   }
 
-  /** Whether the actor is a member of the entry's squad. */
-  private async ownsEntry(entry: EntryName, actor: SquaresActor): Promise<boolean> {
-    const memberships = await this.deps.squadMemberships.findBySquads([entry.squadId]);
-    return memberships.some((membership) => membership.userId === actor.userId);
+  /** Whether the actor is an active member of the entry's squad. */
+  private async ownsEntry(entry: Pick<EntryName, 'squadId'>, actor: SquaresActor): Promise<boolean> {
+    return isActiveSquadMembership(await this.deps.squadMemberships.findBySquadAndUser(entry.squadId, actor.userId));
+  }
+
+  /** Whether the actor is an active member of the squad whose entry holds the box. */
+  private async ownsBox(box: ContestEntrySquare, actor: SquaresActor): Promise<boolean> {
+    const entry = await this.deps.entries.findNameInContest(box.contestId, box.contestEntryId);
+    return entry !== null && this.ownsEntry(entry, actor);
   }
 
   /** An active commissioner of the contest's league, or a root admin, who may act for anyone. */
-  private async isCommissioner(contest: ContestRow, actor: SquaresReader): Promise<boolean> {
-    if (actor === AUTOMATIC_DRAW || actor.isRootAdmin) return true;
+  private async isCommissioner(contest: ContestRow, actor: SquaresActor): Promise<boolean> {
+    if (actor.isRootAdmin) return true;
     return managesLeague(actor, await this.deps.memberships.findByLeagueAndUser(contest.leagueId, actor.userId));
   }
 
@@ -480,16 +523,16 @@ export class SquaresService {
   }
 }
 
-/** Whether every box of the grid is claimed. */
-function isBoardFull(context: Pick<SquaresContext, 'squares'>): boolean {
-  return context.squares.length === SQUARES_BOX_COUNT;
+/** Whether a board with this many claimed boxes has every box of the grid claimed. */
+function isBoardFull(claimedCount: number): boolean {
+  return claimedCount === SQUARES_BOX_COUNT;
 }
 
 /**
  * Whether the digits can still be drawn: the contest is OPEN or live, and the first period's score
  * is not in (nor the Game over or cancelled). Claimed or not, the draw does not wait for kickoff.
  */
-function isDrawOpen(context: Pick<SquaresContext, 'contest' | 'game'>): boolean {
+function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>): boolean {
   const { contest, game } = context;
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return false;
   if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;

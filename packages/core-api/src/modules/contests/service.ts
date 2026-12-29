@@ -488,7 +488,6 @@ export class ContestService {
       entriesOpen,
       entryRefusal,
       canWithdraw: ownEntriesOpen,
-      canEditPicks: ownEntriesOpen,
       canManage,
     };
   }
@@ -2732,6 +2731,5 @@ export interface ContestDetail {
   /** Why the viewer cannot start an entry now; null when they can. */
   entryRefusal: ContestEntryRefusal | null;
   canWithdraw: boolean;
-  canEditPicks: boolean;
   canManage: boolean;
 }

@@ -59,7 +59,7 @@ const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads, surface: Surface)
   // On a list, whether the team may add an entry is on its own entry rows (`canAddEntry`).
   'add-entry': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.myEntries.some((entry) => entry.canAddEntry) : reads.contest?.canEnter === true && mine(reads) > 0),
   // A team's own entries take changes until the entry cutoff, as the API answers (#2873): on a list, while its row takes entries.
-  'edit-picks': (reads, surface) => (surface === 'leagueHome' ? reads.listed?.entriesOpen === true && reads.myEntries.length > 0 : reads.contest?.canEditPicks === true),
+  'edit-picks': (reads, surface) => (surface === 'leagueHome' ? reads.listed?.entriesOpen === true && reads.myEntries.length > 0 : reads.contest?.canWithdraw === true),
   // A live contest picked slot by slot asks for the slot taking picks now, named on the viewer's own entry rows (#2641, #3980).
   'week-picks': (reads) => reads.listed?.status === 'ACTIVE' && reads.myEntries.some((entry) => entry.openPickSlot !== null),
   'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,
