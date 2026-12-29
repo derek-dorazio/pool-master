@@ -1,18 +1,18 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueChampionshipSettingsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueFeatureSwitch, PointsProfileKind, PlanFeature, LeagueStatus } from '@poolmaster/contract';
+import { LeagueFeatureSwitch, PointsProfileKind, PlanFeature } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { updateLeagueChampionshipSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
-import { useLeagueContext } from '@/features/leagues/use-league-context';
+import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { setupGuideReads } from '@/features/leagues/use-league-setup-guide';
 import { isFeatureInPlan } from '@/features/plans/plan-features';
 import { PlanNote } from '@/features/plans/plan-note';
@@ -66,18 +66,7 @@ type ChampionshipSettingsFormValues = z.infer<ReturnType<typeof championshipSett
  * on every plan: a setting the plan leaves out is disabled, with the lowest plan that has it.
  */
 export function EditChampionshipSettingsPage() {
-  const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  const { league } = useLeagueContext(leagueCode);
-
-  // The guard above this page has already loaded the league context.
-  if (!league) {
-    return null;
-  }
-  // An inactive league is read-only; its settings page says why Edit is unavailable.
-  if (league.status !== LeagueStatus.ACTIVE) {
-    return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
-  }
-  return <ChampionshipSettingsLoader league={league} />;
+  return <ActiveLeaguePage>{(league) => <ChampionshipSettingsLoader league={league} />}</ActiveLeaguePage>;
 }
 
 /** Reads the league's current year and what its settings pick from, then the form. */

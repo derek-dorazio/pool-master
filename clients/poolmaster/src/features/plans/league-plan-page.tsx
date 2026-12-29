@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Navigate, useParams } from 'react-router';
-import { PlanCap, PlanFeatureGroup, type LeaguePlan, LeagueStatus } from '@poolmaster/contract';
+import { Navigate } from 'react-router';
+import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
-import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
-import { useLeagueContext } from '@/features/leagues/use-league-context';
+import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { Notice, Button, Chip, ErrorState, FactList, formatDateDisplay, formatNumber, HelpTip, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { FeatureList } from './feature-list';
 import { PlanCards } from './plan-cards';
@@ -28,18 +27,7 @@ const NAMED_CONTEST_LIMIT = 3;
  * see a plan named. Moving confirms inline first, naming what a lower plan would stop and hide.
  */
 export function LeaguePlanPage() {
-  const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  const { league } = useLeagueContext(leagueCode);
-
-  // The guard above this page has already loaded the league context.
-  if (!league) {
-    return null;
-  }
-  // An inactive league is read-only; its settings page says why Change is unavailable.
-  if (league.status !== LeagueStatus.ACTIVE) {
-    return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
-  }
-  return <LeaguePlanView key={league.id} league={league} />;
+  return <ActiveLeaguePage>{(league) => <LeaguePlanView key={league.id} league={league} />}</ActiveLeaguePage>;
 }
 
 /** The old Choose a plan path (#945) now opens the Plan page. */
