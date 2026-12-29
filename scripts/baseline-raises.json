@@ -4895,6 +4895,72 @@
       "key": "findByContestsWithSquad",
       "now": 0,
       "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSquadsYetToEnter",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateRepository",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaContestConfigTemplateRepository",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateEdit",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOfferedContestTypes",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findListedSlotDefinitionIds",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findCatalogEntries",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findActiveOfLeagues",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findActiveDefaultsListing",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findActiveCoveringSlotDefinitions",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSlotDefinitions",
+      "now": 0,
+      "reason": "retired by #3995"
     }
   ]
 }

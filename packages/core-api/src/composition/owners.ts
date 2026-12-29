@@ -423,13 +423,13 @@ export interface ContestsOwnerDeps {
 }
 
 /**
- * The contests owner: so far, a league's contests as its championship, history and cups ask about
- * them (#3998), the unfinished player-pick contests of a league and the picks a play-in link's
- * correction voids (#3994), what a league's or a squad's delete does to them (#3997), a
- * contest's saved results, squares and Re-settle with the contests on an event (#3995), and
- * the entry reminders commissioners send by hand (#4109). A league or
- * a competitor these name is asked of its owner by id. Every other contest table's port moves here
- * by the rest of #3995.
+ * The contests owner: contests, their rules and scoring, the setups they are made from, their
+ * entries, picks and squares, and the results saved for them (#3995), with what the championship,
+ * history and cups ask of them (#3998), the picks a play-in link's correction voids (#3994), what a
+ * league's or a squad's delete does to them (#3997) and the entry reminders commissioners send by
+ * hand (#4109). A setup's reads and writes are named for setups, so none is taken for a contest's own
+ * rules. A league, squad, event or competitor these name is asked of its owner by id, or joined
+ * through a select that owner exports where a request has no database call to spare.
  */
 function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
   const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(client);

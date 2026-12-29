@@ -775,7 +775,18 @@
     "findByContestsWithSquad": "epic #3975: #3995: EntriesWithSquads.findOnRosterBoards",
     "canEnter": "epic #4085: #4148: ContestDetailDto.entryRefusal, null when the viewer can enter",
     "findOpenPickSlots": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
-    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by"
+    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
+    "findSquadsYetToEnter": "epic #3975: #3995: SquadsYetToEnterReader, over ContestRepository.findSquadsHoldingEntries and SquadRepository.findActiveNames",
+    "ContestConfigTemplateRepository": "epic #3975: #3995: ContestSetupRepository, whose every method is named for setups",
+    "PrismaContestConfigTemplateRepository": "epic #3975: #3995: PrismaContestSetupRepository",
+    "ContestConfigTemplateEdit": "epic #3975: #3995: ContestSetupEdit",
+    "findOfferedContestTypes": "epic #3975: #3995: ContestSetupRepository.findContestTypesOfSetups",
+    "findListedSlotDefinitionIds": "epic #3975: #3995: ContestSetupRepository.findSlotDefinitionIdsOfSetups",
+    "findCatalogEntries": "epic #3975: #3995: ContestSetupRepository.findSetupCatalogEntries",
+    "findActiveOfLeagues": "epic #3975: #3995: ContestSetupRepository.findActiveSetupsOfLeagues",
+    "findActiveDefaultsListing": "epic #3975: #3995: ContestSetupRepository.findDefaultSetupsListing",
+    "findActiveCoveringSlotDefinitions": "epic #3975: #3995: ContestSetupRepository.findSetupChoicesCovering",
+    "findSlotDefinitions": "epic #3975: #3995: SlotDefinitionReader.findOfSportLeague"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1550,5 +1561,16 @@
   "findByContestsWithSquad": 0,
   "canEnter": 0,
   "findOpenPickSlots": 0,
-  "openPickSlotOf": 0
+  "openPickSlotOf": 0,
+  "findSquadsYetToEnter": 0,
+  "ContestConfigTemplateRepository": 0,
+  "PrismaContestConfigTemplateRepository": 0,
+  "ContestConfigTemplateEdit": 0,
+  "findOfferedContestTypes": 0,
+  "findListedSlotDefinitionIds": 0,
+  "findCatalogEntries": 0,
+  "findActiveOfLeagues": 0,
+  "findActiveDefaultsListing": 0,
+  "findActiveCoveringSlotDefinitions": 0,
+  "findSlotDefinitions": 0
 }

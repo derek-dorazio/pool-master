@@ -1594,7 +1594,7 @@ describe('ContestSetupRepository', () => {
     expect(offered.has(lpga.id)).toBe(false);
   });
 
-  it('PrismaContestSetupRepository.offersPlayerPicks is yes only for a league with an active template of a contest picking players', async () => {
+  it('PrismaContestSetupRepository.hasSetupPickingPlayers is yes only for a league with an active template of a contest picking players', async () => {
     const { pga, lpga } = await createGolfLeagues();
     const repository = asWriteRouteCalls(integrationAdapters().contestSetups);
     await createTemplate('tiered-only', [], 1, lpga.id);
@@ -1788,7 +1788,7 @@ describe('ContestSetupRepository', () => {
     await expect(repo.findSetupById(randomUUID())).resolves.toBeNull();
   });
 
-  it('[leaves-others] PrismaContestSetupRepository.edit replaces a template\'s scoring settings (replaceScoring), leaving another template\'s as they were', async () => {
+  it('[leaves-others] PrismaContestSetupRepository.editSetup replaces a template\'s scoring settings (replaceScoring), leaving another template\'s as they were', async () => {
     const [changed, other] = [await createTemplate('rescored', [], 0), await createTemplate('unchanged', [], 1)];
     const repo = asWriteRouteCalls(integrationAdapters().contestSetups);
     const before = await repo.findSetupById(other.id);
@@ -1803,7 +1803,7 @@ describe('ContestSetupRepository', () => {
     await expect(repo.findSetupById(other.id)).resolves.toMatchObject({ scoring: expectDefined(before).scoring });
   });
 
-  it('[leaves-others] PrismaContestSetupRepository.edit makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers and its rules (replaceRules), leaving another league\'s default and its rules', async () => {
+  it('[leaves-others] PrismaContestSetupRepository.editSetup makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers and its rules (replaceRules), leaving another league\'s default and its rules', async () => {
     const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');

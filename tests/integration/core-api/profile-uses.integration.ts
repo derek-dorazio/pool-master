@@ -144,7 +144,7 @@ describe('the event slots recording a profile', () => {
   });
 });
 
-describe('PrismaContestSetupRepository.findByIds', () => {
+describe('PrismaContestSetupRepository.findSetupsByIds', () => {
   it('reads the setups with these ids, switched off or on, with an unknown id left out, and none for no ids', async () => {
     const stored = await getPrisma().contestConfigTemplate.findMany({ take: 2, select: { id: true, templateKey: true } });
     const { contestSetups } = integrationAdapters();
