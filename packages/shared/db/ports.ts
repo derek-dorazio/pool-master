@@ -1360,11 +1360,10 @@ export interface ContestRepository {
    */
   findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
-   * The active teams of the contest's league with no entry in it that submitted an event (#3437),
-   * by name. It goes by submitted entries alone, whatever the contest type: a squares team holding boxes
-   * and a team that joined a random draw are answered here, though the entry list counts them as entered. Each says whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
+   * The active teams of the contest's league that have not entered it (#3437), by name: entered
+   * is what `enteredBy` says of the contest's type, the rule the entry list counts entered teams by (#4151). Each says whether it holds an entry that has yet to enter: a draft, or a squares entry with no box. One read; empty for a contest that is gone.
    */
-  findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
+  findSquadsYetToEnter(contest: Pick<ContestRow, 'id' | 'contestType'>): Promise<ContestSquadYetToEnter[]>;
   /**
    * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for a
    * cup's projection, which picks each contest's board by its type, and for the payment history,

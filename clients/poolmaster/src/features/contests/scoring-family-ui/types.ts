@@ -1,17 +1,8 @@
 /**
- * What a scoring family contributes to the shared contest screens (#606). The leaderboard's
- * frame — entry bars, position, name, total, search, paging — is the same in every sport; the
- * columns after the total, their cells, the pick totals and any footnote are the family's;
- * the entry total is one number in every family (#695). A family answers in data, so the page
- * renders every family through one markup.
+ * What a scoring family contributes to the shared contest screens (#606). An entry's lineup is laid
+ * out the same in every sport; the columns after a pick's total, their cells, the pick totals and
+ * any footnote are the family's. A family answers in data, so one markup renders every family.
  */
-
-import type { Sport } from '@poolmaster/contract';
-import type {
-  ContestLeaderboardResponse,
-  ScoredContestEntryPickDto,
-  SportEventParticipantDto,
-} from '@/lib/api';
 
 /** One of the family's columns after the total. */
 export interface LeaderboardDetailColumn {
@@ -23,8 +14,6 @@ export interface LeaderboardDetailColumn {
   testId?: string;
   /** The CSS grid track the column takes. */
   width: string;
-  /** Set on the column of a game being played right now: its head carries a Live marker. */
-  isLive?: boolean;
 }
 
 /** One cell under a detail column, in the same order as the columns. */
@@ -60,21 +49,19 @@ export interface LeaderboardPickDetail {
   total: string | null;
   detailCells: LeaderboardDetailCell[];
   /**
-   * A line under the participant's name, shown while the entry's Stats switch is on: a team's
-   * latest result. Absent for a family that has none, and before the event has any.
+   * A line under the participant's name: a team's latest result. Absent for a family that has none, and before the event has any.
    */
   statLine?: string;
 }
 
-/** The family's part of one leaderboard, resolved against that leaderboard's response. */
-export interface ScoringFamilyLeaderboard {
-  detailColumns: LeaderboardDetailColumn[];
-  footnote: LeaderboardFootnote | null;
-  pickDetail(
-    entryId: string,
-    pick: ScoredContestEntryPickDto,
-    participant: SportEventParticipantDto,
-  ): LeaderboardPickDetail;
+/** One participant row of a lineup. Every score is already formatted; null renders as a dash. */
+export interface LeaderboardPickRow extends LeaderboardPickDetail {
+  pickId: string;
+  /** The participant's own position in the event (T5 for ties), not the entry's. */
+  position: string | null;
+  participantName: string;
+  /** The worst `M - N` scored picks: present on the page, struck through, out of the total. */
+  isDropped: boolean;
 }
 
 /**
@@ -94,19 +81,10 @@ export interface EntryTiebreakerUi {
   describe: (value: number) => string;
 }
 
-/**
- * How a board reads its rounds and kick-offs, for a family that describes a team's games (#1748).
- * A board that has none (a league home's card) leaves it out, and the family shows only what the
- * response says without naming rounds.
- */
+/** How a lineup reads its rounds and kick-offs, for a family that describes a team's games (#1748). */
 export interface LeaderboardContext {
   /** A round as the event's bracket screens name it: "Sweet 16". */
   roundName: (roundNumber: number) => string;
   /** A game's start as the viewer reads it. */
   formatStart: (startsAt: string) => string;
-}
-
-/** One scoring family's web presentation. */
-export interface ScoringFamilyUi {
-  leaderboard(response: ContestLeaderboardResponse, sport: Sport, context?: LeaderboardContext): ScoringFamilyLeaderboard;
 }

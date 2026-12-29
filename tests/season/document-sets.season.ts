@@ -182,7 +182,7 @@ test('the PGA TOUR\'s committed test data set loads through the sender with its 
     for (const { castLeague, contestId } of plays) {
       const winners = await settledWinners(castLeague, year, [contestId], LOCK_WAIT_MS);
       const { entries } = await must(getContestLeaderboard({ client: castLeague.commissioner.client, path: { contestId } }), `Read ${castLeague.name}'s board`);
-      const leaders = entries.filter((entry) => entry.position === 1).map((entry) => castLeague.members.find((member) => member.squadId === entry.squadId)?.key ?? entry.squadId);
+      const leaders = entries.filter((entry) => entry.position === 1).map((entry) => castLeague.members.find((member) => member.squadId === entry.squad.id)?.key ?? entry.squad.id);
       expect(leaders.length).toBeGreaterThan(0);
       expect(winners(contestId)).toEqual([...new Set(leaders)].sort());
     }

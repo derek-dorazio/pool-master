@@ -818,11 +818,12 @@ family, never by finding guards scattered through the code:
   keep its results with 422 `EVENT_SCORING_FAMILY_MISMATCH`.
   Settings a definition cannot default (a points table) are required on contest setup rather
   than invented.
-  On the web, how a family's results read on the shared contest screens is its entry in
-  `SCORING_FAMILY_UI` (`clients/poolmaster/src/features/contests/scoring-family-ui/`), also a
-  `Record<ScoringFamily, …>`, reached through the response's event's own `scoringFamily` (on a
-  leaderboard and on each of a contest's `sportEvents`, from its sport league), read with its
-  `sport` by `eventSportDefinition`.
+  A family's results reach the shared contest screens as one block of its own on a pick
+  (`ContestEntryStandingPickDto`: `golf`, `race`, `knockout`; a composite total has `composite`),
+  filled by its case in the API's `pickDetailOf` and null on every other family's picks. The web
+  reads which family it shows from the block, in `SCORE_BLOCKS`
+  (`clients/poolmaster/src/features/contests/scoring-family-ui/entry-lineup.ts`), a record of every
+  block the API can send, so a block with no columns there does not compile.
   Manage has no per-family results entry: one set of Manage event, field, tier, participant
   and sport league pages serves every sport under `/manage/sports/:sport/`, and an event's
   results come from its feed, or from the test-data loader on a test event (#2008).

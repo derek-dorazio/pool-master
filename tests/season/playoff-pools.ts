@@ -28,7 +28,6 @@ import {
   createTestDataProvider,
   getBracketLeaderboard,
   getContest,
-  getContestLeaderboard,
   getEvent,
   getEventBracket,
   getGamePicks,
@@ -65,6 +64,7 @@ import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-se
 import { must, SEASON_DATABASE_URL } from './harness';
 import { enter, seasonCast, type Member } from './journey';
 import { SeasonRun } from './run';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 
 /**
@@ -498,14 +498,14 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
                 return sum + roundPoints(scoring, roundNumber) + Math.max(0, upsetSeedOf(rowId) - upsetSeedOf(beaten)) * scoring.upsetBonusPerSeed;
               }, 0);
             };
-            const board = await must(getContestLeaderboard({ client: northRival.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake board');
-            const held = board.entries.flatMap((entry) => entry.picks.map((pick) => pick.sportEventParticipantId));
+            const board = await openedLineupBoard(northRival.client, sweepstake.id);
+            const held = board.entries.flatMap((entry) => entry.lineup.picks.map((pick) => pick.sportEventParticipantId));
             // Every team of the field is dealt, so every win, bye and upset of the postseason is scored once.
             expect([...held].sort()).toEqual(field.map((row) => row.id).sort());
-            expect(board.entries.map((entry) => entry.picks.map((pick) => [pick.sportEventParticipantId, pick.knockout?.points])))
-              .toEqual(board.entries.map((entry) => entry.picks.map((pick) => [pick.sportEventParticipantId, scoreOf(pick.sportEventParticipantId)])));
-            expect(board.entries.map((entry) => scoreOfText(entry.totalScoreText)))
-              .toEqual(board.entries.map((entry) => entry.picks.reduce((sum, pick) => sum + scoreOf(pick.sportEventParticipantId), 0)));
+            expect(board.entries.map((entry) => entry.lineup.picks.map((pick) => [pick.sportEventParticipantId, scoreOfText(pick.totalText)])))
+              .toEqual(board.entries.map((entry) => entry.lineup.picks.map((pick) => [pick.sportEventParticipantId, scoreOf(pick.sportEventParticipantId)])));
+            expect(board.entries.map((entry) => scoreOfText(entry.totalText)))
+              .toEqual(board.entries.map((entry) => entry.lineup.picks.reduce((sum, pick) => sum + scoreOf(pick.sportEventParticipantId), 0)));
             expect((await must(getContest({ client: northRival.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
           },
         };

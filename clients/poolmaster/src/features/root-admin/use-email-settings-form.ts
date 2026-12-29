@@ -1,4 +1,5 @@
 import { formText } from '@/features/shared/ui/form-text';
+import { requestMaxItems, requestNumberRange } from '@/features/shared/ui/request-bounds';
 import { zEmailConfig, zEmailRecipientPattern } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -19,6 +20,19 @@ function reminderHourItems(text: string): string[] {
 }
 
 const ReminderHoursSchema = zEmailConfig.shape.entryReminderHours;
+const REMINDER_HOURS_RANGE = requestNumberRange(ReminderHoursSchema.element);
+const REMINDER_HOURS_MESSAGE = `List up to ${String(requestMaxItems(ReminderHoursSchema))} whole numbers of hours from ${String(REMINDER_HOURS_RANGE.min)} to ${String(REMINDER_HOURS_RANGE.max)}, separated by commas.`;
+
+const MAX_RECIPIENTS = requestMaxItems(zEmailConfig.shape.allowedRecipients);
+
+/** The lowest and highest value of each number the form sets, from the API's schema (#4152). */
+export const EMAIL_NUMBER_RANGES = {
+  sendRatePerSecond: requestNumberRange(zEmailConfig.shape.sendRatePerSecond),
+  manualEntryReminderWaitHours: requestNumberRange(zEmailConfig.shape.manualEntryReminderWaitHours),
+  standingsBufferMinutes: requestNumberRange(zEmailConfig.shape.standingsBufferMinutes),
+  rescheduleNoticeGapHours: requestNumberRange(zEmailConfig.shape.rescheduleNoticeGapHours),
+  weeklyDigestHour: requestNumberRange(zEmailConfig.shape.weeklyDigestHour),
+};
 
 /**
  * The stored shape, except that the allowed recipients are one box, one address or @domain per
@@ -28,7 +42,7 @@ const EmailSettingsFormSchema = zEmailConfig.extend({
   entryReminderHours: z.string().superRefine((text, context) => {
     const parsed = ReminderHoursSchema.safeParse(reminderHourItems(text).map(Number));
     if (!parsed.success) {
-      context.addIssue({ code: 'custom', message: 'List 1 to 5 whole numbers of hours from 1 to 168, separated by commas.' });
+      context.addIssue({ code: 'custom', message: REMINDER_HOURS_MESSAGE });
     }
   }),
   allowedRecipients: z.string().superRefine((text, context) => {
@@ -36,8 +50,8 @@ const EmailSettingsFormSchema = zEmailConfig.extend({
     const invalid = lines.find((line) => !zEmailRecipientPattern.safeParse(line).success);
     if (invalid !== undefined) {
       context.addIssue({ code: 'custom', message: `"${invalid}" is not an email address or @domain.` });
-    } else if (lines.length > 100) {
-      context.addIssue({ code: 'custom', message: 'List at most 100 addresses or domains.' });
+    } else if (lines.length > MAX_RECIPIENTS) {
+      context.addIssue({ code: 'custom', message: `List at most ${String(MAX_RECIPIENTS)} addresses or domains.` });
     }
   }),
 });

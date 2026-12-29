@@ -22,7 +22,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, ContestEntryStatus, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
-import { createEntrySlotsAndReturn, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
+import { createEntrySlotsAndReturn, ENTERED_ENTRY_WHERE, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -141,7 +141,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   }
 
   async findSummariesOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
-    const holdsABox = { squares: { some: {} } } satisfies Prisma.ContestEntryWhereInput;
+    const holdsABox = ENTERED_ENTRY_WHERE.HOLDING_A_BOX;
     const rows = await this.prisma.contestEntry.findMany({
       where: { contestId, ...(viewerSquadId === null ? holdsABox : { OR: [holdsABox, { squadId: viewerSquadId }] }) },
       // Counted inside the entries' statement over this contest's boxes, as `findSummariesListedTo` counts slots.

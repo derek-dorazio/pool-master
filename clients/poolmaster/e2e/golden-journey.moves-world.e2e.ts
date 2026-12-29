@@ -9,6 +9,7 @@ import { expectOk } from './helpers/admin-api';
 import { closeFieldParticipant, openFieldParticipant } from './helpers/event-field';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
+import { readOpenedLineup } from './helpers/opened-lineup';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { goldenEventName, loadedEvent, playLoadedSet, refusedRows, scoresDueOf, setOf } from './helpers/loaded-world';
 import { generatePassword, registerFreshUser } from './helpers/user-session';
@@ -673,23 +674,17 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
 
   await test.step('the member\'s picks are revealed on the contest page, now its leaderboard, and each carries a score', async () => {
     // This read checks every golfer has a round-1 score; the page then shows the entry's picks.
-    const leaderboard = await page.request.get(`/api/v1/contests/${state.contestId}/leaderboard`);
-    expect(leaderboard.ok(), `GET the leaderboard answered ${leaderboard.status()}`).toBe(true);
-    const { participants, entries } = (await leaderboard.json()) as {
-      participants: { id: string; rounds?: { roundNumber: number; golf?: { strokes: number } | null }[] }[];
-      entries: { entryId: string; picks: { pickId: string }[] }[];
-    };
-    const scored = participants.filter(
+    const scored = (await readEventField(page, state.eventId)).filter(
       (participant) =>
         state.fieldEntryIds.includes(participant.id)
-        && participant.rounds?.some((round) => round.roundNumber === 1 && round.golf != null),
+        && participant.rounds.some((round) => round.roundNumber === 1 && round.golf != null),
     );
     expect(scored.map((participant) => participant.id).sort()).toEqual([...state.fieldEntryIds].sort());
 
     await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}`);
-    // The root admin has no entry of their own, so the member's row starts closed.
+    // Every row starts closed; opening it reads the entry's picks.
     await page.getByTestId(`contest-leaderboard-entry-toggle-${state.entryId}`).click();
-    const picks = entries.find((entry) => entry.entryId === state.entryId)?.picks ?? [];
+    const { picks } = await readOpenedLineup(page.request, state.contestId, state.entryId);
     expect(picks).toHaveLength(state.fieldEntryIds.length);
     for (const pick of picks) {
       await expect(page.getByTestId(`contest-leaderboard-pick-${state.entryId}-${pick.pickId}`)).toBeVisible();
@@ -757,7 +752,7 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
   });
 
   const afterRound1 = await test.step('the round-1 leaderboard act 4 left behind is the baseline', async () => {
-    const read = await readContestLeaderboard(page, state.contestId, state.entryId);
+    const read = await readContestLeaderboard(page, state);
     // Best-N-of-M has to be live for the asymmetry this act ends on to mean anything: a contest
     // that counted every pick could not drop one. Act 2 created it one pick per tier, counted 4.
     expect(read.countingRuleCount).toBeLessThan(state.fieldEntryIds.length);
@@ -771,7 +766,7 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
     const before = previous;
     previous = await test.step(`the feed reports round ${round}, and the leaderboard is no longer the one before it`, async () => {
       await playRound(round);
-      const read = await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (rebuilt) => {
+      const read = await readContestLeaderboardOnceRebuilt(page, state, (rebuilt) => {
         expectCountingPicksExplainTheTotal(rebuilt);
         // What a leaderboard that tracks scoring has to change when a round lands, none of it a
         // number this file chose: the entry's total and the order the field is placed in. The
@@ -802,7 +797,7 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
     const scoreBefore = scoreOn(afterRound3, dropped);
     const delta = await correctOneGolfersRound(page, state.eventId, CORRECTED_ROUND, afterRound3, dropped, CORRECTION_STROKES);
 
-    const read = await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (rebuilt) => {
+    const read = await readContestLeaderboardOnceRebuilt(page, state, (rebuilt) => {
       // The write landed — the golfer's own event total moved by exactly the round's change …
       expect(scoreOn(rebuilt, dropped)).toBe(scoreBefore + delta);
     });
@@ -821,7 +816,7 @@ test('act 5: each round of scores moves the leaderboard, and only a counted pick
     const scoreBefore = scoreOn(afterPenalty, counting);
     const delta = await correctOneGolfersRound(page, state.eventId, CORRECTED_ROUND, afterPenalty, counting, -CORRECTION_STROKES);
 
-    const read = await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (rebuilt) => {
+    const read = await readContestLeaderboardOnceRebuilt(page, state, (rebuilt) => {
       expect(scoreOn(rebuilt, counting)).toBe(scoreBefore + delta);
     });
     expectCountingPicksExplainTheTotal(read);
@@ -879,7 +874,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     // stops leaving exactly one round unscored, this fails here rather than quietly going on to
     // "complete" a card that is still short.
     const scheduled = await readScheduledRoundNumbers(page, state.eventId);
-    const read = await readContestLeaderboard(page, state.contestId, state.entryId);
+    const read = await readContestLeaderboard(page, state);
     // A round is short while fewer golfers have it than the set reports: after the cut, only
     // those who made it play on.
     const unscored = scheduled.filter((roundNumber) => golfersScoredIn(read, roundNumber) < golfersReportedFor(roundNumber));
@@ -892,7 +887,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     // A complete card, stated as the event states it: every scheduled round scored for every
     // golfer the set reports it for.
     const scheduled = await readScheduledRoundNumbers(page, state.eventId);
-    await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (read) => {
+    await readContestLeaderboardOnceRebuilt(page, state, (read) => {
       for (const roundNumber of scheduled) {
         expect(golfersScoredIn(read, roundNumber), `round ${String(roundNumber)} is short`).toBe(golfersReportedFor(roundNumber));
       }
@@ -900,7 +895,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
   });
 
   const finalLive = await test.step('this is the last live leaderboard before completion', async () => {
-    const read = await readContestLeaderboard(page, state.contestId, state.entryId);
+    const read = await readContestLeaderboard(page, state);
     expectCountingPicksExplainTheTotal(read);
     return read;
   });
@@ -923,7 +918,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     const managed = await readManagedContest(page, state.leagueId, state.contestId);
     expect(managed.contest.status).toBe('COMPLETED');
 
-    const read = await readContestLeaderboard(page, state.contestId, state.entryId);
+    const read = await readContestLeaderboard(page, state);
     // Settlement ranks with the same calculator over the same scores, so the standing it froze
     // has to be the live one it replaced — every field of it, not the total alone. None of these
     // is a number this file chose: each is the reading taken before the tournament completed.
@@ -1011,7 +1006,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
       -CORRECTION_STROKES,
     );
 
-    const read = await readContestLeaderboardOnceRebuilt(page, state.contestId, state.entryId, (rebuilt) => {
+    const read = await readContestLeaderboardOnceRebuilt(page, state, (rebuilt) => {
       // Act 5 proved this correction, on a counting pick, moves a live entry's total by its own
       // change. The golfer's event total moves here too, so the write plainly landed …
       expect(scoreOn(rebuilt, counting)).toBe(scoreBefore + delta);
@@ -1054,16 +1049,14 @@ async function openLeaderboardTab(page: Page, leagueCode: string, contestId: str
 /** The open leaderboard page has picked up `round`, and shows the entry with that round scored on each pick. */
 async function expectLeaderboardPageShowsRound(tab: Page, entryId: string, pickIds: string[], round: number) {
   await tab.bringToFront();
-  await expect(tab.getByTestId(`contest-leaderboard-round-header-${round}`))
-    .toBeVisible({ timeout: LIVE_PAGE_TIMEOUT_MS });
   await expect(tab.getByTestId(`contest-leaderboard-entry-${entryId}`)).toBeVisible();
-  // Rows start closed for anyone but their owner (#1739); once opened, a row stays open across polls.
+  // Rows start closed; once opened, a row stays open and reads its own picks again as scores land.
   const toggle = tab.getByTestId(`contest-leaderboard-entry-toggle-${entryId}`);
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
     await toggle.click();
   }
-  // The round's column can be there before the round is (the API publishes the event's rounds),
-  // so the cells are what show the page has polled since the round landed.
+  await expect(tab.getByTestId(`contest-leaderboard-round-header-${round}`))
+    .toBeVisible({ timeout: LIVE_PAGE_TIMEOUT_MS });
   for (const pickId of pickIds) {
     await expect(tab.getByTestId(`contest-leaderboard-pick-round-${entryId}-${pickId}-${round}`))
       .not.toHaveText('—', { timeout: LIVE_PAGE_TIMEOUT_MS });
@@ -1092,23 +1085,18 @@ function dollars(amount: number): string {
 }
 
 
-/** What act 5 reads off `getContestLeaderboard`; everything else in the body is unused here. */
-type ContestLeaderboardBody = {
-  countingRule: { count: number };
-  participants: Array<{
-    id: string;
-    participant: { name: string };
-    standing: { position: number | null; golf: { eventScoreToPar: number } | null } | null;
-    rounds: Array<{ roundNumber: number; golf: { strokes: number; scoreToPar: number } | null }>;
-  }>;
-  entries: Array<{
-    entryId: string;
-    position: number | null;
-    displayPosition: string | null;
-    totalScoreText: string | null;
-    picks: Array<{ pickId: string; sportEventParticipantId: string; isDropped: boolean; golf: { scoreToParText: string | null } | null }>;
-  }>;
+/** A golfer of the event's field with their standing and rounds, as the root admin reads it. */
+type FieldGolfer = {
+  id: string;
+  participant: { name: string };
+  standing: { position: number | null; golf: { eventScoreToPar: number } | null } | null;
+  rounds: Array<{ roundNumber: number; golf: { strokes: number; scoreToPar: number } | null }>;
 };
+
+async function readEventField(page: Page, eventId: string): Promise<FieldGolfer[]> {
+  const { participants } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}/participants`), 'read the field')).json()) as { participants: FieldGolfer[] };
+  return participants;
+}
 
 /** One read of the leaderboard, reduced to what act 5 compares between reads. */
 type LeaderboardRead = {
@@ -1131,7 +1119,7 @@ type LeaderboardRead = {
      */
     picks: Array<{ pickId: string; fieldEntryId: string; score: number | null }>;
   };
-  /** Every field row the leaderboard published, by field-row id. */
+  /** Every row of the event's field, by field-row id. */
   golfers: Map<string, {
     name: string;
     /** The golfer's event total under the contest's scoring definition; null while unscored. */
@@ -1143,6 +1131,9 @@ type LeaderboardRead = {
   placedOrder: string[];
 };
 
+/** Whose standing act 5 reads, and in which event. */
+type LeaderboardSubject = { contestId: string; entryId: string; eventId: string };
+
 /**
  * Reads the contest leaderboard until `expectations` hold of it. A write's boards are rebuilt in a
  * background job a moment after the write answers (#1463), so the read straight after a score
@@ -1150,13 +1141,12 @@ type LeaderboardRead = {
  */
 async function readContestLeaderboardOnceRebuilt(
   page: Page,
-  contestId: string,
-  entryId: string,
+  journey: LeaderboardSubject,
   expectations: (read: LeaderboardRead) => void,
 ): Promise<LeaderboardRead> {
   const passed: LeaderboardRead[] = [];
   await expect(async () => {
-    const read = await readContestLeaderboard(page, contestId, entryId);
+    const read = await readContestLeaderboard(page, journey);
     expectations(read);
     passed.push(read);
   }).toPass({ timeout: BOARD_REBUILD_TIMEOUT_MS });
@@ -1169,24 +1159,22 @@ async function readContestLeaderboardOnceRebuilt(
 const BOARD_REBUILD_TIMEOUT_MS = 30_000;
 
 /**
- * Reads one entry's standing and the whole field off the contest leaderboard.
+ * Reads one entry's opened row off the contest leaderboard, and the event's whole field, which
+ * the leaderboard does not answer.
  *
  * `page.request`, not a `waitForResponse` handle: a handle does not survive the navigation each
  * upload step makes, and `.json()` on one that did not then fails with "Protocol error
  * (Network.getResponseBody)" — act 1's tiers step carries the full account. A GET shares the
  * browser context's cookies and needs no CSRF header.
  */
-async function readContestLeaderboard(page: Page, contestId: string, entryId: string): Promise<LeaderboardRead> {
+async function readContestLeaderboard(page: Page, { contestId, entryId, eventId }: LeaderboardSubject): Promise<LeaderboardRead> {
   const response = await page.request.get(`/api/v1/contests/${contestId}/leaderboard`);
   expect(response.ok(), `GET the leaderboard answered ${response.status()}`).toBe(true);
-  const body = (await response.json()) as ContestLeaderboardBody;
-
-  const standing = body.entries.find((candidate) => candidate.entryId === entryId);
-  if (!standing) {
-    throw new Error(`the leaderboard carries no standing for entry ${entryId}`);
-  }
+  const body = (await response.json()) as { countingRule: { count: number } };
+  const standing = await readOpenedLineup(page.request, contestId, entryId);
+  const field = await readEventField(page, eventId);
   const golfers: LeaderboardRead['golfers'] = new Map(
-    body.participants.map((row) => [row.id, {
+    field.map((row) => [row.id, {
       name: row.participant.name,
       score: row.standing?.golf?.eventScoreToPar ?? null,
       position: row.standing?.position ?? null,
@@ -1201,18 +1189,18 @@ async function readContestLeaderboard(page: Page, contestId: string, entryId: st
   return {
     countingRuleCount: body.countingRule.count,
     entry: {
-      total: toParOfText(standing.totalScoreText),
+      total: toParOfText(standing.totalText),
       position: standing.position,
       displayPosition: standing.displayPosition,
-      scoredPickCount: standing.picks.filter((pick) => pick.golf?.scoreToParText != null).length,
+      scoredPickCount: standing.picks.filter((pick) => pick.totalText !== null).length,
       // The endpoint returns picks counting first and best first within that, so both lists
       // come back in merit order without this file re-deriving one.
       countingIds: standing.picks.filter((pick) => !pick.isDropped).map((pick) => pick.sportEventParticipantId),
       droppedIds: standing.picks.filter((pick) => pick.isDropped).map((pick) => pick.sportEventParticipantId),
-      picks: standing.picks.map((pick) => ({ pickId: pick.pickId, fieldEntryId: pick.sportEventParticipantId, score: toParOfText(pick.golf?.scoreToParText ?? null) })),
+      picks: standing.picks.map((pick) => ({ pickId: pick.pickId, fieldEntryId: pick.sportEventParticipantId, score: toParOfText(pick.totalText) })),
     },
     golfers,
-    placedOrder: body.participants
+    placedOrder: field
       .filter((row) => row.standing?.position != null)
       .sort((left, right) => (left.standing?.position ?? 0) - (right.standing?.position ?? 0))
       .map((row) => row.id),

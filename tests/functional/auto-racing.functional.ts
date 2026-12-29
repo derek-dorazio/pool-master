@@ -157,12 +157,11 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       [commissionerEntryId]: { totalScore: 135, displayPosition: '1' },
       [memberEntryId]: { totalScore: 130, displayPosition: '2' },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ id: string; displayPosition: string | null; totalText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.id, { totalScore: scoreOfText(entry.totalText), displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
-    expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
-    expect(board.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
+    expect(board.entries.map((entry) => entry.id)).toEqual([commissionerEntryId, memberEntryId]);
     // The winning lineup opened, live and then settled: each driver with its place, its points and its tier.
     const openedLineup = async () => {
       const { contestSeasonSlotId, ...rowPath } = await entrySlotPath(member.client, contestId, commissionerEntryId, eventId);
@@ -276,14 +275,13 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       [commissionerEntryId]: { totalScore: 39, displayPosition: '1' },
       [memberEntryId]: { totalScore: 30, displayPosition: '2' },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ id: string; displayPosition: string | null; totalText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.id, { totalScore: scoreOfText(entry.totalText), displayPosition: entry.displayPosition }]));
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
-    expect(settled.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(settled.entries)).toEqual(expected);
-    expect(settled.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
+    expect(settled.entries.map((entry) => entry.id)).toEqual([commissionerEntryId, memberEntryId]);
   });
 });

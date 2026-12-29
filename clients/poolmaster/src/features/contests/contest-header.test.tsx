@@ -138,11 +138,10 @@ describe('The contest breadcrumb', () => {
     );
   });
 
-  it('says on the fact line which championship year the contest counts toward', () => {
+  it('says nothing in the header about the championship the contest counts toward, which only Set up names', () => {
     renderFrame();
-    expect(screen.getByTestId('frame-header-championship-year')).toHaveTextContent('Counts toward the 2025 championship');
+    expect(screen.getByTestId('frame-header')).not.toHaveTextContent(/championship/i);
   });
-
 
   it('trails Home, the contest and the entry on an entry page, the contest opening its one page', () => {
     renderFrame({ entryName: 'Birdie Hunters 2', url: '/league/BIGDAWGS/contests/contest-1/entries/entry-9' });

@@ -15,12 +15,7 @@ const MODULE_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, ScoringFamilyModu
   [ScoringFamily.HEAD_TO_HEAD]: headToHeadScoringFamily,
 };
 
-/** A scoring family's module; the one lookup, exhaustive over `ScoringFamily`. */
-export function getScoringFamilyModule(family: ScoringFamily): ScoringFamilyModule {
-  return MODULE_BY_SCORING_FAMILY[family];
-}
-
 /** The module that scores an event, by its sport league's scoring family (#934, #2001). */
-export function scoringFamilyForEvent(event: ScoringFamilyEvent): ScoringFamilyModule {
-  return getScoringFamilyModule(event.scoringFamily);
+export function scoringFamilyForEvent(event: Pick<ScoringFamilyEvent, 'scoringFamily'>): ScoringFamilyModule {
+  return MODULE_BY_SCORING_FAMILY[event.scoringFamily];
 }

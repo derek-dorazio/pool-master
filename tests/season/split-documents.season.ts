@@ -10,7 +10,7 @@
  */
 import {
   createProviderLeague,
-  getContestLeaderboard,
+  listEventParticipants,
   listProviders,
   loadProviderDocument,
   previewSyncProviderChange,
@@ -93,10 +93,8 @@ test('a vendor-fed golf league moves its scores to loaded documents through a re
   world.start(tournament, vendorDay(new Date(Date.now() - DAY_MS)));
   await syncEvents(run, league);
 
-  // The scores come in as a document naming our own event and golfer ids, read off the leaderboard.
-  const first = plays.at(0);
-  if (!first) throw new Error('No contest was made');
-  const { participants } = await must(getContestLeaderboard({ client: first.castLeague.commissioner.client, path: { contestId: first.contest.id } }), 'Read the field');
+  // The scores come in as a document naming our own event and golfer ids, read off the event's field.
+  const { participants } = await must(listEventParticipants({ client: admin, path: { eventId: event.id } }), 'Read the field');
   const idOf = (displayName: string) => {
     const row = participants.find((each) => each.participant.name === displayName);
     if (!row) throw new Error(`${displayName} is not in the field`);

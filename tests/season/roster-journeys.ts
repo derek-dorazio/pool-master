@@ -10,7 +10,7 @@
  */
 import {
   createContest,
-  getContestLeaderboard,
+  getContest,
   getEvent,
   getSelectionState,
   listContestConfigTemplateChoices,
@@ -20,12 +20,10 @@ import {
   submitContestEntry,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, PARTICIPANT_SCORING_DEFINITIONS, compareScores, type Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, compareScores, type Sport } from '@poolmaster/shared/domain';
 import {
-  ContestLeaderboardResponseSchema,
   SelectionStateResponseSchema,
-  type ContestEntryStandingDto,
-  type ScoredContestEntryPickDto,
+  type ContestEntryStandingPickDto,
   type SelectionStateResponse,
 } from '@poolmaster/shared/dto';
 import { PrismaClient } from '@prisma/client';
@@ -35,6 +33,7 @@ import { scoreOfText } from '../support/score-text';
 import { must, SEASON_DATABASE_URL } from './harness';
 import { awaitContestStatus, awaitPickRoom, enter, entrySlotOf, seasonCast, type Member } from './journey';
 import type { SeasonRun } from './run';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 export const ROSTER_CONTEST_TYPES = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW] as const;
 export type RosterContestType = (typeof ROSTER_CONTEST_TYPES)[number];
@@ -65,14 +64,14 @@ function lineupFor(room: SelectionStateResponse, order: 'FIRST' | 'SECOND'): str
   return [...kept, swap].map((row) => row.sportEventParticipantId);
 }
 
-/** The pick's score in its sport's block. */
-function scoreOf(pick: ScoredContestEntryPickDto): number | null {
-  return scoreOfText(pick.golf?.scoreToParText) ?? pick.race?.points ?? pick.knockout?.points ?? null;
+/** The pick's score. */
+function scoreOf(pick: ContestEntryStandingPickDto): number | null {
+  return scoreOfText(pick.totalText);
 }
 
 /** An entry's best N pick scores summed, N the counting rule's count, best by the definition's direction. */
-function expectedTotal(entry: ContestEntryStandingDto, count: number, direction: 'LOWER_IS_BETTER' | 'HIGHER_IS_BETTER'): number {
-  return entry.picks.map(scoreOf)
+function expectedTotal(picks: readonly ContestEntryStandingPickDto[], count: number, direction: 'LOWER_IS_BETTER' | 'HIGHER_IS_BETTER'): number {
+  return picks.map(scoreOf)
     .filter((score): score is number => score !== null)
     .sort((left, right) => compareScores(direction, left, right))
     .slice(0, count)
@@ -150,32 +149,34 @@ export async function rosterJourneysOn(run: SeasonRun, sport: Sport, sportLeague
 
 async function expectRanked(client: Client, sport: Sport, contestId: string, entryIds: readonly string[], lineups: Map<string, string[]>, drawnRosterSize: number | undefined): Promise<void> {
   await awaitContestStatus(client, contestId, ContestStatus.COMPLETED);
-  const board = expectMatchesSchema(ContestLeaderboardResponseSchema, await must(getContestLeaderboard({ client, path: { contestId } }), 'Read the leaderboard'));
-  const { direction } = PARTICIPANT_SCORING_DEFINITIONS[board.scoringDefinitionId];
-  expect(board.sport).toBe(sport);
-  expect(board.entries.map((entry) => entry.entryId).sort()).toEqual([...entryIds].sort());
+  const board = await openedLineupBoard(client, contestId);
+  const { contest } = await must(getContest({ client, path: { contestId } }), 'Read the contest');
+  // Strokes to par are best low; points for a finish or for games won, best high.
+  const direction = board.entries.some((entry) => entry.lineup.picks.some((pick) => pick.golf !== null)) ? 'LOWER_IS_BETTER' : 'HIGHER_IS_BETTER';
+  expect(contest.sport).toBe(sport);
+  expect(board.entries.map((entry) => entry.id).sort()).toEqual([...entryIds].sort());
   for (const entry of board.entries) {
     // The board shows exactly the lineup the entry submitted, or a full drawn roster.
-    const picked = entry.picks.map((pick) => pick.sportEventParticipantId).sort();
-    if (drawnRosterSize === undefined) expect(picked).toEqual(expectDefined(lineups.get(entry.entryId), entry.entryId).slice().sort());
+    const picked = entry.lineup.picks.map((pick) => pick.sportEventParticipantId).sort();
+    if (drawnRosterSize === undefined) expect(picked).toEqual(expectDefined(lineups.get(entry.id), entry.id).slice().sort());
     else expect(new Set(picked).size).toBe(drawnRosterSize);
-    expect(entry.picks.some((pick) => scoreOf(pick) !== null)).toBe(true);
-    expect(scoreOfText(entry.totalScoreText)).toBe(expectedTotal(entry, board.countingRule.count, direction));
-    const scored = entry.picks.filter((pick) => scoreOf(pick) !== null);
+    expect(entry.lineup.picks.some((pick) => scoreOf(pick) !== null)).toBe(true);
+    expect(scoreOfText(entry.totalText)).toBe(expectedTotal(entry.lineup.picks, board.countingRule.count, direction));
+    const scored = entry.lineup.picks.filter((pick) => scoreOf(pick) !== null);
     expect(scored.filter((pick) => !pick.isDropped)).toHaveLength(Math.min(board.countingRule.count, scored.length));
   }
   // Best total first, and the positions follow the totals.
   const [first, second] = board.entries;
-  expect(compareScores(direction, scoreOfText(expectDefined(first).totalScoreText), scoreOfText(expectDefined(second).totalScoreText))).toBeLessThanOrEqual(0);
+  expect(compareScores(direction, scoreOfText(expectDefined(first).totalText), scoreOfText(expectDefined(second).totalText))).toBeLessThanOrEqual(0);
   expect(expectDefined(expectDefined(first).position)).toBeLessThanOrEqual(expectDefined(expectDefined(second).position));
-  expect(expectDefined(first).position === expectDefined(second).position).toBe(scoreOfText(expectDefined(first).totalScoreText) === scoreOfText(expectDefined(second).totalScoreText));
+  expect(expectDefined(first).position === expectDefined(second).position).toBe(scoreOfText(expectDefined(first).totalText) === scoreOfText(expectDefined(second).totalText));
 
   // The settled standings hold the board's totals, read from the run's own database.
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   try {
     const settled = await prisma.contestEntryStanding.findMany({ where: { contestId } });
     expect(Object.fromEntries(settled.map((standing) => [standing.contestEntryId, standing.totalScore])))
-      .toEqual(Object.fromEntries(board.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText)])));
+      .toEqual(Object.fromEntries(board.entries.map((entry) => [entry.id, scoreOfText(entry.totalText)])));
   } finally {
     await prisma.$disconnect();
   }

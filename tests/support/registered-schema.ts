@@ -1,4 +1,6 @@
-import type { BracketLeaderboardResponse, ContestEntryStandingDetailDto } from '@poolmaster/shared/dto';
+// The contract's schemas register as its barrel loads, which a type import alone does not do.
+import '@poolmaster/shared/dto';
+import type { BracketLeaderboardResponse, ContestEntryStandingDetailDto, ContestLeaderboardResponse } from '@poolmaster/shared/dto';
 import { registeredSchemas } from '@poolmaster/shared/dto/schema-registry';
 import type { ZodType } from 'zod';
 import { expectDefined } from './expect-defined';
@@ -11,6 +13,9 @@ function registeredSchema<Body>(name: string): ZodType<Body> {
 
 /** A bracket contest's leaderboard (#4097) as the route publishes it. */
 export const bracketLeaderboardSchema = registeredSchema<BracketLeaderboardResponse>('BracketLeaderboardResponse');
+
+/** The leaderboard of a contest that picks a lineup (#4097) as the route publishes it. */
+export const lineupLeaderboardSchema = registeredSchema<ContestLeaderboardResponse>('ContestLeaderboardResponse');
 
 /** An opened leaderboard row (#4096) as the API answered it, checked against the schema the route publishes. */
 export function expectEntryStanding(body: unknown): ContestEntryStandingDetailDto {
