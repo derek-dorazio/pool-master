@@ -239,6 +239,7 @@ function describeReads({ contest, managed, squares, room }: ViewerReads): string
     membersPick: contest?.membersPick,
     isPickingOver: contest?.isPickingOver,
     myEntries: contest?.myEntryIds?.length,
+    entryReminderBlock: contest?.entryReminder?.block,
     openPickSlotId: contest?.openPickSlotId ?? null,
     drawnAt: contest?.drawnAt ?? null,
     openBlockedBy: managed?.openBlockedBy,

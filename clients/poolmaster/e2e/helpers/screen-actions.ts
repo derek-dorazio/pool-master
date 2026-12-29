@@ -15,6 +15,7 @@ export type ContestAction =
   | 'edit-picks'
   | 'week-picks'
   | 'withdraw'
+  | 'send-reminder'
   | 'manage'
   | 'open'
   | 'edit-rules'
@@ -48,6 +49,8 @@ const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
   // A live contest picked slot by slot asks for the slot taking picks now (#2641).
   'week-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'ACTIVE' && (reads.contest.openPickSlotId ?? null) !== null,
   'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,
+  // The commissioner's entry reminder (#4109): shown while entries are taken, and locked, not gone, for a plan without it or just after one was sent.
+  'send-reminder': ({ contest }) => (contest?.entryReminder ?? null) !== null && contest?.entryReminder?.block !== 'ENTRIES_CLOSED',
   // The contest page's header links to the manage page in Set up, where it stands in for the entry button, for whoever the API says manages the contest (#2873).
   'manage': ({ contest }) => contest?.canManage === true && contest.status === 'DRAFT',
   'open': ({ managed }) => managed?.status === 'DRAFT' && managed.openBlockedBy === null,
@@ -62,7 +65,7 @@ const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
 /** The screens the spec opens, and the actions each one can show. */
 export const SURFACES = {
   leagueHome: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'week-picks'],
-  contestPage: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'withdraw', 'manage', 'draw-numbers'],
+  contestPage: ['make-picks', 'join-draw', 'add-entry', 'edit-picks', 'withdraw', 'send-reminder', 'manage', 'draw-numbers'],
   manageContest: ['open', 'edit-rules', 'change-event', 'change-box-limit', 'run-draw'],
 } as const satisfies Record<string, readonly ContestAction[]>;
 

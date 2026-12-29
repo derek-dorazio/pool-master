@@ -7,7 +7,7 @@
 
 import { isInField, latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
 import type { EventBracketTeamListResponse, EventFieldTeamListResponse, SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
-import type { BracketTeam, FieldTeam, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { BracketTeam, FieldTeam, ScoringFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
 import { scoredRoundsOf } from '../modules/scoring-families/stroke-play/scored-rounds';
 import { mapSportLeagueParticipantToDto } from './participants.mapper';
@@ -54,20 +54,7 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
             : null,
         }
       : null,
-    rounds: rounds.map((round) => ({
-      id: round.result.sportEventRoundMatchSideId,
-      sportEventRoundId: round.sportEventRoundId,
-      roundNumber: round.roundNumber,
-      status: round.result.status,
-      periodsCompleted: round.result.periodsCompleted,
-      completedAt: round.result.status === null ? null : round.gameCompletedAt?.toISOString() ?? null,
-      // A scored round is golf's: its text is golf's to-par scoring's (#2122), so a client shows it as given.
-      golf: {
-        strokes: round.result.score,
-        scoreToPar: round.result.scoreToPar,
-        scoreText: PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL.formatRound({ status: round.result.status, strokes: round.result.score, scoreToPar: round.result.scoreToPar }),
-      },
-    })),
+    rounds: roundBlocksOf(view),
     // One FIELD result list holds either a golfer's rounds or a runner's race: a row scored in rounds has no race.
     race: rounds.length > 0 ? null : raceBlockOf(view),
     affiliatedWithSportLeague: view.affiliatedWithSportLeague,
@@ -89,8 +76,26 @@ export function mapBracketTeamsToResponse(teams: readonly BracketTeam[]): EventB
   return { teams: teams.map(({ id, name, seedNumber }) => ({ id, name, seedNumber: seedNumber ?? null })) };
 }
 
+/** The row's scored rounds, in round order, as the field and an opened leaderboard row show them. */
+export function roundBlocksOf(row: Pick<ScoringFieldRow, 'fieldResults'>): SportEventParticipantDto['rounds'] {
+  return scoredRoundsOf(row).map((round) => ({
+    id: round.result.sportEventRoundMatchSideId,
+    sportEventRoundId: round.sportEventRoundId,
+    roundNumber: round.roundNumber,
+    status: round.result.status,
+    periodsCompleted: round.result.periodsCompleted,
+    completedAt: round.result.status === null ? null : round.gameCompletedAt?.toISOString() ?? null,
+    // A scored round is golf's: its text is golf's to-par scoring's (#2122), so a client shows it as given.
+    golf: {
+      strokes: round.result.score,
+      scoreToPar: round.result.scoreToPar,
+      scoreText: PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL.formatRound({ status: round.result.status, strokes: round.result.score, scoreToPar: round.result.scoreToPar }),
+    },
+  }));
+}
+
 /** The runner's race result (#2008): its side result in the race's one FIELD Game, and its rider. */
-function raceBlockOf(view: SportEventParticipantView): SportEventParticipantDto['race'] {
+export function raceBlockOf(view: Pick<ScoringFieldRow, 'fieldResults'>): SportEventParticipantDto['race'] {
   const raced = raceResultOf(view);
   if (!raced || raced.result.status === null) return null;
   return {

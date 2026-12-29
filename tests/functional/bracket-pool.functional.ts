@@ -5,6 +5,7 @@ import {
   enterContest,
   generateInviteLink,
   getBracketLeaderboard,
+  getContestEntryStanding,
   getContest,
   getContestLeaderboard,
   getEventBracket,
@@ -15,6 +16,7 @@ import {
   updateContestEntry,
 } from '@poolmaster/contract/sdk';
 import {
+  LeaderboardKind,
   ContestEntryStatus,
   ContestFormat,
   ContestStatus,
@@ -40,6 +42,7 @@ import {
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
+import { expectEntryStanding } from '../support/expect-entry-standing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { readHomeAway } from '../support/match-requests';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
@@ -285,6 +288,12 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [entries.bob]: ['T1', 7, 31],
       [entries.cara]: ['3', 5, 23],
     });
+    /** An entry's opened row, as Bob reads it. */
+    const opened = async (entryId: string) => expectEntryStanding((await getContestEntryStanding({ client: bob.client, path: { contestId, entryId }, query: { contestSeasonSlotId } })).data);
+    const correctIn = ({ picks }: Awaited<ReturnType<typeof opened>>) => (picks.kind === LeaderboardKind.BRACKET ? picks.games.filter((game) => game.pick?.outcome === PickOutcome.CORRECT).length : null);
+    const caraLive = await opened(entries.cara);
+    expect(caraLive).toMatchObject({ displayPosition: '3', totalText: '5', standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 23 }, slotResult: null });
+    expect(correctIn(caraLive)).toBe(5);
     const caraView = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: cara.client, path: path(entries.cara) })).data);
     const outcomeOf = (place: MatchPlace) => expectDefined(caraView.games.find((game) => isAtPlace(game, place))).pick;
     expect(outcomeOf(at(1, 2))).toMatchObject({ outcome: PickOutcome.CORRECT, points: 1 });
@@ -379,6 +388,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [entries.bob, '2', 31],
       [entries.cara, '3', 15],
     ]);
+    // The opened row stands as it settled too, from the entry's saved picks.
+    const aliceSettled = await opened(entries.alice);
+    expect(aliceSettled).toMatchObject({ displayPosition: '1', totalText: '31', standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 31, champion: { sportEventParticipantId: row(1), outcome: PickOutcome.CORRECT } } });
+    expect(correctIn(aliceSettled)).toBe(14);
 
     // --- Re-settled (18.B, #3060) ----------------------------------------------------------------
     // The correction re-settles the final's slot by itself half an hour later, made due now here:

@@ -28,6 +28,10 @@ export const finishPositionScoringFamily: ScoringFamilyModule = {
     }));
   },
 
+  detailOfRows(rows) {
+    return rows.map(() => ({ scoringFamily: ScoringFamily.FINISH_POSITION }));
+  },
+
   liveScores: {
     category: 'RACE',
     persist(deps, event, result) {
