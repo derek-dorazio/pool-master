@@ -6,6 +6,7 @@
  */
 import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobTrigger, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { SettleSeasons } from '../../../packages/core-api/src/modules/championship/settle-seasons';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { runnableSweep } from '../../support/runnable-sweep';
@@ -14,7 +15,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
 
-type SweepReads = Pick<ChampionshipYearRepository, 'findUnsettledYears' | 'readSettleSeasons'>;
+type SweepReads = Pick<ChampionshipYearRepository, 'findUnsettledYears'> & Pick<SettleSeasons, 'readSettleSeasons'>;
 
 function build(years: Partial<SweepReads>, logger = fakeLogger()) {
   const queued: BackgroundJobRequest[] = [];
@@ -24,13 +25,14 @@ function build(years: Partial<SweepReads>, logger = fakeLogger()) {
     // 2026's last slot has ended; 2027's has no end date yet.
     readSettleSeasons: async (askedYears) => new Map(askedYears.map((year) => [
       year,
-      [{ sportLeagueId: `nfl-${String(year)}`, slotCount: 1, datedSlotCount: year === 2026 ? 1 : 0, latestEndsAt: ENDED, statCorrectionHours: 48 }],
+      [{ sportLeagueId: `nfl-${String(year)}`, sportLeagueSeasonId: `season-${String(year)}`, slotCount: 1, datedSlotCount: year === 2026 ? 1 : 0, latestEndsAt: ENDED, statCorrectionHours: 48 }],
     ])),
     ...years,
   };
   const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,
     unitOfWork: passThroughUnitOfWork,
     years: repo,
+    settleSeasons: repo,
     jobs: {
       request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }),
       enqueueAll: async (requests) => { if (requests.length > 0) inserts += 1; queued.push(...requests); return requests.length; },
@@ -58,7 +60,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
       findUnsettledYears: async () => [2025, 2026],
       readSettleSeasons: async (askedYears) => {
         reads.push([...askedYears]);
-        return new Map(askedYears.map((year) => [year, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 }]]));
+        return new Map(askedYears.map((year) => [year, [{ sportLeagueId: 'nfl', sportLeagueSeasonId: 'nfl-season', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 }]]));
       },
     });
 
@@ -71,7 +73,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
   it('queues nothing for a year still inside its settle window: the last slot end plus its provider league\'s correction hours', async () => {
     const { scheduler, queued } = build({
       findUnsettledYears: async () => [2026],
-      readSettleSeasons: async () => new Map([[2026, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2027-02-19T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
+      readSettleSeasons: async () => new Map([[2026, [{ sportLeagueId: 'nfl', sportLeagueSeasonId: 'nfl-season', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2027-02-19T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
     });
 
     await expect(scheduler.checkYears()).resolves.toEqual([]);
@@ -89,10 +91,8 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
   it('checks against the clock when no time is given: a year whose last slot ended long ago is due', async () => {
     const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
-      years: {
-        findUnsettledYears: async () => [2020],
-        readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]),
-      },
+      years: { findUnsettledYears: async () => [2020] },
+      settleSeasons: { readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', sportLeagueSeasonId: 'nfl-season', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]) },
       jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }), enqueueAll: async (requests) => requests.length },
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     }));

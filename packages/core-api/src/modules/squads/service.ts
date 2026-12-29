@@ -2,6 +2,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryStandingRepository,
+  CupRepository,
   LeagueChampionshipYearRepository,
   LeagueMembershipRepository,
   SquadOwnerInvitationRepository,
@@ -57,8 +58,9 @@ export interface SquadServiceDeps {
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
   standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
-  /** The squad's saved history, which keeps it from being deleted (#4017). */
+  /** The squad's saved history, a closed year's and a crowned cup's, which keeps it from being deleted (#4017). */
   closedYears: Pick<LeagueChampionshipYearRepository, 'countSavedHistoryOfSquad'>;
+  cups: Pick<CupRepository, 'countSavedStandingsOfSquad'>;
   squadOwnerInvitations: SquadOwnerInvitationRepository;
   logger?: FastifyBaseLogger;
 }
@@ -71,6 +73,7 @@ export class SquadService {
   private readonly users: UserRepository;
   private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   private readonly closedYears: SquadServiceDeps['closedYears'];
+  private readonly cups: SquadServiceDeps['cups'];
   private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -83,6 +86,7 @@ export class SquadService {
     this.users = deps.users;
     this.standings = deps.standings;
     this.closedYears = deps.closedYears;
+    this.cups = deps.cups;
     this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
@@ -409,7 +413,7 @@ export class SquadService {
     // that earned it stays, inactive, so no past standing loses a finisher. So does a team any
     // closed year or crowned cup names, one that only entered a contest there included (#4017).
     const finishedPlaces = await this.standings.countFinishedPlacesOfSquad(squadId);
-    const savedHistory = await this.closedYears.countSavedHistoryOfSquad(squadId);
+    const savedHistory = await this.closedYears.countSavedHistoryOfSquad(squadId) + await this.cups.countSavedStandingsOfSquad(squadId);
     if (finishedPlaces > 0 || savedHistory > 0) {
       this.logger?.warn({
         action: 'squad.delete.hasResults',

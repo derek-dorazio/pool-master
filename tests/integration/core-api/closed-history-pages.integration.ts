@@ -215,10 +215,11 @@ describe('the pages of a league\'s open years (#3983)', () => {
   it.each([
     ['the All years summary', () => 'summary', []],
     // The cups' places, the team's trophies and the record book are three questions about contests,
-    // a read each, so what names the contests is read for each.
-    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, CONTEST_RUN_TABLES],
-    // Its cups and its contests each name their sports league.
-    ['a team\'s year', (squadId: string) => `squads/${squadId}/year?year=${String(YEAR)}`, ['sport_leagues']],
+    // a read each, so what names the contests is read for each, and the open years' contests
+    // themselves for the trophies and the record book.
+    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, ['contests', ...CONTEST_RUN_TABLES]],
+    // Its cups and its contests each name their sports league, by their Season.
+    ['a team\'s year', (squadId: string) => `squads/${squadId}/year?year=${String(YEAR)}`, ['sport_league_seasons', 'sport_leagues']],
   ])('%s reads the league\'s teams, years and profiles once, and no whole sports league', async (_page, pathOf, readForEachQuestion) => {
     const { league, commissioner, squadIds } = await playedYear();
     const path = `/api/v1/leagues/${league.id}/history/${pathOf(squadIds.bo)}`;

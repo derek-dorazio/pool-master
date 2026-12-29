@@ -45,7 +45,6 @@ export { PrismaContestEntryPickWriter } from './prisma-contest-entry-pick-writer
 export { moveEntrySlotStatus, moveEntrySlotStatusOf } from './contest-entry-slot-status';
 export { deleteContestConfigurations } from './contest-configuration-delete';
 export { PrismaSquaresRepository } from './prisma-squares-repository';
-export { PrismaCupRepository } from './prisma-cup-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';
 export { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from './prisma-points-profile-repositories';
 export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-profile-repository';
@@ -56,10 +55,7 @@ export { PrismaClutchCardOfferingReader } from './prisma-clutch-card-offering-re
 export { PrismaWeekPollReader } from './prisma-week-poll-reader';
 export { PrismaWeekPollWriter } from './prisma-week-poll-writer';
 export { PrismaPlatformScoringProfileRepository } from './prisma-platform-scoring-profile-repository';
-export { PrismaChampionshipRepository } from './prisma-championship-repository';
 export { PrismaEventPageRepository } from './prisma-event-page-repository';
-export { PrismaLeagueChampionshipYearRepository } from './prisma-league-championship-year-repository';
-export { PrismaChampionshipYearRepository } from './prisma-championship-year-repository';
 export { PrismaContestExpansionRepository } from './prisma-contest-expansion-repository';
 export { PrismaLeaguePaymentRepository } from './prisma-league-payment-repository';
 export { PrismaUnitOfWork } from './prisma-unit-of-work';
