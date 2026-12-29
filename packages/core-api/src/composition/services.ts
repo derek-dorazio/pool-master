@@ -257,12 +257,13 @@ export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServi
   });
 }
 
-export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
+export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'leagues' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
     slotPlays: adapters.slotPlays,
     resettles: adapters.contestResettles,
+    leagues: adapters.leagues,
     years: adapters.championshipYears,
     queued: adapters.backgroundJobs,
     sportEvents: adapters.sportEvents,

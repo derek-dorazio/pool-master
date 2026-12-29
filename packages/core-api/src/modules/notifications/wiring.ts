@@ -61,8 +61,8 @@ export interface NotificationPorts {
   readonly contestEntries: ContestEntryRepository;
   readonly contestEntryPicks: ContestEntryPickRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
-  readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
-  readonly contestEntryStandings: ContestEntryStandingRepository;
+  readonly contestEntrySlotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks'>;
+  readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findWinnersByContests'>;
   readonly contests: ContestRepository;
   readonly emailMessages: Pick<EmailMessageRepository, 'findLastToldLockOfContest' | 'findLastToldStartOfContest'>;
   readonly leagueFavoriteSportLeagues: Pick<LeagueFavoriteSportLeagueRepository, 'findByLeagues'>;
@@ -78,7 +78,7 @@ export interface NotificationPorts {
   readonly sportLeagueSeasons: SportLeagueSeasonRepository;
   readonly sportLeagues: SportLeagueRepository;
   readonly squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueUsersWithSquadName'>;
-  readonly squares: ContestSquaresRepository;
+  readonly squares: Pick<ContestSquaresRepository, 'findSquares'>;
   readonly standingsEmailPositions: StandingsEmailPositionRepository;
   readonly users: Pick<UserRepository, 'findById' | 'findByIds' | 'findActiveRootAdmins' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
 }

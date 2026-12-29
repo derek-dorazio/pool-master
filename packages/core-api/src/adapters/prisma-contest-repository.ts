@@ -37,6 +37,7 @@ import { SPORT_LEAGUE_SPORT_SELECT } from './sport-of';
 import { createEntrySlots, SUBMITTED_ENTRY_WHERE } from './contest-entry-slot-status';
 import type { WithoutStatus } from './without-status';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /**
@@ -1212,6 +1213,6 @@ async function runningAlready(
  * covers or to its configuration (#4095): its id is written as it is, since Prisma sends no
  * statement for an update naming no column. Answers the unsent statement.
  */
-export function updateContest(db: RepositoryClient | RepositoryTransactionClient, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
+export function updateContest(db: Pick<RepositoryClient, 'contest'> | Pick<ClientFor<'contests'>, 'contest'>, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
   return db.contest.update({ where: { id }, data: { id, ...data }, select: { id: true } });
 }

@@ -28,7 +28,7 @@ function service({ league = [], payer = [] }: { league?: LeaguePaymentLine[]; pa
     payments: { listForLeague: async () => league, listForPayer },
     contests: { findRowsByIds: findContests },
     users: { findByIds: findUsers },
-    leagues: { findByIds: async (ids) => [hoops].filter((row) => ids.includes(row.id)) },
+    leagues: { findNames: async (ids) => [hoops].filter((row) => ids.includes(row.id)) },
     logger: fakeLogger(),
   });
   return { history, listForPayer, findUsers, findContests };

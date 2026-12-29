@@ -13,8 +13,12 @@ import type {
   ClutchCardLeagueRepository,
   ContestDeletes,
   ContestEntryReminderSendRepository,
+  ContestEntrySlotStandingRepository,
+  ContestEntryStandingRepository,
   ContestExpansionRepository,
   ContestFinishRepository,
+  ContestResettleRepository,
+  ContestSquaresRepository,
   ContestYearReader,
   CrownedCupReader,
   CupContestReader,
@@ -60,6 +64,7 @@ import type {
   SlotPlayWriter,
   SlotStatusRepository,
   SlotTiebreakerRepository,
+  SportEventContestReader,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
   SportLeagueRosterRepository,
@@ -67,6 +72,7 @@ import type {
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
+  StandingsEmailPositionRepository,
   UserCredentialsRepository,
   UserRepository,
   WeekPollReader,
@@ -83,8 +89,11 @@ import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaClutchCardLeagueRepository } from '../adapters/prisma-clutch-card-league-repository';
 import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
 import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
+import { PrismaStandingsEmailPositionRepository } from '../adapters/prisma-contest-entry-repository';
+import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
+import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
 import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
 import { PrismaCupContestReader } from '../adapters/prisma-cup-contest-reader';
@@ -128,9 +137,11 @@ import { PrismaSlotPlayReader, PrismaSlotPlayWriter } from '../adapters/prisma-s
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSportRepository } from '../adapters/prisma-sport-catalog-repositories';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
+import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository, type ParticipantWriterDeps } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
+import { PrismaSquaresRepository } from '../adapters/prisma-squares-repository';
 import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
 import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
 import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
@@ -379,22 +390,37 @@ function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, '
   return { contestExpansions, leaguePayments };
 }
 
+/** What the contests owner is handed besides its client. */
+export interface ContestsOwnerDeps {
+  readonly locks: Pick<RowLocks, 'contest' | 'contests'>;
+  /** The job queue owner's write of the jobs that follow a contest's settlement or Re-settle. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+}
+
 /**
  * The contests owner: so far, a league's contests as its championship, history and cups ask about
  * them (#3998), the unfinished player-pick contests of a league and the picks a play-in link's
- * correction voids (#3994), what a league's or a squad's delete does to them (#3997), and the entry
- * reminders commissioners send by hand (#4109). Every other contest table's port moves here by its
- * own ticket (#3975).
+ * correction voids (#3994), what a league's or a squad's delete does to them (#3997), a
+ * contest's saved results, squares and Re-settle with the contests on an event (#3995), and
+ * the entry reminders commissioners send by hand (#4109). A league or
+ * a competitor these name is asked of its owner by id. Every other contest table's port moves here
+ * by the rest of #3995.
  */
-function buildContestsOwner(client: ClientFor<'contests'>, deps: { readonly locks: Pick<RowLocks, 'contest' | 'contests'>; readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
+function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue }: ContestsOwnerDeps) {
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client);
   const seatPickVoids: SeatPickVoidWriter = new PrismaSeatPickVoidWriter(client);
-  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, deps.locks);
-  const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, deps.locks, deps.jobQueue);
-  return { finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryReminderSends };
+  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, locks);
+  const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);
+  const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(client, jobQueue);
+  const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(client);
+  const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(client, jobQueue);
+  const squares: ContestSquaresRepository = new PrismaSquaresRepository(client, locks);
+  const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(client);
+  const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, locks, jobQueue);
+  return { finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */

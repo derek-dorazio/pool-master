@@ -28,6 +28,23 @@ describe('PrismaLeagueRepository.findByCode', () => {
   });
 });
 
+describe('PrismaLeagueRepository.findNames', () => {
+  it('reads what each league named is called, once however often it is named, leaving out a league not named and an id with no league', async () => {
+    const { league } = await createLeague('Named');
+    const other = await createLeague('Also Named');
+    await createLeague('Not Named');
+    const repo = integrationAdapters().leagues;
+
+    const names = await repo.findNames([league.id, other.league.id, league.id, randomUUID()]);
+
+    expect([...names].sort((left, right) => left.name.localeCompare(right.name))).toEqual([
+      { id: other.league.id, leagueCode: other.league.leagueCode, name: other.league.name },
+      { id: league.id, leagueCode: league.leagueCode, name: league.name },
+    ]);
+    await expect(repo.findNames([])).resolves.toEqual([]);
+  });
+});
+
 describe('PrismaLeagueRepository named changes', () => {
   it('replaces the details of the league named, keeping its cup settings and another league\'s details', async () => {
     const { league } = await createLeague('Before Details');

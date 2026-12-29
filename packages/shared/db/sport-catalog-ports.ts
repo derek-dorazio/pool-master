@@ -2470,10 +2470,17 @@ export interface PlatformPricingProfileRepository extends ProfileRepository<Plat
   exists(id: string): Promise<boolean>;
 }
 
+/** A customer contest on one sport event, with its league named by id: what the league is called is the leagues'. */
+export type SportEventContestRow = Omit<SportEventContest, 'league'> & { leagueId: string };
+
 /** The customer contests on one sport event (#1889), for the root admin's Event page. */
 export interface SportEventContestReader {
-  /** Every contest on the event, across every league, newest first; one read however many contests and entries. */
-  findContests(sportEventId: string): Promise<SportEventContest[]>;
+  /**
+   * Every contest on the event, across every league, newest first; two reads however many contests and entries.
+   * Called by: `SportEventContestService.listContests`.
+   * Don't use for: what a results write must settle or tell (`ContestRepository`'s reads by event).
+   */
+  findContests(sportEventId: string): Promise<SportEventContestRow[]>;
 }
 
 // --- Seasons (#2003) -----------------------------------------------------------------

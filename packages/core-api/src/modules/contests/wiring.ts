@@ -83,7 +83,7 @@ export interface ContestPorts {
   readonly sportEvents: SportEventRepository;
   readonly squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   readonly squads: Pick<SquadRepository, 'findById' | 'countActiveByLeague'>;
-  readonly squares: ContestSquaresRepository;
+  readonly squares: Pick<ContestSquaresRepository, 'findDraw' | 'findSquares' | 'replaceWinners'>;
   readonly users: Pick<UserRepository, 'findByIds'>;
 }
 

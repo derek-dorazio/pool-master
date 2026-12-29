@@ -144,8 +144,8 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   entries: Pick<ContestEntryRepository, 'findToSettleSlot' | 'findToSettleWeeks' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
   contests: ContestRepository;
-  standings: ContestEntryStandingRepository;
-  slotStandings: ContestEntrySlotStandingRepository;
+  standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions' | 'upsertMany'>;
+  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */

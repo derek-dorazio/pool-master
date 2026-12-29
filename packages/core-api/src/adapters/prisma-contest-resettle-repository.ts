@@ -5,11 +5,10 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { updateContest } from './prisma-contest-repository';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 /**
  * The contests a Re-settle of the slot reaches: those covering it that match `contests`, which each
@@ -32,38 +31,25 @@ function oneTypeStatusWhere(only: ResettleCandidateFilter): Prisma.ContestWhereI
 }
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
-  async findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
-    // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.
-    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
-    if (slot === null) return [];
+  async findCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     const contests = await this.prisma.contest.findMany({
-      where: resettleCandidatesWhere(
-        { seasonSlotId, sportLeagueSeasonId: slot.sportLeagueSeasonId },
-        only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only),
-      ),
-      select: { id: true, name: true, contestType: true, championshipYear: true, resettledAt: true, league: { select: { id: true, name: true } } },
+      where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only)),
+      select: { id: true, name: true, leagueId: true, resettledAt: true },
       orderBy: { id: 'asc' },
     });
-    return contests.map((contest) => ({
-      contestId: contest.id,
-      contestName: contest.name,
-      contestType: contest.contestType,
-      leagueId: contest.league.id,
-      leagueName: contest.league.name,
-      championshipYear: contest.championshipYear,
-      resettledAt: contest.resettledAt,
-    }));
+    return contests.map(({ id, name, leagueId, resettledAt }) => ({ contestId: id, contestName: name, leagueId, resettledAt }));
   }
 
   async countCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<SlotResettleConsequence['resettles']> {
-    const where = resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only));
-    const [contests, leagues] = await Promise.all([
-      this.prisma.contest.count({ where }),
-      this.prisma.league.count({ where: { contests: { some: where } } }),
-    ]);
-    return { contests, leagues };
+    // One row per league holding one of them, with how many it holds.
+    const byLeague = await this.prisma.contest.groupBy({
+      by: ['leagueId'],
+      where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only)),
+      _count: { _all: true },
+    });
+    return { contests: byLeague.reduce((sum, league) => sum + league._count._all, 0), leagues: byLeague.length };
   }
 
   async findResettledAt(contestId: string): Promise<Date | null> {
@@ -74,7 +60,7 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
   async markResettled(contestId: string, resettledAt: Date, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await updateContest(tx, contestId, { resettledAt });
-      await insertBackgroundJobs(tx, jobs);
+      await this.jobQueue.enqueueAll(jobs);
     });
   }
 }

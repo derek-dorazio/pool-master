@@ -8,12 +8,11 @@ import { expect } from '@jest/globals';
 import type { ProviderSyncFindingListResponse, SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getAppPrisma, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getAppPrisma, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationOwners } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
@@ -410,11 +409,17 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
   });
 });
 
+/** The slot named with its Season, as the service reads it. */
+async function slotOfSeason(seasonSlotId: string) {
+  const { sportLeagueSeasonId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
+  return { seasonSlotId, sportLeagueSeasonId };
+}
+
 describe('the Re-settle repository on rows that are not there', () => {
   it('answers no contests for a slot that does not exist, and no re-settle time for a contest that does not exist', async () => {
-    const resettles = new PrismaContestResettleRepository(getAppPrisma());
+    const resettles = integrationOwners().contests.contestResettles;
 
-    await expect(resettles.findCandidates('00000000-0000-4000-8000-000000000000')).resolves.toEqual([]);
+    await expect(resettles.findCandidates({ seasonSlotId: '00000000-0000-4000-8000-000000000000', sportLeagueSeasonId: '00000000-0000-4000-8000-000000000000' })).resolves.toEqual([]);
     await expect(resettles.findResettledAt('00000000-0000-4000-8000-000000000000')).resolves.toBeNull();
   });
 });
@@ -434,13 +439,13 @@ describe('PrismaContestResettleRepository', () => {
     const draft = await contest('Draft pool', ContestStatus.DRAFT);
     return { season, seasonSlotId: expectDefined(season.contest.coveredSlots[0]).seasonSlotId, open, completed, draft };
   }
-  const resettles = () => new PrismaContestResettleRepository(getAppPrisma());
+  const resettles = () => integrationOwners().contests.contestResettles;
 
   describe('findCandidates', () => {
     it('[every-started] reaches every contest on the slot past DRAFT, leaving the draft out', async () => {
       const { season, seasonSlotId, open, completed, draft } = await contestsOnWeekOne();
 
-      const ids = (await resettles().findCandidates(seasonSlotId)).map((candidate) => candidate.contestId);
+      const ids = (await resettles().findCandidates(await slotOfSeason(seasonSlotId))).map((candidate) => candidate.contestId);
 
       expect([...ids].sort()).toEqual([season.contest.id, open, completed].sort());
       expect(ids).not.toContain(draft);
@@ -449,19 +454,13 @@ describe('PrismaContestResettleRepository', () => {
     it('[one-type-status] reaches only the contests of the named type in the named status', async () => {
       const { season, seasonSlotId, completed } = await contestsOnWeekOne();
 
-      const candidates = await resettles().findCandidates(seasonSlotId, { contestType: season.contest.contestType, status: ContestStatus.COMPLETED });
+      const candidates = await resettles().findCandidates(await slotOfSeason(seasonSlotId), { contestType: season.contest.contestType, status: ContestStatus.COMPLETED });
 
       expect(candidates.map((candidate) => candidate.contestId)).toEqual([completed]);
     });
   });
 
   describe('countCandidates', () => {
-    /** The slot named with its Season, as the service reads it. */
-    async function slotOfSeason(seasonSlotId: string) {
-      const { sportLeagueSeasonId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
-      return { seasonSlotId, sportLeagueSeasonId };
-    }
-
     it('[every-started] [leaves-others] counts what findCandidates lists across leagues, leaving the draft out', async () => {
       const { season, seasonSlotId } = await contestsOnWeekOne();
       const prisma = getPrisma();
@@ -471,7 +470,7 @@ describe('PrismaContestResettleRepository', () => {
       });
 
       const counted = await resettles().countCandidates(await slotOfSeason(seasonSlotId));
-      const listed = await resettles().findCandidates(seasonSlotId);
+      const listed = await resettles().findCandidates(await slotOfSeason(seasonSlotId));
 
       expect(counted).toEqual({ contests: 4, leagues: 2 });
       expect(listed).toHaveLength(counted.contests);
