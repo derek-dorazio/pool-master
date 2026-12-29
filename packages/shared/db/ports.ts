@@ -1317,8 +1317,8 @@ export interface ContestRepository {
   findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
    * The active teams of the contest's league with no entry in it that submitted an event (#3437),
-   * the rule the entry list counts entered teams by (`ContestEntryRepository.findSummariesListedTo`),
-   * by name. Each says whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
+   * by name. It goes by submitted entries alone, whatever the contest type: a squares team holding boxes
+   * and a team that joined a random draw are answered here, though the entry list counts them as entered. Each says whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
    */
   findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /**
