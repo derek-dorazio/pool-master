@@ -189,8 +189,6 @@ function primeCommonMocks({ sportLeaguesPerYear = null, plan = 'PLATINUM' }: { s
         description: 'A test league',
         isActive: true,
         iconKey: 'TROPHY',
-        memberCount: 2,
-        activeContestCount: 0,
         createdAt: '2026-04-15T00:00:00.000Z',
         planEntitlements: buildPlanEntitlements({
           plan,

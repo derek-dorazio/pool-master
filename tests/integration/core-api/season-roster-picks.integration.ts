@@ -224,16 +224,6 @@ describe('PrismaContestEntryPickRepository over a roster of several Season teams
     ].sort((a, b) => a.join().localeCompare(b.join())));
   });
 
-  it('countByEntries counts each held Season team once, whatever events the contest covers', async () => {
-    const fixture = await seedSeasonRoster();
-    const [matchday] = fixture.eventIds;
-    for (const [index, seasonTeamId] of fixture.seasonTeamIds.entries()) await addSeasonPick(fixture.entryIds[0], fixture.fieldRowOf(matchday, seasonTeamId), index + 1);
-
-    const counts = await integrationAdapters().contestEntryPicks.countByEntries(fixture.entryIds);
-
-    expect([counts.get(fixture.entryIds[0]), counts.get(fixture.entryIds[1]) ?? 0]).toEqual([3, 0]);
-  });
-
   it('[season-teams] countByEntriesInEvent counts a held Season team in an event only where the event\'s field holds the team, as the one-event pick read lists it (#3973)', async () => {
     const fixture = await seedSeasonRoster();
     const [matchday, knockout] = fixture.eventIds;

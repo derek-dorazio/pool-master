@@ -6,7 +6,6 @@ import { expect } from '@jest/globals';
 import { HomeAway, MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { errorResponses } from '../../../packages/core-api/src/plugins/schema-components';
 import { toSeasonSeatChanges } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
-import { toLeagueOpenContestsDtos } from '../../../packages/core-api/src/mappers/leagues-extra.mapper';
 import { toRoundMatchupsResponse, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toRoundSchedules, toTiersReplacePreviewResponse } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { expectDefined } from '../../support/expect-defined';
@@ -81,20 +80,6 @@ describe('toSeasonSeatChanges', () => {
     ])).toEqual([
       { seatId: 'seat-1', participantId: 'team-a', seedGroupId: 'west' },
       { seatId: 'seat-2', participantId: null, seedGroupId: null },
-    ]);
-  });
-});
-
-describe('toLeagueOpenContestsDtos', () => {
-  it('sends each listed league\'s open count and earliest lock in the leagues\' order, a league with no lock as null, and leaves out a league with none open', () => {
-    const open = new Map([
-      ['league-b', { openCount: 2, closesAt: KICKOFF }],
-      ['league-a', { openCount: 1, closesAt: null }],
-    ]);
-
-    expect(toLeagueOpenContestsDtos(['league-a', 'league-none', 'league-b'], open)).toEqual([
-      { leagueId: 'league-a', openCount: 1, closesAt: null },
-      { leagueId: 'league-b', openCount: 2, closesAt: KICKOFF.toISOString() },
     ]);
   });
 });

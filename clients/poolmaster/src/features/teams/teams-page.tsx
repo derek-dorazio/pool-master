@@ -71,12 +71,9 @@ export function TeamsPage() {
             value={searchTerm}
           />
         )}
-        meta={(
-          <span data-testid="teams-page-counts">
-            {displayString('page.teams.teamsMemberCount', { count: league.memberCount })}
-            {teamsQuery.data ? displayString('page.teams.teamsTeamCount', { count: rows.length }) : null}
-          </span>
-        )}
+        meta={teamsQuery.data ? (
+          <span data-testid="teams-page-counts">{displayString('page.teams.teamsTeamCount', { count: rows.length })}</span>
+        ) : undefined}
         testId="teams-page-header"
         title={displayString('page.teams.teamsMembers')}
       />

@@ -1,7 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import {
-  ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -17,7 +16,6 @@ import {
   PrismaSquadRepository,
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
-import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import {
   SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
@@ -30,12 +28,9 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   leagueMembershipCache,
-  integrationAdapters,
   eachCallAsWriteRoute,
-  integrationOwners,
 } from '../helpers';
 import { emailServiceInto } from '../../support/email-service';
-import { anySeasonId } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -63,18 +58,6 @@ async function createLeague(label: string) {
   return { league, commissioner: commissioner.user };
 }
 
-function leagueService() {
-  return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
-    leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-    squads: eachCallAsWriteRoute(new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['editDetails']), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    pointsProfiles: integrationOwners().profiles.pointsProfiles,
-    championshipProfiles: integrationOwners().profiles.championshipProfiles,
-    contests: integrationAdapters().contests,
-  });
-}
-
 function ownerInvitationService() {
   return new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: eachCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), ['revokePendingBySquad']),
@@ -88,53 +71,6 @@ function ownerInvitationService() {
     appBaseUrl: 'https://app.example.test',
   });
 }
-
-describe('LeagueService.countLeagueActivity', () => {
-  it('counts active members and only OPEN and ACTIVE contests per league', async () => {
-    const prisma = getPrisma();
-    const busy = await createLeague('Busy');
-    const quiet = await createLeague('Quiet');
-    const member = await createTestUser();
-    const removed = await createTestUser();
-    await prisma.leagueMembership.createMany({
-      data: [
-        { leagueId: busy.league.id, userId: member.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
-        { leagueId: busy.league.id, userId: removed.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.INACTIVE },
-      ],
-    });
-    const statuses = [
-      ContestStatus.DRAFT,
-      ContestStatus.OPEN,
-      ContestStatus.ACTIVE,
-      ContestStatus.COMPLETED,
-    ];
-    const sportLeagueSeasonId = await anySeasonId(prisma, 2026);
-    await prisma.contest.createMany({
-      data: statuses.map((status) => ({
-        leagueId: busy.league.id,
-        sportLeagueSeasonId,
-        championshipYear: 2026,
-        name: `Contest ${status}`,
-        status,
-        contestType: 'TIERED' as const,
-      })),
-    });
-
-    const { memberCounts, activeContestCounts } = await leagueService()
-      .countLeagueActivity([busy.league.id, quiet.league.id]);
-
-    expect(memberCounts).toEqual(new Map([[busy.league.id, 2], [quiet.league.id, 1]]));
-    // A league with no active contest is absent, not zero; the caller defaults it.
-    expect(activeContestCounts).toEqual(new Map([[busy.league.id, 2]]));
-  });
-
-  it('answers empty maps for no leagues without querying', async () => {
-    await expect(leagueService().countLeagueActivity([])).resolves.toEqual({
-      memberCounts: new Map(),
-      activeContestCounts: new Map(),
-    });
-  });
-});
 
 describe('Team-owner invitations', () => {
   async function createInvitation() {

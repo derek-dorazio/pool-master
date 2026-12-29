@@ -1,6 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
-import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto, MyContestEntriesInContestDto } from '@/lib/api';
+import type { ContestDto, ContestEntryPlaceDto, MyContestEntriesInContestDto, MyContestEntryDto } from '@/lib/api';
+
+/** One of the viewer's entries as the lists of their entries answer it. */
+type MyEntry = MyContestEntryDto['entry'];
 import {
   buildLeagueContestEntryPath,
   buildLeagueContestPath,
@@ -37,7 +40,7 @@ export type ContestNextStep =
   | { kind: 'note'; note: string };
 
 /** The one entry's pick screen, or the contest page, where each of the team's entries has its ✎, when it has more than one. */
-function picksPathOf(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[]): string {
+function picksPathOf(leagueCode: string, contest: ContestDto, myEntries: readonly MyEntry[]): string {
   const onlyEntry = myEntries.length === 1 ? myEntries[0] : undefined;
   return onlyEntry
     ? buildLeagueContestEntryPath(leagueCode, contest.id, onlyEntry.id)
@@ -48,9 +51,9 @@ function picksPathOf(leagueCode: string, contest: ContestDto, myEntries: readonl
  * Where an entered viewer edits: their one entry's pick screen, or the contest page, where each
  * of their entries has its ✎, when they have more than one (#1763).
  */
-function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[]): EntryEditStep {
+function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: readonly MyEntry[]): EntryEditStep {
   // A contest picked slot by slot asks for picks week by week: this is about the current one.
-  const isSubmitted = (entry: ContestEntryDto) => entryCurrentSlotStatus(entry, contest) === ContestEntryStatus.SUBMITTED;
+  const isSubmitted = (entry: MyEntry) => entryCurrentSlotStatus(entry, contest) === ContestEntryStatus.SUBMITTED;
   const label = myEntries.some(isSubmitted) ? displayString('page.contests.myEntryEditPicks') : displayString('page.contests.myEntryFinishPicks');
   return { label, to: picksPathOf(leagueCode, contest, myEntries) };
 }

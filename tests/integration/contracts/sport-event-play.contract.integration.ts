@@ -944,43 +944,41 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    /** An event of one game, whose Game holds the provider's id. */
+    async function oneGameEvent(w: PlayWorld, sportLeague: Parameters<typeof h2hEvent>[1], externalId: string, startsInDays: number) {
+      const { event, rowOf } = await h2hEvent(w, sportLeague, ['A', 'B'], { startsInDays });
+      await w.matches.replaceBracket(event, feedWrite([matchWrite(1, 1, [rowOf('A'), rowOf('B')])]));
+      const gameId = (await w.matches.findResultsBySportEvent(event))[0].games[0].id;
+      await mapGame(w, event, gameId, externalId);
+      return { event, gameId };
+    }
+
     describe('SportEventRoundMatchGameRepository.findProviderIdsHeldElsewhere', () => {
       it('answers the asked ids another event of the league holds, not the event\'s own, another league\'s or one nobody holds', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL, autoReleaseDays: 7 });
         const otherLeague = await w.sportLeague({ sport: Sport.FOOTBALL, autoReleaseDays: 7 });
-        const oneGame = async (sportLeague: typeof league, externalId: string, startsInDays: number) => {
-          const { event, rowOf } = await h2hEvent(w, sportLeague, ['A', 'B'], { startsInDays });
-          await w.matches.replaceBracket(event, feedWrite([matchWrite(1, 1, [rowOf('A'), rowOf('B')])]));
-          await mapGame(w, event, (await w.matches.findResultsBySportEvent(event))[0].games[0].id, externalId);
-          return event;
-        };
-        const mine = await oneGame(league, 'H-mine', 7);
-        await oneGame(league, 'H-sibling', 30);
-        await oneGame(otherLeague, 'H-other-league', 30);
+        const { event: mine } = await oneGameEvent(w, league, 'H-mine', 7);
+        await oneGameEvent(w, league, 'H-sibling', 30);
+        await oneGameEvent(w, otherLeague, 'H-other-league', 30);
 
         expect(await w.games.findProviderIdsHeldElsewhere(mine, ProviderCode.BALLDONTLIE, ['H-mine', 'H-sibling', 'H-other-league', 'H-nobody'])).toEqual(['H-sibling']);
         expect(await w.games.findProviderIdsHeldElsewhere(mine, ProviderCode.BALLDONTLIE, [])).toEqual([]);
       });
     });
 
-    describe('SportEventRoundMatchGameRepository.findByProviderExternalIds', () => {
-      it('answers the Games the ids are mapped to in the event\'s league, not the same id in another league', async () => {
+    describe('SportEventRoundMatchGameRepository.findGamesHeldElsewhere', () => {
+      it('answers the Game and event of each asked id another event of the league holds, not the event\'s own, another league\'s or one nobody holds', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL, autoReleaseDays: 7 });
         const otherLeague = await w.sportLeague({ sport: Sport.FOOTBALL, autoReleaseDays: 7 });
-        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
-        const theirs = await h2hEvent(w, otherLeague, ['A', 'B']);
-        const { semiOne, semiTwo } = await fourTeamBracket(w, mine.event, mine.rowOf);
-        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('A'), theirs.rowOf('B')])]));
-        const gameOf = async (event: string, matchId: string) => (await matchOf(w, event, matchId)).games[0].id;
-        const theirMatch = (await w.matches.findResultsBySportEvent(theirs.event))[0].id;
-        const map = async (event: string, gameId: string, externalId: string) => w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [{ sportEventRoundMatchGameId: gameId, externalId }], moved: [], rescheduled: [], scores: [], periods: [] });
-        await map(mine.event, await gameOf(mine.event, semiOne), 'X-1');
-        await map(mine.event, await gameOf(mine.event, semiTwo), 'X-2');
-        await map(theirs.event, await gameOf(theirs.event, theirMatch), 'X-1');
-        const found = await w.games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: mine.event }, ['X-1', 'X-9']);
-        expect(found.map((each) => [each.game.sportEventRoundMatchId, each.externalId])).toEqual([[semiOne, 'X-1']]);
+        const mine = await oneGameEvent(w, league, 'E-mine', 7);
+        const sibling = await oneGameEvent(w, league, 'E-sibling', 30);
+        await oneGameEvent(w, otherLeague, 'E-sibling', 30);
+
+        expect(await w.games.findGamesHeldElsewhere(mine.event, ProviderCode.BALLDONTLIE, ['E-mine', 'E-sibling', 'E-nobody']))
+          .toEqual([{ providerGameId: 'E-sibling', sportEventRoundMatchGameId: sibling.gameId, sportEventId: sibling.event }]);
+        expect(await w.games.findGamesHeldElsewhere(mine.event, ProviderCode.BALLDONTLIE, [])).toEqual([]);
       });
     });
 

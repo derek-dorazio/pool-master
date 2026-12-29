@@ -1,6 +1,6 @@
 /**
  * Prisma adapter for the LeagueSetupGuideRepository port (#2705): the league's two setup guide
- * timestamps and the counts (members, contests, favorites, invitations) the guide's other steps are worked out from.
+ * timestamps and whether the rows (members, contests, favorites, invitations) its other steps ask about exist.
  */
 
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
@@ -11,38 +11,34 @@ import { updateLeaguesWhere } from './prisma-league-repository';
 export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
-  /** Two reads: the league with its member and contest counts, then its invitations counted by kind. */
+  /**
+   * Two reads: the league with enough rows to know a member joined, a contest and a favorite exist
+   * (two, one and one, never all), then which kinds of invitation it has.
+   */
   async readFacts(leagueId: string): Promise<LeagueSetupFacts | null> {
     const league = await this.prisma.league.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: leagueId },
       select: {
         status: true,
         setupGuideReviewedAt: true,
         setupGuideDismissedAt: true,
         setupGuideChampionshipsChosenAt: true,
-        _count: {
-          select: {
-            memberships: { where: { status: LeagueMembershipStatus.ACTIVE } },
-            contests: true,
-            favoriteSportLeagues: true,
-          },
-        },
+        memberships: { where: { status: LeagueMembershipStatus.ACTIVE }, select: { id: true }, take: 2 },
+        contests: { select: { id: true }, take: 1 },
+        favoriteSportLeagues: { select: { sportLeagueId: true }, take: 1 },
       },
     });
     if (!league) return null;
-    const invitations = await this.prisma.leagueInvitation.groupBy({
-      by: ['inviteType'],
-      where: { leagueId },
-      _count: { _all: true },
-    });
-    const countOf = (type: InviteType) => invitations.find((group) => group.inviteType === type)?._count._all ?? 0;
+    const kinds = await this.prisma.leagueInvitation.groupBy({ by: ['inviteType'], where: { leagueId } });
+    const hasInvitation = (type: InviteType) => kinds.some((kind) => kind.inviteType === type);
     return {
       status: league.status,
-      activeMemberCount: league._count.memberships,
-      emailInvitationCount: countOf(InviteType.EMAIL),
-      hasJoinLink: countOf(InviteType.LINK) > 0,
-      hasContest: league._count.contests > 0,
-      favoriteCount: league._count.favoriteSportLeagues,
+      hasMemberBeyondFirst: league.memberships.length > 1,
+      hasEmailInvitation: hasInvitation(InviteType.EMAIL),
+      hasJoinLink: hasInvitation(InviteType.LINK),
+      hasContest: league.contests.length > 0,
+      hasFavorite: league.favoriteSportLeagues.length > 0,
       settingsReviewedAt: league.setupGuideReviewedAt,
       dismissedAt: league.setupGuideDismissedAt,
       championshipsChosenAt: league.setupGuideChampionshipsChosenAt,

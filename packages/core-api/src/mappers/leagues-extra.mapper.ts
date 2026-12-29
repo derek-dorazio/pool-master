@@ -1,8 +1,7 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
 import { invitationStateOf } from '@poolmaster/shared/domain';
-import type { LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
-import type { OpenContestsSummary } from '../modules/contests/service';
+import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 
 /**
@@ -73,12 +72,4 @@ export function mapLeagueInvitationListToDto(outstanding: {
     invitations: outstanding.invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, outstanding.asOf)),
     joinLinkId: outstanding.joinLinkId,
   };
-}
-
-/** Each listed league's open contests (#3458), in the leagues' order; a league with none open is left out. */
-export function toLeagueOpenContestsDtos(leagueIds: readonly string[], openByLeague: ReadonlyMap<string, OpenContestsSummary>): LeagueListResponse['openContests'] {
-  return leagueIds.flatMap((leagueId) => {
-    const open = openByLeague.get(leagueId);
-    return open === undefined ? [] : [{ leagueId, openCount: open.openCount, closesAt: open.closesAt?.toISOString() ?? null }];
-  });
 }

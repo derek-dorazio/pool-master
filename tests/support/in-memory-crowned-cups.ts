@@ -79,10 +79,6 @@ export class InMemoryCrownedCups implements CrownedCupReader {
     };
   }
 
-  async findYears(leagueId: string): Promise<number[]> {
-    return [...new Set(this.ofLeague(leagueId).map((record) => record.cup.championshipYear))].sort((left, right) => right - left);
-  }
-
   async findYearOf(cupId: string): Promise<number | null> {
     return this.records.find((record) => record.cup.id === cupId)?.cup.championshipYear ?? null;
   }

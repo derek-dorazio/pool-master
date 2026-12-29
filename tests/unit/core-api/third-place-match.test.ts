@@ -65,7 +65,7 @@ async function setup() {
     field: store.fieldRepo(),
     matches: store.matchRepo(),
     ...store.gameReaders(),
-    contests: { recheckReminders: async () => undefined },
+    contests: { recheckRemindersOnEvent: async () => undefined },
     ...NO_PICKS_ON_EVENT,
     newId: () => {
       sequence += 1;

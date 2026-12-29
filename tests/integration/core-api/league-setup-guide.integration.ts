@@ -45,11 +45,11 @@ describe('League setup guide routes (#2705)', () => {
     expect(fresh).toEqual({
       isShown: true,
       steps: [
-        { step: LeagueSetupStep.INVITE_MEMBERS, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null, count: null },
+        { step: LeagueSetupStep.INVITE_MEMBERS, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null },
       ],
     });
 
@@ -63,12 +63,12 @@ describe('League setup guide routes (#2705)', () => {
     await prisma.leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id } });
     await prisma.league.update({ where: { id: league.id }, data: { setupGuideChampionshipsChosenAt: new Date() } });
     const progressed = await readGuide(league.id, commissioner);
-    expect(progressed.steps.map(({ step, isDone, doneBy, count }) => [step, isDone, doneBy, count])).toEqual([
-      [LeagueSetupStep.INVITE_MEMBERS, true, LeagueSetupStepDoneBy.EMAILS_INVITED, 1],
-      [LeagueSetupStep.CHOOSE_FAVORITES, true, LeagueSetupStepDoneBy.FAVORITES_CHOSEN, 1],
-      [LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, true, LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, null],
-      [LeagueSetupStep.REVIEW_SETTINGS, false, null, null],
-      [LeagueSetupStep.CREATE_CONTEST, true, LeagueSetupStepDoneBy.CONTEST_SET_UP, null],
+    expect(progressed.steps.map(({ step, isDone, doneBy }) => [step, isDone, doneBy])).toEqual([
+      [LeagueSetupStep.INVITE_MEMBERS, true, LeagueSetupStepDoneBy.EMAILS_INVITED],
+      [LeagueSetupStep.CHOOSE_FAVORITES, true, LeagueSetupStepDoneBy.FAVORITES_CHOSEN],
+      [LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, true, LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN],
+      [LeagueSetupStep.REVIEW_SETTINGS, false, null],
+      [LeagueSetupStep.CREATE_CONTEST, true, LeagueSetupStepDoneBy.CONTEST_SET_UP],
     ]);
     expect(progressed.isShown).toBe(true);
 
@@ -80,11 +80,11 @@ describe('League setup guide routes (#2705)', () => {
     expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id } })).setupGuideReviewedAt).toEqual(first);
   });
 
-  it('counts members beyond the first as joined, and hides the guide for good once a commissioner dismisses it', async () => {
+  it('reads a member beyond the first as joined, and hides the guide for good once a commissioner dismisses it', async () => {
     const { commissioner, league } = await seedLeagueWithTeams(2);
 
     const joined = await readGuide(league.id, commissioner);
-    expect(joined.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: 2 });
+    expect(joined.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED });
 
     const dismissed = okBody(await post(`/api/v1/leagues/${league.id}/setup-guide/dismiss`, commissioner), LeagueSetupGuideResponseSchema).guide;
     expect(dismissed.isShown).toBe(false);
@@ -104,7 +104,7 @@ describe('League setup guide routes (#2705)', () => {
       .toEqual({ setupGuideReviewedAt: null, setupGuideDismissedAt: null });
   });
 
-  it('GET a league\'s setup guide: the commissioner check, the league with its member, contest and favorite counts, and its invitations counted by kind: three statements, however many steps it lists', async () => {
+  it('GET a league\'s setup guide: the commissioner check, the league with whether it has members, a contest and a favorite, and which kinds of invitation it has: three statements, however many steps it lists', async () => {
     const { commissioner, league } = await seedLeagueWithTeams(3);
 
     await expectFixedQueries({

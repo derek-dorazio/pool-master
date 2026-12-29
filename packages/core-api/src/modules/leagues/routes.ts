@@ -12,7 +12,6 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/leagues.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
-import type { ContestService } from '../contests/service';
 import type { LeagueService } from './service';
 import type { InvitationService } from './invitation-service';
 import type { MemberService } from './member-service';
@@ -54,8 +53,6 @@ export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedMod
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   users: UserRepository;
-  /** What each league in the leagues list has open (#3169). */
-  openContests: Pick<ContestService, 'summarizeOpenContests'>;
 }
 
 export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptions): void {
@@ -67,10 +64,10 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
 
   const league = createLeagueHandlers(
-    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, opts.openContests, systemClock,
+    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
   );
-  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, leagueService, systemClock);
-  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(opts.leagueFeatureSwitchService, opts.planEntitlements, leagueService, systemClock);
+  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, systemClock);
+  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(opts.leagueFeatureSwitchService, opts.planEntitlements, systemClock);
   const invitation = createInvitationHandlers(opts.invitationService, userRepo, systemClock);
   const setupGuide = createLeagueSetupGuideHandlers(opts.leagueSetupGuideService);
   const member = createMemberHandlers(opts.memberService, opts.memberDirectoryService, userRepo);
@@ -83,7 +80,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'List leagues',
       description:
-        'Returns the leagues the caller belongs to, together with the caller\'s own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer\'s relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it.\n\nA root admin reads every league through `listCustomerLeagues`. Don\'t use for: one league and the viewer\'s place in it (getLeague), or every league on the platform (listCustomerLeagues).',
+        'Returns the leagues the caller belongs to, together with the caller\'s own memberships once as an array. It powers the welcome page, header selector and My Leagues overview. The leagues list is the one inherently multi-league surface, so it is the one place the viewer\'s relationship travels as a set rather than per row (access rule A8). Nothing narrows or pages it. It says nothing about a league\'s members or contests: no member count, and not what is open (#3978).\n\nLoads: each league\'s own row, and the caller\'s own membership of it, because the selector says which leagues the caller runs.\n\nA root admin reads every league through `listCustomerLeagues`. Don\'t use for: one league and the viewer\'s place in it (getLeague), or every league on the platform (listCustomerLeagues).',
       operationId: 'listLeagues',
       response: {
         200: schemaRef('LeagueListResponse'),
@@ -336,7 +333,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Read a league\'s setup guide',
       description:
-        'The steps a commissioner takes after creating a league (#2705), each worked out from the league\'s rows: INVITE_MEMBERS (a member beyond the first joined, an email invitation sent, or a join link made), REVIEW_SETTINGS (a commissioner confirmed the settings) and CREATE_CONTEST (any contest, a Set up draft included). `isShown` says whether League Home shows it: false once every step is done, once a commissioner dismissed it, or while the league is inactive. Commissioners only.',
+        'The steps a commissioner takes after creating a league (#2705), each worked out from the league\'s rows: INVITE_MEMBERS (a member beyond the first joined, an email invitation sent, or a join link made), REVIEW_SETTINGS (a commissioner confirmed the settings) and CREATE_CONTEST (any contest, a Set up draft included). A done step names the fact that made it done (`doneBy`) and never how many (#4106). `isShown` says whether League Home shows it: false once every step is done, once a commissioner dismissed it, or while the league is inactive. Commissioners only.',
       operationId: 'getLeagueSetupGuide',
       response: {
         200: schemaRef('LeagueSetupGuideResponse'),

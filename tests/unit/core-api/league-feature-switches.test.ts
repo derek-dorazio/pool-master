@@ -183,7 +183,7 @@ describe('the league feature switches route handler (#2667)', () => {
     const handler = createLeagueFeatureSwitchHandler(
       stubInstance(LeagueFeatureSwitchService, { update }),
       entitlements,
-      { countActivityFor: async () => ({ memberCount: 1, activeContestCount: 0 }) }, () => new Date(),
+      () => new Date(),
     );
     const answer = reply();
 
@@ -201,7 +201,7 @@ describe('the league feature switches route handler (#2667)', () => {
     const handler = createLeagueFeatureSwitchHandler(
       stubInstance(LeagueFeatureSwitchService, { update: jest.fn(async () => { throw refusal; }) }),
       entitlements,
-      { countActivityFor: async () => { throw new Error('not reached'); } }, () => new Date(),
+      () => new Date(),
     );
     const answer = reply();
 

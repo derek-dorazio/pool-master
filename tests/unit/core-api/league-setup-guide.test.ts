@@ -10,11 +10,11 @@ import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leag
 
 const NEW_LEAGUE: LeagueSetupFacts = {
   status: LeagueStatus.ACTIVE,
-  activeMemberCount: 1,
-  emailInvitationCount: 0,
+  hasMemberBeyondFirst: false,
+  hasEmailInvitation: false,
   hasJoinLink: false,
   hasContest: false,
-  favoriteCount: 0,
+  hasFavorite: false,
   championshipsChosenAt: null,
   settingsReviewedAt: null,
   dismissedAt: null,
@@ -46,50 +46,50 @@ describe('LeagueSetupGuideService', () => {
     expect(guide).toEqual({
       isShown: true,
       steps: [
-        { step: LeagueSetupStep.INVITE_MEMBERS, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null, count: null },
-        { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null, count: null },
+        { step: LeagueSetupStep.INVITE_MEMBERS, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null },
+        { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null },
       ],
     });
   });
 
-  it('marks the invite step done by members who joined first, then by email invitations sent, then by a join link made, with a count for the first two', async () => {
-    const joined = await setup({ activeMemberCount: 4, emailInvitationCount: 2, hasJoinLink: true }).service.read('league-1');
-    expect(joined.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: 3 });
-    const invited = await setup({ emailInvitationCount: 2, hasJoinLink: true }).service.read('league-1');
-    expect(invited.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED, count: 2 });
+  it('marks the invite step done by members who joined first, then by email invitations sent, then by a join link made, naming which and never how many', async () => {
+    const joined = await setup({ hasMemberBeyondFirst: true, hasEmailInvitation: true, hasJoinLink: true }).service.read('league-1');
+    expect(joined.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED });
+    const invited = await setup({ hasEmailInvitation: true, hasJoinLink: true }).service.read('league-1');
+    expect(invited.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED });
     const linked = await setup({ hasJoinLink: true }).service.read('league-1');
-    expect(linked.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.JOIN_LINK_READY, count: null });
+    expect(linked.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.JOIN_LINK_READY });
   });
 
-  it('marks the favorites step done once the league has a favorite sport league, with how many', async () => {
-    const guide = await setup({ favoriteCount: 2 }).service.read('league-1');
-    expect(guide.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 2 });
+  it('marks the favorites step done once the league has a favorite sport league', async () => {
+    const guide = await setup({ hasFavorite: true }).service.read('league-1');
+    expect(guide.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN });
   });
 
   it('marks the championships step done once a commissioner saved the championship and cups switches', async () => {
     const guide = await setup({ championshipsChosenAt: new Date() }).service.read('league-1');
-    expect(guide.steps[2]).toEqual({ step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, count: null });
+    expect(guide.steps[2]).toEqual({ step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN });
   });
 
   it('marks the contest step done by any contest in the league, a Set up draft included', async () => {
     const guide = await setup({ hasContest: true }).service.read('league-1');
-    expect(guide.steps[4]).toEqual({ step: LeagueSetupStep.CREATE_CONTEST, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP, count: null });
+    expect(guide.steps[4]).toEqual({ step: LeagueSetupStep.CREATE_CONTEST, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP });
   });
 
   it('records the settings confirmation once, keeping the first time when a second commissioner confirms again', async () => {
     const { rows, service, tick } = setup();
     const guide = await service.confirmSettings('league-1');
-    expect(guide.steps[3]).toEqual({ step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null });
+    expect(guide.steps[3]).toEqual({ step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED });
     tick('2026-12-08T03:00:00Z');
     await service.confirmSettings('league-1');
     expect(rows.get('league-1')?.settingsReviewedAt).toEqual(new Date('2026-12-07T03:00:00Z'));
   });
 
   it('stops showing the guide once every step is done', async () => {
-    const guide = await setup({ hasJoinLink: true, hasContest: true, favoriteCount: 1, championshipsChosenAt: new Date(), settingsReviewedAt: new Date() }).service.read('league-1');
+    const guide = await setup({ hasJoinLink: true, hasContest: true, hasFavorite: true, championshipsChosenAt: new Date(), settingsReviewedAt: new Date() }).service.read('league-1');
     expect(guide.isShown).toBe(false);
     expect(guide.steps.every((step) => step.isDone)).toBe(true);
   });

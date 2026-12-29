@@ -97,7 +97,7 @@ describe('contest leaderboard reads', () => {
       picks.inField,
     );
 
-    expect(rows.map((row) => [row.id, row.squad.name, row.picks])).toEqual([
+    expect(rows.map((row) => [row.id, row.contestEntry.squadName, row.picks])).toEqual([
       ['entry-1', 'Squad One', [{ id: 'pick-1', sportEventParticipantId: 'sep-1', pickedAt }]],
       ['entry-2', 'Squad Two', []],
     ]);

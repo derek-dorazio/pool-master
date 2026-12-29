@@ -9,13 +9,14 @@ import type {
   RosterContestType,
   ContestPickSetup,
   ContestTiebreaker,
+  ContestEntry,
   ContestEntryStatus,
   SelectionStatus,
   ContestType,
   SquadMembership,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryWithSquad, RosterPickPool, SportEventWithMatchFormats } from '@poolmaster/shared/db';
+import type { RosterPickPool, SportEventWithMatchFormats } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
 import type { EventTiming } from '../contests/entry-window';
 
@@ -84,8 +85,8 @@ export interface SelectionContext {
    * contest reads it.
    */
   salaryCap: number | null;
-  /** The contest's entries, each with its squad's name, as a receipt names it (#2600). */
-  entries: ContestEntryWithSquad[];
+  /** The contest's entries with their slot rows: the room shows no team. */
+  entries: ContestEntry[];
   squadMemberships: SquadMembership[];
   /** The event's effective tiers and prices per field row, as the entry receipt lists them. */
   valuations: ParticipantValuationView[];

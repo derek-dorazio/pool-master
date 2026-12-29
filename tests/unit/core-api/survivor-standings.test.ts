@@ -20,7 +20,7 @@ import {
   openWeekShapes,
   survivorWeeksOf,
   type SurvivorSeasonPick,
-  type SurvivorStandingsReadDeps,
+  type SurvivorRecordsReadDeps,
 } from '../../../packages/core-api/src/modules/contests/survivor-standings';
 
 // The survivor season read straight from its ports (#785): how events become weeks, and how
@@ -64,9 +64,8 @@ interface SettledWeek { sportEventId: string; entries: Array<Omit<EntrySettledSu
 
 function deps(events: SportEvent[], matches: SportEventRoundMatchResults[], entries: ContestEntryWithSquad[] = [], predictions: ContestEntrySeasonPrediction[] = [], settledWeeks: SettledWeek[] = []) {
   const shapeReads: string[][] = [];
-  const reads: SurvivorStandingsReadDeps = {
+  const reads: SurvivorRecordsReadDeps = {
     sportEvents: { findContestEvents: async (ids) => events.filter((event) => ids.includes(event.id)) },
-    entries: { findByContestWithSquad: async () => entries },
     predictions: { findByEntriesAndEvents: async () => predictions },
     slotStandings: {
       findSettledGameSlots: async () => settledWeeks.map(({ sportEventId }) => ({ contestId: 'survivor', contestSeasonSlotId: slotOfWeek(sportEventId), tiebreakerActual: null, countedGameCount: 1 })),
@@ -81,7 +80,7 @@ function deps(events: SportEvent[], matches: SportEventRoundMatchResults[], entr
       return matches.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId));
     },
   });
-  return { reads, readOpenGames, shapeReads };
+  return { reads, entries, readOpenGames, shapeReads };
 }
 
 type World = ReturnType<typeof deps>;
@@ -200,7 +199,7 @@ function seasonPick(pick: Pick<ContestEntrySeasonPrediction, 'id' | 'contestEntr
 }
 
 async function seasonOf(world: World, contest: ReturnType<typeof survivorContest>, lives = 1, savedSlotIds?: ReadonlySet<string>) {
-  return loadSurvivorSeason(world.reads, contest, NOW, lives, world.readOpenGames, savedSlotIds);
+  return loadSurvivorSeason(world.reads, contest, world.entries, NOW, lives, world.readOpenGames, savedSlotIds);
 }
 
 describe('loadSurvivorSeason', () => {
@@ -273,7 +272,7 @@ describe('loadSurvivorSeason', () => {
     expect([...expectDefined(season.entries[0]).picks.values()].map((pick) => pick.participantId)).toEqual(['played-team']);
   });
 
-  it('ranks an entry still standing ahead of one knocked out, whatever order they are read in, and leaves out an entry that submitted no week', async () => {
+  it('ranks an entry still standing ahead of one knocked out, whatever order they are read in', async () => {
     const played = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.COMPLETED });
     const final = withHomeAway(game('g1', 'week-1'), { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 21, awayScore: 10 });
     const picks = [
@@ -282,7 +281,7 @@ describe('loadSurvivorSeason', () => {
     ];
 
     const season = await seasonOf(
-      deps([played], [final], [entry('loser', 1, ['week-1']), entry('drafter', 1, []), entry('winner', 2, ['week-1'])], picks),
+      deps([played], [final], [entry('loser', 1, ['week-1']), entry('winner', 2, ['week-1'])], picks),
       survivorContest(['week-1']),
     );
 

@@ -783,7 +783,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       findReminderCheckDue: async (contestId, now) => {
         const due = await contests.findReminderCheckDue(contestId, now);
         // An admin moves the event's start just after the job read its contest.
-        await contests.recheckReminders({ sportEventId: event.id }, rechecked);
+        await contests.recheckRemindersOnEvent(event.id, rechecked);
         return due;
       },
     });

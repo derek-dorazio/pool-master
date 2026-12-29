@@ -10,9 +10,13 @@ import type {
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
   ContestEntryRepository,
+  ContestEntrySummaryRow,
   ContestEntryTotals,
   ContestEntryWithSquad,
+  EntryName,
+  EntryNameWithSquad,
   EntryOfSquad,
+  EntryToRemind,
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
@@ -28,8 +32,25 @@ const ENTRY_NAME_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id', 's
 /** Every entry read carries its row for each covered slot it has one for (#2016). */
 const ENTRY_SLOTS = { slots: { select: { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
 
+const SQUAD_NAME = { select: { name: true } } as const;
+
+/** An entry with its slot rows and its squad's name (`ContestEntryWithSquad`). */
+const SQUAD_AND_SLOTS = { squad: SQUAD_NAME, ...ENTRY_SLOTS } as const satisfies Prisma.ContestEntryInclude;
+
 /** Whose entry it is, with none of its slots. */
 const ENTRY_OF_SQUAD = { id: true, squadId: true } as const satisfies Prisma.ContestEntrySelect;
+
+const ENTRY_NAME = { ...ENTRY_OF_SQUAD, entryNumber: true, name: true } as const satisfies Prisma.ContestEntrySelect;
+
+const ENTRY_ORDER = [{ entryNumber: 'asc' }, { createdAt: 'asc' }] satisfies Prisma.ContestEntryOrderByWithRelationInput[];
+
+/** Creation order, then id: the order a selection room lists entries in (#324). */
+const ROOM_ORDER = [{ createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.ContestEntryOrderByWithRelationInput[];
+
+/** The contest's entries that submitted one of its covered slots. */
+function submittedSlotWhere(contestId: string, contestSeasonSlotId: string) {
+  return { contestId, slots: { some: { contestSeasonSlotId, status: ContestEntryStatus.SUBMITTED } } } satisfies Prisma.ContestEntryWhereInput;
+}
 
 export class PrismaContestEntryRepository implements ContestEntryRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
@@ -42,26 +63,62 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null> {
     const row = await this.prisma.contestEntry.findUnique({
       where: { id },
-      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
+      include: SQUAD_AND_SLOTS,
     });
-    return row ? { ...mapToEntry(row), squadName: row.squad.name } : null;
+    return row ? mapToEntryWithSquad(row) : null;
   }
 
-  async findByContestWithSquad(
-    contestId: string,
-    options?: { submittedFor?: string },
-  ): Promise<ContestEntryWithSquad[]> {
+  async findByContestWithSquad(contestId: string): Promise<ContestEntryWithSquad[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, include: SQUAD_AND_SLOTS, orderBy: ENTRY_ORDER });
+    return rows.map(mapToEntryWithSquad);
+  }
+
+  async findSubmittedWithSquad(contestId: string): Promise<ContestEntryWithSquad[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId, ...SUBMITTED_ENTRY_WHERE }, include: SQUAD_AND_SLOTS, orderBy: ENTRY_ORDER });
+    return rows.map(mapToEntryWithSquad);
+  }
+
+  async findSubmittedForSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntryWithSquad[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: submittedSlotWhere(contestId, contestSeasonSlotId), include: SQUAD_AND_SLOTS, orderBy: ENTRY_ORDER });
+    return rows.map(mapToEntryWithSquad);
+  }
+
+  async findToSettleSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntry[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: submittedSlotWhere(contestId, contestSeasonSlotId), include: ENTRY_SLOTS, orderBy: ENTRY_ORDER });
+    return rows.map(mapToEntry);
+  }
+
+  async findToSettleWeeks(contestId: string): Promise<ContestEntry[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId, ...SUBMITTED_ENTRY_WHERE }, include: ENTRY_SLOTS, orderBy: ENTRY_ORDER });
+    return rows.map(mapToEntry);
+  }
+
+  async findNamesByContest(contestId: string): Promise<EntryName[]> {
+    return this.prisma.contestEntry.findMany({ where: { contestId }, select: ENTRY_NAME, orderBy: ENTRY_ORDER });
+  }
+
+  async findNamesByContestWithSquad(contestId: string): Promise<EntryNameWithSquad[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, select: { ...ENTRY_NAME, squad: SQUAD_NAME }, orderBy: ENTRY_ORDER });
+    return rows.map(({ squad, ...entry }) => ({ ...entry, squadName: squad.name }));
+  }
+
+  async findToRemind(contestId: string): Promise<EntryToRemind[]> {
+    return this.prisma.contestEntry.findMany({
+      where: { contestId },
+      select: { ...ENTRY_OF_SQUAD, slots: { select: { contestSeasonSlotId: true, status: true } } },
+    });
+  }
+
+  async findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]> {
     const rows = await this.prisma.contestEntry.findMany({
       where: {
         contestId,
-        ...(options?.submittedFor !== undefined && {
-          slots: { some: { contestSeasonSlotId: options.submittedFor, status: 'SUBMITTED' } },
-        }),
+        ...(viewerSquadId === null ? SUBMITTED_ENTRY_WHERE : { OR: [SUBMITTED_ENTRY_WHERE, { squadId: viewerSquadId }] }),
       },
-      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
+      select: { id: true, name: true, squadId: true, squad: { select: { name: true } } },
       orderBy: [{ entryNumber: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+    return rows.map((row) => ({ id: row.id, name: row.name, squadId: row.squadId, squadName: row.squad.name }));
   }
 
   async findEntrants(contestId: string): Promise<EntryOfSquad[]> {
@@ -86,10 +143,20 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestEntry.findMany({
       where: { contestId: { in: [...contestIds] } },
-      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
+      include: SQUAD_AND_SLOTS,
       orderBy: [{ contestId: 'asc' }, { entryNumber: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+    return rows.map(mapToEntryWithSquad);
+  }
+
+  async findSubmittedByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]> {
+    if (contestIds.length === 0) return [];
+    const rows = await this.prisma.contestEntry.findMany({
+      where: { contestId: { in: [...contestIds] }, ...SUBMITTED_ENTRY_WHERE },
+      include: SQUAD_AND_SLOTS,
+      orderBy: [{ contestId: 'asc' }, { entryNumber: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.map(mapToEntryWithSquad);
   }
 
   async countByContests(contestIds: readonly string[]): Promise<Map<string, number>> {
@@ -116,15 +183,9 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return counts;
   }
 
-  async findByContest(contestId: string): Promise<ContestEntryWithSquad[]> {
-    // Creation order, then id — the order a selection room lists entries in (#324). Previously
-    // unordered, so no caller could have depended on anything else.
-    const rows = await this.prisma.contestEntry.findMany({
-      where: { contestId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
-    });
-    return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+  async findByContest(contestId: string): Promise<ContestEntry[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, orderBy: ROOM_ORDER, include: ENTRY_SLOTS });
+    return rows.map(mapToEntry);
   }
 
   async findToDeal(contestId: string): Promise<ContestEntry[]> {
@@ -158,9 +219,9 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     const rows = await this.prisma.contestEntry.findMany({
       where: { squadId, contestId: { in: [...contestIds] } },
       orderBy: [{ contestId: 'asc' }, { entryNumber: 'asc' }],
-      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
+      include: SQUAD_AND_SLOTS,
     });
-    return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
+    return rows.map(mapToEntryWithSquad);
   }
 
   async countForContest(contestId: string): Promise<ContestEntryTotals> {
@@ -310,6 +371,10 @@ export class PrismaStandingsEmailPositionRepository implements StandingsEmailPos
       if (placed.length > 0) await tx.contestEntryStandingsEmailPosition.createMany({ data: placed, skipDuplicates: true });
     });
   }
+}
+
+function mapToEntryWithSquad(row: Prisma.ContestEntryGetPayload<{ include: typeof SQUAD_AND_SLOTS }>): ContestEntryWithSquad {
+  return { ...mapToEntry(row), squadName: row.squad.name };
 }
 
 function mapToEntry(row: {

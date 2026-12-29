@@ -6,13 +6,14 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ContestStatus, ContestType, LockSource, MatchStatus, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, LockSource, MatchStatus, PickEmMode, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { AdminLockOptionsResponse, LockMoveResponse } from '@poolmaster/shared/dto';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { linkUndatedSyncedSlot } from '../../support/test-slots';
 import { refreshEventLocks } from '../event-locks';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { recordStatements, statementCounts, expectCountsWithin } from '../statement-log';
@@ -124,6 +125,25 @@ describe('root admin lock routes (#3080)', () => {
     expect(await slotLock(seasonSlotId)).toEqual({ locksAt: earlier, lockSource: LockSource.START_TIME });
   });
 
+  it('[leaves-others] sets and clears one slot\'s lock, and one Game\'s, leaving the event\'s other slot as it was, though it is dated and has no lock yet (#4124)', async () => {
+    const { week, admin, games, slotUrl, gameUrl } = await lockedWeek();
+    const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { id: true, sportLeagueSeasonId: true } });
+    const otherSlotId = await linkUndatedSyncedSlot(getPrisma(), event);
+    // Dated since: working the whole event out would lock it.
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: otherSlotId }, data: { startsAt: new Date(WEEK.getTime() + 7 * 24 * HOUR), startsAtPrecision: StartPrecision.DATE_TIME } });
+    const otherSlot = () => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: otherSlotId } });
+    const before = await otherSlot();
+
+    for (const url of [slotUrl, gameUrl(games[0])]) {
+      const set = await getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: { locksAt: new Date(WEEK_LOCK.getTime() - HOUR).toISOString() } });
+      const cleared = await getApp().inject({ method: 'DELETE', url, headers: noBody(admin.headers) });
+      expect([set.statusCode, cleared.statusCode]).toEqual([200, 200]);
+    }
+
+    expect(before).toMatchObject({ locksAt: null, lockSource: null });
+    await expect(otherSlot()).resolves.toEqual(before);
+  });
+
   it('refuses a time not ahead or after the start\'s lock with 422, a slot or Game the event does not have with 404, and anyone but a root admin with 403, writing nothing', async () => {
     const { week, seasonSlotId, admin, slotUrl, gameUrl, games } = await lockedWeek();
     const member = await createTestUser();
@@ -203,8 +223,8 @@ describe('root admin lock routes (#3080)', () => {
       clear: await recordStatements(() => getApp().inject({ method: 'DELETE', url: slotUrl, headers: noBody(admin.headers) })),
     }));
 
-    // Pinned: the read is the event's locks in one read per level (event, league and its lock
-    // profile, slots, Games), however many slots and Games it has, and takes no lock.
+    // Pinned: the read is the slot's locks in one read per level (slot, event, league and its
+    // lock profile, Games), however many Games it has, and takes no lock.
     expectCountsWithin(statementCounts(read.statements), [
       ['SELECT platform_lock_profiles', 1],
       ['SELECT sport_event_round_match_games', 1],

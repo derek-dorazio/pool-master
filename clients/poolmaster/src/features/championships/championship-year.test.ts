@@ -17,7 +17,6 @@ const calendar: ChampionshipCalendarResponse = {
     { championshipYear: 2025, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] },
     { championshipYear: 2024, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
   ],
-  offeredYears: [2026, 2025, 2024],
 };
 
 const US: DisplayPreferences = { timeZone: 'America/New_York', locale: 'en-US', hour12: true };
@@ -42,7 +41,6 @@ const closingCalendar: ChampionshipCalendarResponse = {
     { championshipYear: 2022, isClosed: false, settlesAt: '2023-02-16T03:30:00.000Z', closesAfter: [], unfinishedContests: [] },
     { championshipYear: 2023, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
   ],
-  offeredYears: [2027, 2026, 2025, 2024],
 };
 
 describe('championship year', () => {

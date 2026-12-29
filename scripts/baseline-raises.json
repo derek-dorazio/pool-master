@@ -4088,6 +4088,24 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "offeredYears",
+      "now": 0,
+      "reason": "retired by #4114"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenCupYears",
+      "now": 0,
+      "reason": "retired by #4114"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findYears",
+      "now": 0,
+      "reason": "retired by #4114"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findFinishedByLeague",
       "now": 0,
       "reason": "retired by #4066"
@@ -4103,6 +4121,42 @@
       "key": "ListContestsQuery",
       "now": 0,
       "reason": "retired by #4066"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryDto",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryDtoSchema",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toContestEntryDto",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "loadEntryDetailDtos",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "loadEntryDtoById",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countByEntries",
+      "now": 0,
+      "reason": "retired by #4084"
     }
   ]
 }
