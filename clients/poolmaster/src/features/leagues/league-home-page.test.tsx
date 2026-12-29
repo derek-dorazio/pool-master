@@ -1,13 +1,14 @@
 import { coverageOfEvents } from '@/features/contests/test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanFeature, Sport, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { LeagueHomePage } from './league-home-page';
+import { isOpenedFromSetupGuide } from './league-routing';
 import {
   apiSuccess,
   buildCurrentUser,
@@ -60,6 +61,12 @@ bindApiMocks({
 const NOW = new Date('2026-04-10T12:00:00.000Z');
 
 
+/** Stands in for Championship settings, and says where it was told to return to. */
+function ChampionshipSettingsDestination() {
+  const location = useLocation();
+  return <div data-testid="championship-settings-destination">{isOpenedFromSetupGuide(location.state) ? 'returns to the guide' : 'returns to League settings'}</div>;
+}
+
 function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -71,6 +78,7 @@ function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
               element={<LeagueHomePage />}
               path="/league/:leagueCode"
             />
+            <Route element={<ChampionshipSettingsDestination />} path="/league/:leagueCode/admin/championships/edit" />
           </Routes>
         </MemoryRouter>
       </AuthProvider>
@@ -629,45 +637,15 @@ describe('League Home', () => {
     expect(await screen.findByTestId('league-home-hero-open-1')).toHaveAttribute('data-highlighted', 'true');
   });
 
-  it('shows the year\'s cups with who leads and the viewer\'s place, when each crowns, each opening its Points race by cup', async () => {
-    primeMocks({ cups: [buildRunningCup()] });
+  it('shows no cup, trophy or championship content and asks for neither the year\'s cups nor the current championship year, with cups in the plan and a cup under way', async () => {
+    primeMocks({ cups: [buildRunningCup()], contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')] });
 
     renderLeagueHome();
 
-    const cups = within(await screen.findByTestId('league-home-cups'));
-    expect(listCupsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { championshipYear: 2026 } }));
-    expect(cups.getByRole('heading', { name: '2026 cups' })).toBeInTheDocument();
-    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveTextContent('Birdie Bandits leads · you are 2nd · Crowned after the Tour Championship');
-    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
-    expect(cups.getByRole('link', { name: /Trophy case/ })).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
-  });
-
-  it('announces a cup the API says was crowned recently with its winner, above the cups card', async () => {
-    primeMocks({ cups: [{ ...buildRunningCup(), status: 'CROWNED', crownedAt: '2026-08-31T23:00:00.000Z', isOver: true, isRecentlyCrowned: true, expectedCrowningAt: null }] });
-
-    renderLeagueHome();
-
-    expect(await screen.findByTestId('crowned-cup-cup-pga')).toHaveTextContent('Birdie Bandits won the 2026 PGA Tour Season Cup');
-  });
-
-  it('shows no cups card and asks for no cups on a plan without them', async () => {
-    primeMocks({ cups: [buildRunningCup()], features: Object.values(PlanFeature).filter((feature) => feature !== PlanFeature.CUP_STANDINGS) });
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home-more-contests');
+    await screen.findByTestId('league-home-hero-open-1');
+    expect(screen.queryByText(/cup|trophy|championship/i)).not.toBeInTheDocument();
     expect(listCupsMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('league-home-cups')).not.toBeInTheDocument();
-  });
-
-  it('shows no cups card before the league has a contest in the year', async () => {
-    primeMocks();
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home-more-contests');
-    await vi.waitFor(() => expect(listCupsMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('league-home-cups')).not.toBeInTheDocument();
+    expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
   });
 
   it('asks a member with no team to create their team, rather than offering picks', async () => {
@@ -761,10 +739,19 @@ describe('League Home setup guide (issue 2705)', () => {
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Pick your favorite sports');
     expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Turn on your championship and cups');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/championships/edit');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
     expect(screen.queryByTestId('league-home-more-contests')).not.toBeInTheDocument();
+  });
+
+  it('opens Championship settings from the championships step, telling that page to come back here', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
+
+    renderLeagueHome();
+    fireEvent.click(await screen.findByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go'));
+
+    expect(await screen.findByTestId('championship-settings-destination')).toHaveTextContent('returns to the guide');
   });
 
   it('never reads or shows the guide for a member, whose empty contests line stays', async () => {

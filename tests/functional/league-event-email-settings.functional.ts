@@ -5,8 +5,9 @@ import {
   getLeagueFavoriteSportLeagues,
   listSportLeagues,
   updateLeagueEventEmailSettings,
+  updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
-import { EventEmailDelivery } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { LeagueFavoriteSportLeaguesResponseSchema, LeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -72,5 +73,26 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(byMember.response?.status).toBe(403);
     expect((await getLeagueFavoriteSportLeagues({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(403);
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(2);
+  });
+
+  it('refuses a request turning the weekly digest on for a league whose plan has no "Coming up soon" emails, keeps its settings, and still saves its favorites', async () => {
+    const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Free Bell', leagueName: `Free Digest ${RUN}` });
+    const sportLeague = expectDefined(expectDefined((await listSportLeagues({ client: commissioner.client })).data).sportLeagues[0]);
+    const save = (eventEmailDelivery: EventEmailDelivery) => updateLeagueEventEmailSettings({
+      throwOnError: false,
+      client: commissioner.client,
+      path: { id: league.id },
+      body: { favoriteSportLeagueIds: [sportLeague.id], eventEmailDelivery },
+    });
+    expect((await updateLeaguePlan({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.FREE } })).response?.status).toBe(200);
+
+    const refused = await save(EventEmailDelivery.WEEKLY_DIGEST);
+    expect(refused.response?.status).toBe(403);
+    expect(refused.error?.error).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+    expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(0);
+    expect((await getFunctionalPrisma().league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
+
+    expect((await save(EventEmailDelivery.PER_EVENT)).response?.status).toBe(200);
+    expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(1);
   });
 });

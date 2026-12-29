@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
+import { FindingsPageTabs } from './findings-page-tabs';
 import { LeagueStructureSeasonSlotsSection, LeagueStructureSeasonsSection } from './league-structure-seasons-section';
 
 function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
@@ -40,8 +41,8 @@ const CURRENT = season('s2026', 2026, {
 });
 const EARLIER = season('s2025', 2025);
 
-const { getSeatsMock, setSeatsMock, loadSeedsMock } = vi.hoisted(() => ({ getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn() }));
-bindApiMocks({ getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock });
+const { countFindingsMock, getSeatsMock, setSeatsMock, loadSeedsMock } = vi.hoisted(() => ({ countFindingsMock: vi.fn(), getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn() }));
+bindApiMocks({ countProviderSyncFindings: countFindingsMock, getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock });
 
 function renderIn(node: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -216,6 +217,26 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
 
     await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
     expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ body: { seats: [{ seatId: 'seat-3', participantId: 'p-hawks', seedGroupId: 'league' }] } });
+  });
+
+  it('reads the Findings count again after seats are set and after seeds are loaded, since either can fill the empty seats a finding is about', async () => {
+    const sent = { ...seats, providerSeeds: 'SENT' as const };
+    countFindingsMock.mockReset();
+    countFindingsMock.mockResolvedValue({ data: { needsAction: 1, sportLeagues: [], withoutSportLeague: 0 } });
+    getSeatsMock.mockImplementation(() => ({ data: { slot: sent } }));
+    loadSeedsMock.mockImplementation(() => ({ data: { slot: sent } }));
+    setSeatsMock.mockImplementation(() => ({ data: { slot: sent } }));
+    renderIn(<><FindingsPageTabs active="open" /><LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" /></>);
+    await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(1));
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    await userEvent.click(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-load-provider-seeds'));
+    await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(2));
+
+    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1'), 'p-owls');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save seeds' }));
+    await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(3));
   });
 
   it('loads the seeds a provider sends into the seats with one press, and keeps the dialog open to review them', async () => {

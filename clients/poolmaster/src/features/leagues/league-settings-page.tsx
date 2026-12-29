@@ -19,10 +19,8 @@ import {
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
-import { useCurrentChampionshipYear, useLeagueProfileNames } from '@/features/championships/use-championship-query';
 import { LeaguePaymentsSection } from '@/features/billing/payment-history-sections';
-import { hasPlanFeature, lowestPlanIncluding } from '@/features/plans/plan-features';
-import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
+import { IncludedWithPlan, PlanNote } from '@/features/plans/plan-note';
 import { ExtendLeagueGift } from '@/features/plans/extend-league-gift';
 import { useAuth } from '@/features/auth/auth-context';
 import {
@@ -48,7 +46,6 @@ import {
   buildLeagueWebAddress,
 } from './league-routing';
 import { useLeagueContext } from './use-league-context';
-import { LeagueFeatureSwitchesSection } from './league-feature-switches-section';
 import { LeagueSettingsSetupStep } from './league-settings-setup-step';
 import { useLeagueFavoriteSportLeaguesQuery } from './use-league-favorite-sport-leagues-query';
 import { useLeagueMembersQuery } from './use-league-members-query';
@@ -56,7 +53,7 @@ import { EditLeagueDialog } from './edit-league-dialog';
 
 /**
  * League settings, the first page of Commissioner tools: the league's properties with one Edit
- * for all of them, the championship settings with their own Edit, the league's favorite sports
+ * for all of them, one row opening the Championship settings page (#4123), the league's favorite sports
  * (#2709; on a plan with event emails, #851, the ones its commissioners hear about) with theirs,
  * the league's plan (#945) with its Change, then the danger zone.
  */
@@ -67,12 +64,6 @@ export function LeagueSettingsPage() {
   const leagueId = league?.id ?? '';
   const { members } = useLeagueMembersQuery(leagueId);
   const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(leagueId);
-  // The points and championship profiles the league is on, named from the profiles the API lists (#2035).
-  const currentYear = useCurrentChampionshipYear(leagueId);
-  const profileNames = useLeagueProfileNames(league !== undefined && hasPlanFeature(league, PlanFeature.CUP_SETTINGS) ? league : null, currentYear);
-  // Only a locked section names a plan, so the plan list is read only when one shows.
-  const hasLockedSection = league !== undefined && (!hasPlanFeature(league, PlanFeature.CUP_SETTINGS) || !hasEventEmails(league));
-  const plansQuery = useLeaguePlansQuery({ enabled: hasLockedSection });
   const { isRootAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -83,17 +74,6 @@ export function LeagueSettingsPage() {
   const commissionerNames = useMemo(() => (members ?? [])
     .filter((member) => member.role === LeagueRole.COMMISSIONER)
     .map((member) => member.user.name), [members]);
-
-  // A locked section names the lowest plan that unlocks it, holding a loading line until the
-  // plans arrive so it never changes its mind. If they can't be read, or no plan has it, it says
-  // only that this plan leaves it out.
-  const includedWith = (features: readonly PlanFeature[]) => {
-    if (plansQuery.isPending) {
-      return loadingText();
-    }
-    const plan = plansQuery.data ? lowestPlanIncluding(plansQuery.data.plans, features) : null;
-    return plan ? displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.leagues.settingsNotIncluded');
-  };
 
   // The API lists active members only.
   const activeMemberCount = members ? members.length : null;
@@ -201,59 +181,28 @@ export function LeagueSettingsPage() {
         </SectionRows>
       </SectionCard>
 
-      {hasPlanFeature(league, PlanFeature.CUP_SETTINGS) ? (
-        <SectionCard
-          trailing={(
-            <LinkButton
-              data-testid="league-settings-championships-edit"
-              isDisabled={isInactive}
-              size="sm"
-              to={buildLeagueAdminChampionshipsEditPath(league.leagueCode)}
-              variant="secondary"
-            >
-              {displayString('page.leagues.settingsEdit')}
-            </LinkButton>
-          )}
-          help={displayString('page.leagues.settingsWhatEachFinishing')}
-          testId="league-settings-championships"
-          title={displayString('page.leagues.settingsChampionships')}
-        >
-          <SectionRows>
-            <SectionRow
-              layout="setting"
-              name="Championship name"
-              testId="league-settings-cup-name"
-              value={<span className="font-semibold">{league.cupName}</span>}
-            />
-            <SectionRow
-              layout="setting"
-              name="Points"
-              testId="league-settings-points-table"
-              value={profileNames.points ?? <Text variant="meta">{loadingText()}</Text>}
-            />
-            <SectionRow
-              layout="setting"
-              name="Contests counted"
-              testId="league-settings-contests-counted"
-              value={profileNames.championship ?? <Text variant="meta">{loadingText()}</Text>}
-            />
-            {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? (
-              <SectionRow
-                layout="setting"
-                name="Hall of Lame"
-                testId="league-settings-hall-of-lame"
-                value={league.hallOfLameVisible ? displayString('page.leagues.settingsShown') : displayString('page.leagues.settingsHidden')}
-              />
-            ) : null}
-          </SectionRows>
-        </SectionCard>
-      ) : (
-        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-championships" title={displayString('page.leagues.settingsChampionships')}>
-          {includedWith([PlanFeature.CUP_SETTINGS])}
-        </LockedSection>
-      )}
-
-      <LeagueFeatureSwitchesSection league={league} />
+      {/* The one way to everything about championships and cups, on every plan (#4123). */}
+      <SectionCard testId="league-settings-championships" title={displayString('page.leagues.settingsChampionships')}>
+        <SectionRows>
+          <SectionRow
+            aside={(
+              <LinkButton
+                data-testid="league-settings-championships-edit"
+                isDisabled={isInactive}
+                size="sm"
+                to={buildLeagueAdminChampionshipsEditPath(league.leagueCode)}
+                variant="secondary"
+              >
+                {displayString('page.leagues.settingsEdit')}
+              </LinkButton>
+            )}
+            facts={displayString('page.leagues.settingsChampionshipsRow')}
+            layout="action"
+            name={displayString('page.championships.championshipSettingsTitle')}
+            testId="league-settings-championships-row"
+          />
+        </SectionRows>
+      </SectionCard>
 
       <SectionCard
         trailing={(
@@ -280,20 +229,20 @@ export function LeagueSettingsPage() {
               ? describeFavoriteSportLeagues(favoritesQuery.data.favoriteSportLeagueIds)
               : <span className="text-muted-foreground">{favoritesQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</span>}
           />
-          {hasWeeklyDigest(league) ? (
-            <SectionRow
-              layout="setting"
-              name="Delivery"
-              testId="league-settings-event-emails-delivery"
-              value={EVENT_EMAIL_DELIVERY_COPY[league.eventEmailDelivery].label}
-            />
-          ) : null}
+          <SectionRow
+            layout="setting"
+            name="Delivery"
+            testId="league-settings-event-emails-delivery"
+            value={hasWeeklyDigest(league)
+              ? EVENT_EMAIL_DELIVERY_COPY[league.eventEmailDelivery].label
+              : <PlanNote features={[PlanFeature.EMAIL_EVENT_COMING_UP]} leagueCode={league.leagueCode} testId="league-settings-event-emails-delivery-plan" />}
+          />
         </SectionRows>
       </SectionCard>
 
       {hasEventEmails(league) ? null : (
         <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-email-plans" title={displayString('page.leagues.editEventEventEmails')}>
-          {includedWith(EVENT_EMAIL_FEATURES)}
+          <IncludedWithPlan features={EVENT_EMAIL_FEATURES} />
         </LockedSection>
       )}
 

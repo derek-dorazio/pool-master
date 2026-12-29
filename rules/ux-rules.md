@@ -335,7 +335,9 @@ administration area (root admin included), reusing the same shared components.
    no Contests item: Home is the league's one list of current contests (up to
    three hero tiles, then More contests, where a contest gone final stays for
    three days) and a contest's pages keep Home lit; finished contests are My
-   team's Past contests (#1763). Commissioners also see a
+   team's Past contests (#1763). Home lists contests and next steps, and no cup,
+   trophy or championship content: those are on the Championships pages.
+   Commissioners also see a
    Commissioner tools button at its right end. The league selector stays in the
    app bar. An administration area replaces the league menu with its own frame.
    Commissioner tools (`ToolsArea`) is a slim navy band naming the area, the
@@ -502,8 +504,8 @@ administration area (root admin included), reusing the same shared components.
    history has one home, under Championships** (#4122): one year of it at
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
-   the records it holds, its years). The Teams tab opens on the viewer's own team, a team
-   picker changes the address. Each page makes one read of its own; the picker reads the
+   the records it holds, its years). The Teams tab opens on the viewer's own team, and a
+   team picker changes the address. Each page makes one read of its own; the picker reads the
    teams' names (`listLeagueSquadNames`), and the year page reads the contests of a place
    once one is picked. Every section always
    shows: one the league's plan or a switch keeps off shows the locked or switched-off
@@ -634,7 +636,7 @@ administration area (root admin included), reusing the same shared components.
     The same holds for anything smaller (the owner, 2026-12-28 and 12-29):
     **what the plan leaves out is shown greyed with the plan note, never
     hidden.** One setting inside a form is its usual control, disabled, with the
-    note beside it. One row stays in its list with the note as its fact. One
+    note beside it (`PlanNote`). One row stays in its list with the note as its fact. One
     choice in a picker stays in the picker, and choosing it shows the note in
     place of the content: a year picker lists every year of the league's, the
     ones the plan can't show included (#4114). A commissioner's note names the

@@ -8,15 +8,17 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import type { League } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, isActiveLeague, PlanFeature, type League } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
+import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
-import { isActiveLeague } from '@poolmaster/shared/domain';
 
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   favorites: LeagueFavoriteSportLeagueRepository;
   sportLeagues: Pick<SportLeagueRepository, 'findExistingIds'>;
+  planEntitlements: Pick<PlanEntitlementsService, 'forLeagueRow'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -33,7 +35,12 @@ export class LeagueEventEmailSettingsService {
     return (await this.deps.favorites.findByLeague(leagueId)).map((favorite) => favorite.sportLeagueId);
   }
 
-  /** Replaces the league's favorite sport leagues and delivery. Each id must be a sport league; repeats count once. */
+  /**
+   * Replaces the league's favorite sport leagues and delivery. Each id must be a sport league;
+   * repeats count once. The weekly digest stands in for "Coming up soon", so turning it on needs
+   * that email in the league's plan; one email per event, or a digest the league already has, is
+   * saved on every plan.
+   */
   async update(leagueId: string, updates: UpdateLeagueEventEmailSettingsRequest): Promise<League> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) throw new LeagueNotFoundError(leagueId);
@@ -42,6 +49,17 @@ export class LeagueEventEmailSettingsService {
         'Inactive leagues are read-only outside lifecycle actions',
         'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
       );
+    }
+    if (
+      updates.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST
+      && league.eventEmailDelivery !== EventEmailDelivery.WEEKLY_DIGEST
+      && !this.deps.planEntitlements.forLeagueRow(league).features.has(PlanFeature.EMAIL_EVENT_COMING_UP)
+    ) {
+      this.deps.logger?.warn({
+        action: 'league.updateEventEmailSettings.notInPlan',
+        data: { leagueId, feature: PlanFeature.EMAIL_EVENT_COMING_UP },
+      }, 'Refused the weekly digest on a plan without its emails');
+      throw new PlanFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_COMING_UP);
     }
     const favorites = [...new Set(updates.favoriteSportLeagueIds)];
     const known = new Set(await this.deps.sportLeagues.findExistingIds(favorites));

@@ -434,15 +434,19 @@ describe('RootAdminStartingSoonPage', () => {
     expect(mocks.enterGameKickoff).not.toHaveBeenCalled();
   });
 
-  it('reads the watch again every minute', async () => {
+  it('reads the watch once however long the page stays open, and again when the admin comes back to it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-late');
     expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(1);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
     });
+    expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(1);
+    expect(mocks.countProviderSyncFindings).toHaveBeenCalledTimes(1);
+
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
     await waitFor(() => expect(mocks.listUpcomingStarts).toHaveBeenCalledTimes(2));
   });
 
