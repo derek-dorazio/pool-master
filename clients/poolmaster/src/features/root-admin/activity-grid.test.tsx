@@ -380,6 +380,31 @@ describe('useActivity', () => {
     await waitFor(() => expect(mocks.listActivity).toHaveBeenCalledTimes(2));
   });
 
+  it.each([
+    { period: 'weekToDate', turns: '2026-11-25T12:00:00.000Z' },
+    { period: 'monthToDate', turns: '2026-12-18T12:00:00.000Z' },
+    { period: 'yearToDate', turns: '2027-01-18T12:00:00.000Z' },
+  ])('on a $period filter reads the jobs once in half an hour, and once more for the new window when its period turns', async ({ period, turns }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.parse('2026-11-18T12:00:00.000Z') });
+    seed();
+    renderWithClient(<RootAdminActivityPage />);
+    await userEvent.click(await screen.findByTestId('activity-grid-filter-started'));
+    await userEvent.click(await screen.findByTestId(`activity-grid-filter-started-period-${period}`));
+    await userEvent.click(screen.getByTestId('activity-grid-filter-started-apply'));
+    await waitFor(() => expect(mocks.listActivity).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+    });
+    expect(mocks.listActivity).toHaveBeenCalledTimes(2);
+
+    vi.setSystemTime(Date.parse(turns));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+    });
+    expect(mocks.listActivity).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps its jobs but reads nothing while its tab is closed, and reads once when the tab opens again', async () => {
     seed();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

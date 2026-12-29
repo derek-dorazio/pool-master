@@ -24,19 +24,20 @@ export type ActivityReading = { span: DateGridFilter['span'] | null; window: Act
 /**
  * What to read once a grid reports its filters. The grid resolves a "Past 1 day" again each minute
  * to narrow what it shows, and reports it with the same span: that is the clock moving, not the
- * admin asking, so the window read is kept and nothing is read again. A calendar span ("Today")
- * is another window only once its day has turned.
+ * admin asking, so the window read is kept and nothing is read again. A calendar span ("Today",
+ * "Week to date") is another window only once its day, week, month or year has turned.
  */
 export function activityReading(current: ActivityReading | null, filters: ColumnFiltersState, now: number = Date.now()): ActivityReading {
   const span = startedFilter(filters)?.span ?? null;
   if (current !== null && current.span === span && span?.kind !== 'calendar') return current;
-  return { span, window: activityWindow(filters, now) };
+  const window = activityWindow(filters, now);
+  return current?.window.from === window.from && current.window.to === window.to ? current : { span, window };
 }
 
 /** The window a grid's filters call for: its Started filter's span (open-ended for Past N), else every job kept. */
 function activityWindow(filters: ColumnFiltersState, now: number): ActivityWindow {
   const span = startedFilter(filters);
-  // A Past span reads up to now each time, so it asks for no end.
+  // A span up to now ("Past 1 day", "Week to date") reads up to now each time, so it asks for no end.
   const to = span === null || isSpanToNow(span.span) ? null : span.to;
   return {
     from: new Date(span?.from ?? now - JOBS_KEPT_DAYS * DAY_MS).toISOString(),

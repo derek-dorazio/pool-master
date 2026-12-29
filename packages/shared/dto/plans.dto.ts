@@ -22,7 +22,7 @@ export const PlanEntitlementsDtoSchema = z.object({
   plan: z.enum(LeaguePlan).describe('The plan, lowest first: FREE, PRO, PREMIUM, PLATINUM.'),
   caps: PlanCapsDtoSchema,
   features: z.array(z.enum(PlanFeature)).describe(
-    'Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.',
+    'Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is locked, never deleted.',
   ),
   switchedOff: z.array(z.enum(PlanFeature)).describe(
     'The plan\'s features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.',
@@ -106,7 +106,7 @@ const PlanChangeDtoSchema = z.object({
   contestsOverEntries: z.array(OpenContestUsageDtoSchema).describe('Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.'),
   sportLeaguesOver: PlanSportLeaguesOverDtoSchema.nullable().describe('The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.'),
   hiddenFeatures: z.array(z.enum(PlanFeature)).describe('Features the league has now and the plan lacks, in `PlanFeature` order: locked on that plan, never deleted. Empty for a higher plan.'),
-}).describe('What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it.');
+}).describe('What moving the league to one plan would stop and lock (#3134), worked out by the API so the page only shows it.');
 
 export const LeaguePlanUsageResponseSchema = z.object({
   years: z.array(YearSportLeagueUsageDtoSchema).describe('Each championship year not yet closed that the league has a contest in, oldest first: a closed year takes no new contest, so it no longer counts.'),

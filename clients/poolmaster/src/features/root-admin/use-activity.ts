@@ -19,7 +19,8 @@ export function activityReads(): QueryKey[] {
  * widening the filter reads further back. The page holding the grid reads the same jobs for its
  * header's counts, and says whether the grid is `open`. The jobs are read when the grid opens, after
  * the admin queues or retries one, and when they come back to the browser tab: nothing repeats on a
- * timer. No paging: the window bounds the read.
+ * timer. On a grid left open, "Past 1 day" still reads from the day before it was chosen, so the
+ * counts over the jobs read then cover a little more than the rows the grid lists. No paging: the window bounds the read.
  */
 export function useActivity(scope: ActivityScope, { open = true }: { open?: boolean } = {}) {
   // Unset until the grid's first render reports its filters, which may come from the link.

@@ -22,6 +22,7 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
+import { syncFindingReads } from './sync-finding-reads';
 
 const nextSeasonSchema = z.object({
   name: formText().min(1, 'A name is required'),
@@ -77,7 +78,8 @@ export function NextSeasonCreateForm({ sportLeagueId, timeZone }: { sportLeagueI
       });
       return values.name;
     },
-    invalidates: [...seasonReads(sportLeagueId), ...sportLeagueReads(sportLeagueId)],
+    // The league's "next Season missing" finding resolves with this write.
+    invalidates: [...seasonReads(sportLeagueId), ...sportLeagueReads(sportLeagueId), ...syncFindingReads()],
     onSuccess: (name) => showToast({ title: `Added Season ${name}`, tone: 'success' }),
     onError: (error) => logger.warn({ action: 'season.create.failed', err: error }, 'Next Season creation was rejected'),
   });
