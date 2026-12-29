@@ -70,7 +70,7 @@ export class PrismaFinalContestReader implements FinalContestReader {
     return this.findCompleted({ leagueId, championshipYear: { notIn: [...closedYears] }, ...wentFinalSince(since) });
   }
 
-  async findOpenYears(leagueId: string, closedYears: readonly number[]): Promise<number[]> {
+  async findFinalYears(leagueId: string, closedYears: readonly number[]): Promise<number[]> {
     const rows = await this.prisma.contest.findMany({
       where: { leagueId, status: ContestStatus.COMPLETED, championshipYear: { notIn: [...closedYears] } },
       select: { championshipYear: true },

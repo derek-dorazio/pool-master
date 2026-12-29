@@ -76,10 +76,10 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
       now: () => at,
     });
     const logger = fakeLogger();
-    const years = adapters.championshipYears;
-    await runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), years, jobs, jobLock, logger, now: () => at })).runSweep();
+    const { championshipYears: years, settleSeasons, contestYears } = adapters;
+    await runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), years, settleSeasons, jobs, jobLock, logger, now: () => at })).runSweep();
     requireRan(logger, 'championship year check');
-    const check = new ChampionshipYearCheck({ years, jobs, findings, logger, now: () => at });
+    const check = new ChampionshipYearCheck({ years, settleSeasons, contestYears, jobs, findings, logger, now: () => at });
     const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });
     for (const { payload } of queued) {
       // As the app's runner runs every job's handler: under the system's start, and the year ends its

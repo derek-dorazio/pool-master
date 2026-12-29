@@ -117,7 +117,7 @@ export interface FinalContestReader {
    * Returns: year numbers.
    * Don't use for: the closed ones (`ClosedYearReader.findYearsWithContests`).
    */
-  findOpenYears(leagueId: string, closedYears: readonly number[]): Promise<number[]>;
+  findFinalYears(leagueId: string, closedYears: readonly number[]): Promise<number[]>;
   /**
    * How many entries each contest named has (#2022), keyed by contest id; a contest with none is
    * left out: the field of an open year's squares contest, which writes no finishes.

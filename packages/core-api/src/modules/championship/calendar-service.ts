@@ -95,7 +95,7 @@ export class ChampionshipCalendarService {
     const [calendar, entitlements] = await Promise.all([this.readCalendar(leagueId), this.deps.planEntitlements.forLeague(leagueId)]);
     const hasPastYears = entitlements.features.has(PlanFeature.PAST_YEARS);
     const cupYears = hasPastYears && entitlements.features.has(PlanFeature.CUP_STANDINGS)
-      ? (await Promise.all([this.findOpenCupYears(leagueId), this.deps.crownedCups.findYears(leagueId)])).flat()
+      ? (await Promise.all([this.readYearsWithOpenCups(leagueId), this.deps.crownedCups.findYears(leagueId)])).flat()
       : [];
     // One read for every open year's Seasons; a closed year has settled and needs none.
     const seasonsByYear = await this.deps.settleSeasons.readSettleSeasons(
@@ -131,7 +131,7 @@ export class ChampionshipCalendarService {
   }
 
   /** The years with an open cup to show: a cup is made with a contest it counts (#2036), so the years of the open cups' Seasons with a listed contest. */
-  private async findOpenCupYears(leagueId: string): Promise<number[]> {
+  private async readYearsWithOpenCups(leagueId: string): Promise<number[]> {
     const cups = await this.deps.cups.findOpenByLeague(leagueId);
     return this.deps.cupContests.findListedYears(leagueId, [...new Set(cups.map((cup) => cup.sportLeagueSeasonId))]);
   }

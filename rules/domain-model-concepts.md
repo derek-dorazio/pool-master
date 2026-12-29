@@ -275,7 +275,7 @@ A year that is over is read from the rows its close wrote, and from nothing else
   `CHAMPIONSHIP_YEAR_CLOSED`, a feed's write leaves the rows and says so on its run, and no
   contest is settled again. A first settle is not refused, so a league can still finish and
   close. The one answer is `ChampionshipYearRepository.isFrozen`, read inside each unit of work
-  that would write (`isChampionshipYearFrozen` is its rule). What belongs to no year still
+  that would write (`FROZEN_CHAMPIONSHIP_YEAR_STATUSES` is its rule). What belongs to no year still
   changes: a participant's own name, nationality and status, and its rankings.
 - **A squad a closed year or a crowned cup names is never deleted alone.** It stays, inactive,
   even when it only entered a contest there; being inactive says nothing about its history. A

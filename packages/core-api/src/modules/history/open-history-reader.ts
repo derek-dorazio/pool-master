@@ -12,7 +12,7 @@ import type { TrophyContests } from '../championship/trophy-contests';
 import { type ContestResultView, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
 
 export interface OpenHistoryReaderDeps {
-  contests: Pick<FinalContestReader, 'findOfYear' | 'findWithEntryCountsOfYear' | 'findPlacedIn' | 'findEntered' | 'findLatestEntered' | 'findFinalSince' | 'findOpenYears' | 'countEntries'>;
+  contests: Pick<FinalContestReader, 'findOfYear' | 'findWithEntryCountsOfYear' | 'findPlacedIn' | 'findEntered' | 'findLatestEntered' | 'findFinalSince' | 'findFinalYears' | 'countEntries'>;
   finishes: Pick<ContestFinishRepository, 'findWinnersAndSquadFinishes' | 'findRankedEntryCounts'>;
   /** The name of each contest's sports league, through its Season. */
   seasons: Pick<ChampionshipSeasonReader, 'findIdentities'>;
@@ -31,7 +31,7 @@ export class OpenHistoryReader {
 
   /** The open years that hold a final contest: the open part of the years a contest list offers. */
   async readYearsWithContests(leagueId: string, closedYears: readonly number[]): Promise<number[]> {
-    return this.deps.contests.findOpenYears(leagueId, closedYears);
+    return this.deps.contests.findFinalYears(leagueId, closedYears);
   }
 
   /** Who won each run of the trophies in the open years: the trophies page and a team's plates. */

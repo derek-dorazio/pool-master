@@ -3,13 +3,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ContestType, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
-import { expectDefined } from '../../support/expect-defined';
-import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters';
 import {
   cleanupTestData,
   createTestUser,
-  getAppPrisma,
   getPrisma,
+  integrationAdapters,
+  integrationOwners,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
@@ -69,9 +68,9 @@ async function eventOn(edition: EventEdition, name: string, startsAt: Date, slot
   return createEventOnSlots(prisma, { ...edition, name, seasonSlotIds: [seasonSlotId] });
 }
 
-describe('PrismaChampionshipRepository (#863)', () => {
-  it('writes a contest\'s squad finishes and findByLeagueYear reads the whole year back with the contest\'s settled time, leaving out another year', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+describe('the championship\'s and the history\'s reads (#863)', () => {
+  it('writes a contest\'s squad finishes and findByLeagueYear reads the whole year back, leaving out another year, and FinalContestReader.findSettledTimes dates them by their contest', async () => {
+    const repo = integrationOwners().championship.contestFinishes;
     const { league, squads, contest } = await seedLeague();
     const settledAt = new Date('2026-04-12T23:00:00.000Z');
     const masters = await contest('Masters', { settledAt });
@@ -88,15 +87,14 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await expect(repo.replaceContestFinishes(masters.id, [finish(squads.eagles.id, 1), finish(squads.birdies.id, 2)])).resolves.toBe(2);
 
     const rows = await repo.findByLeagueYear(league.id, 2026);
-    expect(rows.map((row) => [row.squadId, row.place, row.settledAt]).sort((left, right) => Number(left[1]) - Number(right[1]))).toEqual([
-      [squads.eagles.id, 1, settledAt],
-      [squads.birdies.id, 2, settledAt],
-    ]);
+    expect(rows.map((row) => [row.squadId, row.place] as const).sort((left, right) => left[1] - right[1])).toEqual([[squads.eagles.id, 1], [squads.birdies.id, 2]]);
+    const unsettled = await contest('Unsettled');
+    await expect(integrationOwners().contests.finalContests.findSettledTimes([masters.id, unsettled.id])).resolves.toEqual(new Map([[masters.id, settledAt]]));
     await expect(repo.findByLeagueYear(league.id, 2025)).resolves.toEqual([]);
   });
 
   it('replaces a re-settled contest\'s squad finishes with its new places, leaving another contest\'s alone, and clears them when nobody places now', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const repo = integrationOwners().championship.contestFinishes;
     const { league, squads, contest } = await seedLeague();
     const masters = await contest('Masters', { settledAt: new Date('2026-04-12T23:00:00.000Z') });
     const open = await contest('Open', { settledAt: new Date('2026-07-20T23:00:00.000Z') });
@@ -108,20 +106,19 @@ describe('PrismaChampionshipRepository (#863)', () => {
 
     await expect(repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.birdies.id, 1), finish(masters.id, squads.eagles.id, 2)])).resolves.toBe(2);
     const places = async () => (await repo.findByLeagueYear(league.id, 2026)).map((row) => [row.contestId, row.squadId, row.place]);
-    // In the order their contests settled: the Masters first.
     await expect(places()).resolves.toEqual(expect.arrayContaining([
       [masters.id, squads.birdies.id, 1],
       [masters.id, squads.eagles.id, 2],
       [open.id, squads.eagles.id, 1],
     ]));
-    expect((await places())[2]).toEqual([open.id, squads.eagles.id, 1]);
+    await expect(places()).resolves.toHaveLength(3);
 
     await expect(repo.replaceContestFinishes(masters.id, [])).resolves.toBe(0);
     await expect(places()).resolves.toEqual([[open.id, squads.eagles.id, 1]]);
   });
 
-  it('refuses a finish whose league or championship year disagrees with its contest\'s or that names another league\'s squad, and refuses to read a finish whose contest has no settled time', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+  it('refuses a finish whose league or championship year disagrees with its contest\'s or that names another league\'s squad', async () => {
+    const repo = integrationOwners().championship.contestFinishes;
     const { league, squads, contest } = await seedLeague();
     const other = await seedLeague();
     const unsettled = await contest('Unsettled');
@@ -129,13 +126,11 @@ describe('PrismaChampionshipRepository (#863)', () => {
 
     await expect(repo.replaceContestFinishes(unsettled.id, [{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
     await expect(repo.replaceContestFinishes(unsettled.id, [{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
-    await repo.replaceContestFinishes(unsettled.id, [row]);
-    await expect(repo.findByLeagueYear(league.id, 2026)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
   it('counts each named contest\'s entries, leaving out one with none', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const repo = integrationOwners().contests.finalContests;
     const { squads, contest } = await seedLeague();
     const squares = await contest('Squares');
     const quiet = await contest('Quiet');
@@ -146,13 +141,13 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await entry(squares.id, squads.birdies.id, 1);
     await entry(unnamed.id, squads.eagles.id, 1);
 
-    const counts = await repo.countContestEntries([squares.id, quiet.id]);
+    const counts = await repo.countEntries([squares.id, quiet.id]);
 
     expect([...counts]).toEqual([[squares.id, 3]]);
   });
 
   it('counts the league\'s open and live contests by their championship year, every one counting, not drafts or finals', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const repo = integrationOwners().contests.contestYears;
     const { league, contest } = await seedLeague();
     await contest('Open', { status: 'OPEN' });
     await contest('Live', { status: 'ACTIVE' });
@@ -160,44 +155,40 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await contest('Final', { status: 'COMPLETED' });
     await contest('Fun', { status: 'ACTIVE' });
 
-    await expect(repo.countUnfinishedContestsByYear(league.id)).resolves.toEqual(new Map([[2026, 3]]));
+    await expect(repo.countToGo(league.id, [2025, 2026])).resolves.toEqual(new Map([[2026, 3]]));
   });
 
-  it('findFinalContestsOfYear reads the completed contests of a championship year however late they went final, each with its sports league and year, leaving out a live one and another year\'s (#837, #2021)', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+  it('FinalContestReader.findOfYear reads the completed contests of a championship year however late they went final, each with its Season and year, leaving out a live one and another year\'s (#837, #2021)', async () => {
+    const repo = integrationOwners().contests.finalContests;
     const { league, contest } = await seedLeague();
     // Settled with its Season's last event in February, so still the 2025 year's.
     const superBowl = await contest('Super Bowl', { championshipYear: 2025, endsAt: new Date('2026-02-09T04:00:00.000Z') });
     await contest('Masters', { endsAt: new Date('2026-04-13T22:00:00.000Z') });
     await contest('Live', { championshipYear: 2025, status: 'ACTIVE' });
-    const sportLeague = await getPrisma().sportEvent.findUniqueOrThrow({
-      where: { id: expectDefined(superBowl.sportEventIds[0]) },
-      select: { sportLeague: { select: { name: true } } },
-    });
 
-    const contests = await repo.findFinalContestsOfYear(league.id, 2025);
+    const contests = await repo.findOfYear(league.id, 2025);
 
-    expect(contests.map((row) => [row.name, row.completedAt?.toISOString() ?? null, row.sportLeagueName, row.contestType, row.championshipYear])).toEqual([
-      ['Super Bowl', '2026-02-09T04:00:00.000Z', sportLeague.sportLeague.name, ContestType.TIERED, 2025],
+    expect(contests.map((row) => [row.name, row.completedAt?.toISOString() ?? null, row.sportLeagueSeasonId, row.contestType, row.championshipYear])).toEqual([
+      ['Super Bowl', '2026-02-09T04:00:00.000Z', superBowl.sportLeagueSeasonId, ContestType.TIERED, 2025],
     ]);
-    await expect(repo.findFinalContestsOfYear(randomUUID(), 2025)).resolves.toEqual([]);
+    await expect(repo.findOfYear(randomUUID(), 2025)).resolves.toEqual([]);
   });
 
-  it('findFinalContestsSince reads only the contests that went final at or after a moment, so League Home\'s recent finals never read the whole year (#2021)', async () => {
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+  it('FinalContestReader.findFinalSince reads only the contests that went final at or after a moment, so League Home\'s recent finals never read the whole year (#2021)', async () => {
+    const repo = integrationOwners().contests.finalContests;
     const { league, contest } = await seedLeague();
     await contest('Masters', { endsAt: new Date('2026-04-13T22:00:00.000Z') });
     await contest('Week 11', { endsAt: new Date('2026-11-15T05:00:00.000Z') });
     await contest('Undated');
 
-    const recent = await repo.findFinalContestsSince(league.id, new Date('2026-11-14T12:00:00.000Z'), []);
+    const recent = await repo.findFinalSince(league.id, new Date('2026-11-14T12:00:00.000Z'), []);
 
     expect(recent.map((row) => row.name)).toEqual(['Week 11']);
   });
 
-  it('reads the completed contests as history works from them: each contest\'s trophy key and naming, its squads\' finishes best place first, and the Season and the one before it in its league however many years apart; no trophy for a contest with no template (#2024, #3971)', async () => {
+  it('TrophyContests.readHistoryContests reads the completed contests as history works from them: each contest\'s trophy key and naming, its squads\' finishes best place first, and the Season and the one before it in its league however many years apart; no trophy for a contest with no template (#2024, #3971)', async () => {
     const prisma = getPrisma();
-    const repo = new PrismaChampionshipRepository(getAppPrisma());
+    const repo = integrationOwners().championship.contestFinishes;
     const { league, squads, contest } = await seedLeague();
     const sport = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF }, select: { id: true, sport: true } });
     const tour = await prisma.sportLeague.create({
@@ -226,7 +217,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     await contest('Live', { status: 'ACTIVE' });
     const template = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId: second.id }, select: { template: { select: { id: true, name: true } } } });
 
-    const contests = await repo.findOpenHistoryContests(league.id, []);
+    const contests = await integrationAdapters().trophyContests.readHistoryContests(league.id, []);
 
     expect(contests.map((row) => row.id).sort()).toEqual([first.id, second.id, plain.id].sort());
     expect(contests.find((row) => row.id === second.id)).toEqual({

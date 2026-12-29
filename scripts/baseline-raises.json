@@ -4103,6 +4103,162 @@
       "key": "ListContestsQuery",
       "now": 0,
       "reason": "retired by #4066"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ChampionshipRepository",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findCupContestIds",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countUnfinishedContestsByYear",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinalContestsOfYear",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinishedContestsOfYear",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinalContestsPlacedIn",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinalContestsEntered",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLatestFinalContestsEntered",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinalContestsSince",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenFinalYears",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countContestEntries",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenHistoryContests",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenTrophyRuns",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ChampionshipYearState",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "readYearState",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "readCalendarInput",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "readCurrentYearInput",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "readCloseSquads",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "YearCloseSquad",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findUnfinishedContests",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupContestFinish",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueContest",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenCupYears",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findContestsOfSeasons",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findCountableContestsOfSeasons",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findFinishes",
+      "now": 0,
+      "reason": "retired by #3998"
     }
   ]
 }

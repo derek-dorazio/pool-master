@@ -110,7 +110,7 @@ export class InMemoryChampionship implements ContestFinishRepository {
     },
     findFinalSince: async (leagueId, since, closedYears) => this.completedOf(leagueId)
       .filter((contest) => !closedYears.includes(contest.championshipYear) && contest.completedAt !== null && contest.completedAt >= since),
-    findOpenYears: async (leagueId, closedYears) => [...new Set(this.completedOf(leagueId).map((contest) => contest.championshipYear))]
+    findFinalYears: async (leagueId, closedYears) => [...new Set(this.completedOf(leagueId).map((contest) => contest.championshipYear))]
       .filter((year) => !closedYears.includes(year))
       .sort((left, right) => right - left),
     countEntries: async (contestIds) => {

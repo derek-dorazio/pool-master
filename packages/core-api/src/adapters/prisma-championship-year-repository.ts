@@ -34,11 +34,14 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
 
   async isFrozen(place: ChampionshipYearPlace): Promise<boolean> {
     // One statement, as every admin write and feed step asks it: the place's year, only when frozen.
-    const year = await this.prisma.championshipYear.findFirst({
-      where: { status: { in: [...FROZEN_CHAMPIONSHIP_YEAR_STATUSES] }, seasons: { some: seasonOf(place) } },
-      select: { id: true },
-    });
-    return year !== null;
+    const status = { in: [...FROZEN_CHAMPIONSHIP_YEAR_STATUSES] };
+    if ('sportEventId' in place) {
+      return (await this.prisma.championshipYear.findFirst({ where: { status, seasons: { some: { sportEvents: { some: { id: place.sportEventId } } } } }, select: { id: true } })) !== null;
+    }
+    if ('seasonSlotId' in place) {
+      return (await this.prisma.championshipYear.findFirst({ where: { status, seasons: { some: { slots: { some: { id: place.seasonSlotId } } } } }, select: { id: true } })) !== null;
+    }
+    return (await this.prisma.championshipYear.findFirst({ where: { status, seasons: { some: { id: place.sportLeagueSeasonId } } }, select: { id: true } })) !== null;
   }
 
   async findUnsettledYears(): Promise<number[]> {
@@ -69,11 +72,4 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     });
     return count === 1;
   }
-}
-
-/** The Season a place belongs to: itself, or a slot's or an event's. */
-function seasonOf(place: ChampionshipYearPlace): Prisma.SportLeagueSeasonWhereInput {
-  if ('sportEventId' in place) return { sportEvents: { some: { id: place.sportEventId } } };
-  if ('seasonSlotId' in place) return { slots: { some: { id: place.seasonSlotId } } };
-  return { id: place.sportLeagueSeasonId };
 }

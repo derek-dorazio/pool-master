@@ -11,7 +11,7 @@ export class PrismaChampionshipEventReader implements ChampionshipEventReader {
   async findNamesOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SlotEventName>> {
     if (seasonSlotIds.length === 0) return new Map();
     const rows = await this.prisma.sportEventSlot.findMany({
-      where: { sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } },
+      where: onSlots(seasonSlotIds),
       select: { sportLeagueSeasonCompetitionSlotId: true, sportEvent: { select: { id: true, name: true } } },
     });
     const names = await eventNamesOf(this.prisma, rows.map((row) => row.sportEvent));
@@ -21,7 +21,7 @@ export class PrismaChampionshipEventReader implements ChampionshipEventReader {
   async findStartsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, Date>> {
     if (seasonSlotIds.length === 0) return new Map();
     const rows = await this.prisma.sportEventSlot.findMany({
-      where: { sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } },
+      where: onSlots(seasonSlotIds),
       select: { sportLeagueSeasonCompetitionSlotId: true, sportEvent: { select: { startDate: true } } },
     });
     return new Map(rows.map((row) => [row.sportLeagueSeasonCompetitionSlotId, row.sportEvent.startDate] as const));
@@ -35,4 +35,12 @@ export class PrismaChampionshipEventReader implements ChampionshipEventReader {
     });
     return new Set(rows.map((row) => row.id));
   }
+}
+
+/**
+ * The events on these Season slots. Asked through the slot, whose Season the slot's event is found
+ * by: the index on an event's slots leads on the Season, so a slot's id alone reads every one.
+ */
+function onSlots(seasonSlotIds: readonly string[]) {
+  return { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } };
 }

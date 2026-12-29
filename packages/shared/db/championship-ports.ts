@@ -225,10 +225,14 @@ export interface FrozenChampionshipYearPlaces {
 export interface ChampionshipYearRepository {
   /**
    * Whether the championship year of a Season, a Season slot or an event takes no change any more
-   * (`isChampionshipYearFrozen`, #4017): asked before each write to one of them, in the unit of work
+   * (`FROZEN_CHAMPIONSHIP_YEAR_STATUSES`, #4017): asked before each write to one of them, in the unit of work
    * that would write, by a root admin's write (`requireYearOpen`), a feed's write step and a
    * Re-settle. Every feed write unit asks this before its first write, after the lock it takes first
    * where it takes one, and writes nothing when it is true. False for a place that does not exist: its own write answers that it is gone.
+   * Cases:
+   * - of-an-event: the year of the event's Season
+   * - of-a-season-slot: the year of the slot's Season
+   * - of-a-season: the Season's own year
    * Don't use for: a list of rows (`FrozenPlaces`), or whether one league has closed its year
    * (`LeagueChampionshipYearRepository.isClosed`).
    */

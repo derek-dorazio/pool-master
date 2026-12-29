@@ -159,7 +159,7 @@ export interface ClosedYearReader {
   /**
    * The league's closed years that hold a final contest, newest first: the closed part of the
    * years a list of finished contests offers.
-   * Don't use for: every closed year (`findYearNumbers`), or the open ones (`FinalContestReader.findOpenYears`).
+   * Don't use for: every closed year (`findYearNumbers`), or the open ones (`FinalContestReader.findFinalYears`).
    */
   findYearsWithContests(leagueId: string): Promise<number[]>;
   /**

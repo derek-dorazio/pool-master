@@ -122,7 +122,7 @@ export class InMemoryCups implements CupRepository {
 
   /** The Season of the sports league and year, made with no stated schedule when it is not known yet; answers it. */
   season(sportLeagueId: string, championshipYear: number): InMemoryCupSeason {
-    const known = this.seasonById(inMemorySeasonId({ sportLeagueId, championshipYear }));
+    const known = this.seasons.find((each) => each.id === inMemorySeasonId({ sportLeagueId, championshipYear }));
     if (known !== undefined) return known;
     const season = { id: inMemorySeasonId({ sportLeagueId, championshipYear }), sportLeagueId, championshipYear, scheduleState: null };
     this.seasons.push(season);

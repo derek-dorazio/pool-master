@@ -210,19 +210,13 @@ export interface LeagueMappingDefinitions {
 export interface SportLeagueRepository {
   /**
    * One sport league with its sync providers. Being retired (#3981), and gains no caller: #3981 adds
-   * named reads by question, the league's sync providers (`findSyncProviders`) and its names
-   * (`findNames`), and the narrow reads its other callers need, and each use moves to one of them.
+   * named reads by question, the league's sync providers (`findSyncProviders`), and the narrow
+   * reads its other callers need, and each use moves to one of them.
    */
   findById(id: string): Promise<SportLeague | null>;
   /**
-   * The names of the sports leagues with these ids, by id, those that exist: what a page names a
-   * cup by.
-   * Don't use for: anything else of a sports league.
-   */
-  findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
-  /**
    * The sports leagues with these ids that exist, each with its sync providers.
-   * Don't use for: their names (`findNames`).
+   * Don't use for: the league a Season belongs to (`ChampionshipSeasonReader.findIdentities`).
    */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**

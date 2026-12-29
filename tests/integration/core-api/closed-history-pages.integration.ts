@@ -206,8 +206,8 @@ describe('the pages of a league\'s open years (#3983)', () => {
   it.each([
     ['the All years summary', () => 'summary', []],
     // The cups' places and the trophies' runs are two questions about contests, so where both
-    // answer the same ones their slot links, setups and sports league are read for each.
-    ['a team\'s whole history', (squadId: string) => `squads/${squadId}/years`, ['contest_configurations', 'contest_season_slots', 'sport_leagues']],
+    // answer the same ones their slot links, setups, Season and sports league are read for each.
+    ['a team\'s whole history', (squadId: string) => `squads/${squadId}/years`, ['contest_configurations', 'contest_season_slots', 'sport_league_seasons', 'sport_leagues']],
     ['a team\'s year', (squadId: string) => `squads/${squadId}?year=${String(YEAR)}`, []],
   ])('%s reads the league\'s teams, years and profiles once, and no whole sports league', async (_page, pathOf, readForTwoQuestions) => {
     const { league, commissioner, squadIds } = await playedYear();
