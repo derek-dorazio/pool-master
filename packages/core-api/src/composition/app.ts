@@ -418,7 +418,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const championshipService = buildChampionshipService(ports, {
     logger: app.log,
   });
-  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, crownedCups: ports.crownedCups, planEntitlements, logger: app.log });
+  const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, logger: app.log });
   const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
   const eventLifecycleService = createEventLifecycleService(ports, {
     now: now,

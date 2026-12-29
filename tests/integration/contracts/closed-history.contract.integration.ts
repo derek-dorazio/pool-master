@@ -555,12 +555,10 @@ describeRepositoryContract<CrownedCupsWorld>(
       });
     });
 
-    describe('CrownedCupReader.findYears and CrownedCupReader.findYearOf', () => {
-      it('answers the years the league has a crowned cup with a contest in, newest first, and the year of one crowned cup, null for an open one or none', async () => {
+    describe('CrownedCupReader.findYearOf', () => {
+      it('answers the year of one crowned cup, null for an open one or none', async () => {
         const w = world();
         const { cups } = await crownedLeague(w);
-        expect(await w.crownedCups.findYears(w.leagueId)).toEqual([2025, 2024]);
-        expect(await w.crownedCups.findYears(w.otherLeagueId)).toEqual([2025]);
         expect(await w.crownedCups.findYearOf(cups.before)).toBe(2024);
         expect(await w.crownedCups.findYearOf(cups.current)).toBeNull();
         expect(await w.crownedCups.findYearOf(randomUUID())).toBeNull();

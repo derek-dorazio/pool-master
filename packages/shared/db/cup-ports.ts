@@ -139,12 +139,6 @@ export interface CupRepository {
    */
   findOpenByLeague(leagueId: string): Promise<Cup[]>;
   /**
-   * The seasons in which the league has an open cup and a contest that cup's Season lists (drafts
-   * left out), newest first: what the year picker offers beside the crowned cups' years.
-   * Don't use for: the seasons with a crowned cup (`CrownedCupReader.findYears`).
-   */
-  findOpenCupYears(leagueId: string): Promise<number[]>;
-  /**
    * The league's contests of the Seasons named, drafts left out, by first event start: every one,
    * which the service narrows to those a cup's definition counts. One read however many Seasons.
    * Don't use for: places without the contests' list (`findCountableContestsOfSeasons`), one

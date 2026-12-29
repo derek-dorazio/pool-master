@@ -23,6 +23,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, firstCoveredSeasonSlotIdRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { PrismaChampionshipRepository } from '../../../packages/core-api/src/adapters/prisma-championship-repository';
+import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-league-championship-year-repository';
 import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
 import { expectDefined } from '../../support/expect-defined';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
@@ -224,7 +225,9 @@ describe('PrismaCupRepository (#841)', () => {
     expect((await repo.findOpenByLeague(league.id)).map((cup) => cup.id)).toEqual([last.id, current.id, next.id]);
     await expect(repo.findOpenByLeagueYear(league.id, 2026)).resolves.toEqual([current]);
     await expect(repo.findOpenByLeagueYear(league.id, 2024)).resolves.toEqual([]);
-    await expect(repo.findOpenCupYears(league.id)).resolves.toEqual([2026, 2025]);
+    // A cup's year is its contests', so the calendar the year pickers list has the crowned cup's and the open ones'.
+    const { openContestYears } = await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).readCalendarInput(league.id, new Date('2026-06-01T00:00:00.000Z'));
+    expect(openContestYears).toEqual(expect.arrayContaining([2024, 2025, 2026]));
   });
 
   it('reads each squad\'s settled finish in the contests', async () => {
