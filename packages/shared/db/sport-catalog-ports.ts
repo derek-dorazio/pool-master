@@ -35,6 +35,7 @@ import type {
   FieldOrderBasis,
   MatchFormat,
   ProviderCode,
+  ProviderRowRef,
   MatchStatus,
   PlatformPricingProfile,
   ProviderEventRef,
@@ -214,6 +215,12 @@ export type SportLeagueReleaseSettings = Pick<SportLeague, 'isActive' | 'autoRel
 /** What an event the sync makes in a league starts with (`SportLeagueRepository.findEventDefaults`): the time zone its timed starts are read in and its tier profile. */
 export type SportLeagueEventDefaults = Pick<SportLeague, 'id' | 'timeZone' | 'platformTierProfileId'>;
 
+/** Sport leagues one Provider row answers for: whose findings are raised together. */
+export interface LeaguesOfProvider {
+  provider: ProviderRowRef;
+  sportLeagueIds: string[];
+}
+
 export interface SportLeagueRepository {
   /**
    * Whether there is such a sport league, on or off (#3981).
@@ -301,13 +308,22 @@ export interface SportLeagueRepository {
    * each with its events sync's provider league's own settings read in the same query (#3384, #3288), so a
    * provider league another task added paces its league like one a migration added.
    * Called by: the sync tick, for the work each league's syncs are due; the provider findings check,
-   * for the leagues of one provider; a game's notification that names no known Game, for the
-   * leagues whose scores that provider sends; and, at start and on repeated rate limits, the
+   * for the leagues of one provider; and, at start and on repeated rate limits, the
    * findings raised on each league a provider syncs.
-   * Don't use for: a count of synced leagues (`countSyncedByProvider`), or which provider a named
-   * league's events come from (`findEventsProviderCodes`).
+   * Don't use for: a count of synced leagues (`countSyncedByProvider`), which provider a named
+   * league's events come from (`findEventsProviderCodes`), or the leagues one provider league sends
+   * scores for (`findScoredFromProviderLeague`).
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
+  /**
+   * The synced sport leagues whose scores sync reads this provider's league, named by its provider
+   * and its code there, with the Provider row it belongs to; null when no league's does. A league
+   * whose events sync is off, or that is inactive, is not synced. One statement.
+   * Called by: `ProviderNotificationService`, for a game's notification that names no known Game.
+   * Don't use for: the leagues of another sync kind (`findMappingIdsSyncing`), or every synced
+   * league (`findEventSynced`).
+   */
+  findScoredFromProviderLeague(providerCode: ProviderCode, providerLeagueCode: string): Promise<LeaguesOfProvider | null>;
   /**
    * How many synced sport leagues each provider syncs, by provider code; a provider that syncs none
    * is left out. A league counts once for each provider any of its sync kinds reads (#3288): twice
@@ -820,8 +836,10 @@ export interface SportEventRepository {
    * These events' own rows, as `findRowById` reads one, in no particular order; an unknown id is
    * left out. One statement.
    * Called by: the Overrides list, for the event facts overridden; the commissioner notices' check
-   * of what is due; the contest notices' check that an event is still to be played; the league each
-   * event's open failed jobs count under (`ActivityService.countOpenFailuresByLeague`).
+   * of what is due; the contest notices' check that an event is still to be played; whether a
+   * contest takes entries now, for its status and start (`ContestService.areEntriesOpen`,
+   * `listOpenContestUsage`); the league each event's open failed jobs count under
+   * (`ActivityService.countOpenFailuresByLeague`).
    * Don't use for: shown names (`findNoticeEvents`, `findNames`).
    */
   findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]>;

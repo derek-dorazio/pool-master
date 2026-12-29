@@ -83,6 +83,7 @@ import type {
   SportEventEdit,
   SportEventFactsWrite,
   EventSyncedLeague,
+  LeaguesOfProvider,
   SportLeagueFilters,
   SportLeagueEventDefaults,
   SportLeagueReleaseSettings,
@@ -321,6 +322,18 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       orderBy: { name: 'asc' },
     });
     return rows.flatMap(toEventSyncedLeague);
+  }
+
+  async findScoredFromProviderLeague(providerCode: ProviderCode, providerLeagueCode: string): Promise<LeaguesOfProvider | null> {
+    const mappings = await this.prisma.sportLeagueProviderMapping.findMany({
+      relationLoadStrategy: 'join',
+      where: { providerLeague: { code: providerLeagueCode, provider: { code: providerCode } }, syncKinds: { some: { syncKind: ProviderSyncKind.SCORES } }, sportLeague: SYNCED_LEAGUE },
+      select: { sportLeagueId: true, providerLeague: { select: { providerId: true } } },
+      orderBy: { sportLeagueId: 'asc' },
+    });
+    // A provider holds one league per code, so every mapping names the same Provider row.
+    const [first] = mappings;
+    return first === undefined ? null : { provider: { id: first.providerLeague.providerId, code: providerCode }, sportLeagueIds: mappings.map((mapping) => mapping.sportLeagueId) };
   }
 
   async countSyncedByProvider(): Promise<ReadonlyMap<ProviderCode, number>> {

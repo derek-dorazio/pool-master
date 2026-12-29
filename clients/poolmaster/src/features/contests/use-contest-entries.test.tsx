@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import { ContestStatus } from '@poolmaster/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { buildContestEntry } from './test/contest-admin-fixtures';
 import { myContestEntriesOf, useContestEntriesQuery, useMyContestEntries } from './use-contest-entries';
 import { listContestEntriesQueryKey } from '@/lib/api';
@@ -14,12 +12,12 @@ const listMyContestEntriesMock = vi.fn();
 
 bindApiMocks({ listContestEntries: listContestEntriesMock, listMyContestEntries: listMyContestEntriesMock });
 
-function renderEntries(contestId: string, status: ContestStatus | undefined) {
+function renderEntries(contestId: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const view = renderHook(() => useContestEntriesQuery(contestId, status), { wrapper });
+  const view = renderHook(() => useContestEntriesQuery(contestId), { wrapper });
   const refetchInterval = () => {
     const query = queryClient.getQueryCache().find({ queryKey: listContestEntriesQueryKey({ path: { contestId: contestId } }) });
     return (query?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
@@ -33,29 +31,30 @@ describe('useContestEntriesQuery', () => {
     listContestEntriesMock.mockResolvedValue({ data: { entries: [] } });
   });
 
-  it('reads the one contest\'s entries and whether its picks are revealed', async () => {
-    const { result } = renderEntries('contest-1', ContestStatus.OPEN);
+  it('reads the one contest\'s entry list', async () => {
+    const { result } = renderEntries('contest-1');
 
     await waitFor(() => expect(result.current.data).toEqual({ entries: [] }));
     expect(listContestEntriesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } }));
   });
 
   it('reads nothing before the contest id is known', () => {
-    const { result } = renderEntries('', ContestStatus.OPEN);
+    const { result } = renderEntries('');
 
     expect(result.current.fetchStatus).toBe('idle');
     expect(listContestEntriesMock).not.toHaveBeenCalled();
   });
 
-  it('polls while the contest is live and not before or after', () => {
-    expect(renderEntries('contest-live', ContestStatus.ACTIVE).refetchInterval()).toBe(CONTEST_POLL_INTERVAL_MS);
-    expect(renderEntries('contest-open', ContestStatus.OPEN).refetchInterval()).toBe(false);
-    expect(renderEntries('contest-final', ContestStatus.COMPLETED).refetchInterval()).toBe(false);
+  it('never re-reads the entry list on a timer: it has no refetch interval', async () => {
+    const { result, refetchInterval } = renderEntries('contest-1');
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(refetchInterval()).toBeUndefined();
   });
 
   it('surfaces a failed read as an error rather than an empty list', async () => {
     listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'NOT_FOUND', message: 'No such contest.' } }, status: 404 });
-    const { result } = renderEntries('contest-1', ContestStatus.OPEN);
+    const { result } = renderEntries('contest-1');
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();

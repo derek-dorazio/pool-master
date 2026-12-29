@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
 import { ContestEntryStatus, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import type { ContestEntryDto, ContestEntryPlaceDto, MyContestEntriesInContestDto } from '@/lib/api';
+import type { ContestEntryDetailDto, ContestEntryPlaceDto, MyContestEntriesInContestDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { CurrentContestList } from './current-contest-list';
 
@@ -21,11 +21,11 @@ const live = buildContest({ id: 'live', name: 'Week 12 Pick\'em', status: Contes
 const liveNotIn = buildContest({ id: 'live-not-in', name: 'NHL Playoffs pool', status: ContestStatus.ACTIVE, entryCount: 9 });
 const setUp = buildContest({ id: 'set-up', name: 'Super Bowl Squares', status: ContestStatus.DRAFT, sportEvents: [buildContestSportEvent({ startDate: '2027-01-20T12:00:00.000Z' })] });
 
-function entry(contestId: string, id = `${contestId}-1`, status: ContestEntryStatus = ContestEntryStatus.SUBMITTED): ContestEntryDto {
+function entry(contestId: string, id = `${contestId}-1`, status: ContestEntryStatus = ContestEntryStatus.SUBMITTED): ContestEntryDetailDto {
   return buildContestEntry({ contestId, id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] });
 }
 
-const entriesByContestId = new Map<string, ContestEntryDto[]>([
+const entriesByContestId = new Map<string, ContestEntryDetailDto[]>([
   [entered.id, [entry(entered.id)]],
   [enteredTwice.id, [entry(enteredTwice.id, 'twice-1'), entry(enteredTwice.id, 'twice-2')]],
   [draftEntry.id, [entry(draftEntry.id, 'draft-1', ContestEntryStatus.DRAFT)]],
@@ -35,7 +35,7 @@ const entriesByContestId = new Map<string, ContestEntryDto[]>([
 const bestPlaceByContestId = new Map<string, ContestEntryPlaceDto>([[live.id, { entryId: 'live-1', position: 3, tied: false, displayPosition: '3', isOut: false }]]);
 
 /** The API's my-entries rows for these entries, best places and places (#3317). */
-function rowsOf(entries: ReadonlyMap<string, ContestEntryDto[]>, bestPlaces: ReadonlyMap<string, ContestEntryPlaceDto>, places: ReadonlyMap<string, ContestEntryPlaceDto>): MyContestEntriesInContestDto[] {
+function rowsOf(entries: ReadonlyMap<string, ContestEntryDetailDto[]>, bestPlaces: ReadonlyMap<string, ContestEntryPlaceDto>, places: ReadonlyMap<string, ContestEntryPlaceDto>): MyContestEntriesInContestDto[] {
   return [...entries].map(([contestId, mine]) => ({
     contestId,
     entries: mine.map((entry) => ({ entry, place: places.get(entry.id) ?? null })),

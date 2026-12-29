@@ -653,7 +653,7 @@ describe('League plans', () => {
   });
 
   describe('PrismaLeagueRepository.findPlansEndingBetween', () => {
-    it('[every-league] finds the active leagues not on Free whose preview period ends within the window, soonest first, for the reminders', async () => {
+    it('finds the active leagues not on Free whose preview period ends within the window, soonest first, for the reminders', async () => {
       const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
       const now = new Date();
       const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
@@ -675,20 +675,20 @@ describe('League plans', () => {
       expect(ending.filter((league) => mine.has(league.id)).map((league) => league.id)).toEqual([tomorrow.id, inWeek.id]);
     });
 
-    it('[given-leagues] finds only the given leagues among those ending within the window, still leaving out one on Free', async () => {
+    it('findWithPlanEndingBetween reads the one league asked about while its preview period ends within the window, and none for one on Free or ending later', async () => {
       const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
       const now = new Date();
       const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
       const { league: asked } = await createLeague();
-      const { league: notAsked } = await createLeague();
+      const { league: later } = await createLeague();
       const { league: free } = await createLeague();
       await getPrisma().league.update({ where: { id: asked.id }, data: { planRenewsAt: at(7) } });
-      await getPrisma().league.update({ where: { id: notAsked.id }, data: { planRenewsAt: at(7) } });
+      await getPrisma().league.update({ where: { id: later.id }, data: { planRenewsAt: at(40) } });
       await getPrisma().league.update({ where: { id: free.id }, data: { planRenewsAt: at(7), plan: LeaguePlan.FREE } });
 
-      const ending = await repo.findPlansEndingBetween(now, at(31), [asked.id, free.id]);
+      const found = await Promise.all([asked, later, free].map(({ id }) => repo.findWithPlanEndingBetween(id, now, at(31))));
 
-      expect(ending.map((league) => league.id)).toEqual([asked.id]);
+      expect(found.map((league) => league?.id ?? null)).toEqual([asked.id, null, null]);
     });
   });
 

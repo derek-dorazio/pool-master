@@ -1,4 +1,5 @@
-import { EventGrouping, MatchFormat, ParticipantType, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type SportLeagueParticipantProviderMapping, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { EventGrouping, MatchFormat, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import type { ParticipantAtProvider } from '@poolmaster/shared/db';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { AdminOverrideFact, AdminOverrideKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
@@ -18,7 +19,6 @@ const WEEK_6: ProviderPlace = { matchType: SlotProviderMatchType.SEASON_PLACE, s
 const EARLY = new Date('2026-10-01T16:00:00Z');
 /** Twelve hours before it: within the poll-missing lead. */
 const LATE = new Date('2026-10-03T04:00:00Z');
-const MAPPED_AT = new Date('2026-08-01T00:00:00Z');
 
 
 /** Week 6's Season slot as the sync's slot read gives it: scheduled, its event made and its Games placed. */
@@ -33,12 +33,8 @@ function slot(overrides: Partial<SyncSeasonSlot> = {}): SyncSeasonSlot {
   };
 }
 
-function mapping(externalId: string): SportLeagueParticipantProviderMapping {
-  return {
-    id: `mapping-${externalId}`, createdAt: MAPPED_AT, updatedAt: MAPPED_AT, mappedAt: MAPPED_AT,
-    participantId: `participant-${externalId}`, sportLeagueId: LEAGUE, participantType: ParticipantType.TEAM,
-    providerId: PROVIDER.id, externalId,
-  };
+function mapping(externalId: string): ParticipantAtProvider {
+  return { participantId: `participant-${externalId}`, externalId };
 }
 
 /** A sync over the slots, polls stored, feed answers and team mappings given, recording what it writes. */
@@ -57,7 +53,7 @@ function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?
       if (answers instanceof Error) throw answers;
       return places.map((place) => answers?.find((answer) => samePlace(answer.place, place)) ?? { place, published: false });
     }) },
-    mappings: { findByProviderExternalIds: jest.fn(async (_code: ProviderCode, _scope: unknown, ids: readonly string[]) => ids.filter((id) => (input.mapped ?? ids).includes(id)).map(mapping)) },
+    mappings: { findByExternalIdsInLeague: jest.fn(async (_sportLeagueId: string, _code: ProviderCode, ids: readonly string[]) => ids.filter((id) => (input.mapped ?? ids).includes(id)).map(mapping)) },
     writer: { writeWeekPolls: jest.fn(async (polls: readonly { seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }[]) => {
       const stored = polls.filter((poll) => !polled.has(poll.seasonSlotId));
       for (const poll of stored) { written.push(poll); polled.add(poll.seasonSlotId); }

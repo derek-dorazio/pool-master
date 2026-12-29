@@ -24,7 +24,7 @@
  * current round. An event keeps no notification time of its own.
  */
 
-import { type ProviderCode, providerRowOf, syncProviderOf, type ProviderRowRef, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type BackgroundJobRequest, type Sport } from '@poolmaster/shared/domain';
+import { type ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type BackgroundJobRequest, type Sport } from '@poolmaster/shared/domain';
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -71,9 +71,9 @@ export interface ProviderNotificationOutcome {
 
 export interface ProviderNotificationServiceDependencies {
   sportEvents: Pick<SportEventRepository, 'findNotifiedEventsByProviderId' | 'findNotifiedEventsOfGames'>;
-  games: Pick<SportEventRoundMatchGameRepository, 'findByProviderExternalIds' | 'recordProviderNotification' | 'recordEventNotification'>;
-  /** The synced leagues, to raise an unknown game's finding on the league the provider sent it for. */
-  sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'findNotifiedGames' | 'recordProviderNotification' | 'recordEventNotification'>;
+  /** The leagues whose scores the provider's league sends, to raise an unknown game's finding on. */
+  sportLeagues: Pick<SportLeagueRepository, 'findScoredFromProviderLeague'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider'>;
   /** Builds the syncs a notification asks for; the webhook route starts them (#3152). */
   jobs: JobRequests;
@@ -138,13 +138,13 @@ export class ProviderNotificationService {
       return events;
     }
     // A game id is one league mapping's (#2678): the notification's provider league names which.
-    const games = await this.deps.games.findByProviderExternalIds(providerCode, { providerLeagueCode: notification.providerLeagueCode }, [notification.gameId]);
+    const games = await this.deps.games.findNotifiedGames(providerCode, notification.providerLeagueCode, notification.gameId);
     if (games.length === 0) {
       await this.raiseUnknownGame(notification);
       return [];
     }
-    await this.deps.games.recordProviderNotification(games.map(({ game }) => game.id), now);
-    return this.deps.sportEvents.findNotifiedEventsOfGames({ providerCode, sport, sportEventIds: [...new Set(games.map(({ game }) => game.sportEventId))], ...startedBy });
+    await this.deps.games.recordProviderNotification(games.map((game) => game.sportEventRoundMatchGameId), now);
+    return this.deps.sportEvents.findNotifiedEventsOfGames({ providerCode, sport, sportEventIds: [...new Set(games.map((game) => game.sportEventId))], ...startedBy });
   }
 
   /**
@@ -154,27 +154,16 @@ export class ProviderNotificationService {
   private async raiseUnknownGame(notification: Extract<ProviderNotification, { subject: 'GAME' }>): Promise<void> {
     try {
       // A game's notification is the scores sync's (#3288): the leagues whose scores are read from the provider's league it names.
-      const scored = (await this.deps.sportLeagues.findEventSynced()).flatMap((league) => {
-        const mapping = syncProviderOf(league, ProviderSyncKind.SCORES);
-        return mapping?.providerCode === notification.providerCode && mapping.providerLeagueCode === notification.providerLeagueCode ? [{ league, mapping }] : [];
-      });
-      // Each league's findings go under the Provider row its scores mapping joined; the leagues of
-      // one provider league share one row, so this is one raise.
-      const byProviderRow = new Map<string, { provider: ProviderRowRef; sportLeagueIds: string[] }>();
-      for (const { league, mapping } of scored) {
-        const held = byProviderRow.get(mapping.providerRowId) ?? { provider: providerRowOf(mapping), sportLeagueIds: [] };
-        byProviderRow.set(mapping.providerRowId, { ...held, sportLeagueIds: [...held.sportLeagueIds, league.id] });
-      }
-      for (const { provider, sportLeagueIds } of byProviderRow.values()) {
-        await this.deps.findings.raiseOfProvider(provider, sportLeagueIds.map((sportLeagueId) => ({
-          kind: ProviderSyncFindingKind.GAME_UNKNOWN,
-          severity: ProviderSyncFindingSeverity.WARNING,
-          sportLeagueId,
-          sportEventId: null,
-          providerValue: notification.gameId,
-          providerValueName: null,
-        })));
-      }
+      const scored = await this.deps.sportLeagues.findScoredFromProviderLeague(notification.providerCode, notification.providerLeagueCode);
+      if (scored === null) return;
+      await this.deps.findings.raiseOfProvider(scored.provider, scored.sportLeagueIds.map((sportLeagueId) => ({
+        kind: ProviderSyncFindingKind.GAME_UNKNOWN,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        providerValue: notification.gameId,
+        providerValueName: null,
+      })));
     } catch (err) {
       this.deps.logger?.error(
         { action: 'ingestion.syncFinding.raiseFailed', err, providerCode: notification.providerCode, gameId: notification.gameId },

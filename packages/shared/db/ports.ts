@@ -43,6 +43,8 @@ import type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
+  EnteredContest,
+  OpenContestWindow,
   RunningContestShape,
 } from '../domain';
 
@@ -278,20 +280,21 @@ export type LeagueCupSettings = Pick<League, 'cupName' | 'platformPointsProfileI
 
 /**
  * The facts a league's setup guide is worked out from (#2705): the two guide timestamps on the
- * league, and counts of rows that already exist. Nothing else about the guide is stored.
+ * league, and whether rows that already exist are there, never how many (#4106). Nothing else
+ * about the guide is stored.
  */
 export interface LeagueSetupFacts {
   status: LeagueStatus;
-  /** Active memberships, the league's first (its creator) included. */
-  activeMemberCount: number;
-  /** Email invitations ever sent, in any state. */
-  emailInvitationCount: number;
+  /** Whether the league has an active member beyond its first (its creator). */
+  hasMemberBeyondFirst: boolean;
+  /** Whether an email invitation was ever sent, whatever its state now. */
+  hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
   /** Whether the league has any contest, a Set up draft included. */
   hasContest: boolean;
-  /** The league's favorite sport leagues (#2709). */
-  favoriteCount: number;
+  /** Whether the league has a favorite sport league (#2709). */
+  hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
   settingsReviewedAt: Date | null;
@@ -455,15 +458,22 @@ export interface LeagueRepository {
   /**
    * Every active league not on Free whose renewal date is after `after` and at or before
    * `through`, soonest first: the leagues whose commissioners hear their preview period is ending (#986).
-   * Given `leagueIds`, only those leagues: one league's reminder job reads its own (#2852).
-   *
-   * Cases:
-   * - every-league: every league ending in the window, for the sweep
-   * - given-leagues: only the given leagues ending in the window, for one league's job
+   * For the sweep that starts each league's reminder job.
    * Due: a plan's renewal time comes within the window: the renewal reminder and renewal jobs act on it.
-   * Don't use for: a sweep over every league (`findPage`).
+   * Don't use for: a sweep over every league (`findPage`), or one league's own reminder job
+   * (`findWithPlanEndingBetween`).
    */
-  findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]>;
+  findPlansEndingBetween(after: Date, through: Date): Promise<League[]>;
+
+  /**
+   * The league, when it is active, not on Free and its renewal date is after `after` and at or before
+   * `through`, as `findPlansEndingBetween` finds it; null otherwise. For one league's reminder job,
+   * which looks again before it sends (#2852).
+   * Due: a plan's renewal time comes within the window: the renewal reminder job acts on it.
+   * Don't use for: the sweep over every league (`findPlansEndingBetween`), or a league whatever its
+   * plan (`findById`).
+   */
+  findWithPlanEndingBetween(id: string, after: Date, through: Date): Promise<League | null>;
 
   /**
    * Whether any league not on Free has a renewal date at or before `now` (#3415): the preview
@@ -525,12 +535,10 @@ export interface LeagueMembershipRepository {
 
   /**
    * Active member counts for several leagues at once, keyed by league id. Leagues with no
-   * active members are absent from the map rather than present with 0.
-   *
-   * One grouped query for a list, instead of a count per row (#202), so a league list is
-   * assembled from its league read plus this, rather than from one hand-written `findMany`
-   * with nested `select`s — which is what produced the shape the old admin service invented
-   * (§2y).
+   * active members are absent from the map rather than present with 0. Called by the member
+   * joined email, which says how many the league now has.
+   * Don't use for: a number on a league list or page; a page shows no count of a list it does not
+   * show (#4106).
    */
   countActiveByLeagues(leagueIds: string[]): Promise<Map<string, number>>;
   /**
@@ -704,7 +712,7 @@ export interface SquadMembershipRepository {
   /**
    * The active memberships of several squads at once, join order then id. One grouped query instead
    * of one per squad — added in #324 so a selection room can resolve every entry's owner without a
-   * query per entry, the same reason `countActiveByLeagues` exists above.
+   * query per entry.
    * Don't use for: one squad (`findBySquad`).
    */
   findBySquads(squadIds: readonly string[]): Promise<SquadMembership[]>;
@@ -1032,12 +1040,8 @@ export interface FedParticipantMapping {
   externalId: string;
 }
 
-/**
- * Where a provider identity is looked up (#1853): the sport league of the event being synced, or
- * the sport league itself for a read of a whole Season's, such as a week's poll, which the events
- * sync stores on the run that makes the week's event (#2165).
- */
-export type ProviderMappingScope = { sportEventId: string } | { sportLeagueId: string };
+/** Which of our participants one of a provider's identifiers names. */
+export type ParticipantAtProvider = Pick<SportLeagueParticipantProviderMapping, 'participantId' | 'externalId'>;
 
 /** A participant and a provider (Provider row id) it holds no id at (#3288). */
 export interface ParticipantWithoutProviderId {
@@ -1076,27 +1080,31 @@ export interface SportLeagueParticipantProviderMappingRepository {
   hasMapping(participantId: string): Promise<boolean>;
   /**
    * The participant's provider ids, for its root admin page.
-   * Don't use for: matching a feed's ids during a sync (`findByProviderExternalIds`).
+   * Don't use for: matching a feed's ids during a sync (`findByExternalIdsOnEvent`).
    */
   findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]>;
   /**
-   * Every mapping a provider has for these of its identifiers in the sport league of the event
-   * being synced (#1853): a feed id names one participant per sport league. The provider is named
-   * by its Provider code, as a sync knows it from the adapter (#2040). Only the league's own
-   * competitors, of its participant type: a team league's rostered players are left out (#2025).
-   *
-   * Cases:
-   * - by-event: the mappings in the sport league of the event being synced
-   * - by-league: the mappings in the sport league named, for a read of a whole Season's, such as a week's poll (#2165)
-   *
-   * Don't use for: one participant's ids (`findByParticipant`), or every mapping of the sport
-   * league (`findByProviderAndSportLeague`).
+   * Which participants these identifiers of a provider name in the sport league of the event being
+   * synced (#1853): a feed id names one participant per sport league. The provider is named by its
+   * Provider code, as a sync knows it from the adapter (#2040). Only the league's own competitors, of
+   * its participant type: a team league's rostered players are left out (#2025). For a sync or a
+   * read of one event's feed: its games, runners and rounds.
+   * Don't use for: a read of a whole Season's feed, which has the league and may run before the event
+   * is made (`findByExternalIdsInLeague`); one participant's ids (`findByParticipant`); or every
+   * mapping of the league (`findByProviderAndSportLeague`).
    */
-  findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<SportLeagueParticipantProviderMapping[]>;
+  findByExternalIdsOnEvent(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ParticipantAtProvider[]>;
+  /**
+   * As `findByExternalIdsOnEvent`, in the sport league named: a week's poll, which the events sync
+   * stores on the run that makes the week's event (#2165).
+   * Don't use for: one event's feed (`findByExternalIdsOnEvent`), or every mapping of the league
+   * (`findByProviderAndSportLeague`).
+   */
+  findByExternalIdsInLeague(sportLeagueId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ParticipantAtProvider[]>;
   /**
    * Every mapping a provider has for the participants of one sport league, in one read. Never paged.
    * Don't use for: one participant's ids (`findByParticipant`), or matching a sync's feed ids,
-   * which reads only those (`findByProviderExternalIds`).
+   * which reads only those (`findByExternalIdsOnEvent`).
    */
   findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]>;
   /**
@@ -1255,22 +1263,26 @@ export interface ContestRepository {
    */
   findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]>;
   /**
-   * The league's contests in one of `statuses`, with their draws, newest first: for which of them
-   * take entries now and the viewer's entries in them.
-   * Don't use for: the league's contest pages (`findCurrentByLeague`).
+   * The league's OPEN contests, newest first, each with its name and what decides whether it still
+   * takes entries (#3978). Called by the plan usage (`ContestService.listOpenContestUsage`).
+   * Returns: the contest's own name, type and status, its league's status and its draw time; no
+   * preset, Season or event.
+   * Loads: its covered slots' statuses and locks, and a squares contest's Game, because entries
+   * close at the first of those locks and no status says so.
+   * Don't use for: their names alone (`findOpenByLeague`), or the league's contest list
+   * (`findCurrentByLeague`).
    */
-  findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
+  findOpenWindowsByLeague(leagueId: string): Promise<OpenContestWindow[]>;
   /**
-   * The contests of any of these leagues in any of these statuses, with their draws, in one read,
-   * oldest first (#3169): for how many of each league's contests take entries now.
-   * Don't use for: one league's contests (`findByLeague`).
+   * The OPEN and ACTIVE contests the team holds an entry in, newest first, each with its covered
+   * slots' own rows in play order (#3978). Called by the viewer's entries
+   * (`ContestService.listMyLeagueEntries`).
+   * Returns: the contest's own type and status; no name, lock, draw or event.
+   * Loads: its covered slots' ids and what puts them in play order, because each entry's slots are
+   * listed in that order.
+   * Don't use for: the contests a league runs, entered or not (`findCurrentByLeague`).
    */
-  findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
-  /**
-   * How many of each league's contests are in a status a league counts as active
-   * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read; a league with none is absent from the map.
-   */
-  countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>>;
+  findCurrentEnteredBySquad(squadId: string): Promise<EnteredContest[]>;
   /**
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
@@ -1435,14 +1447,18 @@ export interface ContestRepository {
   scheduleReminderCheck(check: ReminderCheck, sweptAt: Date): Promise<void>;
   /**
    * Has the entry reminder sweep look again at `at` at the OPEN and ACTIVE contests on the event,
-   * because its games or times changed (#1170), or at every one of them, because the reminder
-   * hours changed (#1366). A contest already set to look at `at` is left as it is, so a retry
-   * writes nothing. One write.
-   * Cases:
-   * - on-event: the contests on the event
-   * - every-open-contest: every open and live contest
+   * because its games or times changed (#1170). A contest already set to look at `at` is left as it
+   * is, so a retry writes nothing. One write.
+   * Don't use for: a change that reaches every contest (`recheckRemindersOfOpenContests`).
    */
-  recheckReminders(scope: { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
+  recheckRemindersOnEvent(sportEventId: string, at: Date): Promise<void>;
+  /**
+   * Has the entry reminder sweep look again at `at` at every OPEN and ACTIVE contest, because the
+   * reminder hours changed (#1366). A contest already set to look at `at` is left as it is, so a
+   * retry writes nothing. One write.
+   * Don't use for: a change to one event (`recheckRemindersOnEvent`).
+   */
+  recheckRemindersOfOpenContests(at: Date): Promise<void>;
   /**
    * The ids of the drawn sweepstakes contests whose entries' receipts are still to send (#1171),
    * oldest draw first: the receipts sweep queues one job per contest (#2853).
@@ -1664,8 +1680,19 @@ export interface ContestEntryEdit {
 
 // --- Entries & Picks ---
 
-/** An entry with its squad's name: every contest read shows whose entry it is. */
+/** An entry with its slot rows and its squad's name, for a read that shows both. */
 export interface ContestEntryWithSquad extends ContestEntry {
+  squadName: string;
+}
+
+/**
+ * The row of a contest's entry list (`ContestEntrySummaryDto`, #4085): an entry's id and name, and
+ * the id and name of the team that made it. None of its slots or picks.
+ */
+export interface ContestEntrySummaryRow {
+  id: string;
+  name: string;
+  squadId: string;
   squadName: string;
 }
 
@@ -1709,6 +1736,15 @@ export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contes
 /** An entry named by its id and the team it belongs to: whose entry it is, and nothing it holds. */
 export type EntryOfSquad = Pick<ContestEntry, 'id' | 'squadId'>;
 
+/** An entry by its number, name and team id: no slot row, and no squad row. */
+export type EntryName = Pick<ContestEntry, 'id' | 'squadId' | 'entryNumber' | 'name'>;
+
+/** An entry by its number and name, with its team's name. */
+export type EntryNameWithSquad = EntryName & { squadName: string };
+
+/** What a reminder reads of an entry: whose it is, and its status on each slot. */
+export type EntryToRemind = EntryOfSquad & { slots: Pick<ContestEntry['slots'][number], 'contestSeasonSlotId' | 'status'>[] };
+
 export interface ContestEntryRepository {
   /**
    * One entry with its slot rows (its status per covered slot), and no squad: what a pick change
@@ -1724,31 +1760,101 @@ export interface ContestEntryRepository {
    */
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
-   * In creation order, then id, each with its squad's name in the same read, so a caller that
-   * shows whose entry it is reads no entry again (#2600). Read today by the selection room, which
-   * lists entries in this order (#324), and by four emails that use no order: the entry reminder,
-   * the contest-is-live email, a change notice and the entrants of a contest (#3990 moves them).
-   * Don't use for: a board, settlement or the entries that submitted a slot, which list in
-   * entry-number order (`findByContestWithSquad`), or several contests (`findByContestsWithSquad`).
+   * The contest's entries with their slot rows and no squad, in creation order, then id: the
+   * selection room, which lists entries in this order (#324) and names no team.
+   * Don't use for: anything else that reads a contest's entries. Each has its own read: a board
+   * (`findByContestWithSquad`), a draw (`findToDeal`), a reminder (`findToRemind`), a settle
+   * (`findToSettleSlot`, `findToSettleWeeks`), or entries by name (`findNamesByContest`).
    */
-  findByContest(contestId: string): Promise<ContestEntryWithSquad[]>;
+  findByContest(contestId: string): Promise<ContestEntry[]>;
   /**
    * The contest's entries with their slot rows and no squad (#3973), in no order: what a random
    * draw deals to and submits. One statement.
-   * Don't use for: anything that shows whose entry it is (`findByContest`, with each squad's name).
+   * Don't use for: anything that shows whose entry it is (`findByContestWithSquad`), or the
+   * selection room, which lists entries in order (`findByContest`).
    */
   findToDeal(contestId: string): Promise<ContestEntry[]>;
   /**
-   * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
-   * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).
-   * Cases:
-   * - every-entry: every entry of the contest
-   * - submitted-for: the entries that submitted the named covered slot
-   *
-   * Don't use for: the selection room, which lists entries in creation order (`findByContest`), or
-   * several contests (`findByContestsWithSquad`).
+   * Every entry of the contest, submitted or not, with its team and its status on each slot, in no
+   * order: whom an entry reminder tells, and how many are in (#3990). No name, guess or squad row.
+   * Don't use for: the entries that are in (`findEntrants`, `findEntrantsOfSlot`), or anything that
+   * names an entry (`findNamesByContest`).
    */
-  findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
+  findToRemind(contestId: string): Promise<EntryToRemind[]>;
+  /**
+   * Every entry of the contest, drafts included, with its slot rows and its squad's name, in
+   * entry-number order, then creation order: a roster contest's board (an entry a later event's pick
+   * change sent back to a draft keeps its settled events there), and the receipts of a drawn contest.
+   * Each shows the team's name.
+   * Don't use for: the contest's entry list (`findSummariesListedTo`); a settle, which names no team
+   * (`findToSettleSlot`, `findToSettleWeeks`); a pick'em or a survivor board (`findSubmittedWithSquad`) or a bracket's (`findSubmittedForSlot`),
+   * which list submitted entries alone; entries by name with no slot row
+   * (`findNamesByContest`, `findNamesByContestWithSquad`); or several contests
+   * (`findByContestsWithSquad`).
+   */
+  findByContestWithSquad(contestId: string): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries that submitted at least one slot of the contest, with their slot rows and their
+   * squad's name, in entry-number order, then creation order: a pick'em or a survivor contest's
+   * board, live or settled, which an entry that never submitted a week is not on (#3990).
+   * Don't use for: settling the weeks (`findToSettleWeeks`), a bracket's board
+   * (`findSubmittedForSlot`), who is in and nothing more (`findEntrants`), or several contests
+   * (`findSubmittedByContestsWithSquad`).
+   */
+  findSubmittedWithSquad(contestId: string): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries that submitted this one covered slot of the contest (#481, #2016), with their slot
+   * rows and their squad's name, in entry-number order, then creation order: a bracket's board, live
+   * or settled, which shows each entry's team and its guess on the slot.
+   * Don't use for: settling the slot (`findToSettleSlot`), or who is in and nothing more
+   * (`findEntrantsOfSlot`).
+   */
+  findSubmittedForSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries that submitted this one covered slot of the contest, with their slot rows and no
+   * squad, in entry-number order, then creation order: what a settle of a bracket or a roster
+   * contest, whose entries hold one row, scores and freezes (#3990).
+   * Don't use for: a board, which shows each entry's team (`findSubmittedForSlot`), or a contest
+   * settled week by week (`findToSettleWeeks`).
+   */
+  findToSettleSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntry[]>;
+  /**
+   * The entries that submitted at least one slot of the contest, with their slot rows and no squad,
+   * in entry-number order, then creation order: what a settle of a pick'em or a survivor contest
+   * scores, week by week (#3990). An entry that never submitted a week counts in none.
+   * Don't use for: a board, which shows each entry's team (`findSubmittedWithSquad`), or a contest
+   * whose entries hold one row (`findToSettleSlot`).
+   */
+  findToSettleWeeks(contestId: string): Promise<ContestEntry[]>;
+  /**
+   * Every entry of the contest by its number, name and team id, in entry-number order, then creation
+   * order, and nothing it holds: a settle's totals and final places, and the squares grid (#3990).
+   * Don't use for: anything that shows the team's name (`findNamesByContestWithSquad`), or that asks
+   * what an entry submitted.
+   */
+  findNamesByContest(contestId: string): Promise<EntryName[]>;
+  /**
+   * As `findNamesByContest`, each with its squad's name: the final results email and the receipts of
+   * a squares draw, which name each entry's team and read no slot row (#3990).
+   * Don't use for: a settle or the squares grid, which name no team (`findNamesByContest`), or a
+   * board, which reads the slot rows (`findByContestWithSquad`).
+   */
+  findNamesByContestWithSquad(contestId: string): Promise<EntryNameWithSquad[]>;
+  /**
+   * The entries a viewer sees listed on the contest's page before its leaderboard shows (#4084):
+   * every entry that submitted at least one slot, and the drafts of the viewer's own squad, in
+   * entry-number order, then creation order.
+   * Returns: the summary row of each (`ContestEntrySummaryRow`): its id and name and its squad's id
+   * and name (a 1:1 read). No slot rows and no picks. One statement.
+   * Cases:
+   * - with-squad: submitted entries, and the viewer's squad's drafts
+   * - no-squad: submitted entries only, for a viewer with no squad in the league
+   *
+   * Don't use for: an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
+   * one entry at a time), or a board (`findSubmittedWithSquad`,
+   * `findSubmittedForSlot`; a roster contest's, `findByContestWithSquad`).
+   */
+  findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]>;
   /**
    * The entries that submitted at least one slot of the contest, in no order: whom a contest
    * notice counts as its entrants (#481).
@@ -1768,11 +1874,20 @@ export interface ContestEntryRepository {
    */
   findWithTiebreakerGuessOnSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
   /**
-   * Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order.
-   * Don't use for: one contest (`findByContestWithSquad`), or one squad's entries
-   * (`findBySquadAndContests`).
+   * Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s
+   * order. The roster contests' boards worked out together.
+   * Don't use for: one contest (`findByContestWithSquad`), boards that list submitted entries alone
+   * (`findSubmittedByContestsWithSquad`), or one squad's entries (`findBySquadAndContests`).
    */
   findByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
+  /**
+   * The entries of each contest that submitted at least one of its slots, in one read (#3990): by
+   * contest, then in `findSubmittedWithSquad`'s order. The pick'em, survivor and bracket boards
+   * worked out together.
+   * Don't use for: one contest (`findSubmittedWithSquad`), or a roster contest's board
+   * (`findByContestsWithSquad`).
+   */
+  findSubmittedByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
   /** The squad's entries in one contest, drafts included, in entry-number order (#1167). */
   findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]>;
   /** The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197). */

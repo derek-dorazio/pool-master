@@ -130,8 +130,8 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportLeagueParticipantProviderMappingRepository.findByProviderExternalIds', () => {
-      it('[by-event] answers the mappings of the feed ids named in the event\'s league, not the same feed id in another league nor an unnamed id', async () => {
+    describe('SportLeagueParticipantProviderMappingRepository.findByExternalIdsOnEvent', () => {
+      it('answers the participants the feed ids name in the event\'s league, not the same feed id in another league nor an unnamed id; findByExternalIdsInLeague answers the same of the league itself', async () => {
         const w = world();
         const league = await w.sportLeague();
         const other = await w.sportLeague();
@@ -141,8 +141,8 @@ describeRepositoryContract<SportEventsWorld>(
         await w.mappings.bind(binding(amy, league.id, 'Y-1'));
         await w.mappings.bind(binding(elsewhere, other.id, 'Y-1'));
         await w.mappings.bind(binding(await w.participant(league.id, 'Bob'), league.id, 'Y-2'));
-        const found = await w.mappings.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event }, ['Y-1', 'Y-3']);
-        expect(found.map((row) => row.participantId)).toEqual([amy]);
+        expect(await w.mappings.findByExternalIdsOnEvent(event, ProviderCode.BALLDONTLIE, ['Y-1', 'Y-3'])).toEqual([{ participantId: amy, externalId: 'Y-1' }]);
+        expect(await w.mappings.findByExternalIdsInLeague(league.id, ProviderCode.BALLDONTLIE, ['Y-1', 'Y-3'])).toEqual([{ participantId: amy, externalId: 'Y-1' }]);
       });
     });
 

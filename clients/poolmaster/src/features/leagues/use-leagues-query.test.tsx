@@ -21,7 +21,6 @@ describe('useLeaguesQuery', () => {
         offeredLeagueIds: ['league-1', 'league-2'],
         runningLeagueIds: ['league-2'],
         runsOnlyInactiveLeagues: false,
-        openContests: [],
       },
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -45,7 +44,6 @@ describe('useLeaguesQuery', () => {
         offeredLeagueIds: ['league-3', 'league-2'],
         runningLeagueIds: ['league-3'],
         runsOnlyInactiveLeagues: false,
-        openContests: [],
       },
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

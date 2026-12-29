@@ -548,7 +548,6 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(entriesResponse.data).toBeDefined();
-    expect(entriesResponse.data.contestId).toBe(contestId);
     expect(entriesResponse.data.entries).toHaveLength(1);
 
     // The contest read names the viewer's entry and counts it among every entry, drafts
@@ -642,7 +641,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(reenterResponse.response?.status).toBe(201);
     const entries = await listContestEntries({ client: commissioner.client, path: { contestId } });
     // A default entry name is the team's name and the entry's number.
-    expect(entries.data.entries.map((entry) => entry.name.slice(entry.squadName.length + 1)).sort()).toEqual(['2', '3']);
+    expect(entries.data.entries.map((entry) => entry.name.slice(entry.squad.name.length + 1)).sort()).toEqual(['2', '3']);
   });
 
   it('renames a team-owned contest entry and rejects duplicate names through the generated SDK', async () => {
@@ -680,7 +679,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const secondEntry = await prisma.contestEntry.create({
       data: {
         contestId,
-        squadId: enterResponse.data.entry.squadId,
+        squadId: enterResponse.data.entry.squad.id,
         entryNumber: 2,
         name: 'Rename Functional League Entry 2',
       },
@@ -1103,7 +1102,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     expect(preEventNonOwnerResponse.data.entry.id).toBe(memberEntryId);
     expect(preEventNonOwnerResponse.data.entry.picksCount).toBe(1);
-    expect(preEventNonOwnerResponse.data.entry.participants).toBeUndefined();
+    expect(preEventNonOwnerResponse.data.entry.participants).toEqual([]);
 
     // 2) Member viewing their OWN entry while contest is OPEN must see picks.
     const preEventOwnerResponse = await getContestEntry({
@@ -1114,8 +1113,8 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
     expect(preEventOwnerResponse.data.entry.picksCount).toBe(1);
-    expect(preEventOwnerResponse.data.entry.participants?.length).toBe(1);
-    expect(preEventOwnerResponse.data.entry.participants?.[0]?.participantId).toBe(participant.id);
+    expect(preEventOwnerResponse.data.entry.participants.length).toBe(1);
+    expect(preEventOwnerResponse.data.entry.participants[0]?.participantId).toBe(participant.id);
 
     // 3) Start the event and move the contest past OPEN, as going live does; non-owners now
     //    see picks (an event's picks are revealed when it starts, #713).
@@ -1135,15 +1134,15 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
     expect(postEventNonOwnerResponse.data.entry.picksCount).toBe(1);
-    expect(postEventNonOwnerResponse.data.entry.participants?.length).toBe(1);
-    expect(postEventNonOwnerResponse.data.entry.participants?.[0]?.participantId).toBe(participant.id);
+    expect(postEventNonOwnerResponse.data.entry.participants.length).toBe(1);
+    expect(postEventNonOwnerResponse.data.entry.participants[0]?.participantId).toBe(participant.id);
   });
 
   // pool-master-dxd.13 — listContestEntries must mirror the same redaction
   // contract: pre-event-start entries[].participants is omitted for non-owning entries, and the
   // requester's own entries still bundle participants. Post-event-start
   // every entry includes participants[].
-  it('listContestEntries redacts non-owner picks pre-event and reveals all picks once contest moves past OPEN', async () => {
+  it('listContestEntries answers each listed entry\'s id, name and team alone, before picks are revealed and after, with no picks on any row', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
       displayName: 'List Visibility Commissioner',
       leagueName: 'List Visibility Functional League',
@@ -1223,26 +1222,19 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     expect(submitted.count).toBe(1);
 
-    // Pre-event-start, member's perspective:
-    // - the member's own entry has participants[].
-    // - the commissioner's entry has picksCount but no participants[].
+    // Before the event starts, the member sees both entries as rows with no picks: their own
+    // and the commissioner's submitted one. One entry's picks are read by getContestEntry.
+    const rowKeys = (rows: readonly object[]) => rows.map((row) => Object.keys(row).sort());
     const preEventListResponse = await listContestEntriesOp({
       client: member.client,
       path: { contestId },
     });
     const preEntries = preEventListResponse.data.entries;
-    const preMemberEntry = preEntries.find((entry) => entry.id === memberEntryId);
-    const preCommissionerEntry = preEntries.find((entry) => entry.id === commissionerEntryId);
-    expect(preMemberEntry?.picksCount).toBe(1);
-    expect(preMemberEntry?.participants?.length).toBe(1);
-    expect(preCommissionerEntry?.picksCount).toBe(1);
-    expect(preCommissionerEntry?.participants).toBeUndefined();
+    expect(preEntries.map((entry) => entry.id).sort()).toEqual([memberEntryId, commissionerEntryId].sort());
+    expect(rowKeys(preEntries)).toEqual([['id', 'name', 'squad'], ['id', 'name', 'squad']]);
 
-    // Start the event and move the contest past OPEN, as going live does. Now member's
-    // perspective sees both squads' picks.
-    // A contest's window starts with the slot it covers (#2013), at its posted start (#3010): the feed
-    // states the tournament begun, its start just past, and picks show once the slot's lock passes
-    // (#3078), which the lock-time job works out from that start.
+    // Start the event and move the contest past OPEN, as going live does: picks are revealed,
+    // and the list still answers rows alone.
     await tournament.start();
     await prisma.contest.update({
       where: { id: contestId },
@@ -1252,8 +1244,6 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    const postEntries = postEventListResponse.data.entries;
-    expect(postEntries.find((entry) => entry.id === memberEntryId)?.participants?.length).toBe(1);
-    expect(postEntries.find((entry) => entry.id === commissionerEntryId)?.participants?.length).toBe(1);
+    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['id', 'name', 'squad'], ['id', 'name', 'squad']]);
   });
 });

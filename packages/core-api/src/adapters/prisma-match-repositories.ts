@@ -12,13 +12,14 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import type {
-  GameIdScope,
+  GameHeldElsewhere,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,
   MatchSideTeam,
   MatchSideWrite,
   MatchStatusWrite,
+  NotifiedGame,
   ProviderMappedGame,
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchGameSync,
@@ -48,7 +49,7 @@ import { REAL_EVENT } from './prisma-synced-event';
 import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, MatchPlace, NamedScheduledGame, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot, SquaresGameChoice } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { findStandingsOf, rewriteStandings } from './prisma-standing-rewrite';
-import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
+import { dayOnlyGamesDueOnEvents, gameInPlayWhere } from './prisma-game-in-play';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import { ourKeysGameMappingsOf, ourKeysGameRows, syncingFrom, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, type OurKeysSyncMapping } from './prisma-sync-provider';
@@ -943,6 +944,15 @@ function leagueMappingsOf(providerCode: ProviderCode) {
   } satisfies Prisma.SportLeagueProviderMappingWhereInput;
 }
 
+/** The provider game ids of these that a Game of another event in this event's league holds. */
+function heldElsewhereWhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]) {
+  return {
+    externalId: { in: [...new Set(externalIds)] },
+    sportLeagueProviderMapping: { ...leagueMappingsOf(providerCode), sportLeague: { sportEvents: { some: { id: sportEventId } } } },
+    game: { sportEventId: { not: sportEventId } },
+  } satisfies Prisma.SportEventRoundMatchGameProviderMappingWhereInput;
+}
+
 /** What a Game is read with: its id at its own league's mapping of the provider that its syncs read. */
 function gameInclude(providerCode: ProviderCode) {
   return {
@@ -1036,11 +1046,7 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   async findProviderIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<string[]> {
     if (externalIds.length === 0) return [];
     const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
-      where: {
-        externalId: { in: [...new Set(externalIds)] },
-        sportLeagueProviderMapping: { ...leagueMappingsOf(providerCode), sportLeague: { sportEvents: { some: { id: sportEventId } } } },
-        game: { sportEventId: { not: sportEventId } },
-      },
+      where: heldElsewhereWhere(sportEventId, providerCode, externalIds),
       select: { externalId: true },
       distinct: ['externalId'],
       orderBy: { externalId: 'asc' },
@@ -1057,17 +1063,28 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return rows.map(toProviderMappedGame);
   }
 
-  async findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]> {
+  async findGamesHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<GameHeldElsewhere[]> {
     if (externalIds.length === 0) return [];
-    const selected = leagueMappingsOf(providerCode);
-    const inScope: Prisma.SportLeagueProviderMappingWhereInput = 'sportEventId' in scope
-      ? { ...selected, sportLeague: { sportEvents: { some: { id: scope.sportEventId } } } }
-      : { ...selected, providerLeague: { provider: { code: providerCode }, code: scope.providerLeagueCode } };
-    const rows = await this.prisma.sportEventRoundMatchGame.findMany({
-      where: { providerMappings: { some: { sportLeagueProviderMapping: inScope, externalId: { in: [...externalIds] } } } },
-      include: { ...GAME_SIDE_RESULTS_INCLUDE, providerMappings: { where: { sportLeagueProviderMapping: inScope }, select: { externalId: true } } },
+    const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
+      where: heldElsewhereWhere(sportEventId, providerCode, externalIds),
+      select: { externalId: true, sportEventRoundMatchGameId: true, game: { select: { sportEventId: true } } },
     });
-    return rows.map(toProviderMappedGame);
+    return rows.map(({ externalId, sportEventRoundMatchGameId, game }) => ({ providerGameId: externalId, sportEventRoundMatchGameId, sportEventId: game.sportEventId }));
+  }
+
+  async findNotifiedGames(providerCode: ProviderCode, providerLeagueCode: string, providerGameId: string): Promise<NotifiedGame[]> {
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: {
+        providerMappings: {
+          some: {
+            externalId: providerGameId,
+            sportLeagueProviderMapping: { ...leagueMappingsOf(providerCode), providerLeague: { provider: { code: providerCode }, code: providerLeagueCode } },
+          },
+        },
+      },
+      select: { id: true, sportEventId: true },
+    });
+    return games.map((game) => ({ sportEventRoundMatchGameId: game.id, sportEventId: game.sportEventId }));
   }
 
   /** A scored Game's status is the feed's value, moved by `match-status.ts`. */
@@ -1123,7 +1140,7 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   async recordEventNotification(sportEventIds: readonly string[], receivedAt: Date): Promise<void> {
     if (sportEventIds.length === 0) return;
     // On the (event, status) index: each event's Games in play, as the sync tick reads them.
-    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt, await dayOnlyGamesDueForScoresInBand(this.prisma, receivedAt, { sportEventIds: [...sportEventIds] })) }, { lastProviderNotificationAt: receivedAt });
+    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt, await dayOnlyGamesDueOnEvents(this.prisma, receivedAt, [...sportEventIds])) }, { lastProviderNotificationAt: receivedAt });
   }
 }
 

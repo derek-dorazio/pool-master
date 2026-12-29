@@ -20,7 +20,6 @@ import {
   leagueMembershipCache,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationAdapters,
   asWriteRoute,
   integrationOwners,
 } from '../helpers';
@@ -117,7 +116,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const { league, user } = await seedLeague(false);
     const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), pointsProfiles: integrationOwners().profiles.pointsProfiles, championshipProfiles: integrationOwners().profiles.championshipProfiles, contests: integrationAdapters().contests });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues, memberships, squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), pointsProfiles: integrationOwners().profiles.pointsProfiles, championshipProfiles: integrationOwners().profiles.championshipProfiles });
 
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);

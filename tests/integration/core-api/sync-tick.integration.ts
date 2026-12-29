@@ -10,7 +10,7 @@ import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
-import { dayOnlyGamesDueForScoresInBand } from '../../../packages/core-api/src/adapters/prisma-game-in-play';
+import { dayOnlyGamesDueInLeagues, dayOnlyGamesDueOnEvents } from '../../../packages/core-api/src/adapters/prisma-game-in-play';
 import { expectDefined } from '../../support/expect-defined';
 import { createGames, createMatches, moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
@@ -598,7 +598,7 @@ describe('the synced events whose Games are due or in play', () => {
     expect(events[0].games).toEqual([expect.objectContaining({ status: MatchStatus.SCHEDULED, kickoff: { at: new Date('2027-05-02T00:00:00Z'), precision: StartPrecision.DATE } })]);
   });
 
-  describe('dayOnlyGamesDueForScoresInBand', () => {
+  describe('the day-only Games due for scores', () => {
     /** Two Tokyo leagues, each with an event whose day-only Game's day has begun at NOW. */
     async function twoTokyoLeagues() {
       const prisma = getPrisma();
@@ -613,16 +613,16 @@ describe('the synced events whose Games are due or in play', () => {
       return { asked: expectDefined(sides[0]) };
     }
 
-    it('[by-league] answers the due day-only Games of the sport leagues asked, and not another league\'s (#3098)', async () => {
+    it('dayOnlyGamesDueInLeagues answers the due day-only Games of the sport leagues asked, and not another league\'s (#3098)', async () => {
       const { asked } = await twoTokyoLeagues();
 
-      await expect(dayOnlyGamesDueForScoresInBand(getAppPrisma(), NOW, { sportLeagueIds: [asked.league.sportLeagueId] })).resolves.toEqual([asked.gameId]);
+      await expect(dayOnlyGamesDueInLeagues(getAppPrisma(), NOW, [asked.league.sportLeagueId])).resolves.toEqual([asked.gameId]);
     });
 
-    it('[by-event] answers the due day-only Games of the events asked, and not another event\'s (#3098)', async () => {
+    it('dayOnlyGamesDueOnEvents answers the due day-only Games of the events asked, and not another event\'s (#3098)', async () => {
       const { asked } = await twoTokyoLeagues();
 
-      await expect(dayOnlyGamesDueForScoresInBand(getAppPrisma(), NOW, { sportEventIds: [asked.event.id] })).resolves.toEqual([asked.gameId]);
+      await expect(dayOnlyGamesDueOnEvents(getAppPrisma(), NOW, [asked.event.id])).resolves.toEqual([asked.gameId]);
     });
   });
 

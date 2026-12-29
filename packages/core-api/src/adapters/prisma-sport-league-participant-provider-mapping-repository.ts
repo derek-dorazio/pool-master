@@ -3,10 +3,25 @@
  */
 
 import { Prisma } from '@prisma/client';
-import type { BackgroundJobRepository, FedParticipantMapping, ParticipantProviderIdRow, ParticipantWithoutProviderId, SportLeagueParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, FedParticipantMapping, ParticipantAtProvider, ParticipantProviderIdRow, ParticipantWithoutProviderId, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type ProviderCode } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { ClientFor } from '../composition/model-owners';
+
+const PARTICIPANT_AT_PROVIDER = { participantId: true, externalId: true } as const satisfies Prisma.SportLeagueParticipantProviderMappingSelect;
+
+/**
+ * The mappings of these provider ids to a league's own competitors, in the same statement: a team
+ * league's rostered players (#2025) carry feed ids too, and the provider may number a player as it
+ * numbers a team.
+ */
+function competitorsNamedWhere(providerCode: ProviderCode, externalIds: readonly string[]) {
+  return {
+    provider: { code: providerCode },
+    externalId: { in: [...externalIds] },
+    OR: Object.values(ParticipantType).map((participantType) => ({ participantType, sportLeague: { participantType } })),
+  } satisfies Prisma.SportLeagueParticipantProviderMappingWhereInput;
+}
 
 export class PrismaSportLeagueParticipantProviderMappingRepository implements SportLeagueParticipantProviderMappingRepository {
   constructor(
@@ -43,19 +58,20 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     return rows.map(mapToMapping);
   }
 
-  async findByProviderExternalIds(providerCode: ProviderCode, scope: ProviderMappingScope, externalIds: readonly string[]): Promise<SportLeagueParticipantProviderMapping[]> {
+  async findByExternalIdsOnEvent(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ParticipantAtProvider[]> {
     if (externalIds.length === 0) return [];
-    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
-      where: {
-        provider: { code: providerCode },
-        externalId: { in: [...externalIds] },
-        ...('sportEventId' in scope ? { sportLeague: { seasons: { some: { sportEvents: { some: { id: scope.sportEventId } } } } } } : { sportLeagueId: scope.sportLeagueId }),
-        // A league's own competitors only, in the same statement: a team league's rostered players
-        // (#2025) carry feed ids too, and the provider may number a player as it numbers a team.
-        OR: Object.values(ParticipantType).map((participantType) => ({ participantType, sportLeague: { participantType } })),
-      },
+    return this.prisma.sportLeagueParticipantProviderMapping.findMany({
+      where: { ...competitorsNamedWhere(providerCode, externalIds), sportLeague: { seasons: { some: { sportEvents: { some: { id: sportEventId } } } } } },
+      select: PARTICIPANT_AT_PROVIDER,
     });
-    return rows.map(mapToMapping);
+  }
+
+  async findByExternalIdsInLeague(sportLeagueId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ParticipantAtProvider[]> {
+    if (externalIds.length === 0) return [];
+    return this.prisma.sportLeagueParticipantProviderMapping.findMany({
+      where: { ...competitorsNamedWhere(providerCode, externalIds), sportLeagueId },
+      select: PARTICIPANT_AT_PROVIDER,
+    });
   }
 
   async findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]> {

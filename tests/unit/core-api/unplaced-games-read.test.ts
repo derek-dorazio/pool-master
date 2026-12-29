@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { CompetitionFieldSource, MatchFormat, ParticipantType, ProviderCode, ProviderEventIdKind, Sport, SportEventStatus, UnplacedProviderGameReason, type SportLeagueParticipantProviderMapping, } from '@poolmaster/shared/domain';
-import type { FieldSyncTarget } from '@poolmaster/shared/db';
+import { CompetitionFieldSource, MatchFormat, ParticipantType, ProviderCode, ProviderEventIdKind, Sport, SportEventStatus, UnplacedProviderGameReason } from '@poolmaster/shared/domain';
+import type { FieldSyncTarget, ParticipantAtProvider } from '@poolmaster/shared/db';
 import { buildParticipant, buildSportEvent, buildSportEventParticipant, eventSyncedBy } from '../../factories';
 import { feedScope } from '../../support/balldontlie-feed-scope';
 import { zSportEventUnplacedGamesResponse } from '@poolmaster/contract/sdk/schemas';
@@ -17,7 +17,7 @@ const PROVIDER = ProviderCode.BALLDONTLIE;
 const EVENT = buildSportEvent({ id: EVENT_ID, sport: Sport.FOOTBALL, syncProviderCode: PROVIDER, providerMappings: [{ providerCode: PROVIDER, providerName: 'BALLDONTLIE', externalId: 'ext-1' }] });
 const SCOPE = feedScope('NFL', null);
 const TARGET: FieldSyncTarget = { id: EVENT_ID, status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: 'season-2026', sportLeague: { id: 'sport-league-1', participantType: ParticipantType.TEAM }, slots: [{ matchFormat: MatchFormat.HEAD_TO_HEAD, fieldSource: CompetitionFieldSource.FEED, placesByConfirmedGames: false, placedGameIds: [] }] };
-const mapping = (externalId: string, participantId: string): SportLeagueParticipantProviderMapping => ({ id: `m-${externalId}`, participantId, sportLeagueId: 'sport-league-1', participantType: ParticipantType.TEAM, providerId: 'provider-1', externalId, mappedAt: new Date('2027-01-01'), createdAt: new Date('2027-01-01'), updatedAt: new Date('2027-01-01') });
+const mapping = (externalId: string, participantId: string): ParticipantAtProvider => ({ participantId, externalId });
 const DETAIL: SportEventDetail = { providerCode: PROVIDER, externalId: 'ext-1', sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: new Date('2027-01-10T18:00:00Z'), providerSlots: [], participants: [], games: [] };
 
 function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetails: () => Promise.resolve(DETAIL) }), unplaced = [] }: { event?: WholeSportEvent | null; provider?: SportDataProvider | null; unplaced?: UnplacedProviderGame[] } = {}) {
@@ -25,7 +25,7 @@ function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetail
     sportEvents: { findBracketSyncTarget: jest.fn(() => Promise.resolve(event)), findFeedScope: jest.fn(() => Promise.resolve(SCOPE)), findFieldSyncTarget: jest.fn(() => Promise.resolve(TARGET)) },
     registry: { forEvent: () => provider },
     providerGames: { unplacedGames: jest.fn(() => Promise.resolve(unplaced)) },
-    mappings: { findByProviderExternalIds: jest.fn(() => Promise.resolve([mapping('home', 'p-home'), mapping('away', 'p-away')])) },
+    mappings: { findByExternalIdsOnEvent: jest.fn(() => Promise.resolve([mapping('home', 'p-home'), mapping('away', 'p-away')])) },
     field: { findBySportEvent: () => Promise.resolve([buildSportEventParticipant({ sportEventId: EVENT_ID, participantId: 'p-home' })]) },
     participants: { findByIds: () => Promise.resolve([buildParticipant({ id: 'p-home', name: 'Home Team' })]) },
   } satisfies UnplacedGamesReadDeps;
@@ -47,7 +47,7 @@ describe('A root admin\'s read of an event\'s unplaced provider games', () => {
   it('reads no team names when no game is unplaced', async () => {
     const { deps, service } = read();
     await expect(service.unplacedGames(EVENT_ID)).resolves.toEqual([]);
-    expect(deps.mappings.findByProviderExternalIds).not.toHaveBeenCalled();
+    expect(deps.mappings.findByExternalIdsOnEvent).not.toHaveBeenCalled();
   });
 
   it('answers none when the provider has no detail for the event, asking nothing of the bracket', async () => {

@@ -17,7 +17,7 @@ import { previousEditionIdsAmong } from './sport-event-rows';
 import type {
   CoveredProviderEvent,
   SportLeagueParticipantProviderMappingRepository,
-  ProviderMappingScope,
+  ParticipantAtProvider,
   SportLeagueParticipantRepository,
   SportEventCreate,
   SportEventParticipantCreate,
@@ -62,7 +62,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -812,6 +812,7 @@ export class InMemorySportEvents {
       ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
+      findScoredFromProviderLeague: unexercised('SportLeagueRepository.findScoredFromProviderLeague'),
       countSyncedByProvider: unexercised('SportLeagueRepository.countSyncedByProvider'),
       findEventsProviderCodes: unexercised('SportLeagueRepository.findEventsProviderCodes'),
       edit: unexercised('SportLeagueRepository.edit'),
@@ -856,12 +857,12 @@ export class InMemorySportEvents {
     };
   }
 
-  /** The sport league a mapping lookup is scoped to holds the participant (#1853). */
-  private inScope(participantId: string, scope: ProviderMappingScope): boolean {
-    const participant = this.participants.find((row) => row.id === participantId);
-    if (!participant) return false;
-    const sportLeagueId = 'sportEventId' in scope ? this.events.find((event) => event.id === scope.sportEventId)?.sportLeagueId : scope.sportLeagueId;
-    return sportLeagueId === participant.sportLeagueId;
+  /** The sport league's participants these ids of the provider name (#1853); none without a league. */
+  private participantsNamed(sportLeagueId: string | undefined, providerCode: ProviderCode, externalIds: readonly string[]): ParticipantAtProvider[] {
+    const inLeague = new Set(this.participants.filter((row) => row.sportLeagueId === sportLeagueId).map((row) => row.id));
+    return this.mappings
+      .filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id && externalIds.includes(row.externalId) && inLeague.has(row.participantId))
+      .map(({ participantId, externalId }) => ({ participantId, externalId }));
   }
 
   mappingRepo(): SportLeagueParticipantProviderMappingRepository {
@@ -870,8 +871,9 @@ export class InMemorySportEvents {
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
       findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
       addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
-      findByProviderExternalIds: async (providerCode, scope, externalIds) => this.mappings.filter((row) => row.providerId === TEST_PROVIDER_ROWS[providerCode].id
-        && externalIds.includes(row.externalId) && this.inScope(row.participantId, scope)),
+      findByExternalIdsOnEvent: async (sportEventId, providerCode, externalIds) =>
+        this.participantsNamed(this.events.find((event) => event.id === sportEventId)?.sportLeagueId, providerCode, externalIds),
+      findByExternalIdsInLeague: async (sportLeagueId, providerCode, externalIds) => this.participantsNamed(sportLeagueId, providerCode, externalIds),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       hasMapping: unexercised('SportLeagueParticipantProviderMappingRepository.hasMapping'),
       bind: async (mapping) => {
@@ -1513,20 +1515,16 @@ export class InMemorySportEvents {
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
         .map((game) => mapped(game, providerCode)),
-      // A game id is one league's (#2678): the league of the event scoped to, or the leagues synced
-      // from the provider league named (a league the store never made is taken to be).
-      findByProviderExternalIds: async (providerCode, scope, externalIds) => {
-        const leagueOfEvent = (sportEventId: string) => this.events.find((event) => event.id === sportEventId)?.sportLeagueId;
-        const inScope = (game: SportEventRoundMatchGame) => {
-          const sportLeagueId = leagueOfEvent(game.sportEventId);
-          if ('sportEventId' in scope) return sportLeagueId === leagueOfEvent(scope.sportEventId);
-          const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
-          return league === undefined || syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueCode === scope.providerLeagueCode;
-        };
+      // A game id is one league's (#2678): only the asking event's league's Games are looked in.
+      findGamesHeldElsewhere: async (sportEventId, providerCode, externalIds) => {
+        const leagueOf = (eventId: string) => this.events.find((event) => event.id === eventId)?.sportLeagueId;
         return this.gameRows
-          .filter((game) => inScope(game) && this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
-          .map((game) => mapped(game, providerCode));
+          .filter((game) => game.sportEventId !== sportEventId && leagueOf(game.sportEventId) === leagueOf(sportEventId))
+          .flatMap((game) => this.gameMappings
+            .filter((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId))
+            .map((mapping) => ({ providerGameId: mapping.externalId, sportEventRoundMatchGameId: game.id, sportEventId: game.sportEventId })));
       },
+      findNotifiedGames: unexercised('SportEventRoundMatchGameRepository.findNotifiedGames'),
       applySync: async ({ sportEventId, providerCode, created, mapped: maps, moved, rescheduled, scores, periods, enterableFacts }) => {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);

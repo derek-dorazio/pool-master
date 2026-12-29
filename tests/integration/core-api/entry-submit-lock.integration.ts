@@ -5,20 +5,26 @@
  * Each case holds the entry's lock in a transaction of its own, as the other writer would, makes
  * that writer's change in it, starts the request under test, waits until Postgres reports it
  * blocked behind the holder, and only then commits. The interleaving is fixed, not timed.
+ *
+ * #3990 — a submit's statements stay the same however many entries the contest holds, which its
+ * route's query ceiling rests on.
  */
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { SelectionStateResponseSchema } from '@poolmaster/shared/dto';
 import { expectDefined } from '../../support/expect-defined';
 import {
   authHeaders,
   cleanupTestData,
+  deliverQueuedEmailAlone,
   getApp,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { expectSameStatementCount } from '../query-scaling';
 import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
-import { seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
+import { okBody, seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -32,11 +38,12 @@ beforeEach(() => cleanupTestData());
 
 /**
  * An OPEN two-tier golf contest, one golfer a tier, and one team's entry holding both golfers
- * with the event in `status`: a complete lineup.
+ * with the event in `status`: a complete lineup. `entries` in all, each other team's a draft with
+ * no picks.
  */
-async function seedFullEntry(status: ContestEntryStatus) {
+async function seedFullEntry(status: ContestEntryStatus, entries = 1) {
   const prisma = getPrisma();
-  const seeded = await seedLeagueWithTeams(1);
+  const seeded = await seedLeagueWithTeams(entries);
   const squad = expectDefined(seeded.squads[0]);
   const owner = await prisma.user.findUniqueOrThrow({ where: { id: squad.createdBy } });
   const { event, field } = await seedEventWithField(2);
@@ -72,6 +79,11 @@ async function seedFullEntry(status: ContestEntryStatus) {
       entryId: entry.id, sportEventParticipantId: row.id, lineupSlot: index + 1,
     })),
   });
+  for (const other of seeded.squads.slice(1)) {
+    await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: other.id, entryNumber: 1, name: other.name, slots: await entrySlotsCreate(prisma, contest.id, { status: ContestEntryStatus.DRAFT, submittedAt: null }) },
+    });
+  }
   // The roster entry's one row sits on the contest's entry slot (#2016).
   const [entrySlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   return { contest, entry, event, entrySlotId, field, headers: authHeaders(owner.id, owner.email) };
@@ -134,5 +146,29 @@ describe('a submit and a pick change on one entry wait on its row lock (#1300)',
     expect(answer.json()).toMatchObject({ entryStatus: ContestEntryStatus.DRAFT });
     expect(await entryStatus(entry.id)).toBe(ContestEntryStatus.DRAFT);
     await expect(prisma.contestEntryPick.count({ where: { entryId: entry.id } })).resolves.toBe(1);
+  });
+});
+
+describe('a submit costs the same however many entries the contest holds (#3990)', () => {
+  it('sends the same statements to submit one entry of 2 as one of 20, its receipt included', async () => {
+    await expectSameStatementCount({
+      route: 'POST /api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/submit',
+      seed: (entries) => seedFullEntry(ContestEntryStatus.DRAFT, entries),
+      // The receipt goes out inside each run's count, not in one and after the other.
+      call: async ({ contest, entry, entrySlotId, headers }) => {
+        const response = await getApp().inject({
+          method: 'POST',
+          url: `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${entrySlotId}/submit`,
+          headers: withoutJsonBodyHeaders(headers),
+        });
+        await deliverQueuedEmailAlone();
+        return response;
+      },
+      rowsShown: (response) => {
+        const room = okBody(response, SelectionStateResponseSchema);
+        expect(room.entries.filter((row) => row.status === ContestEntryStatus.SUBMITTED)).toHaveLength(1);
+        return room.entries.length;
+      },
+    });
   });
 });

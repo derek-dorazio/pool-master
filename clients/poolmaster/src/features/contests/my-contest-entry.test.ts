@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
+import type { ContestDto, ContestEntryDetailDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { entrySlotIdOf } from './test/covered-slots';
 import { describeContestNextStep } from './my-contest-entry';
@@ -19,7 +19,7 @@ function entry(id: string, status: ContestEntryStatus) {
 type StepInput = Parameters<typeof describeContestNextStep>[0];
 
 /** The step for the team's entries and best place, given as the API's row for the contest (#3317). */
-function nextStep({ myEntries = [], bestPlace = null, ...overrides }: Partial<Omit<StepInput, 'mine'>> & { myEntries?: ContestEntryDto[]; bestPlace?: ContestEntryPlaceDto | null } = {}) {
+function nextStep({ myEntries = [], bestPlace = null, ...overrides }: Partial<Omit<StepInput, 'mine'>> & { myEntries?: ContestEntryDetailDto[]; bestPlace?: ContestEntryPlaceDto | null } = {}) {
   const contest = overrides.contest ?? open;
   const mine = myEntries.length || bestPlace ? { contestId: contest.id, entries: myEntries.map((entry) => ({ entry, place: null })), bestPlace } : undefined;
   return describeContestNextStep({
